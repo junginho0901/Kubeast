@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
+	"unicode/utf8"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -151,6 +153,10 @@ func schedulingWhy(message string) string {
 			order = append(order, class)
 		}
 		counts[class] += n
+		// reasons of one class (two missing resources) add up on the same nodes: never more than the nodes there are
+		if counts[class] > allNodes {
+			counts[class] = allNodes
+		}
 	}
 	if !known {
 		return ""
@@ -196,18 +202,18 @@ func (n *schedulingNotes) pod(p *corev1.Pod) {
 	}
 	for _, c := range p.Status.Conditions {
 		if c.Type == corev1.PodScheduled && c.Status == corev1.ConditionFalse && c.Reason == corev1.PodReasonUnschedulable {
+			n.mu.Lock()
 			if n.byPod == nil {
 				n.byPod = map[string]string{}
 			}
 			n.byPod[issueID("Pod", p.Namespace, p.Name)] = c.Message
+			n.mu.Unlock()
 		}
 	}
-			n.mu.Lock()
 }
 
 // apply puts the why in front of the reason of each pod row it knows and marks the topic.
 func (n *schedulingNotes) apply(issues []Issue) {
-			n.mu.Unlock()
 	if n == nil {
 		return
 	}
@@ -240,13 +246,13 @@ var refResources = map[string]string{
 
 // wantedRefs holds what the stuck pods name: namespace → kind → name → the pods naming it.
 type wantedRefs struct {
+	mu sync.Mutex
 	by map[string]map[string]map[string][]string
 }
 
 func newWantedRefs() *wantedRefs { return &wantedRefs{by: map[string]map[string]map[string][]string{}} }
 
 var stuckWaitingReasons = map[string]bool{"CreateContainerConfigError": true, "ContainerCreating": true, "ImagePullBackOff": true, "ErrImagePull": true}
-	mu sync.Mutex
 
 // stuckPod: a pod that has not started — Pending, or waiting on one of the reasons that name something missing.
 func stuckPod(p *corev1.Pod) bool {
@@ -278,14 +284,14 @@ func (w *wantedRefs) add(p *corev1.Pod, kind, name string) {
 	if name == "" {
 		return
 	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	kinds := w.by[p.Namespace]
 	if kinds == nil {
 		kinds = map[string]map[string][]string{}
 		w.by[p.Namespace] = kinds
 	}
 	names := kinds[kind]
-	w.mu.Lock()
-	defer w.mu.Unlock()
 	if names == nil {
 		names = map[string][]string{}
 		kinds[kind] = names
@@ -514,12 +520,22 @@ func conditionsOf(u *unstructured.Unstructured) []interface{} {
 	return c
 }
 
+// certIssuingGrace is how long a Certificate may read Issuing=True and Ready=False before it is a row.
+var certIssuingGrace = 15 * time.Minute
+
 var operatorKinds = []operatorKind{
 	{schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}, "Certificate",
 		func(u *unstructured.Unstructured) (string, string) {
-			// a first issue or a renewal in progress reads Ready=False beside Issuing=True: not a fault yet
+			// a first issue or a renewal in progress reads Ready=False beside Issuing=True: not a fault yet, until
+			// cert-manager has been issuing for certIssuingGrace (it keeps Issuing=True while a request cannot finish)
 			for _, c := range conditionsOf(u) {
 				if cm, _ := c.(map[string]interface{}); mapStr(cm, "type") == "Issuing" && mapStr(cm, "status") == "True" {
+					if since, err := time.Parse(time.RFC3339, mapStr(cm, "lastTransitionTime")); err == nil && time.Since(since) > certIssuingGrace {
+						r, m, ok := falseCondition(conditionsOf(u), "Ready")
+						if ok {
+							return "IssuingStuck", "issuing for " + time.Since(since).Truncate(time.Minute).String() + " and not ready (" + r + "): " + m
+						}
+					}
 					return "", ""
 				}
 			}
@@ -575,7 +591,11 @@ func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
 		return Issue{}, false
 	}
 	if len(message) > 300 {
-		message = message[:300] + "..."
+		cut := 300
+		for cut > 0 && !utf8.RuneStart(message[cut]) {
+			cut--
+		}
+		message = message[:cut] + "..."
 	}
 	apiVersion := k.gvr.GroupVersion().String()
 	return Issue{ID: issueID(eventObjectKind(k.kind, apiVersion), u.GetNamespace(), u.GetName()), Kind: k.kind, APIVersion: apiVersion, Namespace: u.GetNamespace(), Name: u.GetName(),
@@ -584,17 +604,20 @@ func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
 
 // operatorPages reads the pages of one operator kind and stops asking for more once widerMaxObjects objects have been
 // read (the rest are neither read nor fetched).
-func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOptions) (*unstructured.UnstructuredList, error)) ([]Issue, error) {
+func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOptions) (*unstructured.UnstructuredList, error)) ([]Issue, bool, error) {
 	var out []Issue
+	cut := false
 	seen := 0
 	err := eachPage(ctx, metav1.ListOptions{Limit: workloadChunk}, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
 		if seen >= widerMaxObjects {
+			cut = true
 			return nil, errWiderEnough
 		}
 		return list(o)
 	}, func(l *unstructured.UnstructuredList) {
 		for i := range l.Items {
 			if seen++; seen > widerMaxObjects {
+				cut = true
 				return
 			}
 			if is, bad := operatorIssue(k, &l.Items[i]); bad {
@@ -603,12 +626,12 @@ func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOpt
 		}
 	})
 	if apierrors.IsNotFound(err) {
-		return nil, nil
+		return nil, false, nil
 	}
 	if errors.Is(err, errWiderEnough) {
 		err = nil
 	}
-	return out, err
+	return out, cut, err
 }
 
 // operatorIssues reads one operator kind as the caller, a page at a time, in the namespace named or each of a
@@ -618,20 +641,47 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 	if dyn == nil {
 		return nil, "", nil
 	}
+	var mu sync.Mutex
+	var cutIn []string
 	read := func(ns string) ([]Issue, error) {
-		return operatorPages(ctx, k, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+		found, cut, err := operatorPages(ctx, k, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
 			return dyn.Resource(k.gvr).Namespace(ns).List(ctx, o)
 		})
+		if cut {
+			mu.Lock()
+			cutIn = append(cutIn, ns)
+			mu.Unlock()
+		}
+		return found, err
+	}
+	// a read that stopped at the cap is said, as a list the cluster refused is: the objects past it were not judged
+	capNote := func() string {
+		if len(cutIn) == 0 {
+			return ""
+		}
+		where := "the cluster"
+		if len(cutIn) > 1 || cutIn[0] != "" {
+			sort.Strings(cutIn)
+			where = strings.Join(cutIn, ", ")
+		}
+		return fmt.Sprintf("read only the first %d objects in %s: the rest were not judged", widerMaxObjects, where)
+	}
+	join := func(a, b string) string {
+		if a == "" || b == "" {
+			return a + b
+		}
+		return a + "; " + b
 	}
 	if namespace != "" {
 		found, err := read(namespace)
-		return found, "", err
+		return found, capNote(), err
 	}
 	if scope := scopeFromCtx(ctx); len(scope) > 0 {
-		return operatorScoped(scope, read)
+		found, notRead, err := operatorScoped(scope, read)
+		return found, join(notRead, capNote()), err
 	}
 	found, err := read("")
-	return found, "", err
+	return found, capNote(), err
 }
 
 // operatorScoped reads a limited grant's namespaces in turn. A namespace whose list the cluster refused is not read
@@ -648,12 +698,19 @@ func operatorScoped(scope []string, read func(ns string) ([]Issue, error)) (foun
 // ingressServices reads the Service names of each namespace the Ingresses are in, once per namespace and for at most
 // widerMaxNamespaces of them; a namespace it could not read is listed once in refused with the reason (never asked again
 // for the next Ingress of that namespace) and has no entry in services, so none of its Ingresses is judged.
-func ingressServices(ingresses []map[string]interface{}, read func(ns string) (map[string]bool, error)) (services map[string]map[string]bool, refused []string, why string) {
+func ingressServices(ingresses []map[string]interface{}, read func(ns string) (map[string]bool, error)) (services map[string]map[string]bool, refused []string, why string, skipped int) {
 	services = map[string]map[string]bool{}
-	tried := map[string]bool{}
+	tried, over := map[string]bool{}, map[string]bool{}
 	for _, ing := range ingresses {
 		ns := mapStr(ing, "namespace")
-		if tried[ns] || len(tried) >= widerMaxNamespaces {
+		if tried[ns] {
+			continue
+		}
+		if len(tried) >= widerMaxNamespaces {
+			if !over[ns] {
+				over[ns] = true
+				skipped++
+			}
 			continue
 		}
 		tried[ns] = true
@@ -663,7 +720,7 @@ func ingressServices(ingresses []map[string]interface{}, read func(ns string) (m
 			refused, why = append(refused, ns), response.Public(err)
 		}
 	}
-	return services, refused, why
+	return services, refused, why, skipped
 }
 
 // widerInput is what CollectIssues hands the wider check: what it gathered while it read.
@@ -694,14 +751,21 @@ func (s *Service) widerIssues(ctx context.Context, opts IssuesOptions, in widerI
 		}
 	}
 	out = append(out, hpaTargetIssues(in.hpas, in.deployments, in.statefulsets, in.deploymentsWhole, in.statefulsetsWhole)...)
-	if ingresses, err := ingressRows(ctx, s, opts.Namespace); err != nil {
+	ingressCtx, ingressRefused := noteRefusedNamespaces(ctx)
+	if ingresses, err := ingressRows(ingressCtx, s, opts.Namespace); err != nil {
 		unread("ingresses", response.Public(err), nil)
-	} else if len(ingresses) > 0 {
-		services, refused, refusedWhy := ingressServices(ingresses, func(ns string) (map[string]bool, error) {
+	} else {
+		if names, why := ingressRefused.refused(); len(names) > 0 {
+			unread("ingresses", notReadIn(names, why.Error()), names)
+		}
+		services, refused, refusedWhy, skipped := ingressServices(ingresses, func(ns string) (map[string]bool, error) {
 			return s.existingNames(ctx, ns, "services")
 		})
 		if len(refused) > 0 {
 			unread("services", notReadIn(refused, refusedWhy), refused)
+		}
+		if skipped > 0 {
+			unread("ingress-backends", fmt.Sprintf("%d namespaces with Ingresses past the first %d: their backends were not checked", skipped, widerMaxNamespaces), nil)
 		}
 		out = append(out, ingressBackendIssues(ingresses, services)...)
 	}
