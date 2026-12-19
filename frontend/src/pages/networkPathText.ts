@@ -13,6 +13,7 @@ const CODES: Record<string, string> = {
   service_port_missing: 'The Service has no port {{port}}.',
   external_name: 'ExternalName Service: it points to {{external_name}}, not to pods.',
   no_ready_endpoints: 'No ready endpoint ({{ready}} ready, {{not_ready}} not ready).',
+  endpoint_ports_unlisted: '{{unlisted}} ready address(es) are listed with no port, so which port they serve is not known.',
   gateway_not_found: 'The Gateway does not exist.',
   gateway_not_accepted: 'The Gateway is not accepted: {{reason}}.',
   gateway_not_programmed: 'The Gateway is not programmed: {{reason}}.',
