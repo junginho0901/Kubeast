@@ -1,0 +1,10 @@
+{
+  "_": "The body of auth-service's token-version answer and the grants every reader takes from it (services/pkg/auth fetchTokenVersion, ai-service security._grants_of); lists are sorted. want null = the answer holds no grants.",
+  "cases": [
+    {"name": "an answer without grants", "body": {"tv": 3, "signed_out": []}, "want": null},
+    {"name": "an answer with grants", "body": {"tv": 3, "signed_out": [], "grants": {"permissions": {"c1": ["resource.*.read", "menu.dashboard"], "*": ["admin.users.read"]}, "roles": {"c1": "Read"}, "ns": {"c1": ["web", "api"]}}}, "want": {"matrix": {"*": ["admin.users.read"], "c1": ["menu.dashboard", "resource.*.read"]}, "roles": {"c1": "Read"}, "namespaces": {"c1": ["api", "web"]}}},
+    {"name": "grants of a person with none", "body": {"tv": 3, "grants": {"permissions": {}, "roles": {}, "ns": {}}}, "want": {"matrix": {}, "roles": {}, "namespaces": {}}},
+    {"name": "null parts are none", "body": {"tv": 3, "grants": {"permissions": null, "roles": null, "ns": null}}, "want": {"matrix": {}, "roles": {}, "namespaces": {}}},
+    {"name": "an empty list is a cluster with nothing", "body": {"tv": 3, "grants": {"permissions": {"c1": []}, "roles": {"c1": "None"}, "ns": {}}}, "want": {"matrix": {"c1": []}, "roles": {"c1": "None"}, "namespaces": {}}}
+  ]
+}

@@ -283,6 +283,9 @@ func TestMeAnswersAKeyTokenWithTheKeysOwnReach(t *testing.T) {
 		{match: "FROM role_permissions", oids: []uint32{uint32(pgtype.TextOID)}, rows: [][]any{{"admin.users.read"}, {readPerm}, {wide}}},
 		{match: "SELECT cluster_id, role_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.Int4OID), uint32(pgtype.TextArrayOID)},
 			rows: [][]any{{"c", 3, nil}, {"prod", 3, nil}}},
+		// the one read of each grant with its role's permissions
+		{match: "ORDER BY ucr.cluster_id, rp.permission", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID)},
+			rows: [][]any{{"c", "admin.users.read"}, {"c", readPerm}, {"c", wide}, {"prod", "admin.users.read"}, {"prod", readPerm}, {"prod", wide}}},
 		{match: "SELECT ucr.cluster_id, ro.name", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID)}, rows: [][]any{{"c", "Admin"}, {"prod", "Admin"}}},
 		{match: "SELECT cluster_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID)}, rows: [][]any{{"prod", "{shop}"}}},
 	}

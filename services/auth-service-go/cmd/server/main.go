@@ -31,6 +31,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/signins"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 	"github.com/junginho0901/kubeast/services/pkg/dbsession"
@@ -272,8 +273,14 @@ func main() {
 	}
 
 	// Auth middleware (validates tokens using local public key, no JWKS fetch needed)
-	authMiddleware := security.AuthMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName)
-	clusterListAuth := security.InvestigatorReadMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, cfg.AlertInvestigationEnabled)
+	// A sign-in token that holds none of its grants (auth.GrantsByLookupClaim) is granted what the handler reads for it;
+	// the handler is made below.
+	var handlerGrants security.GrantsLookup
+	signInGrants := security.CachedGrants(func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
+		return handlerGrants(ctx, userID, akid, tv)
+	}, security.GrantsCacheTTL)
+	authMiddleware := security.AuthMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, signInGrants)
+	clusterListAuth := security.InvestigatorReadMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, cfg.AlertInvestigationEnabled, signInGrants)
 
 	// Cluster registry: per-cluster kubeconfigs are stored as Secrets (k8s) or
 	// files (docker) and read at request time, so registering a cluster never
@@ -295,6 +302,9 @@ func main() {
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(repo, jwtMgr, cfg, auditStore)
+	handlerGrants = func(ctx context.Context, userID, akid string, _ int) (auth.TokenGrants, error) {
+		return authHandler.TokenGrants(ctx, userID, akid)
+	}
 	if cfg.OAuth.Enabled {
 		authHandler.SetOAuth(handler.OAuthServiceFor(repo, cfg.OAuth.Issuer, cfg.OAuth.WriteTools))
 		go authHandler.RunOAuthSweep(ctx)
