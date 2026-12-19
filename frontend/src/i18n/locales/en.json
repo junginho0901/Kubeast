@@ -2114,6 +2114,7 @@
     "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once, as the end that opened it measured it."
   },
   "networkPath": {
+    "featuresError": "Could not read which features are on: {{reason}}",
     "intro": "Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.",
     "kind": "Start from",
     "namespace": "Namespace",
