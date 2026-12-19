@@ -17,7 +17,7 @@ import (
 const anomalyRankChars = 3000
 
 var (
-	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "examples_note", "highest_note", "call_order", "not_run", "normal", "store_queries"}
+	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "findings_cut_by_check", "examples_note", "highest_note", "call_order", "not_run", "normal", "store_queries"}
 	anomalyLastKeys  = []string{"findings"}
 )
 
@@ -111,5 +111,33 @@ func fitAnomalies(reply map[string]interface{}) (string, error) {
 			return "", err
 		}
 	}
+	if listed < len(findings) && anomalyWorkloadPeaks() {
+		nameCutChecks(reply, findings[listed:])
+		return marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys)
+	}
 	return out, nil
+}
+
+// nameCutChecks adds the checks of the findings cut here to findings_cut_by_check, which k8s-service fills with those it
+// ranked below its own limit: a check with a finding is not under normal, so a check whose findings are all cut is
+// otherwise nowhere in the answer. The field holds names and counts only and is not itself cut.
+func nameCutChecks(reply map[string]interface{}, cut []interface{}) {
+	counts := map[string]interface{}{}
+	if had, ok := reply["findings_cut_by_check"].(map[string]interface{}); ok {
+		for check, n := range had {
+			counts[check] = n
+		}
+	}
+	for _, c := range cut {
+		f, _ := c.(map[string]interface{})
+		check, _ := f["check"].(string)
+		if check == "" {
+			continue
+		}
+		n, _ := counts[check].(float64)
+		counts[check] = n + 1 // featureReply decodes numbers as float64
+	}
+	if len(counts) > 0 {
+		reply["findings_cut_by_check"] = counts
+	}
 }

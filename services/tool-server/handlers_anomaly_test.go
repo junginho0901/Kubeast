@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math/rand"
 	"net/http"
 	"strings"
 	"testing"
@@ -239,5 +240,170 @@ func TestFitAnomaliesCutsTheHighestValuesBeforeAFinding(t *testing.T) {
 	short, _ := fitAnomalies(fitInput(2, true))
 	if !strings.Contains(short, `"highest":`) || strings.Contains(short, "highest_note") {
 		t.Fatalf("a short answer keeps highest: %s", short)
+	}
+}
+
+// fitAnomaliesBefore is fitAnomalies as it was before findings_cut_by_check: the cuts are the same, nothing is named.
+func fitAnomaliesBefore(reply map[string]interface{}) (string, error) {
+	out, err := marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys)
+	if err != nil || len(out) <= anomalyRankChars {
+		return out, err
+	}
+	findings, _ := reply["findings"].([]interface{})
+	for i := len(findings) - 1; i >= 0 && len(out) > anomalyRankChars; i-- {
+		f, _ := findings[i].(map[string]interface{})
+		if _, ok := f["examples"]; !ok {
+			continue
+		}
+		delete(f, "examples")
+		reply["examples_note"] = "Examples were left out of the last findings to keep the answer short; read those objects for them."
+		if out, err = marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys); err != nil {
+			return "", err
+		}
+	}
+	if _, ok := reply["highest"]; ok && len(out) > anomalyRankChars {
+		delete(reply, "highest")
+		reply["highest_note"] = "The highest values of the checks that found nothing were left out to keep the answer short."
+		if out, err = marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys); err != nil {
+			return "", err
+		}
+	}
+	listed := len(findings)
+	for len(out) > anomalyRankChars && listed > 1 {
+		listed--
+		reply["findings"] = findings[:listed]
+		reply["findings_note"] = fmt.Sprintf("The first %d of the %d findings are listed, the rest cut to keep the answer short; narrow with workload_kind and workload_name or a shorter window.",
+			listed, len(findings))
+		if out, err = marshalOrdered(reply, anomalyFirstKeys, anomalyLastKeys); err != nil {
+			return "", err
+		}
+	}
+	return out, nil
+}
+
+// fitChecked is fitInput with its last findings of another check, so a cut takes whole checks out of the list.
+func fitChecked(findings, other int, k8sCut map[string]interface{}) map[string]interface{} {
+	reply := fitInput(findings, false)
+	fs := reply["findings"].([]interface{})
+	for i := len(fs) - other; i < len(fs); i++ {
+		if i >= 0 {
+			fs[i].(map[string]interface{})["check"] = "cpu_throttling"
+		}
+	}
+	if k8sCut != nil {
+		reply["findings_cut_by_check"] = k8sCut
+		reply["findings_total"] = findings + 2
+	}
+	return reply
+}
+
+func cutCountSum(t *testing.T, m map[string]interface{}) float64 {
+	t.Helper()
+	cut, _ := m["findings_cut_by_check"].(map[string]interface{})
+	var sum float64
+	for _, n := range cut {
+		sum += n.(float64)
+	}
+	return sum
+}
+
+// A cut here adds the cut findings' checks to what k8s-service counted; the findings listed are those the cut left before.
+func TestFitAnomaliesNamesTheChecksItCutAndKeepsTheListAsItWas(t *testing.T) {
+	t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", "true")
+	out, err := fitAnomalies(fitChecked(40, 4, map[string]interface{}{"cpu_throttling": float64(2)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := fitAnomaliesBefore(fitChecked(40, 4, map[string]interface{}{"cpu_throttling": float64(2)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, b := decode(t, out), decode(t, before)
+	if fmt.Sprint(m["findings"]) != fmt.Sprint(b["findings"]) || m["findings_note"] != b["findings_note"] {
+		t.Fatalf("the list changed:\n%s\n%s", out, before)
+	}
+	listed := m["findings"].([]interface{})
+	cut := m["findings_cut_by_check"].(map[string]interface{})
+	if cut["cpu_throttling"] != float64(2+4) || cut["restarts"] != float64(40-4-len(listed)) {
+		t.Fatalf("%v of %d listed", cut, len(listed))
+	}
+	// findings_total is the 40 read here plus the 2 k8s-service cut
+	if got, want := cutCountSum(t, m), m["findings_total"].(float64)-float64(len(listed)); got != want {
+		t.Fatalf("the counts add to %v, the findings not listed to %v", got, want)
+	}
+	// the field is not cut: the answer may pass the limit by it and by nothing else
+	if len(out) > anomalyRankChars+300 {
+		t.Fatalf("%d chars", len(out))
+	}
+}
+
+// With no cut here the answer's bytes are as they were, with k8s-service's counts or without.
+func TestFitAnomaliesWithNothingCutHereIsAsItWas(t *testing.T) {
+	t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", "true")
+	for _, k8sCut := range []map[string]interface{}{nil, {"issues": float64(1)}} {
+		out, _ := fitAnomalies(fitChecked(3, 1, k8sCut))
+		before, _ := fitAnomaliesBefore(fitChecked(3, 1, k8sCut))
+		if out != before {
+			t.Fatalf("changed:\n%s\n%s", out, before)
+		}
+	}
+}
+
+// With the switch off, k8s-service sends no counts and the answer is the answer it was, however much is cut.
+func TestFitAnomaliesWithTheSwitchOffIsAsItWas(t *testing.T) {
+	t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", "")
+	out, _ := fitAnomalies(fitChecked(40, 4, nil))
+	before, _ := fitAnomaliesBefore(fitChecked(40, 4, nil))
+	if out != before || strings.Contains(out, "findings_cut_by_check") {
+		t.Fatalf("changed:\n%s\n%s", out, before)
+	}
+}
+
+// Over many answers: every check of the input's findings or counts is named in the output's findings or counts, and the
+// counts add up to the findings not listed.
+func TestFitAnomaliesLeavesNoCheckOutOfTheAnswer(t *testing.T) {
+	t.Setenv("AI_ANOMALY_WORKLOAD_PEAKS", "true")
+	rng := rand.New(rand.NewSource(3))
+	for i := 0; i < 200; i++ {
+		n, other, k := 1+rng.Intn(45), rng.Intn(8), rng.Intn(4)
+		var k8s map[string]interface{}
+		if k > 0 {
+			k8s = map[string]interface{}{"issues": float64(k)}
+		}
+		in := fitChecked(n, other, k8s)
+		if k > 0 {
+			in["findings_total"] = float64(n + k)
+		} else {
+			in["findings_total"] = float64(n)
+		}
+		want := map[string]bool{}
+		for _, f := range in["findings"].([]interface{}) {
+			want[f.(map[string]interface{})["check"].(string)] = true
+		}
+		for c := range k8s {
+			want[c] = true
+		}
+		out, err := fitAnomalies(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := decode(t, out)
+		listed := m["findings"].([]interface{})
+		have := map[string]bool{}
+		for _, f := range listed {
+			have[f.(map[string]interface{})["check"].(string)] = true
+		}
+		cut, _ := m["findings_cut_by_check"].(map[string]interface{})
+		for c := range cut {
+			have[c] = true
+		}
+		for c := range want {
+			if !have[c] {
+				t.Fatalf("case %d: %s is nowhere in %s", i, c, out)
+			}
+		}
+		if got, wantSum := cutCountSum(t, m), m["findings_total"].(float64)-float64(len(listed)); got != wantSum {
+			t.Fatalf("case %d: counts %v, not listed %v: %s", i, got, wantSum, out)
+		}
 	}
 }
