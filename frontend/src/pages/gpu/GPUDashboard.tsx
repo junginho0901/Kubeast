@@ -7,6 +7,8 @@ import { buildResourceLink } from '@/utils/resourceLink'
 import { forbiddenResourceFromUrl } from '@/utils/forbiddenResource'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { isForbiddenError } from '@/services/api'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
 import { nodeReadiness } from '@/utils/nodeStatus'
 import { devicePluginState, gpuHolderPods, gpuNodeCounts, gpuRealtimeAverages, gpusReportingUtil } from './gpuNumbers'
 import type { GPUDevicePlugin } from '@/services/api'
@@ -40,13 +42,16 @@ export default function GPUDashboard() {
     isLoading,
     isError,
     error,
+    errorUpdatedAt,
     refetch,
   } = useGPUDashboardData()
 
+  // A refusal, or a read that failed with nothing held, is all the screen shows. A read that fails after a good one (it
+  // reads every 30 s) leaves the values on screen beside its refresh failure, as the lists do.
+  const failedWhole = isError && (!data || isForbiddenError(error))
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
-    // the screen shows only the error while the read is failed (whatever was held), so the chat is told that
-    if (isError) {
+    if (failedWhole) {
       return { source: 'base' as const, summary: `GPU dashboard · the read ${isForbiddenError(error) ? 'was refused' : 'failed'}`, data: failureFields('dashboard', error) }
     }
     if (!data) return null
@@ -129,12 +134,12 @@ export default function GPUDashboard() {
         ...(interpretations.length > 0 ? { interpretations } : {}),
       },
     }
-  }, [data, metrics, allocationRate, isError, error])
+  }, [data, metrics, allocationRate, failedWhole, error])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   if (isLoading) return <GPUDashboardLoading />
-  if (isError) {
+  if (failedWhole) {
     const forbidden = isForbiddenError(error)
       ? t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/gpu/dashboard'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
       : undefined
@@ -166,6 +171,8 @@ export default function GPUDashboard() {
           {tr('common.refresh', 'Refresh')}
         </button>
       </div>
+
+      {isError && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} />}
 
       <SummaryCardsRow
         data={data}
