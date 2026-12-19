@@ -267,6 +267,23 @@ def _reason(h: dict, problem: dict) -> str:
     return _bad_calls(problem)
 
 
+MAIN_KINDS = ("no_main", "main_not_cause", "two_causes", "cause_not_main")  # the block's problems that doubt the main cause
+
+
+def main_kinds(got: Read) -> list[str]:
+    """Of kinds(got), the ones that doubt the main cause (MAIN_KINDS), in the order kinds has them."""
+    return [k for k in kinds(got) if k in MAIN_KINDS]
+
+
+def main_note_lines(got: Read) -> list[str]:
+    """note_lines(got) of the problems in MAIN_KINDS only (ai.causeNoteTargetOnly); [] for a block of another shape."""
+    if got.status != "ok":
+        return []
+    only = Read(status=got.status, bare=got.bare, at=got.at, main=got.main, problems=[p for p in got.problems if p["reason"] in MAIN_KINDS],
+                hypotheses=[{**h, "closed": True} for h in got.hypotheses])
+    return note_lines(only)
+
+
 def note_lines(got: Read) -> list[str]:
     """The lines of the checks' note for a block that is not closed; [] for one that is."""
     if got.status == "missing":

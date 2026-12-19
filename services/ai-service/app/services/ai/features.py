@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from app.services.ai import screen_permissions
 from app.services.ai.log_store_words import vl_tools
-from app.services.ai.tools import ALERT_ROUTING_DESCRIPTION, ALERT_ROUTING_PARAMS, CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_alert_routing, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
+from app.services.ai.tools import ALERT_ROUTING_DESCRIPTION, ALERT_ROUTING_PARAMS, CALLS_DESCRIPTION, CALLS_PARAMS, NODE_DESCRIPTION, NODE_PARAMS, offer_alert_routing, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_ended_and_silence_scope, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_timeline_changes, without_params
 from app.services.investigation import settings as investigation_settings
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
 
@@ -303,6 +303,7 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     CALL_GRAPH_CLIENT_LATENCY, AI_EDGE_GAP, AI_CAUSE_DISCOVERY and AI_LOG_READ_WHOLE only with their switches, and the
     words of a Jaeger trace store only where it is one."""
     tools = offer_alert_routing(offer_log_read_whole(offer_cause_discovery(offer_fault_onset(offer_result_shapes(offer_result_details(offer_quiet_changes(offer_timeline_changes(tools))))))))
+    tools = offer_ended_and_silence_scope(tools)
     names = _names(tools)
     if not any(gated(n) or n in PARAM_GATES for n in names):
         return tools
@@ -312,6 +313,6 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     if any(n in GATES or n in PARAM_GATES for n in names if permitted(n, token, cluster)):
         k8s = getattr(service, "k8s_service", None)
         features = await fetch_features(k8s, cluster) if k8s is not None else None
-    from app.services.ai import trace_insights
+    from app.services.ai import trace_insights, window_values
 
-    return trace_insights.offer_insights(offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features))
+    return window_values.offer_window_values(trace_insights.offer_insights(offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features)))

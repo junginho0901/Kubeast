@@ -57,3 +57,28 @@ func TestPrometheusReadsRefuseANamespaceGrant(t *testing.T) {
 		t.Fatal("promScope")
 	}
 }
+
+// promNamespaceRead: off, a limited grant is refused with the old words; on, it passes; a grant on the whole cluster
+// passes either way.
+func TestPromNamespaceReadFollowsTheSwitch(t *testing.T) {
+	scoped := auth.TokenPayload{UserID: "u3", Perms: auth.PermissionMatrix{"*": {"resource.pod.read"}},
+		Roles: map[string]string{"self": "Read"}, Namespaces: map[string][]string{"self": {"shop", "cart"}}}
+	req := func(p auth.TokenPayload) *http.Request {
+		return logSearchRequestAs("/api/v1/prometheus/query?query=up", "self", "", p)
+	}
+	t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", "")
+	w := httptest.NewRecorder()
+	if promNamespaceRead(w, req(scoped)) || w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "limited to namespaces (shop, cart)") {
+		t.Fatalf("off: %d %s", w.Code, w.Body)
+	}
+	if !promNamespaceRead(httptest.NewRecorder(), req(podReader)) {
+		t.Fatal("off: a grant on the whole cluster was refused")
+	}
+	t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", "true")
+	if !promNamespaceRead(httptest.NewRecorder(), req(scoped)) || !promNamespaceRead(httptest.NewRecorder(), req(podReader)) {
+		t.Fatal("on: refused")
+	}
+	if promClusterWide(httptest.NewRecorder(), req(scoped)) {
+		t.Fatal("rules and targets must stay refused with the switch on")
+	}
+}

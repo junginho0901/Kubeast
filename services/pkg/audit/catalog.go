@@ -43,6 +43,7 @@ func coreActions() ActionDeclaration {
 		"user.register",
 		"user.role.update",
 		"user.role.sync",
+		"user.team.sync",
 		"user.create",
 		"user.update",
 		"user.delete",

@@ -283,6 +283,9 @@ func TestMeAnswersAKeyTokenWithTheKeysOwnReach(t *testing.T) {
 		{match: "FROM role_permissions", oids: []uint32{uint32(pgtype.TextOID)}, rows: [][]any{{"admin.users.read"}, {readPerm}, {wide}}},
 		{match: "SELECT cluster_id, role_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.Int4OID), uint32(pgtype.TextArrayOID)},
 			rows: [][]any{{"c", 3, nil}, {"prod", 3, nil}}},
+		// the one read of each grant with its role's permissions
+		{match: "ORDER BY ucr.cluster_id, rp.permission", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID)},
+			rows: [][]any{{"c", "admin.users.read"}, {"c", readPerm}, {"c", wide}, {"prod", "admin.users.read"}, {"prod", readPerm}, {"prod", wide}}},
 		{match: "SELECT ucr.cluster_id, ro.name", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID)}, rows: [][]any{{"c", "Admin"}, {"prod", "Admin"}}},
 		{match: "SELECT cluster_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID)}, rows: [][]any{{"prod", "{shop}"}}},
 	}
@@ -342,6 +345,8 @@ func TestAPIKeyTokenStaysOutOfAdminRoutes(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{http.MethodGet, "/admin/users"},
 		{http.MethodGet, "/admin/audit-logs"},
+		{http.MethodGet, "/admin/organizations?type=all"},
+		{http.MethodGet, "/admin/organizations/1/members"},
 		{http.MethodPut, "/admin/users/target/cluster-roles/c"},
 		{http.MethodDelete, "/admin/users/owner/api-keys/other-key"},
 		{http.MethodPost, "/admin/access-requests/r1/approve"},

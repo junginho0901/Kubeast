@@ -77,7 +77,33 @@ func (h *AuthHandler) TokenVersion(w http.ResponseWriter, r *http.Request) {
 	if signedOut == nil {
 		signedOut = []int64{}
 	}
-	response.JSON(w, http.StatusOK, map[string]any{"tv": state.Version, "signed_out": signedOut})
+	answer, err := versionAnswer(r.Context(), claims, userID, state.Version, signedOut, h.TokenGrants)
+	if errors.Is(err, errGrantsUserGone) {
+		auth.AnswerSubjectGone(w, "Unknown user")
+		return
+	}
+	if err != nil {
+		auth.RefuseSessionUnreadable(w)
+		return
+	}
+	response.JSON(w, http.StatusOK, answer)
+}
+
+// versionAnswer is the body of the token-version answer. A token marked auth.GrantsByLookupClaim holds none of its
+// grants: they come in this answer, read as sign-in reads them or, for the token of an API key or an OAuth grant, as
+// its exchange does (grantsOf takes the key or grant, "" for a sign-in). A token with no mark gets none, and the
+// investigator's never reaches here, so the answer to those is what it always was.
+func versionAnswer(ctx context.Context, claims map[string]any, userID string, version int, signedOut []int64, grantsOf func(ctx context.Context, userID, akid string) (auth.TokenGrants, error)) (map[string]any, error) {
+	answer := map[string]any{"tv": version, "signed_out": signedOut}
+	if auth.GrantsByLookup(claims) {
+		akid, _ := claims["akid"].(string)
+		grants, err := grantsOf(ctx, userID, akid)
+		if err != nil {
+			return nil, err
+		}
+		answer["grants"] = grants
+	}
+	return answer, nil
 }
 
 // dns1123Label is a namespace name (RFC 1123 label).

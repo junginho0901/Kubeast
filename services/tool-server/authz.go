@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
 // defaultClusterID mirrors cluster.Default without importing pkg/cluster (that
@@ -127,6 +128,15 @@ var namespaceAwareTools = map[string]struct{}{"k8s_find_resource": {}, "issues":
 // object data, so a scoped grant may call them without a namespace.
 var namespaceFreeTools = map[string]struct{}{"k8s_explain": {}, "clusters_list": {}}
 
+// promNamespaceScopedReadsEnv is the switch (chart features.prometheus.namespaceScopedReads) with which k8s-service adds
+// the grant's namespaces to every selector of a limited caller's Prometheus read: the three tools below then pass the
+// gate without a namespace, as namespaceAwareTools do, and k8s-service keeps them inside the grant. Off, they are
+// refused as before. The rules and the targets name no namespace and stay refused; so does the alert store.
+// ai-service keeps the same list and switch (permissions.PROMETHEUS_NAMESPACE_NARROWED_TOOLS).
+const promNamespaceScopedReadsEnv = "PROMETHEUS_NAMESPACE_SCOPED_READS"
+
+var promNamespaceNarrowedTools = map[string]struct{}{"prometheus_query": {}, "prometheus_metrics": {}, "prometheus_labels": {}}
+
 var errNamespaceScope = errors.New("namespace scope")
 
 // namespaceGate applies a namespace-scoped grant to a tool call: the call
@@ -140,7 +150,9 @@ func namespaceGate(payload auth.TokenPayload, clusterID, tool string, args map[s
 	if len(scope) == 0 || holdsRecordsOnAllClusters(payload, tool, args) {
 		return nil
 	}
-	if _, wide := clusterWideTools[tool]; wide {
+	_, promNarrowed := promNamespaceNarrowedTools[tool]
+	promNarrowed = promNarrowed && config.EnvSwitch(promNamespaceScopedReadsEnv)
+	if _, wide := clusterWideTools[tool]; wide && !promNarrowed {
 		return fmt.Errorf("%w: %s spans the cluster; your grant on %s is limited to namespaces %s", errNamespaceScope, tool, clusterID, strings.Join(scope, ", "))
 	}
 	if _, free := namespaceFreeTools[tool]; free {
@@ -152,7 +164,7 @@ func namespaceGate(payload auth.TokenPayload, clusterID, tool string, args map[s
 	}
 	ns, _ := args["namespace"].(string)
 	ns = strings.TrimSpace(ns)
-	if _, aware := namespaceAwareTools[tool]; aware && ns == "" {
+	if _, aware := namespaceAwareTools[tool]; (aware || promNarrowed) && ns == "" {
 		return nil
 	}
 	if ns == "" {

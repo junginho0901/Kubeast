@@ -158,6 +158,8 @@ export default function Layout() {
   const aiOn = aiEnabled(clusterFeatures)
   const costOn = costEnabled(clusterFeatures)
   const policyReportsOn = policyReportsEnabled(clusterFeatures)
+  // Chart features.networkPath.enabled: named in /cluster/features only while on; off hides the Network Path entry.
+  const networkPathOn = clusterFeatures?.networkPath?.enabled === true
   const investigationsOn = aiOn && alertInvestigationEnabled(clusterFeatures)
   // Alerts cover the whole cluster: the inbox, and the alert store's silences without it, are for whoever reads the selected cluster without a namespace limit.
   const alertsOn = (investigationsOn || alertStoreEnabledFor(clusterFeatures, currentCluster)) && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
@@ -222,6 +224,7 @@ export default function Layout() {
     hygiene: hygieneOn,
     accessRequests: accessRequestsOn,
     accessReview: accessReviewOn,
+    networkPath: networkPathOn,
   }, enabledModules(MODULES, modulesOn)).map((group) => ({
     id: group.id,
     label: t(group.label),
@@ -240,7 +243,7 @@ export default function Layout() {
       ownKey: item.ownKey,
       permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
     })),
-  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn])
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn])
 
   // What a group lists for this user: its menu key opens it, an entry with a key of its own shows without that.
   const groupItems = useCallback((group: NavGroup) => {

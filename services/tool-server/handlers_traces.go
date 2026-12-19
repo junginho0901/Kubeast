@@ -35,7 +35,7 @@ func tracesGet(ctx context.Context, headers http.Header, namespace, path string,
 	}
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		if d := detailOf(body); status == http.StatusBadRequest && (strings.Contains(d, "outside your scope") || strings.Contains(d, "parent.")) {
@@ -108,6 +108,9 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 	switch {
 	case len(reply.Traces) == 0:
 		result["hint"] = "No trace matched. Check attribute names and values with traces_tags, loosen the filter, or widen the window."
+		if why := tracesEmptyWhy(ctx, headers, namespace, traceql, q); why != "" {
+			result["empty_why"] = "No trace matched in the window." + why
+		}
 	case len(reply.Traces) == limit:
 		result["hint"] = fmt.Sprintf("The %d newest matches; there may be more. Narrow the filter or the window, or count them with traces_metrics.", limit)
 	}
@@ -239,6 +242,11 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 		results, truncated = results[:promSeriesCap], true
 	}
 	cut := seriesCut(len(reply.Series), len(results), reply.Truncated, reply.SeriesTotal, maxPoints(results))
+	if resultDetails() {
+		if before := dropPointsBefore(results, start); before > 0 {
+			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start left out", before))
+		}
+	}
 	for _, r := range results {
 		if pts, ok := r["points"].([]interface{}); ok && len(pts) > promPointsCap {
 			r["points"], truncated = thin(pts, promPointsCap), true
@@ -251,6 +259,9 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	if len(reply.Series) == 0 {
 		result["hint"] = "No series: no span matched. Check names with traces_tags, or widen the window."
+		if why := tracesEmptyWhy(ctx, headers, namespace, traceql, q); why != "" {
+			result["empty_why"] = "No span matched in the window." + why
+		}
 	}
 	if last := lastPointTime(results); last > 0 && end.Unix()-int64(last) >= 120 {
 		result["note"] = fmt.Sprintf("Points end at %s: the trace store leaves the newest spans out of TraceQL metrics (its end cutoff, 30 s by default, rounded down to whole steps). For the last %d minutes use traces_search or a shorter window.",
@@ -262,6 +273,42 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)
+}
+
+// dropPointsBefore takes out of the series the points timed before start, the number of them. The store's step grid can
+// begin before the window's start (the store is asked for start and end, and the API says it gives a point every step
+// within that time range); what such a point counts is not in the docs, so the answer holds none.
+func dropPointsBefore(series []map[string]interface{}, start time.Time) int {
+	from := float64(start.Unix())
+	dropped := 0
+	for _, s := range series {
+		pts, ok := s["points"].([]interface{})
+		if !ok {
+			continue
+		}
+		kept := make([]interface{}, 0, len(pts))
+		for _, p := range pts {
+			if m, ok := p.(map[string]interface{}); ok {
+				if t, ok := m["t"].(float64); ok && t < from {
+					dropped++
+					continue
+				}
+			}
+			kept = append(kept, p)
+		}
+		if len(kept) != len(pts) {
+			s["points"] = kept
+		}
+	}
+	return dropped
+}
+
+// joinCut adds one more part to a cut text.
+func joinCut(cut, part string) string {
+	if cut == "" {
+		return part
+	}
+	return cut + "; " + part
 }
 
 // lastPointTime is the latest point time (unix seconds) over the series, 0 without points.

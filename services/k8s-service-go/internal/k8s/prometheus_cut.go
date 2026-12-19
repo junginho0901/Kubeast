@@ -22,21 +22,24 @@ import (
 
 // promCutAnswer is a read cut at keep series.
 type promCutAnswer struct {
-	series []PrometheusQueryResult
-	more   int
-	bytes  int
+	series   []PrometheusQueryResult
+	more     int
+	bytes    int
+	warnings []string // what the store said of the data it left out (trimStoreWarnings), kept with the answer
 }
 
 // PrometheusRangeCut is a range answer cut at some series: the kept ones and how many were left out.
 type PrometheusRangeCut struct {
-	Series []PrometheusRangeSeries
-	More   int
+	Series   []PrometheusRangeSeries
+	More     int
+	Warnings []string
 }
 
 // PrometheusInstantCut is an instant answer cut at some series.
 type PrometheusInstantCut struct {
-	Series []PrometheusQueryResult
-	More   int
+	Series   []PrometheusQueryResult
+	More     int
+	Warnings []string
 }
 
 // promCutBytes is what keeping a cut answer takes, rounded up: 16 bytes a sample and the labels.
@@ -178,12 +181,12 @@ func (s *Service) promFetchCut(ctx context.Context, src *promSource, promPath st
 				logStoreWarnings(ctxClusterID(ctx), promPath, warnings, time.Now())
 			}
 		} else {
-			kept, more, err = s.prometheusProxyCut(ctx, src.proxy, promPath, keep)
+			kept, more, warnings, err = s.prometheusProxyCut(ctx, src.proxy, promPath, keep)
 		}
 		if err != nil {
 			return nil, err
 		}
-		return &promCutAnswer{series: kept, more: more}, nil
+		return &promCutAnswer{series: kept, more: more, warnings: trimStoreWarnings(warnings)}, nil
 	})
 }
 
@@ -214,18 +217,18 @@ func upstreamIfRead(err error) error {
 }
 
 // prometheusProxyCut reads one API call of the Prometheus Service through the API server proxy as it arrives.
-func (s *Service) prometheusProxyCut(ctx context.Context, info *promServiceInfo, promPath string, keep int) ([]PrometheusQueryResult, int, error) {
+func (s *Service) prometheusProxyCut(ctx context.Context, info *promServiceInfo, promPath string, keep int) ([]PrometheusQueryResult, int, []string, error) {
 	rc, err := s.proxyClientCtx(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	body, a := proxyStream(ctx, rc, promProxyRequest(rc, info, promPath))
 	if a.err != nil {
-		return nil, 0, promProxyError(info, a)
+		return nil, 0, nil, promProxyError(info, a)
 	}
 	defer body.Close()
-	kept, more, _, err := decodeSeriesCut(body, keep)
-	return kept, more, upstreamIfRead(err)
+	kept, more, warnings, err := decodeSeriesCut(body, keep)
+	return kept, more, warnings, upstreamIfRead(err)
 }
 
 // promProxyRequest is the request for promPath ("/api/v1/query?query=up") of the Service info on rc.
@@ -271,7 +274,7 @@ func (s *Service) PrometheusQueryRangeCut(ctx context.Context, query string, sta
 	if err != nil {
 		return PrometheusRangeCut{}, err
 	}
-	out := PrometheusRangeCut{Series: make([]PrometheusRangeSeries, len(ans.series)), More: ans.more}
+	out := PrometheusRangeCut{Series: make([]PrometheusRangeSeries, len(ans.series)), More: ans.more, Warnings: ans.warnings}
 	for i, r := range ans.series {
 		out.Series[i] = PrometheusRangeSeries{Metric: r.Metric, Points: r.Points}
 	}
@@ -296,5 +299,5 @@ func (s *Service) PrometheusInstantCut(ctx context.Context, query string, keep i
 	if err != nil {
 		return PrometheusInstantCut{}, err
 	}
-	return PrometheusInstantCut{Series: ans.series, More: ans.more}, nil
+	return PrometheusInstantCut{Series: ans.series, More: ans.more, Warnings: ans.warnings}, nil
 }

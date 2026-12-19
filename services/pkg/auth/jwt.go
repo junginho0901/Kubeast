@@ -436,9 +436,22 @@ func (v *JWTValidator) Validate(tokenStr string) (TokenPayload, error) {
 	}
 	sys, _ := claims["sys"].(string)
 	payload := TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: ParseRoles(claims["roles"]), Namespaces: ParseNamespaces(claims["ns"]), TokenVersion: claimedTV, AuthTime: authTime, ExpiresAt: expiresAt, APIKeyID: akid, System: sys}
+	byLookup := GrantsByLookup(claims)
+	if byLookup {
+		// the token holds none of its grants: what it may do is what the lookup answers, and nothing before that
+		payload.Perms, payload.Roles, payload.Namespaces = PermissionMatrix{}, nil, nil
+	}
 	if v.cfg.TokenVersionURL != "" {
-		if err := v.checkTokenVersion(tokenStr, userID, akid, claimedTV, payload.SignIn()); err != nil {
+		grants, err := v.checkSession(tokenStr, userID, akid, claimedTV, payload.SignIn(), byLookup)
+		if err != nil {
 			return TokenPayload{}, err
+		}
+		if byLookup && grants != nil {
+			// only the answer's grants, never joined with the token's
+			payload.Perms, payload.Roles, payload.Namespaces = grants.Perms, grants.Roles, grants.Namespaces
+			if payload.Perms == nil {
+				payload.Perms = PermissionMatrix{}
+			}
 		}
 	}
 	return payload, nil

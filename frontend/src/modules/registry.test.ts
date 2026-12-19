@@ -6,7 +6,7 @@ import type { MenuSwitch, ModuleContract } from '@/modules/contract'
 import { MODULES, alertTabs, drawerTabs, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
 import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
-const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview']
+const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'networkPath']
 const all = (value: boolean) => Object.fromEntries(SWITCHES.map((s) => [s, value])) as Record<MenuSwitch, boolean>
 
 // A module that is not on: its menus and its routes never show.

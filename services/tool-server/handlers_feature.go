@@ -21,6 +21,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // featureHTTP follows no redirect: a call that forwards a token made for an OAuth grant adds the internal token, which
@@ -71,14 +72,44 @@ func k8sServiceRead(ctx context.Context, headers http.Header, path string, q url
 	}
 	resp, err := doTraced(featureHTTP, req)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("k8s-service %s: %w", path, err)
+		return 0, nil, nil, serviceUnreached(path, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, featureBodyCap))
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("k8s-service %s: %w", path, err)
+		return 0, nil, nil, serviceReplyBroke(path, err)
 	}
 	return resp.StatusCode, resp.Header, body, nil
+}
+
+// unreachedError is a k8s-service call that failed before any status came back. Its text goes through response.Public,
+// which leaves the address the call went to out (the transport error carries the service's URL and IP); a read that
+// broke off in the reply has no URL in its text, so it says that and nothing of the connection. Unwrap keeps the cause.
+type unreachedError struct {
+	path    string
+	cause   error
+	reading bool
+}
+
+func (e *unreachedError) Error() string {
+	reason := response.Public(e.cause)
+	if e.reading {
+		reason = "the reply broke off"
+		if response.TimedOut(e.cause) {
+			reason = "server did not answer in time"
+		}
+	}
+	return "k8s-service " + e.path + ": " + reason
+}
+
+func (e *unreachedError) Unwrap() error { return e.cause }
+
+func serviceUnreached(path string, cause error) error {
+	return &unreachedError{path: path, cause: cause}
+}
+
+func serviceReplyBroke(path string, cause error) error {
+	return &unreachedError{path: path, cause: cause, reading: true}
 }
 
 // doTraced sends a k8s-service request; for a tool call being recorded it asks
@@ -219,6 +250,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		Results   []map[string]interface{} `json:"results"`
 		// More: the series k8s-service left out of Results (it keeps 200)
 		More int `json:"more"`
+		// Warnings: what the store said of data it left out (k8s-service keeps two short lines)
+		Warnings []string `json:"warnings"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -258,6 +291,10 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	if len(reply.Results) == 0 {
 		result["hint"] = "The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it)."
 	}
+	if emptyResultWhy() && len(reply.Results) == 0 {
+		result["empty_why"] = promEmptyWhy(ctx, headers, promql, isRange, start, end)
+	}
+	addStoreWarnings(result, reply.Warnings)
 	if resultDetails() {
 		window, emptyReason := "", ""
 		if isRange {
@@ -374,6 +411,9 @@ func handleLogSearch(ctx context.Context, args map[string]interface{}, headers h
 		addDetails(reply, cut, windowDefault(args, time.Hour, "since"), "")
 		if len(lines) == 0 {
 			reply["hint"] = "No log line matched in the window. Widen since, drop the text filter, or check the pod/workload name with k8s_find_resource."
+			if why := logsearchEmpty(ctx, headers, path, q, args); why != "" {
+				reply["empty_why"] = why
+			}
 		}
 		if kept, _ := reply["lines"].([]interface{}); causeDiscovery() && len(kept) > 0 {
 			addLogShapes(ctx, headers, reply, kept, time.Now())
@@ -412,6 +452,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	askSince(q)
 	askEndpoints(q)
 	askDiscovery(q)
+	askEnded(q)
 	askNamespace(q, namespace)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err

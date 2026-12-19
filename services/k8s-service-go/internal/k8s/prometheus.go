@@ -579,6 +579,8 @@ func (s *Service) prometheusViaProxyRead(ctx context.Context, info *promServiceI
 		return nil, err
 	}
 	req := rc.Get().AbsPath(info.proxyBase())
+	// Always a GET, however long the query: through the API server's service proxy a POST needs the person's create right on
+	// services/proxy, which the Read role does not have (only get); the external store's send is the one that posts long queries.
 
 	// Parse promPath to separate the path and query parts
 	// e.g. "/api/v1/query?query=up" → subpath="/api/v1/query", params={"query": "up"}

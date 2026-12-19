@@ -39,11 +39,23 @@ setup('authenticate', async ({ page }) => {
   // distinct from the external 'default'. Idempotent — a 409 (already
   // registered) is fine. page.request shares the browser's session cookie;
   // a cookie-authenticated write needs the CSRF header the app sends.
-  await page.request.post('/api/v1/clusters', {
+  const registered = await page.request.post('/api/v1/clusters', {
     headers: { 'X-Requested-With': 'XMLHttpRequest' },
     data: { mode: 'self', display_name: 'self' },
     failOnStatusCode: false,
   })
+  // A 409 for a name already taken is the idempotent case. Anything else stops the run here with the server's words:
+  // specs ask for cluster=self, and a run that goes on without it fails later in a screen with nothing to say why.
+  if (!registered.ok()) {
+    const reason = (await registered.text().catch(() => '')).slice(0, 300)
+    const sameCluster = registered.status() === 409 && /already registered as/.test(reason)
+    if (registered.status() !== 409 || sameCluster) {
+      throw new Error(
+        `Registering the cluster "self" answered ${registered.status()}: ${reason}` +
+          (sameCluster ? ' (this cluster is registered under another name, so cluster=self does not exist)' : ''),
+      )
+    }
+  }
 
   fs.mkdirSync(path.dirname(STORAGE_STATE), { recursive: true })
   await page.context().storageState({ path: STORAGE_STATE })

@@ -19,12 +19,17 @@ import { BASE, CLUSTER, DRAWER, DRAWERS, ROLES, SIDEBAR, applyFixtures, drawerTa
 //   has no table exception. Close, Back and the floating chat's controls under DESIGN.md's 40 (Interaction) are listed
 //   apart and never fail: 40 is the design's line, not WCAG AA's.
 // - What axe could not decide (incomplete) is written out for the people's pass, not judged.
+// - High contrast (SC 1.4.6) runs only the rules color-contrast, color-contrast-enhanced and link-in-text-block, by id
+//   (axe leaves the enhanced rule off, so a tag list never runs it), and skips the hit size, which does not depend on
+//   the mode and is held in the other three. Its screens are never written to the baseline and are always held to an
+//   empty list: a finding fails unless a11y-exempt.json names it with why.
 // E2E_A11Y=1 runs it. E2E_A11Y_ONLY=<regular expression> narrows the screens (a PR's own area). E2E_A11Y_WRITE=1 writes
 // what it found as the baseline (first at the release tag). E2E_A11Y_HITS_ZERO=1 also fails on any 24 x 24 finding the
 // exempt file does not name, baseline or not. E2E_A11Y_OUT=<dir> keeps the tables. Without a baseline file it reports.
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const MODES = ['default', 'dark', 'light'] as const
+const MODES = ['default', 'dark', 'light', 'contrast'] as const
+const CONTRAST_RULES = ['color-contrast', 'color-contrast-enhanced', 'link-in-text-block']
 const VIEWPORT = { width: 1440, height: 900 }
 const AT_ONCE = 2
 const MIN = 24
@@ -206,9 +211,14 @@ async function look(context: BrowserContext, job: Job): Promise<Screen> {
   const page = await context.newPage()
   try {
     await open(page, job)
-    const controls = (await page.evaluate(probeControls, { max: MAX_CONTROLS, drawer: DRAWER })) as Control[]
+    const contrast = job.mode === 'contrast'
+    const controls = contrast ? [] : (await page.evaluate(probeControls, { max: MAX_CONTROLS, drawer: DRAWER })) as Control[]
     // options() first: it replaces every option, the runOnly withTags() sets too, and axe then runs every rule it has
-    const axe = await new AxeBuilder({ page }).options({ resultTypes: ['violations', 'incomplete'] }).withTags(TAGS).analyze()
+    const builder = new AxeBuilder({ page }).options({ resultTypes: contrast ? ['violations', 'incomplete', 'passes'] : ['violations', 'incomplete'] })
+    const axe = await (contrast ? builder.withRules(CONTRAST_RULES) : builder.withTags(TAGS)).analyze()
+    if (contrast && !axe.passes.concat(axe.violations, axe.incomplete).some((r) => r.id === 'color-contrast-enhanced')) {
+      throw new Error('color-contrast-enhanced did not run')
+    }
     const nodes: { kind: 'violation' | 'incomplete'; rule: string; impact: string; target: string | null; extra: string }[] = []
     for (const v of axe.violations) for (const n of v.nodes) nodes.push({ kind: 'violation', rule: v.id, impact: n.impact ?? '', target: lastSelector(n.target), extra: '' })
     for (const v of axe.incomplete) for (const n of v.nodes) {
@@ -329,7 +339,9 @@ test.describe('accessibility — WCAG 2.2 A and AA by axe-core, and the size of 
       const gone: string[] = []
       for (const s of rows) {
         const held = new Set(baseline?.screens[s.id] ?? [])
-        for (const f of s.found) if (baseline && !held.has(line(f)) && !named(s.id, f)) fresh.push(`${s.id}: ${line(f)} (${f.extra})`)
+        // high contrast has no baseline: it is held to an empty list
+        const holds = (f: Finding) => (s.id.startsWith('contrast · ') ? false : held.has(line(f)))
+        for (const f of s.found) if ((baseline || s.id.startsWith('contrast · ')) && !holds(f) && !named(s.id, f)) fresh.push(`${s.id}: ${line(f)} (${f.extra})`)
         const now = new Set(s.found.map(line))
         for (const k of held) if (!now.has(k)) gone.push(`${s.id}: ${k}`)
       }
@@ -345,13 +357,14 @@ test.describe('accessibility — WCAG 2.2 A and AA by axe-core, and the size of 
       console.log(text.split('\n')[0])
       if (WRITE) {
         const made = { at: new Date().toISOString(), build: process.env.E2E_A11Y_BUILD || '', axe: 'tags ' + TAGS.join(' '), playwright: test.info().config.version }
-        const screens = Object.fromEntries(rows.map((s) => [s.id, s.found.map(line).sort()]))
+        const screens = Object.fromEntries(rows.filter((s) => !s.id.startsWith('contrast · ')).map((s) => [s.id, s.found.map(line).sort()]))
         fs.writeFileSync(BASELINE_FILE, JSON.stringify({ made, screens } satisfies Baseline, null, 1) + '\n')
         expect(fs.existsSync(BASELINE_FILE), 'the baseline was written').toBe(true)
       }
       if (!ONLY) expect(rows.length, 'screens and drawers looked at').toBeGreaterThan(200)
       expect(failed, 'screens and drawers that did not open').toEqual([])
       if (baseline && !WRITE) expect(fresh, 'findings the baseline does not hold: fix them, or name them in a11y-exempt.json with why').toEqual([])
+      else if (!WRITE) expect(fresh.filter((f) => f.startsWith('contrast · ')), 'high contrast findings: fix them, or name them in a11y-exempt.json with why').toEqual([])
       if (HITS_ZERO) expect(hitsLeft, 'controls under 24 x 24 CSS px without the spacing or inline exception').toEqual([])
     } finally {
       for (const context of contexts.values()) await context.close()
