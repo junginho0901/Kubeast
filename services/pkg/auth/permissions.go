@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 )
@@ -30,7 +31,8 @@ func CompactPermissions(m PermissionMatrix) map[string]any {
 	for _, id := range ids {
 		sorted := append([]string(nil), m[id]...)
 		sort.Strings(sorted)
-		key := strings.Join(sorted, "\x00")
+		// the count first: an empty list and a list of one empty key are not one list
+		key := fmt.Sprintf("%d\x00%s", len(sorted), strings.Join(sorted, "\x00"))
 		if first, ok := owner[key]; ok {
 			out[id] = first
 			continue

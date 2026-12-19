@@ -2,7 +2,7 @@
 
 # Upgrading from 0.8.3 to 0.8.4
 
-**Changes you must act on: none in the chart's values.** The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)). A script that calls Kubeast's API and sends a field a write route does not read now gets 400 naming that field: send only the fields the API documents ([1.7](#17-fields-a-write-request-does-not-read)). With `secrets.existingSecret`, check that the Secret holds the keys each service now reads by name, and that every model key, `KUBEAST_AI_KEY_*` included, is in `ai.apiKeysSecret` (the main Secret's `KUBEAST_AI_KEY_*` is no longer in ai-service's environment): a key not read is no longer in that service's environment ([1.10](#110-what-each-service-reads-from-the-main-secret)).
+**Changes you must act on: none in the chart's values, but the AI's behavior changes by itself.** Many `ai.*` values are on by default (the list in [1.16](#116-ai-values-on-by-default)), so values kept from 0.8.3 turn the AI's cause mode, its fuller tool answers and its extra reads on; to keep 0.8.3's AI, set every value of that list to `false`. The first rows of the shared live lists are new and off by default, so the live lists open as in 0.8.3; [2](#2-turning-the-first-rows-on) says how to turn them on and what they change. Check your custom roles: as soon as the pods run 0.8.4, a role that holds the role editor's Restart key restarts Deployments, StatefulSets and DaemonSets without `resource.<kind>.edit` ([1.1](#11-the-restart-key)). On a Claude subscription, a model setting that holds an answer length now limits each Claude Code run to it ([1.2](#12-claude-subscription-runs)). The bundled PostgreSQL restarts once for its fixed image; if your nodes pull through an image mirror or an allow list, add `postgres:18.7-alpine3.24` there before you upgrade ([1.6](#16-the-bundled-postgresql-image)). A script that calls Kubeast's API and sends a field a write route does not read now gets 400 naming that field: send only the fields the API documents ([1.7](#17-fields-a-write-request-does-not-read)). With `secrets.existingSecret`, check that the Secret holds the keys each service now reads by name, and that every model key, `KUBEAST_AI_KEY_*` included, is in `ai.apiKeysSecret` (the main Secret's `KUBEAST_AI_KEY_*` is no longer in ai-service's environment): a key not read is no longer in that service's environment ([1.10](#110-what-each-service-reads-from-the-main-secret)).
 
 This page is for an install of 0.8.3: what changes by itself, which values are new, how to turn the first rows on and off, what happens while the pods roll, and how to go back.
 The upgrade command is the one in [Getting started](getting-started.md#upgrade), with this release's `--version`.
@@ -14,13 +14,16 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - `features.sharedWatch.firstRows` and `features.sharedWatch.firstRowsCheck` are new and off, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, the chart renders what 0.8.3 rendered for them: k8s-service gains no variable, `GET /api/v1/cluster/features` has no `sharedWatch` key, and every frame of the live lists is the bytes it was ([1](#1-what-changes-by-itself)).
 - k8s-service's `/metrics` has two new counter families, at 0 while the first rows are off: `kubeast_shared_first_rows_total` and `kubeast_shared_first_rows_check_total` ([Metrics](metrics.md)). A counter, `kubeast_k8s_access_answers_dropped_total`, and a gauge, `kubeast_grant_watch_up`, are new too ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The off list of `PUT /api/v1/sharedwatch/off` takes `firstRows` and `checkFirstRows` ([Operations](operations.md)).
-- The database schema goes from 37 to 42: migration `00038_cluster_trace_store.sql` adds five empty columns to `clusters`, and the trace store of a cluster can then be chosen in Admin → Clusters → Edit ([1.14](#114-a-trace-store-for-each-cluster)). Migrations 39 to 42 only add empty tables and columns (`ai_answer_feedback`, `alert_incidents` with two columns of `alert_inbox`, `model_fallbacks` with `model_configs.context_tokens`, and four `oauth_*` tables); no row is written and no screen reads them until a feature that uses them is on.
+- The database schema goes from 37 to 43: migration `00038_cluster_trace_store.sql` adds five empty columns to `clusters`, and the trace store of a cluster can then be chosen in Admin → Clusters → Edit ([1.14](#114-a-trace-store-for-each-cluster)). Migrations 39 to 43 only add empty tables and columns (`ai_answer_feedback`, `alert_incidents` with two columns of `alert_inbox`, `model_fallbacks` with `model_configs.context_tokens`, four `oauth_*` tables, and `auth_user_teams` with `organizations.external_id` for [teams from groups](oidc.md#teams-from-groups), which is off by default); no row is written until a feature that uses them is used. Two of them are used without a switch: `ai_answer_feedback` gets a row when a signed-in person rates an answer, and `model_fallbacks` is read each time a saved model setting is chosen ([1.17](#117-what-works-without-a-switch)).
 - `images.postgres` is `postgres:18.7-alpine3.24`, so the bundled PostgreSQL pod restarts once during the upgrade ([1.6](#16-the-bundled-postgresql-image)).
 - The default install now watches each cluster's RBAC objects, and a binding or role an administrator removes stops what it covered at once instead of after up to a minute ([1.8](#18-access-answers-dropped-on-an-rbac-change)).
 - The target clusters need nothing new beyond the v0.7.4 RBAC file; a cluster given an older one needs it applied again, and until then answers end by their time ([Target cluster requirements](cluster-requirements.md)).
-- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, off by default and only effective with `ai.causeMode` on; nothing has to be done when you upgrade ([1.11](#111-two-new-ai-values-off)).
+- **If you leave the 0.8.3 values as they are, the AI features turn on.** `ai.causeMode` and the other `ai.*` values of the list in [1.16](#116-ai-values-on-by-default) are on by default in 0.8.4, also with values kept from 0.8.3 (`--reset-then-reuse-values`), so a why question in AI Chat and every alert investigation read more and use more tokens; set every value of that list to `false` to keep what 0.8.3 did.
+- `ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, only effective with `ai.causeMode` on; `ai.causeBriefPath` is on by default and `ai.causeCounterCheck` is off ([1.11](#111-two-new-ai-values), [1.16](#116-ai-values-on-by-default)).
 - `ai.causePathObjects`, `ai.causeReadScope` and `features.traceStore.backend: jaeger` are new alpha values, all off by default; nothing has to be done when you upgrade ([1.12](#112-three-new-switches-off)).
+- `features.prometheus.namespaceScopedReads`, `features.timelineDiff.enabled`, `features.networkPath.enabled`, `features.issuesWider` and `features.hygiene.reliabilityChecks` are new and off by default; nothing has to be done when you upgrade ([Configuration](configuration.md)).
 - `mcp.oauth.enabled` and `mcp.oauth.issuer` are new and off by default (`false` and empty), also with values kept from 0.8.3. Off, the chart renders what 0.8.3 rendered for them: no route, metadata or screen, and nothing has to be done when you upgrade.
+- `auth.oidc.teamSync.enabled` (with `prefix`, `mapping` and `maxGroups`) is new and off by default, also with values kept from 0.8.3. Off, the chart renders no team variable and the Teams screen lists what 0.8.3 listed, and nothing has to be done when you upgrade.
 - The role editor's Restart key (`resource.workload.restart`) now opens a workload's restart, on its button and through the AI ([1.1](#11-the-restart-key)).
 - On a Claude subscription: a model setting's answer length is used, an answer cut at its length reads as one answer, a failed run counts its tokens, and Claude Code keeps no session transcript on the pod's disk ([1.2](#12-claude-subscription-runs)).
 - A live list's socket that carries nothing is let go after 30 s instead of 60 s, and one that has not opened after 20 s; while the pods roll, a console and a k8s-service of different releases keep the 60 s ([1.3](#13-live-list-sockets), [3](#3-while-the-pods-roll)).
@@ -66,6 +69,7 @@ With the first rows off, the default, a list screen reads its list and reads it 
 - The heading of a cause answer's ruled-out hypotheses shows in the console's language, whatever language the question was in.
 - Cluster View's pod menu closes on a scroll of the page or of a box holding its pod card, not on any scroll.
 - On Access review, a roles table wider than its box no longer widens the page.
+- Account → Color mode has a fourth choice, High contrast: near-black text on white at 7:1. It is kept in the browser like the other modes and the system's contrast setting does not turn it on. A browser that chose High contrast shows the default colours after a rollback to 0.8.3.
 
 ### 1.5 Metrics and the off list
 
@@ -116,14 +120,14 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 - Redis users: with their keys in the main Secret (`redis.acl.existingSecretHasKeys: true`), no backend holds the others' passwords any more, and the install notes' warning of that is gone.
 - Roll the pods (they roll anyway: their spec changes). To see what a pod holds: `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'` names the variables the Deployment sets, no value.
 
-### 1.11 Two new AI values, off
+### 1.11 Two new AI values
 
-`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, these two values add no behavior of their own to ai-service's prompts, calls or answers, and nothing has to be done when you upgrade.
+`ai.causeCounterCheck` and `ai.causeBriefPath` are new alpha values, also with values kept from 0.8.3 (`--reset-then-reuse-values`). `ai.causeBriefPath` is on by default (it is in the list of [1.16](#116-ai-values-on-by-default)) and `ai.causeCounterCheck` is off; the defaults are in [Configuration](configuration.md).
 
 - Both do something only with `ai.causeMode` on; with it off, setting them changes nothing.
 - `ai.causeCounterCheck`: in AI Chat, an answer whose hypotheses name a main cause while another hypothesis is left open, or whose checks found something, gets one more model call before it is kept, with no tools and without the answer's text. If it finds the main cause refuted or asks for an object not yet read, it becomes one note and one more turn within the two notes. Once per answer, with an API key or a subscription alike.
 - `ai.causeBriefPath`: in AI Chat, the incident brief gets a section for the request path of the asked workload (the Service in front of it and the Services it calls: ready pods, NetworkPolicy, Warning events, changes; two reads more, within the tool result length, 12,000 characters by default), and the hypotheses rules ask for one Service on that path. No read is forced and no note is added.
-- To try them: `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. Both are listed in [Configuration](configuration.md).
+- To try the one that is off: `--set ai.causeMode=true --set ai.causeCounterCheck=true`. Both are listed in [Configuration](configuration.md).
 
 ### 1.12 Three new switches, off
 
@@ -139,7 +143,7 @@ In 0.8.3 ai-service, auth-service, session-service, tool-server, the ModelConfig
 
 ### 1.13 VictoriaLogs as the log store, off
 
-`features.logSearch.backend` is new, `loki` by default, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
+`features.logSearch.backend` now takes `victorialogs`; its default is `loki`, also with values kept from 0.8.3. An installation that reads Loki has nothing to do: its screens, requests, answers and tenant checks are as in 0.8.3.
 
 To read VictoriaLogs (v1.55.0 or later, alpha) instead, three values change together. They set the kind of the installation, which every cluster whose own store value has no prefix reads (a cluster can also name its own kind, below):
 
@@ -168,6 +172,53 @@ The trace tools (`traces_search`, `traces_get`, `traces_tags`, `traces_metrics`,
 - An answer without such an attribute is the same bytes as in 0.8.3, with or without a trace store of the cluster's own ([1.14](#114-a-trace-store-for-each-cluster)).
 - A TraceQL condition on one of these attributes still matches, and the AI then sees only that a trace matched, not the text.
 - Conversations stored before the upgrade keep the tool results they saved.
+
+### 1.16 AI values on by default
+
+**If you keep your 0.8.3 values, the AI features are on after the upgrade.** In 0.8.3 these `ai.*` values were off or did not exist; in 0.8.4 their default is `true`, and a release upgraded with `--reset-then-reuse-values` takes the new default for every one you did not set yourself:
+
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`, `alertWhyOrder`, `issuesEndedByObject`, `silenceScopeAll`, `alertWhyTiming`, `endedAcrossTools`, `changeLimitEffect`, `metricsAbsentPrometheus`, `metricNameParts`, `causeNoNote`, `causeClosingObject`, `causeEvidenceVerbatim`, `causeClosingJson`, `causeJsonQuotes`, `causeJsonFirst`, `causeClosingLabel`, `anomalyWorkloadPeaks`, `causeAnswerShort`, `alertRouting`, `causeCurrentStateFirst`, `emptyResultWhy`, `storeWarnings`, `emptyResultWhyRead`, `emptyResultKube`, `traceInsights`.
+
+- What you see: a question in AI Chat that asks why something fails, and every alert investigation, run in the cause question mode (`ai.causeMode`): more tool calls and an extra model call before the answer, so more tokens and a longer wait; tool answers say why they are empty or cut; a pod log read goes through the whole log; the changes view of the timeline is offered to the model. Each value's own words are in [Configuration](configuration.md).
+- Nothing new is read from the clusters beyond what the values list; the AI still needs a model and a key (or a Claude subscription) to answer at all, and with `ai.enabled: false` none of this runs.
+- To keep 0.8.3's behavior, set every value of the list to `false` in your values. `--set ai.causeMode=false` alone is not enough: the other values read only their own switch, not `ai.causeMode`, so they still change the shape of tool answers, the range of a log read and which extra reads are made. For example:
+
+  ```yaml
+  ai:
+    causeMode: false
+    logReadWhole: false
+    toolResultDetails: false
+    findNamespaces: false
+    pastHints: false
+    yamlSpecFirst: false
+    quietChanges: false
+    emptyResultWhy: false
+    emptyResultKube: false
+    refuseRepeatedReads: false
+    timelineChanges: false
+    traceInsights: false
+    alertRouting: false
+    windowValues: false
+  ```
+
+  and the same for every other name of the list.
+- A values file copied whole from 0.8.3 (with its `chartVersion` and image tag taken out) keeps the `false` it lists for the values 0.8.3 had, and takes the new default only for the values it lacks, so some of the list stay off and the rest turn on. Set every value of the list yourself.
+- Docker Compose is not the chart: its file names only `AI_CAUSE_MODE` and `AI_LOG_READ_WHOLE` (both `false` unless you set them) and no other switch of this list, so they stay off in a Compose install. Only the chart turns the list on.
+- Still off by default: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.latencySourceFind`, `ai.causeEndedNote`, `ai.causeEndedFirst`, `ai.causeEndedSaid`, `ai.causeQuestionWider`, `ai.causeCounterCheck`, `ai.causeValueLight`, `ai.toolResultsCompact`. [Configuration](configuration.md) has the full table of defaults.
+
+### 1.17 What works without a switch
+
+A few things of 0.8.4 have no value that turns them off, so they act as soon as the pods run it:
+
+- Rating an answer (the good and bad buttons in AI Chat): a signed-in person's mark is saved at once in `ai_answer_feedback`, and auth-service's AI Usage reads it ([Features](features.md)).
+- The next model list: `model_fallbacks` is read each time a saved model setting is chosen.
+- The **Incidents** tab of the alert inbox groups alerts by a fixed rule, with no model call ([AI alerts](ai-alerts.md)).
+
+### 1.18 The answers of /health
+
+- k8s-service's `/health` has no `audit.last_error` any more; the `audit` block keeps `writer`, `fail_closed`, `ready`, `write_failures` and `last_error_at`. The text of a failed audit write is in the log.
+- auth-service's and session-service's `/health` answer `database` as `connected` or `error`; it was `error: ` and the start of the driver's message.
+- A monitor that reads `last_error` or the text after `error: ` should read `last_error_at` or the log.
 
 ## 2. Turning the first rows on
 
@@ -203,6 +254,14 @@ With `firstRows` on, a live list of a kind whose list reads are shared gets its 
 - **The bundled PostgreSQL**: its pod is replaced once for the new image, and while the new one starts, requests that need the database fail ([1.6](#16-the-bundled-postgresql-image)).
 - **Fields a write request does not read**: a pod of 0.8.3 runs a request that a pod of 0.8.4 refuses for such a field, so a script that sends one gets 400 from some calls and not from others until every pod runs 0.8.4 ([1.7](#17-fields-a-write-request-does-not-read)).
 
+### 3.1 Signing in while the Deployments roll
+
+A person whose permissions do not fit the 3,800 bytes a browser keeps of the sign-in cookie gets a token that holds none of them (the claim `gl`), and every service reads them from auth-service. A service that does not yet know the claim, a pod not yet replaced by the upgrade, sees such a token with no permissions and answers 403 for it.
+
+- **Who.** A person whose permissions, written as 0.8.4 writes them, pass 3,800 bytes with the chart's 4096-bit signing key: Write and Read mixed over a few clusters, or Read on four clusters whose IDs are UUIDs (more clusters when the IDs are short). Such a person could not sign in under 0.8.3. The token is made when the person signs in or refreshes, which is every few minutes. The token an API key is exchanged for and the access token of an OAuth (MCP) grant are the same: they carry the mark on the same rule, when their grants do not fit, so one made during the upgrade gets 403 from a service not yet replaced. One made before the upgrade has all its permissions in it and goes on working.
+- **Until when.** Until every Deployment of the release, auth-service included, has rolled; each rolls on its own, so the person gets 403 from a service while that service or auth-service, which it asks for the permissions, still has an old pod. Signing in again does not change it.
+- **What to do.** Wait for the rollout (`kubectl rollout status` of each Deployment). Nothing else is needed, and nobody has to sign in again once it ends.
+
 ## 4. Turning them off
 
 - While the servers run: `{"off": {"firstRows": true}, "reason": "…"}` on `PUT /api/v1/sharedwatch/off`. Each k8s-service reads it within about 6 s, and from then on each list's next turn gets `ROWS_NONE` and its screen reads the list itself; the list reads and the watches stay shared ([Operations](operations.md)).
@@ -215,7 +274,8 @@ helm history kubeast -n kubeast                        # the revision of 0.8.3
 helm rollback kubeast <revision> -n kubeast
 ```
 
-- **Database**: nothing to undo. The five columns of migration 38 stay in `clusters`, the tables and columns of migrations 39 to 42 stay too, and the schema stays at 42; 0.8.3 starts on it, since it applies nothing when the database is past the version it requires (37), and it reads `clusters` by column names, so it ignores the new ones. Cluster lists and edits of the display name work in 0.8.3, and the trace store values you saved stay in the columns; after the next upgrade the cluster reads its own store again.
+- **Signing in**: a person whose permissions pass 3,800 bytes signs in on 0.8.4 with a token that carries the mark `gl: 1` instead of the permissions ([3.1](#31-signing-in-while-the-deployments-roll)). 0.8.3 does not know the mark and reads the token's empty permissions, so after a rollback such a person gets 403, and signing in again does not help because of 0.8.3's cookie limit. Before you roll back, give those people fewer roles, so their permissions fit in 3,800 bytes.
+- **Database**: nothing to undo. The five columns of migration 38 stay in `clusters`, the tables and columns of migrations 39 to 43 stay too, and the schema stays at 43; 0.8.3 starts on it, since it applies nothing when the database is past the version it requires (37), and it reads `clusters` by column names, so it ignores the new ones. Cluster lists and edits of the display name work in 0.8.3, and the trace store values you saved stay in the columns; after the next upgrade the cluster reads its own store again.
 - **Trace store authentication Secrets**: a cluster deleted while 0.8.3 runs leaves its `cluster-tracestore-<id>` Secret behind, since 0.8.3 does not know the name. Delete it by hand (`kubectl -n kubeast delete secret cluster-tracestore-<id>`). A cluster given its own trace store in 0.8.4 reads the installation's `features.traceStore` again in 0.8.3, or gets no trace reads where the installation has none.
 - **The bundled PostgreSQL** goes back to `postgres:18-alpine`, so its pod restarts once more. The data stays on its volume.
 - **Shared live lists**: 0.8.3 reads the `rows` field a screen sends as nothing, and an off list holding `firstRows` or `checkFirstRows` without them. The screens read their lists as in 0.8.3 once the pods have rolled ([3](#3-while-the-pods-roll)).

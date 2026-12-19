@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
 var (
@@ -133,6 +135,29 @@ func logFailure(err error) error {
 	return errors.New("kubectl failed: " + text)
 }
 
+// metricsAbsentWithPrometheus is the alternative of a metrics-server that is not there, where the cluster has a Prometheus
+// (AI_METRICS_ABSENT_PROMETHEUS): no metric name or number in it, the model finds the names itself.
+const metricsAbsentWithPrometheus = "This cluster has no metrics-server. Prometheus is connected: read container CPU, memory and throttling from its container series with prometheus_query (find names with prometheus_metrics). Use k8s_describe_resource for requests and limits."
+
+// metricsAbsentPrometheus is AI_METRICS_ABSENT_PROMETHEUS by the one switch rule (chart ai.metricsAbsentPrometheus), read at each call.
+func metricsAbsentPrometheus() bool { return config.EnvSwitch("AI_METRICS_ABSENT_PROMETHEUS") }
+
+// prometheusConnected asks k8s-service whether this cluster has a Prometheus that answers (the status route of the
+// Prometheus screens, as the caller): only a clear yes counts, a refusal or a failure reads as none.
+func prometheusConnected(ctx context.Context, headers http.Header) bool {
+	if len(scopedNamespaces(ctx)) > 0 && !config.EnvSwitch(promNamespaceScopedReadsEnv) {
+		return false // prometheus_query is refused to such a grant, so it is not the way to read usage for it
+	}
+	status, body, err := k8sServiceGet(ctx, headers, "/prometheus/status", nil)
+	if err != nil || status != http.StatusOK {
+		return false
+	}
+	var reply struct {
+		Available bool `json:"available"`
+	}
+	return json.Unmarshal(body, &reply) == nil && reply.Available
+}
+
 // failureResult turns a classified kubectl failure into the tool's JSON
 // result. ok is false when the error is not one the model can act on.
 func failureResult(ctx context.Context, headers http.Header, err error, kind, name, namespace string) (string, bool) {
@@ -194,6 +219,9 @@ func failureResult(ctx context.Context, headers http.Header, err error, kind, na
 			"feature":     f.Kind,
 			"reason":      strings.TrimPrefix(err.Error(), "kubectl failed: "),
 			"alternative": "This cluster has no metrics-server, so CPU/memory usage is not available. Use k8s_describe_resource (requests, limits, restarts) and k8s_get_events instead, and say that usage figures are unavailable here.",
+		}
+		if metricsAbsentPrometheus() && prometheusConnected(ctx, headers) {
+			result["alternative"] = metricsAbsentWithPrometheus
 		}
 	case "forbidden":
 		result = map[string]interface{}{

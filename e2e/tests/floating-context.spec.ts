@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { aiLayerScreens, clusterFor, prepareScreen, visitUrl } from './ai-layer-screens'
+import { aiLayerScreens, clusterFor, prepareScreen, switchedOff, visitUrl } from './ai-layer-screens'
 import { turnToRow } from './list-pages'
 import { sessionToken } from './session-token'
 
@@ -101,6 +101,7 @@ test.describe('floating chat screen data', () => {
     for (const visit of ['first', 'again']) {
       for (const [href, cluster] of MENUS) {
         const path = href.split('?')[0]
+        if (await switchedOff(page, href, cluster)) { console.log(`${href}: not asked, its chart switch is off on this install`); continue }
         await navigate(page, visitUrl(href, cluster))
         // Advanced Search sends its layer once something is searched
         await prepareScreen(page, href)

@@ -791,6 +791,7 @@ def _sub_private_key(text: str, stats: Stats) -> str:
 # as they were), and a password field that ended without an "@" is remembered so it is not read again from the next start.
 _URL_HEAD = re.compile(r"""(?<![A-Za-z0-9+.\-])([0-9+.\-]*+)([A-Za-z][A-Za-z0-9+.\-]*+://[^:/\s@"']++:)""", re.A)
 _URL_STOP = re.compile(r"""[@\s"']""", re.A)
+_URL_MASK = "<REDACTED:password>"
 
 
 def _sub_url_credentials(text: str, stats: Stats) -> str:
@@ -805,7 +806,9 @@ def _sub_url_credentials(text: str, stats: Stats) -> str:
             continue
         s = _URL_STOP.search(text, p)
         stop = s.start() if s else len(text)
-        if stop > p and stop < len(text) and text[stop] == "@":
+        if stop > p and stop < len(text) and text[stop] == "@" and text[p:stop] == _URL_MASK:
+            pos = stop + 1  # masked before: it stays as it is and is not counted again
+        elif stop > p and stop < len(text) and text[stop] == "@":
             out.append(text[at:h.start(2)])
             out.append(h.group(2) + "<REDACTED:password>@")
             at = pos = stop + 1

@@ -4,7 +4,7 @@ import { X, Loader2 } from 'lucide-react'
 import type * as MonacoApi from 'monaco-editor'
 import MonacoEditor, { type Monaco } from '@/components/monaco/CodeEditor'
 import { generateGlobalVarDeclarations } from './inferTypes'
-import { useColorMode } from '@/utils/colorMode'
+import { searchTheme, useColorMode } from '@/utils/colorMode'
 
 // monaco-editor 0.55 moved the TypeScript defaults to the top-level `typescript`; `languages.typescript` is no longer
 // set, and without these options the box offers the browser's globals (TextTrackCue) and none of the objects' fields.
@@ -59,7 +59,7 @@ export default function SearchQueryEditor({
   function handleEditorWillMount(m: Monaco) {
     // vs-dark paints an opaque #1e1e1e box inside the rounded field and over the
     // placeholder; these themes keep the field's own background.
-    for (const [name, base] of [['kubeast-search', 'vs-dark'], ['kubeast-search-light', 'vs']] as const) {
+    for (const [name, base] of [['kubeast-search', 'vs-dark'], ['kubeast-search-light', 'vs'], ['kubeast-search-contrast', 'hc-light']] as const) {
       m.editor.defineTheme(name, {
         base,
         inherit: true,
@@ -94,7 +94,7 @@ export default function SearchQueryEditor({
           <MonacoEditor
             height="28px"
             language="javascript"
-            theme={colorMode === 'light' ? 'kubeast-search-light' : 'kubeast-search'}
+            theme={searchTheme(colorMode)}
             value={value}
             beforeMount={handleEditorWillMount}
             onChange={v => onChange(v ?? '')}

@@ -7,13 +7,18 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
+
+// errInvalidToken is what a caller is told of a token that did not validate, whatever the reason.
+var errInvalidToken = errors.New("invalid token")
 
 // defaultClusterID mirrors cluster.Default without importing pkg/cluster (that
 // package drags client-go and pgx into this binary).
@@ -127,6 +132,15 @@ var namespaceAwareTools = map[string]struct{}{"k8s_find_resource": {}, "issues":
 // object data, so a scoped grant may call them without a namespace.
 var namespaceFreeTools = map[string]struct{}{"k8s_explain": {}, "clusters_list": {}}
 
+// promNamespaceScopedReadsEnv is the switch (chart features.prometheus.namespaceScopedReads) with which k8s-service adds
+// the grant's namespaces to every selector of a limited caller's Prometheus read: the three tools below then pass the
+// gate without a namespace, as namespaceAwareTools do, and k8s-service keeps them inside the grant. Off, they are
+// refused as before. The rules and the targets name no namespace and stay refused; so does the alert store.
+// ai-service keeps the same list and switch (permissions.PROMETHEUS_NAMESPACE_NARROWED_TOOLS).
+const promNamespaceScopedReadsEnv = "PROMETHEUS_NAMESPACE_SCOPED_READS"
+
+var promNamespaceNarrowedTools = map[string]struct{}{"prometheus_query": {}, "prometheus_metrics": {}, "prometheus_labels": {}}
+
 var errNamespaceScope = errors.New("namespace scope")
 
 // namespaceGate applies a namespace-scoped grant to a tool call: the call
@@ -140,7 +154,9 @@ func namespaceGate(payload auth.TokenPayload, clusterID, tool string, args map[s
 	if len(scope) == 0 || holdsRecordsOnAllClusters(payload, tool, args) {
 		return nil
 	}
-	if _, wide := clusterWideTools[tool]; wide {
+	_, promNarrowed := promNamespaceNarrowedTools[tool]
+	promNarrowed = promNarrowed && config.EnvSwitch(promNamespaceScopedReadsEnv)
+	if _, wide := clusterWideTools[tool]; wide && !promNarrowed {
 		return fmt.Errorf("%w: %s spans the cluster; your grant on %s is limited to namespaces %s", errNamespaceScope, tool, clusterID, strings.Join(scope, ", "))
 	}
 	if _, free := namespaceFreeTools[tool]; free {
@@ -152,7 +168,7 @@ func namespaceGate(payload auth.TokenPayload, clusterID, tool string, args map[s
 	}
 	ns, _ := args["namespace"].(string)
 	ns = strings.TrimSpace(ns)
-	if _, aware := namespaceAwareTools[tool]; aware && ns == "" {
+	if _, aware := namespaceAwareTools[tool]; (aware || promNarrowed) && ns == "" {
 		return nil
 	}
 	if ns == "" {
@@ -175,14 +191,16 @@ func authorizeToolCall(v tokenValidator, headers http.Header, tool, clusterID st
 	}
 	// A token made for an OAuth grant is taken only from a caller holding the services' internal token.
 	if auth.IsOAuthMarked(token) && !auth.MarkedTokenHopAllowedHeader(headers) {
-		return auth.TokenPayload{}, http.StatusUnauthorized, errors.New("invalid token")
+		return auth.TokenPayload{}, http.StatusUnauthorized, errInvalidToken
 	}
 	payload, err := v.Validate(token)
 	if errors.Is(err, auth.ErrSessionUnreadable) {
 		return auth.TokenPayload{}, http.StatusServiceUnavailable, err
 	}
 	if err != nil {
-		return auth.TokenPayload{}, http.StatusUnauthorized, err
+		// the text (a JWKS fetch error names auth-service's address) goes to the log, not to the caller
+		slog.Warn("tool-server: token refused", "error", err)
+		return auth.TokenPayload{}, http.StatusUnauthorized, errInvalidToken
 	}
 	if clusterID == "" {
 		clusterID = defaultClusterID

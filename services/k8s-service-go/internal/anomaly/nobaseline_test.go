@@ -335,6 +335,7 @@ func TestAnAnswerWithABaselineIsTheBytesItWas(t *testing.T) {
 	for i := 0; i < 4000; i++ {
 		results, order := randomResults(r), randomOrder(r)
 		got := AssembleWith("shop", nil, w, results, i%5, order)
+		got.CutByCheck = nil // the one field added since, with the peaks only (cut_by_check_test.go)
 		was := assembleBefore("shop", nil, w, results, i%5, order)
 		compared, none := valuesCompared(results)
 		if most := compared >= 3 && 2*none > compared; most != (got.NoBaseline != nil) ||

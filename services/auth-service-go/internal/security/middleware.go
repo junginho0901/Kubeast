@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -56,14 +58,26 @@ var (
 // ReadTokenVersion reads with lookup within TokenVersionReadTimeout, for the middleware and the internal token-version
 // route, and logs a read the timeout cut, whose 503 is otherwise the same as any other.
 func ReadTokenVersion(ctx context.Context, at *TokenVersionReadPlace, lookup TokenVersionLookup, userID, apiKeyID string) (auth.SessionState, error) {
-	limit := TokenVersionReadTimeout
-	readCtx, cancel := context.WithTimeoutCause(ctx, limit, errTokenVersionReadCut)
+	readCtx, cancel := context.WithTimeoutCause(ctx, TokenVersionReadTimeout, errTokenVersionReadCut)
 	defer cancel()
 	state, err := lookup(readCtx, userID, apiKeyID)
-	if err != nil && errors.Is(context.Cause(readCtx), errTokenVersionReadCut) {
-		at.noteCut(time.Now(), limit, err)
-	}
+	at.NoteCut(readCtx, err)
 	return state, err
+}
+
+// WithTokenVersionReadLimit is ctx with one TokenVersionReadTimeout for everything a token's session takes from the
+// database: the version (ReadTokenVersion) and the grants read after it share it, so a slow database cuts the second
+// read too (503 at the limit, not at the request's own) instead of holding a marked token for the whole request.
+func WithTokenVersionReadLimit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, TokenVersionReadTimeout, errTokenVersionReadCut)
+}
+
+// NoteCut logs a read of readCtx (or of a context under it) that failed because the limit cut it; any other error, or
+// none, is not noted.
+func (p *TokenVersionReadPlace) NoteCut(readCtx context.Context, err error) {
+	if err != nil && errors.Is(context.Cause(readCtx), errTokenVersionReadCut) {
+		p.noteCut(time.Now(), TokenVersionReadTimeout, err)
+	}
 }
 
 // noteCut counts a cut read and logs the first at once, then at most one line every tokenVersionCutLogEvery with the
@@ -129,19 +143,72 @@ func authTimeOf(claims map[string]any) int64 {
 // browser, from the HttpOnly session cookie named cookieName; cookie-authenticated
 // state changes must carry the X-Requested-With header (CSRF). A system token
 // ("sys") has no account and is refused.
-func AuthMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string) func(http.Handler) http.Handler {
-	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, false)
+//
+// A sign-in token marked auth.GrantsByLookupClaim holds none of its grants: this service reads them with grants (given
+// last; with none a marked token is granted nothing).
+func AuthMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, grants ...GrantsLookup) func(http.Handler) http.Handler {
+	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, false, firstGrants(grants))
+}
+
+// GrantsLookup reads what a token marked auth.GrantsByLookupClaim may do (handler.AuthHandler.TokenGrants): a person's,
+// or, with akid, those of the token the API key or OAuth grant akid made; tv is the token's version, which a cache of the
+// reads is keyed by.
+type GrantsLookup func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error)
+
+// GrantsCacheTTL is how long CachedGrants keeps what it read: as long as the other services keep the token-version answer.
+const GrantsCacheTTL = 30 * time.Second
+
+// CachedGrants keeps what lookup read for GrantsCacheTTL by person, key and token version, so a marked token's requests to
+// auth-service's own routes do not each read the database; a new version (a grant changed) reads again at once. A read
+// that failed is not kept.
+func CachedGrants(lookup GrantsLookup, ttl time.Duration) GrantsLookup {
+	type kept struct {
+		grants auth.TokenGrants
+		until  time.Time
+	}
+	var mu sync.Mutex
+	entries := map[string]kept{}
+	return func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
+		key := userID + "|" + akid + "|" + strconv.Itoa(tv)
+		now := time.Now()
+		mu.Lock()
+		if e, ok := entries[key]; ok && now.Before(e.until) {
+			mu.Unlock()
+			return e.grants, nil
+		}
+		mu.Unlock()
+		grants, err := lookup(ctx, userID, akid, tv)
+		if err != nil {
+			return auth.TokenGrants{}, err
+		}
+		mu.Lock()
+		for k, e := range entries {
+			if !now.Before(e.until) {
+				delete(entries, k)
+			}
+		}
+		entries[key] = kept{grants: grants, until: now.Add(ttl)}
+		mu.Unlock()
+		return grants, nil
+	}
+}
+
+func firstGrants(g []GrantsLookup) GrantsLookup {
+	if len(g) == 0 {
+		return nil
+	}
+	return g[0]
 }
 
 // InvestigatorReadMiddleware is AuthMiddleware for a read route an alert
 // investigation calls: while investigations are enabled it also takes the
 // investigator's token, as the token-version route does. That token has no account
 // row to check; its signature, expiry and permissions hold as for any other.
-func InvestigatorReadMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, enabled bool) func(http.Handler) http.Handler {
-	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, enabled)
+func InvestigatorReadMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, enabled bool, grants ...GrantsLookup) func(http.Handler) http.Handler {
+	return tokenMiddleware(jwtMgr, tokenVersion, cookieName, enabled, firstGrants(grants))
 }
 
-func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, takesInvestigator bool) func(http.Handler) http.Handler {
+func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookieName string, takesInvestigator bool, grantsFor GrantsLookup) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			tokenStr := ""
@@ -195,10 +262,13 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 			}
 
 			ctx := r.Context()
+			// one limit for the version and the grants a marked token reads after it
+			readCtx, cancelRead := WithTokenVersionReadLimit(r.Context())
+			defer cancelRead()
 			if tokenVersion != nil && sys == "" {
 				claimed, _ := claims["tv"].(float64) // JSON numbers decode as float64; missing claim = 0
 				akid, _ := claims["akid"].(string)
-				current, err := ReadTokenVersion(r.Context(), ReadInMiddleware, tokenVersion, userID, akid)
+				current, err := ReadTokenVersion(readCtx, ReadInMiddleware, tokenVersion, userID, akid)
 				if auth.ReadFailed(err) {
 					auth.RefuseSessionUnreadable(w)
 					return
@@ -251,6 +321,23 @@ func tokenMiddleware(jwtMgr *JWTManager, tokenVersion TokenVersionLookup, cookie
 
 			akid, _ := claims["akid"].(string)
 			payload := auth.TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: auth.ParseRoles(claims["roles"]), Namespaces: auth.ParseNamespaces(claims["ns"]), AuthTime: authTime, APIKeyID: akid, System: sys}
+			if auth.GrantsByLookup(claims) {
+				// the token holds none of its grants: only what the database says counts, none of it joined with the token's
+				payload.Perms, payload.Roles, payload.Namespaces = auth.PermissionMatrix{}, nil, nil
+				if grantsFor != nil {
+					tv, _ := claims["tv"].(float64)
+					grants, err := grantsFor(readCtx, userID, akid, int(tv))
+					if err != nil {
+						ReadInMiddleware.NoteCut(readCtx, err)
+						auth.RefuseSessionUnreadable(w)
+						return
+					}
+					payload.Perms, payload.Roles, payload.Namespaces = grants.Perms, grants.Roles, grants.Namespaces
+					if payload.Perms == nil {
+						payload.Perms = auth.PermissionMatrix{}
+					}
+				}
+			}
 			ctx = context.WithValue(ctx, auth.TokenPayloadContextKey(), payload)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

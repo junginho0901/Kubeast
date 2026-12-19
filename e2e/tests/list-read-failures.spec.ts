@@ -29,7 +29,7 @@ async function failReads(page: Page, pathname: string, when: (u: URL) => boolean
 const LISTS: { screen: string; read: string; when?: (u: URL) => boolean; readsAgain?: true }[] = [
   { screen: '/admin/clusters', read: '/api/v1/clusters', when: (u) => !u.searchParams.has('accessibleOnly') },
   { screen: '/admin/roles', read: '/api/v1/auth/roles' },
-  { screen: '/admin/organizations', read: '/api/v1/auth/organizations' },
+  { screen: '/admin/organizations', read: '/api/v1/auth/admin/organizations' },
   { screen: '/admin/audit', read: '/api/v1/auth/admin/audit-logs' },
   { screen: '/admin/session-recordings', read: '/api/v1/cluster/recordings' },
   { screen: '/admin/ai-usage', read: '/api/v1/auth/admin/ai-usage' },

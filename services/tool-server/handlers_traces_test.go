@@ -177,3 +177,45 @@ func TestTraces_AlternativeMatchesTheReason(t *testing.T) {
 		}
 	}
 }
+
+func TestTracesSearch_FullPageDoesNotSayNewest(t *testing.T) {
+	two := `{"traceId":"` + strings.Repeat("a", 32) + `","matched":1,"spans":[]},{"traceId":"` + strings.Repeat("b", 32) + `","matched":1,"spans":[]}`
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, fmt.Sprintf(`{"effectiveQuery":"q","traces":[%s]}`, two)
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "limit": 2}, bearer())
+	hint, _ := decode(t, out)["hint"].(string)
+	if err != nil || !strings.Contains(hint, "2 matches, not always the newest") || strings.Contains(hint, "The 2 newest") {
+		t.Fatalf("%v %s", err, out)
+	}
+}
+
+// A point timed before the window start stays in the answer (a store that times a point at its step's start puts window
+// data in it) and the answer counts them; with the details off the answer is what it was.
+func TestTracesMetrics_PointsBeforeTheWindowAreCountedAndKept(t *testing.T) {
+	const start, end = int64(1760443200), int64(1760443200 + 900)
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, fmt.Sprintf(`{"series":[{"metric":{"a":"1"},"points":[{"t":%d,"v":0.134},{"t":%d,"v":0.537}]},{"metric":{"a":"2"},"points":[{"t":%d,"v":1}]}]}`, start-300, end, start)
+	})
+	args := map[string]interface{}{"traceql": `{} | rate()`, "since_time": time.Unix(start, 0).UTC().Format(time.RFC3339), "until_time": time.Unix(end, 0).UTC().Format(time.RFC3339), "step": 900}
+	t.Setenv("AI_TOOL_RESULT_DETAILS", "true")
+	out, err := handleTracesMetrics(ctxFor("c1"), args, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	first := m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})
+	second := m["results"].([]interface{})[1].(map[string]interface{})["points"].([]interface{})
+	if len(first) != 2 || first[0].(map[string]interface{})["t"].(float64) != float64(start-300) || len(second) != 1 {
+		t.Fatalf("points %v %v", first, second)
+	}
+	if cut, _ := m["cut"].(string); !strings.Contains(cut, "1 points timed before the window start; they may count") {
+		t.Fatalf("cut %q", cut)
+	}
+	t.Setenv("AI_TOOL_RESULT_DETAILS", "false")
+	out, _ = handleTracesMetrics(ctxFor("c1"), args, bearer())
+	m = decode(t, out)
+	if n := len(m["results"].([]interface{})[0].(map[string]interface{})["points"].([]interface{})); n != 2 || m["cut"] != nil {
+		t.Fatalf("details off: %d points, %v", n, m["cut"])
+	}
+}

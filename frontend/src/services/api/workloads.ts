@@ -11,6 +11,7 @@ import type {
   JobInfo,
   PDBInfo,
   ReplicaSetInfo,
+  RevisionDiff,
   StatefulSetInfo,
   VPAInfo,
 } from './types'
@@ -180,6 +181,16 @@ export const workloadsApi = {
   getWorkloadRevisions: async (namespace: string, name: string, kind: string): Promise<any[]> => {
     const plural = kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets'
     const { data } = await client.get(`/cluster/namespaces/${namespace}/${plural}/${name}/revisions`)
+    return data
+  },
+
+  // The pod templates of two kept revisions as a unified diff, no value in it (features.timelineDiff); from 0/absent = the
+  // revision before `to`, to absent = the newest.
+  getWorkloadRevisionDiff: async (namespace: string, name: string, kind: string, from?: number, to?: number): Promise<RevisionDiff> => {
+    const params: Record<string, number> = {}
+    if (from) params.from = from
+    if (to) params.to = to
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/revisions/diff`, { params })
     return data
   },
 

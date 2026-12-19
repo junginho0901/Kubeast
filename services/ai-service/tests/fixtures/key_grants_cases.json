@@ -1,0 +1,29 @@
+{
+  "_": "A person's grants cut to the clusters and role ceiling of an API key or an OAuth grant (auth-service handler cutGrantsToKey): the grants the exchanged token holds and the token-version answer for it gives. Lists are sorted.",
+  "cases": [
+    {
+      "name": "the Read ceiling takes a Write role down to Read and keeps the key's cluster only",
+      "grants": {"permissions": {"c1": ["menu.dashboard", "resource.*.read", "resource.pod.delete"], "c2": ["resource.*.read"]}, "roles": {"c1": "Write", "c2": "Read"}, "ns": {"c1": ["web"], "c2": ["api"]}},
+      "cluster_ids": ["c1"], "ceiling": "Read", "ceiling_perms": ["menu.dashboard", "resource.*.read"],
+      "want": {"permissions": {"c1": ["menu.dashboard", "resource.*.read"]}, "roles": {"c1": "Read"}, "ns": {"c1": ["web"]}}
+    },
+    {
+      "name": "a cluster the person holds nothing on is left out",
+      "grants": {"permissions": {"c1": ["menu.dashboard"]}, "roles": {"c1": "Read"}, "ns": {}},
+      "cluster_ids": ["c9"], "ceiling": "Read", "ceiling_perms": ["menu.dashboard"],
+      "want": {"permissions": {}, "roles": {}, "ns": {}}
+    },
+    {
+      "name": "a global admin reaches each listed cluster at the ceiling, and no more",
+      "grants": {"permissions": {"*": ["*"], "c1": ["menu.dashboard"]}, "roles": {}, "ns": {}},
+      "cluster_ids": ["c1", "c2"], "ceiling": "Read", "ceiling_perms": ["menu.dashboard", "resource.*.read"],
+      "want": {"permissions": {"c1": ["menu.dashboard", "resource.*.read"], "c2": ["menu.dashboard", "resource.*.read"]}, "roles": {"c1": "Read", "c2": "Read"}, "ns": {}}
+    },
+    {
+      "name": "a custom role keeps its name and only what the ceiling also grants",
+      "grants": {"permissions": {"c1": ["menu.dashboard", "resource.pod.delete"]}, "roles": {"c1": "Ops"}, "ns": {}},
+      "cluster_ids": ["c1"], "ceiling": "Write", "ceiling_perms": ["menu.*", "resource.*.read"],
+      "want": {"permissions": {"c1": ["menu.dashboard"]}, "roles": {"c1": "Ops"}, "ns": {}}
+    }
+  ]
+}

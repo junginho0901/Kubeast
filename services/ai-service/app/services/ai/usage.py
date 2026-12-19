@@ -171,13 +171,17 @@ def share_of(usage: dict[str, Any], *, provider: Optional[str], model: Optional[
 
 def usage_event(usage: Any, *, prompt_chars: int = 0) -> dict[str, Any]:
     """One model call's usage as the SSE `usage` event carries it."""
-    return {
+    event = {
         "prompt_tokens": _field(usage, "prompt_tokens"),
         "completion_tokens": _field(usage, "completion_tokens"),
         "total_tokens": _field(usage, "total_tokens") or (_field(usage, "prompt_tokens") + _field(usage, "completion_tokens")),
         "cached_tokens": _cached_tokens(usage),
         "prompt_chars": int(prompt_chars or 0),
     }
+    created = _field(usage, "cache_creation_input_tokens")
+    if created:  # written to the provider's cache this call, a part of prompt_tokens (a run of Claude Code reports it)
+        event["cache_creation_tokens"] = created
+    return event
 
 
 def message_usage(usage: dict[str, Any], *, model: Optional[str]) -> Optional[dict[str, Any]]:
