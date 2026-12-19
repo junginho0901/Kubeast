@@ -1104,9 +1104,9 @@ ai:
   # Off: the answers, the queries and the tool description are the bytes they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   anomalyWorkloadPeaks: true
-  # In AI Chat's cause question mode: one rules line says to write the cause and the calls that show it in a paragraph or two, one
-  # line of evidence for each call, and no command to fix it unless the user asks; the closing block and the JSON stay as the rules
-  # have them. Needs ai.causeMode. Off: the rules are the bytes they were.
+  # In AI Chat's cause question mode: one rules line says to write the cause and the calls that show it in a paragraph or two, with
+  # at most four lines of evidence, one for each of the calls that show it best, and no command to fix it unless the user asks; the
+  # closing block and the JSON stay as the rules have them. Needs ai.causeMode. Off: the rules are the bytes they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeAnswerShort: true
   # In the incident brief of AI Chat's cause question mode, each candidate's pods are a table of how they are now, up to six rows: the

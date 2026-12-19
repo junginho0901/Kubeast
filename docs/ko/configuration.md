@@ -361,7 +361,7 @@ ai:
   causeClosingLabel: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 질문이 목록에서 객체가 어떻게 고장 났는지의 라벨을 고르라 하고 딱 맞는 것이 없으면, 대는 객체의 고장에 가장 가까운 라벨을 고릅니다. 목록이 측정이나 값에 두는 라벨은 고장 난 객체를 대지 않는 답에만 씁니다.
   causeEndedSaid: false # (alpha) causeEndedNote와 함께: 끝난 주 원인에 대한 초안 자신의 문장이 이미 끝났다고 말하면(영어·한국어 고정 낱말 목록) 끝난 노트를 주지 않습니다.
   anomalyWorkloadPeaks: false # (alpha) anomaly_rank의 지표 점검(재시작, 메모리 한도 근접, CPU 스로틀)을 그 파드를 가진 워크로드 단위로 비교합니다(파드 중 최고값, 재시작은 파드 합계도 봄, 소유자가 없는 파드는 그 파드). 스로틀 비율은 5분 구간이 5분 연속으로 문턱을 넘은 가장 높은 값도 세고, 아무것도 못 찾은 점검은 가장 높은 값 세 개(`highest`)를 보이며, 앞 창과 달라진 CPU·메모리 한도가 있는 워크로드는 `limit_changes`로 알립니다. 목록에서 잘린 발견은 점검 이름별로 `findings_cut_by_check`에 셉니다. 문턱은 그대로입니다.
-  causeAnswerShort: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 원인과 그것을 보인 호출을 한두 문단으로, 호출 하나에 근거 한 줄로 쓰고, 묻지 않으면 고치는 명령은 쓰지 않습니다. 닫는 블록과 JSON은 규칙대로입니다.
+  causeAnswerShort: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 규칙(경보 조사는 아님)에 한 줄을 더합니다. 원인과 그것을 보인 호출을 한두 문단으로, 근거는 그것을 가장 잘 보인 호출 하나에 한 줄씩 최대 네 줄로 쓰고, 묻지 않으면 고치는 명령은 쓰지 않습니다. 닫는 블록과 JSON은 규칙대로입니다.
   causeCurrentStateFirst: false # (alpha) causeMode와 함께: AI Chat의 원인 질문 모드 브리프에서 후보마다 파드를 지금 상태 표로 보입니다(최대 여섯 줄: 준비 수, 상태, 노드. 파드 묶음은 개수와 재시작한 수). 브리프가 이미 읽은 resource graph에서 가져오며 읽기는 늘지 않습니다.
   emptyResultWhy: false # (alpha) prometheus_query와 loki_query의 빈 답에 한 줄(`empty_why`)을 붙입니다. prometheus_query는 질의가 이름 댄 지표의 시리즈가 저장소에 있는지(읽기 한 번 더), loki_query는 줄 필터나 선택자만으로 아무것도 안 맞았을 수 있는지를 읽은 창과 함께 말합니다.
   toolResultsCompact: false # (alpha) JSON인 도구 결과를 모델에게는 키와 순서는 그대로, 들여쓰기 없이 한 줄로 보냅니다. 모델 길이에서 자르는 결과에 더 많이 들어갑니다. 화면, 저장된 메시지, `ai.toolResultsJSON`의 꼴은 전과 같습니다. 원인 기록에는 결과들·첫 요청·답의 콘솔 링크가 차지한 양(`result_chars`, `input_parts`, `answer_links`)도 숫자로만 남깁니다.
