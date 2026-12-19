@@ -71,3 +71,26 @@ func TestStoreToolsAnswerAnUnreachedServiceWithTheFailure(t *testing.T) {
 		}
 	}
 }
+
+// The calls to auth-service, ai-service and the kubeconfig fetch word a refused connection as the k8s-service calls do:
+// the text holds no address.
+func TestPeerCallsWordAnUnreachedServiceWithoutAnAddress(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close()
+	origK8s, origAuth, origAI := k8sServiceURL, authServiceURL, aiServiceURL
+	k8sServiceURL, authServiceURL, aiServiceURL = url, url, url
+	defer func() { k8sServiceURL, authServiceURL, aiServiceURL = origK8s, origAuth, origAI }()
+	_, _, _, authErr := authServiceReadAt(context.Background(), bearer(), "/x", nil)
+	_, _, aiErr := aiServiceDo(context.Background(), bearer(), http.MethodGet, "/x", nil)
+	_, _, _, kcErr := fetchClusterKubeconfig(context.Background(), "c1", bearer())
+	for name, err := range map[string]error{"auth-service": authErr, "ai-service": aiErr, "kubeconfig fetch": kcErr} {
+		if err == nil {
+			t.Fatalf("%s: no error", name)
+		}
+		host := strings.TrimPrefix(url, "http://")
+		if strings.Contains(err.Error(), host) || strings.Contains(err.Error(), "127.0.0.1") || strings.Contains(err.Error(), "http://") || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: %q", name, err)
+		}
+	}
+}

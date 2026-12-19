@@ -222,7 +222,7 @@ func fetchClusterKubeconfig(ctx context.Context, clusterID string, headers http.
 
 	resp, err := kcHTTP.Do(req)
 	if err != nil {
-		return "", false, protected, fmt.Errorf("kubeconfig fetch for %q: %w", clusterID, err)
+		return "", false, protected, &unreachedError{what: fmt.Sprintf("kubeconfig fetch for %q", clusterID), cause: err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
