@@ -188,8 +188,8 @@ func TestEngineBareReplicaSetsStayApart(t *testing.T) {
 	r := engineRun(t, []string{
 		minuteSeries("kube_pod_owner", stateLabels+`,pod="a-1",owner_kind="ReplicaSet",owner_name="a",owner_is_controller="true"`, 0, 120, constant(1)),
 		minuteSeries("kube_pod_owner", stateLabels+`,pod="b-1",owner_kind="ReplicaSet",owner_name="b",owner_is_controller="true"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="a",owner_kind="<none>",owner_name="<none>",owner_is_controller="true"`, 0, 120, constant(1)),
-		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="b",owner_kind="<none>",owner_name="<none>",owner_is_controller="true"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="a",owner_kind="<none>",owner_name="<none>",owner_is_controller="<none>"`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="b",owner_kind="<none>",owner_name="<none>",owner_is_controller="<none>"`, 0, 120, constant(1)),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="a-1"`, 0, 120, periodsFrom(0)),
 		minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="a-1"`, 0, 120, throttledFrom(0, constant(0.05))),
 		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="b-1"`, 0, 120, periodsFrom(0)),
@@ -288,4 +288,19 @@ func TestEngineAPodWithTwoOwnersStillGetsItsWorkload(t *testing.T) {
 		t.Fatalf("not run: %q", r.NotRun)
 	}
 	findingOf(t, r, "Deployment/two")
+}
+
+// A pod whose owner series has no owner_is_controller label (an older kube-state-metrics) has no workload, as a pod with no
+// owner has: it keeps its own finding and the query does not fail.
+func TestEngineAPodWithNoControllerLabelStaysItsOwn(t *testing.T) {
+	r := engineRun(t, []string{
+		minuteSeries("kube_pod_owner", stateLabels+`,pod="old-1",owner_kind="ReplicaSet",owner_name="old-rs",owner_is_controller=""`, 0, 120, constant(1)),
+		minuteSeries("kube_replicaset_owner", stateLabels+`,replicaset="old-rs",owner_kind="Deployment",owner_name="old",owner_is_controller=""`, 0, 120, constant(1)),
+		minuteSeries("container_cpu_cfs_periods_total", cadvLabels+`,pod="old-1"`, 0, 120, periodsFrom(0)),
+		minuteSeries("container_cpu_cfs_throttled_periods_total", cadvLabels+`,pod="old-1"`, 0, 120, throttledFrom(0, constant(0.05))),
+	}, CheckCPUThrottling)
+	if r.NotRun != "" {
+		t.Fatalf("not run: %q", r.NotRun)
+	}
+	findingOf(t, r, "Pod/old-1")
 }
