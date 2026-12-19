@@ -31,7 +31,7 @@ func lokiGet(ctx context.Context, headers http.Header, namespace, path string, q
 	}
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		out, ok, ferr := featureFailure("logSearch", alternative, status, body)
