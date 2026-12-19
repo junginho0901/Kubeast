@@ -16,7 +16,7 @@ import (
 // those of a person with many clusters): the services read them from the answer of the token-version lookup they make
 // for the user anyway. These tests hold the conditions that keep that from granting more than the person has:
 //  1. the answer's grants are the only grants of such a token, never joined with the token's;
-//  2. a token of an API key or of the investigator never takes grants from the answer;
+//  2. a token with no mark and the investigator's never take grants from the answer (a marked API-key token takes those of its own key);
 //  3. a marked token with no answer that has grants (an older auth-service, the lookup off) is granted nothing;
 //  4. an outage is bridged by an answer read within the stale TTL that had the grants, and by nothing else.
 
