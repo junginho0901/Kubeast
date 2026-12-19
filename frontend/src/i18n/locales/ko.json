@@ -2780,6 +2780,8 @@
     "clusterMetrics": "클러스터 리소스 사용률"
   },
   "clusterView": {
+    "nodesRefused": "노드 상태를 표시하지 않습니다: 노드를 조회할 권한이 없습니다.",
+    "nodesNotRead": "노드 상태를 읽지 못해 NotReady 노드를 표시하지 못했습니다: {{reason}}",
     "rbac": {
       "serviceAccountDirect": "ServiceAccount(직접)",
       "match": {
