@@ -1393,7 +1393,15 @@ class Turn:
 
     def visible(self, text: str) -> int:
         """How much of the text being written may be shown now (cause_ledger.visible): all of it without the ledger."""
+        if self.ledger and self._json_ending():
+            return 0  # the ruled-out part goes in front of the closing object, so nothing of the answer is sent before its end
         return cause_ledger.visible(text) if self.ledger else len(text)
+
+    def _json_ending(self) -> bool:
+        """ai.causeClosingJson: the question asks for an answer that ends with a JSON object."""
+        from app.services.ai import cause_closing_json
+
+        return self.json_asked and cause_closing_json.on()
 
     def shown(self, text: Optional[str], *, final: bool = True, scope: bool = True, sent: int = 0) -> str:
         """The text as the chat shows and saves it (cause_ledger.shown): as it is without the ledger. With
@@ -1402,7 +1410,7 @@ class Turn:
         if not self.ledger or not text:
             return text or ""
         try:
-            out = cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final)
+            out = cause_ledger.shown(text, self._ledger_calls(), korean=self.korean, final=final, json_ending=self._json_ending())
         except Exception as e:  # noqa: BLE001 - the text without its block, no ruled-out part
             from app.services.ai.debug_dump import log, safe_error
 

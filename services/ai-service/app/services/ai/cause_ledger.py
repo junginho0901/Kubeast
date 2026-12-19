@@ -349,15 +349,24 @@ def ruled_out(got: Read, calls: Sequence[cause_verify.Call], *, korean: bool) ->
     return _HEAD[korean] + "\n" + "\n".join(lines) + "\n" if lines else ""
 
 
-def shown(text: Optional[str], calls: Sequence[cause_verify.Call], *, korean: bool, final: bool = True) -> str:
+def shown(text: Optional[str], calls: Sequence[cause_verify.Call], *, korean: bool, final: bool = True, json_ending: bool = False) -> str:
     """The text as the chat shows and keeps it: without its hypotheses blocks and, for the answer (`final`), the ruled-out
-    hypotheses where the last one stood. Up to the space before the first block it is the text as written (visible)."""
+    hypotheses where the last one stood. Up to the space before the first block it is the text as written (visible).
+    With `json_ending` (the question asked for a closing JSON object) the ruled-out part goes in front of that object, which stays
+    the end of the answer; the text is then not shown before its end (Turn.visible)."""
     text = text or ""
     got = read(text, calls)
     if got.at < 0:
         return text
     part = ruled_out(got, calls, korean=korean) if final and got.status == "ok" else ""
-    return "\n\n".join(p for p in (got.bare[:got.at].rstrip(), part.rstrip(), got.bare[got.at:].strip()) if p)
+    head = got.bare[:got.at].rstrip()
+    if json_ending and part:
+        from app.services.ai import cause_closing_json
+
+        start = cause_closing_json.closing_start(head)
+        if start >= 0:
+            return "\n\n".join(p for p in (head[:start].rstrip(), part.rstrip(), head[start:].strip(), got.bare[got.at:].strip()) if p)
+    return "\n\n".join(p for p in (head, part.rstrip(), got.bare[got.at:].strip()) if p)
 
 
 def record(got: Read) -> dict:
