@@ -80,10 +80,12 @@ test('Timeline: an opened diff stays on its workload through Refresh with a new 
   const rowOf = (name: string) => page.getByTestId('timeline-row').filter({ hasText: `Deployment/${name}` })
   await rowOf('alpha').getByTestId('rollout-diff-toggle').click()
   await expect(rowOf('alpha').getByTestId('revision-diff')).toBeVisible()
-  extra = 3
+  extra = 1
   await page.getByRole('button', { name: /^Refresh$/ }).click()
+  // the new event is on the list: only then is what the rows hold read
+  await expect(page.getByText('Reason1000', { exact: true })).toBeVisible()
   await expect(rowOf('alpha').getByTestId('revision-diff')).toBeVisible()
   await expect(page.getByTestId('revision-diff')).toHaveCount(1)
-  await page.getByTestId('timeline-pager').getByRole('button').filter({ has: page.locator('svg') }).last().click()
+  await page.getByTestId('timeline-pager').getByRole('button', { name: 'Next' }).click()
   await expect(page.getByTestId('revision-diff')).toHaveCount(0)
 })
