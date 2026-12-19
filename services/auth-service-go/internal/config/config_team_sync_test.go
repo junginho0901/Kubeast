@@ -26,6 +26,13 @@ func TestDisableUnusableTeamSync(t *testing.T) {
 		{"a mapping onto a cluster group", func() Config {
 			return teamCfg(TeamSyncConfig{Mapping: map[string]string{"kubeast:cluster:p:Read": "p"}})
 		}, "OIDC_CLUSTER_GROUP_PREFIX"},
+		{"an entry with no equal sign", func() Config { return teamCfg(TeamSyncConfig{BadMapping: []string{"sre"}}) }, "want <group>=<team name>"},
+		{"two groups of one team", func() Config {
+			return teamCfg(TeamSyncConfig{Mapping: map[string]string{"a": "same", "b": "same"}})
+		}, "both the team"},
+		{"two groups of two teams", func() Config {
+			return teamCfg(TeamSyncConfig{Mapping: map[string]string{"a": "one", "b": "two"}})
+		}, ""},
 		{"a limit under 1", func() Config { c := teamCfg(TeamSyncConfig{}); c.OIDC.TeamSync.MaxGroups = -1; return c }, "MAX_GROUPS"},
 		{"no groups claim and no Google", func() Config { c := teamCfg(TeamSyncConfig{}); c.OIDC.GroupsClaim = ""; return c }, "no source of groups"},
 		{"no groups claim, with Google", func() Config {
@@ -56,5 +63,18 @@ func TestLoadTeamSyncDefaultsAreOff(t *testing.T) {
 	c := Load().OIDC.TeamSync
 	if c.Enabled || c.Prefix != "" || len(c.Mapping) != 0 || c.MaxGroups != 200 {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// A mapping entry with no "=" (or no group or no name) is reported, not only dropped: dropped, a mapping meant to
+// narrow the sync would be empty and every group would be a team.
+func TestLoadTeamSyncMappingReportsWhatItDrops(t *testing.T) {
+	t.Setenv("OIDC_TEAM_GROUP_MAPPING", "sre, a=platform ,=x,y=,00000000-aaaa:platform")
+	c := Load().OIDC.TeamSync
+	if len(c.Mapping) != 1 || c.Mapping["a"] != "platform" {
+		t.Fatalf("mapping %v", c.Mapping)
+	}
+	if strings.Join(c.BadMapping, "|") != "sre|=x|y=|00000000-aaaa:platform" {
+		t.Fatalf("bad %v", c.BadMapping)
 	}
 }
