@@ -4,6 +4,8 @@ import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { fmtRel } from '../detailFormat'
 import { Tx } from '../DetailCommon'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import RevisionDiffPanel from './RevisionDiffPanel'
 
 interface TriggerToast {
   type: 'success' | 'error'
@@ -13,6 +15,8 @@ interface TriggerToast {
 interface Props {
   // "<Kind> <namespace>/<name>", for the floating chat
   target: string
+  // the workload, for the revision diff under the rollback list
+  workload?: { namespace: string; name: string; kind: string }
   triggerToast: TriggerToast | null
   dismissToast: () => void
   triggerDialogOpen: boolean
@@ -28,6 +32,7 @@ interface Props {
 
 export default function WorkloadDialogs({
   target,
+  workload,
   triggerToast,
   dismissToast,
   triggerDialogOpen,
@@ -42,6 +47,8 @@ export default function WorkloadDialogs({
 }: Props) {
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, o?: Record<string, any>) => t(key, { defaultValue: fallback, ...o })
+  const diffOn = useClusterFeatures().data?.timelineDiff?.enabled === true
+  const currentRevision = Array.isArray(revisions) ? revisions.find((r: any) => r.is_current)?.revision : undefined
   const action = triggerDialogOpen ? 'run now' : rollbackDialogOpen ? 'rollback' : null
   useAIContext(action ? {
     source: 'WorkloadDialogs',
@@ -90,7 +97,7 @@ export default function WorkloadDialogs({
 
       {rollbackDialogOpen && (
         <ModalOverlay onClose={() => { if (!rollbackMut.isPending) setRollbackDialogOpen(false) }}>
-          <div className="bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full max-w-lg" onClick={e => e.stopPropagation()}>
+          <div className={`bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full ${diffOn ? 'max-w-4xl' : 'max-w-lg'}`} onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-semibold text-ink mb-3">{tr('rollback.title', 'Rollback')}</h3>
             <p className="text-sm text-slate-400 mb-4">{tr('rollback.selectRevision', 'Select a revision to rollback to')}</p>
             {!revisions ? (
@@ -128,6 +135,12 @@ export default function WorkloadDialogs({
                   </label>
                 ))}
               </div>
+            )}
+            {diffOn && workload && selectedRevision != null && currentRevision != null && selectedRevision !== currentRevision && (
+              <>
+                <p className="mt-3 text-xs text-slate-400">{tr('revisionDiff.rollbackChanges', 'What this rollback changes:')}</p>
+                <RevisionDiffPanel namespace={workload.namespace} name={workload.name} kind={workload.kind} from={currentRevision} to={selectedRevision} />
+              </>
             )}
             <ActionFailure error={rollbackMut.error} action="rollback" testId="rollback-error" className="mt-3" />
             <div className="flex flex-wrap justify-end gap-3 mt-4">

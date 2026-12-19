@@ -176,6 +176,29 @@ def path_on() -> bool:
     return switch.env_on("AI_CAUSE_BRIEF_PATH")
 
 
+def current_state_on() -> bool:
+    """AI_CAUSE_CURRENT_STATE_FIRST (chart ai.causeCurrentStateFirst, nothing without ai.causeMode): each candidate's pods in the
+    brief are a table of how they are now (ready, status, node; a group of pods its count and how many restarted), up to
+    CURRENT_PODS_MAX of them, read from the resource graph the brief already holds."""
+    from app.services import switch
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_CURRENT_STATE_FIRST") and cause_mode.on()
+
+
+# How many pods of a candidate the table of current state names.
+CURRENT_PODS_MAX = 6
+
+
+def _current_pod(n: dict) -> str:
+    """One row of the table: a pod as "name ready status on node", a group of pods as "N pods status, M restarted"."""
+    if n.get("group"):
+        row = f"{n.get('count')} pods {n.get('status') or ''}".strip()
+        return row + (f", {n['restarted']} restarted" if n.get("restarted") else "")
+    row = " ".join(str(x) for x in (n.get("name"), n.get("ready"), n.get("status")) if x)
+    return row + (f" on {n['nodeName']}" if n.get("nodeName") else "")
+
+
 # A host an environment value calls: scheme://host or host:port (cause_object reads the same values for its checks), each
 # label as DNS writes it, so a value is read in time linear in its length.
 _HOST_LABEL = r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?"
@@ -430,9 +453,17 @@ class Change:
     note: str = ""
     source: str = ""          # changes | changed_near | rollouts
     relation: str = ""        # changed_near's own relation to its row
+    old: Optional[str] = None  # the view's `from` and `to` of a change that names no field (a scale, a condition)
+    new: Optional[str] = None
+    again: Optional[datetime] = None  # ai.causeReverted: when the same object's same field was changed next (mark_changed_again)
+    reverted: bool = False            # ai.causeReverted: a later change of that field put the value before this change back
 
     def shown(self, start: Optional[datetime], link: str = "") -> dict:
         out: dict[str, Any] = {"when": _stamp(self.when) if self.when else None, "object": _said(self.key), "what": self.what}
+        if self.again is not None:
+            out["changed_again"] = _stamp(self.again)
+            if self.reverted:
+                out["reverted"] = True
         if self.by:
             out["by"] = self.by
         if self.fields:
@@ -443,6 +474,61 @@ class Change:
             out["link"] = link
         out["from_start"] = from_start(self.when, start)
         return out
+
+
+_KEY_STOP = frozenset(("added", "removed", "changed", "and", "more"))
+
+
+def _entries_of(ch: Change) -> list[tuple[str, Optional[str], Optional[str], Optional[frozenset]]]:
+    """What a change set, as (field, from, to, keys): a line of `fields` ("name: a → b", or "name: changed KEY, KEY" for keys
+    only), else, for a change that names no field but has a `to` (a scale), (what, from, to, None); else nothing: a write
+    that says nothing of what it set (a ConfigMap's) is not told apart from another write of the same object."""
+    out = []
+    for line in ch.fields:
+        name, _, rest = line.partition(":")
+        rest = rest.strip()
+        if " → " in rest:
+            a, _, b = rest.partition(" → ")
+            out.append((name, None if a.strip() in ("", "?") else a.strip(), None if b.strip() in ("", "?") else b.strip(), None))
+            continue
+        words = frozenset(w for w in re.findall(r"[A-Za-z0-9_./-]+", rest) if w not in _KEY_STOP and not w.isdigit())
+        out.append((name, None, None, words or None))
+    if not out and ch.new is not None:
+        out.append((ch.what, ch.old, ch.new, None))
+    return out
+
+
+def _same_field(a: tuple, b: tuple) -> bool:
+    if a[0] != b[0]:
+        return False
+    if a[3] is not None and b[3] is not None:
+        return bool(a[3] & b[3])  # keys only: the same field when a key is in both
+    return True
+
+
+def mark_changed_again(changes: Sequence[Change]) -> None:
+    """ai.causeReverted: sets `again` on each change that a later change of the same object's same field followed, to the
+    time of the next such change, and `reverted` when the last later change of that field left the value that was there
+    before this one (v1 → v2, v2 → v1, v1 → v2 leaves the first as it was, not reverted). A change of several fields is
+    reverted only when every field it changed is seen put back; a field whose `from` is not known, or that no later change
+    touched, or that holds another value, keeps the change from being reverted (it is only changed again). A write that names no field and no value is never marked; a change with no time is not marked."""
+    entries = {id(ch): _entries_of(ch) for ch in changes}
+    for ch in changes:
+        ch.again, ch.reverted = None, False
+        if ch.when is None or not entries[id(ch)]:
+            continue
+        later = sorted((o for o in changes if o is not ch and o.key == ch.key and o.when is not None and o.when > ch.when),
+                       key=lambda o: o.when)
+        back = []  # for each field: whether the last later change of it is known to have put the value back
+        for mine in entries[id(ch)]:
+            last = None
+            for o in later:
+                for theirs in entries[id(o)]:
+                    if _same_field(mine, theirs):
+                        ch.again = o.when if ch.again is None else min(ch.again, o.when)  # the earliest of all its fields
+                        last = theirs
+            back.append(mine[1] is not None and last is not None and last[2] is not None and last[2] == mine[1])
+        ch.reverted = all(back)  # a change of several fields is reverted only when each of its fields is seen put back
 
 
 def _keys(label: str, keys: Any) -> str:
@@ -481,7 +567,8 @@ def changes_of_view(data: Any) -> list[Change]:
         if not fields and d.get("to") is not None and what.startswith("condition "):
             fields = [f"{what[len('condition '):]}: {d.get('from', '?') if d.get('from') is not None else '?'} → {d['to']}"]
         out.append(Change(_key(d["kind"], d.get("namespace"), d["name"]), what, _time(d.get("when")), str(d.get("by") or ""),
-                          fields, str(d.get("note") or ""), "changes"))
+                          fields, str(d.get("note") or ""), "changes",
+                          old=None if d.get("from") is None else str(d["from"]), new=None if d.get("to") is None else str(d["to"])))
     return out
 
 
@@ -578,10 +665,16 @@ class Candidate:
     def key(self) -> tuple[str, str, str]:
         return self.entry.key
 
-    def linked_before(self, within: timedelta) -> bool:
+    def linked_before(self, within: timedelta, skip_reverted: bool = False) -> bool:
+        """`skip_reverted` (ai.causeReverted, at the tier that promotes): a change a later change of the same field put back
+        does not count."""
         if self.start is None:
             return False
-        return any(ch.when is not None and self.start - within <= ch.when <= self.start + SLACK for ch, _ in self.changes)
+        from app.services.ai import cause_prompt_lines
+
+        skip = skip_reverted and cause_prompt_lines.reverted_on()
+        return any(ch.when is not None and self.start - within <= ch.when <= self.start + SLACK
+                   and not (skip and ch.reverted) for ch, _ in self.changes)
 
 
 def _owns_pod(key: tuple[str, str, str], pod: str) -> bool:
@@ -706,13 +799,18 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
         out["owner"] = _said(workloads[0])
     if pod_ids:
         pods = []
-        for p in pod_ids[:3]:
-            n = graph.nodes.get(p) or {}
-            if n.get("group"):
-                pods.append(f"{n.get('count')} pods {n.get('status') or ''}".strip())
-            else:
-                pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
-        out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
+        if current_state_on():
+            for p in pod_ids[:CURRENT_PODS_MAX]:
+                pods.append(_current_pod(graph.nodes.get(p) or {}))
+            out["pods"] = pods + ([f"and {len(pod_ids) - CURRENT_PODS_MAX} more"] if len(pod_ids) > CURRENT_PODS_MAX else [])
+        else:
+            for p in pod_ids[:3]:
+                n = graph.nodes.get(p) or {}
+                if n.get("group"):
+                    pods.append(f"{n.get('count')} pods {n.get('status') or ''}".strip())
+                else:
+                    pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
+            out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
     services = _names(graph, graph.sources("selects", pod_ids), "Service")
     if services:
         out["services"] = services[:NAMES_PER_LIST]
@@ -1220,7 +1318,12 @@ class Plan:
             elif r.purpose == "events":
                 rollouts = changes_of_rollouts(r.data)
         near = changes_of_rows(self.entries)
-        return (view or rollouts), near
+        chosen = view or rollouts
+        from app.services.ai import cause_prompt_lines
+
+        if cause_prompt_lines.reverted_on():  # ai.causeReverted: mark a change the same object's same field followed
+            mark_changed_again([*chosen, *(ch for _, ch in near)])
+        return chosen, near
 
     def _warnings(self) -> list[WarningEvent]:
         for r in self.reads:
@@ -1267,7 +1370,7 @@ class Plan:
             cands.append(c)
 
         def tier(c: Candidate) -> int:
-            if c.linked_before(PROMOTE):
+            if c.linked_before(PROMOTE, skip_reverted=True):
                 return 0
             if c.entry.candidate:
                 return 1
@@ -1309,8 +1412,12 @@ class Plan:
         names = [c.entry.id for c in shown[: len(doc.get("candidates") or [])]]
         record = {"given": True, "chars": len(text), "reads": len(self.reads), "candidates": names,
                   "not_read": [n["what"] for n in doc.get("not_read") or []], "seconds": elapsed}
-        if cut:
-            record["cut"] = cut
+        # the record says what was cut or that nothing was (an empty string), the room the text had, and with
+        # ai.causeCurrentStateFirst the tables of current pods that stayed; none of it reaches the model
+        record["cut"] = cut
+        record["room"] = _room(limit)
+        if current_state_on():
+            record["current_pods"] = _current_pods_record(doc, cut)
         if path is not None:
             kept = doc.get("path") if isinstance(doc.get("path"), dict) else {}
             record["path"] = {"of": path["of"], **{side: len(kept[side]) if isinstance(kept.get(side), list) else kept.get(side)
@@ -1471,14 +1578,20 @@ def _dump(doc: dict) -> str:
 _WRAP = len(json.dumps({"tool": CALL_TOOL, "result": None})) - len("null")
 
 
+def _room(limit: int) -> int:
+    """The characters the brief's text may take of `limit`: what is left after the object around it and a few more."""
+    return max(200, limit - _WRAP - 8)
+
+
 def fit(doc: dict, limit: int) -> tuple[str, str]:
     """The brief within `limit` characters with ai.toolResultsJSON's object around it or without, cut from its least
     decisive end: the symptoms, the time overlap list, then each candidate's warnings, context and older changes, then
     the last candidates. The not_read list stays. (text, what was cut, "" when nothing)."""
-    room = max(200, limit - _WRAP - 8)
+    room = _room(limit)
     cut: list[str] = []
     text = _dump(doc)
     steps: list[tuple[str, Callable[[dict], bool]]] = [
+        *([("candidates' current pods beyond three", lambda d: _shorten_pods(d))] if current_state_on() else []),
         ("symptoms", lambda d: _pop_tail(d, "symptoms")),
         ("the links' words", lambda d: d.pop("links", None) is not None),
         ("time overlap entries", lambda d: _pop_tail(d, "time_overlap_only")),
@@ -1522,6 +1635,19 @@ def fit(doc: dict, limit: int) -> tuple[str, str]:
     return text, ", ".join(cut)
 
 
+def _current_pods_record(doc: dict, cut: str) -> dict:
+    """How many candidates of the brief hold a table of pods, how many rows those tables hold in all (the "and N more"
+    row is not one), and whether fit shortened the tables to three rows."""
+    candidates = rows = 0
+    for c in _candidates(doc):
+        ctx = c.get("context")
+        table = ctx.get("pods") if isinstance(ctx, dict) else None
+        if isinstance(table, list):
+            candidates += 1
+            rows += sum(1 for r in table if not (isinstance(r, str) and _MORE.fullmatch(r)))
+    return {"candidates": candidates, "rows": rows, "shortened": "candidates' current pods beyond three" in cut}
+
+
 def _pop_tail(d: dict, key: str) -> bool:
     items = d.get(key)
     if isinstance(items, list) and items:
@@ -1559,6 +1685,28 @@ def _shorten(d: dict, key: str, chars: int) -> bool:
     for c in reversed(_candidates(d)):
         if isinstance(c.get(key), str) and len(c[key]) > chars:
             c[key] = _short(c[key], chars)
+            return True
+    return False
+
+
+_MORE = re.compile(r"and (\d+) more")
+
+
+def _shorten_pods(d: dict) -> bool:
+    """With ai.causeCurrentStateFirst, a candidate's table of pods back to the three rows the brief has without it, each without its
+    node, so that the table never costs the brief a part it keeps with the switch off (the last candidate first)."""
+    for c in reversed(_candidates(d)):
+        ctx = c.get("context")
+        rows = ctx.get("pods") if isinstance(ctx, dict) else None
+        if not isinstance(rows, list):
+            continue
+        pods = [r for r in rows if not (isinstance(r, str) and _MORE.fullmatch(r))]
+        more = sum(int(m.group(1)) for r in rows if isinstance(r, str) and (m := _MORE.fullmatch(r)))
+        short = [re.sub(r" on \S+$", "", r) if isinstance(r, str) else r for r in pods[:3]]
+        left = more + len(pods) - 3 if len(pods) > 3 else more
+        short = short + ([f"and {left} more"] if left else [])
+        if short != rows:
+            ctx["pods"] = short
             return True
     return False
 

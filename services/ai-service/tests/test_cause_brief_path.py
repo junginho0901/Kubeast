@@ -55,7 +55,7 @@ def every_brief():
                     for limit in (12000, 6000):
                         brief, reads = run(state, switches, question, view, limit)
                         out[f"{state.name}|{switches}|{view}|{question}|{limit}"] = {
-                            "text": brief.text, "record": {k: v for k, v in brief.record.items() if k != "seconds"},
+                            "text": brief.text, "record": {k: v for k, v in brief.record.items() if k not in ("seconds", "room", "current_pods") and not (k == "cut" and v == "")},
                             "reads": [r[0] for r in reads]}
     return out
 

@@ -66,10 +66,12 @@ func (h *AuthHandler) addEntraGraphGroups(ctx context.Context, claims *oidcClaim
 		slog.Warn("microsoft graph group read failed; the sign-in is refused", "email", claims.Email, "error", err)
 		return "failed: " + truncate(err.Error(), 200)
 	}
-	claims.Groups = nil
+	claims.Groups, claims.TeamGroups = nil, nil
 	for _, g := range groups {
 		if h.mappedGroup(g) {
 			claims.Groups = append(claims.Groups, g)
+		} else if _, ok := teamNameOf(h.cfg.OIDC, g); ok {
+			claims.TeamGroups = append(claims.TeamGroups, g)
 		}
 	}
 	claims.HasGroups, claims.GroupsElsewhere = true, false

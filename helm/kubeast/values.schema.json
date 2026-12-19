@@ -92,6 +92,15 @@
                 "securityGroupsOnly": {"$ref": "#/definitions/switch"}
               }
             },
+            "teamSync": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "prefix": {"$ref": "#/definitions/text"},
+                "mapping": {"$ref": "#/definitions/list"},
+                "maxGroups": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
             "egress": {"$ref": "#/definitions/list"}
           }
         },
@@ -344,6 +353,51 @@
         "causeNoiseGuard": {"$ref": "#/definitions/switch"},
         "decisiveLines": {"$ref": "#/definitions/switch"},
         "causeTraceFirst": {"$ref": "#/definitions/switch"},
+        "causeLeanNote": {"$ref": "#/definitions/switch"},
+        "causeOneNote": {"$ref": "#/definitions/switch"},
+        "causeMetricsFallback": {"$ref": "#/definitions/switch"},
+        "causeReverted": {"$ref": "#/definitions/switch"},
+        "causeShortTail": {"$ref": "#/definitions/switch"},
+        "causeValueLight": {"$ref": "#/definitions/switch"},
+        "causeNoteKeepsForm": {"$ref": "#/definitions/switch"},
+        "causeNoteDraftAtLimit": {"$ref": "#/definitions/switch"},
+        "windowValues": {"$ref": "#/definitions/switch"},
+        "windowValuesScoped": {"$ref": "#/definitions/switch"},
+        "causeNoteTargetOnly": {"$ref": "#/definitions/switch"},
+        "causeNoteKeepDraft": {"$ref": "#/definitions/switch"},
+        "causeToolDiscovery": {"$ref": "#/definitions/switch"},
+        "causeQuestionWider": {"$ref": "#/definitions/switch"},
+        "causeNoteTurns": {"$ref": "#/definitions/switch"},
+        "causeTimeMatch": {"$ref": "#/definitions/switch"},
+        "windowValuesGaugeAverage": {"$ref": "#/definitions/switch"},
+        "causeDefectNamed": {"$ref": "#/definitions/switch"},
+        "alertWhyOrder": {"$ref": "#/definitions/switch"},
+        "issuesEndedByObject": {"$ref": "#/definitions/switch"},
+        "silenceScopeAll": {"$ref": "#/definitions/switch"},
+        "alertWhyTiming": {"$ref": "#/definitions/switch"},
+        "latencySourceFind": {"$ref": "#/definitions/switch"},
+        "endedAcrossTools": {"$ref": "#/definitions/switch"},
+        "changeLimitEffect": {"$ref": "#/definitions/switch"},
+        "metricsAbsentPrometheus": {"$ref": "#/definitions/switch"},
+        "metricNameParts": {"$ref": "#/definitions/switch"},
+        "causeNoNote": {"$ref": "#/definitions/switch"},
+        "causeEndedNote": {"$ref": "#/definitions/switch"},
+        "causeClosingObject": {"$ref": "#/definitions/switch"},
+        "causeEvidenceVerbatim": {"$ref": "#/definitions/switch"},
+        "causeClosingJson": {"$ref": "#/definitions/switch"},
+        "causeEndedFirst": {"$ref": "#/definitions/switch"},
+        "causeJsonQuotes": {"$ref": "#/definitions/switch"},
+        "causeJsonFirst": {"$ref": "#/definitions/switch"},
+        "causeClosingLabel": {"$ref": "#/definitions/switch"},
+        "causeEndedSaid": {"$ref": "#/definitions/switch"},
+        "anomalyWorkloadPeaks": {"$ref": "#/definitions/switch"},
+        "causeAnswerShort": {"$ref": "#/definitions/switch"},
+        "causeCurrentStateFirst": {"$ref": "#/definitions/switch"},
+        "emptyResultWhy": {"$ref": "#/definitions/switch"},
+        "storeWarnings": {"$ref": "#/definitions/switch"},
+        "emptyResultWhyRead": {"$ref": "#/definitions/switch"},
+        "emptyResultKube": {"$ref": "#/definitions/switch"},
+        "toolResultsCompact": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
@@ -844,6 +898,7 @@
               }
             },
             "tenant": {"$ref": "#/definitions/text"},
+            "namespaceScopedReads": {"$ref": "#/definitions/switch"},
             "clusterLabel": {"$ref": "#/definitions/text"},
             "service": {"$ref": "#/definitions/text"},
             "discover": {"$ref": "#/definitions/switch"},
@@ -941,6 +996,18 @@
             "busiestCPU": {"$ref": "#/definitions/switch"}
           }
         },
+        "timelineDiff": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
+        "networkPath": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"}
+          }
+        },
         "hygiene": {
           "type": ["object", "null"],
           "properties": {
@@ -948,9 +1015,11 @@
             "intervalDays": {"$ref": "#/definitions/wholeNumber"},
             "excludeNamespaces": {"$ref": "#/definitions/listOrText"},
             "tlsWarnDays": {"$ref": "#/definitions/wholeNumber"},
-            "tlsCriticalDays": {"$ref": "#/definitions/wholeNumber"}
+            "tlsCriticalDays": {"$ref": "#/definitions/wholeNumber"},
+            "reliabilityChecks": {"$ref": "#/definitions/switch"}
           }
         },
+        "issuesWider": {"$ref": "#/definitions/switch"},
         "inPlaceResize": {
           "type": ["object", "null"],
           "properties": {

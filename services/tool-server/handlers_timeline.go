@@ -131,6 +131,7 @@ func handleTimeline(ctx context.Context, args map[string]interface{}, headers ht
 	if eventType != "" {
 		q.Set("type", eventType)
 	}
+	askEndedAcross(q)
 	path := "/timeline"
 	if namespace != "" {
 		path = "/namespaces/" + url.PathEscape(namespace) + "/timeline"
@@ -314,6 +315,9 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 		"until": {until.UTC().Format(time.RFC3339)},
 		"limit": {strconv.Itoa(limit)},
 	}
+	if changeLimitEffect() {
+		q.Set("with_limit_effect", "true")
+	}
 	if argBool(args, "more") && causeMode() {
 		q.Set("with_more", "true") // the incident brief's read asks for the further sources (tools.brief_more_on)
 	}
@@ -363,6 +367,7 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 	}
 	partly := notReadIn(result, summary)
 	markChangesViewAfter(result, changes, int(total), func(source string) bool { return notRead[source] == nil && skipped[source] == nil })
+	noteLimitEffect(result, changes)
 	if total == 0 && len(notRead) == 0 && len(skipped) == 0 && !partly {
 		result["hint"] = "Nothing changed in this window as far as the objects keep it. Each ConfigMap, Secret, HPA and container keeps only its last change; older ones are in events, which live about an hour."
 		if more {

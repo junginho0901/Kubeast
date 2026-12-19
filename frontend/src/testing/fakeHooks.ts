@@ -59,6 +59,10 @@ export const fakeHooks = {
   },
   useEffect: effectSlot,
   useLayoutEffect: effectSlot,
+  // the store's value now: a test that changes it renders again itself (useColorMode)
+  useSyncExternalStore<T>(_subscribe: (listener: () => void) => () => void, getSnapshot: () => T) {
+    return getSnapshot()
+  },
   // one id per call, the same across renders, in React's form
   useId() {
     return `_r_${(rt.at.i++).toString(32)}_`
