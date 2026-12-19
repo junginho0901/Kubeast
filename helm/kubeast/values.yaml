@@ -1026,10 +1026,10 @@ ai:
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   metricsAbsentPrometheus: false
   # prometheus_metrics with a pattern that holds an underscore or a space also gives the names
-  # that hold all its parts in order (the names the whole pattern matches come first); the store
-  # is asked for the longest part and the names are kept here, up to the same limit. A search
-  # that finds none says the search matches name text, which does not say the series or its
-  # exporter is missing. Off: as before.
+  # that hold all its parts in order (the names the whole pattern matches come first), found
+  # among every name the store has, up to the same limit. A list cut at its limit counts the names
+  # it leaves out by the word they start with. A search that finds none says the search matches
+  # name text, which does not say the series or its exporter is missing. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   metricNameParts: false
   # With ai.causeMode: no note is given before an answer, whatever its axes, checks or open
