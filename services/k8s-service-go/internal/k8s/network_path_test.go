@@ -136,7 +136,7 @@ func TestPathMissingServiceAndPort(t *testing.T) {
 	if leg.Result != PathBrokenAt || leg.Hops[1].Code != "service_not_found" {
 		t.Fatalf("%+v", leg)
 	}
-	hops, err := r.serviceHops(context.Background(), "shop", "web", "", 81)
+	hops, err := r.serviceHops(context.Background(), "shop", "web", "", 81, "")
 	if err != nil || hops[0].Code != "service_port_missing" {
 		t.Fatalf("%v %v", hops, err)
 	}
@@ -161,7 +161,7 @@ func TestPathOutsideGrantIsNotVisible(t *testing.T) {
 		t.Fatalf("start in a namespace outside the grant is forbidden: %v", err)
 	}
 	r.allowed = func(ns string) bool { return ns != "other" }
-	hops, _ := r.serviceHops(context.Background(), "other", "api", "", 80)
+	hops, _ := r.serviceHops(context.Background(), "other", "api", "", 80, "")
 	if hops[0].Status != PathNotVisible || hops[0].Code != "outside_grant" {
 		t.Fatalf("%v", hops)
 	}
