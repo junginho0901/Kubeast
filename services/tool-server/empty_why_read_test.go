@@ -341,6 +341,44 @@ func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 	}
 }
 
+// A VictoriaLogs answer has no `series` to count, so its empty log answer asks nothing more; a Loki answer, or one that
+// names no store on a Loki install, reads the count as before.
+func TestEmptyWhyRead_NoCountReadWhereTheLogStoreIsVictoriaLogs(t *testing.T) {
+	withWhyRead(t)
+	for _, c := range []struct {
+		env, backend string
+		wantCount    bool
+	}{
+		{"loki", "victorialogs", false},
+		{"victorialogs", "", false},
+		{"loki", "loki", true},
+		{"loki", "", true},
+		{"victorialogs", "loki", true},
+	} {
+		t.Setenv("LOG_SEARCH_BACKEND", c.env)
+		extra := ""
+		if c.backend != "" {
+			extra = `,"backend":"` + c.backend + `"`
+		}
+		counts := 0
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			if strings.HasPrefix(r.URL.Query().Get("q"), "count(count_over_time(") {
+				counts++
+				return 200, `{"resultType":"matrix","series":[]}`
+			}
+			return 200, `{"resultType":"streams","lines":[]` + extra + `}`
+		})
+		out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{app="web"} |= "err"`, "namespace": "shop"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		why, _ := decode(t, out)["empty_why"].(string)
+		if (counts > 0) != c.wantCount || strings.Contains(why, "The selector alone matched no stream") != c.wantCount {
+			t.Errorf("env %q backend %q: %d count reads, empty_why %q", c.env, c.backend, counts, why)
+		}
+	}
+}
+
 func TestEmptyWhyRead_LokiReadFailsOrOff(t *testing.T) {
 	withWhyRead(t)
 	fakeK8sService(t, func(r *http.Request) (int, string) {
