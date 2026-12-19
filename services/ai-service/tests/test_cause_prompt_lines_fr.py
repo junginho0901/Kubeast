@@ -35,3 +35,15 @@ def test_the_time_match_rules_name_no_kind_of_fault_and_are_in_place_only_with_t
     on = cause_mode.tuned_rules(cause_mode.RULES)
     assert cause_mode.TIME_MATCH_PREFER_LINE + cause_mode.TIME_MATCH_LINE in on and cause_mode.PREFER_LINE not in on
     assert cause_mode.PREFER_LINE in cause_mode.RULES  # the constant the off prompt holds is as it was
+
+
+def test_the_reverted_line_and_the_time_match_line_say_the_same_of_a_change_put_back():
+    assert "unless a container still runs with its env: look at what the later change left in place." in lines.REVERTED.replace('" "', "")
+    assert "unless what it left is still there (a container keeps its env until it restarts)" in cause_mode.TIME_MATCH_LINE
+
+
+def test_the_time_match_words_are_the_ones_the_design_gives():
+    assert "unless what it left is still there" in cause_mode.TIME_MATCH_LINE and "some failures follow no change" in cause_mode.TIME_MATCH_LINE
+    assert "own resource metrics" in cause_mode.TIME_MATCH_RULE_OUT
+    assert "latency" not in cause_mode.TIME_MATCH_RULE_OUT and "whose metric" not in cause_mode.TIME_MATCH_RULE_OUT
+    assert len(cause_mode.TIME_MATCH_PREFER_LINE + cause_mode.TIME_MATCH_LINE + cause_mode.TIME_MATCH_RULE_OUT) <= 865
