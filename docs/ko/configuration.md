@@ -395,7 +395,8 @@ ai:
   refuseRepeatedReads: false # (alpha) true면 채팅 답·조사 하나 안에서 같은 도구·같은 인자의 읽기를 앞 호출이 답한 지 60초 안에 또 하면
                              # 실행하지 않고 그 결과가 어디 있는지 모델에 알려 줍니다. 끄면 전과 같습니다
   toolResultDetails: false # (alpha) true면 도구 결과에 잘린 답의 "M of N", 범위를 정하지 않았을 때 읽은 시간 범위, 빈 결과의 까닭,
-                           # 가리키는 오브젝트의 콘솔 경로를 이미 가진 것만으로 붙입니다(features.md). k8s_find_resource는
+                           # 가리키는 오브젝트의 콘솔 경로를 이미 가진 것만으로 붙입니다(features.md). traces_metrics는 창 시작보다
+                           # 앞 시각의 점을 빼고 몇 개인지 알립니다. k8s_find_resource는
                            # 네임스페이스 이름도 찾고, 조사 프롬프트의 한 줄이 빈 검색으로 조사를 끝내지 않게 합니다(ai-alerts.md).
                            # 끄면 전과 같습니다
   findNamespaces: false    # (alpha) true면 라벨도 네임스페이스 하나도 아닌 k8s_find_resource 검색이 아무것도 못 찾았을 때 네임스페이스

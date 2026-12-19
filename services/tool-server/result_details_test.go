@@ -22,10 +22,13 @@ func withDetails(t *testing.T, on bool) {
 	}
 }
 
-func seriesJSON(n, points int) string {
+func seriesJSON(n, points int) string { return seriesJSONFrom(n, points, 1700000000) }
+
+// seriesJSONFrom is seriesJSON with the first point timed at from (unix seconds).
+func seriesJSONFrom(n, points int, from int64) string {
 	pts := make([]string, points)
 	for i := range pts {
-		pts[i] = fmt.Sprintf(`{"t":%d,"v":"1"}`, 1700000000+15*i)
+		pts[i] = fmt.Sprintf(`{"t":%d,"v":"1"}`, from+int64(15*i))
 	}
 	rows := make([]string, n)
 	for i := range rows {
@@ -175,8 +178,9 @@ func TestResultDetails_OffTheSeriesTotalChangesNothing(t *testing.T) {
 	for _, c := range []detailCase{
 		{name: "loki_query", handler: handleLokiQuery, args: args{"logql": `sum by (pod) (count_over_time({app="web"}[5m]))`, "since_time": "6h", "until_time": window},
 			reply: `{"resultType":"matrix","series":` + seriesJSON(100, 130) + `,"truncated":true`},
+		// the points are timed inside the window (2026-11-14T18:00Z to 2026-11-15T00:00Z), as a store gives them
 		{name: "traces_metrics", handler: handleTracesMetrics, args: args{"traceql": "{} | rate()", "since_time": "6h", "until_time": window},
-			reply: `{"series":` + seriesJSON(100, 130) + `,"truncated":true`},
+			reply: `{"series":` + seriesJSONFrom(100, 130, 1794679200+3600) + `,"truncated":true`},
 	} {
 		before, counted := c, c
 		before.reply += "}"
