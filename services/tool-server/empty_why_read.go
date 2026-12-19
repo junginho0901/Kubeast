@@ -384,17 +384,20 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	selector := logql[open : closeAt+1]
 	after := strings.TrimSpace(logql[closeAt+1:])
 	hasFilter := strings.ContainsAny(after, "|!")
-	span := min(end.Sub(start), time.Hour)
-	secs := max(int(span.Seconds()), 60)
-	// Asked for the last few seconds of the window at a step of one second, with the range ending at each point: the last
-	// point counts the last secs before the window's end. A window end still to come is the present (k8s-service cuts it
-	// there, and a start after the cut end is refused), and the ten seconds leave room for the clocks' difference.
+	// Asked for the last few seconds of the window at a step of one second, with the range ending at each point. A window
+	// end still to come is the present (k8s-service cuts it there, and a start after the cut end is refused), and the
+	// last hour is counted back from that end, not from the one to come. The range is the span less the slack, so that
+	// the points, each a few seconds apart in the slack, together count the span and no more; the ten seconds also leave
+	// room for the clocks' difference.
 	read := end
 	if now := time.Now(); read.After(now) {
 		read = now
 	}
+	span := min(read.Sub(start), time.Hour)
+	secs := max(int(span.Seconds()), 60)
+	rangeSecs := secs - int(whyCountSlack/time.Second)
 	q := url.Values{
-		"q":     {fmt.Sprintf("count(count_over_time(%s[%ds]))", selector, secs)},
+		"q":     {fmt.Sprintf("count(count_over_time(%s[%ds]))", selector, rangeSecs)},
 		"start": {read.Add(-whyCountSlack).UTC().Format(time.RFC3339)},
 		"end":   {read.UTC().Format(time.RFC3339)},
 		"step":  {"1"},
@@ -420,18 +423,20 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	if json.Unmarshal(body, &reply) != nil {
 		return " " + whyReadFailed
 	}
-	// Only the newest point speaks for the window's last stretch; the earlier ones are a few seconds back. One that is
-	// not within the slack of the end is not read.
-	streams, newest := 0.0, 0.0
+	// The most of the points speaks for the span: each counts its range back from its own second, all within the slack of
+	// the end. A point timed before that is not read.
+	streams, seen, read1 := 0.0, false, false
 	for _, s := range reply.Series {
 		for _, p := range s.Points {
-			if p.T >= newest {
-				newest = p.T
-				streams = p.V
+			seen = true
+			if p.T < float64(read.Add(-2*whyCountSlack).Unix()) {
+				continue
 			}
+			read1 = true
+			streams = max(streams, p.V)
 		}
 	}
-	if newest > 0 && newest < float64(read.Add(-2*whyCountSlack).Unix()) {
+	if seen && !read1 {
 		return ""
 	}
 	window := fmt.Sprintf("the last %s of the window", span.Round(time.Second))

@@ -125,11 +125,11 @@ func filtersWhy(promql string) string {
 	return ""
 }
 
-// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query, the window it read and its step. It says
-// the selector matches no stream only for a query that is the selector alone, or the selector of a rate or a count, inside sum, topk and the like (a
-// function that is empty only where the selector is, with a range as long as the step): anything before the selector (a
-// function such as absent_over_time, a word) or after it (a line filter, a word filter, a pipeline, a comparison) can be
-// what left nothing.
+// lokiEmptyWhy is the line for a loki_query that matched nothing, from the query, the window it read and its step.
+// It says the selector matches no stream only for a query that is the selector alone, or the selector of a rate or a
+// count (inside sum, topk and the like), a function that is empty only where the selector is, with a range as long as
+// the step. Anything before the selector (a function such as absent_over_time, a word) or after it (a line filter, a
+// word filter, a pipeline, a comparison) can be what left nothing.
 func lokiEmptyWhy(logql string, start, end time.Time, step time.Duration) string {
 	window := "the window " + start.UTC().Format(time.RFC3339) + " to " + end.UTC().Format(time.RFC3339)
 	open, closeAt := lokiSelectorSpan(logql)

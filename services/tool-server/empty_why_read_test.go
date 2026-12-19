@@ -361,18 +361,29 @@ func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 }
 
 // The confirming count is asked as k8s-service answers a range query: an end still to come is cut to the present, a
-// start that is not before the end or a step longer than the range is refused. A call without an end (the default) or
-// with one to come must still be answered, with the count of the last stretch of the window.
+// start that is not before the end or a step longer than the range is refused, and a point counts the lines of its range
+// back from its own second. A call without an end or with one to come is answered with the count of the window's last
+// stretch (counted from the present), never one that reaches before the window's start.
 func TestEmptyWhyRead_LokiCountSurvivesAnEndToCome(t *testing.T) {
 	withWhyRead(t)
-	for name, args := range map[string]map[string]interface{}{
-		"no until":    {"since": "1h"},
-		"until ahead": {"since": "1h", "until_time": time.Now().Add(30 * time.Minute).UTC().Format(time.RFC3339)},
+	now := time.Now()
+	for _, c := range []struct {
+		name       string
+		args       map[string]interface{}
+		lineAt     time.Time // the one line the store holds
+		wantStream bool      // the count finds it
+	}{
+		{"no until, line inside", map[string]interface{}{"since": "1h"}, now.Add(-30 * time.Minute), true},
+		{"until ahead, line before the window", map[string]interface{}{"since": "1h", "until_time": now.Add(30 * time.Minute).UTC().Format(time.RFC3339)}, now.Add(-45 * time.Minute), false},
+		{"short window, until ahead, line before the window", map[string]interface{}{"since": "15m", "until_time": now.Add(5 * time.Minute).UTC().Format(time.RFC3339)}, now.Add(-12 * time.Minute), false},
+		{"line just before the window start", map[string]interface{}{"since": "1h"}, now.Add(-time.Hour - 5*time.Second), false},
+		{"line just after the window start", map[string]interface{}{"since": "1h"}, now.Add(-time.Hour + 5*time.Second), true},
 	} {
-		var step, endAsked, now = "", time.Time{}, time.Now()
+		var step string
 		fakeK8sService(t, func(r *http.Request) (int, string) {
 			q := r.URL.Query()
-			if !strings.HasPrefix(q.Get("q"), "count(count_over_time(") {
+			expr := q.Get("q")
+			if !strings.HasPrefix(expr, "count(count_over_time(") {
 				return 200, `{"resultType":"streams","lines":[]}`
 			}
 			start, _ := time.Parse(time.RFC3339, q.Get("start"))
@@ -381,23 +392,38 @@ func TestEmptyWhyRead_LokiCountSurvivesAnEndToCome(t *testing.T) {
 				end = time.Now()
 			}
 			secs, _ := strconv.Atoi(q.Get("step"))
+			rng := 0
+			fmt.Sscanf(expr[strings.Index(expr, "[")+1:], "%ds", &rng)
 			if !start.Before(end) {
 				return 400, `{"detail":"start must be before end"}`
 			}
-			if time.Duration(secs)*time.Second > end.Sub(start) {
+			if time.Duration(secs)*time.Second > end.Sub(start) || rng <= 0 || secs > rng {
 				return 400, `{"detail":"step is longer than the range"}`
 			}
-			step, endAsked = q.Get("step"), end
-			return 200, fmt.Sprintf(`{"resultType":"matrix","series":[{"metric":{},"points":[{"t":%d,"v":3}]}]}`, end.Unix())
+			step = q.Get("step")
+			var points []string
+			for ts := start.Unix(); ts <= end.Unix(); ts += int64(secs) {
+				if ago := ts - c.lineAt.Unix(); ago >= 0 && ago <= int64(rng) {
+					points = append(points, fmt.Sprintf(`{"t":%d,"v":1}`, ts))
+				}
+			}
+			if len(points) == 0 {
+				return 200, `{"resultType":"matrix","series":[]}`
+			}
+			return 200, `{"resultType":"matrix","series":[{"metric":{},"points":[` + strings.Join(points, ",") + `]}]}`
 		})
+		args := c.args
 		args["logql"], args["namespace"] = `{app="web"} |= "err"`, "shop"
 		out, err := handleLokiQuery(ctxFor("c1"), args, bearer())
 		if err != nil {
 			t.Fatal(err)
 		}
 		why, _ := decode(t, out)["empty_why"].(string)
-		if step != "1" || endAsked.After(now.Add(5*time.Second)) || !strings.Contains(why, "matched 3 streams") || strings.Contains(why, "failed") {
-			t.Errorf("%s: step %q end %v why %s", name, step, endAsked, why)
+		if step == "" && c.wantStream {
+			t.Errorf("%s: no count answered: %s", c.name, why)
+		}
+		if got := strings.Contains(why, "removed every line"); got != c.wantStream || strings.Contains(why, "failed") {
+			t.Errorf("%s: step %q why %s", c.name, step, why)
 		}
 	}
 }
