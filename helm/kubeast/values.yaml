@@ -829,7 +829,8 @@ ai:
   # With causeMode, in AI Chat and in an alert investigation: the incident brief
   # marks a change that the same object's same field followed (changed_again),
   # that change does not put its candidate first, and one rule line says a change
-  # changed again is no cause of a symptom that goes on after it. Nothing
+  # changed again is no cause of a symptom that goes on after it, unless a
+  # container still runs with its env. Nothing
   # without causeMode. Off: the brief and the prompt are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeReverted: true
