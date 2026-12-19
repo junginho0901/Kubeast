@@ -21,6 +21,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // featureHTTP follows no redirect: a call that forwards a token made for an OAuth grant adds the internal token, which
@@ -71,14 +72,44 @@ func k8sServiceRead(ctx context.Context, headers http.Header, path string, q url
 	}
 	resp, err := doTraced(featureHTTP, req)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("k8s-service %s: %w", path, err)
+		return 0, nil, nil, serviceUnreached(path, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, featureBodyCap))
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("k8s-service %s: %w", path, err)
+		return 0, nil, nil, serviceReplyBroke(path, err)
 	}
 	return resp.StatusCode, resp.Header, body, nil
+}
+
+// unreachedError is a k8s-service call that failed before any status came back. Its text goes through response.Public,
+// which leaves the address the call went to out (the transport error carries the service's URL and IP); a read that
+// broke off in the reply has no URL in its text, so it says that and nothing of the connection. Unwrap keeps the cause.
+type unreachedError struct {
+	path    string
+	cause   error
+	reading bool
+}
+
+func (e *unreachedError) Error() string {
+	reason := response.Public(e.cause)
+	if e.reading {
+		reason = "the reply broke off"
+		if response.TimedOut(e.cause) {
+			reason = "server did not answer in time"
+		}
+	}
+	return "k8s-service " + e.path + ": " + reason
+}
+
+func (e *unreachedError) Unwrap() error { return e.cause }
+
+func serviceUnreached(path string, cause error) error {
+	return &unreachedError{path: path, cause: cause}
+}
+
+func serviceReplyBroke(path string, cause error) error {
+	return &unreachedError{path: path, cause: cause, reading: true}
 }
 
 // doTraced sends a k8s-service request; for a tool call being recorded it asks

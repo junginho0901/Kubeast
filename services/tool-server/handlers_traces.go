@@ -35,7 +35,7 @@ func tracesGet(ctx context.Context, headers http.Header, namespace, path string,
 	}
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		if d := detailOf(body); status == http.StatusBadRequest && (strings.Contains(d, "outside your scope") || strings.Contains(d, "parent.")) {
