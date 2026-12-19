@@ -95,6 +95,7 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 	var reply struct {
 		Traces         []map[string]interface{} `json:"traces"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
+		NewestFirst    bool                     `json:"newestFirst"`
 	}
 	if out, done, err := tracesGet(ctx, headers, namespace, "/traces/search", q, &reply); done {
 		return out, err
@@ -112,7 +113,11 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 			result["empty_why"] = "No trace matched in the window." + why
 		}
 	case len(reply.Traces) == limit:
-		result["hint"] = fmt.Sprintf("The %d newest matches; there may be more. Narrow the filter or the window, or count them with traces_metrics.", limit)
+		if reply.NewestFirst {
+			result["hint"] = fmt.Sprintf("The %d newest matches; there may be more, older ones. Narrow the filter or the window, or count them with traces_metrics.", limit)
+		} else {
+			result["hint"] = fmt.Sprintf("%d matches: this trace store does not promise the newest, so newer ones may exist. Narrow the filter or the window, or count them with traces_metrics.", limit)
+		}
 	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)

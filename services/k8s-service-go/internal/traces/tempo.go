@@ -10,9 +10,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
@@ -55,6 +57,8 @@ type tempo struct {
 	// service, when set, is read through its cluster's API server as the person, by proxy.
 	service *logsearch.ServiceRef
 	proxy   jaegerProxy
+	// noMostRecent is set once a store refused the most_recent hint (Tempo before 2.8 does not parse it).
+	noMostRecent int32
 }
 
 func newTempo(cfg Config) *tempo { return &tempo{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}} }
@@ -257,10 +261,11 @@ type FoundTrace struct {
 	Spans   []MatchedSpan `json:"spans"`
 }
 
-// SearchResult is a page of traces, newest first as Tempo returns them.
+// SearchResult is a page of traces. NewestFirst is true only when the store was asked for the newest (Tempo's most_recent hint) and took it; otherwise which traces a full page holds is the store's choice.
 type SearchResult struct {
 	Traces         []FoundTrace `json:"traces"`
 	EffectiveQuery string       `json:"effectiveQuery"`
+	NewestFirst    bool         `json:"newestFirst"`
 	// Hidden counts spans a VictoriaTraces answer held that are not the scope's or could not be shown to be (no resource, another one, no answer in time).
 	Hidden int `json:"hidden,omitempty"`
 }
@@ -281,10 +286,28 @@ type searchResponse struct {
 	} `json:"traces"`
 }
 
+// hasHint reports whether a query already ends its filters with a "with (...)" hint.
+var hasHint = regexp.MustCompile(`(?i)\bwith\s*\(`)
+
 func (t *tempo) search(ctx context.Context, query string, start, end time.Time, limit, spss int) (SearchResult, error) {
 	params := url.Values{"q": {query}, "limit": {strconv.Itoa(limit)}, "spss": {strconv.Itoa(spss)}}
 	window(params, start, end)
+	// Tempo takes the first N matches of a parallel search unless the query says with (most_recent=true), documented from v2.8 on (experimental); VictoriaTraces and Jaeger promise no order.
+	recent := !t.vt && atomic.LoadInt32(&t.noMostRecent) == 0 && !hasHint.MatchString(query)
+	if recent {
+		params.Set("q", query+" with (most_recent=true)")
+	}
 	body, err := t.get(ctx, "/api/search", params)
+	var se *StoreError
+	if recent && errors.As(err, &se) && se.Status == http.StatusBadRequest {
+		// a Tempo that does not know the hint: ask again as before, and remember it only if that answer comes
+		recent = false
+		params.Set("q", query)
+		body, err = t.get(ctx, "/api/search", params)
+		if err == nil {
+			atomic.StoreInt32(&t.noMostRecent, 1)
+		}
+	}
 	if err != nil {
 		return SearchResult{EffectiveQuery: query}, err
 	}
@@ -292,7 +315,7 @@ func (t *tempo) search(ctx context.Context, query string, start, end time.Time, 
 	if err := json.Unmarshal(body, &sr); err != nil {
 		return SearchResult{EffectiveQuery: query}, fmt.Errorf("trace store: unreadable answer: %w", err)
 	}
-	res := SearchResult{Traces: []FoundTrace{}, EffectiveQuery: query}
+	res := SearchResult{Traces: []FoundTrace{}, EffectiveQuery: query, NewestFirst: recent}
 	for _, tr := range sr.Traces {
 		ft := FoundTrace{TraceID: padHex(tr.TraceID, 32), Spans: []MatchedSpan{}}
 		for _, set := range tr.SpanSets {

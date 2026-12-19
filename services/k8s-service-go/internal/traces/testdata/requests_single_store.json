@@ -105,7 +105,7 @@
             "7"
           ],
           "q": [
-            "{ ( resource.service.name = \"basket-api\" \u0026\u0026 duration \u003e= 500ms ) \u0026\u0026 resource.k8s.cluster.name = \"demo\" \u0026\u0026 resource.k8s.namespace.name = \"shop\" }"
+            "{ ( resource.service.name = \"basket-api\" \u0026\u0026 duration \u003e= 500ms ) \u0026\u0026 resource.k8s.cluster.name = \"demo\" \u0026\u0026 resource.k8s.namespace.name = \"shop\" } with (most_recent=true)"
           ],
           "spss": [
             "2"
