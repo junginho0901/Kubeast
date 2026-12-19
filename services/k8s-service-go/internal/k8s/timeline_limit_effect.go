@@ -66,6 +66,19 @@ func resourceContainers(changed []FieldChange) []string {
 	return out
 }
 
+// generatedNameBase is the longest base the API server keeps before the 5 letters it adds to a generated name (63 in all).
+const generatedNameBase = 58
+
+// podNameBase is what the names of a ReplicaSet's pods start with: the ReplicaSet's name and a dash, cut to what the API
+// server keeps of a long generateName (two ReplicaSets whose names share these bytes cannot be told apart by it).
+func podNameBase(set string) string {
+	base := set + "-"
+	if len(base) > generatedNameBase {
+		base = base[:generatedNameBase]
+	}
+	return base
+}
+
 // limitQueries are the three queries of the changed containers of the pods of one ReplicaSet over the d before the time
 // they are asked at. The memory limit is read as the highest in that window, so the pods of a ReplicaSet already gone (a
 // Recreate rollout, or a ReplicaSet replaced again) still have their limit; the OOMKilled count is 0, not empty, where the
@@ -75,7 +88,7 @@ func limitQueries(namespace, set string, containers []string, d time.Duration) [
 	for i, c := range containers {
 		names[i] = strings.ReplaceAll(c, ".", "[.]")
 	}
-	pods := `namespace="` + namespace + `",pod=~"` + strings.ReplaceAll(set, ".", "[.]") + `-[a-z0-9]+",container=~"` + strings.Join(names, "|") + `"`
+	pods := `namespace="` + namespace + `",pod=~"` + strings.ReplaceAll(podNameBase(set), ".", "[.]") + `[a-z0-9]+",container=~"` + strings.Join(names, "|") + `"`
 	r := fmt.Sprintf("%ds", int(d.Seconds()))
 	return [3]string{
 		`sum(increase(container_cpu_cfs_throttled_periods_total{` + pods + `}[` + r + `])) / ` +
