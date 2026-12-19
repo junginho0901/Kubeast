@@ -217,7 +217,7 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 - 다음 모델 목록: 저장된 모델 설정을 고를 때마다 `model_fallbacks`를 읽습니다.
 - 알림 받은편지함의 **Incidents** 탭은 고정 규칙으로 알림을 묶으며 모델을 부르지 않습니다([AI 알림](ai-alerts.md)).
 
-### 1.17 /health 답
+### 1.18 /health 답
 
 - k8s-service `/health`의 `audit` 블록에서 `last_error`가 없어집니다. `writer`·`fail_closed`·`ready`·`write_failures`·`last_error_at`는 그대로이고, 감사 쓰기 실패의 오류 글은 로그에 있습니다.
 - auth-service와 session-service의 `/health`는 `database`를 `connected` 또는 `error`로만 답합니다. 이전에는 `error: `에 드라이버 메시지 앞부분이 붙었습니다.
