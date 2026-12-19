@@ -159,6 +159,7 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 	ofWorkload := map[string]bool{}
 	// each workload's pods with the value they gave, to name the pods that made the value shown (Finding.pods)
 	podNow, podPeak := map[string]map[string]float64{}, map[string]map[string]float64{}
+	podBefore, podPeakBefore := map[string]map[string]float64{}, map[string]map[string]float64{}
 	keepPod := func(m map[string]map[string]float64, key, pod string, v float64) {
 		if pod == "" {
 			return
@@ -186,6 +187,9 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			}
 		case windowBefore:
 			keepMax(before, key, s.Value)
+			if isWorkload {
+				keepPod(podBefore, key, s.Labels["pod"], s.Value)
+			}
 			if check == CheckRestarts {
 				beforeSum[key] += math.Round(s.Value)
 			}
@@ -196,6 +200,9 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			}
 		case windowPeakBefore:
 			keepMax(peakBefore, key, s.Value)
+			if isWorkload {
+				keepPod(podPeakBefore, key, s.Labels["pod"], s.Value)
+			}
 		case windowLimitNow:
 			if s.Labels[workloadLabel] != "" {
 				keepMax(limitNow, s.Labels[workloadLabel], s.Value)
@@ -230,6 +237,16 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 		switch check {
 		case CheckRestarts:
 			f.pods = podsOver(podNow[k], func(v float64) bool { return math.Round(v) >= 1 })
+			if ofWorkload[k] {
+				f.perPod = true
+				f.grewPods = podsGrew(podNow[k], podBefore[k], func(b *float64, v float64) bool {
+					if b != nil {
+						whole := math.Round(*b)
+						b = &whole
+					}
+					return countAnomalous(b, math.Round(v))
+				})
+			}
 			v = math.Round(v)
 			if b != nil {
 				whole := math.Round(*b)
@@ -261,13 +278,19 @@ func FromMetricPeaks(check string, samples []Sample) CheckResult {
 			}
 			whole := v
 			f.pods = podsAtMax(podNow[k])
+			ownNow, ownBefore := podNow[k], podBefore[k]
 			if p, ok := peak[k]; ok && p > v {
 				f.pods = podsAtMax(podPeak[k])
+				ownNow, ownBefore = podsHighest(podNow[k], podPeak[k]), podsHighest(podBefore[k], podPeakBefore[k])
 				v, span = p, spanStretch
 				// a stretch is set against the window before's stretch, the same statistic, not its whole-window value
 				if pb, ok := peakBefore[k]; ok && b != nil && pb > *b {
 					b = &pb
 				}
+			}
+			if ofWorkload[k] {
+				f.perPod = true
+				f.grewPods = podsGrew(ownNow, ownBefore, func(b *float64, v float64) bool { return shareAnomalous(b, v, threshold) })
 			}
 			if shareAnomalous(b, v, threshold) {
 				f.Verdict = VerdictAnomalous
@@ -293,6 +316,35 @@ func podsOver(pods map[string]float64, keep func(float64) bool) []string {
 	var out []string
 	for p, v := range pods {
 		if keep(v) {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// podsHighest is each pod's higher value of the two windows' readings (a pod missing from one keeps the other's).
+func podsHighest(a, b map[string]float64) map[string]float64 {
+	out := map[string]float64{}
+	for _, m := range []map[string]float64{a, b} {
+		for p, v := range m {
+			keepMax(out, p, v)
+		}
+	}
+	return out
+}
+
+// podsGrew are the pods whose own value grew against their own value in the window before (anomalous says whether that
+// is enough to be a finding, as the workload's value is judged), sorted. A pod with no value before has no earlier to
+// compare with and is not named: what a workload's total did says nothing of which of its pods grew.
+func podsGrew(now, before map[string]float64, anomalous func(before *float64, now float64) bool) []string {
+	var out []string
+	for p, v := range now {
+		b, ok := before[p]
+		if !ok || !anomalous(&b, v) {
+			continue
+		}
+		if (b == 0 && v > 0) || (b > 0 && v/b > 1) {
 			out = append(out, p)
 		}
 	}
