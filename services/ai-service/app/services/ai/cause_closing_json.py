@@ -36,55 +36,75 @@ def first_on() -> bool:
     return switch.env_on("AI_CAUSE_JSON_FIRST") and on()
 
 
-_SPLIT = re.compile(r"(?<=[.?!;])\s+|\n+")  # a sentence or a line is one clause; a dot inside a name ("a.json") does not end one
-_NOT_BEFORE = re.compile(r"(?:\bnot|\bno|\bnon|\bwithout|\binstead of|\brather than|\bdon't|\bdo not|\bnever)[\s-]+(?:\w+[\s-]+){0,2}$", re.I)
-_NOT_AFTER = re.compile(r"\s*(?:말고|빼고|제외|아닌|아니라|아니고|없이|싫|필요\s*없|원하지\s*않)")
-# Korean: JSON (a form word after it) with the particle that makes it the form of an answer, or its object named as what is written
-_KO_NOT_OF = r"(?!\s*(?:된|쓰인|작성된|저장된|이루어진|들어))"  # "JSON으로 된 로그": JSON is what the thing is written in
-_KO_FORM = re.compile(r"json\s*(?:객체|오브젝트|배열|리스트|형식|형태|포맷|양식|구조)\s*(?:으로|로)" + _KO_NOT_OF, re.I)  # names a form: no ask word needed
-_KO_BARE = re.compile(r"json\s*(?:으로|로)" + _KO_NOT_OF, re.I)  # "JSON으로" needs an ask word with it
-_KO_OBJECT = re.compile(r"json\s*(?:객체|오브젝트|배열|리스트|블록|블럭)\s*(?:를|을|도|만|하나를|하나)", re.I)
-_KO_END = re.compile(r"(?:끝에|마지막에|맨\s*끝에|뒤에|말미에)[^.?!\n]{0,12}json", re.I)
-_KO_ASK = re.compile(r"답|알려|줘|주세요|주십시오|주시|달라|출력|반환|응답|정리|보여|작성|써\s*(?:줘|주)|만들|붙여|말해|내놔|리턴|제시|표시|해\s*줘|해줘|하세요|해라|바람|바랍")
-# English: JSON as the form of what the model writes, asked of it (a verb that starts the clause or follows "please", "can you", "and")
-_EN_LEAD = r"(?:^|\b(?:please|pls|then|also|and|but|just|now|kindly|can you|could you|would you|will you|you (?:should|must|need to|can|may)|i (?:want|need|would like)(?: you)? to|(?:you|we) (?:want|need)(?: you)? to)\b[\s,:-]*|[,:;-]\s*)"
-_EN_VERB = r"(?:answer|respond|reply|return|output|give|provide|format|write|print|present|produce|emit|send|show|end|finish|close|conclude|append|add|include|wrap|structure|summari[sz]e|list|report|express|encode|render|dump)"
-_EN_ASK = re.compile(_EN_LEAD + r"\s*(?:me\s+)?(?:your\s+|the\s+)?" + _EN_VERB + r"\b[^.?!\n]{0,70}?(?<![a-z])json(?![a-z])", re.I)
-_EN_WANT = re.compile(r"\b(?:i (?:want|need|expect|prefer|would like)|give me|send me|show me)\b[^.?!\n]{0,40}?(?<![a-z])json(?![a-z])", re.I)
+_SPLIT = re.compile(r"(?<=[.?!;])\s+|\n")  # a sentence or a line is one clause; a dot inside a name ("a.json") does not end one
+_CODE = re.compile(r"```[^`]*```|`[^`\n]*`")  # fenced and inline code is not what the person asked
+_T = r"(?<![A-Za-z0-9_./-])json(?![A-Za-z0-9_])(?![./(-][A-Za-z0-9_])"  # not part of a name (nightly-report-json, JSON.parse, a.json)
+_TOKEN = re.compile(_T, re.I)
+_MAX_CHARS, _MAX_TOKENS, _CLAUSE_CHARS, _WINDOW = 20000, 20, 600, 160  # what is read of a question, so its length costs a bounded time
+# A clause that is about something failing is not a request: the form of an answer is not what it is about.
+_GUARD = re.compile(r"왜|이유|오류|에러|실패|깨[져진지]|안\s?돼|안\s?되|않|못|죽|파싱|\b(?:why|fails?|failed|failing|failure|errors?|invalid|"
+                    r"broken|malformed|exception|cannot|can't|doesn't|does not|didn't|parse|parsing)\b", re.I)
+_NOT_BEFORE = re.compile(r"(?:\bnot|\bno|\bnon|\bwithout|\binstead of|\brather than|\bdon't|\bdo not|\bnever)[ -](?:\w+[ -]){0,2}$", re.I)
+_NOT_AFTER = re.compile(r" ?(?:말고|빼고|제외|아닌|아니라|아니고|없이|싫|필요 ?없|원하지 ?않)")
+# Korean: JSON with the particle that makes it the form of what is written (a form word first, or 으로 / 로 / 만), then, a few
+# characters on, a word that asks ("줘", "부탁", "알려"); not "JSON으로 된 로그", not a thing done to JSON (저장, 남기, 파싱)
+_KO_REQ = r"(?:줘|주세요|주십시오|주시|주라|달라|부탁|바랍|바래|하라|하세요|해라|적어|써 ?주|알려|말해|보여|붙여|내놔)"
+_KO_FORMS = r"(?:객체|오브젝트|배열|리스트|블록|블럭|형식|형태|포맷|양식|한 ?줄)"
+_KO_NOT_OF = r"(?! ?(?:된|쓰인|작성된|저장된|이루어진|들어|남기|남긴|저장|기록|로깅|찍|변환|방법))"
+_KO = re.compile(_T + r"(?: ?" + _KO_FORMS + r" ?(?:으로|로|을|를|만|도)|(?: ?으로| ?로(?![가-힣])| ?만(?![가-힣])))" + _KO_NOT_OF
+                 + r"[^.?!\n]{0,10}?" + _KO_REQ, re.I)
+# English: a verb that starts the clause (or follows "please", "and", ...) naming JSON as the form of what it writes; the answer
+# as the subject ("Your final answer must be a single JSON object"); JSON only
+_EN_LEAD = r"(?:^|[.,;:!?] ?|\b(?:please|pls|then|also|and|kindly|now|just|can you|could you|would you|will you) )"
+_EN_VERB = (r"(?:answer|respond|reply|return|output|give|provide|format|write|print|present|produce|send|show|end|finish|conclude|"
+            r"append|add|include|wrap|summari[sz]e|report|express|render)")
+_EN_A = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b[^.?!\n]{0,60}?\b(?:in|as|with|into|using|via) (?:(?:a|an|the|valid|strict|raw|plain|"
+                   r"single|one|pure|only) ){0,3}" + _T, re.I)
+_EN_B = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b[^.?!\n]{0,40}?\b(?:a|an|one|the|single|valid) (?:(?:valid|single|raw|plain) )?" + _T
+                   + r" (?:object|array|block|document|list|string|line|only|format|response|answer|output|result)\b", re.I)
+_EN_C = re.compile(r"\b(?:your|the final|the whole) (?:(?:final|whole|full|entire|last) )?(?:answer|response|reply|output)\b[^.?!\n]{0,40}?"
+                   r"\b(?:must|should|needs? to|has to|shall|will be|be|in|as|with|ends?|ending)\b[^.?!\n]{0,30}?" + _T, re.I)
+_EN_D = re.compile(r"\b(?:only|just) " + _T + r"|" + _T + r" only\b", re.I)
 
 
-def _negated(clause: str, m: "re.Match[str]") -> bool:
+def mentions(question: Optional[str]) -> bool:
+    """Whether the question holds the word JSON at all: what the notes for an object that does not parse and the closing object's
+    place read (a question that names it and was answered with an object is held to that object)."""
+    return bool(question) and _WORD.search(question) is not None
+
+
+def _negated(window: str, m: "re.Match[str]") -> bool:
     """Whether the JSON of the match is the one the clause does not want ("not JSON", "JSON 말고")."""
-    word = _WORD.search(m.group(0))
+    word = _TOKEN.search(m.group(0))
     at = m.start() + (word.start() if word else 0)
-    return bool(_NOT_BEFORE.search(clause[:at]) or _NOT_AFTER.match(clause, at + 4))
+    return bool(_NOT_BEFORE.search(window[max(0, at - 40):at]) or _NOT_AFTER.match(window, at + 4))
 
 
 def asked(question: Optional[str]) -> bool:
-    """Whether the question asks for its answer in JSON: JSON together with words that set the form of an answer, in Korean or
-    English ("JSON으로 답해줘", "answer in JSON", "end your answer with a JSON object"), and not named as what the question is about
-    ("JSON 파싱 오류", "invalid JSON errors") nor refused ("JSON 말고 표로", "not JSON"). An array is asked for the same way."""
+    """Whether the question asks for its answer in JSON, which the note for an answer that ends with none says: JSON as the form of
+    what is written, asked of the model, in Korean or English ("JSON으로 답해줘", "answer in JSON", "end your answer with a JSON
+    object", "JSON only", an array the same way). Not a question about JSON ("JSON 파싱 오류", "invalid JSON"), not a name or code
+    (nightly-report-json, JSON.parse(x), `x`), not a refusal ("JSON 말고", "not JSON"), not one that fails or errs in its words. A
+    question that is unclear is not a request. Reads at most _MAX_CHARS of the question, with runs of white space made one."""
     if not question or _WORD.search(question) is None:
         return False
-    for clause in _SPLIT.split(question):
-        if _WORD.search(clause) is None:
+    text = re.sub(r"([^\w\s])\1{3,}", r"\1\1\1", re.sub(r"[ \t\r\f\v]+", " ", question[:_MAX_CHARS * 4]))[:_MAX_CHARS]
+    text = _CODE.sub(" ", text)
+    seen = 0
+    for clause in _SPLIT.split(text):
+        clause = clause.strip()[:_CLAUSE_CHARS]
+        found = list(_TOKEN.finditer(clause))
+        if not found or _GUARD.search(clause):
             continue
-        if _ko_ask(clause) or _en_ask(clause):
-            return True
-    return False
-
-
-def _ko_ask(clause: str) -> bool:
-    if not re.search(r"[가-힣]", clause):
-        return False
-    patterns = (_KO_FORM,) + ((_KO_BARE, _KO_OBJECT, _KO_END) if _KO_ASK.search(clause) is not None else ())
-    return any(not _negated(clause, m) for pattern in patterns for m in pattern.finditer(clause))
-
-
-def _en_ask(clause: str) -> bool:
-    for pattern in (_EN_ASK, _EN_WANT):
-        for m in pattern.finditer(clause):
-            if not _negated(clause, m):
+        seen += len(found)
+        if seen > _MAX_TOKENS:
+            return False
+        for token in found:
+            window = clause[max(0, token.start() - _WINDOW):token.end() + _WINDOW]
+            for pattern in (_KO, _EN_A, _EN_B, _EN_C):
+                if any(not _negated(window, m) for m in pattern.finditer(window)):
+                    return True
+            if not clause.endswith("?") and any(not _negated(window, m) for m in _EN_D.finditer(window)):
                 return True
     return False
 
