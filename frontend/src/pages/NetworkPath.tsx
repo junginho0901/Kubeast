@@ -6,6 +6,7 @@ import { api } from '@/services/api'
 import type { NetworkPathResult, PathHop, PathLeg, PathStatus } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import RouteFallback from '@/components/RouteFallback'
 import NotFound from './NotFound'
 import { failureText } from '@/utils/failureText'
 import { failureFields } from '@/utils/aiContext/readFailure'
@@ -33,11 +34,21 @@ function Hop({ hop, tr }: { hop: PathHop; tr: Tr }) {
 }
 
 // The address opens only while the chart switch (features.networkPath.enabled) is on, as the menu entry does; the server
-// answers 404 otherwise. Nothing is drawn until the features have answered, so a direct visit does not flash NotFound.
+// answers 404 otherwise. The loading line shows until the features have answered, so a direct visit does not flash
+// NotFound; a read of the features that failed says so (it is not "off"). Off, the floating chat is told the address has
+// no screen, as its page name still follows the address.
 export default function NetworkPath() {
+  const { t } = useTranslation()
   const features = useClusterFeatures()
-  if (features.isPending || features.isPlaceholderData) return null
-  if (features.data?.networkPath?.enabled !== true) return <NotFound />
+  const waiting = features.isPending || features.isPlaceholderData
+  const off = !waiting && !features.isError && features.data?.networkPath?.enabled !== true
+  const offLayer = useMemo(() => (off ? { source: 'base' as const, summary: 'network path · switched off in this installation, no screen here', data: { switched_off: true } } : null), [off])
+  useAIContext(offLayer, [off])
+  if (waiting) return <RouteFallback />
+  if (features.isError) {
+    return <p role="alert" className="p-6 text-sm text-notice-text-failed break-words" data-testid="path-features-error">{t('networkPath.featuresError', 'Could not read which features are on: {{reason}}', { reason: failureText(features.error) })}</p>
+  }
+  if (off) return <NotFound />
   return <NetworkPathScreen />
 }
 
@@ -57,19 +68,21 @@ function NetworkPathScreen() {
     queryFn: () => api.getNetworkPath(asked!.start, asked!.port, asked!.from),
     enabled: asked !== null,
     retry: false,
+    // each press is its own key; leaving the screen drops them, so coming back never shows an earlier trace
+    gcTime: 0,
   })
 
   const ready = namespace.trim() !== '' && name.trim() !== ''
   const snapshot = useMemo(() => {
+    if (q.isError) {
+      return { source: 'base' as const, summary: `network path · ${asked?.start ?? ''} · trace failed`, data: { start: asked?.start, from: asked?.from, ...failureFields('trace', q.error) } }
+    }
     if (q.data) {
       return {
         source: 'base' as const,
         summary: `network path · ${q.data.start} · ${q.data.legs.length} legs`,
         data: { start: q.data.start, from: q.data.from, legs: q.data.legs.map(legSummary), notes: q.data.notes.map((n) => n.code), truncated: q.data.truncated ?? false },
       }
-    }
-    if (q.isError) {
-      return { source: 'base' as const, summary: `network path · ${asked?.start ?? ''} · trace failed`, data: { start: asked?.start, from: asked?.from, ...failureFields('trace', q.error) } }
     }
     if (asked && q.isFetching) {
       return { source: 'base' as const, summary: `network path · ${asked.start} · tracing...`, data: { start: asked.start, from: asked.from, tracing: true } }

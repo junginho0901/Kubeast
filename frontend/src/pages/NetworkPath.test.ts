@@ -34,9 +34,18 @@ describe('the Network Path address', () => {
     features.state = { isPending: false, isPlaceholderData: false, data: undefined }
     expect(html()).toContain('data-testid="not-found"')
   })
-  it('draws nothing until the features have answered', () => {
+  it('shows the loading line, not NotFound, until the features have answered', () => {
     features.state = { isPending: false, isPlaceholderData: true, data: { prometheus: { enabled: true } } }
-    expect(html()).toBe('')
+    const out = html()
+    expect(out).toContain('data-testid="route-loading"')
+    expect(out).not.toContain('not-found')
+  })
+  it('says a failed read of the features failed, not that there is no screen', () => {
+    features.state = { isPending: false, isPlaceholderData: false, isError: true, error: new Error('Network Error'), data: undefined }
+    const out = html()
+    expect(out).toContain('data-testid="path-features-error"')
+    expect(out).toContain('Network Error')
+    expect(out).not.toContain('not-found')
   })
   it('opens while the switch is on', () => {
     features.state = { isPending: false, isPlaceholderData: false, data: { networkPath: { enabled: true } } }
