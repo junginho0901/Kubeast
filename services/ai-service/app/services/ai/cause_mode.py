@@ -901,7 +901,8 @@ class Turn:
     counter_flip: bool = False  # a note followed it: the next draft's main cause is looked at once (cause_counter.after_turn)
     counter_base: Optional[dict] = None  # the draft it read: its main hypothesis, the calls then, the call it named, its text
     counter_keep: Optional[str] = None  # the draft that stands in the next draft's place (cause_counter.after_turn)
-    json_asked: bool = False  # ai.causeClosingJson: the question names JSON (cause_closing_json.asked), AI Chat only
+    json_asked: bool = False  # ai.causeClosingJson: the question names JSON (cause_closing_json.mentions), AI Chat only
+    json_strict: bool = False  # ai.causeClosingJson: the question asks for its answer in JSON (cause_closing_json.asked), which the note for a missing object needs
     json_notes: int = 0  # ai.causeClosingJson: the notes given for a closing object that does not parse or is missing
     json_state: str = ""  # that note's reason: broken or missing (recorded only when a note came)
     json_kept: bool = False  # ai.causeClosingJson: a run after a note lost the closing object and the draft stands (recorded only then)
@@ -1141,7 +1142,7 @@ class Turn:
         if not draft or steps_left < 2:
             return None
         kind, where = cause_closing_json.state(draft)
-        if kind == "ok":
+        if kind == "ok" or (kind == "missing" and not self.json_strict):  # a question that only names JSON is not told its answer lacks an object
             return None
         self.json_notes, self.json_state = self.json_notes + 1, kind
         self.note_gate = None
@@ -1679,7 +1680,8 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     turn.limited = bool(grant)
     from app.services.ai import cause_closing_json
 
-    turn.json_asked = cause_closing_json.on() and cause_closing_json.asked(message)  # ai.causeClosingJson
+    turn.json_asked = cause_closing_json.on() and cause_closing_json.mentions(message)  # ai.causeClosingJson
+    turn.json_strict = turn.json_asked and cause_closing_json.asked(message)
     return turn
 
 
