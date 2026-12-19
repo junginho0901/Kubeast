@@ -164,12 +164,12 @@ func aiServiceDo(ctx context.Context, headers http.Header, method, path string, 
 	req.Header.Set("User-Agent", "kubeast-tool-server")
 	resp, err := featureHTTP.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("ai-service %s: %w", path, err)
+		return 0, nil, peerUnreached("ai-service", path, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, featureBodyCap))
 	if err != nil {
-		return 0, nil, fmt.Errorf("ai-service %s: %w", path, err)
+		return 0, nil, peerReplyBroke("ai-service", path, err)
 	}
 	return resp.StatusCode, body, nil
 }
