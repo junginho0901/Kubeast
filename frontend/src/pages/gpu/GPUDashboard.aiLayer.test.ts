@@ -13,6 +13,11 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: Layer | null) => 
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
 const read = vi.hoisted(() => ({ state: {} as Record<string, unknown> }))
 vi.mock('./gpu-dashboard/useGPUDashboardData', () => ({ useGPUDashboardData: () => read.state }))
+vi.mock('./gpu-dashboard/SummaryCardsRow', () => ({ SummaryCardsRow: () => null }))
+vi.mock('./gpu-dashboard/RealtimeMetricsSection', () => ({ RealtimeMetricsSection: () => null }))
+vi.mock('./gpu-dashboard/NodeAllocationSection', () => ({ NodeAllocationSection: () => null }))
+vi.mock('./gpu-dashboard/DistributionsSection', () => ({ DistributionsSection: () => null }))
+vi.mock('./gpu-dashboard/RecentPodsSection', () => ({ RecentPodsSection: () => null }))
 import GPUDashboard from './GPUDashboard'
 
 const i18n = i18next.createInstance()
@@ -46,3 +51,26 @@ describe('GPU Dashboard, told to the floating chat', () => {
     expect(layers).toEqual([])
   })
 })
+
+describe('GPU Dashboard read again after it was read', () => {
+  const HELD = {
+    total_gpu_capacity: 2, total_gpu_allocatable: 2, total_gpu_used: 1, total_gpu_waiting: 0, gpu_pods: [], device_plugins: [], mig_enabled: false, time_slicing_enabled: false, time_slicing_config: null,
+    gpu_nodes: [{ name: 'n1', gpu_capacity: 2, gpu_allocatable: 2, gpu_used: 1, status: 'Ready' }],
+  }
+  const held = (status: number, detail: string) => ({ ...failed(status, detail), data: HELD, errorUpdatedAt: 1 })
+  it('keeps the values and says the refresh failed when a read that did not answer comes after a good one', () => {
+    read.state = held(502, 'the cluster did not answer')
+    const { html, layer } = render()
+    expect(html).toContain('GPU Dashboard')
+    expect(html).toContain('data-testid="refresh-failed"')
+    expect(html).not.toContain('gpu-dashboard-error')
+    expect(layer?.summary).toContain('GPU 1/2 allocated')
+  })
+  it('shows only the refusal when a later read is refused', () => {
+    read.state = held(403, 'forbidden')
+    const { html, layer } = render()
+    expect(html).toContain('data-testid="gpu-dashboard-forbidden"')
+    expect(layer?.data?.dashboard_refused).toBe('forbidden')
+  })
+})
+
