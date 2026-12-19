@@ -10,12 +10,24 @@
       "screen": "^light · /cluster/resource-graph on ",
       "why": "In light the graph's lines and box borders take darker values that keep 3:1 on white",
       "pr": "0.8.4 light Resource Graph lines",
-      "within": ".react-flow"
+      "within": ".react-flow, div.absolute.bottom-4.left-4"
     },
     {
       "screen": "^(default|dark|light) · ",
       "within": "[data-testid=\"sidebar-nav\"] a[href=\"/\"]",
       "why": "The sidebar's first entry is named Overview where 0.8.3 named it Dashboard; nothing else in the sidebar changes, and without this every screen reads as changed",
+      "pr": "0.8.4 Overview name"
+    },
+    {
+      "screen": "^(default|dark|light) · / on ",
+      "within": ".page-head h1",
+      "why": "The Overview page's heading reads Overview where 0.8.3 read Dashboard",
+      "pr": "0.8.4 Overview name"
+    },
+    {
+      "screen": "^(default|dark|light) · /cluster/network-path on ",
+      "within": "[data-testid=\"not-found\"]",
+      "why": "The address is NotFound in both builds; its button reads Go to Overview where 0.8.3 read Go to the dashboard, and its width differs",
       "pr": "0.8.4 Overview name"
     }
   ]
