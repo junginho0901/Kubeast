@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	npeval "github.com/junginho0901/kubeast/services/pkg/netpol"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Network Path: the static route of a request through cluster objects, as the signed-in user reads them. From an
@@ -287,7 +288,7 @@ func (r *pathReader) fromIngress(ctx context.Context, start PathStart, res *Netw
 			res.Legs = append(res.Legs, finishLeg(match, []PathHop{entry, h}))
 			return nil
 		}
-		hops, err := r.serviceHops(ctx, ing.Namespace, b.Service.Name, b.Service.Port.Name, b.Service.Port.Number)
+		hops, err := r.serviceHops(ctx, ing.Namespace, b.Service.Name, b.Service.Port.Name, b.Service.Port.Number, "")
 		if err != nil {
 			return err
 		}
@@ -337,11 +338,22 @@ func (r *pathReader) fromService(ctx context.Context, start PathStart, port stri
 	if err != nil {
 		return err
 	}
+	if svc.Spec.Type == corev1.ServiceTypeExternalName { // no ports to walk: nothing in the cluster stands behind it
+		hops, err := r.serviceHops(ctx, svc.Namespace, svc.Name, "", 0, "")
+		if err != nil {
+			return err
+		}
+		res.Legs = append(res.Legs, finishLeg("ExternalName", hops))
+		return nil
+	}
 	for _, sp := range svc.Spec.Ports {
+		if pathFull(res) {
+			break
+		}
 		if port != "" && port != strconv.Itoa(int(sp.Port)) && port != sp.Name {
 			continue
 		}
-		hops, err := r.serviceHops(ctx, svc.Namespace, svc.Name, "", sp.Port)
+		hops, err := r.serviceHops(ctx, svc.Namespace, svc.Name, sp.Name, sp.Port, sp.Protocol)
 		if err != nil {
 			return err
 		}
@@ -360,14 +372,15 @@ func protoOf(p corev1.Protocol) string {
 	return string(p)
 }
 
-// serviceHops reads Service → EndpointSlices → pods → NetworkPolicy for one Service port (by name or number). A port
-// reached by several legs of one trace is read once.
-func (r *pathReader) serviceHops(ctx context.Context, ns, name, portName string, portNum int32) ([]PathHop, error) {
-	key := ns + "/" + name + "/" + portName + "/" + strconv.Itoa(int(portNum))
+// serviceHops reads Service → EndpointSlices → pods → NetworkPolicy for one Service port (by name, or by number and
+// protocol; with a number alone the TCP port wins, as a route or Ingress backend means TCP). A port reached by several
+// legs of one trace is read once.
+func (r *pathReader) serviceHops(ctx context.Context, ns, name, portName string, portNum int32, proto corev1.Protocol) ([]PathHop, error) {
+	key := ns + "/" + name + "/" + portName + "/" + strconv.Itoa(int(portNum)) + "/" + string(proto)
 	if hops, ok := r.hopMemo[key]; ok {
 		return append([]PathHop(nil), hops...), nil
 	}
-	hops, err := r.readServiceHops(ctx, ns, name, portName, portNum)
+	hops, err := r.readServiceHops(ctx, ns, name, portName, portNum, proto)
 	if err == nil {
 		if r.hopMemo == nil {
 			r.hopMemo = map[string][]PathHop{}
@@ -377,7 +390,7 @@ func (r *pathReader) serviceHops(ctx context.Context, ns, name, portName string,
 	return append([]PathHop(nil), hops...), err
 }
 
-func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName string, portNum int32) ([]PathHop, error) {
+func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName string, portNum int32, proto corev1.Protocol) ([]PathHop, error) {
 	svcHop := PathHop{Kind: "Service", Namespace: ns, Name: name, Status: PathOK}
 	if !r.visible(ns) {
 		svcHop.Status, svcHop.Code = PathNotVisible, "outside_grant"
@@ -389,13 +402,23 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		return []PathHop{h}, rerr
 	}
 	if svc.Spec.Type == corev1.ServiceTypeExternalName {
-		svcHop.Code, svcHop.Params = "external_name", map[string]string{"external_name": svc.Spec.ExternalName}
+		svcHop.Status, svcHop.Code, svcHop.Params = PathUnknown, "external_name", map[string]string{"external_name": svc.Spec.ExternalName}
 		return []PathHop{svcHop}, nil
 	}
 	var sp *corev1.ServicePort
 	for i := range svc.Spec.Ports {
-		if (portName != "" && svc.Spec.Ports[i].Name == portName) || (portName == "" && portNum != 0 && svc.Spec.Ports[i].Port == portNum) {
-			sp = &svc.Spec.Ports[i]
+		c := &svc.Spec.Ports[i]
+		switch {
+		case portName != "":
+			if c.Name == portName {
+				sp = c
+			}
+		case portNum != 0 && c.Port == portNum:
+			if proto != "" && protoOf(c.Protocol) == protoOf(proto) {
+				sp = c
+			} else if proto == "" && (sp == nil || (protoOf(sp.Protocol) != string(corev1.ProtocolTCP) && protoOf(c.Protocol) == string(corev1.ProtocolTCP))) {
+				sp = c
+			}
 		}
 	}
 	if sp == nil {
@@ -412,17 +435,32 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		h, rerr := readHop(err, epHop, "no_ready_endpoints")
 		return append(hops, h), rerr
 	}
-	ready, notReady := 0, 0
+	// an endpoint is one pod or address however many slices (one per address family) list it
+	ready, notReady, unlisted := 0, 0, 0
 	var pods []string
+	seenReady, seenNotReady := map[string]bool{}, map[string]bool{}
 	for _, sl := range slices.Items {
-		if !sliceHasPort(sl, sp.Name) {
-			continue
-		}
+		listed := sliceHasPort(sl, sp.Name)
 		for _, ep := range sl.Endpoints {
-			if ep.Conditions.Ready != nil && !*ep.Conditions.Ready {
-				notReady++
+			isReady := ep.Conditions.Ready == nil || *ep.Conditions.Ready
+			if !listed {
+				if len(sl.Ports) == 0 && isReady {
+					unlisted++
+				}
 				continue
 			}
+			id := endpointID(ep)
+			if !isReady {
+				if id == "" || !seenNotReady[id] {
+					notReady++
+				}
+				seenNotReady[id] = true
+				continue
+			}
+			if id != "" && seenReady[id] {
+				continue
+			}
+			seenReady[id] = true
 			ready++
 			if ep.TargetRef != nil && ep.TargetRef.Kind == "Pod" && len(pods) < pathMaxPods {
 				pods = append(pods, ep.TargetRef.Name)
@@ -432,6 +470,12 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 	sort.Strings(pods)
 	epHop.Params = map[string]string{"ready": strconv.Itoa(ready), "not_ready": strconv.Itoa(notReady)}
 	epHop.Pods = pods
+	if ready == 0 && unlisted > 0 {
+		// ready addresses with no port listed: Kubernetes does not say which port they serve, so the objects do not decide it
+		epHop.Status, epHop.Code = PathUnknown, "endpoint_ports_unlisted"
+		epHop.Params["unlisted"] = strconv.Itoa(unlisted)
+		return append(hops, epHop), nil
+	}
 	if ready == 0 {
 		epHop.Status, epHop.Code = PathBroken, "no_ready_endpoints"
 		if len(svc.Spec.Selector) == 0 {
@@ -443,10 +487,19 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 	return append(hops, r.policyHop(ctx, ns, name, sp, pods, len(svc.Spec.Selector) > 0)), nil
 }
 
-func sliceHasPort(sl discoveryv1.EndpointSlice, portName string) bool {
-	if len(sl.Ports) == 0 {
-		return true
+// endpointID names the backend an endpoint stands for: its pod, else its first address.
+func endpointID(ep discoveryv1.Endpoint) string {
+	if ep.TargetRef != nil && ep.TargetRef.Kind == "Pod" {
+		return "pod/" + ep.TargetRef.Namespace + "/" + ep.TargetRef.Name
 	}
+	if len(ep.Addresses) > 0 {
+		return "ip/" + ep.Addresses[0]
+	}
+	return ""
+}
+
+// sliceHasPort: the slice lists the Service port. A slice with no ports lists none, so it does not count as having it.
+func sliceHasPort(sl discoveryv1.EndpointSlice, portName string) bool {
 	for _, p := range sl.Ports {
 		if p.Name != nil && *p.Name == portName {
 			return true
@@ -479,9 +532,9 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 			hop.Status = PathNotVisible
 			return hop
 		}
-		chk, err := r.np.check(ctx, *r.from, NetpolRef{Kind: "service", Namespace: ns, Name: svc}, port, "")
+		chk, err := r.np.check(ctx, *r.from, NetpolRef{Kind: "service", Namespace: ns, Name: svc}, port, sp.Protocol)
 		if err != nil {
-			hop.Code, hop.Params = "check_failed", map[string]string{"error": err.Error()}
+			hop.Code, hop.Params = "check_failed", map[string]string{"error": response.Public(err)}
 			if apierrors.IsForbidden(err) {
 				hop.Status, hop.Code, hop.Params = PathNotVisible, "forbidden", nil
 			}
@@ -518,9 +571,9 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 	}
 	eff, err := r.np.effective(ctx, ns, "pod", pods[0])
 	if err != nil {
-		hop.Code = "check_failed"
+		hop.Code, hop.Params = "check_failed", map[string]string{"error": response.Public(err)}
 		if apierrors.IsForbidden(err) {
-			hop.Status, hop.Code = PathNotVisible, "forbidden"
+			hop.Status, hop.Code, hop.Params = PathNotVisible, "forbidden", nil
 		}
 		return hop
 	}
@@ -773,7 +826,7 @@ func (r *pathReader) backendHops(ctx context.Context, route *unstructured.Unstru
 			return grant, nil
 		}
 	}
-	hops, err := r.serviceHops(ctx, ns, name, "", int32(port))
+	hops, err := r.serviceHops(ctx, ns, name, "", int32(port), "")
 	if err != nil {
 		return nil, err
 	}
@@ -796,7 +849,7 @@ func (r *pathReader) grantHop(ctx context.Context, route *unstructured.Unstructu
 		if apierrors.IsNotFound(err) {
 			return hop
 		}
-		hop.Status, hop.Code = PathUnknown, "check_failed"
+		hop.Status, hop.Code, hop.Params = PathUnknown, "check_failed", map[string]string{"error": response.Public(err)}
 		return hop
 	}
 	for _, g := range list.Items {
@@ -866,6 +919,7 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 	reason := "listener_protocol_mismatch"
 	undecided := false
 	chosen := ""
+	var bad *listenerIssue // the first listener that takes the route by its spec but is not served
 	for _, l := range candidates {
 		proto := strings.ToUpper(strOf(l, "protocol"))
 		if proto != "HTTP" && proto != "HTTPS" {
@@ -888,10 +942,24 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 			hop.Params = map[string]string{"listener_hostname": lh}
 			continue
 		}
+		if code, params := listenerStatus(gw, strOf(l, "name")); code != "" {
+			if bad == nil {
+				bad = &listenerIssue{code, params}
+			}
+			reason = "listener_not_served"
+			continue
+		}
 		reason = ""
 		chosen = strOf(l, "name")
 		hop.Params = map[string]string{"listener": chosen}
 		break
+	}
+	if chosen == "" && bad != nil && !undecided {
+		hop.Status, hop.Code, hop.Params = PathBroken, bad.code, bad.params
+		if bad.code == "listener_status_missing" {
+			hop.Status = PathUnknown
+		}
+		return hop, nil
 	}
 	if reason != "" && undecided {
 		hop.Status, hop.Code = PathUnknown, "listener_namespace_unreadable"
@@ -905,13 +973,6 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		}
 		return hop, nil
 	}
-	if code, params := listenerStatus(gw, chosen); code != "" {
-		hop.Status, hop.Code, hop.Params = PathBroken, code, params
-		if code == "listener_status_missing" {
-			hop.Status = PathUnknown
-		}
-		return hop, nil
-	}
 	if code, params := routeParentStatus(route, ns, name, section); code != "" {
 		hop.Status, hop.Code, hop.Params = PathBroken, code, params
 		if code == "route_status_missing" {
@@ -919,6 +980,11 @@ func (r *pathReader) parentHop(ctx context.Context, route *unstructured.Unstruct
 		}
 	}
 	return hop, nil
+}
+
+type listenerIssue struct {
+	code   string
+	params map[string]string
 }
 
 // listenerStatus reads the Gateway's status.listeners entry of the listener that takes the route (Gateway API v1:
