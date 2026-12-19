@@ -78,7 +78,10 @@ async function notLoading(page: Page): Promise<boolean> {
   const end = Date.now() + 8_000
   while (Date.now() < end) {
     const loading = await page.evaluate(() => {
-      const spinning = [...document.querySelectorAll('.animate-spin')].some((e) => !e.closest('nav, aside') && (e as HTMLElement).getClientRects().length > 0)
+      // not the sidebar, and not a pod's own mark in Cluster View (Terminating, ContainerCreating: podHealth.tsx), which
+      // spins for as long as such a pod exists
+      const podMark = '.h-5.w-5.rounded-full.border-2.border-t-transparent:is(.border-amber-400, .border-primary-400)'
+      const spinning = [...document.querySelectorAll(`.animate-spin:not(${podMark})`)].some((e) => !e.closest('nav, aside') && (e as HTMLElement).getClientRects().length > 0)
       return { spinning, text: document.body.innerText }
     })
     if (!loading.spinning && !saysLoading(loading.text)) return true
@@ -212,11 +215,11 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
   }
 }
 
-function table(rows: Row[], failed: string[]): string {
+function table(rows: Row[], failed: string[], notRegistered: string[]): string {
   const count = (v: Row['verdict']) => rows.filter((r) => r.verdict === v).length
   const reading = rows.filter((r) => r.unsettled)
   const lines = [
-    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · skipped ${count('skipped')} · did not open ${failed.length} · still reading ${reading.length} · with an element covered by a within rule or a mask ${rows.filter((r) => r.covered).length}`,
+    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · skipped ${count('skipped')} · did not open ${failed.length} · still reading ${reading.length} · clusters not compared (not registered on both builds) ${notRegistered.join(', ') || 'none'} · with an element covered by a within rule or a mask ${rows.filter((r) => r.covered).length}`,
     '', '| screen | verdict | pixels | where | why |', '|---|---|---|---|---|',
   ]
   const order: Row['verdict'][] = ['real', 'intended', 'noise', 'skipped']
@@ -316,7 +319,8 @@ test.describe('screen comparison — the new build looks as the old one, but for
     }
     try {
       await switchesOff(contexts.get('default')!)
-      const all = jobs(node, await registeredOnBoth(contexts.get('default')!)).filter((j) => !ONLY || ONLY.test(j.id))
+      const registered = await registeredOnBoth(contexts.get('default')!)
+      const all = jobs(node, registered).filter((j) => !ONLY || ONLY.test(j.id))
       const first = await pass(all)
       const doubtful = new Set(first.filter((r) => r.verdict === 'real' || r.verdict === 'noise').map((r) => r.id))
       let rows = first
@@ -329,7 +333,7 @@ test.describe('screen comparison — the new build looks as the old one, but for
         const rule = r.verdict === 'real' ? intended(r.id) : null
         return rule ? { ...r, verdict: 'intended' as const, why: rule.why, pr: rule.pr } : r
       })
-      const report = table(rows, failed)
+      const report = table(rows, failed, OTHER_CLUSTERS.filter((c) => !registered.has(c)))
       await test.info().attach('screen-diff.md', { body: report, contentType: 'text/markdown' })
       await test.info().attach('screen-diff.json', { body: JSON.stringify({ rows }, null, 1), contentType: 'application/json' })
       if (OUT) {
