@@ -382,7 +382,7 @@ type Sample struct {
 }
 
 // CompareResult sums up how long the matched spans took over a sample of
-// matching traces (the newest, as Tempo returns them), with the fastest,
+// matching traces (the newest when the store took the most_recent hint), with the fastest,
 // the slowest and the ones around the median.
 type CompareResult struct {
 	Traces         int      `json:"traces"`
