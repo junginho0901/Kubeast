@@ -336,7 +336,8 @@ const ThereBefore = "already there before the window"
 // Finding is one thing a check found, or one target it compared. New: the window before has data and none of it there;
 // with no data in the window before it is not set, before is left out and the summary says NoEarlier. Since, where it was
 // asked for, is from when the record shows a state, AlreadyThere that it was there before (Window.WasThereBefore), and Worse that another
-// check found its object grown in the window all the same.
+// check found its object grown in the window all the same (with the peaks check, a pod whose own value grew counts even when
+// the check's finding for its workload is normal).
 type Finding struct {
 	Check    string   `json:"check"`
 	Target   string   `json:"target"`

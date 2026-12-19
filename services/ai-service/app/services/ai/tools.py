@@ -2235,7 +2235,7 @@ def anomaly_workload_peaks_on() -> bool:
     return switch.env_on("AI_ANOMALY_WORKLOAD_PEAKS")
 
 
-ANOMALY_PEAKS_WORDS = " A check under normal also carries its highest values (highest), and limit_changes names a workload whose CPU or memory limit changed."
+ANOMALY_PEAKS_WORDS = " A check under normal also carries its highest values (highest), and limit_changes names a workload whose CPU or memory limit changed. A pod is worse when its own value grew, even if the check it grew in is under normal."
 
 
 def ended_across_tools_on() -> bool:
