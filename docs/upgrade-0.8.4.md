@@ -214,7 +214,7 @@ A few things of 0.8.4 have no value that turns them off, so they act as soon as 
 - The next model list: `model_fallbacks` is read each time a saved model setting is chosen.
 - The **Incidents** tab of the alert inbox groups alerts by a fixed rule, with no model call ([AI alerts](ai-alerts.md)).
 
-### 1.17 The answers of /health
+### 1.18 The answers of /health
 
 - k8s-service's `/health` has no `audit.last_error` any more; the `audit` block keeps `writer`, `fail_closed`, `ready`, `write_failures` and `last_error_at`. The text of a failed audit write is in the log.
 - auth-service's and session-service's `/health` answer `database` as `connected` or `error`; it was `error: ` and the start of the driver's message.
