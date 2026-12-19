@@ -82,11 +82,11 @@ func k8sServiceRead(ctx context.Context, headers http.Header, path string, q url
 	return resp.StatusCode, resp.Header, body, nil
 }
 
-// unreachedError is a k8s-service call that failed before any status came back. Its text goes through response.Public,
+// unreachedError is a call to another service (k8s-service, auth-service, ai-service, the kubeconfig fetch) that failed before any status came back. Its text goes through response.Public,
 // which leaves the address the call went to out (the transport error carries the service's URL and IP); a read that
 // broke off in the reply has no URL in its text, so it says that and nothing of the connection. Unwrap keeps the cause.
 type unreachedError struct {
-	path    string
+	what    string
 	cause   error
 	reading bool
 }
@@ -99,17 +99,26 @@ func (e *unreachedError) Error() string {
 			reason = "server did not answer in time"
 		}
 	}
-	return "k8s-service " + e.path + ": " + reason
+	return e.what + ": " + reason
 }
 
 func (e *unreachedError) Unwrap() error { return e.cause }
 
 func serviceUnreached(path string, cause error) error {
-	return &unreachedError{path: path, cause: cause}
+	return &unreachedError{what: "k8s-service " + path, cause: cause}
 }
 
 func serviceReplyBroke(path string, cause error) error {
-	return &unreachedError{path: path, cause: cause, reading: true}
+	return &unreachedError{what: "k8s-service " + path, cause: cause, reading: true}
+}
+
+// peerUnreached and peerReplyBroke are the same for a call to the service named.
+func peerUnreached(service, path string, cause error) error {
+	return &unreachedError{what: service + " " + path, cause: cause}
+}
+
+func peerReplyBroke(service, path string, cause error) error {
+	return &unreachedError{what: service + " " + path, cause: cause, reading: true}
 }
 
 // doTraced sends a k8s-service request; for a tool call being recorded it asks
