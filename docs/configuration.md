@@ -417,6 +417,7 @@ ai:
                              # than 60 s after the first answered, is not run and the model is told where it has the result; off: as before
   toolResultDetails: false # (alpha) true: tool results say "M of N" for a cut answer, the window read when the call named none, why an empty
                            # one may be empty and the console paths of the objects they name, from what they hold (features.md);
+                           # traces_metrics leaves out the points timed before the window start and says how many;
                            # k8s_find_resource looks among namespace names too, and one line of an investigation's prompt says an empty
                            # search does not end it (ai-alerts.md); off: as before
   findNamespaces: false    # (alpha) true: a k8s_find_resource search of no label and no one namespace that matched nothing looks among the
