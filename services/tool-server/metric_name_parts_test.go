@@ -153,6 +153,9 @@ func TestMetricNameParts_ACutListSaysWhatItLeavesOut(t *testing.T) {
 		!strings.Contains(hint, "50 of 61 names are listed") || !strings.Contains(hint, "not a name missing from the store") || strings.Contains(hint, "Only") || strings.Contains(hint, "Narrow") {
 		t.Fatalf("cut answer: %s", out)
 	}
+	if iu, im := strings.Index(out, `"unlisted"`), strings.Index(out, `"metrics"`); iu < 0 || im < 0 || iu > im {
+		t.Fatalf("unlisted must come before metrics in a cut answer: %d %d", iu, im)
+	}
 	u := m["unlisted"].(map[string]interface{})
 	if u["names"].(float64) != 11 {
 		t.Fatalf("unlisted %v", u)
