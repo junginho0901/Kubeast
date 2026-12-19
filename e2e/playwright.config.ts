@@ -170,7 +170,7 @@ export default defineConfig({
                 ? /(aria-tree|reduced-motion|forced-colors)\.spec\.ts$/
                 : process.env.E2E_BEFORE_URL
                   ? (process.env.E2E_SCREEN_DIFF ? /screen-diff\.spec\.ts$/ : /response-diff\.spec\.ts$/)
-                  : /(permission-matrix|response-compare|screen-compare|info-row-layout)\.spec\.ts$/,
+                  : /(permission-matrix|response-compare|screen-compare)\.spec\.ts$/,
             use: {
               ...devices['Desktop Chrome'],
               // a missing element fails its step instead of the whole test timeout (Playwright Test defaults both to 0)
