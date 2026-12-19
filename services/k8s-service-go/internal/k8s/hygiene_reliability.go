@@ -324,7 +324,8 @@ func ingressBackendNames(ing networkingv1.Ingress) []string {
 	seen := map[string]bool{}
 	var out []string
 	add := func(b *networkingv1.IngressBackend) {
-		if b != nil && b.Service != nil && b.Service.Name != "" && !seen[b.Service.Name] {
+		// the AWS Load Balancer Controller's `use-annotation` port names an action annotation, not a Service
+		if b != nil && b.Service != nil && b.Service.Name != "" && b.Service.Port.Name != "use-annotation" && !seen[b.Service.Name] {
 			seen[b.Service.Name] = true
 			out = append(out, b.Service.Name)
 		}
