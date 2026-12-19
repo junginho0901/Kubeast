@@ -3,11 +3,14 @@ asks for a JSON object gets one that parses. AI Chat's cause question mode only;
 rca block, which has its own checks.
 
 When the question names JSON and the draft does not end with one JSON object that parses (the hypotheses block aside), the
-draft is given back once with the server's own words: the object is missing, or it does not parse and where. The run that
-answers a note (any note) is held to the same: when the draft the note was given for ended with an object that parses and the
-run's answer ends with none, the draft is the answer, as it is when that run fails (Turn.json_lost).
+draft is given back once with the server's own words: the object is missing, or it does not parse and where. The note for a
+missing object needs a question that asks for its answer in JSON (asked: JSON with words that set the form of an answer); one
+that only names JSON (mentions) gets the note for an object that does not parse alone. The run that answers a note (any note) is
+held to the same: when the draft the note was given for ended with an object that parses, or a note for this object was given,
+and the run's answer ends with none (or is empty), the draft is the answer, as it is when that run fails (Turn.json_lost).
 
-The question's own words are read for "JSON" only: no key, object or answer form of any question is known here.
+The question's own words are read for "JSON" and the words that set the form of an answer only: no key, object or answer form
+of any question is known here.
 """
 from __future__ import annotations
 
