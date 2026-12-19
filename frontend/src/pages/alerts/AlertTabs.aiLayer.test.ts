@@ -23,10 +23,10 @@ beforeAll(async () => {
 })
 beforeEach(() => { layers.length = 0 })
 
-const render = (key: unknown[], status: number, detail: string, element: ReturnType<typeof createElement>) => {
+const render = (key: unknown[], status: number, detail: string, element: ReturnType<typeof createElement>, held?: unknown) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
   const q = qc.getQueryCache().build(qc, { queryKey: key })
-  q.setState({ ...q.state, status: 'error', error: Object.assign(new Error(detail), { response: { status, data: { detail } } }) as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+  q.setState({ ...q.state, data: held, status: 'error', error: Object.assign(new Error(detail), { response: { status, data: { detail } } }) as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
   const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, element)))
   return { html, layer: layers[layers.length - 1] }
 }
@@ -56,3 +56,19 @@ describe('the Incidents tab, told to the floating chat', () => {
     expect(layer?.data?.incidents_refused).toBe('forbidden')
   })
 })
+
+describe('the Silences and Incidents tabs read again after they were read', () => {
+  const INCIDENT = { id: 'i1', cluster: 'c1', title: 'payments down', state: 'open', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', resolved_at: null, alert_count: 2, suggested_count: 0, top_severity: 'critical', first_at: null, last_at: null }
+  const SILENCE = { id: 's1', state: 'active', scope: 'cluster', matchers: ['alertname=Down'], createdBy: 'a', comment: '', endsAt: '2026-12-31T00:00:00Z' }
+  it('says the Incidents refresh failed beside the rows held', () => {
+    const { html } = render(['alert-inbox', 'incidents', 'c1'], 502, 'the store did not answer', createElement(IncidentList, { cluster: 'c1', onOpenAlert: () => {} }), [INCIDENT])
+    expect(html).toContain('payments down')
+    expect(html).toContain('data-testid="refresh-failed"')
+  })
+  it('says the Silences refresh failed beside the rows held', () => {
+    const { html } = render(['alert-inbox', 'silences', 'c1'], 502, 'the store did not answer', createElement(SilenceList, { canExpire: false }), [SILENCE])
+    expect(html).toContain('alertname=Down')
+    expect(html).toContain('data-testid="refresh-failed"')
+  })
+})
+

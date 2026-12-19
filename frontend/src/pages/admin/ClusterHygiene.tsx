@@ -111,7 +111,7 @@ export default function ClusterHygiene() {
   // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage), so a count that wavers asks no new read
   const historyRead = serverPageRead(historyPage, historyTable.rowsPerPage, historyTable.fit)
   const historyKey = ['hygiene', cluster, 'history', historyPage, historyRead]
-  const { data: historyAnswer, isLoading: historyLoading, error: historyError } = useQuery({
+  const { data: historyAnswer, isLoading: historyLoading, error: historyError, errorUpdatedAt: historyErrorAt } = useQuery({
     queryKey: historyKey,
     queryFn: async () => ({
       ...(await api.listHygieneReviews(cluster, historyRead)),
@@ -531,6 +531,7 @@ export default function ClusterHygiene() {
 
       {tab === 'history' && (
         <div ref={historyTable.containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg bg-slate-800/50 border border-slate-700">
+          {historyError && historyHasRows && <RefreshFailure failure={failureOf(historyError, historyErrorAt)} className="px-3 pt-2" />}
           <div ref={historyTable.bodyRef} className="overflow-x-auto flex-1 min-h-0">
             <table className="min-w-full text-sm" data-testid="hygiene-history-table">
               <thead ref={historyTable.theadRef} className="text-slate-400">
