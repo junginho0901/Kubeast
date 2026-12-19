@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { ClusterMapError } from './ClusterMapError'
+import { ClusterNodesNotRead } from './ClusterNodesNotRead'
 import { usePermission } from '@/hooks/usePermission'
 import { useCanExecPod } from '@/hooks/useCanCreate'
 import { useClusterView } from './ClusterViewContext'
@@ -51,7 +52,7 @@ export function ClusterViewBody() {
   }, [searchQuery])
 
   // Data queries
-  const { namespaces, summary, nodes, nodesError, isLoading, summaryError, summaryErrorAt, readSummaryAgain } = useClusterPodsQuery({ selectedNamespace, search })
+  const { namespaces, summary, nodes, nodesError, readNodesAgain, isLoading, summaryError, summaryErrorAt, readSummaryAgain } = useClusterPodsQuery({ selectedNamespace, search })
   const { manifest, describeData, describeError, podRead } = usePodDetailQueries({ selectedPod, showManifest, showDescribe })
   // a window opened from a box's row reads the pod before it shows its containers
   usePodDetailRead({ selectedPod, read: podRead, choice: { activeTab, selectedContainer, execContainer }, setSelectedPod, setSelectedContainer, setExecContainer })
@@ -73,6 +74,8 @@ export function ClusterViewBody() {
       <ClusterViewHeader namespaces={namespaces} />
 
       <RefreshFailure failure={summary ? failureOf(summaryError, summaryErrorAt) : null} />
+
+      {nodesError && !Array.isArray(nodes) && <ClusterNodesNotRead error={nodesError} onRetry={() => void readNodesAgain()} tr={tr} />}
 
       {summaryError && !summary ? (
         <ClusterMapError error={summaryError} onRetry={() => void readSummaryAgain()} tr={tr} />
