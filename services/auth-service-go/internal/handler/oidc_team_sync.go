@@ -169,7 +169,8 @@ func (h *AuthHandler) syncTeams(r *http.Request, user *model.User, claims oidcCl
 		return
 	}
 	skipped += res.Skipped
-	if res.Added+res.Removed+res.Created+res.Renamed+skipped == 0 {
+	// a row is a login that changed teams (docs/audit-log-plan.md): names skipped on every login change nothing
+	if res.Added+res.Removed+res.Created+res.Renamed == 0 {
 		return
 	}
 	h.writeAuditLog(r, "user.team.sync", &user.ID, &user.Email, &user.ID, &user.Email, nil, jsonRaw(map[string]any{

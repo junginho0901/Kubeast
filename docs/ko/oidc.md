@@ -91,7 +91,7 @@ auth:
 
 `auth.oidc.teamSync.enabled`(기본 꺼짐)를 켜면 로그인할 때마다 그 사람의 그룹이 그 사람의 팀이 됩니다. 이렇게 만든 팀은 SSO 팀이며 Teams 화면에 표시됩니다. 멤버는 공급자가 그 그룹에 넣은 사람입니다. 팀은 누가 같은 팀인지만 기록합니다. 역할, 클러스터 권한, 토큰은 바뀌지 않습니다.
 
-- **어떤 그룹이 팀이 되나.** `prefix`와 `mapping`이 둘 다 비어 있으면(기본) 그룹 클레임의 모든 그룹이 값 그대로의 이름으로 팀이 됩니다. 단 `roleMapping`의 그룹과 클러스터 권한 그룹(`clusterGroupPrefix`, `clusterGroupMapping`)은 뺍니다. 둘 중 하나라도 채우면 `prefix`로 시작하는 그룹(값에서 접두를 뗀 나머지가 팀 이름)이나 `mapping`(`"<그룹 값>=<팀 이름>"`)에 적은 그룹만 팀이 됩니다. 값이 이름이 아닐 때(Entra 그룹 ID, Google 그룹 메일은 소문자로 적음)는 `mapping`을 씁니다. `mapping`에 없는 값은 값 그대로가 팀 이름입니다.
+- **어떤 그룹이 팀이 되나.** `prefix`와 `mapping`이 둘 다 비어 있으면(기본) 그룹 클레임의 모든 그룹이 값 그대로의 이름으로 팀이 됩니다. 단 `roleMapping`의 그룹과 클러스터 권한 그룹(`clusterGroupPrefix`, `clusterGroupMapping`)은 뺍니다. 둘 중 하나라도 채우면 `prefix`로 시작하는 그룹(값에서 접두를 뗀 나머지가 팀 이름)이나 `mapping`(`"<그룹 값>=<팀 이름>"`)에 적은 그룹만 팀이 됩니다. 값이 이름이 아닐 때(Entra 그룹 ID, Google 그룹 메일은 소문자로 적음)는 `mapping`을 씁니다. `mapping`에 없는 값은 값 그대로가 팀 이름입니다. `mapping`의 항목은 모두 `<그룹 값>=<팀 이름>` 꼴이어야 하고 한 팀 이름은 한 번만 쓸 수 있습니다. 어기면 차트가 렌더를 거부하고, 그런 값(`OIDC_TEAM_GROUP_MAPPING`)으로 시작한 auth-service는 동기화를 끄고 까닭을 로그에 남깁니다. 버려진 항목 때문에 `mapping`이 비면 모든 그룹이 팀이 되기 때문입니다.
 - **Google 그룹을 쓰면 필터를 정하세요.** `googleGroups`를 쓰면 `prefix`나 `mapping`을 꼭 정하세요. 비워 두면 직원이 만든 아무 그룹이나 팀이 되어 Teams 목록에 뜹니다.
 - **필터가 비어 있으면 그룹 이름이 다 보입니다.** `prefix`와 `mapping`이 비어 있으면 회사 그룹 이름이 전부 팀으로 만들어지고, 관리자는 Teams 화면에서 그 이름 목록을 모두 봅니다.
 - **그룹은 적을수록 좋습니다.** 공급자가 Kubeast용 그룹만 보내게 하세요. Keycloak은 클라이언트 스코프의 Group Membership 매퍼, Entra는 "Groups assigned to the application"입니다. Keycloak의 "Full group path"를 켜면 값이 `/a/b` 꼴이 됩니다. 이 설정을 바꾸면 모든 값이 바뀌어 팀이 새로 만들어집니다.
