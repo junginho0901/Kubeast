@@ -316,10 +316,10 @@ func TestPromSelectors_FindsSelectorsAndTheirLabels(t *testing.T) {
 // point timed at the end speaks for the window: the one at the start counts the stretch before it.
 func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 	withWhyRead(t)
-	for _, c := range []struct {
 	const until = "2026-12-19T09:00:00Z"
 	endUnix := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC).Unix()
 	at := func(ts int64, v int) string { return fmt.Sprintf(`{"t":%d,"v":%d}`, ts, v) }
+	for _, c := range []struct {
 		name, logql, series, want string
 		not                       string
 	}{
@@ -544,5 +544,31 @@ func TestEmptyWhyRead_OddStoreNamesAreLeftOut(t *testing.T) {
 	}
 	if !plainStoreName("http.server:requests_total") || plainStoreName("a b") || plainStoreName(`a"b`) || plainStoreName("") {
 		t.Error("plainStoreName")
+	}
+}
+
+// Jaeger's attribute list is a fixed one the API gives whatever the spans hold: a name missing from it says nothing, and
+// nothing is said of it. The read asks k8s-service to say when its list is one.
+func TestEmptyWhyRead_AFixedAttributeListSaysNothing(t *testing.T) {
+	withWhyRead(t)
+	var asked string
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/traces/tags") {
+			asked = r.URL.Query().Get("fixed")
+			return 200, `{"scopes":{"resource":["service.name"],"intrinsic":["duration"]},"truncated":false,"fixed_list":true}`
+		}
+		return 200, `{"traces":[],"series":[]}`
+	})
+	for _, traceql := range []string{`{ resource.service.name = "cart" && span.http.status_code = 500 }`, `{ resource.service.name = "cart" }`} {
+		out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": traceql}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if why, _ := decode(t, out)["empty_why"].(string); strings.Contains(why, "attribute list") || strings.Contains(why, "name differs") {
+			t.Errorf("%s: %s", traceql, why)
+		}
+	}
+	if asked != "1" {
+		t.Errorf("the read did not ask for the list's origin: %q", asked)
 	}
 }
