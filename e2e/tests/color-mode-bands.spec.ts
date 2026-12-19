@@ -8,7 +8,7 @@ import { test, expect, type Locator, type Page, type Route, type TestInfo } from
 // frontend/src/utils/colorModeContrast.test.ts holds the same classes to the tokens without a browser.
 
 const KEY = 'kubeast.colorMode'
-const MODES = ['light', 'default', 'dark'] as const
+const MODES = ['light', 'default', 'dark', 'contrast'] as const
 const CLUSTER = 'self'
 
 const htmlMode = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
@@ -17,9 +17,15 @@ async function setMode(page: Page, mode: string) {
   await page.evaluate(([k, m]) => (m === 'default' ? localStorage.removeItem(k) : localStorage.setItem(k, m)), [KEY, mode])
 }
 
-// texts under WCAG's contrast inside `selector`, as "where: target (fg on bg, ratio)"
-async function lowContrast(page: Page, selector: string, where: string) {
-  const result = await new AxeBuilder({ page }).withRules(['color-contrast']).include(selector).analyze()
+// texts under WCAG's contrast inside `selector`, as "where: target (fg on bg, ratio)"; `enhanced` (a band of the console
+// in high contrast) also runs color-contrast-enhanced, 7:1, which axe leaves off unless a rule id asks for it
+async function lowContrast(page: Page, selector: string, where: string, enhanced = false) {
+  const rules = enhanced ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast']
+  const result = await new AxeBuilder({ page }).withRules(rules).include(selector).analyze()
+  if (enhanced) {
+    const ran = [...result.passes, ...result.violations, ...result.incomplete].filter((r) => r.id === 'color-contrast-enhanced')
+    expect(ran.length, `${where}: color-contrast-enhanced ran`).toBeGreaterThan(0)
+  }
   return result.violations.flatMap((v) => v.nodes.map((n) => {
     const d = (n.any[0]?.data ?? {}) as { fgColor?: string; bgColor?: string; contrastRatio?: number }
     return `${where}: ${n.target.join(' ')} (${d.fgColor} on ${d.bgColor}, ${d.contrastRatio}:1)`
@@ -43,7 +49,7 @@ async function readInEveryMode(
     for (const selector of selectors) {
       const band: Locator = page.locator(selector).first()
       await expect(band).toBeVisible({ timeout: 30_000 })
-      low.push(...await lowContrast(page, selector, `${selector} ${mode}`))
+      low.push(...await lowContrast(page, selector, `${selector} ${mode}`, mode === 'contrast'))
       if (mode === 'light') await info.attach(`${selector.replace(/\W+/g, '-')}-light.png`, { body: await band.screenshot(), contentType: 'image/png' })
     }
   }
@@ -194,5 +200,6 @@ test.describe('notice bands in every colour mode', () => {
     expect(low).toEqual([])
     expect(seen.light).toEqual(seen.default)
     expect(seen.dark).toEqual(seen.default)
+    expect(seen.contrast).toEqual(seen.default)
   })
 })

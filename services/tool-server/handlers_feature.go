@@ -219,6 +219,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		Results   []map[string]interface{} `json:"results"`
 		// More: the series k8s-service left out of Results (it keeps 200)
 		More int `json:"more"`
+		// Warnings: what the store said of data it left out (k8s-service keeps two short lines)
+		Warnings []string `json:"warnings"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -258,6 +260,10 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	if len(reply.Results) == 0 {
 		result["hint"] = "The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it)."
 	}
+	if emptyResultWhy() && len(reply.Results) == 0 {
+		result["empty_why"] = promEmptyWhy(ctx, headers, promql, isRange, start, end)
+	}
+	addStoreWarnings(result, reply.Warnings)
 	if resultDetails() {
 		window, emptyReason := "", ""
 		if isRange {
@@ -374,6 +380,9 @@ func handleLogSearch(ctx context.Context, args map[string]interface{}, headers h
 		addDetails(reply, cut, windowDefault(args, time.Hour, "since"), "")
 		if len(lines) == 0 {
 			reply["hint"] = "No log line matched in the window. Widen since, drop the text filter, or check the pod/workload name with k8s_find_resource."
+			if why := logsearchEmpty(ctx, headers, path, q, args); why != "" {
+				reply["empty_why"] = why
+			}
 		}
 		if kept, _ := reply["lines"].([]interface{}); causeDiscovery() && len(kept) > 0 {
 			addLogShapes(ctx, headers, reply, kept, time.Now())
@@ -412,6 +421,7 @@ func handleIssues(ctx context.Context, args map[string]interface{}, headers http
 	askSince(q)
 	askEndpoints(q)
 	askDiscovery(q)
+	askEnded(q)
 	askNamespace(q, namespace)
 	if err := askSymptomStart(args, q, time.Now()); err != nil {
 		return "", err

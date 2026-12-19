@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Token pair contrast: the colour pairs the console uses, read from its colour tokens in every colour mode and held
 // to WCAG 2.2 — 4.5:1 for text (SC 1.4.3), 3:1 for large text and for what one needs to see of a control or a graphic
-// (SC 1.4.11). No browser: values come from frontend/src/index.css (the colour-mode blocks over @theme) and
+// (SC 1.4.11); in high contrast 7:1 for text and 4.5:1 for large text (SC 1.4.6). No browser: values come from frontend/src/index.css (the colour-mode blocks over @theme) and
 // Tailwind's own palette (node_modules/tailwindcss/theme.css); the pairs from token-pairs.json and DESIGN.md.
 //
 //   npm run check:contrast -- [options]     (in frontend; node scripts/token-contrast.mjs is the same)
 //   options: [--frontend <dir>] [--theme <theme.css>] [--pairs <file>] [--design <DESIGN.md>]
-//            [--used] [--matrix] [--modes default,dark,light] [--strict] [--json <out>]
+//            [--used] [--matrix] [--modes default,dark,light,contrast] [--strict] [--json <out>]
 //
 //   --used    also the pairs a class string writes itself (one text-* colour and one bg-* colour in the same string,
-//             no variant prefix), from frontend/src — read only, never failing the run
+//             no variant prefix), from frontend/src; files drawn in the default mode (the sign-in pages) count in
+//             the default mode only. --strict reads them too and fails on one under its line
 //   --matrix  every text step on every surface step, read only (adds the sign-in pages' own palette, "brand")
 //   --strict  exit 1 when a pair of token-pairs.json or of DESIGN.md's components is under its line, or when DESIGN.md's
 //             colour-mode table names a hex that index.css does not set
@@ -25,8 +26,11 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const NEED = { text: 4.5, large: 3, nontext: 3, decorative: null }
+// high contrast: text 7:1 and large text 4.5:1 (SC 1.4.6), what one needs to see of a control or a graphic still 3:1
+const NEED_CONTRAST = { text: 7, large: 4.5, nontext: 3, decorative: null }
 const NEAR = 0.2
-const MODES = ['default', 'dark', 'light']
+const MODES = ['default', 'dark', 'light', 'contrast']
+export const needFor = (kind, mode) => (mode === 'contrast' ? NEED_CONTRAST : NEED)[kind]
 
 function args(argv) {
   const out = { modes: MODES }
@@ -242,7 +246,7 @@ const toHex = (c) => `#${[c.r, c.g, c.b].map((x) => Math.round(clamp(x) * 255).t
 const cut = (x) => Math.floor(x * 100) / 100
 
 // One pair in one mode. bg is the stack under the foreground, opaque first.
-function judge(pair, mode, { vars, fills }) {
+export function judge(pair, mode, { vars, fills }) {
   const bgList = Array.isArray(pair.bg) ? pair.bg : [pair.bg]
   let fgVars = vars
   const top = bgList[bgList.length - 1]
@@ -255,7 +259,7 @@ function judge(pair, mode, { vars, fills }) {
   for (const layer of bgList.slice(1)) ground = over(tokenColour(layer, vars), ground)
   const fg = over(tokenColour(pair.fg, fgVars), ground)
   const r = ratio(fg, ground)
-  const need = NEED[pair.kind]
+  const need = needFor(pair.kind, mode)
   if (need === undefined) throw new Error(`${pair.id}: unknown kind ${pair.kind}`)
   const ok = need === null ? null : r >= need
   return {
@@ -316,9 +320,9 @@ export function designTable(md) {
   const rows = []
   for (const line of md.split('\n')) {
     const cells = line.split('|').map((c) => c.trim())
-    if (cells.length < 7 || !cells[1].startsWith('`')) continue
+    if (cells.length < 3 + MODES.length || !cells[1].startsWith('`')) continue
     const tokens = [...cells[1].matchAll(/`([\w-]+)`/g)].map((m) => m[1])
-    const perMode = cells.slice(3, 6).map((c) => c.split('·').map((x) => x.trim()))
+    const perMode = cells.slice(3, 3 + MODES.length).map((c) => c.split('·').map((x) => x.trim()))
     if (!perMode.every((vals) => vals.length === tokens.length && vals.every((x) => /^#[0-9a-fA-F]{6}$/.test(x)))) continue
     tokens.forEach((t, i) => MODES.forEach((mode, j) => rows.push({ token: t, mode, doc: perMode[j][i].toLowerCase() })))
   }
@@ -338,10 +342,12 @@ function walk(dir, out = []) {
 
 const CLASS = (prefix) => new RegExp(`(?<![\\w:/-])${prefix}-([a-z]+(?:-[a-z]+)*(?:-\\d{2,3})?(?:/\\d{1,3})?)(?![\\w-])`, 'g')
 
-export function usedPairs(srcDir, vars) {
+export function usedPairs(srcDir, vars, { signInPages = true } = {}) {
   const found = new Map()
   for (const file of walk(srcDir)) {
     const text = readFileSync(file, 'utf8')
+    // a file that sets data-color-mode="default" on its root is drawn in the default mode whatever the person chose
+    if (!signInPages && text.includes('data-color-mode="default"')) continue
     for (const m of text.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
       const s = m[2]
       const known = (c) => vars.has(`--color-${c.split('/')[0]}`)
@@ -399,17 +405,18 @@ function main() {
       } catch (e) { result.errors.push(`DESIGN.md table ${row.mode} ${row.token}: ${e.message}`) }
     }
   }
-  if (o.used) {
+  if (o.used || o.strict) {
     const mv = byMode.get('default') ?? modeVars(themeCss, indexCss, 'default')
-    const used = usedPairs(join(o.frontend, 'src'), mv.vars)
+    const usedAll = usedPairs(join(o.frontend, 'src'), mv.vars)
+    const usedChosen = usedPairs(join(o.frontend, 'src'), mv.vars, { signInPages: false })
     for (const [mode, m] of byMode) {
-      for (const u of used) {
+      for (const u of mode === 'default' ? usedAll : usedChosen) {
         // a see-through ground sits on a card, or on the page: both are read and the lower ratio kept
         const grounds = u.bg.includes('/') ? [['slate-800', u.bg], ['slate-900', u.bg]] : [[u.bg]]
         try {
           const rows = grounds.map((bg) => judge({ id: `${u.fg} on ${u.bg}`, fg: u.fg, bg, kind: 'text', fill: `bg-${u.bg}` }, mode, m))
           const worst = rows.sort((a, b) => a.ratio - b.ratio)[0]
-          result.used.push({ ...worst, gate: false, uses: u.at.length, first: u.at[0] })
+          result.used.push({ ...worst, gate: true, uses: u.at.length, first: u.at[0] })
         } catch (e) { result.errors.push(`${mode} used ${u.fg} on ${u.bg}: ${e.message}`) }
       }
     }
@@ -429,18 +436,18 @@ function main() {
   console.log(`# token pair contrast — tailwind ${twVersion}, modes ${o.modes.join(', ')}\n`)
   console.log(`pairs ${result.pairs.length} · under ${under(result.pairs).length} · near ${result.pairs.filter((r) => r.near).length}`)
   console.log(`DESIGN.md components ${result.design.length} · under ${under(result.design).length} · table rows that disagree ${result.drift.length} (exact hex ${result.drift.filter((d) => d.exact).length})`)
-  if (o.used) console.log(`used class pairs ${result.used.length} · under ${under(result.used).length} (read only)`)
+  if (o.used || o.strict) console.log(`used class pairs ${result.used.length} · under ${under(result.used).length} (--strict fails on them)`)
   if (o.matrix) console.log(`matrix ${result.matrix.length} · under ${under(result.matrix).length} (read only)`)
   console.log(`errors ${result.errors.length}\n`)
   const flagged = [...result.pairs, ...result.design].filter((r) => r.ok === false || r.near)
   if (flagged.length) console.log(`## under or near\n\n${table(show(flagged), cols)}\n`)
   if (result.drift.length) console.log(`## DESIGN.md table vs index.css\n\n${table(result.drift, ['mode', 'token', 'doc', 'code', 'exact'])}\n`)
-  if (o.used && under(result.used).length) console.log(`## used class pairs under the line (read only)\n\n${table(show(under(result.used)).map((r) => ({ ...r, id: `${r.id} (${r.uses}x, ${r.first})` })), cols)}\n`)
+  if ((o.used || o.strict) && under(result.used).length) console.log(`## used class pairs under the line\n\n${table(show(under(result.used)).map((r) => ({ ...r, id: `${r.id} (${r.uses}x, ${r.first})` })), cols)}\n`)
   if (o.matrix && under(result.matrix).length) console.log(`## matrix under the line (read only)\n\n${table(show(under(result.matrix)), cols)}\n`)
   if (result.errors.length) console.log(`## errors\n\n${result.errors.map((e) => `- ${e}`).join('\n')}\n`)
   if (o.json) writeFileSync(o.json, JSON.stringify(result, null, 1))
 
-  const failed = under([...result.pairs, ...result.design].filter((r) => r.gate)).length + result.drift.filter((d) => d.exact).length + result.errors.length
+  const failed = under([...result.pairs, ...result.design, ...result.used].filter((r) => r.gate)).length + result.drift.filter((d) => d.exact).length + result.errors.length
   if (o.strict && failed > 0) process.exit(1)
 }
 

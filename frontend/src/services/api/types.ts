@@ -90,6 +90,24 @@ export interface RolloutRevision {
   replicas: number
 }
 
+// The answer of a workload's revisions/diff (features.timelineDiff): a unified diff of two pod templates, empty when
+// they are the same or differ only in a masked value (masked_only). An environment variable's value shows as <REDACTED>
+// or <REDACTED:changed>.
+export interface RevisionDiff {
+  kind: string
+  name: string
+  namespace: string
+  from: number
+  to: number
+  from_created?: string
+  to_created?: string
+  diff: string
+  identical: boolean
+  masked_only?: boolean
+  truncated?: boolean
+  too_large?: boolean
+}
+
 export interface TimelineResult {
   events: TimelineEvent[]
   rollout_history: RolloutRevision[]
@@ -790,6 +808,8 @@ export interface ClusterFeatures {
   ai?: { enabled: boolean; attachments?: AttachmentLimits }
   // Cost page and the optimization table's cost columns (OpenCost in the cluster, features.cost).
   cost?: { enabled: boolean }
+  // Compare two revisions of a workload (features.timelineDiff, alpha): present only when on.
+  timelineDiff?: { enabled: boolean }
   // Security → Policy Reports and the drawer's "Policy violations" section (wgpolicyk8s.io, features.policyReports).
   policyReports?: { enabled: boolean }
   // Admin → Investigations: alert → AI investigation reports (ai-service, features.alertInvestigation, needs AI).
@@ -802,6 +822,8 @@ export interface ClusterFeatures {
   networkFlowMonitor?: { enabled: boolean; clusters: string[] }
   // Chart modules.<name>.enabled: the modules on, console first, the same on every cluster (modules/useModulesOn).
   modules?: { enabled?: string[] }
+  // Chart features.networkPath.enabled (alpha): present only when on (Network Path).
+  networkPath?: { enabled: boolean }
   // Chart features.sharedWatch.firstRows (with listReads): a shared list's first rows come over its watch's socket (services/firstRows).
   sharedWatch?: { firstRows?: boolean }
 }
@@ -1284,6 +1306,8 @@ export interface ClusterIssue {
   events?: number
   /** the event's object's apiVersion, on a row an event made */
   api_version?: string
+  /** what the row is about (scheduling, missing_ref, condition, storage, node, autoscaling, workload), with the wider check only */
+  topic?: string
 }
 
 export interface ClusterIssuesResponse {
@@ -2347,6 +2371,24 @@ export interface Organization {
   created_at: string
 }
 
+// A row of the admin Teams list (GET /auth/admin/organizations?type=all): a team made by hand, or an SSO team a
+// sign-in group made (its group's value in external_id, which only this answer carries).
+export interface AdminOrganization {
+  id: number
+  type: 'team' | 'oidc_team'
+  name: string
+  external_id?: string
+  members: number
+  last_synced_at?: string
+  created_at: string
+}
+
+export interface TeamMember {
+  id: string
+  name: string
+  email: string
+}
+
 // Audit log types — mirror services/pkg/audit/types.go Entry & Filter.
 export interface AuditLogEntry {
   ID: number
@@ -2498,4 +2540,34 @@ export interface DrainStatusAnswer {
   pods_total?: number | null
   pods_done?: number | null
   cordoned_nodes?: string[] | null
+}
+
+// GET /api/v1/cluster/networkpath?start=<kind>/<namespace>/<name>&port=&from= — the static route of a request through
+// the objects the signed-in user can read (Network Path).
+export type PathStatus = 'ok' | 'broken' | 'blocked' | 'unknown' | 'not_visible'
+
+export interface PathHop {
+  kind: string
+  namespace?: string
+  name?: string
+  status: PathStatus
+  code?: string
+  params?: Record<string, string>
+  pods?: string[]
+}
+
+export interface PathLeg {
+  match: string
+  hops: PathHop[]
+  result: 'reachable' | 'broken' | 'unknown'
+  first_issue: number
+}
+
+export interface NetworkPathResult {
+  start: string
+  from?: string
+  legs: PathLeg[]
+  notes: { code: string; params?: Record<string, string> }[]
+  truncated?: boolean
+  unevaluated?: NetpolUnevaluated[]
 }

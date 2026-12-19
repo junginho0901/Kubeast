@@ -58,6 +58,12 @@ data:
   OIDC_GOOGLE_GROUPS_CREDENTIALS: /etc/kubeast/google/credentials.json
   OIDC_GOOGLE_GROUPS_DOMAIN: {{ .googleGroups.domain | quote }}
   {{- end }}
+  {{- if include "kubeast.teamSync" $ }}
+  OIDC_TEAM_SYNC_ENABLED: "true"
+  OIDC_TEAM_GROUP_PREFIX: {{ .teamSync.prefix | quote }}
+  OIDC_TEAM_GROUP_MAPPING: {{ join "," (default (list) .teamSync.mapping) | quote }}
+  OIDC_TEAM_MAX_GROUPS: {{ dig "maxGroups" 200 .teamSync | int | quote }}
+  {{- end }}
   {{- if dig "entraGroups" "enabled" false . }}
   OIDC_ENTRA_GROUPS_ENABLED: "true"
   OIDC_ENTRA_GRAPH_URL: {{ required "auth.oidc.entraGroups.graphUrl is required when auth.oidc.entraGroups.enabled" .entraGroups.graphUrl | quote }}
@@ -177,6 +183,141 @@ data:
   {{- if dig "causeTraceFirst" false .Values.ai }}
   AI_CAUSE_TRACE_FIRST: "true"
   {{- end }}
+  {{- if dig "causeLeanNote" false .Values.ai }}
+  AI_CAUSE_LEAN_NOTE: "true"
+  {{- end }}
+  {{- if dig "causeOneNote" false .Values.ai }}
+  AI_CAUSE_ONE_NOTE: "true"
+  {{- end }}
+  {{- if dig "causeMetricsFallback" false .Values.ai }}
+  AI_CAUSE_METRICS_FALLBACK: "true"
+  {{- end }}
+  {{- if dig "causeReverted" false .Values.ai }}
+  AI_CAUSE_REVERTED: "true"
+  {{- end }}
+  {{- if dig "causeShortTail" false .Values.ai }}
+  AI_CAUSE_SHORT_TAIL: "true"
+  {{- end }}
+  {{- if dig "causeValueLight" false .Values.ai }}
+  AI_CAUSE_VALUE_LIGHT: "true"
+  {{- end }}
+  {{- if dig "causeNoteKeepsForm" false .Values.ai }}
+  AI_CAUSE_NOTE_KEEPS_FORM: "true"
+  {{- end }}
+  {{- if dig "causeNoteDraftAtLimit" false .Values.ai }}
+  AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+  {{- end }}
+  {{- if dig "windowValues" false .Values.ai }}
+  AI_WINDOW_VALUES: "true"
+  {{- end }}
+  {{- if dig "windowValuesScoped" false .Values.ai }}
+  AI_WINDOW_VALUES_SCOPED: "true"
+  {{- end }}
+  {{- if dig "causeNoteTargetOnly" false .Values.ai }}
+  AI_CAUSE_NOTE_TARGET_ONLY: "true"
+  {{- end }}
+  {{- if dig "causeNoteKeepDraft" false .Values.ai }}
+  AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+  {{- end }}
+  {{- if dig "causeToolDiscovery" false .Values.ai }}
+  AI_CAUSE_TOOL_DISCOVERY: "true"
+  {{- end }}
+  {{- if dig "causeQuestionWider" false .Values.ai }}
+  AI_CAUSE_QUESTION_WIDER: "true"
+  {{- end }}
+  {{- if dig "causeNoteTurns" false .Values.ai }}
+  AI_CAUSE_NOTE_TURNS: "true"
+  {{- end }}
+  {{- if dig "causeTimeMatch" false .Values.ai }}
+  AI_CAUSE_TIME_MATCH: "true"
+  {{- end }}
+  {{- if dig "windowValuesGaugeAverage" false .Values.ai }}
+  AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+  {{- end }}
+  {{- if dig "causeDefectNamed" false .Values.ai }}
+  AI_CAUSE_DEFECT_NAMED: "true"
+  {{- end }}
+  {{- if dig "alertWhyOrder" false .Values.ai }}
+  AI_ALERT_WHY_ORDER: "true"
+  {{- end }}
+  {{- if dig "issuesEndedByObject" false .Values.ai }}
+  AI_ISSUES_ENDED_BY_OBJECT: "true"
+  {{- end }}
+  {{- if dig "silenceScopeAll" false .Values.ai }}
+  AI_SILENCE_SCOPE_ALL: "true"
+  {{- end }}
+  {{- if dig "alertWhyTiming" false .Values.ai }}
+  AI_ALERT_WHY_TIMING: "true"
+  {{- end }}
+  {{- if dig "latencySourceFind" false .Values.ai }}
+  AI_LATENCY_SOURCE_FIND: "true"
+  {{- end }}
+  {{- if dig "endedAcrossTools" false .Values.ai }}
+  AI_ENDED_ACROSS_TOOLS: "true"
+  {{- end }}
+  {{- if dig "changeLimitEffect" false .Values.ai }}
+  AI_CHANGE_LIMIT_EFFECT: "true"
+  {{- end }}
+  {{- if dig "metricsAbsentPrometheus" false .Values.ai }}
+  AI_METRICS_ABSENT_PROMETHEUS: "true"
+  {{- end }}
+  {{- if dig "metricNameParts" false .Values.ai }}
+  AI_METRIC_NAME_PARTS: "true"
+  {{- end }}
+  {{- if dig "causeNoNote" false .Values.ai }}
+  AI_CAUSE_NO_NOTE: "true"
+  {{- end }}
+  {{- if dig "causeEndedNote" false .Values.ai }}
+  AI_CAUSE_ENDED_NOTE: "true"
+  {{- end }}
+  {{- if dig "causeClosingObject" false .Values.ai }}
+  AI_CAUSE_CLOSING_OBJECT: "true"
+  {{- end }}
+  {{- if dig "causeEvidenceVerbatim" false .Values.ai }}
+  AI_CAUSE_EVIDENCE_VERBATIM: "true"
+  {{- end }}
+  {{- if dig "causeClosingJson" false .Values.ai }}
+  AI_CAUSE_CLOSING_JSON: "true"
+  {{- end }}
+  {{- if dig "causeEndedFirst" false .Values.ai }}
+  AI_CAUSE_ENDED_FIRST: "true"
+  {{- end }}
+  {{- if dig "causeJsonQuotes" false .Values.ai }}
+  AI_CAUSE_JSON_QUOTES: "true"
+  {{- end }}
+  {{- if dig "causeJsonFirst" false .Values.ai }}
+  AI_CAUSE_JSON_FIRST: "true"
+  {{- end }}
+  {{- if dig "causeClosingLabel" false .Values.ai }}
+  AI_CAUSE_CLOSING_LABEL: "true"
+  {{- end }}
+  {{- if dig "causeEndedSaid" false .Values.ai }}
+  AI_CAUSE_ENDED_SAID: "true"
+  {{- end }}
+  {{- if dig "anomalyWorkloadPeaks" false .Values.ai }}
+  AI_ANOMALY_WORKLOAD_PEAKS: "true"
+  {{- end }}
+  {{- if dig "causeAnswerShort" false .Values.ai }}
+  AI_CAUSE_ANSWER_SHORT: "true"
+  {{- end }}
+  {{- if dig "causeCurrentStateFirst" false .Values.ai }}
+  AI_CAUSE_CURRENT_STATE_FIRST: "true"
+  {{- end }}
+  {{- if dig "emptyResultWhy" false .Values.ai }}
+  AI_EMPTY_RESULT_WHY: "true"
+  {{- end }}
+  {{- if dig "toolResultsCompact" false .Values.ai }}
+  AI_TOOL_RESULTS_COMPACT: "true"
+  {{- end }}
+  {{- if dig "emptyResultKube" false .Values.ai }}
+  AI_EMPTY_RESULT_KUBE: "true"
+  {{- end }}
+  {{- if dig "emptyResultWhyRead" false .Values.ai }}
+  AI_EMPTY_RESULT_WHY_READ: "true"
+  {{- end }}
+  {{- if dig "storeWarnings" false .Values.ai }}
+  AI_STORE_WARNINGS: "true"
+  {{- end }}
   {{- if dig "traceInsights" false .Values.ai }}
   AI_TRACE_INSIGHTS: "true"
   {{- end }}
@@ -259,6 +400,8 @@ data:
 {{- with .Values.features.prometheus.tenant }}
   PROMETHEUS_TENANT: {{ . | quote }}
 {{- end }}
+  {{- /* dig: values an earlier chart's --reuse-values lacks render as this chart's defaults */}}
+  PROMETHEUS_NAMESPACE_SCOPED_READS: {{ dig "namespaceScopedReads" false .Values.features.prometheus | quote }}
   PROMETHEUS_CLUSTER_LABEL: {{ .Values.features.prometheus.clusterLabel | quote }}
   PROMETHEUS_DISCOVER: {{ .Values.features.prometheus.discover | quote }}
 {{- with .Values.features.prometheus.service }}
@@ -285,6 +428,10 @@ data:
   {{- $nodeNeighbors := dig "nodeNeighbors" (dict) .Values.features }}
   NODE_NEIGHBORS_ENABLED: {{ dig "enabled" false $nodeNeighbors | quote }}
   NODE_NEIGHBORS_BUSIEST_CPU: {{ dig "busiestCPU" false $nodeNeighbors | quote }}
+  {{- $timelineDiff := dig "timelineDiff" (dict) .Values.features }}
+  TIMELINE_DIFF_ENABLED: {{ dig "enabled" false $timelineDiff | quote }}
+  {{- $networkPath := dig "networkPath" (dict) .Values.features }}
+  NETWORK_PATH_ENABLED: {{ dig "enabled" false $networkPath | quote }}
   {{- with .Values.features.alertInvestigation }}
   ALERT_INVESTIGATION_SEVERITIES: {{ join "," .severities | quote }}
   ALERT_INVESTIGATION_DEDUPE_HOURS: {{ .dedupeHours | int64 | quote }}
@@ -325,6 +472,8 @@ data:
   HYGIENE_EXCLUDE_NAMESPACES: {{ join "," .Values.features.hygiene.excludeNamespaces | quote }}
   HYGIENE_TLS_WARN_DAYS: {{ .Values.features.hygiene.tlsWarnDays | quote }}
   HYGIENE_TLS_CRITICAL_DAYS: {{ .Values.features.hygiene.tlsCriticalDays | quote }}
+  HYGIENE_RELIABILITY_CHECKS: {{ dig "reliabilityChecks" false .Values.features.hygiene | quote }}
+  ISSUES_WIDER: {{ dig "issuesWider" false .Values.features | quote }}
   IN_PLACE_RESIZE_ENABLED: {{ .Values.features.inPlaceResize.enabled | quote }}
   ADMISSION_POLICIES_READ_ONLY: {{ .Values.features.admissionPolicies.readOnly | quote }}
 {{- $helmMaxHistory := dig "helmReleases" "maxHistory" 10 .Values.features }}

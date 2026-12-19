@@ -103,7 +103,7 @@
       - 도구 결과가 가설과 모순될 때만 가설을 배제합니다. Kubernetes 상태에서 증상을 찾지 못했더라도 앱 로그에서 확인한 증거는 유효합니다.
       - AI 채팅에서 모델은 마지막 호출까지 확인한 사실과 원인으로 답변을 마무리합니다. 다음에 확인할 작업을 제안하거나 서버의 지시와 알림을 사용자 질문으로 취급하지 않습니다.
     - 사용자의 권한이 특정 네임스페이스로 제한되고 그 범위에 `kube-system`(CoreDNS나 kube-dns가 실행되는 곳)이 없으면, 서버는 클러스터 DNS를 조회 범위 알림과 미확인 항목에서 제외합니다. 모델에는 DNS 도구를 호출하지 않도록 지시합니다. 조회 실패, 호스트를 찾지 못한 오류, 연결 시간 초과나 거부처럼 이름이나 연결을 가리키는 근거가 있을 때만 권한 범위 밖이라 DNS를 확인하지 못했다고 한 줄로 설명합니다. 저장된 답변의 `cause_axes`에는 `outside_grant: ["dns"]`가 남습니다. 클러스터 전체 권한이 있거나 `kube-system`이 허용 범위에 있으면 기존 방식으로 처리합니다.
-    - 읽기 도구는 20개까지만 제공합니다. 역할과 클러스터 기능이 이미 허용한 도구 중에서 정해진 순서로 고르며, 쓰기 도구는 제공하지 않습니다.
+    - 읽기 도구는 24개까지만 제공합니다. 역할과 클러스터 기능이 이미 허용한 도구 중에서 정해진 순서로 고르며, 쓰기 도구는 제공하지 않습니다.
     - 서버는 첫 모델 호출 전에 질문과 관련된 자료를 읽어 사건 요약(incident brief)을 만듭니다. API 키를 사용하는 AI 채팅과 Claude 구독 모두에서 이 요약을 만들고, 모델에는 도구 결과 하나(호출 0)로 전달합니다. Claude Code는 직접 호출한 도구의 결과만 채웁니다. 구독에서는 실행을 시작하는 요청의 질문 뒤에 사건 요약을 넣습니다. 이때 후속 요청에서 도구 결과를 감싸는 표식을 사용합니다([AI 알림](ai-alerts.md)의 "심어 둔 지시" 참고).
       - 질문이 네임스페이스나 워크로드를 지정하면 해당 범위의 `issues`를 읽습니다. 지정하지 않으면 사용자가 볼 수 있는 모든 네임스페이스에서 `issues`를 조회합니다. 이어서 다음 자료를 읽습니다.
         - timeline의 changes 보기와 Warning 이벤트·롤아웃을 확인합니다.
@@ -463,6 +463,7 @@
   - 창의 "그래프에 이 묶음 펼치기"나 "모두 펼치기"를 누르면 이전처럼 파드를 하나씩 그립니다. 파드가 2,000개를 넘으면 모두 펼치기 전에 한 번 확인합니다.
   - 파드는 500개씩 받아 짧은 줄로 저장하므로 파드가 많은 네임스페이스도 통째로 저장하지 않습니다.
   - 키보드 포커스가 있는 상자에서 Enter를 누르면 클릭과 같은 동작을 합니다. 상자의 상세 창을 열고, 묶음이면 파드 목록을 엽니다. Space는 이전처럼 선택만 합니다. 상세 창이나 목록을 닫으면 포커스가 상자로 돌아갑니다.
+- **넓힌 Issues 점검과 신뢰성 점검**(alpha, 둘 다 기본 끔). `features.issuesWider`를 켜면 Dashboard의 Issues 창과 AI의 `issues` 도구가 다음도 줍니다. Pending Pod를 스케줄러가 놓지 못한 까닭(행의 reason에, 까닭마다 몇 개 Node인지와 함께), "Missing references" 행(시작 못한 Pod가 이름으로 부르는데 클러스터에 없는 ConfigMap·Secret·ServiceAccount·claim·pull secret, 대상 Deployment나 StatefulSet이 없는 HPA, backend Service가 없는 Ingress), 그 API가 있는 클러스터의 실패한 cert-manager Certificate·Argo CD Application·Gateway·HTTPRoute·KEDA ScaledObject 행, 그리고 모든 행의 `topic`(창에서 Kind나 Topic으로 묶어 볼 수 있음). 없는 참조 행은 객체가 없으므로 드로어가 열리지 않습니다. 아무것도 watch하거나 보관하지 않고, 점검이 돌 때 요청한 사람의 신원으로 목록을 읽습니다(ConfigMap·Secret·ServiceAccount는 메타데이터만, 참조 확인은 Namespace 30개까지). 못 읽은 목록은 "없음"이 아니라 Collector 행으로 나옵니다. pull secret은 이미지 pull이 실패한 Pod에만 셉니다(kubelet은 읽지 못한 secret 없이도 pull을 계속합니다). 점검이 읽지 못하는 스케줄러 사유는 스케줄러가 쓴 그대로 reason에 남습니다. `features.hygiene.reliabilityChecks`를 켜면 Cluster Hygiene 보고서에 점검 열한 개가 더해지고 면제 주석·CSV·sign-off는 그대로입니다. replica 하나, 포트를 여는데 readiness probe 없음, replica 둘 이상인데 PodDisruptionBudget 없음, 셋 이상인데 자체 topology spread나 anti-affinity 없음(스케줄러의 기본 soft 분산은 적용됨), 종료에서 멈춘 Pod, 고르는 Pod가 없는 Service, backend Service가 없는 Ingress, Released·Failed PersistentVolume, 어떤 Pod도 마운트하지 않는 Bound claim, 어디서도 이름을 부르지 않는 ConfigMap·Secret(메타데이터만 읽고 data 필드는 요청하지 않음. Job·ServiceAccount·Gateway·StorageClass·PersistentVolume을 포함해 쓰는 곳의 목록을 모두 읽었을 때만 판정하며, 만든 지 하루 안 · 컨트롤러가 소유한 것 · Helm release 기록 · ServiceAccount 토큰 · cert-manager가 Certificate를 위해 만든 Secret은 제외하고, 컨트롤러가 라벨이나 스스로 만든 이름으로 찾는 것은 면제하기 전까지 안 쓰는 것으로 나옴)입니다.
 - **그 밖의 파드 목록**도 같은 서버 페이지에서 표시할 항목만 받습니다. RuntimeClass·PriorityClass·ClusterRoleBinding 상세 창은 해당 리소스를 사용하는 파드를 10개씩 받습니다. Overview의 Pods 창은 그림에서 고른 phase와 검색 조건을 서버가 거른 파드를 50개씩 받습니다. Monitoring Pods는 사용량과 함께 파드마다 limit을 받습니다. Cluster Hygiene는 파드를 500개씩 받는 대로 점검하고 결과만 남깁니다. 네트워크 흐름에는 모든 파드의 워크로드 이름을 붙입니다(전에는 네임스페이스당 5,000개까지).
 - **파드 상세 창**의 Status 항목에는 Pods 목록·kubectl과 같은 글자를 표시합니다. Reason·Message에는 파드 자체의 값(`Evicted`와 그 까닭)을, Last state에는 컨테이너별로 직전 종료 이유와 종료 코드·시각을 표시합니다. 모든 상세 창의 파드 표도 phase가 아닌 같은 Status를 표시합니다.
 - **노드 상세 창**의 Allocated resources는 로그인한 사용자가 조회할 수 있는 파드를 기준으로 계산하며 `kubectl describe node`와 값이 같습니다. 권한이 특정 네임스페이스로 제한되면 해당 범위의 파드만 집계하고 화면에 범위를 표시합니다. 파드를 읽을 수 없으면 0 대신 이유를 보여 줍니다. "Ready 변경 후"는 Ready 조건이 마지막으로 바뀐 뒤 경과한 시간입니다. API에는 가동 시간 필드가 없습니다.
@@ -500,6 +501,12 @@
   - 클러스터 쪽 신원은 `kubeast:role:<slug>` 그룹이므로 **각 네임스페이스에 RoleBinding을 묶기 전에는 클러스터가 거부합니다**.
     차트 `auth.impersonation.customRoles`에 `{name: Read, namespaces: [a, b], clusterRoles: [view]}`처럼 적으면 해당 RoleBinding이 렌더됩니다. 등록한 클러스터마다 적용해야 합니다.
   - 화면의 네임스페이스 선택기에는 부여된 네임스페이스만 표시합니다. 권한 없음 안내에는 "이 클러스터에서는 네임스페이스 a, b만"이 붙으며, 실시간 갱신도 네임스페이스별로 구독합니다. 클러스터 범위 종류는 클러스터 RBAC이 사용자의 list를 허용하면 구독 하나로 따라가고, 허용하지 않으면 해당 목록을 볼 수 있는 화면에서 위 안내를 표시합니다. 부여 범위로 좁혀 답하는 Namespace 목록도 같습니다.
+  - `features.prometheus.namespaceScopedReads`를 켜면(alpha, 기본 꺼짐) `/prometheus/query`·`query_range`·`metrics`·`labels`와 AI 도구 `prometheus_query`·`prometheus_metrics`·`prometheus_labels`가 네임스페이스로 한정된 권한을 거절하지 않고 답하며, 이 AI 도구는 `namespace` 없이도 됩니다.
+    - k8s-service가 질의를 파싱해 모든 셀렉터에 질의가 가진 매처와 함께 `namespace=~"<권한의 네임스페이스>"`를 더하므로, 권한 밖 네임스페이스를 지정한 질의는 아무것도 고르지 못합니다. 메트릭 이름과 라벨 값은 그 네임스페이스의 시리즈에서만 나열합니다.
+    - 한정된 권한이 보는 것은 `namespace` 라벨이 자기 네임스페이스인 시리즈입니다. 이 라벨은 수집 설정이 붙이며, Prometheus Operator의 ServiceMonitor는 수집 대상 파드의 네임스페이스를 답니다. 그래서 exporter가 도는 네임스페이스(예: `monitoring`·`kube-system`)를 받은 사용자는 그 exporter가 내는 노드·클러스터 전체 값(node exporter·kube-state-metrics·Hubble 흐름)도 봅니다. exporter 네임스페이스 권한은 클러스터 전체 지표를 봐도 되는 사람에게만 주십시오.
+    - PromQL이 아닌 질의, 그리고 이 파서가 받지 않는 함수(`info`·`limitk`·`sort_by_label` 같은 실험 함수)를 쓴 질의는 통째로 거절합니다. 메트릭 이름과 라벨 값은 저장소의 label API `match[]` 인자로 읽으므로 저장소가 이를 지원해야 하며, 무시하는 저장소는 모든 네임스페이스의 이름을 나열합니다.
+    - 스위치를 켜면 그 호출자의 모든 Prometheus 읽기가 좁혀지므로 세 곳이 달라집니다. Resource Graph의 네트워크 선과 드로어의 Network drops(Hubble 지표는 `namespace`가 아니라 `source_namespace`·`destination_namespace`에 네임스페이스를 둠)은 한정된 권한에 `no_metrics`로 답하고, 토큰이 알림의 네임스페이스로 한정되는 알림 조사는 Prometheus 도구 셋을 새로 받습니다. `exported_namespace` 라벨은 권한 판단에 쓰지 않습니다(수집 설정마다 뜻이 달라서, `honor_labels`).
+    - 규칙·타깃·`/gpu/metrics`·알림 저장소는 계속 거절합니다. 콘솔 드로어는 전과 같이 전체 클러스터 권한이 필요하다고 안내합니다.
   - 외부 메트릭 저장소는 Kubeast 자격으로 읽으므로 클러스터 RBAC이 호출자를 볼 수 없습니다. 따라서 읽으려면 해당 클러스터의 `resource.pod.read`가 필요하며 로그 저장소도 같습니다. API 서버 프록시로 읽는 경로는 클러스터가 판단합니다.
   - Access Review 보고서와 CSV에 `namespaces` 열을 포함합니다.
 - SSO 그룹 → 역할: OIDC 공급자가 주는 그룹을 다음과 같이 역할로 바꿉니다. `syncRoles`를 켜면 로그인할 때마다 다시 맞춥니다.
@@ -626,6 +633,21 @@ Pod 또는 워크로드의 드로어에 "NetworkPolicy" 항목이 있습니다.
 - AI 도구 `network_flows`도 같은 연결을 읽습니다. 연결이 막혔으면 `network_policy_check`로 이어 보라고 알려 줍니다.
 - 대상 클러스터의 준비 사항은 [클러스터 요구사항 §16](cluster-requirements.md#16-hubble-relay-네트워크-흐름)에 있습니다.
 
+### Network Path
+
+Network Path 화면(사이드바, Resource Graph 아래)은 패킷을 보내지 않고 클러스터 객체만 읽어 요청의 길을 따라갑니다.
+
+- Ingress, Gateway, HTTPRoute, GRPCRoute, Service 중 하나에서 시작합니다. 갈래마다 Ingress 또는 Gateway, 라우트, Service, EndpointSlice와 파드, NetworkPolicy 순으로 한 줄이 나옵니다.
+- 각 단계는 정상, 끊김, 차단(NetworkPolicy가 막음), 알 수 없음, 볼 수 없음 중 하나입니다. 처음 정상이 아닌 단계에 이유가 붙습니다: 없는 Service나 포트, 준비된 엔드포인트 없음, 프로그래밍되지 않은 Gateway, 라우트의 네임스페이스나 종류를 허용하지 않는 리스너, 겹치지 않는 호스트명, Gateway가 수락하지 않은 라우트, ReferenceGrant 없는 다른 네임스페이스 백엔드.
+- 로그인한 사용자 권한으로 읽습니다. 읽을 수 없는 객체나 부여 범위 밖 네임스페이스의 객체는 "볼 수 없음"이며 그 갈래를 정상이 아니라 알 수 없음으로 멈춥니다.
+- 보내는 파드(From, 예: 인그레스 컨트롤러의 Deployment)를 적으면 마지막 단계가 "Check a connection"처럼 그 파드에 대한 NetworkPolicy를 판정합니다. 적지 않으면 백엔드 파드가 격리되어 있는지만 알려 줍니다.
+- Gateway API: 클러스터가 제공하는 버전의 Gateway, HTTPRoute, GRPCRoute, ReferenceGrant를 읽고 HTTP·HTTPS 리스너를 따라갑니다. 다른 종류의 부모나 백엔드는 알 수 없음으로 보입니다. 다른 종류의 정책은 목록만 보여 주고 읽지 않습니다. 요청이 실제로 닿는다는 증명은 아니며, 네트워크 플러그인과 컨트롤러가 실행 때 정합니다.
+- 기본은 꺼짐: `features.networkPath.enabled`를 켜야 화면과 API가 열립니다(꺼지면 사이드바에 항목이 없고 API는 404).
+- 라우트 목록은 한 쪽씩 읽고(한 종류당 최대 2 000개), 갈래가 50개를 넘으면 읽기를 멈추며, Gateway와 Service 포트는 한 번의 추적에서 한 번씩만 읽습니다. Gateway의 라우트 목록이 잘리거나 라우트가 해석되지 않은 참조를 보고하면 안내가 붙고, 잘못된 참조의 백엔드만 막힙니다.
+- 라우트를 받는 리스너는 Gateway의 `status.listeners`로 읽습니다. Accepted·Programmed·ResolvedRefs가 False이거나 Conflicted가 True이면 컨트롤러의 이유와 함께 그 갈래가 거기서 끊기고, 컨트롤러가 아직 보고하지 않은 리스너는 알 수 없음입니다.
+- 레이블로 네임스페이스를 고르는 리스너는 라우트 네임스페이스의 레이블이 필요합니다. 읽을 수 없으면 끊김이 아니라 알 수 없음입니다.
+- `resource.networkpolicy.read`와 `resource.objects.read`가 필요하고 API는 `GET /api/v1/networkpath`입니다.
+
 ### 네트워크 차단 (Hubble 지표)
 
 클러스터의 Prometheus에 Hubble 차단 지표가 있으면 Pod 또는 워크로드의 드로어에 "네트워크 차단" 항목이 생깁니다.
@@ -677,6 +699,7 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 
 - 릴리스 목록 / 상세 / 히스토리 / values / 매니페스트 / 리소스 보기
 - **Rollback · Upgrade · Uninstall · Test** (모두 dry-run 미리보기 후 확인하면 실행)
+- **리비전 diff**(`features.timelineDiff.enabled`, alpha, 기본 꺼짐). 켜면 Deployment·StatefulSet·DaemonSet의 Rollback 창이 롤백으로 바뀌는 것(현재 리비전에서 고른 리비전까지)을 보여 주고, Timeline의 롤아웃 줄마다 "이전 리비전과 달라진 점 보기"가 생깁니다. 둘 다 두 파드 템플릿을 YAML로 나란히 비교합니다. 저장하는 것은 없습니다 — 리비전은 쿠버네티스가 남기는 ReplicaSet과 ControllerRevision(`revisionHistoryLimit`)이라, 쿠버네티스가 버린 리비전은 비교할 수 없습니다. 환경 변수 값은 보여 주지 않고(바뀐 값은 `<REDACTED:changed>`, 가려진 값에서만 다른 두 템플릿은 "다르다"고만 말하고 diff는 비어 있음), 자격 증명처럼 보이는 명령 낱말과 kubectl의 last-applied 주석도 가립니다(exec 프로브·lifecycle 훅의 명령은 `command`처럼 가림, 라벨·주석·HTTP 프로브 헤더 값은 그대로 보임). `secretKeyRef`는 Secret 이름과 키만 보입니다. 호출한 사람의 권한으로 읽습니다(ReplicaSet 또는 ControllerRevision의 list). diff는 256 KiB에서 잘리고, 가린 뒤 두 템플릿에서 앞뒤로 같은 줄을 뺀 달라진 줄을 비교하는 데 48 MiB를 넘게 들면 비교하지 않고 `too_large`로 답하며 diff는 비어 있습니다. 긴 템플릿에서 바뀐 곳이 모여 있으면 비교됩니다. 한 프로세스에서 diff는 한 번에 2개까지만 계산합니다.
 - Kubeast에서 업그레이드하거나 롤백하면 기본으로 릴리스 리비전을 10개 보관합니다. `features.helmReleases.maxHistory`를 `0`으로 지정하면 모든 리비전을 보관합니다. Helm은 새 리비전을 저장하기 전에 현재 배포된 리비전을 제외하고 오래된 것부터 삭제합니다(`helm upgrade --history-max 10`과 같은 동작). 오래된 리비전을 삭제하려면 해당 릴리스 Secret의 `delete` 권한이 필요합니다. `helm`이나 GitOps 도구로 업그레이드한 릴리스는 해당 도구의 한도를 따릅니다. 미리보기에서는 리비전을 삭제하지 않습니다.
 - `resource.secret.reveal`이 없으면 values는 가려져 보입니다. `<REDACTED:…>`로 보이는 값은 그 줄을 그대로 두면 유지되고, 미리보기에서 어느 값인지 알려 줍니다. 그 자리에 새 값을 쓰면 바뀌고 줄을 지우면 사라집니다. 미리보기는 이 자리들도 알려 줍니다. 보낸 글만 보고 숨겨진 값과 비교하지 않으므로 쓴 값이 맞았는지는 알려 주지 않습니다. 가림 글자를 다른 자리에 넣으면 그 자리에 대응하는 값이 없으므로 위치를 알려 주고 변경을 거절합니다. 목록 항목은 같은 글로 보인 항목과 짝이 되므로 항목을 지우거나 옮겨도 값은 자기 항목을 따라갑니다. 한 항목의 다른 필드은 그 자리에서 고칠 수 있습니다. 같은 글의 항목은 모두 남아 있어야 합니다. 그렇지 않으면 어느 값인지 말할 수 없어 해당 자리를 말하며 거절합니다. 차트가 숨긴 값의 체크섬을 렌더하면 그 체크섬까지 가릴 수는 없습니다(값이 바뀌면 Deployment를 다시 띄우는 annotation). 체크섬은 매니페스트와 Deployment를 읽는 사람에게 보이고, 미리보기에서도 맞는 값과 틀린 값이 다르게 나옵니다([보안과 감사](security-audit.md#가린-helm-values가-숨기지-못하는-것) 참고)
 - 보내는 values가 보이는 values와 다르면 미리보기에서 적용할 수 있습니다. 매니페스트에 차이가 보이지 않을 때도 적용할 수 있습니다(`resource.secret.reveal` 없이 Secret에만 들어가는 값, 훅에서만 쓰는 값, 차트가 쓰지 않는 값). 미리보기가 그 사실을 알려 줍니다. 주석이나 띄어쓰기만 다른 것은 변경이 아닙니다

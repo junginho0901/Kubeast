@@ -9,7 +9,7 @@ import { test, expect, type Page, type WebSocket } from '@playwright/test'
 
 import { GW, ancestor, arg, condition, gatewayFixture, gatewayVersions, routeConds, summary, writeGatewayStatus } from './number-check.gateway-shared'
 import { CR_CRD, GWPOL_CRD, NUM_SVC, VPA17_MISSING, crInstances, numbersPolicies, vpa17, vpaFixture, vpaPrintsWideColumns, waitUntilListed, writeNumbersPolicyStatus, writeVpaStatus, writeWidgetStatus } from './number-check.cr-shared'
-import { closeLiveSockets, frameOf, watchIsOn, watchTurnsOn } from './live-frames'
+import { closeLiveSockets, frameOf, kindOf, watchIsOn, watchTurnsOn } from './live-frames'
 
 // Every list screen's numbers are the cluster's: in namespace e2e-numbers of `self`, or of test2 for the Gateway API and VPA
 // (objects whose numbers are not zero and not alike, made here and removed after), each screen's rows are the cluster's objects, each column the
@@ -2277,10 +2277,16 @@ test.describe('number check — list screens', () => {
           // ROWS frame holding its row can be the last to name it, and its data is the rows, not one object
           const frames: string[] = []
           const changes: string[] = []
+          // a list joining the shared watch late is sent a RESYNC and none of the objects already there (live-frames.ts), so a
+          // frame naming the object may never come: the watch being on counts too, and the frame types seen go in the failure
+          const seen: string[] = []
+          let watchOn = false
           const collect = (ws: WebSocket) => {
             if (/wsMultiplexer/.test(ws.url())) {
               ws.on('framereceived', (f) => {
                 const text = String(f.payload)
+                if (watchIsOn(s.plural)(f)) watchOn = true
+                if (kindOf(frameOf(text)?.path) === s.plural) seen.push(frameOf(text)?.type ?? '?')
                 if (!text.includes(`"${name}"`)) return
                 frames.push(text)
                 if (frameOf(text)?.type === 'DATA') changes.push(text)
@@ -2290,7 +2296,7 @@ test.describe('number check — list screens', () => {
           page.on('websocket', collect)
           try {
             await page.goto(screenUrl(s))
-            await expect.poll(() => frames.length, { timeout: 20_000, message: `${k.kind}: the watch's first frame` }).toBeGreaterThan(0)
+            await expect.poll(() => (frames.length > 0 || watchOn ? 'on' : `frames of the list: ${[...new Set(seen)].join(',') || 'none'}`), { timeout: 20_000, message: `${k.kind}: the watch's first frame` }).toBe('on')
             await expect.poll(() => cellsOf(name, k.cells), { timeout: 20_000, message: `${k.kind}: the row as made` }).toEqual(k.cells)
 
             const before = changes.length

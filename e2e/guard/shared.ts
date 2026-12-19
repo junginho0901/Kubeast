@@ -15,7 +15,8 @@ export const BASE = process.env.E2E_BASE_URL || 'http://localhost:30080'
 export const CLUSTER = 'self'
 // The dev cluster that serves the Gateway API and the VPA CRD: registered under the kind cluster's name.
 export const TEST2 = 'test2'
-const KIND_CLUSTER = 'kubeast'
+// E2E_KIND_CLUSTER names another kind cluster (with E2E_BASE_URL), so a run on a cluster of its own leaves the dev one alone
+const KIND_CLUSTER = process.env.E2E_KIND_CLUSTER || 'kubeast'
 export const PW = 'E2e-guard-throwaway-1!'
 const REPO = path.join(__dirname, '..', '..')
 const STAMP = Date.now().toString(36)

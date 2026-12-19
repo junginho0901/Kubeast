@@ -176,6 +176,21 @@ type OIDCConfig struct {
 	DisplayName         string
 	GoogleGroups        GoogleGroupsConfig
 	EntraGroups         EntraGroupsConfig
+	// TeamSync turns the groups a sign-in brings into Teams (docs/oidc.md, "Teams from groups").
+	TeamSync TeamSyncConfig
+}
+
+// TeamSyncConfig says which of a person's sign-in groups are teams. With Prefix and Mapping both empty (the default)
+// every group is, except the role mapping's groups and the cluster grants' (ClusterGroupPrefix, ClusterGroupMapping),
+// and the team is named by the group's value. With either set, only a group that starts with Prefix (the team is the
+// rest of the value) or is named in Mapping, "<group value>=<team name>" (a Google group email, an Entra group ID), is
+// a team. MaxGroups bounds the groups one sign-in brings as teams: past it that sign-in's sync is skipped. Off by
+// default; a team only records who belongs together.
+type TeamSyncConfig struct {
+	Enabled   bool
+	Prefix    string
+	Mapping   map[string]string
+	MaxGroups int
 }
 
 // EntraGroupsConfig reads the groups of a person whose ID token leaves them out (Microsoft Entra ID's groups overage,
@@ -327,6 +342,12 @@ func Load() Config {
 				Enabled:            pkgconfig.GetEnvBool("OIDC_ENTRA_GROUPS_ENABLED", false),
 				GraphURL:           pkgconfig.GetEnv("OIDC_ENTRA_GRAPH_URL", "https://graph.microsoft.com"),
 				SecurityGroupsOnly: pkgconfig.GetEnvBool("OIDC_ENTRA_SECURITY_GROUPS_ONLY", true),
+			},
+			TeamSync: TeamSyncConfig{
+				Enabled:   pkgconfig.GetEnvBool("OIDC_TEAM_SYNC_ENABLED", false),
+				Prefix:    pkgconfig.GetEnv("OIDC_TEAM_GROUP_PREFIX", ""),
+				Mapping:   parseRoleMapping(pkgconfig.GetEnv("OIDC_TEAM_GROUP_MAPPING", "")),
+				MaxGroups: pkgconfig.GetEnvInt("OIDC_TEAM_MAX_GROUPS", 200),
 			},
 		},
 		AccessRequests: AccessRequestsConfig{

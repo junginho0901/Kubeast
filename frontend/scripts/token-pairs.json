@@ -59,6 +59,16 @@
     { "id": "failed dot", "fg": "red-500", "bg": ["slate-800"], "kind": "nontext", "gate": false, "from": "bg-red-500 as a state mark — SC 1.4.11 holds it only where no word says the state beside it: read only until the screens say which" },
     { "id": "usage bar past its warning level", "fg": "mark-warning", "bg": ["slate-700"], "kind": "nontext", "from": "bg-mark-warning on bg-slate-700 tracks (DashboardTopResources, NodeTopUsageCard, MonitoringNodes, the GPU screens …)" },
     { "id": "warning dot", "fg": "mark-warning", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-warning: a live list's refresh that failed (MonitoringNodes, MonitoringPods), the connection being checked (Layout)" },
-    { "id": "healthy dot", "fg": "mark-healthy", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-healthy: a cluster's health (utils/clusterHealth), the connection (Layout), a live list's refresh (MonitoringNodes, MonitoringPods)" }
+    { "id": "healthy dot", "fg": "mark-healthy", "bg": ["slate-800"], "kind": "nontext", "from": "bg-mark-healthy: a cluster's health (utils/clusterHealth), the connection (Layout), a live list's refresh (MonitoringNodes, MonitoringPods)" },
+    { "id": "series-1 line on a card", "fg": "series-1", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-1): high contrast takes Tailwind's 700, the other modes keep the values they had" },
+    { "id": "series-2 line on a card", "fg": "series-2", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-2)" },
+    { "id": "series-3 line on a card", "fg": "series-3", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-3)" },
+    { "id": "series-4 line on a card", "fg": "series-4", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-4)" },
+    { "id": "series-5 line on a card", "fg": "series-5", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-5)" },
+    { "id": "series-6 line on a card", "fg": "series-6", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-6)" },
+    { "id": "series-7 line on a card", "fg": "series-7", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-7)" },
+    { "id": "series-8 line on a card", "fg": "series-8", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-8)" },
+    { "id": "series-9 line on a card", "fg": "series-9", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-9)" },
+    { "id": "series-10 line on a card", "fg": "series-10", "bg": ["slate-800"], "kind": "nontext", "modes": ["contrast"], "from": "utils/chatChart.ts var(--color-series-10)" }
   ]
 }
