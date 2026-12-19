@@ -134,6 +134,16 @@ func TestEmptyWhyRead_NoNameHoldsTheParts(t *testing.T) {
 	}
 }
 
+// A name list cut at its limit cannot say that the store holds no other name.
+func TestEmptyWhyRead_ACutNameListDoesNotSayNoOtherName(t *testing.T) {
+	withWhyRead(t)
+	(&whyStore{metrics: `{"metrics":[{"name":"up"}],"truncated":true}`}).serve(t)
+	why := emptyWhyOf(t, `sum(kube_zzz_qqq{pod="a"})`, false)
+	if strings.Contains(why, "No other metric name") || !strings.Contains(why, "cut at its limit") {
+		t.Fatal(why)
+	}
+}
+
 // #14: a selector that matches nothing is named, and a matcher label the metric does not have is said with the labels it has (at most 8).
 func TestEmptyWhyRead_ALabelTheMetricDoesNotHave(t *testing.T) {
 	withWhyRead(t)
@@ -346,6 +356,29 @@ func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 		if !strings.HasPrefix(counted, "count(count_over_time("+`{app="web"}`+"[") || (c.want != "" && !strings.Contains(why, c.want)) || (c.not != "" && strings.Contains(why, c.not)) {
 			t.Errorf("%s: counted %q, %s", c.name, counted, why)
 		}
+	}
+}
+
+// A window end that is no multiple of the step: the count's end is raised to one and the range is moved back by the rise,
+// so the point at that end counts the lines of the last stretch of the window.
+func TestEmptyWhyRead_LokiCountEndIsRaisedToAStepMultiple(t *testing.T) {
+	withWhyRead(t)
+	last := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC).Unix()
+	var q, start, end string
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if got := r.URL.Query().Get("q"); strings.HasPrefix(got, "count(count_over_time(") {
+			q, start, end = got, r.URL.Query().Get("start"), r.URL.Query().Get("end")
+			return 200, fmt.Sprintf(`{"resultType":"matrix","series":[{"metric":{},"points":[{"t":%d,"v":3}]}]}`, last)
+		}
+		return 200, `{"resultType":"streams","lines":[]}`
+	})
+	out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{app="web"} |= "err"`, "namespace": "shop", "since_time": "2026-12-19T08:00:00Z", "until_time": "2026-12-19T09:00:20Z"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	why, _ := decode(t, out)["empty_why"].(string)
+	if !strings.Contains(q, "[3600s] offset 3580s") || start != "2026-12-19T09:00:00Z" || end != "2026-12-19T10:00:00Z" || !strings.Contains(why, "matched 3 streams") {
+		t.Errorf("q %q start %s end %s why %s", q, start, end, why)
 	}
 }
 
