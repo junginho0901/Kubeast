@@ -2148,7 +2148,7 @@
       "service_port_missing": "The Service has no port {{port}}.",
       "external_name": "ExternalName Service: it points to {{external_name}}, not to pods.",
       "no_ready_endpoints": "No ready endpoint ({{ready}} ready, {{not_ready}} not ready).",
-      "endpoint_ports_unlisted": "{{unlisted}} ready address(es) are listed with no port, so which port they serve is not known.",
+      "endpoint_ports_unlisted": "{{unlisted}} ready address(es) are not listed for this port, so which port they serve is not known.",
       "target_port_not_on_pod": "None of the ready pods declares the {{protocol}} container port {{target_port}} that the Service names as its targetPort, so nothing serves this port.",
       "backend_port_not_tcp": "This Service port is {{protocol}}, but an Ingress or route backend is carried over TCP.",
       "gateway_not_found": "The Gateway does not exist.",
@@ -2186,6 +2186,7 @@
       "route_refs_unresolved": "Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.",
       "routes_list_capped": "More {{kind}} objects exist than were read; some routes may be missing.",
       "listener_skipped": "Gateway {{gateway}}: listener {{listener}} was skipped ({{reason}}); another listener takes the route.",
+      "listener_skipped_unreported": "Gateway {{gateway}}: listener {{listener}} was skipped (the controller has not reported on it); another listener takes the route.",
       "weight_zero": "A backend of route {{route}} has weight 0 and gets no traffic: {{backend}}."
     }
   },

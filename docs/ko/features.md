@@ -638,7 +638,7 @@ Pod 또는 워크로드의 드로어에 "NetworkPolicy" 항목이 있습니다.
 Network Path 화면(사이드바, Resource Graph 아래)은 패킷을 보내지 않고 클러스터 객체만 읽어 요청의 길을 따라갑니다.
 
 - Ingress, Gateway, HTTPRoute, GRPCRoute, Service 중 하나에서 시작합니다. 갈래마다 Ingress 또는 Gateway, 라우트, Service, EndpointSlice와 파드, NetworkPolicy 순으로 한 줄이 나옵니다.
-- 각 단계는 정상, 끊김, 차단(NetworkPolicy가 막음), 알 수 없음, 볼 수 없음 중 하나입니다. 처음 정상이 아닌 단계에 이유가 붙습니다: 없는 Service나 포트, 준비된 엔드포인트 없음, 프로그래밍되지 않은 Gateway, 라우트의 네임스페이스나 종류를 허용하지 않는 리스너, 겹치지 않는 호스트명, Gateway가 수락하지 않은 라우트, ReferenceGrant 없는 다른 네임스페이스 백엔드, 준비된 파드 중 선언한 것이 없는 이름 `targetPort`(선택자 있는 Service), Ingress나 라우트 백엔드로 쓴 TCP 아닌 Service 포트. 정상이 아니라 알 수 없음인 경우는 ExternalName Service(클러스터 안에 받는 곳이 없음), 포트 없는 슬라이스에 적힌 준비된 주소(headless Service나 숫자 `targetPort`), 로드 밸런서 컨트롤러의 `use-annotation` 포트를 쓰는 Ingress 백엔드(Service가 아니라 동작)입니다.
+- 각 단계는 정상, 끊김, 차단(NetworkPolicy가 막음), 알 수 없음, 볼 수 없음 중 하나입니다. 처음 정상이 아닌 단계에 이유가 붙습니다: 없는 Service나 포트, 준비된 엔드포인트 없음, 프로그래밍되지 않은 Gateway, 라우트의 네임스페이스나 종류를 허용하지 않는 리스너, 겹치지 않는 호스트명, Gateway가 수락하지 않은 라우트, ReferenceGrant 없는 다른 네임스페이스 백엔드, 준비된 파드 중 선언한 것이 없는 이름 `targetPort`(선택자 있는 Service), Ingress나 라우트 백엔드로 쓴 TCP 아닌 Service 포트. 정상이 아니라 알 수 없음인 경우는 ExternalName Service(클러스터 안에 받는 곳이 없음), 포트 없는 슬라이스나 headless Service의 다른 포트용 슬라이스에 적힌 준비된 주소, 로드 밸런서 컨트롤러의 `use-annotation` 포트를 쓰는 Ingress 백엔드(Service가 아니라 동작)입니다.
 - 로그인한 사용자 권한으로 읽습니다. 읽을 수 없는 객체나 부여 범위 밖 네임스페이스의 객체는 "볼 수 없음"이며 그 갈래를 정상이 아니라 알 수 없음으로 멈춥니다.
 - 보내는 파드(From, 예: 인그레스 컨트롤러의 Deployment)를 적으면 마지막 단계가 "Check a connection"처럼 그 파드에 대한 NetworkPolicy를 판정합니다. 적지 않으면 백엔드 파드가 격리되어 있는지만 알려 줍니다.
 - Gateway API: 클러스터가 제공하는 버전의 Gateway, HTTPRoute, GRPCRoute, ReferenceGrant를 읽고 HTTP·HTTPS 리스너를 따라갑니다. 다른 종류의 부모나 백엔드는 알 수 없음으로 보입니다. 다른 종류의 정책은 목록만 보여 주고 읽지 않습니다. 요청이 실제로 닿는다는 증명은 아니며, 네트워크 플러그인과 컨트롤러가 실행 때 정합니다.
