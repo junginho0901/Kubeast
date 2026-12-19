@@ -5,7 +5,8 @@ from app.services.ai import cause_closing_json as cj
 
 def test_an_answer_that_ends_with_a_reference_is_missing_its_json():
     assert cj.state("It is the config, see [1]")[0] == "missing" and cj.state("x\n[12]")[0] == "missing"
-    assert cj.state("x\n[1, 2]")[0] == "ok" and cj.state('x\n["a"]')[0] == "ok"
+    assert cj.state("see [1, 2]")[0] == "missing" and cj.state("x\n[1.5, 2]")[0] == "missing"
+    assert cj.state('x\n["a"]')[0] == "ok" and cj.state('x\n[{"a": 1}, 2]')[0] == "ok" and cj.state("x\n[]")[0] == "ok"
 
 
 def test_a_js_or_jsonc_fence_goes_with_the_closing_object():
