@@ -47,7 +47,12 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${isLoading}:${silences.length}` })
   const shown = pageOf(silences, page, rowsPerPage)
 
-  useAIContext(data ? {
+  // The screen says the failure when it has no row to show and an error; the chat is told the same, not a count of none.
+  useAIContext(error && silences.length === 0 ? {
+    source: 'SilenceList',
+    summary: `silences on this cluster's alerts: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
+    data: failureFields('silences', error),
+  } : data ? {
     source: 'SilenceList',
     summary: `silences on this cluster's alerts: ${silences.length} (this cluster's ${own}, other scopes ${silences.length - own})`,
     data: {
@@ -55,12 +60,8 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
         state: s.state, scope: scopeOf(s), matchers: s.matchers, created_by: s.createdBy || undefined, comment: s.comment || undefined,
         ends_at: s.endsAt,
       })),
+      ...(error ? failureFields('silences', error) : {}),
     },
-  } : error ? {
-    // the tab shows the failure with nothing in the list: told with its reason, not as a store with no silences
-    source: 'SilenceList',
-    summary: `silences on this cluster's alerts: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
-    data: failureFields('silences', error),
   } : null, [data, error])
 
   return (
