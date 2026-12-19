@@ -56,7 +56,7 @@ export function useClusterPodsQuery({ selectedNamespace, search }: Params) {
     },
   })
 
-  const { data: nodes, error: nodesError } = useQuery({
+  const { data: nodes, error: nodesError, refetch: readNodesAgain } = useQuery({
     queryKey: NODE_LIST_KEY,
     queryFn: () => api.getNodes(false),
     select: slimNodes,
@@ -70,5 +70,5 @@ export function useClusterPodsQuery({ selectedNamespace, search }: Params) {
     gatherEveryMs: LIST_GATHER_MS,
   })
 
-  return { namespaces, summary, nodes, nodesError, isLoading, summaryError, summaryErrorAt, readSummaryAgain }
+  return { namespaces, summary, nodes, nodesError, readNodesAgain, isLoading, summaryError, summaryErrorAt, readSummaryAgain }
 }
