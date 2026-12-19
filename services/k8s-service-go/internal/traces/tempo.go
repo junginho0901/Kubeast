@@ -257,7 +257,7 @@ type FoundTrace struct {
 	Spans   []MatchedSpan `json:"spans"`
 }
 
-// SearchResult is a page of traces, in the order the store gave them (Tempo takes the first N matches of a parallel search; no order is promised).
+// SearchResult is a page of traces, Tempo's in the order it gives them (the first N matches of a parallel search, no order promised), Jaeger's newest first among the traces Kubeast read.
 type SearchResult struct {
 	Traces         []FoundTrace `json:"traces"`
 	EffectiveQuery string       `json:"effectiveQuery"`
