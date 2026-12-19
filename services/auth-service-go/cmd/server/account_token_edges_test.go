@@ -446,8 +446,16 @@ func TestApprovedAccountKeepsItsPasswordWhenItsOwnerSignsIn(t *testing.T) {
 func TestProviderGroupsEndOldTokensWhenAGrantIsLost(t *testing.T) {
 	currentVersion := pgRule{match: "SELECT token_version FROM auth_users WHERE id", oids: []uint32{integerOID}, rows: [][]any{{9}}}
 	writeRole := pgRule{match: "FROM roles WHERE name", oids: []uint32{integerOID, textOID, textOID, booleanOID, stampOID, stampOID}, rows: [][]any{{2, "Write", "", true, pgNow(), pgNow()}}}
-	haveGrants := func(rows ...[]any) pgRule {
-		return pgRule{match: "SELECT ucr.cluster_id, ro.name", oids: []uint32{textOID, textOID}, rows: rows}
+	haveGrants := func(rows ...[]any) []pgRule {
+		// the new token's grants are the one read (cluster, role, namespaces, permission); the sync reads the cluster and its role name
+		withPerms := make([][]any, 0, len(rows))
+		for _, r := range rows {
+			withPerms = append(withPerms, []any{r[0], r[1], nil, nil})
+		}
+		return []pgRule{
+			{match: "ucr.namespaces, rp.permission", oids: []uint32{textOID, textOID, listOID, textOID}, rows: withPerms},
+			{match: "SELECT ucr.cluster_id, ro.name", oids: []uint32{textOID, textOID}, rows: rows},
+		}
 	}
 	for _, c := range []struct {
 		name    string
@@ -463,7 +471,7 @@ func TestProviderGroupsEndOldTokensWhenAGrantIsLost(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := startOIDCProvider(t)
-			api := newAuthAPIWith(t, pendingRequest{owner: "requester"}, p.settings, currentVersion, writeRole, haveGrants(c.have...), storedAccount("someone@example.com", "Member", ""))
+			api := newAuthAPIWith(t, pendingRequest{owner: "requester"}, p.settings, append(append([]pgRule{currentVersion, writeRole}, haveGrants(c.have...)...), storedAccount("someone@example.com", "Member", ""))...)
 			_, session := p.signIn(api, map[string]any{"email": "someone@example.com", "email_verified": true, "groups": c.groups})
 			if session == nil {
 				t.Fatal("no session")
