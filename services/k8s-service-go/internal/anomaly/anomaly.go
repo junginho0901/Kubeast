@@ -367,6 +367,10 @@ type Finding struct {
 	critical  bool
 	noEarlier bool
 	pods      []string
+	// For markBefore, not in the answer: a workload's finding of the peaks check names the pods whose own value grew (grewPods,
+	// whatever the workload's total did) in place of the pods it is about (pods); perPod says it does.
+	grewPods []string
+	perPod   bool
 	// For an Onset, not in the answer: the earliest time the check's reads show it, from when its object has failed
 	// without a gap (an issue's), and a background reason the issue check gave (stopped).
 	firstSeen time.Time
@@ -656,6 +660,10 @@ func markBefore(found []Finding) {
 		case f.Check == CheckIssues:
 			if isPod && f.AlreadyThere {
 				before[pod] = true
+			}
+		case f.perPod:
+			for _, p := range f.grewPods {
+				grew[p] = true
 			}
 		case f.New || value(f.Ratio) > 1:
 			for _, p := range f.pods {
