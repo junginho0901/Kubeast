@@ -58,7 +58,10 @@ func (h *AuthHandler) TokenVersion(w http.ResponseWriter, r *http.Request) {
 	// A token an API key was exchanged for goes with the key (revoked or expired).
 	akid, _ := claims["akid"].(string)
 	// A read that failed is no verdict: 503, which the validators bridge from what they last read, where 404 revokes.
-	state, err := security.ReadTokenVersion(r.Context(), security.ReadForInternalRoute, h.repo.SessionStateFor, userID, akid)
+	// one limit for the version and the grants of a marked token read after it
+	readCtx, cancelRead := security.WithTokenVersionReadLimit(r.Context())
+	defer cancelRead()
+	state, err := security.ReadTokenVersion(readCtx, security.ReadForInternalRoute, h.repo.SessionStateFor, userID, akid)
 	if auth.ReadFailed(err) {
 		auth.RefuseSessionUnreadable(w)
 		return
@@ -77,12 +80,13 @@ func (h *AuthHandler) TokenVersion(w http.ResponseWriter, r *http.Request) {
 	if signedOut == nil {
 		signedOut = []int64{}
 	}
-	answer, err := versionAnswer(r.Context(), claims, userID, state.Version, signedOut, h.TokenGrants)
+	answer, err := versionAnswer(readCtx, claims, userID, state.Version, signedOut, h.TokenGrants)
 	if errors.Is(err, errGrantsUserGone) {
 		auth.AnswerSubjectGone(w, "Unknown user")
 		return
 	}
 	if err != nil {
+		security.ReadForInternalRoute.NoteCut(readCtx, err)
 		auth.RefuseSessionUnreadable(w)
 		return
 	}

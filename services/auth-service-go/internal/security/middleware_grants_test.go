@@ -158,3 +158,51 @@ func TestCachedGrants_KeepsAReadByPersonKeyAndVersion(t *testing.T) {
 		t.Fatalf("past the time: %d reads", reads-before)
 	}
 }
+
+// The version and the grants a marked token reads after it share one TokenVersionReadTimeout: a version read that
+// takes most of it leaves the grants read the rest, and one that does not end is refused (503) at the limit, not at the
+// request's own deadline.
+func TestAuthMiddleware_TheGrantsReadSharesTheVersionReadsLimit(t *testing.T) {
+	const timeout = 300 * time.Millisecond
+	was := TokenVersionReadTimeout
+	TokenVersionReadTimeout = timeout
+	t.Cleanup(func() { TokenVersionReadTimeout = was })
+	freshPacing(t, ReadInMiddleware)
+
+	m := chartSizedManager(t)
+	perms, roles := grantsOf(50, []string{"Read"}, builtinLists())
+	tok, err := m.CreateToken("u1", "u1@example.com", "Member", perms, roles, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slowVersion := func(ctx context.Context, userID, apiKeyID string) (auth.SessionState, error) {
+		time.Sleep(timeout * 2 / 3)
+		return auth.SessionState{Version: 1}, nil
+	}
+	var left time.Duration
+	hangingGrants := func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			return auth.TokenGrants{}, errors.New("the grants read has no deadline")
+		}
+		left = time.Until(deadline)
+		<-ctx.Done()
+		return auth.TokenGrants{}, ctx.Err()
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	started := time.Now()
+	AuthMiddleware(m, slowVersion, "kubeast.token", hangingGrants)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("the request got through")
+	})).ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("%d, want 503", rec.Code)
+	}
+	if left <= 0 || left > timeout/2 {
+		t.Fatalf("the grants read had %v left, want what the version read left of %v", left, timeout)
+	}
+	if took := time.Since(started); took > timeout+timeout/3 {
+		t.Fatalf("refused after %v, want about %v", took, timeout)
+	}
+}
