@@ -752,11 +752,12 @@ CHECKS_ASK_KEEP = ("Check each with the tools, or correct the answer; where a ca
 
 
 def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool = False, checks: str = "",
-              logged: Sequence[int] = (), objects: Sequence[Any] = (), whole: bool = False) -> str:
+              logged: Sequence[int] = (), objects: Sequence[Any] = (), whole: bool = False, keep: bool = True) -> str:
     """What the model is told before its answer: the axes no call read, with tools it is offered for them, and `checks`,
     the lines of the checks the answer failed (cause_verify), each part only when it has something; `logged`: the calls
     whose log read shows error lines, to read further before those axes; `objects`: the objects of the symptom's way not
-    opened by name (path_objects.PathObject), after the axes. It says it is the server's note."""
+    opened by name (path_objects.PathObject), after the axes. It says it is the server's note. `keep` is False for a note
+    whose request is not about the cause (the closing JSON's): ai.causeNoteKeepDraft's KEEP_DRAFT is not offered there."""
     parts = []
     for axis in unread:
         tools = [t for t in SUGGEST[axis] if t in offered][:2]
@@ -768,16 +769,16 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
     if whole:  # ai.causeLeanNote: the reader has not seen the draft (ai/lean_note.py)
         from app.services.ai import lean_note
 
-        end = lean_note.end(report)
+        end = lean_note.end(report, keep=keep)
     else:
         from app.services.ai import lean_note
 
-        if not report and lean_note.keep_draft_on():  # ai.causeNoteKeepDraft
+        if not report and keep and lean_note.keep_draft_on():  # ai.causeNoteKeepDraft
             end = lean_note.PLAIN_END_KEEP.format(what="answer")
         end += lean_note.form(report)  # ai.causeNoteKeepsForm
     from app.services.ai import lean_note as _lean
 
-    keeping = not report and _lean.keep_draft_on()  # ai.causeNoteKeepDraft: a line is said in the answer written again, else KEEP_DRAFT alone
+    keeping = not report and keep and _lean.keep_draft_on()  # ai.causeNoteKeepDraft: a line is said in the answer written again, else KEEP_DRAFT alone
     why = ("say in one short line of the answer you write again why they cannot matter, and if you write none, write only "
            "KEEP_DRAFT." if keeping else "say in one short line why they cannot matter.")
     axes = ("no call has read " + "; ".join(parts) + ". Check with the tools the ones that can matter for this question, in "
@@ -796,7 +797,7 @@ def note_text(unread: Sequence[str], offered: Collection[str], *, report: bool =
     if whole:
         from app.services.ai import lean_note
 
-        ask = lean_note.checks_ask(report)
+        ask = lean_note.checks_ask(report, keep=keep)
     found = f"{CHECKS_LEAD}\n{checks}\n{ask}"
     if not axes:
         return f"{held} Before you answer: {found} {end}"
@@ -1138,7 +1139,8 @@ class Turn:
         self.json_notes, self.json_state = self.json_notes + 1, kind
         self.note_gate = None
         self._note_kind = "json"
-        return note_text([], self.offered, report=self.report, checks=cause_closing_json.line(kind, where))
+        # no KEEP_DRAFT here: a quote that is escaped changes no cause, so a model told it may keep the draft would keep the broken one
+        return note_text([], self.offered, report=self.report, checks=cause_closing_json.line(kind, where), keep=False)
 
     def json_lost(self, draft: Optional[str], text: Optional[str], steps_left: Optional[int] = None) -> bool:
         """ai.causeClosingJson: whether the run after a note lost the closing object the draft it was given for had, so that

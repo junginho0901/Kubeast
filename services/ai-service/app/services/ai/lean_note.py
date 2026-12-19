@@ -68,10 +68,10 @@ WHOLE_CHECKS_ASK_KEEP = ("Check each with the tools; where a call already settle
                          "you write again, and if you write none, write only KEEP_DRAFT.")
 
 
-def checks_ask(report: bool) -> str:
+def checks_ask(report: bool, *, keep: bool = True) -> str:
     if report:
         return WHOLE_CHECKS_ASK_REPORT
-    return WHOLE_CHECKS_ASK_KEEP if keep_draft_on() else WHOLE_CHECKS_ASK
+    return WHOLE_CHECKS_ASK_KEEP if keep and keep_draft_on() else WHOLE_CHECKS_ASK
 
 
 def on() -> bool:
