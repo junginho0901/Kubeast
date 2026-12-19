@@ -107,7 +107,7 @@ function HelmReleaseDetail() {
   // 8KB cap 으로 자른 뒤 함께 전달.
   const aiSnapshot = useMemo(() => {
     const rel = detailQuery.data
-    if (!rel) return null
+    if (!rel) return detailQuery.isError ? { source: 'base' as const, summary: `helm release ${namespace}/${name} · the read ${(detailQuery.error as { response?: { status?: number } } | null)?.response?.status === 403 ? 'was refused' : 'could not be made'}`, data: failureFields('release', detailQuery.error) } : null
     const status = String(rel.status ?? '')
     const prefix = /fail|error/i.test(status) ? '⚠️ ' : ''
 
@@ -169,7 +169,7 @@ function HelmReleaseDetail() {
         ...(tabContent ?? {}),
       },
     }
-  }, [detailQuery.data, tab, sectionQuery.data, historyQuery.data, historyError, resourcesQuery.data, resourcesError])
+  }, [detailQuery.data, detailQuery.isError, detailQuery.error, namespace, name, tab, sectionQuery.data, historyQuery.data, historyError, resourcesQuery.data, resourcesError])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
