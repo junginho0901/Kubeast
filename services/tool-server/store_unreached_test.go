@@ -84,12 +84,24 @@ func TestPeerCallsWordAnUnreachedServiceWithoutAnAddress(t *testing.T) {
 	_, _, _, authErr := authServiceReadAt(context.Background(), bearer(), "/x", nil)
 	_, _, aiErr := aiServiceDo(context.Background(), bearer(), http.MethodGet, "/x", nil)
 	_, _, _, kcErr := fetchClusterKubeconfig(context.Background(), "c1", bearer())
-	for name, err := range map[string]error{"auth-service": authErr, "ai-service": aiErr, "kubeconfig fetch": kcErr} {
+	// a kubeconfig reply that breaks off while it is read
+	cut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		_, _ = w.Write([]byte(`{"kubeconfig":`))
+		conn, _, _ := w.(http.Hijacker).Hijack()
+		_ = conn.(*net.TCPConn).SetLinger(0)
+		_ = conn.Close()
+	}))
+	defer cut.Close()
+	k8sServiceURL = cut.URL
+	_, _, _, kcCutErr := fetchClusterKubeconfig(context.Background(), "c1", bearer())
+	k8sServiceURL = url
+	for name, err := range map[string]error{"auth-service": authErr, "ai-service": aiErr, "k8s-service kubeconfig fetch": kcErr, "k8s-service kubeconfig fetch for": kcCutErr} {
 		if err == nil {
 			t.Fatalf("%s: no error", name)
 		}
 		host := strings.TrimPrefix(url, "http://")
-		if strings.Contains(err.Error(), host) || strings.Contains(err.Error(), "127.0.0.1") || strings.Contains(err.Error(), "http://") || !strings.Contains(err.Error(), name) {
+		if strings.Contains(err.Error(), host) || strings.Contains(err.Error(), strings.TrimPrefix(cut.URL, "http://")) || strings.Contains(err.Error(), "127.0.0.1") || strings.Contains(err.Error(), "http://") || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: %q", name, err)
 		}
 	}
