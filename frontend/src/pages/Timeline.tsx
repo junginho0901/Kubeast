@@ -25,6 +25,7 @@ import RevisionDiffPanel from '@/components/resource-detail/workload-info/Revisi
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { timelineRowKey } from './timelineRowKey'
 
 const TIME_RANGES = [
@@ -104,6 +105,12 @@ export default function Timeline() {
 
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
+    // what the list says when it has none: a refused read (the screen shows only that, whatever was held) or one that did
+    // not answer with nothing held; a list held from an earlier read stays on screen beside its refresh failure
+    if (isForbiddenError(error) || (error && !timeline)) {
+      const refused = !!classifyReadFailure(error).refused
+      return { source: 'base' as const, summary: `timeline · ${allNamespaces ? 'all namespaces' : namespace} · the read ${refused ? 'was refused' : 'could not be made'}`, data: failureFields('timeline', error) }
+    }
     if (!timeline) return null
     // the cards' numbers: every event of the window, not the ones listed
     const totalEvents = timeline.summary.total_events
@@ -143,7 +150,7 @@ export default function Timeline() {
         ),
       },
     }
-  }, [timeline, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage])
+  }, [timeline, error, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
