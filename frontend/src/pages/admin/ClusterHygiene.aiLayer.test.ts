@@ -109,12 +109,12 @@ describe('Cluster Hygiene, told to the floating chat', () => {
 })
 
 // A read that fails when the page asks for it: the key is not known before the page builds it
-function failing(qc: QueryClient, which: 'history' | 'snapshot', status: number, detail: string) {
+function failing(qc: QueryClient, which: 'history' | 'snapshot', status: number, detail: string, held?: unknown) {
   const cache = qc.getQueryCache()
   const build = cache.build.bind(cache) as (...a: unknown[]) => any
   ;(cache as any).build = (client: unknown, options: { queryKey: unknown[] }, state: unknown) => {
     const q = build(client, options, state)
-    if (options.queryKey[2] === which) q.setState({ ...q.state, status: 'error', error: { response: { status, data: { detail } }, message: detail }, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    if (options.queryKey[2] === which) q.setState({ ...q.state, data: held, status: 'error', error: { response: { status, data: { detail } }, message: detail }, errorUpdatedAt: 1, errorUpdateCount: 1 })
     return q
   }
 }
@@ -135,5 +135,19 @@ describe('Cluster Hygiene past sign-offs, told to the floating chat', () => {
     expect(html).toContain('the stored report did not answer')
     expect(layer?.data?.scanning).toBeUndefined()
     expect(layer?.data?.report_failed).toEqual({ status: 502, reason: 'the stored report did not answer' })
+  })
+  it('says a sign-off list read as empty and then not read again failed, not that it has no sign-offs', () => {
+    pick.tab = 'history'
+    const { html, layer } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'history', 502, 'the store did not answer', { items: [], total: 0, page: 1, limit: 10 }) })
+    expect(html).toContain('data-testid="hygiene-history-error"')
+    expect(layer?.data?.history_failed).toEqual({ status: 502, reason: 'the store did not answer' })
+    expect(layer?.data?.sign_offs_total).toBeUndefined()
+  })
+  it('offers Back to now when the stored report could not be read, and no "Nothing to show"', () => {
+    pick.view = 's1'
+    pick.nulls = 0
+    const { html } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'snapshot', 502, 'the stored report did not answer') })
+    expect(html).toContain('data-testid="hygiene-snapshot-back"')
+    expect(html).not.toContain('Nothing to show.')
   })
 })
