@@ -10,6 +10,7 @@ import { canInvestigateAgain, investigateIncidentView, mergeTargets, sortInciden
 import { investigateErrorText } from '@/utils/investigateNow'
 import { severityClass } from '@/utils/investigationFormat'
 import { failureText } from '@/utils/failureText'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { formatAge, utcTitle } from '@/utils/time'
 import { openOnPress } from '@/components/openOnPress'
 
@@ -41,7 +42,11 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
         top_severity: i.top_severity || undefined, first_at: i.first_at ?? undefined, last_at: i.last_at ?? undefined,
       })),
     },
-  } : null, [data, cluster])
+  } : error ? {
+    // the tab shows the reason with nothing in the list: told with it, not as a cluster with no incidents
+    summary: `incidents: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
+    data: { cluster, ...failureFields('incidents', error) },
+  } : null, [data, cluster, error])
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
 
@@ -73,7 +78,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
             <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400"><span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{tr('common.loading', 'Loading…')}</span></td></tr>
           )}
           {!isLoading && shown.length === 0 && (
-            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid="incident-empty">
+            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid={error ? 'incident-read-error' : 'incident-empty'}>
               {error ? failureText(error) : tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.')}
             </td></tr>
           )}
