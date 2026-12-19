@@ -242,6 +242,11 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 		results, truncated = results[:promSeriesCap], true
 	}
 	cut := seriesCut(len(reply.Series), len(results), reply.Truncated, reply.SeriesTotal, maxPoints(results))
+	if resultDetails() {
+		if before := dropPointsBefore(results, start); before > 0 {
+			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start left out", before))
+		}
+	}
 	for _, r := range results {
 		if pts, ok := r["points"].([]interface{}); ok && len(pts) > promPointsCap {
 			r["points"], truncated = thin(pts, promPointsCap), true
@@ -268,6 +273,42 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)
+}
+
+// dropPointsBefore takes out of the series the points timed before start, the number of them. The store's step grid can
+// begin before the window's start (the store is asked for start and end, and the API says it gives a point every step
+// within that time range); what such a point counts is not in the docs, so the answer holds none.
+func dropPointsBefore(series []map[string]interface{}, start time.Time) int {
+	from := float64(start.Unix())
+	dropped := 0
+	for _, s := range series {
+		pts, ok := s["points"].([]interface{})
+		if !ok {
+			continue
+		}
+		kept := make([]interface{}, 0, len(pts))
+		for _, p := range pts {
+			if m, ok := p.(map[string]interface{}); ok {
+				if t, ok := m["t"].(float64); ok && t < from {
+					dropped++
+					continue
+				}
+			}
+			kept = append(kept, p)
+		}
+		if len(kept) != len(pts) {
+			s["points"] = kept
+		}
+	}
+	return dropped
+}
+
+// joinCut adds one more part to a cut text.
+func joinCut(cut, part string) string {
+	if cut == "" {
+		return part
+	}
+	return cut + "; " + part
 }
 
 // lastPointTime is the latest point time (unix seconds) over the series, 0 without points.
