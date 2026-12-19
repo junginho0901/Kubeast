@@ -314,7 +314,7 @@ func TestFitAnomaliesNamesTheChecksItCutAndKeepsTheListAsItWas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := fitAnomaliesBefore(fitChecked(40, 4, map[string]interface{}{"cpu_throttling": float64(2)}))
+	before, err := fitAnomaliesBefore(fitChecked(40, 4, nil)) // k8s-service sent no field before
 	if err != nil {
 		t.Fatal(err)
 	}
