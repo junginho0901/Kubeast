@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/config"
 )
@@ -181,6 +182,7 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 			TraceID string `json:"traceId"`
 		} `json:"traces"`
 		EffectiveQuery string `json:"effectiveQuery"`
+		NewestFirst    bool   `json:"newestFirst"`
 	}
 	if out, done, err := tracesGet(ctx, headers, namespace, "/traces/search", q, &found); done {
 		return out, err
@@ -190,6 +192,7 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 		spans              int
 		traces             map[string]bool
 		sample             string
+		first, last        time.Time
 	}
 	groups := map[string]*group{}
 	read, unread := 0, 0
@@ -217,6 +220,14 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 				g = &group{service: s.service, span: s.name, why: why, traces: map[string]bool{}, sample: t.TraceID}
 				groups[key] = g
 			}
+			if !s.start.IsZero() {
+				if g.first.IsZero() || s.start.Before(g.first) {
+					g.first = s.start
+				}
+				if s.start.After(g.last) { // the sample is the trace of the group's latest failed span
+					g.last, g.sample = s.start, t.TraceID
+				}
+			}
 			g.spans++
 			g.traces[t.TraceID] = true
 		}
@@ -239,15 +250,23 @@ func handleTraceExceptions(ctx context.Context, args map[string]interface{}, hea
 	}
 	rows := make([]map[string]interface{}, 0, len(list))
 	for _, g := range list {
-		rows = append(rows, map[string]interface{}{
+		row := map[string]interface{}{
 			"service": g.service, "span": insightWords(ctx, g.span), "failure": insightWords(ctx, g.why),
 			"spans": g.spans, "traces": len(g.traces), "sample_trace_id": g.sample,
-		})
+		}
+		if !g.first.IsZero() {
+			row["first_seen"], row["last_seen"] = g.first.UTC().Format(time.RFC3339), g.last.UTC().Format(time.RFC3339)
+		}
+		rows = append(rows, row)
+	}
+	which := fmt.Sprintf("the first %d traces the filter found, which may not be the newest: this trace store does not promise newest first", read)
+	if found.NewestFirst {
+		which = fmt.Sprintf("the newest %d traces the filter found", read)
 	}
 	result := map[string]interface{}{
 		"traceql": traceql, "effective_query": found.EffectiveQuery, "namespace": namespaceOrAll(namespace),
 		"traces_found": len(found.Traces), "traces_read": read, "failed_spans": failed, "groups": total, "by_count": rows,
-		"note": fmt.Sprintf("The failed spans of the newest %d traces the filter found (at most %d are opened), grouped by service, span name and what the span says failed: error.type or exception.type, the status code, else the status message. Open a sample with traces_get.", read, insightTracesRead),
+		"note": fmt.Sprintf("The failed spans of %s (at most %d are opened), grouped by service, span name and what the span says failed: error.type or exception.type, the status code, else the status message. first_seen and last_seen are the earliest and latest failed span of the group; the sample is the trace of the last. Open a sample with traces_get.", which, insightTracesRead),
 	}
 	if unread > 0 {
 		result["traces_unread"] = unread

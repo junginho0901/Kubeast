@@ -103,3 +103,31 @@ func TestTraceExceptions_OffGroupIsIgnored(t *testing.T) {
 		t.Fatalf("%v %s", err, out)
 	}
 }
+
+func TestTraceExceptions_GroupsCarryFirstAndLastSeenAndSampleTheLast(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	failing := func(id, start string) string {
+		return `{"total":1,"hidden":0,"errors":1,"spans":[{"spanId":"` + id + `","parentSpanId":"","service":"db","name":"SELECT","kind":"SERVER","status":"ERROR","durationMs":5,"start":"` + start + `","attributes":{"error.type":"Timeout"}}]}`
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/traces/search"):
+			return 200, `{"effectiveQuery":"q","newestFirst":false,"traces":[{"traceId":"` + insightSlow + `"},{"traceId":"` + insightBase + `"}]}`
+		case strings.HasSuffix(r.URL.Path, insightSlow):
+			return 200, failing("a1", "2026-12-10T05:00:00Z")
+		}
+		return 200, failing("b1", "2026-12-10T01:00:00Z")
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	g := m["by_count"].([]interface{})[0].(map[string]interface{})
+	if g["first_seen"] != "2026-12-10T01:00:00Z" || g["last_seen"] != "2026-12-10T05:00:00Z" || g["sample_trace_id"] != insightSlow {
+		t.Fatalf("group: %s", out)
+	}
+	if note := m["note"].(string); strings.Contains(note, "newest") && !strings.Contains(note, "not promise newest") {
+		t.Fatalf("a store that does not promise it is said to give the newest: %s", note)
+	}
+}
