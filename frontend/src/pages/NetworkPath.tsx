@@ -5,9 +5,11 @@ import { ArrowRight, Route as RouteIcon } from 'lucide-react'
 import { api } from '@/services/api'
 import type { NetworkPathResult, PathHop, PathLeg, PathStatus } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import NotFound from './NotFound'
 import { failureText } from '@/utils/failureText'
 import { failureFields } from '@/utils/aiContext/readFailure'
-import { hopName, hopText, legSummary, noteText, type Tr } from './networkPathText'
+import { hopName, hopText, legSummary, nextAsked, noteText, type Asked, type Tr } from './networkPathText'
 
 const KINDS = ['ingress', 'gateway', 'httproute', 'grpcroute', 'service'] as const
 const LABEL = 'block text-xs font-semibold text-slate-400 mb-1'
@@ -30,7 +32,16 @@ function Hop({ hop, tr }: { hop: PathHop; tr: Tr }) {
   )
 }
 
+// The address opens only while the chart switch (features.networkPath.enabled) is on, as the menu entry does; the server
+// answers 404 otherwise. Nothing is drawn until the features have answered, so a direct visit does not flash NotFound.
 export default function NetworkPath() {
+  const features = useClusterFeatures()
+  if (features.isPending || features.isPlaceholderData) return null
+  if (features.data?.networkPath?.enabled !== true) return <NotFound />
+  return <NetworkPathScreen />
+}
+
+function NetworkPathScreen() {
   const { t } = useTranslation()
   const tr: Tr = (key, fallback, opts) => t(key, { defaultValue: fallback, ...opts })
   const [kind, setKind] = useState<(typeof KINDS)[number]>('ingress')
@@ -38,8 +49,9 @@ export default function NetworkPath() {
   const [name, setName] = useState('')
   const [port, setPort] = useState('')
   const [from, setFrom] = useState('')
-  const [asked, setAsked] = useState<{ start: string; port: string; from: string } | null>(null)
+  const [asked, setAsked] = useState<Asked | null>(null)
 
+  // n counts the presses: the same input is a new key, so each press asks again (a fixed policy or a failed first read).
   const q = useQuery<NetworkPathResult>({
     queryKey: ['network-path', asked],
     queryFn: () => api.getNetworkPath(asked!.start, asked!.port, asked!.from),
@@ -80,7 +92,7 @@ export default function NetworkPath() {
         className="grid gap-3 md:grid-cols-5"
         onSubmit={(e) => {
           e.preventDefault()
-          if (ready) setAsked({ start: `${kind}/${namespace.trim()}/${name.trim()}`, port: port.trim(), from: from.trim() })
+          if (ready) setAsked((prev) => nextAsked(prev, { kind, namespace, name, port, from }))
         }}
       >
         <label><span className={LABEL}>{t('networkPath.kind', 'Start from')}</span>
