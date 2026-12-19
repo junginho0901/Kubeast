@@ -108,6 +108,8 @@ def _tail(rest: str) -> tuple[str, str, int]:
             where = f"{e.msg} at character {e.pos - at}" if isinstance(e, json.JSONDecodeError) else ""
             continue
         if isinstance(value, (dict, list)) and not rest[end:].strip() and (opener == "[") == isinstance(value, list):
+            if isinstance(value, list) and len(value) == 1 and isinstance(value[0], int):
+                continue  # a reference like "see [1]" is no answer
             return "ok", "", at
     return ("broken" if opener == "{" else "missing"), (where if opener == "{" else ""), -1
 
@@ -122,7 +124,7 @@ def state(text: Optional[str]) -> tuple[str, str]:
     return kind, where
 
 
-_FENCE = re.compile(r"```[ \t]*(?:json)?[ \t]*\r?\n[ \t]*\Z", re.I)
+_FENCE = re.compile(r"```[ \t]*(?:jsonc?|json5|js|javascript)?[ \t]*\r?\n[ \t]*\Z", re.I)
 
 
 def closing_start(text: Optional[str]) -> int:
@@ -140,8 +142,8 @@ LINES = {
     "broken": ("- Closing JSON: the object that ends your answer does not parse{where}. Write the answer again, ending with one "
                "JSON object that parses: a double quote or a backslash inside one of its strings is escaped, and a line copied from "
                "a result keeps its words."),
-    "missing": ("- Closing JSON: your answer does not end with the JSON object the question asks for. Write the answer again, "
-                "ending with that one JSON object."),
+    "missing": ("- Closing JSON: your answer does not end with the JSON the question asks for. Write the answer again, "
+                "ending with that JSON."),
 }
 
 
