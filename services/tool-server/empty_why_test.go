@@ -99,10 +99,10 @@ func TestEmptyWhy_AQueryWithoutAMetricSelectorReadsNothingMore(t *testing.T) {
 }
 
 func TestEmptyWhy_LokiTellsFilterFromSelector(t *testing.T) {
-	if got := lokiEmptyWhy(`{app="a"} |= "x"`, time.Time{}, time.Time{}); !strings.Contains(got, "line filter") {
+	if got := lokiEmptyWhy(`{app="a"} |= "x"`, time.Time{}, time.Time{}, time.Minute); !strings.Contains(got, "line filter") {
 		t.Fatal(got)
 	}
-	if got := lokiEmptyWhy(`{app="a"}`, time.Time{}, time.Time{}); strings.Contains(got, "line filter") || !strings.Contains(got, "no stream") {
+	if got := lokiEmptyWhy(`{app="a"}`, time.Time{}, time.Time{}, time.Minute); strings.Contains(got, "line filter") || !strings.Contains(got, "no stream") {
 		t.Fatal(got)
 	}
 }
@@ -124,8 +124,14 @@ func TestEmptyWhy_LokiSaysNoStreamOnlyForTheSelectorAlone(t *testing.T) {
 		{`sum(rate({app="a"}[5m])) by (pod)`, false},
 		{`{app="a} b"} word`, false},
 		{`not a query`, false},
+		// a function before the selector that is empty where the selector has lines, a word before it, a range shorter than the step
+		{`absent_over_time({app="a"}[5m])`, false},
+		{`error {app="a"}`, false},
+		{`sum by (pod) (count_over_time({app="a"}[5m]))`, true},
+		{`rate({app="a"}[30s])`, false},
+		{`rate({app="a"}[1m])`, true},
 	} {
-		got := lokiEmptyWhy(c.logql, time.Time{}, time.Time{})
+		got := lokiEmptyWhy(c.logql, time.Time{}, time.Time{}, time.Minute)
 		if says := strings.Contains(got, "matches no stream with a line in that window"); says != c.stream {
 			t.Errorf("%s: %s", c.logql, got)
 		}
