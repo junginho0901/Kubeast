@@ -222,7 +222,7 @@ func fetchClusterKubeconfig(ctx context.Context, clusterID string, headers http.
 
 	resp, err := kcHTTP.Do(req)
 	if err != nil {
-		return "", false, protected, &unreachedError{what: fmt.Sprintf("kubeconfig fetch for %q", clusterID), cause: err}
+		return "", false, protected, &unreachedError{what: fmt.Sprintf("k8s-service kubeconfig fetch for %q", clusterID), cause: err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -235,7 +235,7 @@ func fetchClusterKubeconfig(ctx context.Context, clusterID string, headers http.
 		Protected  protectedns.Namespaces `json:"protected_namespaces"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return "", false, protected, err
+		return "", false, protected, &unreachedError{what: fmt.Sprintf("k8s-service kubeconfig fetch for %q", clusterID), cause: err, reading: true}
 	}
 	return body.Kubeconfig, body.InCluster, body.Protected, nil
 }
