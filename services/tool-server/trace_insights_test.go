@@ -135,3 +135,47 @@ func TestTraceExceptions_GroupsCarryEarliestAndLatestSpanAndSampleTheLatest(t *t
 		}
 	}
 }
+
+func TestTraceExceptions_ASpanWithoutAStartTimeGivesNoTimes(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	failing := func(start string) string {
+		return `{"total":1,"hidden":0,"errors":1,"spans":[{"spanId":"a","parentSpanId":"","service":"db","name":"SELECT","kind":"SERVER","status":"ERROR","durationMs":5,"start":"` + start + `","attributes":{"error.type":"Timeout"}}]}`
+	}
+	for _, c := range []struct{ a, b, earliest string }{
+		{"1970-01-01T00:00:00Z", "2026-12-10T05:00:00Z", "2026-12-10T05:00:00Z"},
+		{"1970-01-01T00:00:00Z", "1970-01-01T00:00:00Z", ""},
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/traces/search"):
+				return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightSlow + `"},{"traceId":"` + insightBase + `"}]}`
+			case strings.HasSuffix(r.URL.Path, insightSlow):
+				return 200, failing(c.a)
+			}
+			return 200, failing(c.b)
+		})
+		out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := decode(t, out)["by_count"].([]interface{})[0].(map[string]interface{})
+		got, has := g["earliest_span"]
+		if c.earliest == "" && has || c.earliest != "" && got != c.earliest || strings.Contains(out, "1970") {
+			t.Fatalf("%+v: %s", c, out)
+		}
+	}
+}
+
+func TestTraceExceptions_NoTraceReadSaysNothingOfFailedSpansInThem(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/traces/search") {
+			return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightSlow + `"}]}`
+		}
+		return 404, `{"error":"gone"}`
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+	if err != nil || strings.Contains(out, "None of the traces read") || decode(t, out)["traces_unread"] != float64(1) {
+		t.Fatalf("%v %s", err, out)
+	}
+}
