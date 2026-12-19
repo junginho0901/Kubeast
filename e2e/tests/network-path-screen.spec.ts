@@ -47,7 +47,9 @@ test.describe('Network Path, switch on', () => {
     await trace(page)
     await expect(page.getByTestId('path-error')).toContainText('did not answer')
     await expect(page.getByTestId('path-result')).toHaveCount(0)
-    const ctx = await askChat(page, sent)
+    // the chat's screen data comes up to 200 ms after the screen: ask again until it says the failure
+    let ctx = await askChat(page, sent)
+    for (let i = 0; i < 10 && !ctx.base?.summary?.includes('trace failed'); i++) { await page.waitForTimeout(300); ctx = await askChat(page, sent) }
     expect(ctx.base?.summary).toContain('trace failed')
     expect(JSON.stringify(ctx.base?.data)).not.toContain('netpol_denied')
   })
@@ -68,6 +70,8 @@ test.describe('Network Path, switch off or not yet answered', () => {
     await page.goto('/cluster/network-path?cluster=self')
     await expect(page.getByTestId('network-path-page')).toBeVisible({ timeout: 15_000 })
     await navigate(page, '/cluster/network-path?cluster=default')
+    // the new cluster's features are held back 3 s: the loading line is what shows meanwhile
+    await expect(page.getByTestId('route-loading')).toBeVisible()
     await expect(page.getByTestId('network-path-page')).toBeVisible({ timeout: 15_000 })
     expect(await sawNotFound(page), 'NotFound was in the page at some moment').toBe(false)
   })
