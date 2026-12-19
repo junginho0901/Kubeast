@@ -502,7 +502,7 @@ func ingressBackendIssues(ingresses []map[string]interface{}, services map[strin
 type operatorKind struct {
 	gvr  schema.GroupVersionResource
 	kind string
-	bad  func(u *unstructured.Unstructured) (reason, message string)
+	bad  func(u *unstructured.Unstructured, now time.Time) (reason, message string)
 }
 
 // falseCondition is the first of the named condition types that is False, as its reason and message.
@@ -528,19 +528,19 @@ func conditionsOf(u *unstructured.Unstructured) []interface{} {
 }
 
 // certIssuingGrace is how long a Certificate may read Issuing=True and Ready=False before it is a row.
-var certIssuingGrace = 15 * time.Minute
+const certIssuingGrace = 15 * time.Minute
 
 var operatorKinds = []operatorKind{
 	{schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}, "Certificate",
-		func(u *unstructured.Unstructured) (string, string) {
+		func(u *unstructured.Unstructured, now time.Time) (string, string) {
 			// a first issue or a renewal in progress reads Ready=False beside Issuing=True: not a fault yet, until
 			// cert-manager has been issuing for certIssuingGrace (it keeps Issuing=True while a request cannot finish)
 			for _, c := range conditionsOf(u) {
 				if cm, _ := c.(map[string]interface{}); mapStr(cm, "type") == "Issuing" && mapStr(cm, "status") == "True" {
-					if since, err := time.Parse(time.RFC3339, mapStr(cm, "lastTransitionTime")); err == nil && time.Since(since) > certIssuingGrace {
+					if since, err := time.Parse(time.RFC3339, mapStr(cm, "lastTransitionTime")); err == nil && now.Sub(since) > certIssuingGrace {
 						r, m, ok := falseCondition(conditionsOf(u), "Ready")
 						if ok {
-							return "IssuingStuck", "issuing for " + time.Since(since).Truncate(time.Minute).String() + " and not ready (" + r + "): " + m
+							return "IssuingStuck", "issuing for " + now.Sub(since).Truncate(time.Minute).String() + " and not ready (" + r + "): " + m
 						}
 					}
 					return "", ""
@@ -553,7 +553,7 @@ var operatorKinds = []operatorKind{
 			return r, m
 		}},
 	{schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "applications"}, "Application",
-		func(u *unstructured.Unstructured) (string, string) {
+		func(u *unstructured.Unstructured, now time.Time) (string, string) {
 			health, _, _ := unstructured.NestedString(u.Object, "status", "health", "status")
 			if health != "Degraded" && health != "Missing" {
 				return "", ""
@@ -562,7 +562,7 @@ var operatorKinds = []operatorKind{
 			return "Health" + health, msg
 		}},
 	{schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "gateways"}, "Gateway",
-		func(u *unstructured.Unstructured) (string, string) {
+		func(u *unstructured.Unstructured, now time.Time) (string, string) {
 			r, m, ok := falseCondition(conditionsOf(u), "Accepted", "Programmed")
 			if !ok {
 				return "", ""
@@ -570,7 +570,7 @@ var operatorKinds = []operatorKind{
 			return r, m
 		}},
 	{schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "httproutes"}, "HTTPRoute",
-		func(u *unstructured.Unstructured) (string, string) {
+		func(u *unstructured.Unstructured, now time.Time) (string, string) {
 			parents, _, _ := unstructured.NestedSlice(u.Object, "status", "parents")
 			for _, p := range parents {
 				pm, _ := p.(map[string]interface{})
@@ -582,7 +582,7 @@ var operatorKinds = []operatorKind{
 			return "", ""
 		}},
 	{schema.GroupVersionResource{Group: "keda.sh", Version: "v1alpha1", Resource: "scaledobjects"}, "ScaledObject",
-		func(u *unstructured.Unstructured) (string, string) {
+		func(u *unstructured.Unstructured, now time.Time) (string, string) {
 			r, m, ok := falseCondition(conditionsOf(u), "Ready")
 			if !ok {
 				return "", ""
@@ -592,8 +592,8 @@ var operatorKinds = []operatorKind{
 }
 
 // operatorIssue is the row of one object of an operator kind, "" reason meaning it is fine.
-func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
-	reason, message := k.bad(u)
+func operatorIssue(k operatorKind, u *unstructured.Unstructured, now time.Time) (Issue, bool) {
+	reason, message := k.bad(u, now)
 	if reason == "" {
 		return Issue{}, false
 	}
@@ -611,7 +611,7 @@ func operatorIssue(k operatorKind, u *unstructured.Unstructured) (Issue, bool) {
 
 // operatorPages reads the pages of one operator kind and stops asking for more once widerMaxObjects objects have been
 // read (the rest are neither read nor fetched).
-func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOptions) (*unstructured.UnstructuredList, error)) ([]Issue, bool, error) {
+func operatorPages(ctx context.Context, k operatorKind, now time.Time, list func(metav1.ListOptions) (*unstructured.UnstructuredList, error)) ([]Issue, bool, error) {
 	var out []Issue
 	cut := false
 	seen := 0
@@ -627,7 +627,7 @@ func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOpt
 				cut = true
 				return
 			}
-			if is, bad := operatorIssue(k, &l.Items[i]); bad {
+			if is, bad := operatorIssue(k, &l.Items[i], now); bad {
 				out = append(out, is)
 			}
 		}
@@ -643,7 +643,7 @@ func operatorPages(ctx context.Context, k operatorKind, list func(metav1.ListOpt
 
 // operatorIssues reads one operator kind as the caller, a page at a time, in the namespace named or each of a
 // limited grant's; a kind whose API is not served gives nothing and no error.
-func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace string) ([]Issue, string, error) {
+func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace string, now time.Time) ([]Issue, string, error) {
 	dyn := s.dynamicCtx(ctx)
 	if dyn == nil {
 		return nil, "", nil
@@ -651,7 +651,7 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 	var mu sync.Mutex
 	var cutIn []string
 	read := func(ns string) ([]Issue, error) {
-		found, cut, err := operatorPages(ctx, k, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
+		found, cut, err := operatorPages(ctx, k, now, func(o metav1.ListOptions) (*unstructured.UnstructuredList, error) {
 			return dyn.Resource(k.gvr).Namespace(ns).List(ctx, o)
 		})
 		if cut {
@@ -669,7 +669,10 @@ func (s *Service) operatorIssues(ctx context.Context, k operatorKind, namespace 
 		where := "the cluster"
 		if len(cutIn) > 1 || cutIn[0] != "" {
 			sort.Strings(cutIn)
-			where = strings.Join(cutIn, ", ")
+			where = "each of " + strings.Join(cutIn[:min(len(cutIn), refusedNamesListed)], ", ")
+			if more := len(cutIn) - refusedNamesListed; more > 0 {
+				where += fmt.Sprintf(" and %d more", more)
+			}
 		}
 		return fmt.Sprintf("read only the first %d objects in %s: the rest were not judged", widerMaxObjects, where)
 	}
@@ -710,6 +713,9 @@ func ingressServices(ingresses []map[string]interface{}, read func(ns string) (m
 	tried, over := map[string]bool{}, map[string]bool{}
 	for _, ing := range ingresses {
 		ns := mapStr(ing, "namespace")
+		if backends, _ := ing["backends"].([]string); len(backends) == 0 {
+			continue // an Ingress with no backend Service has nothing to look for
+		}
 		if tried[ns] {
 			continue
 		}
@@ -777,7 +783,7 @@ func (s *Service) widerIssues(ctx context.Context, opts IssuesOptions, in widerI
 		out = append(out, ingressBackendIssues(ingresses, services)...)
 	}
 	for _, k := range operatorKinds {
-		found, notRead, err := s.operatorIssues(ctx, k, opts.Namespace)
+		found, notRead, err := s.operatorIssues(ctx, k, opts.Namespace, opts.Now)
 		if notRead != "" && err == nil {
 			unread(k.gvr.Resource+"."+k.gvr.Group, notRead, nil)
 		}
