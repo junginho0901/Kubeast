@@ -91,9 +91,9 @@ func (s *Service) GetRevisionDiff(ctx context.Context, namespace, name, kind str
 func (s *Service) revisionTemplates(ctx context.Context, namespace, name, kind string) ([]revisionTemplate, error) {
 	switch kind {
 	case "Deployment":
-		rsList, err := s.clientsetCtx(ctx).AppsV1().ReplicaSets(namespace).List(ctx, metav1.ListOptions{})
+		rsList, err := s.ownedReplicaSets(ctx, namespace, name)
 		if err != nil {
-			return nil, fmt.Errorf("list replicasets in %s: %w", namespace, err)
+			return nil, err
 		}
 		var out []revisionTemplate
 		for i := range rsList.Items {
@@ -123,9 +123,9 @@ func (s *Service) revisionTemplates(ctx context.Context, namespace, name, kind s
 		}
 		return out, nil
 	case "StatefulSet", "DaemonSet":
-		crList, err := s.clientsetCtx(ctx).AppsV1().ControllerRevisions(namespace).List(ctx, metav1.ListOptions{})
+		crList, err := s.ownedControllerRevisions(ctx, namespace, kind, name)
 		if err != nil {
-			return nil, fmt.Errorf("list controller revisions in %s: %w", namespace, err)
+			return nil, err
 		}
 		var out []revisionTemplate
 		for i := range crList.Items {
@@ -142,6 +142,45 @@ func (s *Service) revisionTemplates(ctx context.Context, namespace, name, kind s
 		return out, nil
 	}
 	return nil, fmt.Errorf("%w: revisions of %s are not compared", ErrBadInput, kind)
+}
+
+// ownedReplicaSets lists the namespace's ReplicaSets a page at a time and keeps those the Deployment owns: each carries a
+// whole pod template, so the namespace's list is never held at once.
+func (s *Service) ownedReplicaSets(ctx context.Context, namespace, deployment string) (*appsv1.ReplicaSetList, error) {
+	cs := s.clientsetCtx(ctx)
+	out := &appsv1.ReplicaSetList{}
+	err := eachRolloutPage(ctx, func(o metav1.ListOptions) (*appsv1.ReplicaSetList, error) {
+		return cs.AppsV1().ReplicaSets(namespace).List(ctx, o)
+	}, func(l *appsv1.ReplicaSetList) {
+		for i := range l.Items {
+			if revisionOwnedBy(l.Items[i].OwnerReferences, "Deployment", deployment) {
+				out.Items = append(out.Items, l.Items[i])
+			}
+		}
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list replicasets in %s: %w", namespace, err)
+	}
+	return out, nil
+}
+
+// ownedControllerRevisions is ownedReplicaSets for the ControllerRevisions of a StatefulSet or DaemonSet.
+func (s *Service) ownedControllerRevisions(ctx context.Context, namespace, kind, name string) (*appsv1.ControllerRevisionList, error) {
+	cs := s.clientsetCtx(ctx)
+	out := &appsv1.ControllerRevisionList{}
+	err := eachRolloutPage(ctx, func(o metav1.ListOptions) (*appsv1.ControllerRevisionList, error) {
+		return cs.AppsV1().ControllerRevisions(namespace).List(ctx, o)
+	}, func(l *appsv1.ControllerRevisionList) {
+		for i := range l.Items {
+			if revisionOwnedBy(l.Items[i].OwnerReferences, kind, name) {
+				out.Items = append(out.Items, l.Items[i])
+			}
+		}
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list controller revisions in %s: %w", namespace, err)
+	}
+	return out, nil
 }
 
 func revisionOwnedBy(refs []metav1.OwnerReference, kind, name string) bool {
