@@ -224,6 +224,7 @@ const NOTICES = {
     'alert-inbox-forbidden', // Alerts' inbox read
     'path-refused', // Network Path's Trace
     'cost-status-refused', 'policy-reports-status-refused', // Cost's and Policy Reports' status read
+    'timeline-forbidden', 'gpu-dashboard-forbidden', 'resource-graph-refused', 'cluster-view-refused', // the screens' own read
   ],
   failed: [
     'table-load-error', 'refresh-failed',
@@ -232,6 +233,7 @@ const NOTICES = {
     'node-metrics-error', 'pod-metrics-error',
     'policy-reports-load-error', 'policy-kind-failed', 'search-failed', 'hygiene-error', 'path-error',
     'cost-status-failed', 'cost-load-error', 'policy-reports-status-failed',
+    'timeline-read-error', 'gpu-dashboard-error', 'resource-graph-error', 'cluster-view-error',
   ],
   notServed: ['table-not-installed', 'cost-not-installed', 'policy-reports-not-installed'],
 }
