@@ -400,3 +400,37 @@ func TestPostgresRoleEditEndsTheTokensItNames(t *testing.T) {
 		}
 	}
 }
+
+// A second approval on a cluster where the person holds a temporary grant that replaced nothing goes back to nothing:
+// the first grant is not made permanent by being "restored" when the second ends.
+func TestPostgresApprovingOverATemporaryGrantThatReplacedNothingKeepsItTemporary(t *testing.T) {
+	pool := migratedDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	write := roleID(t, pool, "ar-write", "resource.*.write")
+	admin := roleID(t, pool, "ar-admin", "resource.*.*")
+	member := roleID(t, pool, "ar-member")
+	exec(t, pool, `INSERT INTO clusters (id, display_name, mode) VALUES ('c1','1','external')`)
+	exec(t, pool, `INSERT INTO auth_users (id, name, email, password_hash, role_id) VALUES ('u1','u1','u1@example.com','x',$1),('boss','boss','boss@example.com','x',$1)`, member)
+	now := time.Now()
+	for i, role := range []int{write, admin} {
+		id := fmt.Sprintf("r%d", i)
+		if err := repo.CreateAccessRequest(ctx, id, "u1", "c1", role, 60, "need", nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.ApproveAccessRequest(ctx, id, "boss", "", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expired, err := repo.ExpireGrants(ctx, now.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expired) != 1 {
+		t.Fatalf("expired %+v", expired)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_cluster_roles WHERE user_id = 'u1' AND cluster_id = 'c1'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("grants left after both ended: %d (%v), want none", n, err)
+	}
+}
