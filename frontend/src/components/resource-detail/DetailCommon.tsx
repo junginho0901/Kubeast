@@ -70,14 +70,9 @@ const isYesNo = (v: unknown): v is 'Yes' | 'No' => v === 'Yes' || v === 'No'
 // object); its text shows beside the label only when it was read.
 export function InfoRow({ label, value, asIs, field }: { label: string; value: ReactNode; asIs?: boolean; field?: { apiVersion: string; kind: string; path: string; crd?: string } }) {
   const dl = useDetailLabel()
-  const shown = asIs ? label : dl(label)
-  // the mark stays with the last word (never a line of its own) and may take the few pixels of the column gap
-  const cut = shown.lastIndexOf(' ') + 1
   return (
     <div data-detail-row="" className="grid grid-cols-1 md:grid-cols-[140px_minmax(0,1fr)] gap-1 text-sm text-slate-200">
-      <span className="text-xs text-slate-400 shrink-0 break-words">
-        {field ? <>{shown.slice(0, cut)}<span className="-mr-1 whitespace-nowrap">{shown.slice(cut)}<FieldDocHint {...field} /></span></> : shown}
-      </span>
+      <span className="text-xs text-slate-400 shrink-0 break-words">{asIs ? label : dl(label)}{field && <FieldDocHint {...field} />}</span>
       <span className="min-w-0 text-ink font-medium break-all">{isYesNo(value) ? dl(value) : typeof value === 'string' ? value.trim() || '-' : typeof value === 'number' ? value : value ?? '-'}</span>
     </div>
   )
