@@ -9,7 +9,14 @@
     {
       "screen": "^light · /cluster/resource-graph on ",
       "why": "In light the graph's lines and box borders take darker values that keep 3:1 on white",
-      "pr": "0.8.4 light Resource Graph lines"
+      "pr": "0.8.4 light Resource Graph lines",
+      "within": ".react-flow"
+    },
+    {
+      "screen": "^(default|dark|light) · ",
+      "within": "[data-testid=\"sidebar-nav\"] a[href=\"/\"]",
+      "why": "The sidebar's first entry is named Overview where 0.8.3 named it Dashboard; nothing else in the sidebar changes, and without this every screen reads as changed",
+      "pr": "0.8.4 Overview name"
     }
   ]
 }

@@ -33,7 +33,7 @@ const ONLY = process.env.E2E_SCREEN_ONLY ? new RegExp(process.env.E2E_SCREEN_ONL
 
 type Mode = (typeof MODES)[number]
 type Job = { id: string; mode: Mode; url: string; drawer: boolean }
-type Row = { id: string; verdict: 'same' | 'noise' | 'real' | 'intended'; pixels: number; box: unknown; size: string; why?: string; pr?: string; unsettled?: string[] }
+type Row = { id: string; verdict: 'same' | 'noise' | 'real' | 'intended' | 'skipped'; pixels: number; box: unknown; size: string; why?: string; pr?: string; unsettled?: string[] }
 
 test.use({ trace: 'off', screenshot: 'off' }) // this net's own pictures are its record
 
@@ -129,7 +129,7 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
       if ((await modeOf(old)) !== 'contrast') {
         const why = 'skipped: the old build does not put contrast on <html data-color-mode>'
         console.log(`${job.id}: ${why}`)
-        return { id: job.id, verdict: 'same', pixels: 0, box: null, size: '', why }
+        return { id: job.id, verdict: 'skipped', pixels: 0, box: null, size: '', why }
       }
     }
     const unsettled = (['old', 'new'] as const).filter((_, i) => !done[i])
@@ -158,13 +158,13 @@ function table(rows: Row[], failed: string[]): string {
   const count = (v: Row['verdict']) => rows.filter((r) => r.verdict === v).length
   const reading = rows.filter((r) => r.unsettled)
   const lines = [
-    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · did not open ${failed.length} · still reading ${reading.length}`,
+    `screens ${rows.length} · same ${count('same')} · real ${count('real')} · intended ${count('intended')} · noise ${count('noise')} · skipped ${count('skipped')} · did not open ${failed.length} · still reading ${reading.length}`,
     '', '| screen | verdict | pixels | where | why |', '|---|---|---|---|---|',
   ]
-  const order: Row['verdict'][] = ['real', 'intended', 'noise']
+  const order: Row['verdict'][] = ['real', 'intended', 'noise', 'skipped']
   for (const v of order) {
     for (const r of rows.filter((x) => x.verdict === v)) {
-      lines.push(`| ${r.id} | ${r.verdict} | ${r.pixels} | ${JSON.stringify(r.box)} | ${r.why ? `${r.why} (${r.pr})` : ''}${r.unsettled ? ` still reading: ${r.unsettled.join(', ')}` : ''} |`)
+      lines.push(`| ${r.id} | ${r.verdict} | ${r.pixels} | ${JSON.stringify(r.box)} | ${r.why ? `${r.why}${r.pr ? ` (${r.pr})` : ''}` : ''}${r.unsettled ? ` still reading: ${r.unsettled.join(', ')}` : ''} |`)
     }
   }
   lines.push('', `Did not open: ${failed.join(' · ') || 'none'}`, `Still reading when pictured: ${reading.map((r) => `${r.id} (${r.unsettled!.join(', ')})`).join(' · ') || 'none'}`)
@@ -254,7 +254,9 @@ test.describe('screen comparison — the new build looks as the old one, but for
       console.log(report.split('\n')[0])
       // nearly every screen compared: noise on many would be a comparison that says little
       if (!ONLY) expect(rows.length, 'screens compared').toBeGreaterThan(300)
-      expect(rows.filter((r) => r.verdict === 'noise').length / rows.length, 'share of screens that move by themselves').toBeLessThan(0.1)
+      // a skipped screen was not compared: it is neither in the share nor counted as the same
+      const compared = rows.filter((r) => r.verdict !== 'skipped')
+      expect(rows.filter((r) => r.verdict === 'noise').length / compared.length, 'share of screens that move by themselves').toBeLessThan(0.1)
       expect(failed, 'screens and drawers that did not open').toEqual([])
       expect(rows.filter((r) => r.verdict === 'real').map((r) => `${r.id}: ${r.pixels} pixels at ${JSON.stringify(r.box)}`), 'a change a PR means goes in screen-diff-intended.json with a reason and a PR').toEqual([])
     } finally {
