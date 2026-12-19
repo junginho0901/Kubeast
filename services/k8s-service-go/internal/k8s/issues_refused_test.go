@@ -174,3 +174,20 @@ func TestRefusedNamespacesAreNotedForTheReadThatAsked(t *testing.T) {
 		t.Errorf("everywhere: %v", names)
 	}
 }
+
+// A limited grant refused the Ingress list of one of its namespaces: the wider check names it, as for every other list.
+func TestWiderIssuesNameTheNamespacesWhoseIngressesWereNotRead(t *testing.T) {
+	issues, err := refusingAPI(t, "b/ingresses").CollectIssues(scopedCaller([]string{"a", "b"}), IssuesOptions{Now: time.Now(), Window: time.Hour, Wider: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, is := range issues {
+		if is.Kind == "Collector" && is.Name == "ingresses" {
+			if !reflect.DeepEqual(is.Namespaces, []string{"b"}) || !strings.HasPrefix(is.Message, "not read in b: ") {
+				t.Fatalf("the row: %+v", is)
+			}
+			return
+		}
+	}
+	t.Fatalf("no Collector row for the Ingresses of b: %+v", issues)
+}
