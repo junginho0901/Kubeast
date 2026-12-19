@@ -606,7 +606,7 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
   - 테넌트 필드는 비워 두세요. Grafana가 데이터소스에 설정된 `X-Scope-OrgID`를 추가하므로 Kubeast는 테넌트가 비어 있으면 헤더를 보내지 않습니다.
 - AI 트레이스 읽기(`features.traceStore`를 쓸 때): Kubeast는 Tempo의 다음 경로를 읽기만 합니다. 모두 GET이므로 Grafana 데이터소스 프록시로도 읽을 수 있습니다.
   - `/api/search`·`/api/v2/traces/<id>`·`/api/v2/search/tags`·`/api/v2/search/tag/<t>/values`·`/api/metrics/query_range`
-  - 검색 답은 저장소가 먼저 준 트레이스입니다. Tempo·Jaeger·VictoriaTraces 모두 최신을 약속하지 않아서, 한 쪽이 가득 차면 더 새 것이 빠졌을 수 있습니다.
+  - 검색 답은 저장소가 먼저 준 트레이스입니다. Tempo·Jaeger·VictoriaTraces 모두 Kubeast가 묻는 방식으로는 최신을 약속하지 않아서, 답이 한도만큼 차면 더 새 것이 빠졌을 수 있습니다.
   - 스팬의 **리소스 속성**에 클러스터 값(`k8s.cluster.name` — 수집기의 resource 프로세서)과 네임스페이스(`k8s.namespace.name` — `k8sattributes`)가 있어야 클러스터와 Namespace별로 거를 수 있습니다(값 = `features.traceStore.clusters`).
   - TraceQL 지표(`traces_metrics`)는 Tempo 3.x에서 기본으로 제공됩니다. 2.x에서는 metrics-generator `local-blocks`가 필요합니다.
   - 지표에서는 Tempo `query_frontend.query_end_cutoff`(기본 30초)와 step만큼 최근 구간이 빠집니다. 이 값은 `/status/config`에서 확인할 수 있습니다.

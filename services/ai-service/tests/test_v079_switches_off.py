@@ -76,7 +76,7 @@ V078 = {
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
-    # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
+    # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca… only with the traces_search and traces_compare descriptions put back too.
     "investigation first call": "35b763c502aca0204475932b4ca8380cff730009e5ccf1ad8d5387184a1166c8",
     "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
