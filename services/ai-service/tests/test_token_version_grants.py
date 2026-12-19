@@ -2,7 +2,7 @@
 grants come from the answer of the token-version lookup. The conditions that keep that from granting more than the person
 has (services/pkg/auth grants_lookup_test.go holds the same on the Go side):
   1. the answer's grants are the only grants of such a token, never joined with the token's;
-  2. a token of an API key never takes grants from the answer;
+  2. a token with no mark and a system token never take grants from the answer (a marked API-key token takes those of its own key);
   3. a marked token with no answer that has grants is granted nothing;
   4. an outage is bridged by an answer read within the stale window that had the grants, and by nothing else."""
 import json
