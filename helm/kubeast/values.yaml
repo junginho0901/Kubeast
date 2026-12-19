@@ -1152,7 +1152,7 @@ ai:
   # also keeps what the results, the first request and the answer's console links took (`result_chars`, `input_parts`, `answer_links`),
   # numbers only. Off: results and records are as they were.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
-  toolResultsCompact: true
+  toolResultsCompact: false
   # Where the cluster has a trace store: traces_search takes group "exceptions"
   # (the failed spans of the newest matching traces, up to 10 opened, counted by
   # service, span name and what failed, with a sample trace ID; a trace that

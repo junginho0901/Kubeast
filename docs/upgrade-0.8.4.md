@@ -177,7 +177,7 @@ The trace tools (`traces_search`, `traces_get`, `traces_tags`, `traces_metrics`,
 
 **If you keep your 0.8.3 values, the AI features are on after the upgrade.** In 0.8.3 these `ai.*` values were off or did not exist; in 0.8.4 their default is `true`, and a release upgraded with `--reset-then-reuse-values` takes the new default for every one you did not set yourself:
 
-`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`, `alertWhyOrder`, `issuesEndedByObject`, `silenceScopeAll`, `alertWhyTiming`, `endedAcrossTools`, `changeLimitEffect`, `metricsAbsentPrometheus`, `metricNameParts`, `causeNoNote`, `causeClosingObject`, `causeEvidenceVerbatim`, `causeClosingJson`, `causeJsonQuotes`, `causeJsonFirst`, `causeClosingLabel`, `anomalyWorkloadPeaks`, `causeAnswerShort`, `alertRouting`, `causeCurrentStateFirst`, `emptyResultWhy`, `storeWarnings`, `emptyResultWhyRead`, `emptyResultKube`, `toolResultsCompact`, `traceInsights`.
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`, `alertWhyOrder`, `issuesEndedByObject`, `silenceScopeAll`, `alertWhyTiming`, `endedAcrossTools`, `changeLimitEffect`, `metricsAbsentPrometheus`, `metricNameParts`, `causeNoNote`, `causeClosingObject`, `causeEvidenceVerbatim`, `causeClosingJson`, `causeJsonQuotes`, `causeJsonFirst`, `causeClosingLabel`, `anomalyWorkloadPeaks`, `causeAnswerShort`, `alertRouting`, `causeCurrentStateFirst`, `emptyResultWhy`, `storeWarnings`, `emptyResultWhyRead`, `emptyResultKube`, `traceInsights`.
 
 - What you see: a question in AI Chat that asks why something fails, and every alert investigation, run in the cause question mode (`ai.causeMode`): more tool calls and an extra model call before the answer, so more tokens and a longer wait; tool answers say why they are empty or cut; a pod log read goes through the whole log; the changes view of the timeline is offered to the model. Each value's own words are in [Configuration](configuration.md).
 - Nothing new is read from the clusters beyond what the values list; the AI still needs a model and a key (or a Claude subscription) to answer at all, and with `ai.enabled: false` none of this runs.
@@ -195,7 +195,6 @@ The trace tools (`traces_search`, `traces_get`, `traces_tags`, `traces_metrics`,
     emptyResultWhy: false
     emptyResultKube: false
     refuseRepeatedReads: false
-    toolResultsCompact: false
     timelineChanges: false
     traceInsights: false
     alertRouting: false
@@ -205,7 +204,7 @@ The trace tools (`traces_search`, `traces_get`, `traces_tags`, `traces_metrics`,
   and the same for every other name of the list.
 - A values file copied whole from 0.8.3 (with its `chartVersion` and image tag taken out) keeps the `false` it lists for the values 0.8.3 had, and takes the new default only for the values it lacks, so some of the list stay off and the rest turn on. Set every value of the list yourself.
 - Docker Compose is not the chart: its file names only `AI_CAUSE_MODE` and `AI_LOG_READ_WHOLE` (both `false` unless you set them) and no other switch of this list, so they stay off in a Compose install. Only the chart turns the list on.
-- Still off by default: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.latencySourceFind`, `ai.causeEndedNote`, `ai.causeEndedFirst`, `ai.causeEndedSaid`, `ai.causeQuestionWider`, `ai.causeCounterCheck`, `ai.causeValueLight`. [Configuration](configuration.md) has the full table of defaults.
+- Still off by default: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.latencySourceFind`, `ai.causeEndedNote`, `ai.causeEndedFirst`, `ai.causeEndedSaid`, `ai.causeQuestionWider`, `ai.causeCounterCheck`, `ai.causeValueLight`, `ai.toolResultsCompact`. [Configuration](configuration.md) has the full table of defaults.
 
 ### 1.17 What works without a switch
 
