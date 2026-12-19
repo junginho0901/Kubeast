@@ -452,7 +452,7 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 	var pods []string
 	seenReady, seenNotReady := map[string]bool{}, map[string]bool{}
 	for _, sl := range slices.Items {
-		listed := sliceHasPort(sl, sp.Name)
+		listed := sliceHasPort(sl, sp.Name, protoOf(sp.Protocol))
 		for _, ep := range sl.Endpoints {
 			isReady := ep.Conditions.Ready == nil || *ep.Conditions.Ready
 			if !listed {
@@ -488,17 +488,17 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 	sort.Strings(pods)
 	epHop.Params = map[string]string{"ready": strconv.Itoa(ready), "not_ready": strconv.Itoa(notReady)}
 	epHop.Pods = pods
-	if ready == 0 && notListed > 0 && sp.TargetPort.Type == intstr.String && svc.Spec.ClusterIP != corev1.ClusterIPNone {
+	if ready == 0 && notListed > 0 && sp.TargetPort.Type == intstr.String && len(svc.Spec.Selector) > 0 && svc.Spec.ClusterIP != corev1.ClusterIPNone {
 		// the EndpointSlice controller leaves a named targetPort out of the slice of a pod that does not declare it, and
 		// kube-proxy rejects connections to a port with no endpoint
 		epHop.Status, epHop.Code = PathBroken, "target_port_not_on_pod"
-		epHop.Params["target_port"] = sp.TargetPort.StrVal
+		epHop.Params["target_port"], epHop.Params["protocol"] = sp.TargetPort.StrVal, protoOf(sp.Protocol)
 		return append(hops, epHop), nil
 	}
-	if ready == 0 && unlisted > 0 {
-		// ready addresses with no port listed: Kubernetes does not say which port they serve, so the objects do not decide it
+	if ready == 0 && notListed > 0 {
+		// ready addresses with no entry for this port: Kubernetes does not say which port they serve, so the objects do not decide it
 		epHop.Status, epHop.Code = PathUnknown, "endpoint_ports_unlisted"
-		epHop.Params["unlisted"] = strconv.Itoa(unlisted)
+		epHop.Params["unlisted"] = strconv.Itoa(notListed)
 		return append(hops, epHop), nil
 	}
 	if ready == 0 {
@@ -524,9 +524,19 @@ func endpointID(ep discoveryv1.Endpoint) string {
 	return ""
 }
 
+func ptrProto(p *corev1.Protocol) corev1.Protocol {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
 // sliceHasPort: the slice lists the Service port. A slice with no ports lists none, so it does not count as having it.
-func sliceHasPort(sl discoveryv1.EndpointSlice, portName string) bool {
+func sliceHasPort(sl discoveryv1.EndpointSlice, portName, proto string) bool {
 	for _, p := range sl.Ports {
+		if protoOf(ptrProto(p.Protocol)) != proto { // a port name may be used for TCP and for UDP
+			continue
+		}
 		if p.Name != nil && *p.Name == portName {
 			return true
 		}
@@ -962,46 +972,50 @@ func (r *pathReader) parentHop(ctx context.Context, res *NetworkPathResult, rout
 	var skipped []PathNote
 	var missing *listenerIssue
 	for _, l := range candidates {
+		after := chosen != "" // a listener already takes the route: the rest are only looked at for the note of those skipped
 		proto := strings.ToUpper(strOf(l, "protocol"))
 		if proto != "HTTP" && proto != "HTTPS" {
 			continue
 		}
-		reason = "route_not_allowed"
+		if !after {
+			reason = "route_not_allowed"
+		}
 		ok, labelsKnown, rerr := r.listenerAllows(ctx, l, kind, route.GetNamespace(), ns)
 		if rerr != nil {
 			return hop, rerr
 		}
 		if !labelsKnown {
-			undecided = true // the route namespace's labels cannot be read, so the selector cannot be applied
+			undecided = undecided || !after // the route namespace's labels cannot be read, so the selector cannot be applied
 			continue
 		}
 		if !ok {
 			continue
 		}
 		if lh := strOf(l, "hostname"); lh != "" && len(hostnames) > 0 && !anyHostOverlap(lh, hostnames) {
-			reason = "hostname_no_match"
-			hop.Params = map[string]string{"listener_hostname": lh}
+			if !after {
+				reason = "hostname_no_match"
+				hop.Params = map[string]string{"listener_hostname": lh}
+			}
 			continue
 		}
 		if code, params := listenerStatus(gw, strOf(l, "name")); code != "" {
-			if bad == nil {
-				bad = &listenerIssue{code, params}
+			if !after {
+				if bad == nil {
+					bad = &listenerIssue{code, params}
+				}
+				if code == "listener_status_missing" && missing == nil {
+					missing = &listenerIssue{code, params}
+				}
+				reason = "listener_not_served"
 			}
-			if code == "listener_status_missing" && missing == nil {
-				missing = &listenerIssue{code, params}
-			}
-			skipped = append(skipped, PathNote{Code: "listener_skipped", Params: map[string]string{"gateway": ns + "/" + name, "listener": strOf(l, "name"), "reason": code}})
-			reason = "listener_not_served"
+			skipped = append(skipped, PathNote{Code: "listener_skipped", Params: map[string]string{"gateway": ns + "/" + name, "listener": strOf(l, "name"),
+				"reason": firstNonEmpty(params["reason"], "the controller has not reported on it")}})
 			continue
 		}
-		reason = ""
-		chosen = strOf(l, "name")
-		hop.Params = map[string]string{"listener": chosen}
-		break
-	}
-	if chosen != "" { // a listener that serves the route was found after those it skipped: say which were skipped
-		for _, n := range skipped {
-			addListenerNote(res, n)
+		if !after {
+			reason = ""
+			chosen = strOf(l, "name")
+			hop.Params = map[string]string{"listener": chosen}
 		}
 	}
 	if chosen == "" && bad != nil && !undecided {
@@ -1028,6 +1042,10 @@ func (r *pathReader) parentHop(ctx context.Context, res *NetworkPathResult, rout
 		if code == "route_status_missing" {
 			hop.Status = PathUnknown
 		}
+		return hop, nil
+	}
+	for _, n := range skipped { // another listener takes the route and the Gateway accepted it: say which were skipped
+		addListenerNote(res, n)
 	}
 	return hop, nil
 }

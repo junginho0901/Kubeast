@@ -2148,7 +2148,7 @@
       "external_name": "ExternalName Service: it points to {{external_name}}, not to pods.",
       "no_ready_endpoints": "No ready endpoint ({{ready}} ready, {{not_ready}} not ready).",
       "endpoint_ports_unlisted": "{{unlisted}} ready address(es) are listed with no port, so which port they serve is not known.",
-      "target_port_not_on_pod": "No pod declares the container port {{target_port}} that the Service names as its targetPort, so nothing serves this port (ready addresses exist, but not for it).",
+      "target_port_not_on_pod": "None of the ready pods declares the {{protocol}} container port {{target_port}} that the Service names as its targetPort, so nothing serves this port.",
       "backend_port_not_tcp": "This Service port is {{protocol}}, but an Ingress or route backend is carried over TCP.",
       "gateway_not_found": "The Gateway does not exist.",
       "gateway_not_accepted": "The Gateway is not accepted: {{reason}}.",
