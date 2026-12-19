@@ -629,8 +629,9 @@ true
 
 {{/*
 "true" when auth-service makes Teams from the sign-in groups (auth.oidc.teamSync). A setting that cannot work stops the render:
-an empty prefix and mapping is every group, so the groups of the cluster grants are left out by name, and a prefix or a
-mapping key that reaches into clusterGroupPrefix would make them teams.
+an empty prefix and mapping is every group, so the groups of the cluster grants are left out by name, a prefix or a
+mapping key that reaches into clusterGroupPrefix would make them teams, a mapping entry that is not <group>=<name> would
+be dropped and widen the sync to every group, and two groups of one team name would leave one of their people out.
 */}}
 {{- define "kubeast.teamSync" -}}
 {{- with .Values.auth.oidc -}}
@@ -641,8 +642,18 @@ mapping key that reaches into clusterGroupPrefix would make them teams.
 {{- if and $p $cg (or (hasPrefix $cg $p) (hasPrefix $p $cg)) -}}
 {{- fail (printf "auth.oidc.teamSync.prefix %q overlaps auth.oidc.clusterGroupPrefix %q: a cluster group would be a team" $p $cg) -}}
 {{- end -}}
+{{- $names := dict -}}
 {{- range (dig "mapping" (list) $t) -}}
-{{- $k := (splitList "=" (toString .)) | first | trim -}}
+{{- $parts := splitList "=" (toString .) -}}
+{{- $k := $parts | first | trim -}}
+{{- $n := (join "=" (rest $parts)) | trim -}}
+{{- if or (lt (len $parts) 2) (not $k) (not $n) -}}
+{{- fail (printf "auth.oidc.teamSync.mapping entry %q: want <group>=<team name>" .) -}}
+{{- end -}}
+{{- if hasKey $names $n -}}
+{{- fail (printf "auth.oidc.teamSync.mapping: groups %q and %q are both the team %q; a team has one group" (get $names $n) $k $n) -}}
+{{- end -}}
+{{- $_ := set $names $n $k -}}
 {{- if and $cg (hasPrefix $cg $k) -}}
 {{- fail (printf "auth.oidc.teamSync.mapping group %q starts with auth.oidc.clusterGroupPrefix %q: a cluster group would be a team" $k $cg) -}}
 {{- end -}}

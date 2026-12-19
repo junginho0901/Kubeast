@@ -157,8 +157,10 @@ auth:
     # except the groups of roleMapping and of the cluster grants. Either set =
     # only a group that starts with prefix (the team is the rest of the value)
     # or one named in mapping ("<group value>=<team name>", for an Entra group
-    # ID or a Google group email). maxGroups: more groups than that are teams at
-    # one sign-in and that sign-in's sync is skipped (the sign-in is not).
+    # ID or a Google group email); each entry is "<group>=<name>" and a name is
+    # given once. maxGroups: more groups than that are teams at one sign-in:
+    # that sign-in makes no team and adds no membership (it still removes the
+    # memberships of groups the provider no longer sends; the sign-in goes on).
     # Off, nothing is read or written.
     # with googleGroups, set prefix or mapping: empty takes every group an employee made
     teamSync:

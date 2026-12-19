@@ -77,6 +77,27 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: mapping
+  - it: stops a render whose mapping entry has no equal sign, which the service would drop and so widen to every group
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["sre"]
+    asserts:
+      - failedTemplate:
+          errorPattern: want <group>=<team name>
+  - it: stops a render whose mapping entry has no group or no name
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["=platform"]
+    asserts:
+      - failedTemplate:
+          errorPattern: want <group>=<team name>
+  - it: stops a render that maps two groups to one team name
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["a=same", "b=same"]
+    asserts:
+      - failedTemplate:
+          errorPattern: both the team
   - it: stops a render whose prefix overlaps the cluster group prefix
     set:
       auth.oidc.teamSync.enabled: true
