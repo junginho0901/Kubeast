@@ -8,7 +8,7 @@
     },
     {
       "screen": "^light · /cluster/resource-graph on ",
-      "why": "In light the graph's lines and box borders take darker values that keep 3:1 on white",
+      "why": "In light the graph's lines and box borders take darker values that keep 3:1 on white, and the legend",
       "pr": "0.8.4 light Resource Graph lines",
       "within": ".react-flow, div.absolute.bottom-4.left-4"
     },

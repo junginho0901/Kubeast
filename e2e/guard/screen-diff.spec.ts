@@ -256,6 +256,7 @@ test.describe('screen comparison — the new build looks as the old one, but for
       const compared = rows.filter((r) => r.verdict !== 'skipped')
       // nearly every screen compared: noise on many would be a comparison that says little
       if (!ONLY) expect(compared.length, 'screens compared').toBeGreaterThan(300)
+      if (ONLY) expect(compared.length, 'screens compared').toBeGreaterThan(0)
       expect(rows.filter((r) => r.verdict === 'noise').length / Math.max(compared.length, 1), 'share of screens that move by themselves').toBeLessThan(0.1)
       expect(failed, 'screens and drawers that did not open').toEqual([])
       expect(rows.filter((r) => r.verdict === 'real').map((r) => `${r.id}: ${r.pixels} pixels at ${JSON.stringify(r.box)}`), 'a change a PR means goes in screen-diff-intended.json with a reason and a PR').toEqual([])
