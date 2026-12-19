@@ -2134,12 +2134,15 @@
       "outside_grant": "이 네임스페이스는 부여된 범위 밖입니다.",
       "ingress_class_not_found": "IngressClass {{class}}가 없습니다.",
       "backend_kind_unsupported": "Service가 아닌 백엔드는 따라가지 않습니다.",
+      "backend_action": "이 백엔드는 Service가 아니라 Ingress 주석에 정한 동작(포트 use-annotation)이라 따라가지 않습니다.",
       "backend_port_missing": "백엔드에 포트가 없습니다.",
       "service_not_found": "Service가 없습니다.",
       "service_port_missing": "Service에 포트 {{port}}가 없습니다.",
       "external_name": "ExternalName Service: 파드가 아니라 {{external_name}}를 가리킵니다.",
       "no_ready_endpoints": "준비된 엔드포인트가 없습니다(준비됨 {{ready}}, 준비 안 됨 {{not_ready}}).",
       "endpoint_ports_unlisted": "준비된 주소 {{unlisted}}개에 포트가 적혀 있지 않아, 어느 포트를 받는지 알 수 없습니다.",
+      "target_port_not_on_pod": "Service가 targetPort로 적은 컨테이너 포트 {{target_port}}를 선언한 파드가 없어 이 포트를 받는 곳이 없습니다(준비된 주소는 있지만 이 포트용은 아닙니다).",
+      "backend_port_not_tcp": "이 Service 포트는 {{protocol}}인데, Ingress나 라우트 백엔드는 TCP로 전달됩니다.",
       "gateway_not_found": "Gateway가 없습니다.",
       "gateway_not_accepted": "Gateway가 수락되지 않았습니다: {{reason}}.",
       "gateway_not_programmed": "Gateway가 프로그래밍되지 않았습니다: {{reason}}.",
@@ -2173,6 +2176,7 @@
       "no_routes_attached": "읽을 수 있는 라우트 중 이 Gateway에 붙은 것이 없습니다.",
       "route_refs_unresolved": "라우트 {{route}}에 해석되지 않은 참조가 있습니다({{reason}}). 참조가 없거나 거부된 백엔드만 막힙니다.",
       "routes_list_capped": "{{kind}} 객체가 읽은 것보다 더 있어 일부 라우트가 빠졌을 수 있습니다.",
+      "listener_skipped": "Gateway {{gateway}}: 리스너 {{listener}}는 건너뛰었습니다({{reason}}). 다른 리스너가 라우트를 받습니다.",
       "weight_zero": "라우트 {{route}}의 백엔드 {{backend}}는 가중치 0이라 트래픽을 받지 않습니다."
     }
   },

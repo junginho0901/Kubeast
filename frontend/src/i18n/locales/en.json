@@ -2141,12 +2141,15 @@
       "outside_grant": "This namespace is outside your grant.",
       "ingress_class_not_found": "The IngressClass {{class}} does not exist.",
       "backend_kind_unsupported": "A backend that is not a Service is not followed.",
+      "backend_action": "This backend is an action set in the Ingress annotations (port use-annotation), not a Service, so it is not followed.",
       "backend_port_missing": "The backend names no port.",
       "service_not_found": "The Service does not exist.",
       "service_port_missing": "The Service has no port {{port}}.",
       "external_name": "ExternalName Service: it points to {{external_name}}, not to pods.",
       "no_ready_endpoints": "No ready endpoint ({{ready}} ready, {{not_ready}} not ready).",
       "endpoint_ports_unlisted": "{{unlisted}} ready address(es) are listed with no port, so which port they serve is not known.",
+      "target_port_not_on_pod": "No pod declares the container port {{target_port}} that the Service names as its targetPort, so nothing serves this port (ready addresses exist, but not for it).",
+      "backend_port_not_tcp": "This Service port is {{protocol}}, but an Ingress or route backend is carried over TCP.",
       "gateway_not_found": "The Gateway does not exist.",
       "gateway_not_accepted": "The Gateway is not accepted: {{reason}}.",
       "gateway_not_programmed": "The Gateway is not programmed: {{reason}}.",
@@ -2180,6 +2183,7 @@
       "no_routes_attached": "No route you can read is attached to this Gateway.",
       "route_refs_unresolved": "Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.",
       "routes_list_capped": "More {{kind}} objects exist than were read; some routes may be missing.",
+      "listener_skipped": "Gateway {{gateway}}: listener {{listener}} was skipped ({{reason}}); another listener takes the route.",
       "weight_zero": "A backend of route {{route}} has weight 0 and gets no traffic: {{backend}}."
     }
   },
