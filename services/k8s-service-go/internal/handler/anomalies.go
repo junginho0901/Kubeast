@@ -315,7 +315,11 @@ func (h *Handler) rankAnomalies(r *http.Request, namespace string, wl *anomaly.W
 	}
 	anomaly.CountChecks(results)
 	order := h.callOrder(r, run, budget, namespace, win, results)
-	return anomaly.AssembleOnset(namespace, wl, win, results, budget.used(), order, onset), rows, recorded
+	res := anomaly.AssembleOnset(namespace, wl, win, results, budget.used(), order, onset)
+	if !peaks {
+		res.CutByCheck = nil
+	}
+	return res, rows, recorded
 }
 
 // callOrderReads are the Prometheus reads of the call order's traces source: the label names, the requests and the

@@ -426,6 +426,9 @@ type Result struct {
 	// workloads whose CPU or memory limit changed between the window before and now.
 	Highest      []Highest     `json:"highest,omitempty"`
 	LimitChanges []LimitChange `json:"limit_changes,omitempty"`
+	// CutByCheck, with the peaks only: for each check, how many of its findings were ranked below MaxFindings and are not
+	// listed. A check with a finding is not under Normal, so without this a check whose findings are all cut is nowhere.
+	CutByCheck map[string]int `json:"findings_cut_by_check,omitempty"`
 	// CallOrder: how the call graph ordered the findings of the namespace's failing workloads, present only when it was
 	// asked (features.callGraph on and findings on two workloads or more).
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
@@ -616,6 +619,10 @@ func assemble(namespace string, wl *Workload, w Window, results []CheckResult, s
 	}
 	out.FindingsTotal = len(found)
 	if len(found) > MaxFindings {
+		out.CutByCheck = map[string]int{}
+		for _, f := range found[MaxFindings:] {
+			out.CutByCheck[f.Check]++
+		}
 		found = found[:MaxFindings]
 	}
 	out.Findings = append(out.Findings, found...)
