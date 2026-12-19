@@ -1046,7 +1046,7 @@ ai:
   # still come, the answer of a cause question waits for its run to end, as before ai.causeNoNote; the switches that
   # shape a note's text (causeNoteKeepDraft, causeNoteKeepsForm, causeNoteDraftAtLimit, causeNoteTurns) apply to it.
   # Nothing without ai.causeNoNote. Off: as before.
-  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  # Stage: alpha, off: in the AI evaluation it changed the answer of 1 of 12 conversations it touched (docs/configuration.md "Stages of new values").
   causeEndedNote: false
   # With ai.causeMode: one line in AI Chat's cause question mode rules (not alert investigations): when the question
   # asks for a closing line or object that names one cause, it is the object the text gives as the answer to what was
@@ -1071,7 +1071,7 @@ ai:
   # last calls failed), so the record names a short run only when an ended main cause was found (`ended_missed`); on a Claude
   # subscription the first run of AI Chat stops two turns early and a run stopped there writes its draft with no tool (as the
   # counter check's does), so the note has the calls it needs; the turns left are counted in model responses (the run's usage lines),
-  # a unit taken from the dev-r8 record, not read from Claude Code's source. The API-key loops only change the order of the check.
+  # a unit taken from the AI evaluation, not read from Claude Code's source. The API-key loops only change the order of the check.
   # Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   causeEndedFirst: false
