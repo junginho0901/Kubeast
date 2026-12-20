@@ -57,3 +57,17 @@ describe('check_failed text', () => {
     })
   }
 })
+
+describe('listener_not_found text', () => {
+  const lis = (params?: Record<string, string>): PathHop => ({ kind: 'gateway', name: 'g', namespace: 'n', status: 'broken', code: 'listener_not_found', params } as PathHop)
+  for (const [lng, words] of [['en', en], ['ko', ko]] as const) {
+    it(`${lng}: names the listener the route asked for`, () => {
+      expect(hopText(lis({ section: 'https' }), trOf(words as any))).toContain('https')
+    })
+    it(`${lng}: leaves no blank where the name would be when the route names none`, () => {
+      const text = hopText(lis({ section: '' }), trOf(words as any))
+      expect(text).not.toContain('{{')
+      expect(text).toBe(words.networkPath.code.listener_not_found_unnamed)
+    })
+  }
+})

@@ -2142,7 +2142,7 @@
       "service_not_found": "Service가 없습니다.",
       "service_port_missing": "Service에 포트 {{port}}가 없습니다.",
       "external_name": "ExternalName Service: Pod가 아니라 {{external_name}}를 가리킵니다.",
-      "no_ready_endpoints": "준비된 엔드포인트가 없습니다(준비됨 {{ready}}, 준비 안 됨 {{not_ready}}).",
+      "no_ready_endpoints": "이 포트로는 준비된 엔드포인트가 없습니다(준비됨 {{ready}}, 준비 안 됨 {{not_ready}}).",
       "endpoint_ports_unlisted": "준비된 주소 {{unlisted}}개가 이 포트로 적혀 있지 않아, 어느 포트를 받는지 알 수 없습니다.",
       "target_port_not_on_pod": "준비된 파드 중 Service가 targetPort로 적은 {{protocol}} 컨테이너 포트 {{target_port}}를 선언한 것이 없어, 이 포트를 받는 곳이 없습니다.",
       "backend_port_not_tcp": "이 Service 포트는 {{protocol}}인데, Ingress나 라우트 백엔드는 TCP로 전달됩니다.",
@@ -2172,12 +2172,13 @@
       "netpol_no_pods": "확인할 백엔드 Pod가 없습니다.",
       "check_failed": "확인하지 못했습니다: {{error}}.",
       "check_failed_noreason": "확인하지 못했습니다.",
+      "listener_not_found_unnamed": "이 라우트를 받는 리스너가 Gateway에 없습니다.",
       "allowed_by": "{{allowed_by}}가 허용합니다."
     },
     "note": {
       "ingress_no_address": "Ingress에 아직 주소가 없습니다.",
       "routes_unreadable": "{{kind}} 목록을 읽을 권한이 없어 그 종류의 라우트가 빠집니다.",
-      "no_routes_attached": "읽을 수 있는 라우트 중 이 Gateway에 붙은 것이 없습니다.",
+      "no_routes_attached": "읽을 수 있는 라우트 중 이 Gateway에 붙어 백엔드로 트래픽을 보내는 것이 없습니다.",
       "route_refs_unresolved": "라우트 {{route}}에 해석되지 않은 참조가 있습니다({{reason}}). 참조가 없거나 거부된 백엔드만 막힙니다.",
       "routes_list_capped": "{{kind}} 객체가 읽은 것보다 더 있어 일부 라우트가 빠졌을 수 있습니다.",
       "listener_skipped": "Gateway {{gateway}}: 리스너 {{listener}}는 건너뛰었습니다({{reason}}). 다른 리스너가 라우트를 받습니다.",
