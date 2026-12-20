@@ -71,6 +71,7 @@ func (r *Repository) SyncUserTeams(ctx context.Context, userID string, teams []S
 		}
 		for _, t := range teams {
 			if x, ok := known[t.ExternalID]; ok {
+				shown := x.name // the name the row has, which a rename that was skipped leaves
 				if x.name != t.Name {
 					tag, err := tx.Exec(ctx, `UPDATE organizations SET name = $1 WHERE id = $2
 						AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.type = 'oidc_team' AND o.name = $1 AND o.id <> $2)`, t.Name, x.id)
@@ -79,12 +80,13 @@ func (r *Repository) SyncUserTeams(ctx context.Context, userID string, teams []S
 					}
 					if tag.RowsAffected() == 1 {
 						res.Renamed++
+						shown = t.Name
 					} else {
 						res.Skipped++
 					}
 				}
 				ids = append(ids, x.id)
-				idName[x.id] = t.Name
+				idName[x.id] = shown
 				continue
 			}
 			if total >= MaxSyncedTeams {
