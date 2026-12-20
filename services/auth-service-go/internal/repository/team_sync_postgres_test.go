@@ -133,6 +133,19 @@ func TestPostgresSyncUserTeamsTwoSignInsMakeOneTeam(t *testing.T) {
 	}
 }
 
+// A rename that is skipped because another team holds the name leaves the row's name, which is the one the audit row names.
+func TestPostgresSyncUserTeamsSkippedRenameNamesTheRowAsItIs(t *testing.T) {
+	pool := migratedDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	addUser(t, pool, "u1", roleID(t, pool, "Member"), nil)
+	exec(t, pool, `INSERT INTO organizations (type, name, external_id) VALUES ('oidc_team', 'dev', 'g-dev'), ('oidc_team', 'developers', 'g-other')`)
+	res, err := repo.SyncUserTeams(ctx, "u1", []repository.SyncTeam{{ExternalID: "g-dev", Name: "developers"}})
+	if err != nil || res.Skipped != 1 || res.Renamed != 0 || res.Added != 1 || !reflect.DeepEqual(res.AddedTeams, []string{"dev"}) {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
 func TestPostgresSyncUserTeamsPastTheTeamLimitMakesNoNewTeam(t *testing.T) {
 	pool := migratedDatabase(t)
 	ctx := context.Background()
