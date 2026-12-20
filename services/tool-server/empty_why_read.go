@@ -394,7 +394,7 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 		read = now
 	}
 	span := min(read.Sub(start), time.Hour)
-	secs := max(int(span.Seconds()), 60)
+	secs := max(int(span.Seconds()), int(whyCountSlack/time.Second)+1) // the least range that stays above zero; the text says the span counted
 	rangeSecs := secs - int(whyCountSlack/time.Second)
 	q := url.Values{
 		"q":     {fmt.Sprintf("count(count_over_time(%s[%ds]))", selector, rangeSecs)},
@@ -439,7 +439,7 @@ func lokiMoreWhy(ctx context.Context, headers http.Header, namespace, logql stri
 	if seen && !read1 {
 		return ""
 	}
-	window := fmt.Sprintf("the last %s of the window", span.Round(time.Second))
+	window := fmt.Sprintf("the last %s of the window", max(span, time.Duration(secs)*time.Second).Round(time.Second))
 	switch {
 	case streams == 0:
 		return " The selector alone matched no stream with a line in " + window + ": a label name or value differs, or nothing was logged then (loki_labels lists the labels)."

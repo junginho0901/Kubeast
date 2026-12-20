@@ -393,6 +393,27 @@ func TestEmptyWhyRead_LokiSelectorAloneCounted(t *testing.T) {
 	}
 }
 
+// A window of half a minute is counted over half a minute, not over the minute a floor made of it, and the line says so.
+func TestEmptyWhyRead_ALokiWindowOfThirtySecondsIsCountedOverThirtySeconds(t *testing.T) {
+	withWhyRead(t)
+	var counted string
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if q := r.URL.Query().Get("q"); strings.HasPrefix(q, "count(count_over_time(") {
+			counted = q
+			return 200, `{"resultType":"matrix","series":[]}`
+		}
+		return 200, `{"resultType":"streams","lines":[]}`
+	})
+	out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{app="web"} |= "err"`, "namespace": "shop", "since_time": "2026-12-19T08:59:30Z", "until_time": "2026-12-19T09:00:00Z"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	why, _ := decode(t, out)["empty_why"].(string)
+	if counted != `count(count_over_time({app="web"}[20s]))` || !strings.Contains(why, "in the last 30s of the window") {
+		t.Errorf("counted %q, %s", counted, why)
+	}
+}
+
 // The confirming count is asked as k8s-service answers a range query: an end still to come is cut to the present, a
 // start that is not before the end or a step longer than the range is refused, and a point counts the lines of its range
 // back from its own second. A call without an end or with one to come is answered with the count of the window's last
