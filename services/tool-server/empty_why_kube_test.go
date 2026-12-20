@@ -246,6 +246,22 @@ func TestSelectorEqualities_ExactMatchersOnly(t *testing.T) {
 	}
 }
 
+// The pod is placed in the namespace of its own selector, not in one another selector of the query names.
+func TestKubeInputFromPromQL_ThePodTakesItsOwnSelectorsNamespace(t *testing.T) {
+	cases := []struct{ promql, namespace, pod string }{
+		{`up{namespace="monitoring"} and on() kube_pod_info{namespace="shop", pod="web-1"}`, "shop", "web-1"},
+		{`kube_pod_info{namespace="shop", pod="web-1"} and on() up{namespace="monitoring"}`, "shop", "web-1"},
+		{`up{namespace="monitoring"} and on() kube_pod_info{pod="web-1"}`, "", "web-1"},
+		{`up{namespace="monitoring"} and on() kube_x{job="a"}`, "monitoring", ""},
+		{`kube_pod_info{namespace="shop", pod="web-1"}`, "shop", "web-1"},
+	}
+	for _, c := range cases {
+		if got := kubeInputFromPromQL(c.promql); got.namespace != c.namespace || got.pod != c.pod {
+			t.Errorf("%s: %q %q", c.promql, got.namespace, got.pod)
+		}
+	}
+}
+
 // A pod that is there is never said to be missing: the name is looked for in every row read, before the newest three
 // are chosen, and a list the store cut says nothing.
 func TestEmptyWhyKube_ThePodAskedForIsFoundAmongAllTheRows(t *testing.T) {
