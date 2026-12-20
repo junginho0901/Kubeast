@@ -7,12 +7,23 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
 func withKube(t *testing.T) {
 	t.Helper()
 	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
 	t.Setenv("AI_EMPTY_RESULT_KUBE", "true")
+}
+
+// ctxReading is a call by a person who holds the read the screen's namespace list asks, in the cluster.
+func ctxReading(cluster string, namespaces ...string) context.Context {
+	payload := auth.TokenPayload{Perms: auth.PermissionMatrix{cluster: {auth.PermObjectsRead}}}
+	if len(namespaces) > 0 {
+		payload.Namespaces = map[string][]string{cluster: namespaces}
+	}
+	return ctxWithPayload(cluster, payload)
 }
 
 // kubeCluster stands in for the cluster: the namespaces that exist (the others answer NotFound), the namespaces the
@@ -180,7 +191,7 @@ func TestEmptyWhyKube_AFailedReadSaysNothing(t *testing.T) {
 func TestEmptyWhyKube_LokiLabelNameOfTheStore(t *testing.T) {
 	withKube(t)
 	(&kubeCluster{namespaces: []string{"shop"}}).install(t)
-	out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{namespace="shop"} |= "err"`, "namespace": "shop"}, bearer())
+	out, err := handleLokiQuery(ctxReading("c1"), map[string]interface{}{"logql": `{namespace="shop"} |= "err"`, "namespace": "shop"}, bearer())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,14 +223,14 @@ func TestEmptyWhyKube_OffReadsNothing(t *testing.T) {
 func TestEmptyWhyKube_LogsearchAndTraces(t *testing.T) {
 	withKube(t)
 	(&kubeCluster{namespaces: []string{"shop"}}).install(t)
-	out, err := handleLogSearch(ctxFor("c1"), map[string]interface{}{"namespace": "gone-ns", "text": "x"}, bearer())
+	out, err := handleLogSearch(ctxReading("c1"), map[string]interface{}{"namespace": "gone-ns", "text": "x"}, bearer())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if why, _ := decode(t, out)["empty_why"].(string); !strings.Contains(why, "The namespace gone-ns is not in the cluster.") {
 		t.Errorf("logsearch: %s", out)
 	}
-	out, err = handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": `{ resource.k8s.namespace.name = "gone-ns" }`}, bearer())
+	out, err = handleTracesSearch(ctxReading("c1"), map[string]interface{}{"traceql": `{ resource.k8s.namespace.name = "gone-ns" }`}, bearer())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,13 +281,13 @@ func TestEmptyWhyKube_ANamespaceThatIsNotAnameNeverReachesKubectl(t *testing.T) 
 			t.Errorf("%s: %s", q, why)
 		}
 	}
-	if _, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": `{ resource.k8s.namespace.name = "-A" }`}, bearer()); err != nil {
+	if _, err := handleTracesSearch(ctxReading("c1"), map[string]interface{}{"traceql": `{ resource.k8s.namespace.name = "-A" }`}, bearer()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": `{k8s_namespace_name="--server=x"} |= "e"`}, bearer()); err != nil {
+	if _, err := handleLokiQuery(ctxReading("c1"), map[string]interface{}{"logql": `{k8s_namespace_name="--server=x"} |= "e"`}, bearer()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := handleLogSearch(ctxFor("c1"), map[string]interface{}{"namespace": "--kubeconfig=/x", "text": "x"}, bearer()); err == nil {
+	if _, err := handleLogSearch(ctxReading("c1"), map[string]interface{}{"namespace": "--kubeconfig=/x", "text": "x"}, bearer()); err == nil {
 		t.Log("logsearch refused the argument elsewhere or read nothing")
 	}
 	for _, c := range *kubectl {
@@ -310,7 +321,7 @@ func TestEmptyWhyKube_TheSimilarNamesSearchIsInsideTheBudgetAndTheTime(t *testin
 	}
 	t.Cleanup(func() { kubectlExec = orig })
 	fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"available":true,"results":[]}` })
-	grant := ctxFor("c1", "shop-staging", "shop-staging-a", "shop-staging-b", "shop-staging-c")
+	grant := ctxReading("c1", "shop-staging", "shop-staging-a", "shop-staging-b", "shop-staging-c")
 	out, err := handlePrometheusQuery(grant, map[string]interface{}{"promql": `up{namespace="shop-stagin"}`}, bearer())
 	if err != nil {
 		t.Fatal(err)
@@ -341,5 +352,38 @@ func TestEmptyWhyKube_ThePodReadHasATimeLimit(t *testing.T) {
 	why := emptyWhyOf(t, `up{namespace="shop", pod="web-7d9f8c6b5-bcdfg"}`, false)
 	if strings.Contains(why, "There is no pod named") || time.Since(began) > 250*time.Millisecond {
 		t.Fatalf("after %s: %s", time.Since(began), why)
+	}
+}
+
+// The namespace read answers to the same gate as the screen's namespace list: without it no name of the cluster is
+// given and the line says only that the namespace could not be checked.
+func TestEmptyWhyKube_ANamespaceReadWithoutTheListPermissionGivesNoName(t *testing.T) {
+	withKube(t)
+	for name, ctx := range map[string]context.Context{
+		"another permission":        ctxWithPayload("c1", auth.TokenPayload{Perms: auth.PermissionMatrix{"c1": {"resource.pod.read"}}}),
+		"the permission of another": ctxWithPayload("c1", auth.TokenPayload{Perms: auth.PermissionMatrix{"c2": {auth.PermObjectsRead}}}),
+		"no person":                 withClusterID(context.Background(), "c1"),
+	} {
+		kubectl, _ := (&kubeCluster{namespaces: []string{"shop", "shop-staging"}}).install(t)
+		out, err := handlePrometheusQuery(ctx, map[string]interface{}{"promql": `up{namespace="shop-stagin"}`}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		why, _ := decode(t, out)["empty_why"].(string)
+		if strings.Contains(why, "shop-staging") || strings.Contains(why, "not in the cluster") || !strings.Contains(why, "Whether the namespace shop-stagin is in the cluster could not be checked.") {
+			t.Errorf("%s: %s", name, why)
+		}
+		if len(*kubectl) != 0 {
+			t.Errorf("%s: kubectl ran: %v", name, *kubectl)
+		}
+	}
+}
+
+// A namespace that is there gives the same answer to a person who holds the list permission as before the gate: nothing.
+func TestEmptyWhyKube_ALiveNamespaceStaysSilentForAPersonWhoMayList(t *testing.T) {
+	withKube(t)
+	(&kubeCluster{namespaces: []string{"shop"}}).install(t)
+	if why := emptyWhyOf(t, `up{namespace="shop"}`, false); strings.Contains(why, "Kubernetes:") {
+		t.Fatal(why)
 	}
 }

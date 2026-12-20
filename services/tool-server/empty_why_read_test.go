@@ -82,7 +82,7 @@ func emptyWhyOf(t *testing.T, promql string, isRange bool) string {
 		args["range"] = true
 		args["since"] = "1h"
 	}
-	out, err := handlePrometheusQuery(ctxFor("c1"), args, bearer())
+	out, err := handlePrometheusQuery(ctxReading("c1"), args, bearer())
 	if err != nil {
 		t.Fatal(err)
 	}
