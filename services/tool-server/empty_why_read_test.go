@@ -175,7 +175,7 @@ func TestEmptyWhyRead_AValueThatDiffers(t *testing.T) {
 	sel := `kube_x{pod="gone"}`
 	(&whyStore{nameCount: map[string]string{"kube_x": countBody(3)}, selCount: map[string]string{sel: countBody(0)}, labels: `{"names":["pod","namespace"]}`}).serve(t)
 	why := emptyWhyOf(t, sel, false)
-	if !strings.Contains(why, "although the metric has series: a matcher's value differs") || strings.Contains(why, "the empty answer is the answer") {
+	if !strings.Contains(why, "although the metric has series: no series has that value now (it is spelled differently, or nothing is in that state now; labels of kube_x: pod, namespace).") || strings.Contains(why, "a matcher's value differs") || strings.Contains(why, "the empty answer is the answer") {
 		t.Fatal(why)
 	}
 }
