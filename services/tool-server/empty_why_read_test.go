@@ -175,8 +175,20 @@ func TestEmptyWhyRead_AValueThatDiffers(t *testing.T) {
 	sel := `kube_x{pod="gone"}`
 	(&whyStore{nameCount: map[string]string{"kube_x": countBody(3)}, selCount: map[string]string{sel: countBody(0)}, labels: `{"names":["pod","namespace"]}`}).serve(t)
 	why := emptyWhyOf(t, sel, false)
-	if !strings.Contains(why, "although the metric has series: no series has that value now (it is spelled differently, or nothing is in that state now; labels of kube_x: pod, namespace).") || strings.Contains(why, "a matcher's value differs") || strings.Contains(why, "the empty answer is the answer") {
+	if !strings.Contains(why, ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now; labels of kube_x: pod, namespace).") || strings.Contains(why, "a matcher's value differs") || strings.Contains(why, "the empty answer is the answer") {
 		t.Fatal(why)
+	}
+}
+
+// Two conditions that each have series alone, and a negated one that every series fails, are no "value nothing has": the sentence names the matchers together.
+func TestEmptyWhyRead_ManyMatchersAndANegatedOneAreNotSaidToBeAMissingValue(t *testing.T) {
+	for _, sel := range []string{`kube_x{namespace="shop",reason="OOMKilled"}`, `kube_x{namespace!="shop"}`} {
+		withWhyRead(t)
+		(&whyStore{nameCount: map[string]string{"kube_x": countBody(3)}, selCount: map[string]string{sel: countBody(0)}, labels: `{"names":["namespace","reason"]}`}).serve(t)
+		why := emptyWhyOf(t, sel, false)
+		if !strings.Contains(why, "no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now; labels of kube_x: namespace, reason).") || strings.Contains(why, "has that value") {
+			t.Errorf("%s: %s", sel, why)
+		}
 	}
 }
 
