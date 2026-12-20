@@ -13,7 +13,7 @@ const CODES: Record<string, string> = {
   service_not_found: 'The Service does not exist.',
   service_port_missing: 'The Service has no port {{port}}.',
   external_name: 'ExternalName Service: it points to {{external_name}}, not to pods.',
-  no_ready_endpoints: 'No ready endpoint ({{ready}} ready, {{not_ready}} not ready).',
+  no_ready_endpoints: 'No ready endpoint for this port ({{ready}} ready, {{not_ready}} not ready).',
   endpoint_ports_unlisted: '{{unlisted}} ready address(es) are not listed for this port, so which port they serve is not known.',
   target_port_not_on_pod: 'None of the ready pods declares the {{protocol}} container port {{target_port}} that the Service names as its targetPort, so nothing serves this port.',
   backend_port_not_tcp: 'This Service port is {{protocol}}, but an Ingress or route backend is carried over TCP.',
@@ -43,12 +43,13 @@ const CODES: Record<string, string> = {
   netpol_no_pods: 'No backend pod to check.',
   check_failed: 'The check could not be made: {{error}}.',
   check_failed_noreason: 'The check could not be made.',
+  listener_not_found_unnamed: 'The Gateway has no listener that takes this route.',
 }
 
 const NOTES: Record<string, string> = {
   ingress_no_address: 'The Ingress has no address yet.',
   routes_unreadable: 'You cannot list {{kind}} objects, so routes of that kind are missing.',
-  no_routes_attached: 'No route you can read is attached to this Gateway.',
+  no_routes_attached: 'No route you can read is attached to this Gateway and sends traffic to a backend.',
   route_refs_unresolved: 'Route {{route}} reports unresolved references ({{reason}}); only the backends with a missing or refused reference stop.',
   routes_list_capped: 'More {{kind}} objects exist than were read; some routes may be missing.',
   listener_skipped: 'Gateway {{gateway}}: listener {{listener}} was skipped ({{reason}}); another listener takes the route.',
@@ -59,7 +60,8 @@ const NOTES: Record<string, string> = {
 export function hopText(h: PathHop, tr: Tr): string {
   if (!h.code) return h.params?.allowed_by ? tr('networkPath.code.allowed_by', 'Allowed by {{allowed_by}}.', h.params) : ''
   // the server names the reason in params.error on some paths only; without it the sentence must not show {{error}}
-  const code = h.code === 'check_failed' && !h.params?.error ? 'check_failed_noreason' : h.code
+  // the same for a route that names no listener (no sectionName): the sentence must not leave the listener's name blank
+  const code = h.code === 'check_failed' && !h.params?.error ? 'check_failed_noreason' : h.code === 'listener_not_found' && !h.params?.section ? 'listener_not_found_unnamed' : h.code
   return tr(`networkPath.code.${code}`, CODES[code] ?? code, h.params ?? {})
 }
 
