@@ -25,8 +25,8 @@ func (f fakeGroups) Groups(_ context.Context, email string) ([]string, error) {
 
 func googleGroupsHandler(store *memAuditStore, lookup groupLookup) *AuthHandler {
 	h := &AuthHandler{auditStore: store, cfg: config.Config{OIDC: config.OIDCConfig{
-		RoleMapping:         map[string]string{"kubeast-test1@jobplanet.com": "Admin", "kubeast-test2@jobplanet.com": "Member", "kubeast-test3@jobplanet.com": "Member"},
-		ClusterGroupMapping: map[string]string{"kubeast-test2@jobplanet.com": "self:Write", "kubeast-test3@jobplanet.com": "self:Read"},
+		RoleMapping:         map[string]string{"kubeast-test1@example.com": "Admin", "kubeast-test2@example.com": "Member", "kubeast-test3@example.com": "Member"},
+		ClusterGroupMapping: map[string]string{"kubeast-test2@example.com": "self:Write", "kubeast-test3@example.com": "self:Read"},
 		ClusterGroupPrefix:  "kubeast:cluster:",
 		DefaultRole:         "Pending",
 	}}}
@@ -35,17 +35,17 @@ func googleGroupsHandler(store *memAuditStore, lookup groupLookup) *AuthHandler 
 }
 
 var directory = fakeGroups{groups: map[string][]string{
-	"inho-admin@jobplanet.com": {"kubeast-test1@jobplanet.com", "claude_infra2@jobplanet.com"},
-	"whchoi@jobplanet.com":     {"kubeast-test2@jobplanet.com", "kubeast-test3@jobplanet.com", "all@jobplanet.com"},
+	"admin-user@example.com":  {"kubeast-test1@example.com", "other-group@example.com"},
+	"member-user@example.com": {"kubeast-test2@example.com", "kubeast-test3@example.com", "all@example.com"},
 }}
 
 func TestAddGoogleGroupsTakesOnlyMappedGroups(t *testing.T) {
 	h := googleGroupsHandler(&memAuditStore{}, directory)
-	claims := oidcClaims{Email: "whchoi@jobplanet.com"}
+	claims := oidcClaims{Email: "member-user@example.com"}
 	if got := h.addGoogleGroups(context.Background(), &claims); got != "ok" {
 		t.Fatalf("status %q", got)
 	}
-	if !claims.HasGroups || !reflect.DeepEqual(claims.Groups, []string{"kubeast-test2@jobplanet.com", "kubeast-test3@jobplanet.com"}) {
+	if !claims.HasGroups || !reflect.DeepEqual(claims.Groups, []string{"kubeast-test2@example.com", "kubeast-test3@example.com"}) {
 		t.Fatalf("claims %+v (company groups must not be added)", claims)
 	}
 	// both mappings to one cluster: the higher role wins
@@ -56,7 +56,7 @@ func TestAddGoogleGroupsTakesOnlyMappedGroups(t *testing.T) {
 
 func TestAFailedLookupKeepsTheClaimsSoTheRoleStays(t *testing.T) {
 	h := googleGroupsHandler(&memAuditStore{}, fakeGroups{err: errors.New("directory API 404: Domain not found.")})
-	claims := oidcClaims{Email: "x@jobplanet.com"}
+	claims := oidcClaims{Email: "x@example.com"}
 	got := h.addGoogleGroups(context.Background(), &claims)
 	if got != "failed: directory API 404: Domain not found." || claims.HasGroups || len(claims.Groups) != 0 {
 		t.Fatalf("status %q claims %+v", got, claims)
@@ -77,7 +77,7 @@ func TestAdminOIDCGroupsPreviewsTheMappingAndCountsTheRest(t *testing.T) {
 	store := &memAuditStore{}
 	h := googleGroupsHandler(store, directory)
 	w := httptest.NewRecorder()
-	h.AdminOIDCGroups(w, adminGroupsRequest("Inho-Admin@jobplanet.com"))
+	h.AdminOIDCGroups(w, adminGroupsRequest("Admin-User@example.com"))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
@@ -86,28 +86,28 @@ func TestAdminOIDCGroupsPreviewsTheMappingAndCountsTheRest(t *testing.T) {
 	if got["role"] != "Admin" || got["role_from"] != "mapping" || got["other_groups"] != float64(1) || len(got["mapped_groups"].([]any)) != 1 {
 		t.Fatalf("body %v", got)
 	}
-	if len(store.written) != 1 || store.written[0].Action != "admin.oidc.groups.read" || store.written[0].TargetEmail != "inho-admin@jobplanet.com" {
+	if len(store.written) != 1 || store.written[0].Action != "admin.oidc.groups.read" || store.written[0].TargetEmail != "admin-user@example.com" {
 		t.Fatalf("audit %+v", store.written)
 	}
-	if after := string(store.written[0].After); !strings.Contains(after, `"other_groups":1`) || strings.Contains(after, "claude_infra2") {
+	if after := string(store.written[0].After); !strings.Contains(after, `"other_groups":1`) || strings.Contains(after, "other-group") {
 		t.Fatalf("audit after %s (counts only, no company group names)", after)
 	}
 
 	// nobody mapped: the default role; a failed lookup: 502 and a failure row; lookup off: 404
 	w = httptest.NewRecorder()
-	h.AdminOIDCGroups(w, adminGroupsRequest("nobody@jobplanet.com"))
+	h.AdminOIDCGroups(w, adminGroupsRequest("nobody@example.com"))
 	_ = json.Unmarshal(w.Body.Bytes(), &got)
 	if got["role"] != "Pending" || got["role_from"] != "default" {
 		t.Fatalf("default: %v", got)
 	}
 	bad := googleGroupsHandler(store, fakeGroups{err: errors.New("boom")})
 	w = httptest.NewRecorder()
-	bad.AdminOIDCGroups(w, adminGroupsRequest("x@jobplanet.com"))
+	bad.AdminOIDCGroups(w, adminGroupsRequest("x@example.com"))
 	if w.Code != http.StatusBadGateway || store.written[len(store.written)-1].Result != "failure" {
 		t.Fatalf("failure: %d %+v", w.Code, store.written[len(store.written)-1])
 	}
 	w = httptest.NewRecorder()
-	(&AuthHandler{auditStore: store}).AdminOIDCGroups(w, adminGroupsRequest("x@jobplanet.com"))
+	(&AuthHandler{auditStore: store}).AdminOIDCGroups(w, adminGroupsRequest("x@example.com"))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("off: %d", w.Code)
 	}
