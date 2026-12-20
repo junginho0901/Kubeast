@@ -28,6 +28,41 @@ ASKS = [
     "Give me the root cause with JSON output",
     "Return the diagnosis in JSON mode",
     "Print the summary as JSON output",
+    "JSON으로 명확한 원인 알려줘",
+    "JSON으로 깔끔한 정리 부탁해",
+    "JSON으로 구체적인 원인 알려줘",
+    "JSON으로 발생한 장애 알려줘",
+    "JSON으로 남은 작업 알려줘",
+    "JSON으로 분석한 결과 알려줘",
+    "JSON으로 찾은 원인 알려줘",
+    "JSON으로 완전한 답 줘",
+    "JSON으로 내린 결론 알려줘",
+    "JSON으로 발생한 원인 알려줘",
+    "JSON으로 확실한 이유 부탁해",
+    "JSON으로 찾은 문제 알려줘",
+    "Give me the cause of the outage in JSON output",
+    "Return the diagnosis for the checkout service in JSON mode",
+    "Summarize what happened last night in JSON output",
+    "Give me the timeline in JSON output",
+    "Show me the 5xx rate in JSON output",
+    "Report the findings in JSON mode",
+    "Return it in JSON mode",
+    "Give me the root cause and the fix with JSON output",
+    "Give me the recommendations in JSON output",
+    "Show me the memory usage of the worker in JSON mode",
+    "Return the error budget in JSON output",
+    "Print the latency percentiles for each route in JSON output",
+    "Give me the top offender and its cost in JSON mode",
+    "Provide the explanation in JSON mode",
+    "Show me the logs the app writes and answer in JSON",
+    "Show me the errors the gateway returns and give me the cause in JSON",
+    "Show me the jobs the scheduler runs and report the failures in JSON",
+    "Print the events the worker emits, then summarize the cause in JSON",
+    "Show the pods the controller restarts and then answer in JSON",
+    "Print how many requests the gateway returns per second as JSON",
+    "Give me the number of bytes the service sends per request in JSON",
+    "Print the total of requests the gateway serves per minute in JSON",
+    "Show me how many errors the gateway returns on each route as JSON",
 ]
 
 NOT_ASKS = [
@@ -58,6 +93,27 @@ NOT_ASKS = [
     "Give me the warnings the worker prints during retries in JSON",
     "Report the lines the proxy writes on reload as JSON",
     "Send me the events the controller emits on shutdown in JSON",
+    "JSON으로 송신한 메시지 보여줘",
+    "JSON으로 호출한 API 목록 알려줘",
+    "JSON으로 송신한 알림 보여줘",
+    "JSON으로 호출한 엔드포인트 알려줘",
+    "Show the webhooks configured with JSON output",
+    "Print the exporters running in JSON mode",
+    "Show the clients connected in JSON mode",
+    "Print the consumers with JSON output enabled",
+    "Show the workers connected in JSON mode",
+    "Show the hooks registered in JSON mode",
+    "Print the failed deployments with JSON output",
+    "Show me the messages the broker sends on failover in JSON",
+    "Give me the records the job emits after each batch in JSON",
+    "Show the replies the bot generates for each ticket in JSON",
+    "Show the requests the gateway serves over HTTP/2 in JSON",
+    "Return the rows the exporter outputs in JSON",
+    "Show me the lines the sidecar prints at boot as JSON",
+    "Show me the tasks the scheduler writes at night in JSON",
+    "Print the metrics the agent emits every minute in JSON",
+    "Show the lines the proxy prints before each restart in JSON",
+    "Give me the alerts the monitor sends to the team in JSON",
 ]
 
 
@@ -69,3 +125,22 @@ def test_a_noun_before_the_request_or_a_stated_state_before_it_leaves_the_reques
 @pytest.mark.parametrize("question", NOT_ASKS)
 def test_json_that_describes_a_noun_or_another_subject_is_no_request(question):
     assert cj.asked(question) is False
+
+
+@pytest.mark.parametrize("question", [
+    "Give me the recommendations in JSON output",
+    "Show me the findings in JSON mode",
+    "Return the explanations in JSON output",
+    "Print the summaries in JSON mode",
+])
+def test_a_plural_object_that_is_the_answer_itself_is_listed_by_ending_or_name_so_the_output_or_mode_asks(question):
+    assert cj.asked(question) is True
+
+
+@pytest.mark.parametrize("question", [
+    "JSON으로 발생한 장애 알려줘",
+    "JSON으로 찾은 원인 알려줘",
+    "JSON으로 내린 결론 알려줘",
+])
+def test_a_korean_past_form_that_can_stand_without_a_noun_it_describes_is_left_out_of_the_lists_so_it_asks(question):
+    assert cj.asked(question) is True
