@@ -43,6 +43,24 @@ func TestMarkGoneOnAWorkloadRestartsFindingOfPeaks(t *testing.T) {
 	}
 }
 
+// A live pod of another workload whose name fits the workload's is among the pods read, so a finding about it is not marked gone.
+func TestMarkGoneKeepsALivePodOfAnotherWorkloadWhoseNameFits(t *testing.T) {
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	ps := NewPods(&Workload{Kind: "Deployment", Name: "cart"}, Window{})
+	ps.KeepListed()
+	ps.Add(map[string]interface{}{"name": "cart-v2-x7k2p", "owner_references": []interface{}{map[string]interface{}{"kind": "DaemonSet", "name": "cart-v2"}}})
+	if ps.read != 0 || ps.names["cart-v2-x7k2p"] || !ps.listed["cart-v2-x7k2p"] {
+		t.Fatalf("read %d, names %v, listed %v", ps.read, ps.names, ps.listed)
+	}
+	rows := []IssueRow{{Kind: "Pod", Name: "cart-v2-x7k2p", LastSeen: now.Add(-time.Hour).Format(time.RFC3339)}}
+	f := restartsOf(t, []Sample{sample("now", "cart-v2-x7k2p", "Deployment/cart", 5)})
+	results := []CheckResult{{Check: CheckRestarts, Findings: []Finding{f}}}
+	MarkGone(results, ps, rows, now)
+	if got := results[0].Findings[0].EndedBecause; got != "" {
+		t.Errorf("ended_because = %q", got)
+	}
+}
+
 // assembledWorse runs the findings of a check and the issues rows of the pods through Assemble and says which pods are worse.
 func assembledWorse(t *testing.T, check string, samples []Sample, issuePods []string) map[string]bool {
 	t.Helper()

@@ -57,16 +57,16 @@ func NewPods(wl *Workload, w Window) *Pods {
 // (and the current one while it is terminated): one of the window is kept, one of the window before counted.
 func (ps *Pods) Add(p map[string]interface{}) {
 	w := ps.win
+	pod, made := mapStr(p, "name"), madeIn(p, w)
+	if ps.listed != nil {
+		ps.listed[pod] = true // a pod of another workload is still there, whatever its name looks like
+	}
 	if !ps.wl.OwnsPod(mapList(p, "owner_references")) {
 		return
 	}
 	ps.read++
-	pod, made := mapStr(p, "name"), madeIn(p, w)
 	if ps.wl != nil {
 		ps.names[pod] = true
-	}
-	if ps.listed != nil {
-		ps.listed[pod] = true
 	}
 	if node := mapStr(p, "node_name"); node != "" {
 		ps.nodes[node] = true
