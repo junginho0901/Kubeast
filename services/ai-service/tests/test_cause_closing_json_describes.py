@@ -21,6 +21,13 @@ ASKS = [
     "Print why the gateway returns 502 as JSON",
     "메일 발송이 왜 멈췄는지 JSON으로 정확한 이유 알려줘",
     "업로드가 왜 느린지 JSON으로 짧은 요약 부탁해",
+    "JSON으로 간단한 요약 알려줘",
+    "JSON으로 자세한 원인 알려줘",
+    "JSON으로 상세한 진단 부탁해",
+    "JSON으로 정확한 결과 보여줘",
+    "Give me the root cause with JSON output",
+    "Return the diagnosis in JSON mode",
+    "Print the summary as JSON output",
 ]
 
 NOT_ASKS = [
@@ -33,6 +40,24 @@ NOT_ASKS = [
     "Give me the errors the app writes in JSON",
     "Show the logs the app writes in JSON",
     "Why does the response use JSON output mode?",
+    "JSON으로 받은 응답 보여줘",
+    "JSON으로 응답한 요청 보여줘",
+    "JSON으로 출력한 로그 보여줘",
+    "Show failed requests with JSON output",
+    "Show failed requests in JSON mode",
+    "Show me the errors the app prints on startup in JSON",
+    "JSON으로 받은 알림 내역 알려줘",
+    "JSON으로 전송한 이벤트 목록 보여줘",
+    "JSON으로 반환한 오류 응답 알려줘",
+    "JSON으로 기록한 감사 로그 알려줘",
+    "JSON으로 생성한 리포트 보여줘",
+    "JSON으로 읽은 설정 값 알려줘",
+    "Print the failed jobs with JSON output",
+    "Give me the services running in JSON mode",
+    "Show the logs the service emits at startup in JSON",
+    "Give me the warnings the worker prints during retries in JSON",
+    "Report the lines the proxy writes on reload as JSON",
+    "Send me the events the controller emits on shutdown in JSON",
 ]
 
 
