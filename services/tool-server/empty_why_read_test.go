@@ -206,6 +206,27 @@ func TestEmptyWhyRead_OneSelectorMatchesAndTheFilterRemovedEverything(t *testing
 	}
 }
 
+// A selector past the length shown is counted whole: its clipped text is no query, and the store's refusal of it was said as a failed read.
+func TestEmptyWhyRead_ALongSelectorIsCountedWholeAndShownClipped(t *testing.T) {
+	withWhyRead(t)
+	sel := `kube_x{pod=~"` + strings.Repeat("web-0|", 60) + `web-1"}`
+	if len([]rune(sel)) <= whySelectorText {
+		t.Fatal("the selector is not long")
+	}
+	seen := (&whyStore{nameCount: map[string]string{"kube_x": countBody(9)}, selCount: map[string]string{sel: countBody(2)}}).serve(t)
+	why := emptyWhyOf(t, sel+` > 100`, false)
+	if !strings.Contains(why, "Every selector matched series now ("+clipSelector(sel)+": 2)") || strings.Contains(why, whyReadFailed) || strings.Contains(why, "matched no series") {
+		t.Fatal(why)
+	}
+	asked := false
+	for _, r := range *seen {
+		asked = asked || r.URL.Query().Get("query") == "count("+sel+")"
+	}
+	if !asked {
+		t.Error("the whole selector was not counted")
+	}
+}
+
 // M11's counterexample: one of two selectors matches nothing, so nothing is confirmed and that selector is named.
 func TestEmptyWhyRead_OneOfTwoSelectorsMatchesNothingConfirmsNothing(t *testing.T) {
 	withWhyRead(t)
