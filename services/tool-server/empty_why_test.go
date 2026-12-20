@@ -169,6 +169,22 @@ func TestEmptyWhy_FilteringQueriesAndRanges(t *testing.T) {
 	}
 }
 
+// An operator before a selector with no name is no metric name: the line is the one for a query that names none, and the store is not asked for "or".
+func TestEmptyWhy_AnOperatorBeforeANamelessSelectorIsNotAMetric(t *testing.T) {
+	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
+	if got := queryMetric(`{__name__="a"} or {__name__="b"}`); got != "" {
+		t.Fatalf("metric %q", got)
+	}
+	if got := queryMetric(`kube_x{a="1"} or {__name__="b"}`); got != "kube_x" {
+		t.Fatalf("metric %q", got)
+	}
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) { return 200, `{"available":true,"results":[]}` })
+	out, err := handlePrometheusQuery(ctxFor("c1"), map[string]interface{}{"promql": `{__name__="a"} or {__name__="b"}`}, bearer())
+	if err != nil || len(*seen) != 1 || !strings.Contains(out, "names no metric with matchers") || strings.Contains(out, "named or") {
+		t.Fatalf("%d reads, %v, %s", len(*seen), err, out)
+	}
+}
+
 // The empty-store line names the lookback once, and for a range query says the window asked for may have had series.
 func TestEmptyWhy_NoSeriesSaysTheLookbackOnce(t *testing.T) {
 	t.Setenv("AI_EMPTY_RESULT_WHY", "true")
