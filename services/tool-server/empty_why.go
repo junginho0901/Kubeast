@@ -28,7 +28,11 @@ var metricWithMatchers = regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\s*\{`)
 
 // queryMetric is the metric name of the first selector with matchers in a PromQL text ("" when it has none).
 func queryMetric(promql string) string {
-	if m := metricWithMatchers.FindStringSubmatch(promql); m != nil {
+	for _, m := range metricWithMatchers.FindAllStringSubmatch(promql, -1) {
+		switch m[1] {
+		case "or", "and", "unless", "by", "without", "on", "ignoring", "bool", "offset":
+			continue // an operator or a modifier before a selector with no name
+		}
 		return m[1]
 	}
 	return ""
