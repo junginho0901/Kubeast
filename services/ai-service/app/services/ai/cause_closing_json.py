@@ -44,10 +44,16 @@ _CODE = re.compile(r"```[^`]*```|`[^`\n]*`")  # fenced and inline code is not wh
 _T = r"(?<![A-Za-z0-9_./-])json(?![A-Za-z0-9_])(?![./(-][A-Za-z0-9_])"  # not part of a name (nightly-report-json, JSON.parse, a.json)
 _TOKEN = re.compile(_T, re.I)
 _MAX_CHARS, _MAX_TOKENS, _CLAUSE_CHARS, _WINDOW = 20000, 20, 600, 160  # what is read of a question, so its length costs a bounded time
-# A clause that is about something failing is not a request: the form of an answer is not what it is about. (A question word such as
-# 왜 or why is not: a request is mostly a question.)
-_GUARD = re.compile(r"오류|에러|실패|깨[져진지]|안\s?돼|안\s?되|않|못|죽|파싱|\b(?:fails?|failed|failing|failure|errors?|invalid|"
-                    r"broken|malformed|exception|cannot|can't|doesn't|does not|didn't|parse|parsing)\b", re.I)
+# A clause that is about JSON failing, or that cannot or does not do something, is not a request: the form of an answer is not what
+# it is about. (A question word such as 왜 or why is not: a request is mostly a question.)
+_HARD = re.compile(r"안\s?돼|안\s?되|않|못|파싱|\b(?:cannot|can't|doesn't|does not|didn't|parse|parsing)\b", re.I)
+# A failure word is held against the JSON only where it is about it: after it in the clause, right before it ("invalid JSON", "JSON 오류"),
+# or before it with a word that makes what follows conditional or a reason between them ("errors when I answer in JSON"). A failure
+# that only the subject of the request has ("배치 실패 원인을 JSON으로") is not.
+_FAIL = re.compile(r"오류|에러|실패|깨[져진지]|죽|\b(?:fails?|failed|failing|failure|errors?|invalid|broken|malformed|exception)\b", re.I)
+_IF_EN = re.compile(r"\b(?:when|whenever|if|while|because|since|after|once|unless|until|whether|every time|as soon as)\b", re.I)
+_IF_KO = re.compile(r"(?:으?면|때|는데|인데|니까|다가|라면)$")
+_FILLER = {"a", "an", "the", "in", "of", "from", "with", "on", "for", "about", "as", "to", "this", "that", "some", "any"}
 _NOT_BEFORE = re.compile(r"(?:\bnot|\bno|\bnon|\bwithout|\binstead of|\brather than|\bdon't|\bdo not|\bnever)[ -](?:\w+[ -]){0,2}$", re.I)
 _NOT_AFTER = re.compile(r" ?(?:말고|빼고|제외|아닌|아니라|아니고|없이|싫|필요 ?없|원하지 ?않)")
 # Korean: JSON with the particle that makes it the form of what is written (a form word first, or 으로 / 로 / 만), then, a few
@@ -57,22 +63,69 @@ _KO_REQ = (r"(?:(?:줘|주세요|주십시오|주시|주라|달라|부탁|바랍
 _KO_FORMS = r"(?:객체|오브젝트|배열|리스트|블록|블럭|형식|형태|포맷|양식|한 ?줄)"
 _KO_NOT_OF = r"(?! ?(?:된|쓰인|작성된|저장된|이루어진|들어|남기|남긴|저장|기록|로깅|찍|변환|방법))"
 _KO = re.compile(_T + r"(?: ?" + _KO_FORMS + r"?(?: ?(?:하나|한 ?개))? ?(?:으로(?:만)?|로(?:만)?(?![가-힣])|만(?![가-힣]))|(?: ?" + _KO_FORMS + r"(?: ?(?:하나|한 ?개))?) ?(?:을|를|도)|(?: ?으로(?:만)?| ?로(?:만)?(?![가-힣])| ?만(?![가-힣])))" + _KO_NOT_OF
-                 + r"[^.?!\n]{0,10}?" + _KO_REQ, re.I)
+                 + r"(?P<gap>[^.?!\n]{0,10}?)(?P<req>" + _KO_REQ + r")", re.I)
 # English: a verb that starts the clause (or follows "please", "and", ...) naming JSON as the form of what it writes; the answer
 # as the subject ("Your final answer must be a single JSON object"); JSON only
-_EN_LEAD = r"(?:^|[.,;:!?] ?|\b(?:please|pls|then|also|and|kindly|now|just|can you|could you|would you|will you) )"
+_EN_LEAD = r"(?P<lead>^|[.,;:!?] ?|\b(?:please|pls|then|also|and|kindly|now|just|can you|could you|would you|will you) )"
 _EN_VERB = (r"(?:answer|respond|reply|return|output|give|provide|format|write|print|present|produce|send|show|end|finish|conclude|"
             r"append|add|include|put|hand back|wrap|summari[sz]e|report|express|render)")
 _EN_A = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b(?:(?!\b(?:that|which|who|whose|where|started|began|to)\b)[^.?!\n]){0,60}?\b(?:in|as|with|into|using|via) (?:(?:a|an|the|valid|strict|raw|plain|"
                    r"single|one|pure|only) ){0,3}" + _T, re.I)
+# the answer as what is given, named by a pronoun: "give me that as JSON", "give it to me in JSON"
+_EN_F = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r" (?:me )?(?:it|that|this|them|these|those|everything|all of it|the (?:result|answer|output|report|summary))"
+                   r"(?: to me)? (?:in|as|into|using|via|with) (?:(?:a|an|the|valid|strict|raw|plain|single|one|pure|only) ){0,3}" + _T, re.I)
 _EN_B = re.compile(_EN_LEAD + r"(?:me )?" + _EN_VERB + r"\b[^.?!\n]{0,40}?\b(?:a|an|one|the|single|valid) (?:(?:valid|single|raw|plain) )?" + _T
                    + r" (?:object|array|block|document|list|string|line|only|format|response|answer|output|result)\b", re.I)
+# A clause that opens with its own subject has no imperative: a verb after "and" or a comma goes on that subject's ("The pods restart and
+# respond with JSON"), unless a word of asking leads it ("please", "can you", the start of the clause).
+_SUBJECT = re.compile(r"^(?:the|a|an|our|my|their|its|these|those|this|that|we|they|it|there|each|every|some|all|both|most|many|any|which|who)\b", re.I)
+_PLAIN_LEAD = {"", "and", "then", "also", "now", "just"}
+# Korean: a word before the verb that asks, or the word after a connecting verb, that ends as a verb that describes a noun ("쓴", "둔",
+# "준", "하는", "하던") makes the JSON the form of that noun, not of the answer ("JSON으로 쓴 설정 파일을 알려줘")
+_KO_CONNECTING = re.compile(r"[어여려]$")
+
+
+def _describing(word: str) -> bool:
+    last = word[-1:]
+    return bool(last) and (last in "는던은" or ("가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 == 4))
+
+
 _EN_C = re.compile(r"\b(?:your|the final|the whole) (?:(?:final|whole|full|entire|last) )?(?:answer|response|reply|output)\b[^.?!\n]{0,40}?"
                    r"\b(?:must|should|needs? to|has to|shall|will be|be|in|as|with|ends?|ending)\b[^.?!\n]{0,30}?" + _T, re.I)
 _EN_E = re.compile(r"^(?:(?:please|then|and) )?(?:answer|respond|reply|return|output|give|provide|write|print|produce|end|finish|conclude) (?:me )?(?:with )?(?:(?:only|just|this|the following|exactly) )*"
                    + _T + r"(?= ?(?:$|[.:,;{]|with\b|like\b|in this\b|containing\b))|\bI (?:need|want|would like) [^.?!\n]{0,40}?\b(?:in|as) " + _T
                    + r"|\b(?:output|answer|response|reply) format ?(?:[:=]|is) ?" + _T + r"|(?:출력|답변?|응답) ?(?:형식|형태|포맷|양식)(?:은|는)? ?[:=]? ?" + _T, re.I)
 _EN_D = re.compile(r"\b(?:only|just) " + _T + r"|" + _T + r" only\b", re.I)
+
+
+def _blamed(clause: str, token: "re.Match[str]") -> bool:
+    """Whether a failure word of the clause is about the JSON of the token (see _FAIL)."""
+    for fail in _FAIL.finditer(clause):
+        if fail.start() >= token.end():
+            return True
+        between = clause[fail.end():token.start()]
+        words = [w for w in between.split() if w.lower().strip(",") not in _FILLER]
+        if not words or _IF_EN.search(between) or any(_IF_KO.search(w) for w in between.split()):
+            return True
+    return False
+
+
+def _ko_describes(clause: str, m: "re.Match[str]") -> bool:
+    """Whether a Korean match has the JSON describe a noun (see _describing) instead of the form of what is asked."""
+    if any(_describing(w) for w in m.group("gap").split()):
+        return True
+    if _KO_CONNECTING.search(m.group("req")):
+        follow = re.match(r"\s*([가-힣]+)", clause[m.end():])
+        return bool(follow) and _describing(follow.group(1))
+    return False
+
+
+def _en_led(clause: str, m: "re.Match[str]") -> bool:
+    """Whether the match is led by a plain "and" or comma, in a clause that begins with a subject (see _SUBJECT)."""
+    lead = m.group("lead")
+    word = lead.strip(" .,;:!?").lower()
+    plain = word in _PLAIN_LEAD if word else lead != ""  # a bare comma or dot leads as plainly as "and"
+    return plain and _SUBJECT.match(clause) is not None
 
 
 def mentions(question: Optional[str]) -> bool:
@@ -92,7 +145,7 @@ def asked(question: Optional[str]) -> bool:
     """Whether the question asks for its answer in JSON, which the note for an answer that ends with none says: JSON as the form of
     what is written, asked of the model, in Korean or English ("JSON으로 답해줘", "answer in JSON", "end your answer with a JSON
     object", "JSON only", an array the same way). Not a question about JSON ("JSON 파싱 오류", "invalid JSON"), not a name or code
-    (nightly-report-json, JSON.parse(x), `x`), not a refusal ("JSON 말고", "not JSON"), not one that fails or errs in its words. A
+    (nightly-report-json, JSON.parse(x), `x`), not a refusal ("JSON 말고", "not JSON"), not one whose JSON fails or errs in its words, nor one that describes a thing in JSON. A
     question that is unclear is not a request. Reads at most _MAX_CHARS of the question, with runs of white space made one."""
     if not question or _WORD.search(question) is None:
         return False
@@ -102,15 +155,23 @@ def asked(question: Optional[str]) -> bool:
     for clause in _SPLIT.split(text):
         clause = clause.strip()[:_CLAUSE_CHARS]
         found = list(_TOKEN.finditer(clause))
-        if not found or _GUARD.search(clause):
+        if not found or _HARD.search(clause):
             continue
         seen += len(found)
         if seen > _MAX_TOKENS:
             return False
         for token in found:
+            if _blamed(clause, token):
+                continue
             window = clause[max(0, token.start() - _WINDOW):token.end() + _WINDOW]
-            for pattern in (_KO, _EN_A, _EN_B, _EN_C, _EN_E):
-                if any(not _negated(window, m) for m in pattern.finditer(window)):
+            for pattern in (_KO, _EN_A, _EN_B, _EN_F, _EN_C, _EN_E):
+                for m in pattern.finditer(window):
+                    if _negated(window, m):
+                        continue
+                    if pattern is _KO and _ko_describes(window, m):
+                        continue
+                    if pattern in (_EN_A, _EN_B, _EN_F) and _en_led(clause, m):
+                        continue
                     return True
             if not clause.endswith("?") and any(not _negated(window, m) for m in _EN_D.finditer(window)):
                 return True
