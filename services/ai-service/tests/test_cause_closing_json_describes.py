@@ -75,27 +75,19 @@ NOT_ASKS = [
     "Give me the errors the app writes in JSON",
     "Show the logs the app writes in JSON",
     "Why does the response use JSON output mode?",
-    "JSON으로 받은 응답 보여줘",
-    "JSON으로 응답한 요청 보여줘",
-    "JSON으로 출력한 로그 보여줘",
-    "Show failed requests with JSON output",
-    "Show failed requests in JSON mode",
     "Show me the errors the app prints on startup in JSON",
-    "JSON으로 받은 알림 내역 알려줘",
     "JSON으로 전송한 이벤트 목록 보여줘",
     "JSON으로 반환한 오류 응답 알려줘",
     "JSON으로 기록한 감사 로그 알려줘",
-    "JSON으로 생성한 리포트 보여줘",
-    "JSON으로 읽은 설정 값 알려줘",
-    "Print the failed jobs with JSON output",
+    "웹훅이 JSON으로 돌려준 값을 보여줘",
+    "Show the connections with JSON mode on",
+    "Print the endpoints with JSON payloads",
     "Give me the services running in JSON mode",
     "Show the logs the service emits at startup in JSON",
     "Give me the warnings the worker prints during retries in JSON",
     "Report the lines the proxy writes on reload as JSON",
     "Send me the events the controller emits on shutdown in JSON",
-    "JSON으로 송신한 메시지 보여줘",
     "JSON으로 호출한 API 목록 알려줘",
-    "JSON으로 송신한 알림 보여줘",
     "JSON으로 호출한 엔드포인트 알려줘",
     "Show the webhooks configured with JSON output",
     "Print the exporters running in JSON mode",
@@ -103,7 +95,6 @@ NOT_ASKS = [
     "Print the consumers with JSON output enabled",
     "Show the workers connected in JSON mode",
     "Show the hooks registered in JSON mode",
-    "Print the failed deployments with JSON output",
     "Show me the messages the broker sends on failover in JSON",
     "Give me the records the job emits after each batch in JSON",
     "Show the replies the bot generates for each ticket in JSON",
@@ -128,19 +119,30 @@ def test_json_that_describes_a_noun_or_another_subject_is_no_request(question):
 
 
 @pytest.mark.parametrize("question", [
-    "Give me the recommendations in JSON output",
-    "Show me the findings in JSON mode",
-    "Return the explanations in JSON output",
-    "Print the summaries in JSON mode",
+    "JSON으로 받은 응답 보여줘",
+    "JSON으로 응답한 요청 보여줘",
+    "JSON으로 출력한 로그 보여줘",
+    "JSON으로 받은 알림 내역 알려줘",
+    "JSON으로 생성한 리포트 보여줘",
+    "JSON으로 읽은 설정 값 알려줘",
+    "JSON으로 송신한 메시지 보여줘",
+    "JSON으로 송신한 알림 보여줘",
+    "Show failed requests with JSON output",
+    "Show failed requests in JSON mode",
+    "Print the failed jobs with JSON output",
+    "Print the failed deployments with JSON output",
+    "Show the producers and consumers with JSON output",
+    "Show me the payloads the webhook delivers as JSON",
 ])
-def test_a_plural_object_that_is_the_answer_itself_is_listed_by_ending_or_name_so_the_output_or_mode_asks(question):
+def test_the_shape_of_the_sentence_does_not_tell_what_the_json_goes_with_so_it_is_left_as_a_request(question):
     assert cj.asked(question) is True
 
 
 @pytest.mark.parametrize("question", [
-    "JSON으로 발생한 장애 알려줘",
-    "JSON으로 찾은 원인 알려줘",
-    "JSON으로 내린 결론 알려줘",
+    "Show me the reason the job writes 3 GB per hour as JSON",
+    "Answer with JSON arrays",
+    "Show the exporters and return the answer in JSON mode",
+    "서버 상태를 JSON으로 정확한 원인 알려줘",
 ])
-def test_a_korean_past_form_that_can_stand_without_a_noun_it_describes_is_left_out_of_the_lists_so_it_asks(question):
+def test_a_clause_of_its_own_subject_or_a_form_noun_after_the_json_is_still_a_request(question):
     assert cj.asked(question) is True
