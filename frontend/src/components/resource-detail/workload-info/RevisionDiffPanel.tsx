@@ -63,7 +63,7 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
         <DiffView diff={d.diff} />
       )}
       {d.truncated && !d.too_large && <p className="text-xs text-amber-400">{t('revisionDiff.truncated', 'The diff is cut at 256 KiB.')}</p>}
-      <p className="text-[11px] text-slate-500">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<REDACTED:changed>".')}</p>
+      <p className="text-[11px] text-slate-500">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<REDACTED:changed>". Command arguments that look like credentials are hidden too, and a change to one is not marked when other lines change with it.')}</p>
     </div>
   )
 }
