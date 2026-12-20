@@ -335,7 +335,7 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 					if len(missing) > 0 && !truncated {
 						out += ": " + strings.Join(missing, ", ") + " is not a label of the series of " + sels[zero].name + " (its labels: " + strings.Join(shown, ", ") + ")."
 					} else {
-						out += ", although the metric has series: no series has that value now (it is spelled differently, or nothing is in that state now; labels of " + sels[zero].name + ": " + strings.Join(shown, ", ") + ")."
+						out += ", although the metric has series: no series matches all of these matchers together now (a label name or value is spelled differently, or nothing is in that state now; labels of " + sels[zero].name + ": " + strings.Join(shown, ", ") + ")."
 					}
 					break
 				}
