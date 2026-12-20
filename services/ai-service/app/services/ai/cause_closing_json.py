@@ -136,15 +136,13 @@ def _en_led(clause: str, m: "re.Match[str]") -> bool:
 _EN_NOUN_AFTER = re.compile(r" ?(?:body|bodies|encoding|logs?|config)\b", re.I)
 _EN_OTHER_SUBJECT = re.compile(r"\b(?:the|a|an|my|our|its|their|this|that)\s+\w+\s+(?:writes|returns|emits|sends|produces|outputs|prints|generates|stores|saves|serves|responds|replies)\s+"
                                r"(?:in|as|with|into|using|via)\s+(?:(?:a|an|the|valid|raw)\s+){0,2}json$", re.I)
-_EN_OUTPUT_ON = re.compile(r"\s+(?:output|mode)\s+on(?=\s*(?:$|[.,;:!?)\]]|\s(?:and|or)\b))", re.I)  # "JSON output on" and then the end of the clause, a mark or and/or; "output on a line" is a place, so it stays a request
 
 
 def _en_describes(m: "re.Match[str]") -> bool:
     """Whether the JSON of the match is the form of another thing: a noun it is the body or config of, unless the verb is one of answering,
-    or what another subject writes right before it ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON"),
-    or a stated state ("Show the connections with JSON output on")."""
+    or what another subject writes right before it ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON")."""
     noun = _EN_NOUN_AFTER.match(m.string, m.end()) is not None and re.search(r"\b(?:answer|respond|reply)\b", m.group(0), re.I) is None
-    return noun or _EN_OTHER_SUBJECT.search(m.group(0)) is not None or _EN_OUTPUT_ON.match(m.string, m.end()) is not None
+    return noun or _EN_OTHER_SUBJECT.search(m.group(0)) is not None
 
 
 def mentions(question: Optional[str]) -> bool:
