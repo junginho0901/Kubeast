@@ -4064,7 +4064,7 @@
     "tooLarge": "The two pod templates differ in too many lines to compare, so no diff is made.",
     "maskedOnly": "The two pod templates differ only in a masked value, so no difference can be shown.",
     "notKept": "The revision before this one is no longer kept, or this is the first one.",
-    "masked": "Environment variable values are not shown; a changed one reads \"<REDACTED:changed>\".",
+    "masked": "Environment variable values are not shown; a changed one reads \"<REDACTED:changed>\". Command arguments that look like credentials are hidden too, and a change to one is not marked when other lines change with it.",
     "rollbackChanges": "What this rollback changes:"
   },
   "rollback": {
