@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
@@ -206,6 +207,13 @@ func podsOfStem(ctx context.Context, headers http.Header, namespace, stem, name 
 	return newest, exact, p.Total > len(p.Items), true
 }
 
+// mayReadNamespaces is the gate of the screen's namespace list (resource.objects.read) as the person holds it in this
+// cluster; a call with no person to ask is not let through.
+func mayReadNamespaces(ctx context.Context) bool {
+	payload, ok := auth.FromContext(ctx)
+	return ok && holdsForTool(payload, auth.PermObjectsRead, clusterIDFromCtx(ctx))
+}
+
 // kubeWhy is the line for the names a query holds against the cluster, with a leading space ("" when nothing is
 // said). Reads (two at most): the log store's label names, the namespace, the pods.
 func kubeWhy(ctx context.Context, headers http.Header, in kubeInput) string {
@@ -244,7 +252,9 @@ func kubeWhy(ctx context.Context, headers http.Header, in kubeInput) string {
 	}
 
 	nsOK := in.namespace == ""
-	if in.namespace != "" && w.left > 0 {
+	if in.namespace != "" && !mayReadNamespaces(ctx) {
+		out = append(out, "Whether the namespace "+in.namespace+" is in the cluster could not be checked.")
+	} else if in.namespace != "" && w.left > 0 {
 		w.left--
 		exists, notFound := namespaceState(ctx, headers, in.namespace)
 		switch {
