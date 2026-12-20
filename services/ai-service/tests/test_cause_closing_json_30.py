@@ -1,5 +1,6 @@
-"""ai.causeClosingJson: 30 sentences written before the rule was run on them (15 requests for an answer in JSON, 15 questions that only mention it, Korean and English
-half each). Names here are written for this test."""
+"""ai.causeClosingJson: 30 sentences the rule was fixed against (15 requests for an answer in JSON, 15 questions that only mention it,
+Korean and English half each). It missed 4 of the 15 requests before that fix: they show the fix holds and say nothing about
+sentences it has not seen. Names here are written for this test."""
 import pytest
 
 from app.services.ai import cause_closing_json as cj

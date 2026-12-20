@@ -157,11 +157,12 @@ def _negated(window: str, m: "re.Match[str]") -> bool:
 
 
 def asked(question: Optional[str]) -> bool:
-    """Whether the question asks for its answer in JSON, which the note for an answer that ends with none says: JSON as the form of
-    what is written, asked of the model, in Korean or English ("JSON으로 답해줘", "answer in JSON", "end your answer with a JSON
-    object", "JSON only", an array the same way). Not a question about JSON ("JSON 파싱 오류", "invalid JSON"), not a name or code
-    (nightly-report-json, JSON.parse(x), `x`), not a refusal ("JSON 말고", "not JSON"), not one whose JSON fails or errs in its words, nor one that describes a thing in JSON. A
-    question that is unclear is not a request. Reads at most _MAX_CHARS of the question, with runs of white space made one."""
+    """Whether the question is recognized as asking for its answer in JSON, which the note for an answer that ends with none says: the
+    word JSON with words that set the form of an answer, in Korean or English ("JSON으로 답해줘", "answer in JSON", "end your answer
+    with a JSON object", "JSON only", an array the same way). Not a question about JSON ("JSON 파싱 오류", "invalid JSON"), a name or
+    code (nightly-report-json, JSON.parse(x), `x`), a refusal ("JSON 말고", "not JSON"), nor a clause where the JSON fails or errs in
+    its words or a thing is only described in JSON. It goes by words, so a request worded another way is missed, and a question that
+    is unclear is not a request. Reads at most _MAX_CHARS of the question, with runs of white space made one."""
     if not question or _WORD.search(question) is None:
         return False
     text = re.sub(r"([^\w\s])\1{3,}", r"\1\1\1", re.sub(r"[ \t\r\f\v]+", " ", question[:_MAX_CHARS * 4]))[:_MAX_CHARS]
