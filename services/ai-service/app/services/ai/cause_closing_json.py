@@ -88,15 +88,6 @@ _KO_CONNECTING = re.compile(r"[어여려]$")
 _KO_DESCRIBING = {"쓴", "둔", "준", "낸", "만든", "보낸", "남긴", "올린", "담긴", "담은", "나온", "찍힌", "쓰인", "이루어진"}  # a noun that ends in ㄴ ("원인", "진단") is no such word
 
 
-_KO_SUBJECT = re.compile(r"[가-힣]{2,}[이가]\s*$")
-
-
-def _ko_modifier(word: str) -> bool:
-    """Whether the word ends in a syllable with a final ㄴ ("은", "한", "는") or in "던": the form of a verb that stands before a noun."""
-    ch = word[-1:]
-    return ch == "던" or ("가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 == 4)
-
-
 def _describing(word: str) -> bool:
     return word.endswith(("는", "던", "된")) or word in _KO_DESCRIBING
 
@@ -123,11 +114,7 @@ def _blamed(clause: str, token: "re.Match[str]") -> bool:
 
 def _ko_describes(clause: str, m: "re.Match[str]") -> bool:
     """Whether a Korean match has the JSON describe a noun (see _describing) instead of the form of what is asked."""
-    gap = m.group("gap").split()
-    if any(_describing(w) for w in gap):
-        return True
-    # a subject before the JSON ("웹훅이 JSON으로 돌려준 값") and a word that ends in ㄴ or 던 with another word after it: a clause that describes the noun after it
-    if _KO_SUBJECT.search(clause[:m.start()]) and any(_ko_modifier(w) for w in gap[:-1]):
+    if any(_describing(w) for w in m.group("gap").split()):
         return True
     if _KO_CONNECTING.search(m.group("req")):
         follow = re.match(r"\s*([가-힣]+)", clause[m.end():])
@@ -149,63 +136,15 @@ def _en_led(clause: str, m: "re.Match[str]") -> bool:
 _EN_NOUN_AFTER = re.compile(r" ?(?:body|bodies|encoding|logs?|config)\b", re.I)
 _EN_OTHER_SUBJECT = re.compile(r"\b(?:the|a|an|my|our|its|their|this|that)\s+\w+\s+(?:writes|returns|emits|sends|produces|outputs|prints|generates|stores|saves|serves|responds|replies)\s+"
                                r"(?:in|as|with|into|using|via)\s+(?:(?:a|an|the|valid|raw)\s+){0,2}json$", re.I)
-# Sentence shape only (closed word sets), for JSON that describes a noun: another subject with its own determiner after a plural noun and
-# a phrase that starts with a preposition after its verb; a participle before "with JSON output" or "in JSON mode"; "JSON mode on"; "with
-# JSON" and a plural noun. What is not told by the shape alone is a request.
-_EN_DET = {"the", "a", "an", "my", "our", "its", "their", "this", "that", "these", "those", "your"}
-_EN_JOIN = {"and", "then", "or", "but", "also", "so", "plus", "while", "because", "if", "when", "whether", "which", "who", "why", "how", "what", "where", "of", "than", "to"}
-_EN_PREP = {"on", "at", "in", "during", "after", "before", "over", "per", "every", "for", "from", "under", "across", "through", "between", "within", "by"}
-_EN_TAIL = re.compile(r"\b(?:in|as|with|into|using|via)\s+(?:(?:a|an|the|valid|strict|raw|plain|single|one|pure|only)\s+){0,3}json$", re.I)
-_EN_MODE_STATE = re.compile(r"\s+(?:output|mode)\s+(?:on|off|enabled|disabled)\b", re.I)
-_EN_PARTICIPLE = re.compile(r"\b(\w+(?:ed|ing))\s+(?:with|for|in|on|using)\s+(?:(?:a|an|the)\s+)?json$", re.I)
-_EN_WITH_NOUN = re.compile(r"\bwith\s+(?:(?:a|an|the)\s+)?json$", re.I)
-_EN_PLURAL_AFTER = re.compile(r" ([a-z]{3,}s)\b", re.I)
-_EN_FORM_NOUN = {"objects", "arrays", "blocks", "formats", "documents", "lists", "strings", "lines", "responses", "answers", "results", "outputs", "values", "keys"}
-
-
-def _plural(word: str) -> bool:
-    return len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is"))
-
-
-def _en_relative(m: "re.Match[str]") -> bool:
-    """Whether the match holds a plural noun, a subject of its own with a determiner, its verb and a phrase that starts with a preposition,
-    then the JSON ("Show me the errors the app prints on startup in JSON"). A comma, a word that joins or opens a clause, or a verb of
-    answering anywhere in it makes it a request."""
-    tail = _EN_TAIL.search(m.group(0))
-    verb = re.search(r"\b" + _EN_VERB + r"\b", m.group(0), re.I)
-    if tail is None or verb is None or verb.end() > tail.start():
-        return False
-    rest = m.group(0)[verb.end():tail.start()]
-    if "," in rest or ";" in rest:
-        return False
-    words = [w.lower() for w in re.findall(r"[\w'/-]+", rest)]
-    if any(w in _EN_JOIN or re.fullmatch(_EN_VERB, w) for w in words):
-        return False
-    for i in range(1, len(words) - 3):
-        if words[i] in _EN_DET and _plural(words[i - 1]) and words[i - 1] not in _EN_DET:
-            return any(w in _EN_PREP for w in words[i + 3:])
-    return False
+_EN_OUTPUT_ON = re.compile(r"\s+(?:output|mode)\s+on(?=\s*(?:$|[.,;:!?)\]]|\s(?:and|or)\b))", re.I)  # "JSON output on" and then the end of the clause, a mark or and/or; "output on a line" is a place, so it stays a request
 
 
 def _en_describes(m: "re.Match[str]") -> bool:
     """Whether the JSON of the match is the form of another thing: a noun it is the body or config of, unless the verb is one of answering,
-    or what another subject writes right before it ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON")."""
-    answering = re.search(r"\b(?:answer|respond|reply)\b", m.group(0), re.I) is not None
-    if _EN_NOUN_AFTER.match(m.string, m.end()) is not None and not answering:
-        return True
-    if answering:
-        return _EN_OTHER_SUBJECT.search(m.group(0)) is not None
-    after = m.string[m.end():m.end() + 40]
-    if _EN_MODE_STATE.match(after):
-        return True
-    part = _EN_PARTICIPLE.search(m.group(0))
-    if part and re.match(_EN_VERB, part.group(1), re.I) is None and re.match(r" ?(?:output|mode)\b", after, re.I):
-        return True
-    if _EN_WITH_NOUN.search(m.group(0)):
-        plural = _EN_PLURAL_AFTER.match(after)
-        if plural and plural.group(1).lower() not in _EN_FORM_NOUN and _plural(plural.group(1).lower()):
-            return True
-    return _EN_OTHER_SUBJECT.search(m.group(0)) is not None or _en_relative(m)
+    or what another subject writes right before it ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON"),
+    or a stated state ("Show the connections with JSON output on")."""
+    noun = _EN_NOUN_AFTER.match(m.string, m.end()) is not None and re.search(r"\b(?:answer|respond|reply)\b", m.group(0), re.I) is None
+    return noun or _EN_OTHER_SUBJECT.search(m.group(0)) is not None or _EN_OUTPUT_ON.match(m.string, m.end()) is not None
 
 
 def mentions(question: Optional[str]) -> bool:
