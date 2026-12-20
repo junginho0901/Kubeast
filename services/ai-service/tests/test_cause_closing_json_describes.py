@@ -15,6 +15,12 @@ ASKS = [
     "My checkout is slow: respond in JSON",
     "The database is slow, return the diagnosis in JSON format",
     "Show me the 5xx rate in JSON",
+    "Why is the mailer stuck? Respond with a JSON body",
+    "Find out why the queue grows and print it as JSON output",
+    "Why do the uploads fail? Answer in JSON mode",
+    "Print why the gateway returns 502 as JSON",
+    "메일 발송이 왜 멈췄는지 JSON으로 정확한 이유 알려줘",
+    "업로드가 왜 느린지 JSON으로 짧은 요약 부탁해",
 ]
 
 NOT_ASKS = [
