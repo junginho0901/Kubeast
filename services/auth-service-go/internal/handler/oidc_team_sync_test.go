@@ -294,9 +294,9 @@ func TestGraphGroupsReachTheTeamSync(t *testing.T) {
 
 func TestAdminOIDCGroupsPreviewNamesTheTeams(t *testing.T) {
 	h := googleGroupsHandler(&memAuditStore{}, directory)
-	h.cfg.OIDC.TeamSync = config.TeamSyncConfig{Enabled: true, MaxGroups: 200, Mapping: map[string]string{"all@jobplanet.com": "everyone"}}
+	h.cfg.OIDC.TeamSync = config.TeamSyncConfig{Enabled: true, MaxGroups: 200, Mapping: map[string]string{"all@example.com": "everyone"}}
 	w := httptest.NewRecorder()
-	h.AdminOIDCGroups(w, adminGroupsRequest("whchoi@jobplanet.com"))
+	h.AdminOIDCGroups(w, adminGroupsRequest("member-user@example.com"))
 	var out struct {
 		Teams []string `json:"teams"`
 	}
