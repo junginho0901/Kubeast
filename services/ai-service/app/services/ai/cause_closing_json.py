@@ -89,8 +89,8 @@ _KO_DESCRIBING = {"쓴", "둔", "준", "낸", "만든", "보낸", "남긴", "올
 
 
 # a noun of an action + "한" ("응답한", "출력한") or the past form of a verb ("받은", "읽은") describes a noun; an adjective ("정확한", "짧은") does not
-_KO_ACTION = ("응답", "출력", "요청", "반환", "전송", "발송", "수신", "송신", "생성", "기록", "호출", "실행", "발생", "처리", "저장", "작성", "변환", "제공", "리턴", "로깅")
-_KO_PAST = ("받은", "얻은", "읽은", "찾은", "넣은", "모은", "묶은", "뽑은", "찍은", "닫은", "푼", "내린", "던진", "가져온", "불러온")
+_KO_ACTION = ("응답", "출력", "요청", "반환", "전송", "발송", "수신", "송신", "생성", "기록", "호출", "실행", "처리", "저장", "작성", "변환", "제공", "리턴", "로깅")
+_KO_PAST = ("받은", "얻은", "읽은", "넣은", "모은", "묶은", "뽑은", "찍은", "닫은", "푼", "던진", "가져온", "불러온")
 
 
 def _describing(word: str) -> bool:
@@ -143,41 +143,65 @@ def _en_led(clause: str, m: "re.Match[str]") -> bool:
 _EN_NOUN_AFTER = re.compile(r" ?(?:body|bodies|encoding|logs?|config)\b", re.I)
 _EN_FORM_AFTER = re.compile(r" ?(?:output|mode)\b", re.I)
 _EN_OTHER_SUBJECT = re.compile(r"\b(?:the|a|an|my|our|its|their|this|that)\s+\w+\s+(?:writes|returns|emits|sends|produces|outputs|prints|generates|stores|saves|serves|responds|replies)\b"
-                               r"(?:\s+[^\s.?!]+){0,6}?\s+(?:in|as|with|into|using|via)\s+(?:(?:a|an|the|valid|raw)\s+){0,2}json$", re.I)
+                               r"(?P<mid>(?:\s+[^\s.?!]+){0,6}?)\s+(?:in|as|with|into|using|via)\s+(?:(?:a|an|the|valid|raw)\s+){0,2}json$", re.I)
 _EN_CLAUSE_WORD = {"why", "how", "what", "when", "where", "whether", "if", "that", "because", "and", "but", "so", "while", "which", "who"}
+# a word that joins or opens a clause: after the noun, the other subject's clause is over, and a verb that follows it is the one asked
+_EN_CLAUSE_JOIN = {"and", "then", "or", "but", "also", "so", "plus", "while", "because", "if", "when", "whether", "which", "who", "why", "how", "what", "where"}
+# words that put more than one noun phrase, or a clause, into the object of a verb ("the cause of the outage", "what happened", "the cause and the fix")
+_EN_FUNCTION = _EN_CLAUSE_JOIN | {"of", "for", "in", "on", "at", "from", "during", "about", "per", "over", "by", "between", "after", "before", "than", "to", "with", "as", "into", "via", "using", "under", "through", "across"}
 _EN_TAIL = re.compile(r"\b(?:in|as|with|into|using|via)\s+(?:(?:a|an|the|valid|strict|raw|plain|single|one|pure|only)\s+){0,3}json$", re.I)
 _EN_PRONOUN = {"me", "to", "it", "that", "this", "them", "these", "those", "everything", "all", "of", "the", "a", "an", "your"}
-_EN_ANSWER_NOUN = {"answer", "answers", "reply", "result", "results", "cause", "causes", "reason", "reasons", "diagnosis", "summary", "analysis", "findings",
-                   "explanation", "verdict", "conclusion", "output", "report"}
+# plural nouns that are the answer itself (a plural object is otherwise read as a list of things: "Show failed requests in JSON mode")
+_EN_ANSWER_NOUN = {"answers", "replies", "results", "causes", "reasons", "summaries", "findings", "explanations", "verdicts", "conclusions", "reports", "diagnoses", "analyses", "assessments"}
+_EN_ANSWER_SUFFIX = ("tions", "sions", "ings")
 
 
 def _en_object(m: "re.Match[str]") -> list:
-    """The words between the verb of the match and the "in JSON" that follows them, without the words that stand for the answer itself."""
+    """The words between the verb of the match and the "in JSON" that follows them."""
     verb = re.search(r"\b" + _EN_VERB + r"\b", m.group(0), re.I)
     rest = _EN_TAIL.sub("", m.group(0)[verb.end():]) if verb else ""
-    return [w for w in re.findall(r"[\w'-]+", rest) if w.lower() not in _EN_PRONOUN]
+    return [w.lower() for w in re.findall(r"[\w'-]+", rest)]
+
+
+def _en_listed(words: list) -> bool:
+    """Whether the object words are one plain noun phrase that ends in a plural noun that is no answer, with at most a participle after it
+    ("failed requests", "the exporters running"): any word that joins, opens a clause or takes another noun ("of", "and", "what") makes it a request."""
+    if not words or any(w in _EN_FUNCTION for w in words):
+        return False
+    words = [w for w in words if w not in _EN_PRONOUN]
+    if words and words[-1].endswith(("ed", "ing")) and len(words) > 1:
+        words = words[:-1]
+    if not words:
+        return False
+    head = words[-1]
+    plural = len(head) > 3 and head.endswith("s") and not head.endswith(("ss", "us", "is"))
+    return plural and head not in _EN_ANSWER_NOUN and not head.endswith(_EN_ANSWER_SUFFIX)
 
 
 def _en_other_subject(m: "re.Match[str]") -> bool:
-    """Whether the match holds what another subject writes ("the errors the app prints on startup in JSON"): its subject follows a noun, not a
-    word that opens a clause ("print why the gateway returns 502 as JSON" asks)."""
+    """Whether the match holds what another subject writes ("the errors the app prints on startup in JSON"): its subject follows a noun
+    phrase with no clause word or "of" in it ("print why the gateway returns 502 as JSON", "the number of bytes the service sends in JSON" ask),
+    and no word that joins a clause or asks stands between its verb and the JSON ("... writes and answer in JSON" asks)."""
     text = m.group(0)
     for found in _EN_OTHER_SUBJECT.finditer(text):
-        before = re.findall(r"[\w'-]+", text[:found.start()])
-        if before and before[-1].lower() not in _EN_CLAUSE_WORD:
-            return True
+        before = [w.lower() for w in re.findall(r"[\w'-]+", text[:found.start()])]
+        if not before or before[-1] in _EN_CLAUSE_WORD or any(w in _EN_CLAUSE_JOIN or w == "of" for w in before[1:]):
+            continue
+        mid = found.group("mid").split()
+        if any(w.endswith((",", ";")) or w.lower().strip(",;") in _EN_CLAUSE_JOIN or re.fullmatch(_EN_VERB, w.lower().strip(",;")) for w in mid):
+            continue
+        return True
     return False
 
 
 def _en_describes(m: "re.Match[str]") -> bool:
     """Whether the JSON of the match is the form of another thing: a noun it is the body or config of, unless the verb is one of answering,
-    the output or mode of an object that is no answer ("Show failed requests with JSON output"; "Print it as JSON output" asks), or what
-    another subject writes ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON")."""
+    the output or mode of a plain list of plural things ("Show failed requests with JSON output"; "Give me the cause of the outage in JSON
+    output" asks), or what another subject writes ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON")."""
     answering = re.search(r"\b(?:answer|respond|reply)\b", m.group(0), re.I) is not None
     noun = _EN_NOUN_AFTER.match(m.string, m.end()) is not None and not answering
     if not noun and not answering and _EN_FORM_AFTER.match(m.string, m.end()) is not None:
-        words = _en_object(m)
-        noun = bool(words) and words[-1].lower() not in _EN_ANSWER_NOUN
+        noun = _en_listed(_en_object(m))
     return noun or _en_other_subject(m)
 
 
