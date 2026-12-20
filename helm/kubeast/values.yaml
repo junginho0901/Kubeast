@@ -793,7 +793,7 @@ ai:
   # requests before the objects (traces_tags for the service names, traces_search
   # or traces_compare on the failing service, traces_get for one trace, then the
   # logs and state of the service it points at), and traces_tags is offered
-  # inside the 20 tools. For a symptom on the requests' way (a failing or slow
+  # inside the 24 tools. For a symptom on the requests' way (a failing or slow
   # request, a refused or timed-out connection) the reads of the trace tools
   # count as an axis of their own, not as logs, so the note before the answer
   # names the traces when no call read them.
@@ -1032,9 +1032,10 @@ ai:
   # name text, which does not say the series or its exporter is missing. Off: as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   metricNameParts: false
-  # With ai.causeMode: no note is given before an answer, whatever its axes, checks or open
-  # hypotheses: the draft of the first run is the answer, in AI Chat on an API key or a Claude
-  # subscription and in an alert investigation. The switches that shape a note (causeLeanNote,
+  # With ai.causeMode: no axes, checks or open-hypotheses note is given before an answer: the draft
+  # of the first run is the answer, in AI Chat on an API key or a Claude subscription and in an
+  # alert investigation. The notes of ai.causeEndedNote and ai.causeClosingJson are their own and
+  # still come. The switches that shape a note (causeLeanNote,
   # causeOneNote, causeNoteKeepsForm, causeNoteDraftAtLimit, causeNoteTargetOnly,
   # causeNoteKeepDraft, causeNoteTurns) keep their values and do nothing while no note comes;
   # the cause record's note_gate says no_note (with ai.causeNoteTurns). With no note left to give,
@@ -1197,7 +1198,7 @@ ai:
   # leave out "one to three calls are enough", "only the objects issues
   # names", "answer from one source" and "stop searching" for a short rule to
   # gather evidence from several places, the chat's tool lists name only the
-  # tools offered, at most 20 read tools are offered (a fixed order among the
+  # tools offered, at most 24 read tools are offered (a fixed order among the
   # ones the role and the cluster's features allow), and code counts the
   # places each call read (workload state, logs, changes, the Service,
   # NetworkPolicies, DNS, config, resource use, admission, scheduling).
