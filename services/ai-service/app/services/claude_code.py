@@ -860,7 +860,7 @@ class TurnResult:
     tool_calls: int = 0
     turns: int = 0                 # the model responses seen: a response's tool calls share its number
     finish_reason: Optional[str] = None  # stop, max_turns, or length: the last answer stopped at its length (_Stop)
-    cc_turns: int = 0              # Claude Code's own turn count: its result's num_turns, which the dev-r8 record shows runs past a run's max_turns without a cut (its limit is assumed to count model responses, not read from its source) (the usage lines when it gives none), one less on a run cut at max_turns
+    cc_turns: int = 0              # Claude Code's own turn count: its result's num_turns, which a recorded run shows going past a run's max_turns without a cut (its limit is assumed to count model responses, not read from its source) (the usage lines when it gives none), one less on a run cut at max_turns
     usage: Optional[dict] = None
     calls: list = field(default_factory=list)  # the run's usage one line per model response (calls_of); their sum is `usage`
 
