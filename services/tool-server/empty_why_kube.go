@@ -90,16 +90,17 @@ func firstEquality(eq map[string]string, labels []string) string {
 	return ""
 }
 
-// kubeInputFromPromQL reads the namespace and the pod the first selector of a PromQL text names exactly.
+// kubeInputFromPromQL reads the namespace and the pod a PromQL text names exactly: the pod with the namespace of its own
+// selector, else the first namespace named (a pod in the namespace of another selector is no pod named there).
 func kubeInputFromPromQL(promql string) kubeInput {
 	var in kubeInput
 	for _, s := range promSelectors(promql) {
 		eq := selectorEqualities(s.text)
+		if pod := firstEquality(eq, kubePodLabels); pod != "" {
+			return kubeInput{namespace: firstEquality(eq, kubeNamespaceLabels), pod: pod}
+		}
 		if in.namespace == "" {
 			in.namespace = firstEquality(eq, kubeNamespaceLabels)
-		}
-		if in.pod == "" {
-			in.pod = firstEquality(eq, kubePodLabels)
 		}
 	}
 	return in
