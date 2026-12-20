@@ -308,7 +308,7 @@ func promMoreWhy(ctx context.Context, headers http.Header, promql string, isRang
 		counts := make([]int, len(sels))
 		allRead, zero := true, -1
 		for i, s := range sels {
-			counts[i] = w.selectorCount(clipSelector(s.text))
+			counts[i] = w.selectorCount(s.text)
 			if counts[i] < 0 {
 				allRead = false
 			} else if counts[i] == 0 && zero < 0 {
