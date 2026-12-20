@@ -153,6 +153,7 @@ func TestEmptyWhy_FilteringQueriesAndRanges(t *testing.T) {
 	}{
 		{`increase(kube_x{namespace="a"}[1h]) > 0`, true},
 		{`kube_x{namespace="a"} unless on (pod) kube_y{namespace="a"}`, true},
+		{`kube_x{namespace="a"} != kube_y{namespace="a"}`, true},
 		{`sum(kube_x{namespace="a"})`, false},
 	} {
 		fakeK8sService(t, func(r *http.Request) (int, string) { return promReply(r, count) })
@@ -197,7 +198,10 @@ func TestEmptyWhy_BoolComparisonsOrAndQuotedWordsDoNotFilter(t *testing.T) {
 			t.Fatalf("%s: %v %s", promql, err, out)
 		}
 	}
-	for _, promql := range []string{`foo{a="b"} > 0`, `foo{a="b"} unless on (pod) bar{c="d"}`, `foo{a="b"} > 0.9`} {
+	// a comparison of one vector with another leaves an empty answer that is the answer, as one against a number does
+	for _, promql := range []string{`foo{a="b"} > 0`, `foo{a="b"} unless on (pod) bar{c="d"}`, `foo{a="b"} > 0.9`,
+		`kube_deployment_spec_replicas{namespace="a"} != kube_deployment_status_replicas_available{namespace="a"}`,
+		`sum(a{x="1"}) by (pod) > sum(b{x="1"}) by (pod)`, `sum(a{x="1"}) > sum(b{x="1"})`} {
 		if !filtersOut.MatchString(stripPromStrings(promql)) {
 			t.Fatalf("%s is a filter", promql)
 		}

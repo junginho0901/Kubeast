@@ -107,15 +107,20 @@ func promEmptyWhy(ctx context.Context, headers http.Header, promql string, isRan
 	return "No series matched; whether " + metric + " exists in the store could not be read. It read " + span + ". " + filtersWhy(promql) + more
 }
 
-// filtersOut finds a comparison against a number, or a set or join operator, in a PromQL text: what can leave an empty answer
+// filtersOut finds a comparison against a number or another vector, or a set or join operator, in a PromQL text: what can leave an empty answer
 // that is the answer.
-var filtersOut = regexp.MustCompile(`\)\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\}\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\s(and|unless)\s|\bon\s*\(|\bignoring\s*\(|\s(==|>=|<=|!=|>|<)\s+[-0-9.]`)
+var filtersOut = regexp.MustCompile(`\)\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\}\s*(==|!=|>=|<=|>|<)\s*[-0-9.(]|\s(and|unless)\s|\bon\s*\(|\bignoring\s*\(|\s(==|>=|<=|!=|>|<)\s+[-0-9.]|\}\s*(==|!=|>=|<=|>|<)\s*[a-zA-Z_:]|\)\s*(?:(?:by|without)\s*\([^)]*\)\s*)?(==|!=|>=|<=|>|<)\s*[a-zA-Z_:]`)
 
 // promStringLiteral is a quoted PromQL string: "…", '…' or `…`, with backslash escapes in the first two.
 var promStringLiteral = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`[^`]*`")
 
-// stripPromStrings empties the quoted strings of a PromQL text, so a word or operator inside a matcher value is not read as one.
-func stripPromStrings(promql string) string { return promStringLiteral.ReplaceAllString(promql, `""`) }
+var promBoolWord = regexp.MustCompile(`\bbool\b`)
+
+// stripPromStrings empties the quoted strings of a PromQL text, so a word or operator inside a matcher value is not read as one,
+// and takes the bool modifier out, which a comparison against a vector would otherwise show as a name.
+func stripPromStrings(promql string) string {
+	return promBoolWord.ReplaceAllString(promStringLiteral.ReplaceAllString(promql, `""`), "#")
+}
 
 // filtersWhy says that a query with a filter can be empty because nothing passed it, which is then the answer.
 func filtersWhy(promql string) string {
