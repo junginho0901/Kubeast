@@ -20,7 +20,7 @@ beforeAll(async () => {
 
 const key = ['workload-revision-diff', 'deployments', 'app', 'web', 0, 0]
 const failed = (status: number) => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
   const error = Object.assign(new Error(`status ${status}`), { response: { status } })
   qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: 'error', error, fetchStatus: 'idle', data: undefined, errorUpdateCount: 1, errorUpdatedAt: Date.now() })
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(RevisionDiffPanel, { namespace: 'app', name: 'web', kind: 'deployments' }))))
