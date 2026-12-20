@@ -85,9 +85,11 @@ _PLAIN_LEAD = {"", "and", "then", "also", "now", "just"}
 _KO_CONNECTING = re.compile(r"[어여려]$")
 
 
+_KO_DESCRIBING = {"쓴", "둔", "준", "낸", "만든", "보낸", "남긴", "올린", "담긴", "담은", "나온", "찍힌", "쓰인", "이루어진"}  # a noun that ends in ㄴ ("원인", "진단") is no such word
+
+
 def _describing(word: str) -> bool:
-    last = word[-1:]
-    return bool(last) and (last in "는던은" or ("가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 == 4))
+    return word.endswith(("는", "던", "은", "된", "한")) or word in _KO_DESCRIBING
 
 
 _EN_C = re.compile(r"\b(?:your|the final|the whole) (?:(?:final|whole|full|entire|last) )?(?:answer|response|reply|output)\b[^.?!\n]{0,40}?"
@@ -125,7 +127,20 @@ def _en_led(clause: str, m: "re.Match[str]") -> bool:
     lead = m.group("lead")
     word = lead.strip(" .,;:!?").lower()
     plain = word in _PLAIN_LEAD if word else lead != ""  # a bare comma or dot leads as plainly as "and"
-    return plain and _SUBJECT.match(clause) is not None
+    if not plain or _SUBJECT.match(clause) is None:
+        return False
+    # with "is", "was", "has" or "got" before it, or "me" in it, the clause holds its subject's state and then asks ("The checkout is slow, answer in JSON")
+    return re.search(r"\b(?:is|was|has|got)\b", m.string[:m.start()], re.I) is None and re.search(r"\bme\b", m.group(0), re.I) is None
+
+
+_EN_NOUN_AFTER = re.compile(r" ?(?:body|bodies|output|mode|encoding|logs?|config)\b", re.I)
+_EN_OTHER_SUBJECT = re.compile(r"\b(?:the|a|an|my|our|its|their|this|that)\s+\w+\s+(?:writes|returns|emits|sends|produces|outputs|prints|generates|stores|saves|serves|responds|replies)\b", re.I)
+
+
+def _en_describes(m: "re.Match[str]") -> bool:
+    """Whether the JSON of the match is the form of another thing: a noun it is the body, mode or output of, or what another subject writes
+    ("Show failed requests with a JSON body", "Give me the errors the app writes in JSON")."""
+    return _EN_NOUN_AFTER.match(m.string, m.end()) is not None or _EN_OTHER_SUBJECT.search(m.group(0)) is not None
 
 
 def mentions(question: Optional[str]) -> bool:
@@ -171,6 +186,8 @@ def asked(question: Optional[str]) -> bool:
                     if pattern is _KO and _ko_describes(window, m):
                         continue
                     if pattern in (_EN_A, _EN_B, _EN_F) and _en_led(clause, m):
+                        continue
+                    if pattern in (_EN_A, _EN_F) and _en_describes(m):
                         continue
                     return True
             if not clause.endswith("?") and any(not _negated(window, m) for m in _EN_D.finditer(window)):
