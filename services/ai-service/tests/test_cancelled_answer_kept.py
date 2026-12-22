@@ -55,7 +55,7 @@ class Rows:
 
 
 async def cancelled_turn(monkeypatch, replies, hang_in_context=False, after_hang=None, after_cancel=None, question="well?",
-                         make_service=None):
+                         make_service=None, hang_in_tool=False):
     """Runs a turn, cancels it once it reached the hang and lets the spawned tasks finish; returns the saved rows."""
     from app.services.ai import streaming
 
@@ -105,6 +105,9 @@ async def cancelled_turn(monkeypatch, replies, hang_in_context=False, after_hang
         return stream(replies.pop(0), reached)
 
     async def execute(tool, tool_args, ctx):
+        if hang_in_tool:
+            reached.set()
+            await asyncio.Event().wait()
         return json.dumps({"ok": True})
 
     tools = [{"type": "function", "function": {"name": "get_cluster_overview", "parameters": {"type": "object", "properties": {}}}}]
@@ -178,6 +181,18 @@ async def test_a_turn_cancelled_before_it_wrote_anything_saves_no_message(monkey
 
 
 @pytest.mark.asyncio
+async def test_a_turn_cancelled_inside_its_first_tool_saves_no_empty_answer(monkeypatch):
+    # An answer with no text and no finished call would be drawn as one still on its way.
+    saved = await cancelled_turn(monkeypatch, [[tool_call_chunk("get_cluster_overview")]], hang_in_tool=True)
+    assert [m["role"] for m in saved] == ["user"]
+
+
+async def test_the_text_before_a_tool_the_cancel_cut_is_kept(monkeypatch):
+    saved = await cancelled_turn(monkeypatch, [[text_chunk("Looking."), tool_call_chunk("get_cluster_overview")]],
+                                 hang_in_tool=True)
+    assert [(m["role"], m["content"]) for m in saved][1:] == [("assistant", "Looking.")]
+
+
 async def test_a_cancel_after_the_answer_was_saved_adds_no_second_message(monkeypatch):
     saved = await cancelled_turn(monkeypatch, [[text_chunk("All fine.", finish="stop")]], hang_in_context=True)
     assert len(answers(saved)) == 1
