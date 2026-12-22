@@ -336,12 +336,13 @@ export default function Layout() {
             {navGroups
               .filter((group) => groupItems(group).length > 0)
               .map((group) => (
-                <div key={group.label} className="space-y-0.5">
+                <div key={group.label} className="space-y-0.5 border-t border-hairline pt-2 first:border-t-0 first:pt-0">
+                  {/* a group's name: smaller, spaced and dimmer than its entries, which sit indented under it */}
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className={`w-full flex items-center rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400 ${
-                      openGroups[group.id] ? 'text-slate-200' : 'text-slate-500 hover:text-slate-300'
+                    className={`w-full flex items-center rounded-lg px-4 py-1.5 text-[11px] font-semibold tracking-wider transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400 ${
+                      openGroups[group.id] ? 'text-slate-400' : 'text-slate-500 hover:text-slate-300'
                     }`}
                   >
                     <span>{group.label}</span>
@@ -369,7 +370,7 @@ export default function Layout() {
                             title={item.name}
                             aria-current={isActive ? 'page' : undefined}
                             className={`
-                              relative flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400
+                              relative flex items-center gap-3 pl-6 pr-4 py-2.5 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400
                               ${isActive ? 'bg-slate-700 text-ink sidebar-selected' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'}
                             `}
                           >
