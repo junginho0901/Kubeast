@@ -217,6 +217,74 @@ func TestAlertmanagerConfigAsJSONObject(t *testing.T) {
 	}
 }
 
+// lastAppliedOf is what kubectl apply keeps in the annotation: the whole ConfigMap as one line of JSON.
+func lastAppliedOf(t *testing.T) string {
+	t.Helper()
+	obj := map[string]any{
+		"apiVersion": "v1", "kind": "ConfigMap",
+		"metadata": map[string]any{"name": "am"},
+		"data":     map[string]any{"alertmanager.yml": amConfig},
+	}
+	raw, err := json.Marshal(obj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw) + "\n"
+}
+
+func TestLastAppliedCopyInYAMLText(t *testing.T) {
+	la := lastAppliedOf(t)
+	for name, in := range map[string]string{
+		"block":  "apiVersion: v1\ndata:\n  alertmanager.yml: |\n" + indentBlock(amConfig, "    ") + "\nkind: ConfigMap\nmetadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      " + strings.TrimSpace(la) + "\n  name: am\n",
+		"quoted": "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: '" + strings.ReplaceAll(strings.TrimSpace(la), "'", "''") + "'\n  name: am\n",
+	} {
+		out, st := Text(in, on())
+		for _, v := range amSecrets {
+			if strings.Contains(out, v) {
+				t.Errorf("%s: %q still present:\n%s", name, v, out)
+			}
+		}
+		if !strings.Contains(out, "name: am") || !strings.Contains(out, "last-applied-configuration:") || st.Kinds["alertmanager"] == 0 {
+			t.Errorf("%s: kept words or stats off: %+v\n%s", name, st, out)
+		}
+	}
+}
+
+func TestLastAppliedCopyInJSONObjectAndDecodedObject(t *testing.T) {
+	la := lastAppliedOf(t)
+	obj := map[string]any{"kind": "ConfigMap", "metadata": map[string]any{"name": "am", "annotations": map[string]any{lastAppliedName: la, "other": "plain"}}}
+	raw, _ := json.Marshal(obj)
+	out, _, ok := JSONNumbered(string(raw), on(), nil)
+	if !ok {
+		t.Fatal("not json")
+	}
+	if strings.Contains(out, "path-w1") || strings.Contains(out, "rk-p1") || strings.Contains(out, "bt-t1") {
+		t.Errorf("json: still present:\n%s", out)
+	}
+	var back map[string]any
+	if err := json.Unmarshal([]byte(out), &back); err != nil {
+		t.Fatalf("not JSON: %v", err)
+	}
+	anno := back["metadata"].(map[string]any)["annotations"].(map[string]any)
+	if anno["other"] != "plain" || !strings.Contains(anno[lastAppliedName].(string), `"name":"am"`) {
+		t.Errorf("annotations: %v", anno)
+	}
+	// Object: a decoded value, as the Helm values screen and the last-applied reader hold it
+	var dec map[string]any
+	_ = json.Unmarshal(raw, &dec)
+	res, st := Object(dec, on())
+	text, _ := json.Marshal(res)
+	if strings.Contains(string(text), "path-w1") || strings.Contains(string(text), "rk-p1") || st.Kinds["alertmanager"] == 0 {
+		t.Errorf("Object: still present or uncounted %+v:\n%s", st, text)
+	}
+	crd := map[string]any{"spec": map[string]any{"receivers": []any{map[string]any{"name": "a", "webhookConfigs": []any{map[string]any{"url": "http://j.example.invalid/path-j1", "sendResolved": true}}}}}}
+	res, _ = Object(crd, on())
+	text, _ = json.Marshal(res)
+	if strings.Contains(string(text), "path-j1") || !strings.Contains(string(text), `"sendResolved":true`) {
+		t.Errorf("Object CRD: %s", text)
+	}
+}
+
 func TestAlertmanagerDoesNotCountAValueTheKeyRuleMasked(t *testing.T) {
 	in := "receivers:\n- name: a\n  email_configs:\n  - to: x@example.invalid\n    auth_password: ap-1\n"
 	out, st := Text(in, on())

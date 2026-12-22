@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -1488,6 +1489,7 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         stats.add("secret", n)
     if not o.enabled:
         return text, stats
+    text = _mask_last_applied_text(text, o, stats)
     # Each rule first looks for what it cannot match without: most text goes through none of them.
     if o.on("private_key") and "PRIVATE KEY" in text:
         text = _sub_private_key(text, stats)
@@ -1703,6 +1705,93 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
     return "\n".join(out)
 
 
+# The annotation kubectl.kubernetes.io/last-applied-configuration of an object made by `kubectl apply` holds the whole
+# object again as one line of JSON (a ConfigMap's data as strings inside it). The line rules cannot read such a line, so
+# its value is read as JSON, goes through the object rules and is put back. Go twin: services/pkg/redact/lastapplied.go.
+# The JSON is written compact; Go keeps the source's spacing, which kubectl writes compact too.
+_LAST_APPLIED_LINE = re.compile(r"^([ \t]*)\"?" + re.escape(_LAST_APPLIED_NAME) + r"\"?:[ \t]*(.*)$")
+
+
+def _redact_json_value(s: str, o: Options) -> Optional[Tuple[str, Stats]]:
+    """The value as redacted JSON text and what that did, or None when it is not one JSON object or nothing changed."""
+    body = s.strip()
+    if not o.enabled or not body.startswith("{"):
+        return None
+    try:
+        obj = json.loads(body)
+    except ValueError:
+        return None
+    red, st = redact_object(obj, o)
+    if red == json.loads(body):
+        return None
+    return json.dumps(red, ensure_ascii=False, separators=(",", ":")), st
+
+
+def _mask_last_applied_text(text: str, o: Options, stats: Stats) -> str:
+    if _LAST_APPLIED_NAME not in text:
+        return text
+    o = Options(enabled=o.enabled, pii=False, disabled=o.disabled, numbered=o.numbered)  # personal data is read once, after this
+    lines = text.split("\n")
+    out: list = []
+    i = 0
+    while i < len(lines):
+        m = _LAST_APPLIED_LINE.match(lines[i])
+        rest = m.group(2).strip() if m else ""
+        if not m or not rest:
+            out.append(lines[i])
+            i += 1
+            continue
+        head = lines[i][:len(lines[i]) - len(m.group(2))]
+        indent = len(m.group(1))
+        if rest[0] in "|>":
+            body, end = [], i
+            for j in range(i + 1, len(lines)):
+                if lines[j].strip() == "":
+                    body.append("")
+                    continue
+                if _indent_of(lines[j]) <= indent:
+                    break
+                body.append(lines[j].strip())
+                end = j
+            if end == i:
+                out.append(lines[i])
+                i += 1
+                continue
+            joined = "\n".join(body).strip()
+            res = _redact_json_value(joined, o)
+            if res is None:
+                out.extend(lines[i:end + 1])
+            else:
+                pad = lines[i + 1][:_indent_of(lines[i + 1])]
+                out.extend([lines[i], pad + res[0]])
+                stats.merge(res[1])
+            i = end + 1
+            continue
+        res = None
+        wrap = None
+        if rest[0] == "'" and len(rest) >= 2 and rest[-1] == "'":
+            res = _redact_json_value(rest[1:-1].replace("''", "'"), o)
+            wrap = lambda s: "'" + s.replace("'", "''") + "'"
+        elif rest[0] == '"':
+            try:
+                decoded = json.loads(rest)
+            except ValueError:
+                decoded = None
+            if isinstance(decoded, str):
+                res = _redact_json_value(decoded, o)
+                wrap = lambda s: json.dumps(s, ensure_ascii=False)
+        elif rest[0] == "{":
+            res = _redact_json_value(rest, o)
+            wrap = lambda s: s
+        if res is None:
+            out.append(lines[i])
+        else:
+            out.append(head + wrap(res[0]))
+            stats.merge(res[1])
+        i += 1
+    return "\n".join(out)
+
+
 def _mask_secret_fields(value: dict, stats: Stats) -> None:
     """Mask what one mapping under a Secret holds of its values."""
     for f in _SECRET_VALUE_FIELDS:
@@ -1746,6 +1835,12 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
         for k, v in list(value.items()):
             if k in skip:
                 continue
+            if k == _LAST_APPLIED_NAME and isinstance(v, str) and not secret:
+                res = _redact_json_value(v, o)
+                if res is not None:
+                    value[k] = res[0] + v[len(v.rstrip()):]
+                    stats.merge(res[1])
+                    continue
             if _am == 2 and o.on("key_name") and isinstance(v, str) and v not in ("", _AM_PLACEHOLDER) and _am_key_is_secret(k):
                 value[k] = _AM_PLACEHOLDER  # Alertmanager configuration: services/pkg/redact/jsontext.go
                 stats.add("alertmanager", 1)

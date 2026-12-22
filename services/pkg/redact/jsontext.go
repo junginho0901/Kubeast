@@ -166,7 +166,16 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 		if isNumber {
 			value = w.src[m.valueStart:m.valEnd]
 		}
+		lastApplied, lastAppliedStats, lastAppliedChanged := "", Stats{}, false
+		if m.key == lastAppliedName && isString && !secret {
+			if red, st2, ok := redactJSONValue(value, w.opts); ok && red != value {
+				lastApplied, lastAppliedStats, lastAppliedChanged = red, st2, true
+			}
+		}
 		switch {
+		case lastAppliedChanged:
+			w.replace(m.valueStart, m.valEnd, jsonString(lastApplied))
+			w.st.merge(lastAppliedStats)
 		case secret && secretValueFields[m.key]:
 			w.secretField(m.valueStart, m.valEnd)
 		case secret && m.key == lastAppliedName && !isPlaceholderValue(value):
