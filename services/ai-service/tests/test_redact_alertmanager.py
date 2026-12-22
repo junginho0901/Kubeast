@@ -1,0 +1,46 @@
+"""The Alertmanager configuration rule of app/services/redact.py (Go twin: services/pkg/redact/alertmanager.go).
+
+The text shapes are in fixtures/redact_shape_cases.json, which the Go tests read too; this file holds the paths a text
+reaches the rule by in Python: an object's string value (a ConfigMap's `data`) and the counts.
+"""
+import copy
+
+from app.services import redact
+
+CONFIG = (
+    "receivers:\n"
+    "- name: team-a\n"
+    "  webhook_configs:\n"
+    "  - url: http://a.example.invalid/path-w1\n"
+    "    send_resolved: true\n"
+    "  slack_configs: [{api_url: http://a.example.invalid/path-s1, channel: '#ops'}]\n"
+    "- name: team-b\n"
+    "  pagerduty_configs:\n"
+    "  - routing_key: rk-p1\n"
+    "  - url: >-\n"
+    "      http://a.example.invalid/\n"
+    "      path-p2\n"
+)
+
+
+def test_a_configmap_value_in_an_object_is_masked_and_keeps_its_keys():
+    obj = {"kind": "ConfigMap", "metadata": {"name": "am"}, "data": {"alertmanager.yml": CONFIG, "other": "plain"}}
+    out, stats = redact.redact_object(copy.deepcopy(obj), redact.Options())
+    text = out["data"]["alertmanager.yml"]
+    for secret in ("path-w1", "path-s1", "rk-p1", "path-p2"):
+        assert secret not in text
+    for kept in ("name: team-a", "name: team-b", "webhook_configs:", "send_resolved: true", "channel: '#ops'"):
+        assert kept in text
+    assert out["data"]["other"] == "plain"
+    assert stats.kinds.get("alertmanager", 0) >= 4
+
+
+def test_the_rule_follows_the_key_name_switch():
+    opts = redact.Options(disabled={"key_name"})
+    out, _ = redact.redact_text(CONFIG, opts)
+    assert "path-w1" in out
+
+
+def test_a_text_that_is_not_an_alertmanager_config_is_left_alone():
+    text = "links:\n  url: http://d.example.invalid/x\nfoo_configs:\n- url: http://d.example.invalid/y\n"
+    assert redact.redact_text(text, redact.Options())[0] == text

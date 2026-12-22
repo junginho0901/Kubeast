@@ -1,6 +1,31 @@
 {
   "text": [
     {
+      "name": "alertmanager receiver addresses and tokens in block form",
+      "input": "global:\n  resolve_timeout: 5m\n  slack_api_url: http://a.example.invalid/g1\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: http://a.example.invalid/w1\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: cred-w2\n- name: team-b\n  pagerduty_configs:\n  - routing_key: rk-p1\n    url: http://a.example.invalid/p2\n",
+      "want": "global:\n  resolve_timeout: 5m\n  slack_api_url: <secret>\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: <secret>\n- name: team-b\n  pagerduty_configs:\n  - routing_key: <secret>\n    url: <secret>\n"
+    },
+    {
+      "name": "alertmanager receiver in flow form",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - {url: 'http://f.example.invalid/p1', send_resolved: true}\n- name: b\n  slack_configs: [{api_url: http://f.example.invalid/p2, channel: '#ops'}]\nroute:\n  receiver: a\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {url: <secret>, send_resolved: true}\n- name: b\n  slack_configs: [{api_url: <secret>, channel: '#ops'}]\nroute:\n  receiver: a\n"
+    },
+    {
+      "name": "alertmanager receiver address in a block scalar",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: >-\n      http://b.example.invalid/\n      path-b1\n    send_resolved: true\n- name: z\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n- name: z\n"
+    },
+    {
+      "name": "alertmanager config of the prometheus-operator resource in camelCase",
+      "input": "spec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: http://c.example.invalid/c1\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n",
+      "want": "spec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: <secret>\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n"
+    },
+    {
+      "name": "a url outside the receivers and global blocks of an alertmanager config stays",
+      "input": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: http://d.example.invalid/y\n",
+      "want": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n"
+    },
+    {
       "name": "a credential held in a block",
       "input": "token: |\n  fake-block-value\n  fake-second-line\nname: app\n",
       "want": "token: |\n  <REDACTED:token>\nname: app\n"
