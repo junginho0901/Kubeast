@@ -13,7 +13,8 @@ import (
 // A value is masked in block form (`url: x`), in flow form (`- {url: x}`, `webhook_configs: [{url: x}]`) and as a block
 // scalar (`url: >-` and the lines under it). Python twin: app/services/redact.py `_mask_alertmanager_config`.
 
-const alertmanagerPlaceholder = "<secret>"
+// The placeholder starts with `<REDACTED:` like every other one, so the Helm keep and the write refusals recognise it.
+const alertmanagerPlaceholder = "<REDACTED:alertmanager_secret>"
 
 // amKeyLine: `key: value` or `- key: value`. Group 1 = the indent and dashes before the key, 2 = key, 3 = from the colon
 // through the spaces after it, 4 = value.

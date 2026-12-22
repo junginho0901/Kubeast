@@ -312,6 +312,62 @@ func shownOf(t *testing.T, current map[string]interface{}) map[string]interface{
 	return shown
 }
 
+func kubePrometheusStackValues() map[string]interface{} {
+	return map[string]interface{}{
+		"alertmanager": map[string]interface{}{
+			"config": map[string]interface{}{
+				"global": map[string]interface{}{"resolve_timeout": "5m", "slack_api_url": "https://hooks.example.invalid/global-fake"},
+				"route":  map[string]interface{}{"receiver": "team-a"},
+				"receivers": []interface{}{
+					map[string]interface{}{
+						"name": "team-a",
+						"slack_configs": []interface{}{
+							map[string]interface{}{"api_url": "https://hooks.example.invalid/team-a-fake", "channel": "#ops"},
+						},
+					},
+				},
+			},
+		},
+		"replicas": 1,
+	}
+}
+
+// Alertmanager's receiver addresses are shown as a placeholder, and saving them as shown leaves the addresses where they were.
+func TestAlertmanagerAddressesShownMaskedStayWhenSavedWithoutReveal(t *testing.T) {
+	current := kubePrometheusStackValues()
+	shown := shownOf(t, current)
+	text := fmt.Sprint(shown)
+	for _, fake := range []string{"global-fake", "team-a-fake"} {
+		if strings.Contains(text, fake) {
+			t.Fatalf("the text still shows %s: %s", fake, text)
+		}
+	}
+	if n := strings.Count(text, maskMark); n != 2 {
+		t.Fatalf("the text shows %d placeholders, want 2: %s", n, text)
+	}
+	shown["replicas"] = 2
+	got, kept := keepMaskedValues(shown, current)
+	want := kubePrometheusStackValues()
+	want["replicas"] = 2
+	if len(kept.refused) > 0 || !reflect.DeepEqual(got, want) {
+		t.Errorf("refused %v, values %v", kept.refused, got)
+	}
+	if len(kept.places) != 2 {
+		t.Errorf("kept %v, want the two addresses", kept.places)
+	}
+}
+
+// The same placeholder anywhere else stands for nothing and is refused.
+func TestAlertmanagerPlaceholderElsewhereIsRefused(t *testing.T) {
+	current := kubePrometheusStackValues()
+	shown := shownOf(t, current)
+	shown["elsewhere"] = map[string]interface{}{"api_url": shown["alertmanager"].(map[string]interface{})["config"].(map[string]interface{})["global"].(map[string]interface{})["slack_api_url"]}
+	_, kept := keepMaskedValues(shown, current)
+	if want := []string{"elsewhere.api_url"}; !reflect.DeepEqual(kept.refused, want) {
+		t.Errorf("refused %v, want %v", kept.refused, want)
+	}
+}
+
 // The masks these tests write by hand are the ones the masked text really has.
 func TestTheseTestsWriteTheMasksTheTextHas(t *testing.T) {
 	shown := shownOf(t, threeUsers())
