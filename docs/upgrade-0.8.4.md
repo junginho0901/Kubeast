@@ -189,9 +189,9 @@ A few things of 0.8.4 have no value that turns them off, so they act as soon as 
 
 ### 1.18 An audit sink's webhook that redirects
 
-- An audit sink's webhook follows no redirect. An address that answers 301, 302 or 303 never received the rows, though they counted as sent; an address that answers 307 or 308 passed them on, and stops doing so with 0.8.4.
+- An audit sink's webhook follows no redirect. An address that answers 301, 302 or 303 never received the rows, and they counted as sent when the page it redirects to answered 2xx; those rows are not sent again. An address that answers 307 or 308 passed them on, and stops doing so with 0.8.4.
 - Before the upgrade, check each webhook sink's address and set the one it redirects to (`https://` where `http://` redirects, for example), in the sink's Secret or its `webhook.url`.
-- Until then the send fails and is tried again, and the sink's `last_error` names the redirect. The rows wait in the audit log and go out once the address is set.
+- Until then the send fails and is tried again, and the sink's `last_error` names the redirect. The rows wait in the audit log and go out once the address is set. auth-service reads the sink's Secret when it starts, so after changing the Secret alone restart it: `kubectl -n kubeast rollout restart deployment/auth-service`. A `webhook.url` changed with `helm upgrade` restarts it by itself.
 
 ## 2. Turning the first rows on
 
