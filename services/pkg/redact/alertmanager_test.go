@@ -39,7 +39,8 @@ receivers:
 var amSecrets = []string{"path-w1", "cred-w2", "path-s1", "rk-p1", "sk-p2", "path-p3", "bt-t1", "ap-e1", "hook-g1"}
 
 var amVisible = []string{"name: team-a", "name: team-b", "webhook_configs:", "slack_configs:", "pagerduty_configs:",
-	"url: <secret>", "api_url: <secret>", "routing_key: <secret>", "bot_token: <secret>", "credentials: <secret>",
+	"url: " + alertmanagerPlaceholder, "api_url: " + alertmanagerPlaceholder, "routing_key: " + alertmanagerPlaceholder,
+	"bot_token: " + alertmanagerPlaceholder, "credentials: " + alertmanagerPlaceholder,
 	"send_resolved: true", "type: Bearer", "channel: '#ops'", "chat_id: 123", "to: ops@example.invalid", "resolve_timeout: 5m"}
 
 func checkAM(t *testing.T, path, out string) {
@@ -70,6 +71,17 @@ func TestAlertmanagerConfigYAML(t *testing.T) {
 	checkAM(t, "yaml", out)
 	if !strings.Contains(out, "name: am") || st.Kinds["alertmanager"] == 0 {
 		t.Errorf("stats %+v\n%s", st, out)
+	}
+}
+
+// Every placeholder starts with `<REDACTED:`: the Helm keep and the write refusals know no other start.
+func TestAlertmanagerPlaceholderStartsLikeEveryOther(t *testing.T) {
+	if !strings.HasPrefix(alertmanagerPlaceholder, "<REDACTED:") {
+		t.Fatalf("placeholder %q does not start with <REDACTED:", alertmanagerPlaceholder)
+	}
+	out, _ := Text(amConfig, on())
+	if n, m := strings.Count(out, "<"), strings.Count(out, "<REDACTED:"); n == 0 || n != m {
+		t.Errorf("%d placeholders start with < and %d with <REDACTED::\n%s", n, m, out)
 	}
 }
 
@@ -154,7 +166,7 @@ func TestAlertmanagerBlockScalarValue(t *testing.T) {
 	if strings.Contains(out, "path-b") || strings.Contains(out, "b.example") {
 		t.Errorf("block value still present:\n%s", out)
 	}
-	want := "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n  - url: <secret>\n\n- name: z\n"
+	want := "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n  - url: <REDACTED:alertmanager_secret>\n\n- name: z\n"
 	if out != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out, want)
 	}
@@ -166,7 +178,7 @@ func TestAlertmanagerOperatorCRDCamelCase(t *testing.T) {
 	if strings.Contains(out, "path-c") {
 		t.Errorf("still present:\n%s", out)
 	}
-	for _, v := range []string{"name: team-a", "webhookConfigs:", "url: <secret>", "sendResolved: true", "name: slack-secret", "key: url", "channel: '#ops'", "receiver: team-a"} {
+	for _, v := range []string{"name: team-a", "webhookConfigs:", "url: <REDACTED:alertmanager_secret>", "sendResolved: true", "name: slack-secret", "key: url", "channel: '#ops'", "receiver: team-a"} {
 		if !strings.Contains(out, v) {
 			t.Errorf("%q missing:\n%s", v, out)
 		}

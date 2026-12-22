@@ -1577,10 +1577,10 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
 # services/pkg/redact/alertmanager.go — the rules, the keys and the shapes are the same, and the text cases of
 # tests/fixtures/redact_shape_cases.json hold the two to each other. Under `receivers:` (every `*_configs:` item) and
 # `global:` the values of `url`, `*_url`, `routing_key`, `service_key`, `user_key`, `bot_token`, `api_key`, `api_secret`,
-# `token`, `password`, `credentials`, `authorization`, `bearer_token`, `secret` and `auth_*` become `<secret>` in block
+# `token`, `password`, `credentials`, `authorization`, `bearer_token`, `secret` and `auth_*` become `<REDACTED:alertmanager_secret>` in block
 # form, flow form (`- {url: x}`, `webhook_configs: [{url: x}]`) and as a block scalar (`url: >-` and the lines under it);
 # keys and receiver names stay; the prometheus-operator camelCase spelling is read the same.
-_AM_PLACEHOLDER = "<secret>"
+_AM_PLACEHOLDER = "<REDACTED:alertmanager_secret>"
 _AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t]+)(.*)$')
 _AM_SECTION = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?:[ \t]*(?:#.*)?$')
 _AM_FLOW_HEAD = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?[ \t]*:[ \t]*[\[{]')

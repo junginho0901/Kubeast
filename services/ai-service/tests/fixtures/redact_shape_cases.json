@@ -3,42 +3,42 @@
     {
       "name": "alertmanager receiver addresses and tokens in block form",
       "input": "global:\n  resolve_timeout: 5m\n  slack_api_url: http://a.example.invalid/g1\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: http://a.example.invalid/w1\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: cred-w2\n- name: team-b\n  pagerduty_configs:\n  - routing_key: rk-p1\n    url: http://a.example.invalid/p2\n",
-      "want": "global:\n  resolve_timeout: 5m\n  slack_api_url: <secret>\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: <secret>\n- name: team-b\n  pagerduty_configs:\n  - routing_key: <secret>\n    url: <secret>\n"
+      "want": "global:\n  resolve_timeout: 5m\n  slack_api_url: <REDACTED:alertmanager_secret>\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: <REDACTED:alertmanager_secret>\n- name: team-b\n  pagerduty_configs:\n  - routing_key: <REDACTED:alertmanager_secret>\n    url: <REDACTED:alertmanager_secret>\n"
     },
     {
       "name": "alertmanager receiver in flow form",
       "input": "receivers:\n- name: a\n  webhook_configs:\n  - {url: 'http://f.example.invalid/p1', send_resolved: true}\n- name: b\n  slack_configs: [{api_url: http://f.example.invalid/p2, channel: '#ops'}]\nroute:\n  receiver: a\n",
-      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {url: <secret>, send_resolved: true}\n- name: b\n  slack_configs: [{api_url: <secret>, channel: '#ops'}]\nroute:\n  receiver: a\n"
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {url: <REDACTED:alertmanager_secret>, send_resolved: true}\n- name: b\n  slack_configs: [{api_url: <REDACTED:alertmanager_secret>, channel: '#ops'}]\nroute:\n  receiver: a\n"
     },
     {
       "name": "alertmanager receiver address in a block scalar",
       "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: >-\n      http://b.example.invalid/\n      path-b1\n    send_resolved: true\n- name: z\n",
-      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n- name: z\n"
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n- name: z\n"
     },
     {
       "name": "alertmanager config of the prometheus-operator resource in camelCase",
       "input": "spec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: http://c.example.invalid/c1\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n",
-      "want": "spec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: <secret>\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n"
+      "want": "spec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: <REDACTED:alertmanager_secret>\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n"
     },
     {
       "name": "alertmanager receiver written whole in flow form",
       "input": "receivers:\n- {name: a, webhook_configs: [{url: 'http://w.example.invalid/p1'}], email_configs: [{to: x@example.invalid, auth_password: ap-w2}]}\nroute:\n  receiver: a\n",
-      "want": "receivers:\n- {name: a, webhook_configs: [{url: <secret>}], email_configs: [{to: x@example.invalid, auth_password: <secret>}]}\nroute:\n  receiver: a\n"
+      "want": "receivers:\n- {name: a, webhook_configs: [{url: <REDACTED:alertmanager_secret>}], email_configs: [{to: x@example.invalid, auth_password: <REDACTED:alertmanager_secret>}]}\nroute:\n  receiver: a\n"
     },
     {
       "name": "last-applied annotation holds a copy of the alertmanager configuration as one line of JSON",
       "input": "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"data\":{\"alertmanager.yml\":\"receivers:\\n- name: a\\n  webhook_configs:\\n  - url: http://l.example.invalid/la1\\nroute:\\n  receiver: a\\n\"},\"kind\":\"ConfigMap\",\"metadata\":{\"name\":\"am\"}}\n  name: am\n",
-      "want": "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"data\":{\"alertmanager.yml\":\"receivers:\\n- name: a\\n  webhook_configs:\\n  - url: <secret>\\nroute:\\n  receiver: a\\n\"},\"kind\":\"ConfigMap\",\"metadata\":{\"name\":\"am\"}}\n  name: am\n"
+      "want": "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"data\":{\"alertmanager.yml\":\"receivers:\\n- name: a\\n  webhook_configs:\\n  - url: <REDACTED:alertmanager_secret>\\nroute:\\n  receiver: a\\n\"},\"kind\":\"ConfigMap\",\"metadata\":{\"name\":\"am\"}}\n  name: am\n"
     },
     {
       "name": "alertmanager flow value after a no-break space is one value as in Go",
       "input": "receivers:\n- name: a\n  webhook_configs:\n  - {url: http://n.example.invalid/\u00a0p1, send_resolved: true}\n",
-      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {url: <secret>, send_resolved: true}\n"
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {url: <REDACTED:alertmanager_secret>, send_resolved: true}\n"
     },
     {
       "name": "a url outside the receivers and global blocks of an alertmanager config stays",
       "input": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: http://d.example.invalid/y\n",
-      "want": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n"
+      "want": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n"
     },
     {
       "name": "a credential held in a block",
