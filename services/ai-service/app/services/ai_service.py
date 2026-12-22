@@ -3,6 +3,7 @@ AI 트러블슈팅 서비스
 """
 from bisect import bisect_right
 from typing import Callable, List, Dict, Optional, Any
+import contextlib
 import re
 import json
 import os
@@ -329,19 +330,21 @@ class AIService:
         audit_http: Optional[dict] = None,
         **files,
     ):
-        async for chunk in streaming_module.session_chat_stream(
-            self,
-            session_id,
-            message,
-            system_prompt_override=system_prompt_override,
-            tool_filter=tool_filter,
-            extra_context_block=extra_context_block,
-            title_prefix=title_prefix,
-            audit_actor=audit_actor,
-            audit_http=audit_http,
-            **files,  # attachments, only when the question has files (api._attachments_of)
-        ):
-            yield chunk
+        # closed with this stream, so a cut answer's cancel handling runs at once
+        async with contextlib.aclosing(streaming_module.session_chat_stream(
+                self,
+                session_id,
+                message,
+                system_prompt_override=system_prompt_override,
+                tool_filter=tool_filter,
+                extra_context_block=extra_context_block,
+                title_prefix=title_prefix,
+                audit_actor=audit_actor,
+                audit_http=audit_http,
+                **files,  # attachments, only when the question has files (api._attachments_of)
+        )) as answer:
+            async for chunk in answer:
+                yield chunk
 
     def _get_tools_definition(self) -> List[Dict]:
         from app.services.ai.tools import get_tools_definition

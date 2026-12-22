@@ -11,6 +11,7 @@
 # 형식 변경은 frontend 회귀.
 
 import asyncio
+import contextlib
 import json
 import time
 from typing import Callable, Optional, TYPE_CHECKING
@@ -170,25 +171,54 @@ def _ready_for_tool_block(out: str) -> str:
     return f"{out.rstrip()}\n{closing}\n\n" if closing else out
 
 
-async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_calls: list, turn_usage: dict, *, cut: bool = False) -> None:
+async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_calls: list, turn_usage: dict, *, asked: Optional[tuple] = None) -> None:
     """What a failed turn wrote stays with its question, marked failed (messages.usage, frontend turnUsage): a reload and
     the next model call would otherwise lose what its tools did. Awaited before the error event, so the list the screen
     reads on that event has it. A failure of this save must not take the turn's error with it.
-    cut: the turn was cancelled (a stop, a pod moved) and this runs as a task of its own, also marked cancelled. It saves
-    only while the question is still the newest message, since the screen saves the part a stop cut as well."""
+    asked, the question's (message id, text): the turn was cancelled (a stop, a pod moved) and this runs as a task of its
+    own. The page saves the part a stop cut, marked stopped, so it goes first: this waits SCREEN_SAVE_SECONDS for it
+    (not at all once the process is stopping) and saves only if the question is still the newest message."""
     wrote = any(kind == "tool" or str(value).strip() for kind, value in parts)
     if db is None or not (wrote or tool_calls):
         return
-    usage = usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)) or {}
+    usage = {**(usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)) or {}), "failed": True}
     try:
-        if cut:
-            newest = await db.get_messages(session_id, 1)
-            if not newest or newest[-1].role != "user":
-                return
-            usage = {**usage, "cancelled": True}
-        await db.add_message(session_id, "assistant", answer_markdown(parts, tool_calls), tool_calls=tool_calls or None, usage={**usage, "failed": True})
+        content = answer_markdown(parts, tool_calls)
+        if asked is None:
+            await db.add_message(session_id, "assistant", content, tool_calls=tool_calls or None, usage=usage)
+            return
+        await _wait_for_the_pages_save()
+        await db.add_answer(session_id, asked, content, tool_calls=tool_calls or None, usage=usage)
     except Exception as err:
         log.warning("Could not keep the failed answer of session %s: %s", session_id, safe_error(err))
+
+
+# How long a cut turn's save leaves the page to save the answer itself (ChatPanel handleStop, useChatHandlers).
+SCREEN_SAVE_SECONDS = 5.0
+# Set by the lifespan (main.py) when the process is told to stop: a save then waits for nothing.
+stopping: Optional[asyncio.Event] = None
+
+
+async def _wait_for_the_pages_save() -> None:
+    if stopping is None:
+        await asyncio.sleep(SCREEN_SAVE_SECONDS)
+        return
+    with contextlib.suppress(asyncio.TimeoutError):
+        await asyncio.wait_for(stopping.wait(), SCREEN_SAVE_SECONDS)
+
+
+def _note_shown(shown: list, event: str) -> None:
+    """Adds to shown (answer_markdown's parts) what an event puts on the screen: letters, or a tool block's place."""
+    if not event.startswith(('data: {"content":', 'data: {"function":')):
+        return
+    payload = json.loads(event[len("data: "):])
+    if "content" in payload:
+        if shown and shown[-1][0] == "text":
+            shown[-1] = ("text", shown[-1][1] + payload["content"])
+        else:
+            shown.append(("text", payload["content"]))
+    elif "call_id" in payload and ("tool", payload["call_id"]) not in shown:
+        shown.append(("tool", payload["call_id"]))
 
 
 def answer_markdown(parts: list, tool_calls: list) -> str:
@@ -404,19 +434,20 @@ def _spawn(coro) -> None:
     task.add_done_callback(_background_tasks.discard)
 
 
-def background_tasks_now() -> list:
-    """The tasks _spawn started that are still running at this moment."""
-    return [task for task in _background_tasks if not task.done()]
+# The chat turns under way. uvicorn cancels their requests and ends the lifespan at once, before a cancel has reached the
+# turn that hands its save to _spawn.
+_turns: set = set()
 
 
-async def settle_background(tasks: list, timeout: float) -> None:
-    """Waits up to timeout seconds for tasks (the lifespan's end: the saves and audit rows a cut turn handed to the loop);
-    those still running then are left as they are and counted in one log line."""
-    if not tasks:
-        return
-    _, left = await asyncio.wait(tasks, timeout=timeout)
-    if left:
-        log.warning("shutdown: %d background task(s) still running after %s s", len(left), timeout)
+async def settle_saves(timeout: float) -> None:
+    """Waits up to timeout seconds for the turns under way to end and for the tasks they handed to the loop (the saves and
+    audit rows of a cut turn); what is left then is counted in one log line. The lifespan's end."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while (_turns or _background_tasks) and loop.time() < deadline:
+        await asyncio.sleep(0.05)
+    if _turns or _background_tasks:
+        log.warning("shutdown: %d chat turn(s) and %d background task(s) still running after %s s", len(_turns), len(_background_tasks), timeout)
 
 
 async def _audit_chat_complete(
@@ -811,7 +842,25 @@ def _answer_numbers(service) -> Optional[Numbers]:
     return numbers if isinstance(numbers, Numbers) else None
 
 
-async def session_chat_stream(
+async def session_chat_stream(service: "AIService", session_id: str, message: str, **kwargs):
+    """_session_chat_turn's events, kept count of (settle_saves) and noted as the screen gets them: a turn that is cut
+    saves what was shown, never a draft or a block the screen did not get."""
+    turn, shown = object(), []
+    _turns.add(turn)
+    events = _session_chat_turn(shown, service, session_id, message, **kwargs)
+    try:
+        async for event in events:
+            _note_shown(shown, event)
+            yield event
+    finally:
+        try:
+            await events.aclose()  # a stream closed between two events: its cancel handling runs now
+        finally:
+            _turns.discard(turn)
+
+
+async def _session_chat_turn(
+    screen_parts: list,
     service: "AIService",
     session_id: str,
     message: str,
@@ -868,6 +917,7 @@ async def session_chat_stream(
     assistant_content = ""
     stream_content = ""
     answer_saved = False
+    asked = None            # the question's (message id, text), once saved
 
     try:
         db = await get_db_service()
@@ -910,7 +960,8 @@ async def session_chat_stream(
 
         # 사용자 메시지 저장 — with files, the question and one line per file, never a file (ai/attachments.py)
         saved_question = attachments_mod.saved_question(message, attachments.files) if attachments else message
-        await db.add_message(session_id, "user", saved_question)
+        row = await db.add_message(session_id, "user", saved_question)
+        asked = (getattr(row, "id", None), saved_question)
         if attachments and attachments.files:
             # the page keeps the question as saved: a stopped answer is saved after it only while it is the newest
             yield f"data: {json.dumps({'question': saved_question}, ensure_ascii=False)}\n\n"
@@ -1869,11 +1920,8 @@ async def session_chat_stream(
         # task / finalises the generator). The model has already spent tokens,
         # so the turn is still accounted for; nothing may be awaited or yielded
         # here, the write is handed to the loop and the cancellation re-raised.
-        if not answer_saved and db is not None:
-            written = assistant_content if assistant_content.strip() else stream_content  # the reply being streamed when it was cut
-            kept = {str(v).strip() for k, v in parts if k == "text"}
-            letters = [] if written.strip() in kept else [("text", written)]
-            _spawn(_keep_failed_answer(db, service, session_id, parts + letters, tool_calls_log, turn_usage, cut=True))
+        if not answer_saved and asked is not None:
+            _spawn(_keep_failed_answer(db, service, session_id, list(screen_parts), tool_calls_log, turn_usage, asked=asked))
         if turn_active and not turn_completed and audit_actor:
             turn_completed = True
             _spawn(_audit_chat_complete(
