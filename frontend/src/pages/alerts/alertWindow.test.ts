@@ -31,6 +31,12 @@ describe('the alert window', () => {
     expect(source).not.toContain('{silencesShown && storeOn && <SilenceList')
   })
 
+  it('tells the floating chat of the refused silences when the inbox is off and the notice stands in place of the list', () => {
+    expect(source).toContain('const silencesRefused = inboxOff && storeOn && !storeReadable')
+    expect(source).toContain("silences: silencesRefused ? 'refused' : undefined")
+    expect(source).toContain("${silencesRefused ? `. ${forbiddenText}` : ''}")
+  })
+
   it("keeps its title's icon in the neutral icon tone", () => {
     expect(source).toContain('icon={<BellRing className="w-5 h-5 text-slate-400" />}')
   })
