@@ -85,3 +85,57 @@ tests:
       - notExists:
           path: spec.template.metadata.annotations.api
         documentIndex: 1
+  - it: a key the chart sets itself keeps the chart's value and is written once
+    set:
+      podAnnotations.aiService: {checksum/config: mine, keep: "1"}
+      podAnnotations.gateway: {checksum/nginx-config: mine}
+      podAnnotations.redis: {checksum/redis-users: mine, keep: "2"}
+    asserts:
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: mine
+        template: deployment-ai-service.yaml
+      - equal:
+          path: spec.template.metadata.annotations.keep
+          value: "1"
+        template: deployment-ai-service.yaml
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/nginx-config"]
+          value: mine
+        template: gateway.yaml
+        documentIndex: 1
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/redis-users"]
+          value: mine
+        template: redis.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.annotations.keep
+          value: "2"
+        template: redis.yaml
+        documentIndex: 0
+  - it: a map holding only the chart's own key adds nothing and renders
+    template: deployment-auth-service.yaml
+    set:
+      podAnnotations.authService: {checksum/config: mine}
+    asserts:
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: mine
+  - it: a map set to null reads as an empty one
+    set:
+      podAnnotations.aiService: null
+      podAnnotations.gateway: null
+      podAnnotations.redis: null
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]
+        template: deployment-ai-service.yaml
+      - exists:
+          path: spec.template.metadata.annotations["checksum/nginx-config"]
+        template: gateway.yaml
+        documentIndex: 1
+      - exists:
+          path: spec.template.metadata.annotations["checksum/redis-users"]
+        template: redis.yaml
+        documentIndex: 0
