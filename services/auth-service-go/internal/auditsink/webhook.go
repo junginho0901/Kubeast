@@ -377,7 +377,7 @@ func (w *webhookSink) do(req *http.Request) error {
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
-		err := fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, strings.TrimSpace(string(snippet)))
+		err := fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, w.scrubText(strings.TrimSpace(string(snippet))))
 		if w.cfg.Format == "teams" && resp.StatusCode == http.StatusTooManyRequests {
 			if d := retryAfter(resp.Header.Get("Retry-After"), w.now()); d > 0 {
 				return &retryAfterError{err: err, after: d}
@@ -433,6 +433,13 @@ func (w *webhookSink) scrub(err error) error {
 			msg = ue.Op + " <webhook url>: " + ue.Err.Error()
 		}
 	}
+	return errors.New(w.scrubText(msg))
+}
+
+// scrubText does the same for text a receiver sent back, which may repeat the
+// path it was posted to. The path and query are replaced too, since a short
+// answer can repeat them without the host.
+func (w *webhookSink) scrubText(msg string) string {
 	for _, s := range []string{w.url, w.token} {
 		if s == "" {
 			continue
@@ -442,12 +449,13 @@ func (w *webhookSink) scrub(err error) error {
 			mark = "<token>"
 		}
 		msg = strings.ReplaceAll(msg, s, mark)
-		if u, perr := url.Parse(s); perr == nil && u.String() != s {
-			msg = strings.ReplaceAll(msg, u.String(), mark)
+		if u, perr := url.Parse(s); perr == nil && s == w.url {
+			for _, part := range []string{u.String(), u.EscapedPath(), u.Path, u.RawQuery} {
+				if len(part) > 1 {
+					msg = strings.ReplaceAll(msg, part, mark)
+				}
+			}
 		}
 	}
-	if w.token != "" {
-		msg = strings.ReplaceAll(msg, w.token, "<token>")
-	}
-	return errors.New(msg)
+	return msg
 }

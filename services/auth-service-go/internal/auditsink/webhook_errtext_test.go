@@ -2,6 +2,9 @@ package auditsink
 
 import (
 	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -47,5 +50,23 @@ func TestWebhookRequestBuildErrorHoldsNoWebhookAddress(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), secret) {
 		t.Errorf("error text holds the secret: %v", err)
+	}
+}
+
+func TestWebhookRefusalBodyHoldsNoWebhookAddress(t *testing.T) {
+	const secret = "SECRETPART"
+	for _, body := range []string{"Cannot POST /hook/" + secret, "bad address http://%s/hook/" + secret} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, strings.ReplaceAll(body, "%s", r.Host))
+		}))
+		err := webhook(t, "json", srv.URL+"/hook/"+secret, nil, nil).Send(context.Background(), sampleEvents())
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+			t.Fatalf("want the 404, got %v", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error text holds the secret: %v", err)
+		}
 	}
 }
