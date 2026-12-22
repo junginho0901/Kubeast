@@ -301,8 +301,11 @@ type explainer struct {
 
 // walk is Alertmanager's route matching: a route that matches tries its children in order, a child that matches and
 // does not continue ends the search, and a route none of whose children matched is itself the match.
-func (e *explainer) walk(r amRoute, parent string, path []string, depth int) []RouteMatch {
+func (e *explainer) walk(r amRoute, parent string, groupBy []string, path []string, depth int) []RouteMatch {
 	e.visited++
+	if r.GroupBy != nil {
+		groupBy = r.GroupBy
+	}
 	recv := r.Receiver
 	if recv == "" {
 		recv = parent
@@ -334,7 +337,7 @@ func (e *explainer) walk(r amRoute, parent string, path []string, depth int) []R
 			if !ok {
 				continue
 			}
-			got := e.walk(child, recv, path, depth+1)
+			got := e.walk(child, recv, groupBy, path, depth+1)
 			all = append(all, got...)
 			if len(got) > 0 && !child.Continue {
 				break
@@ -343,7 +346,7 @@ func (e *explainer) walk(r amRoute, parent string, path []string, depth int) []R
 	}
 	if len(all) == 0 {
 		all = append(all, RouteMatch{Path: path, Receiver: cut(recv, maxRoutingValue), Continue: r.Continue,
-			GroupBy: clipNames(r.GroupBy), ActiveTimeIntervals: clipNames(r.Active), MuteTimeIntervals: clipNames(r.Mute)})
+			GroupBy: clipNames(groupBy), ActiveTimeIntervals: clipNames(r.Active), MuteTimeIntervals: clipNames(r.Mute)})
 	}
 	return all
 }
@@ -452,7 +455,7 @@ func (s *Store) Routing(ctx context.Context, id string, q Query) (RoutingResult,
 			labels[s.cfg.ClusterLabel] = value
 		}
 		e := &explainer{labels: labels}
-		ex := &RoutingExplain{Labels: labels, Matches: e.walk(*cfg.Route, "", nil, 0)}
+		ex := &RoutingExplain{Labels: labels, Matches: e.walk(*cfg.Route, "", nil, nil, 0)}
 		if e.skipped {
 			ex.Notes = append(ex.Notes, "A route with a condition that could not be read was skipped, so the match may be incomplete.")
 		}
