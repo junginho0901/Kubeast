@@ -146,7 +146,9 @@ func (h *SetupHandler) PostSetup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		status := http.StatusInternalServerError
-		if req.Mode == "in_cluster" {
+		if errors.Is(regErr, cluster.ErrAlreadyExists) {
+			status = http.StatusConflict
+		} else if req.Mode == "in_cluster" {
 			status = http.StatusBadRequest
 		}
 		response.Error(w, status, "Failed to register cluster: "+regErr.Error())
