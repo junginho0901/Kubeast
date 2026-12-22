@@ -180,9 +180,10 @@ export default function AlertInbox() {
     setParams(next, { replace: true })
   }
 
+  const silencesRefused = inboxOff && storeOn && !storeReadable
   useAIContext(inboxOff ? {
-    summary: `no alert inbox — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : 'alert investigation (features.alertInvestigation.enabled)'} is off, so no alerts come in`,
-    data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled' },
+    summary: `no alert inbox — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : 'alert investigation (features.alertInvestigation.enabled)'} is off, so no alerts come in${silencesRefused ? `. ${forbiddenText}` : ''}`,
+    data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled', silences: silencesRefused ? 'refused' : undefined },
   } : data ? {
     summary: `alerts: ${total} (firing ${counts.firing}, stale ${counts.stale}, resolved ${counts.resolved})${shown.status ? ` — ${shown.status} only` : ''}`,
     data: {
@@ -209,7 +210,7 @@ export default function AlertInbox() {
   } : refusedReason !== null ? {
     summary: forbiddenText,
     data: { cluster: currentCluster, refused: refusedReason },
-  } : null, [inbox, data, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, forbiddenText])
+  } : null, [inbox, data, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, forbiddenText, silencesRefused])
 
   const statusLabel = (s: string) => tr(`alertInbox.status.${s}`, s)
   const tab = (value: string, label: string, count: number) => (

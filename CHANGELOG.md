@@ -10,8 +10,9 @@ Log search and the AI's log tools can read VictoriaLogs (alpha, off by default),
 
 ### Upgrading from 0.8.3
 
-Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has to change:
+Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has to change, except that an install whose `nodeShell.images` is empty must list the image it uses:
 
+- `nodeShell.images` left empty (`[]`, null or an empty string) now allows no image, so every node shell is refused until it lists one (see Changed).
 - `features.sharedWatch.firstRows` and `features.sharedWatch.firstRowsCheck` are new and off by default, also with values kept from 0.8.3 (`--reset-then-reuse-values`). Off, the chart renders what 0.8.3 rendered for them and k8s-service gains no variable; `GET /api/v1/cluster/features` has no `sharedWatch` key and every frame of the live lists is the bytes it was.
 - k8s-service's `/metrics` has two new counter families, every series at 0 while the first rows are off: `kubeast_shared_first_rows_total` and `kubeast_shared_first_rows_check_total`, and one counter and one gauge for the RBAC watch (below) ([Metrics](docs/metrics.md)).
 - The default install changes: where requests go out as the person (`auth.impersonation.enabled`, the default), k8s-service watches the RoleBindings, ClusterRoleBindings, Roles and ClusterRoles of each cluster in use as `kubeast:cache`, which `kubeast:cluster-reader` has allowed since v0.7.4 (see Fixed and [the upgrade page](docs/upgrade-0.8.4.md)). A cluster given the RBAC file before v0.7.4 needs it applied again; until then its answers end by their time as before. The new `kubeast_k8s_access_answers_dropped_total{reason}` appears only for what happened, and `kubeast_grant_watch_up{cluster}` for each cluster whose watch is in use.

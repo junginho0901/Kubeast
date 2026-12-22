@@ -153,6 +153,21 @@ func TestRouting_ExplainInheritsGroupByFromTheParent(t *testing.T) {
 	if m.Receiver != "pager" || strings.Join(m.GroupBy, ",") != "alertname,cluster" {
 		t.Fatalf("pager inherits the root's group_by: %+v", m)
 	}
+	res, err = s.Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"team": "db", "namespace": "prod-shop"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Explain.Matches[0]; m.Receiver != "dba-prod" || strings.Join(m.GroupBy, ",") != "alertname,cluster" {
+		t.Fatalf("a route two levels down inherits the root's group_by: %+v", m)
+	}
+	all := strings.Replace(routingConfig, "group_by: [alertname, cluster]", "group_by: ['...']", 1)
+	res, err = fakeStatus(t, all).Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Explain.Matches[0]; strings.Join(m.GroupBy, ",") != "..." {
+		t.Fatalf("the all-labels group_by is inherited as written: %+v", m)
+	}
 	own := strings.Replace(routingConfig, "      receiver: pager\n", "      receiver: pager\n      group_by: [namespace]\n", 1)
 	res, err = fakeStatus(t, own).Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
 	if err != nil {
