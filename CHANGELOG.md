@@ -118,6 +118,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - Console: Cluster View says when the node list could not be read, and the Incidents, Silences and sign-off rows held show a refresh failure beside them.
 - Log, metric and trace tools answer an unreachable k8s-service with the failure instead of an empty result. An empty log answer says the selector matches no stream only for a selector alone or inside rate/count functions (also under sum, topk or bottomk) whose range is at least the step; empty-answer explanations no longer assert a missing stream, attribute or pod the store may hold. A cut metric name list gives its unlisted counts before the names. `traces_metrics` keeps the points timed before the window start and says how many there are.
 - `anomaly_rank` marks a finding worse by each pod's own growth, not the workload's sum, and a rollout whose ReplicaSet names share one cut prefix is left unmeasured with the reason.
+- Admin → Clusters → Edit and [Target cluster requirements](docs/cluster-requirements.md) say that the Prometheus cluster label value goes into the queries of a store named by its URL only: a Prometheus named as a Service is read without it. The hint said every query gets it.
 
 ### Fixed
 
