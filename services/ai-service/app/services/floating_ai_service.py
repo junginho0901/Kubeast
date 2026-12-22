@@ -5,6 +5,7 @@ extra_context_block / title_prefix) 만 주입하고 나머지 동작은 AIServi
 그대로 수행한다. 세션 로드/LLM 스트림/DB 저장/continuation/usage 집계 등
 품질 관련 기능이 자동으로 상속된다.
 """
+import contextlib
 from typing import AsyncGenerator, Optional
 
 from app.models.floating_ai import PageContextPayload
@@ -42,15 +43,17 @@ class FloatingAIService:
             (lambda numbers: build_context_prompt(page_context, cluster_name, numbers=numbers)) if page_context else None
         )
 
-        async for event in self._ai.session_chat_stream(
-            session_id=session_id,
-            message=message,
-            system_prompt_override=system_prompt,
-            tool_filter=readonly_tool_filter,
-            extra_context_block=extra_context,
-            title_prefix=FLOATING_TITLE_PREFIX,
-            audit_actor=audit_actor,
-            audit_http=audit_http,
-            **files,  # attachments, only when the question has files (api._attachments_of)
-        ):
-            yield event
+        # closed with this stream, so a cut answer's cancel handling runs at once
+        async with contextlib.aclosing(self._ai.session_chat_stream(
+                session_id=session_id,
+                message=message,
+                system_prompt_override=system_prompt,
+                tool_filter=readonly_tool_filter,
+                extra_context_block=extra_context,
+                title_prefix=FLOATING_TITLE_PREFIX,
+                audit_actor=audit_actor,
+                audit_http=audit_http,
+                **files,  # attachments, only when the question has files (api._attachments_of)
+        )) as answer:
+            async for event in answer:
+                yield event

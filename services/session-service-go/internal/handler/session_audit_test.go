@@ -78,6 +78,13 @@ func (f *fakeSessions) AddMessage(_ context.Context, sessionID, role, content st
 	f.messages = append(f.messages, m)
 	return &m, nil
 }
+func (f *fakeSessions) AddAnswer(ctx context.Context, sessionID, question, role, content string, toolCalls, usage *json.RawMessage) (bool, error) {
+	if n := len(f.messages); n == 0 || f.messages[n-1].Role != "user" || f.messages[n-1].Content != question {
+		return false, nil
+	}
+	_, err := f.AddMessage(ctx, sessionID, role, content, toolCalls, usage)
+	return true, err
+}
 func (f *fakeSessions) GetMessageCount(context.Context, string) (int, error) {
 	return len(f.messages), nil
 }
