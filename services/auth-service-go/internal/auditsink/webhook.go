@@ -9,11 +9,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -376,8 +379,7 @@ func (w *webhookSink) do(req *http.Request) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
-		err := fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, w.scrubText(strings.TrimSpace(string(snippet))))
+		err := fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, w.refusalText(resp.Body))
 		if w.cfg.Format == "teams" && resp.StatusCode == http.StatusTooManyRequests {
 			if d := retryAfter(resp.Header.Get("Retry-After"), w.now()); d > 0 {
 				return &retryAfterError{err: err, after: d}
@@ -436,26 +438,104 @@ func (w *webhookSink) scrub(err error) error {
 	return errors.New(w.scrubText(msg))
 }
 
+// A refusal is read to refusalReadBytes and scrubbed before it is cut to
+// refusalTextBytes: cutting first leaves the front of a secret in the text.
+const (
+	refusalReadBytes = 4 << 10
+	refusalTextBytes = 300
+	// minSecretBytes is the shortest path segment or query value replaced on
+	// its own; shorter ones are no secret and would garble the text.
+	minSecretBytes = 8
+)
+
+// halfEscape is an escape that a cut text stops in the middle of.
+var halfEscape = regexp.MustCompile(`(\\(u[0-9a-fA-F]{0,3})?|&[#0-9a-zA-Z]{0,5}|%[0-9a-fA-F]?)$`)
+
+func (w *webhookSink) refusalText(body io.Reader) string {
+	b, err := io.ReadAll(io.LimitReader(body, refusalReadBytes+1))
+	cut := err != nil || len(b) > refusalReadBytes
+	text := string(b[:min(len(b), refusalReadBytes)])
+	if cut {
+		text = halfEscape.ReplaceAllString(text, "")
+	}
+	text = w.scrubText(text)
+	if cut {
+		// The read may have stopped inside a secret: drop the longest tail
+		// that is the start of one.
+		drop := 0
+		for _, n := range w.needles() {
+			for k := min(len(n.text)-1, len(text)); k > drop; k-- {
+				if strings.HasSuffix(text, n.text[:k]) {
+					drop = k
+					break
+				}
+			}
+		}
+		text = text[:len(text)-drop]
+	}
+	text = strings.TrimSpace(text)
+	return strings.ToValidUTF8(text[:min(len(text), refusalTextBytes)], "")
+}
+
+// jsonEscapes undoes the escapes a JSON answer may put inside an address.
+var jsonEscapes = strings.NewReplacer(`\u0026`, "&", `\u003d`, "=", `\u003D`, "=", `\/`, "/")
+
 // scrubText does the same for text a receiver sent back, which may repeat the
-// path it was posted to. The path and query are replaced too, since a short
-// answer can repeat them without the host.
+// address it was posted to, whole or in part, escaped or encoded.
 func (w *webhookSink) scrubText(msg string) string {
-	for _, s := range []string{w.url, w.token} {
-		if s == "" {
-			continue
+	msg = html.UnescapeString(jsonEscapes.Replace(msg))
+	for _, n := range w.needles() {
+		msg = strings.ReplaceAll(msg, n.text, n.mark)
+	}
+	return msg
+}
+
+type needle struct{ text, mark string }
+
+var percentEscape = regexp.MustCompile(`%[0-9A-F]{2}`)
+
+// needles lists what scrubText replaces, longest first so that a whole address
+// goes before its parts: the address and the token, and the path, query, path
+// segments and query values of the address, each also URL encoded and decoded.
+func (w *webhookSink) needles() []needle {
+	var out []needle
+	seen := map[string]bool{}
+	add := func(mark string, minLen int, s string) {
+		forms := []string{s, url.QueryEscape(s), url.PathEscape(s)}
+		if d, err := url.QueryUnescape(s); err == nil {
+			forms = append(forms, d)
 		}
-		mark := "<webhook url>"
-		if s == w.token {
-			mark = "<token>"
+		if d, err := url.PathUnescape(s); err == nil {
+			forms = append(forms, d)
 		}
-		msg = strings.ReplaceAll(msg, s, mark)
-		if u, perr := url.Parse(s); perr == nil && s == w.url {
-			for _, part := range []string{u.String(), u.EscapedPath(), u.Path, u.RawQuery} {
-				if len(part) > 1 {
-					msg = strings.ReplaceAll(msg, part, mark)
+		for _, f := range forms {
+			for _, f := range []string{f, percentEscape.ReplaceAllStringFunc(f, strings.ToLower)} {
+				if len(f) >= minLen && !seen[f] {
+					seen[f] = true
+					out = append(out, needle{f, mark})
 				}
 			}
 		}
 	}
-	return msg
+	if w.token != "" {
+		add("<token>", 1, w.token)
+	}
+	if w.url != "" {
+		const mark = "<webhook url>"
+		add(mark, 1, w.url)
+		if u, err := url.Parse(w.url); err == nil {
+			add(mark, 1, u.String())
+			parts := []string{u.EscapedPath(), u.Path, u.RawQuery}
+			parts = append(parts, strings.Split(u.EscapedPath(), "/")...)
+			for _, pair := range strings.Split(u.RawQuery, "&") {
+				_, v, _ := strings.Cut(pair, "=")
+				parts = append(parts, v)
+			}
+			for _, p := range parts {
+				add(mark, minSecretBytes, p)
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b needle) int { return len(b.text) - len(a.text) })
+	return out
 }
