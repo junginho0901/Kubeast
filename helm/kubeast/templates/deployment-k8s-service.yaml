@@ -45,6 +45,9 @@ spec:
         app: {{ $name }}
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" $ }}
+        {{- with omit (default dict (index $.Values.podAnnotations (ternary "k8sServiceStream" "k8sService" (eq $role "stream")))) "checksum/config" }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: k8s-service
       # the preStop wait, {{ if $streams }}the drain (STREAM_DRAIN_SECONDS) and its close wait, {{ end }}the server's shutdown and the recorder's, 5 s to spare
