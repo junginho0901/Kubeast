@@ -2021,8 +2021,8 @@ features:
   # paths (absolute; * and ? in the file name only, e.g. /var/log/app/*.log).
   # namespaces limits which pods it works in; with impersonation on, the chart
   # also binds pods/exec (kubeast:logfile-reader) to the Read and Write groups
-  # in those namespaces of this cluster (other clusters: apply the same
-  # template, helm template -s templates/logfiles-rbac.yaml). Each read is
+  # in those namespaces of this cluster (other clusters: render them with
+  # scripts/render-target-rbac.sh). Each read is
   # audited as k8s.pod.logfile.read. maxLines caps one read. bindings false:
   # the release binds nothing (the namespaces are on other clusters, where
   # scripts/render-target-rbac.sh binds them).

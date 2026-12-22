@@ -5,7 +5,7 @@
 # in the listed namespaces only (the Admin group is cluster-admin already).
 # Kubeast fixes the command; the cluster grant is plain pods/exec. Apply the
 # same rendering to every registered cluster that should offer the view:
-#   helm template kubeast helm/kubeast -s templates/logfiles-rbac.yaml -f <values> | kubectl --context <cluster> apply -f -
+#   scripts/render-target-rbac.sh -f <values> | kubectl --context <cluster> apply -f -
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
