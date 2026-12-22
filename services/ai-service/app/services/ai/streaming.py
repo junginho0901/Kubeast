@@ -187,6 +187,8 @@ async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_ca
         if asked is None:
             await db.add_message(session_id, "assistant", content, tool_calls=tool_calls or None, usage=usage)
             return
+        if not content.strip():  # cut inside its first tool: the chats draw an empty answer as one still on its way
+            return
         await _wait_for_the_pages_save()
         await db.add_answer(session_id, asked, content, tool_calls=tool_calls or None, usage=usage)
     except Exception as err:
