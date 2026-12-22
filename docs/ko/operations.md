@@ -219,7 +219,7 @@ AI 도구 `logfiles`도 허용된 같은 경로에서 파일 목록과 내용을
 - 사용 범위: `namespaces`를 지정하면 허용된 네임스페이스의 파드에서만 사용할 수 있습니다. 다른 네임스페이스에서 요청하면 403을 반환합니다.
   - impersonation을 켜면 차트가 `pods/exec`의 create·get을 허용하는 ClusterRole `kubeast:logfile-reader`를 생성합니다. RoleBinding은 지정한 네임스페이스에만 생성해 Read·Write 그룹(`kubeast:viewer`·`kubeast:operator`)에 연결합니다.
     - Admin 그룹은 이미 cluster-admin이고, Write 그룹은 기본 `edit` 권한으로 원래 exec할 수 있습니다.
-  - 다른 등록 클러스터에도 같은 렌더링 결과를 적용하세요: `scripts/render-target-rbac.sh -f <values> | kubectl --context <클러스터> apply -f -`(설치 values에 `features.logFiles.bindings: false`가 있어도 RoleBinding을 렌더합니다).
+  - 다른 등록 클러스터에도 같은 렌더링 결과를 적용하세요: `scripts/render-target-rbac.sh -f <values> -f <그 클러스터 values> | kubectl --context <클러스터> apply -f -`(설치 values에 `features.logFiles.bindings: false`가 있어도 RoleBinding을 렌더합니다).
 - 권한·감사: 권한은 `resource.pod.logfile`(Read·Write에 포함, 클러스터별)입니다.
   - 파일 내용을 읽거나 실시간 연결을 열 때마다 `k8s.pod.logfile.read`를 기록합니다. 민감 조회이므로 기록할 수 없으면 503을 반환합니다. `after`에는 컨테이너·경로·줄 수·follow를 기록합니다.
   - 파일 목록은 이름만 보여 주므로 기록하지 않습니다.

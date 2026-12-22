@@ -215,7 +215,7 @@ Enable `features.logFiles.enabled` (default off) to add the **Container output |
 - Set `namespaces` to restrict file reads to pods in those namespaces. Requests elsewhere return 403.
   - With impersonation on, the chart creates the ClusterRole `kubeast:logfile-reader` (`pods/exec` create, get). It binds the Read and Write groups (`kubeast:viewer` and `kubeast:operator`) to it with RoleBindings **in those namespaces only**.
     The Admin group is already cluster-admin, and the Write group can already exec through the default `edit`.
-  - Apply the same rendering to the other registered clusters: `scripts/render-target-rbac.sh -f <values> | kubectl --context <cluster> apply -f -` (it renders the RoleBindings even where the install values set `features.logFiles.bindings: false`).
+  - Apply the same rendering to the other registered clusters: `scripts/render-target-rbac.sh -f <values> -f <that cluster's values> | kubectl --context <cluster> apply -f -` (it renders the RoleBindings even where the install values set `features.logFiles.bindings: false`).
 - **Permission and audit**: `resource.pod.logfile`, included in Read and Write, per cluster.
   - Each file content read and each live connection records `k8s.pod.logfile.read`. It is a sensitive read, so the request gets 503 when it cannot be recorded. `after` = container, path, line count, follow.
   - File listings are names only and are not recorded.
