@@ -174,6 +174,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - An object link in a chat answer about another cluster than the selected one is text that names that cluster; a chat answer's cluster is the one its tool calls ran on, and one that is not known (no tool call, only reads answered from the five-minute cache, or calls on several clusters) is text that says so where there is more than one cluster to choose from. It opened the selected cluster's object of the same name.
 - Two people registering a cluster under the same name at the same moment: the second is refused as already registered, and the registered cluster keeps the kubeconfig it was given. The second could write its kubeconfig over the first's and then delete it, which left a registered cluster with no kubeconfig, or with another cluster's.
 - Registering a cluster's name again while its deletion is still removing the Secrets no longer loses the new kubeconfig.
+- When a person's permissions change during a conversation, a tool call repeated in it reads the cluster again; the answer kept for five minutes is given only under the permissions it was read with.
 
 ### Security
 
