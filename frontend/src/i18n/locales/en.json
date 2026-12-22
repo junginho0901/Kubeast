@@ -2386,6 +2386,8 @@
     }
   },
   "common": {
+    "linkOtherCluster": "on cluster {{cluster}}: select it to open",
+    "linkClusterUnknown": "cluster not known: open it from its list",
     "notAvailable": "N/A",
     "controllerManaged": "Kubernetes usually creates this object itself",
     "none": "None",
@@ -5444,6 +5446,8 @@
     "saveFailed": "Not saved: {{reason}}",
     "noInvestigation": "Not investigated (only firing alerts of the investigated severities are, within the hourly cap and token budget).",
     "noInvestigationAutomaticOff": "Not investigated: automatic investigations are off on this installation (features.alertInvestigation.automatic).",
+    "otherCluster": "This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.",
+    "switchCluster": "Switch to {{cluster}}",
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",

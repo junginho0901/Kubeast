@@ -465,6 +465,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const tr = (key: string, fallback: string, opts?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...opts })
   const queryClient = useQueryClient()
   const { open: openDetail } = useResourceDetail()
+  const { currentCluster, setCurrentCluster } = useCluster()
   const [note, setNote] = useState<string | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [pastOpen, setPastOpen] = useState<string | null>(null)
@@ -512,6 +513,9 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const cut = storeCut(store.answer)
   const skip = data?.investigation?.status === 'skipped' ? skipReason(data.investigation, tr) : null
   const target = data ? alertResource(data.labels) : null
+  // The window opens by ?alert= on whatever cluster the console is on. A silence and the object are asked of the selected
+  // one, so for an alert of another cluster neither is offered until that cluster is selected.
+  const elsewhere = !!data?.cluster && !!currentCluster && data.cluster !== currentCluster
   const noteValue = note ?? data?.note ?? ''
 
   useAIContext(data ? {
@@ -606,8 +610,16 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 {data.annotations.description && <p className="text-slate-300 whitespace-pre-wrap">{data.annotations.description}</p>}
               </div>
             )}
+            {elsewhere && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-other-cluster">
+                <span>{tr('alertInbox.otherCluster', 'This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.', { cluster: data.cluster, selected: currentCluster })}</span>
+                <button type="button" onClick={() => setCurrentCluster(data.cluster)} className="btn btn-secondary" data-testid="alert-switch-cluster">
+                  {tr('alertInbox.switchCluster', 'Switch to {{cluster}}', { cluster: data.cluster })}
+                </button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-4 text-xs">
-              {target && (
+              {target && !elsewhere && (
                 <button type="button" onClick={() => openDetail(target)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-detail-object">
                   <ExternalLink className="w-3.5 h-3.5" /> {target.kind}/{target.name}
                 </button>
@@ -615,7 +627,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
               {data.generator_url && <ExternalHttpLink url={data.generator_url}>{tr('investigations.link.source', 'Source query')}</ExternalHttpLink>}
               {data.alertmanager_url && <ExternalHttpLink url={data.alertmanager_url}>{tr('investigations.link.sender', 'Alert sender')}</ExternalHttpLink>}
               {dashboardLinkShown && (
-                <Link to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), data.namespace)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-open-in-dashboards">
+                <Link to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), data.namespace, data.cluster)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-open-in-dashboards">
                   <ExternalLink className="w-3.5 h-3.5" /> {tr('alertInbox.openInDashboards', 'Open in dashboards')}
                 </Link>
               )}
@@ -634,7 +646,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 <button type="button" disabled={save.isPending} onClick={() => save.mutate({ alert: id, marks: { done: !data.done } })} className="btn btn-secondary flex items-center gap-1" data-testid="alert-done">
                   {data.done ? tr('alertInbox.action.reopen', 'Reopen') : tr('alertInbox.action.done', 'Mark done')}
                 </button>
-                {silenceWith && data.status !== 'resolved' && (
+                {silenceWith && !elsewhere && data.status !== 'resolved' && (
                   <button type="button" onClick={() => setSilenceOpen(true)} className="btn btn-secondary flex items-center gap-1" data-testid="alert-silence">
                     <BellOff className="w-4 h-4" /> {tr('alertInbox.action.silence', 'Silence')}
                   </button>
@@ -731,7 +743,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
           </div>
         )}
       </ModalFrame>
-      {silenceOpen && data && silenceWith && (
+      {silenceOpen && data && silenceWith && !elsewhere && (
         <SilenceModal initial={silenceStart(data.labels, silenceWith.clusterLabel)} maxHours={silenceWith.maxHours} onClose={() => setSilenceOpen(false)} />
       )}
       {reportOpen && data?.investigation && (

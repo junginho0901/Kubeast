@@ -170,6 +170,8 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
 - A confirm window closes, as Cancel does, when another cluster is selected while it is open (the browser's Back, for example). It stayed, and confirming it sent the write to the newly selected cluster: an Argo CD managed object's YAML with `mode: warn`, Optimization's Apply without restart, ending a silence.
 - A write pressed while the browser is offline (a delete, a restart, a rollback) fails at once with its error. It was held and sent when the connection came back, to the cluster selected by then.
+- The window of an alert of another cluster than the console's (opened by a link, or after another tab changed the cluster) offers to switch to that cluster instead of Silence and the alert's object. Both went to the selected cluster: a silence of the same conditions there, or its object of the same name.
+- An object link in a chat answer about another cluster than the selected one is text that names that cluster; a chat answer's cluster is the one its tool calls ran on, and one that is not known (no tool call, only reads answered from the five-minute cache, or calls on several clusters) is text that says so where there is more than one cluster to choose from. It opened the selected cluster's object of the same name.
 
 ### Security
 
