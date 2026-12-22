@@ -129,7 +129,7 @@ The target cluster's **access entry must map that role to the Kubernetes group `
 kubectl --context <cluster> get clusterrole kubeast-impersonator kubeast:cluster-reader
 kubectl --context <cluster> auth can-i list pods -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated   # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated # no
-kubectl --context <cluster> auth can-i list secrets -A --as=system:kube-controller-manager   # yes: the credential is as strong as cluster-admin
+kubectl --context <cluster> auth can-i impersonate users/system:kube-controller-manager --as=check --as-group=kubeast:impersonator --as-group=system:authenticated # yes: the credential is as strong as cluster-admin
 # If alert investigation is on
 kubectl --context <cluster> auth can-i get pods --subresource=log -A --as=kubeast:investigator --as-group=kubeast:investigator # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=kubeast:investigator --as-group=kubeast:investigator                  # no
