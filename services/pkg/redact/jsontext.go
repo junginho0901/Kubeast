@@ -66,6 +66,28 @@ type jsonRewriter struct {
 	// inside an Alertmanager configuration's `receivers` list (amReceivers) and inside one `*_configs` item or `global`
 	// (amConfig), where the keys alertmanager.go names hold secret strings
 	amReceivers, amConfig bool
+	// inside an `http_headers` object of that configuration, where `secrets` lists a header's secret values
+	amHeaders bool
+	// inside its `tracing` section, where only an http_headers' secrets are read
+	amTracing bool
+}
+
+// maskHeaderSecrets masks a `secrets` value under an Alertmanager `http_headers` object: each item of the list.
+func (w *jsonRewriter) maskHeaderSecrets(start, end int) {
+	items := [][2]int{{start, end}}
+	if w.src[start] == '[' {
+		items = w.elements(start, end)
+	}
+	for _, e := range items {
+		value, isString := w.stringOf(e[0], e[1])
+		if w.src[e[0]] == 'n' || isString && (value == "" || value == alertmanagerPlaceholder) {
+			continue
+		}
+		w.replace(e[0], e[1], `"`+alertmanagerPlaceholder+`"`)
+		if value != amOwnPlaceholder {
+			w.st.add("alertmanager", 1)
+		}
+	}
 }
 
 func (w *jsonRewriter) replace(start, end int, text string) {
@@ -181,6 +203,12 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 		case secret && m.key == lastAppliedName && !isPlaceholderValue(value):
 			w.replace(m.valueStart, m.valEnd, `"`+secretPlaceholder+`"`)
 			w.st.add("secret", 1)
+		case w.amHeaders && m.key == "secrets":
+			w.maskHeaderSecrets(m.valueStart, m.valEnd)
+		case w.amConfig && m.key == "proxy_connect_header" && w.src[m.valueStart] == '{':
+			for _, h := range w.members(m.valueStart, m.valEnd) {
+				w.maskHeaderSecrets(h.valueStart, h.valEnd)
+			}
 		case w.amConfig && w.opts.on("key_name") && isString && value != "" && value != alertmanagerPlaceholder && amKeyIsSecret(m.key):
 			w.replace(m.valueStart, m.valEnd, `"`+alertmanagerPlaceholder+`"`)
 			if value != amOwnPlaceholder {
@@ -199,19 +227,24 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 				w.value(e[0], e[1], secret || w.src[e[0]] == '{' && !w.hasKind(e[0], e[1]))
 			}
 		default:
-			prevReceivers, prevConfig := w.amReceivers, w.amConfig
+			prevReceivers, prevConfig, prevHeaders, prevTracing := w.amReceivers, w.amConfig, w.amHeaders, w.amTracing
+			if (w.amConfig || w.amTracing) && normalizeKey(m.key) == "http_headers" {
+				w.amHeaders = true
+			}
 			if w.opts.on("key_name") {
 				switch first := w.src[m.valueStart]; {
 				case m.key == "receivers" && first == '[':
 					w.amReceivers = true
-				case m.key == "global" && first == '{' && hasReceivers:
+				case (m.key == "global" || m.key == "event_recorder") && first == '{' && hasReceivers:
 					w.amConfig = true
+				case m.key == "tracing" && first == '{' && hasReceivers:
+					w.amTracing = true
 				case w.amReceivers && first == '[' && amIsConfigs(m.key):
 					w.amConfig = true
 				}
 			}
 			w.value(m.valueStart, m.valEnd, secret)
-			w.amReceivers, w.amConfig = prevReceivers, prevConfig
+			w.amReceivers, w.amConfig, w.amHeaders, w.amTracing = prevReceivers, prevConfig, prevHeaders, prevTracing
 		}
 	}
 }

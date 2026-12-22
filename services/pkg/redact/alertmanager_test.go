@@ -2,8 +2,10 @@ package redact
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 const amConfig = `global:
@@ -256,6 +258,78 @@ func TestAlertmanagerConfigAsJSONObject(t *testing.T) {
 	other := `{"links":{"url":"http://k.example.invalid/x"},"items":[{"webhook_configs":[{"url":"http://k.example.invalid/y"}]}]}`
 	if out, _, _ := JSONNumbered(other, on(), nil); out != other {
 		t.Errorf("changed:\n%s", out)
+	}
+}
+
+func TestAlertmanagerHeaderSecretsAsJSONText(t *testing.T) {
+	in := `{"receivers":[{"name":"a","webhook_configs":[{"http_config":{"http_headers":{"X-Api-Key":{"secrets":["fake-h1","fake-h2"],"values":["shown-1"],"files":["/etc/am/header"]}}}}]}],"extra":{"secrets":["shown-2"]}}`
+	out, st, ok := JSONNumbered(in, on(), nil)
+	want := strings.NewReplacer(`"fake-h1"`, `"`+alertmanagerPlaceholder+`"`, `"fake-h2"`, `"`+alertmanagerPlaceholder+`"`).Replace(in)
+	if !ok || out != want || st.Kinds["alertmanager"] != 2 {
+		t.Errorf("ok %v stats %+v\n%s", ok, st, out)
+	}
+}
+
+// proxy_connect_header, event_recorder and tracing are read in JSON text and decoded objects as in YAML.
+func TestAlertmanagerOtherSecretsAsJSON(t *testing.T) {
+	in := `{"receivers":[{"name":"a","webhook_configs":[{"http_config":{"proxy_connect_header":{"X-A":["fake-e1"]}}}]}],"event_recorder":{"webhook_outputs":[{"url":"http://events.example.invalid/x"}]},"tracing":{"endpoint":"otel.example.invalid:4317","http_headers":{"X-B":{"secrets":["fake-e2"]}}}}`
+	want := strings.NewReplacer(`"fake-e1"`, `"`+alertmanagerPlaceholder+`"`, `"fake-e2"`, `"`+alertmanagerPlaceholder+`"`,
+		`"http://events.example.invalid/x"`, `"`+alertmanagerPlaceholder+`"`).Replace(in)
+	out, st, ok := JSONNumbered(in, on(), nil)
+	if !ok || out != want || st.Kinds["alertmanager"] != 3 {
+		t.Errorf("ok %v stats %+v\n%s", ok, st, out)
+	}
+	var v, w any
+	if err := json.Unmarshal([]byte(in), &v); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(want), &w); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Object(v, on()); !reflect.DeepEqual(got, w) {
+		t.Errorf("object: %v", got)
+	}
+}
+
+// A text a person can store (lists that never close, many keys on one line) is read once, not once per key. The bound is
+// far above what one pass takes and far below what a pass per key took (31 s).
+func TestAlertmanagerHeaderSecretsLongInput(t *testing.T) {
+	for name, in := range map[string]string{
+		"unclosed lists":       "receivers:\n  http_headers:\n" + strings.Repeat("    X:\n      secrets: [\n", 40000),
+		"closed lists":         "receivers:\n  http_headers:\n" + strings.Repeat("    X:\n      secrets: [a]\n", 40000),
+		"many keys on a line":  "receivers:\n  http_headers: {" + strings.Repeat("secrets: [a], ", 70000) + "}\n",
+		"many unclosed quotes": "receivers:\n  http_headers: {" + strings.Repeat("secrets: ['a, ", 70000) + "}\n",
+		"unclosed proxy lists": "receivers:\n  proxy_connect_header:\n" + strings.Repeat("    X: [\n", 100000),
+		"many proxy collections on a line": "receivers:\n  a: {" +
+			strings.Repeat("proxy_connect_header: {X: [a]}, ", 30000) + "}\n",
+		"quoted items that never close": "receivers:\n  http_headers:\n" + strings.Repeat("    secrets:\n    - \"a\n", 50000),
+		"commented lines":               "receivers:\n" + strings.Repeat("    # secrets: [a, {url: b}, c: d\n", 30000),
+		"blanks in front of a mark":     "receivers:\n  http_headers:\n" + strings.Repeat(" ", 200000) + "password: abc x <REDACTED:a>\n",
+		"dashes in front of a mark":     "receivers:\n  http_headers:\n" + strings.Repeat("- ", 100000) + "x <REDACTED:a>\n",
+		"a line of hashes":              "receivers:\n  http_headers:\n    " + strings.Repeat("#", 200000) + "x\n",
+		"dashes as a secrets value":     "receivers:\n  http_headers:\n    secrets: " + strings.Repeat("- ", 100000) + "\n",
+		"header maps that never close":  "receivers:\n  http_headers:\n" + strings.Repeat("    X: {secrets: [\n", 10000),
+		"brackets behind anchors":       "receivers:\n  http_headers:\n    x " + strings.Repeat("&[ ", 100000) + "\n",
+		"brackets behind tags":          "receivers:\n  http_headers:\n    x " + strings.Repeat("!{ ", 100000) + "\n",
+		"commas and brackets after blanks": "receivers:\n  http_headers:\n" + strings.Repeat(" ", 150000) + "a" +
+			strings.Repeat(",[", 75000) + "\n",
+		"blanks after a mark": "receivers:\n  http_headers:\n    x: <REDACTED:a>" + strings.Repeat(" ", 300000) + "y\n",
+	} {
+		start := time.Now()
+		var st Stats
+		maskAlertmanagerConfig(in+"_configs:\n", &st)
+		if d := time.Since(start); d > 5*time.Second {
+			t.Errorf("%s: %d characters took %v", name, len(in), d)
+		}
+	}
+}
+
+// Line ends of a CRLF text stay where they were.
+func TestAlertmanagerHeaderSecretsKeepCRLF(t *testing.T) {
+	in := "receivers:\r\n- name: a\r\n  webhook_configs:\r\n  - http_config:\r\n      http_headers:\r\n        K:\r\n          secrets: [fake-h1,\r\n            fake-h2]\r\n        L:\r\n          secrets:\r\n          - fake-h3\r\n"
+	want := "receivers:\r\n- name: a\r\n  webhook_configs:\r\n  - http_config:\r\n      http_headers:\r\n        K:\r\n          secrets: [" + alertmanagerPlaceholder + "]\r\n        L:\r\n          secrets:\r\n          - " + alertmanagerPlaceholder + "\r\n"
+	if out, _ := Text(in, on()); out != want {
+		t.Errorf("got %q", out)
 	}
 }
 
