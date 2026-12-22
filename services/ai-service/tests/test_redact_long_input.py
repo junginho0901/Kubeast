@@ -134,7 +134,41 @@ WORST = {
     "url, letters and digits": lambda: "@://" + "A1" * (N // 2),
     "url, scheme repeated": lambda: "@" + "A://!:" * (N // 6),
     "url, the at sign last": lambda: "x://u:" + "A://!:" * (N // 6) + "@",
+    "alertmanager, header lists that never close": lambda: _am("    X:\n      secrets: [\n", N),
+    "alertmanager, closed header lists": lambda: _am("    X:\n      secrets: [a]\n", N),
+    "alertmanager, many header keys on a line": lambda: _am_line("  http_headers: {", "secrets: [a], " * (N // 14)),
+    "alertmanager, many unclosed quotes": lambda: _am_line("  http_headers: {", "secrets: ['a, " * (N // 14)),
+    "alertmanager, many dashes before a flow value": lambda: _am("      " + "- " * 1000 + "{secrets: [\n", N),
+    "alertmanager, proxy header lists that never close": lambda: _am("  proxy_connect_header:\n    X: [\n", N),
+    "alertmanager, many proxy collections on a line": lambda: _am_line("  a: {", "proxy_connect_header: {X: [a]}, " * (N // 32)),
+    "alertmanager, proxy collections that never close": lambda: _am_line("  a: {", "proxy_connect_header: {X: [a], " * (N // 32)),
+    "alertmanager, quoted items that never close": lambda: _am('      secrets:\n      - "a\n', N),
+    "alertmanager, commented lines": lambda: _am("    # secrets: [a, {url: b}, c: d\n", N),
+    "alertmanager, many key-like quotes": lambda: _am_line("  a: {", 'url: "\\", ' * (N // 9)),
+    "alertmanager, many marks left over": lambda: _am("    X: <REDACTED:a>,\n", N),
+    "alertmanager, blanks in front of a mark": lambda: _am(" " * N + "password: abc x <REDACTED:a>\n", 1),
+    "alertmanager, dashes in front of a mark": lambda: _am("- " * (N // 2) + "x <REDACTED:a>\n", 1),
+    "alertmanager, a line of hashes": lambda: _am("    " + "#" * N + "x\n", 1),
+    "alertmanager, dashes as a secrets value": lambda: _am("    secrets: " + "- " * (N // 2) + "\n", 1),
+    "alertmanager, many header maps that never close": lambda: _am("    X: {secrets: [\n", N // 20),
+    "alertmanager, brackets behind anchors": lambda: _am_header_line("x " + "&[ " * (N // 3)),
+    "alertmanager, brackets behind tags": lambda: _am_header_line("x " + "!{ " * (N // 3)),
+    "alertmanager, commas and brackets after blanks": lambda: _am_header_line(" " * (N // 2) + "a" + ",[" * (N // 4)),
+    "alertmanager, blanks after a mark": lambda: _am_header_line("x: <REDACTED:a>" + " " * N + "y"),
 }
+
+
+def _am_header_line(rest):
+    return "receivers:\n- webhook_configs:\n  - http_config:\n      http_headers:\n        " + rest + "\n"
+
+
+def _am(line, n):
+    # the comment holds what the rule looks for before it reads a text at all
+    return "receivers:\n  http_headers: # _configs:\n" + line * (n // len(line))
+
+
+def _am_line(head, rest):
+    return "receivers:\n" + head + rest + "\n# _configs:\n"
 
 
 @pytest.mark.parametrize("name", list(WORST))

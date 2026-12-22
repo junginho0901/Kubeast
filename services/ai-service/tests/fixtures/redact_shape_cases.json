@@ -1,6 +1,226 @@
 {
   "text": [
     {
+      "name": "alertmanager header the receiver after a header collection with a shallow line is still read",
+      "input": "receivers:\n- name: r1\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config: {http_headers: {\n        Trace: {secrets: [fake-n1],\n          values: [v]}},\n  proxy_connect_header: {Proxy-A: [\n          \"fake-n2\"]},\n      follow_redirects: true}\n  - url: fake-n3\n    send_resolved: true\n",
+      "want": "receivers:\n- name: r1\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config: {http_headers: {\n        Trace: {secrets: [<REDACTED:alertmanager_secret>],\n          values: [v]}},\n  proxy_connect_header: {Proxy-A: [<REDACTED:alertmanager_secret>]},\n      follow_redirects: true}\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header a bracket inside a plain scalar opens nothing",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X:\n          values: [a]\n          files: keep-[b\n      proxy_connect_header:\n        Proxy-A:\n        - 'fake-n1'\n        Proxy-B: fake-n2\n    send_resolved: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X:\n          values: [a]\n          files: keep-[b\n      proxy_connect_header:\n        Proxy-A:\n        - <REDACTED:alertmanager_secret>\n        Proxy-B: <REDACTED:alertmanager_secret>\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header a flow list that never closes still has the block lists after it masked",
+      "input": "receivers:\n- webhook_configs:\n  - http_config:\n      http_headers:\n        X:\n          values: [a\n      proxy_connect_header:\n        Proxy-A:\n        - 'fake-n1'\n        Proxy-B: fake-n2\n",
+      "want": "receivers:\n- webhook_configs:\n  - http_config:\n      http_headers:\n        X:\n          values: [a\n      proxy_connect_header:\n        Proxy-A:\n        - <REDACTED:alertmanager_secret>\n        Proxy-B: <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager header a list at the key column with a block scalar item stays a list",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - |\n            fake-n1\n          values: [v]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          values: [v]\n"
+    },
+    {
+      "name": "alertmanager header a list at the key column with a quoted item over two lines stays a list",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - 'session=fake-n1; csrftoken=fake-n2;\n            path=/x'\n          values: [v]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          values: [v]\n"
+    },
+    {
+      "name": "alertmanager header an anchor before a list at the key column stays and the items are masked",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets: &s\n          - fake-n1\n          - fake-n2\n          values: *s\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets: &s\n          - <REDACTED:alertmanager_secret>\n          - <REDACTED:alertmanager_secret>\n          values: *s\n"
+    },
+    {
+      "name": "alertmanager header a flow mapping over lines keeps its commas",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A: {\n          secrets: [fake-n1],\n          values: [v]\n        }\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A: {\n          secrets: [<REDACTED:alertmanager_secret>],\n          values: [v]\n        }\n"
+    },
+    {
+      "name": "alertmanager header flow mappings that close two levels on a later line",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers: {X-A: {secrets: [fake-n1,\n        fake-n2], values: [v]},\n        X-B: {secrets: fake-n3,\n        values: [v]}}\n      follow_redirects: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers: {X-A: {secrets: [<REDACTED:alertmanager_secret>], values: [v]},\n        X-B: {secrets: <REDACTED:alertmanager_secret>,\n        values: [v]}}\n      follow_redirects: true\n"
+    },
+    {
+      "name": "alertmanager header a proxy mapping in braces over two lines ends at its brace",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config: {proxy_connect_header: {A: [fake-n1],\n      B: [fake-n2]}, follow_redirects: true}\n    max_alerts: 3\n- name: b\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config: {proxy_connect_header: {A: [<REDACTED:alertmanager_secret>],\n      B: [<REDACTED:alertmanager_secret>]}, follow_redirects: true}\n    max_alerts: 3\n- name: b\n"
+    },
+    {
+      "name": "alertmanager header an anchored proxy mapping",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      proxy_connect_header: &p {A: [fake-n1]}\n      other: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      proxy_connect_header: &p {A: [<REDACTED:alertmanager_secret>]}\n      other: true\n"
+    },
+    {
+      "name": "alertmanager header a flow list that goes on at column zero",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets: [fake-n1,\nfake-n2]\n          values: [v]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [v]\n"
+    },
+    {
+      "name": "alertmanager header a header mapping the name rule read first",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-Api-Key: {secrets: [\n          fake-n1, fake-n2]}\n      follow_redirects: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-Api-Key: <REDACTED:X-Api-Key>\n          <REDACTED:alertmanager_secret>\n      follow_redirects: true\n"
+    },
+    {
+      "name": "alertmanager header header names that start with a dash or hold an escaped quote",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      proxy_connect_header:\n        -X: [fake-n1]\n        \"X\\\"G\": fake-n2\n      follow_redirects: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      proxy_connect_header:\n        -X: [<REDACTED:alertmanager_secret>]\n        \"X\\\"G\": <REDACTED:alertmanager_secret>\n      follow_redirects: true\n"
+    },
+    {
+      "name": "alertmanager header plain values of a proxy mapping that go on",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      proxy_connect_header: {A: fake-n1\n        fake-n2,\n        B:\n        [fake-n3]}\n      follow_redirects: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      proxy_connect_header: {A: <REDACTED:alertmanager_secret>,\n        B: [<REDACTED:alertmanager_secret>]}\n      follow_redirects: true\n"
+    },
+    {
+      "name": "alertmanager header a proxy mapping that opens on the line a quoted secret ends on",
+      "input": "receivers:\n- {name: r0, webhook_configs: [{url: <REDACTED:alertmanager_secret>, http_config: {\n        http_headers: {X-A: {secrets: ['fake-n1\n\n            more', fake-n2], values: [keep]}}, proxy_connect_header: {\n          X~C: ['fake-n3 x']}, follow_redirects: true}}]}\n",
+      "want": "receivers:\n- {name: r0, webhook_configs: [{url: <REDACTED:alertmanager_secret>, http_config: {\n        http_headers: {X-A: {secrets: [<REDACTED:alertmanager_secret>], values: [keep]}}, proxy_connect_header: {\n          X~C: [<REDACTED:alertmanager_secret>]}, follow_redirects: true}}]}\n"
+    },
+    {
+      "name": "alertmanager header a comment inside a list that is masked whole",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - fake-n1\n          #  - fake-n2\n          - |\n            fake-n3\n          values: [v]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          #  - <REDACTED:alertmanager_secret>\n          - <REDACTED:alertmanager_secret>\n          values: [v]\n"
+    },
+    {
+      "name": "alertmanager header lists that start with a mark keep no value",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets: [ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789, fake-m2a]\n        X-B:\n          secrets: [<REDACTED:alertmanager_secret>, fake-m2b]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets: [<REDACTED:alertmanager_secret>]\n        X-B:\n          secrets: [<REDACTED:alertmanager_secret>]\n"
+    },
+    {
+      "name": "alertmanager header values with doubled quotes and quotes inside a word",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets: ['fake-q1''] fake-q2', fake-q3]\n        X-B:\n          secrets: ['fake-q4'',', fake-q5]\n          values: [keep]\n        X-C:\n          secrets: [fake-q6:'x, fake-q7]\n          values: [keep2]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets: [<REDACTED:alertmanager_secret>]\n        X-B:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [keep]\n        X-C:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [keep2]\n"
+    },
+    {
+      "name": "alertmanager proxy headers in flow form end at their own bracket",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config: {proxy_connect_header: {X-A: [fake-p1]}}\n    send_resolved: true\n    max_alerts: 0\n    timeout: 5s\n  - http_config: {proxy_connect_header: {X-A: [fake-p2]}, tls_config: {server_name: s}, follow_redirects: true}\n- {name: b, webhook_configs: [{http_config: {proxy_connect_header: {X-A: [fake-p3]}}}]}\n- name: c\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config: {proxy_connect_header: {X-A: [<REDACTED:alertmanager_secret>]}}\n    send_resolved: true\n    max_alerts: 0\n    timeout: 5s\n  - http_config: {proxy_connect_header: {X-A: [<REDACTED:alertmanager_secret>]}, tls_config: {server_name: s}, follow_redirects: true}\n- {name: b, webhook_configs: [{http_config: {proxy_connect_header: {X-A: [<REDACTED:alertmanager_secret>]}}}]}\n- name: c\n"
+    },
+    {
+      "name": "alertmanager receivers under a tracing key stay masked",
+      "input": "tracing:\n  receivers:\n  - name: a\n    webhook_configs:\n    - url: http://fake-t1.invalid\n      routing_key: fake-t2\n",
+      "want": "tracing:\n  receivers:\n  - name: a\n    webhook_configs:\n    - url: <REDACTED:alertmanager_secret>\n      routing_key: <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager sections written on one line read their headers",
+      "input": "receivers: [{name: a, webhook_configs: [{url: http://fake-o1, http_config: {http_headers: {X-A: {secrets: [fake-o2]}}}}]}]\nglobal: {http_config: {http_headers: {X-A: {secrets: [fake-o3]}}}}\ntracing: {http_config: {http_headers: {X-A: {secrets: [fake-o4]}}}}\n# receivers: _configs:\n",
+      "want": "receivers: [{name: a, webhook_configs: [{url: <REDACTED:alertmanager_secret>, http_config: {http_headers: {X-A: {secrets: [<REDACTED:alertmanager_secret>]}}}}]}]\nglobal: {http_config: {http_headers: {X-A: {secrets: [<REDACTED:alertmanager_secret>]}}}}\ntracing: {http_config: {http_headers: {X-A: {secrets: [<REDACTED:alertmanager_secret>]}}}}\n# receivers: _configs:\n"
+    },
+    {
+      "name": "alertmanager header block scalar ending in a hash line",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - |-\n            #fake-s1\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager header flow values that do not start with a list",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A: {secrets: &s [fake-f1, fake-f2]}\n        X-B: {secrets:\n          [fake-f3, fake-f4]}\n        X-C: {secrets: \"fake-f5, fake-f6\"}\n    send_resolved: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A: {secrets: &s [<REDACTED:alertmanager_secret>]}\n        X-B: {secrets: [<REDACTED:alertmanager_secret>]}\n        X-C: {secrets: <REDACTED:alertmanager_secret>}\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header flow over two lines after the name rule",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-Api-Key: {secrets: [fake-n1,\n          fake-n2]}\n    send_resolved: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-Api-Key: <REDACTED:X-Api-Key>,\n          <REDACTED:alertmanager_secret>\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header quoted value going on at its own column",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - \"fake-c1\n          fake-c2\"\n        X-B:\n          secrets: \"fake-c3\n          fake-c4\"\n          values: [keep]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-A:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n        X-B:\n          secrets: <REDACTED:alertmanager_secret>\n          values: [keep]\n"
+    },
+    {
+      "name": "alertmanager commented out configurations and global",
+      "input": "receivers:\n- name: a\n  # webhook_configs:\n  # - url: http://fake-h1\n  # - {url: http://fake-h2, send_resolved: true}\n  #   authorization: Bearer fake-h3-token-value\n  #   secrets: [fake-h4]\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        X-A:\n        - fake-h5\n        # - fake-h6\n      # X-B: [fake-h7]\n# global:\n#   slack_api_url: http://fake-h8\n",
+      "want": "receivers:\n- name: a\n  # webhook_configs:\n  # - url: <REDACTED:alertmanager_secret>\n  # - {url: <REDACTED:alertmanager_secret>, send_resolved: true}\n  #   authorization: Bearer <REDACTED:token>\n  #   secrets: [<REDACTED:alertmanager_secret>]\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        X-A:\n        - <REDACTED:alertmanager_secret>\n        # - <REDACTED:alertmanager_secret>\n      # X-B: [<REDACTED:alertmanager_secret>]\n# global:\n#   slack_api_url: <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager proxy header names with dots and other characters",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        X.A: [fake-d1]\n        \"X~A\": [fake-d2]\n    send_resolved: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        X.A: [<REDACTED:alertmanager_secret>]\n        \"X~A\": [<REDACTED:alertmanager_secret>]\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header secrets as a block list, values and files stay",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: http://h.example.invalid/w\n    http_config:\n      http_headers:\n        X-Api-Key:\n          secrets:\n          - fake-h1\n          # rotated monthly\n          - \"fake h2\"\n          values: [shown-1]\n          files:\n          - /etc/am/header\n        X-Other:\n          secrets:\n            - fake-h3\n    send_resolved: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-Api-Key:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          # rotated monthly\n          - <REDACTED:alertmanager_secret>\n          values: [shown-1]\n          files:\n          - /etc/am/header\n        X-Other:\n          secrets:\n            - <REDACTED:alertmanager_secret>\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header secrets as a list on one line, under global too",
+      "input": "global:\n  http_config:\n    http_headers:\n      X-Api-Key:\n        secrets: [fake-h1, 'fake]h2', \"fake-h3\"] # two ]\n        values: [shown-1]\nreceivers:\n- name: a\n  webhook_configs:\n  - send_resolved: true\n",
+      "want": "global:\n  http_config:\n    http_headers:\n      X-Api-Key:\n        secrets: [<REDACTED:alertmanager_secret>] # two ]\n        values: [shown-1]\nreceivers:\n- name: a\n  webhook_configs:\n  - send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header secrets as a flow list over several lines",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-Api-Key:\n          secrets: [fake-h1,\n            \"fake-h2\",\n            fake-h3\n          ]\n        X-Two:\n          secrets:\n            [\n              fake-h4,\n              'fake-h5'\n            ]\n          values: [shown-1]\n    send_resolved: true\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-Api-Key:\n          secrets: [<REDACTED:alertmanager_secret>]\n        X-Two:\n          secrets:\n            [<REDACTED:alertmanager_secret>]\n          values: [shown-1]\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager header secrets whose items go on over the next line",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-Api-Key:\n          secrets:\n          - \"fake-h1\n            fake-h2\"\n          - fake-h3\n            fake-h4\n          - >-\n            fake-h5\n          -\n            fake-h6\n          values: [shown-1]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        X-Api-Key:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          - <REDACTED:alertmanager_secret>\n          - <REDACTED:alertmanager_secret>\n          - <REDACTED:alertmanager_secret>\n          values: [shown-1]\n"
+    },
+    {
+      "name": "alertmanager the first key of a line that goes on a header's braces",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - {send_resolved: true,\n     webhook_url: fake-s0, http_config: {http_headers: {A: {secrets: [fake-s1,\n     fake-s2]}}}}\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {send_resolved: true,\n     webhook_url: <REDACTED:alertmanager_secret>, http_config: {http_headers: {A: {secrets: [<REDACTED:alertmanager_secret>]}}}}\n"
+    },
+    {
+      "name": "alertmanager a url behind a header list that went on",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - {http_config: {http_headers: {A: {secrets: [fake-s1,\n     fake-s2]}}}, url: fake-s0}\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {http_config: {http_headers: {A: {secrets: [<REDACTED:alertmanager_secret>]}}}, url: <REDACTED:alertmanager_secret>}\n"
+    },
+    {
+      "name": "alertmanager type Bearer in front of a key is no token",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      authorization:\n        credentials: fake-s0\n        type: Bearer\n      proxy_connect_header:\n        X-A:\n        - fake-s1\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      authorization:\n        credentials: <REDACTED:alertmanager_secret>\n        type: Bearer\n      proxy_connect_header:\n        X-A:\n        - <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager a header list keeps a mark an item when one is long",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        Cookie:\n        - fake-s1\n        - session=fake-s2 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; path=/x\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        Cookie:\n        - <REDACTED:alertmanager_secret>\n        - <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager header secrets after another rule's mark go too",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        A:\n          secrets: [ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789, fake-m2]\n        B:\n          secrets: [<REDACTED:alertmanager_secret>, fake-m3]\n        C:\n          secrets:\n            [AKIAABCDEFGHIJKLMNOP,\n             fake-m4]\n        D:\n          secrets:\n          - <REDACTED:alertmanager_secret> fake-m5\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        A:\n          secrets: [<REDACTED:alertmanager_secret>]\n        B:\n          secrets: [<REDACTED:alertmanager_secret>]\n        C:\n          secrets:\n            [<REDACTED:alertmanager_secret>]\n        D:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager header secrets with quotes inside, the lines after them stay",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        A:\n          secrets: ['fake-q1''] fake-q2', fake-q3]\n          values: [shown-1]\n        B:\n          secrets: ['fake-q4'',', fake-q5]\n          values: [shown-2]\n        C:\n          secrets: [fake-q6:'x, fake-q7]\n          values: [shown-3]\n        D:\n          secrets:\n            ['fake-q8'',',\n             fake-q9]\n          values: [shown-4]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        A:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [shown-1]\n        B:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [shown-2]\n        C:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [shown-3]\n        D:\n          secrets:\n            [<REDACTED:alertmanager_secret>]\n          values: [shown-4]\n"
+    },
+    {
+      "name": "alertmanager header secrets that do not end cleanly go with their whole value only",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        A:\n          secrets:\n          - |-\n            #fake-w1\n          values: [shown-1]\n        B:\n          secrets: &s [fake-w2, fake-w3]\n          values: [shown-2]\n        C: {secrets: !!seq [fake-w4, fake-w5]}\n        D:\n          secrets: [fake-w6,\n          values: [shown-3]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers:\n        A:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          values: [shown-1]\n        B:\n          secrets: &s [<REDACTED:alertmanager_secret>]\n          values: [shown-2]\n        C: {secrets: [<REDACTED:alertmanager_secret>]}\n        D:\n          secrets: [<REDACTED:alertmanager_secret>]\n          values: [shown-3]\n"
+    },
+    {
+      "name": "alertmanager header secrets in flow mappings",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers: {X-Api-Key: {secrets: [fake-h1, 'fake-h2']}, X-Two: {secrets: [fake-h3], values: [shown-1]}}\n- {name: b, webhook_configs: [{url: x, http_config: {http_headers: {X-K: {\"secrets\": [\"fake-h4\"]}}}}]}\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      http_headers: {X-Api-Key: {secrets: [<REDACTED:alertmanager_secret>]}, X-Two: {secrets: [<REDACTED:alertmanager_secret>], values: [shown-1]}}\n- {name: b, webhook_configs: [{url: <REDACTED:alertmanager_secret>, http_config: {http_headers: {X-K: {\"secrets\": [<REDACTED:alertmanager_secret>]}}}}]}\n"
+    },
+    {
+      "name": "a secrets key outside an alertmanager header stays",
+      "input": "resources: [secrets]\nsecrets: my-tls\nextra:\n  secrets:\n  - my-pull-secret\nglobal:\n  imagePullSecrets: []\n  secrets:\n  - my-pull-secret\nalertmanager:\n  config:\n    receivers:\n    - name: a\n      webhook_configs:\n      - send_resolved: true\n        secrets: [shown-1]\nhttp_headers:\n  X-A:\n    secrets: [shown-2]\n",
+      "want": "resources: [secrets]\nsecrets: my-tls\nextra:\n  secrets:\n  - my-pull-secret\nglobal:\n  imagePullSecrets: []\n  secrets:\n  - my-pull-secret\nalertmanager:\n  config:\n    receivers:\n    - name: a\n      webhook_configs:\n      - send_resolved: true\n        secrets: [shown-1]\nhttp_headers:\n  X-A:\n    secrets: [shown-2]\n"
+    },
+    {
+      "name": "alertmanager secret fields of the documented configuration",
+      "input": "global:\n  smtp_auth_password: fake-a1\n  slack_app_token: fake-a2\n  opsgenie_api_key: fake-a3\nreceivers:\n- name: a\n  slack_configs:\n  - {app_token: fake-a4, send_resolved: true}\n  rocketchat_configs:\n  - token_id: fake-a5\n    token: fake-a6\n  webhook_configs:\n  - http_config:\n      oauth2: {client_id: shown-1, client_secret: fake-a7}\n      proxy_url: http://proxy.example.invalid:3128\n",
+      "want": "global:\n  smtp_auth_password: <REDACTED:alertmanager_secret>\n  slack_app_token: <REDACTED:alertmanager_secret>\n  opsgenie_api_key: <REDACTED:alertmanager_secret>\nreceivers:\n- name: a\n  slack_configs:\n  - {app_token: <REDACTED:alertmanager_secret>, send_resolved: true}\n  rocketchat_configs:\n  - token_id: <REDACTED:alertmanager_secret>\n    token: <REDACTED:alertmanager_secret>\n  webhook_configs:\n  - http_config:\n      oauth2: {client_id: shown-1, client_secret: <REDACTED:alertmanager_secret>}\n      proxy_url: <REDACTED:alertmanager_secret>\n"
+    },
+    {
+      "name": "alertmanager proxy connect headers of http_config and oauth2",
+      "input": "global:\n  http_config:\n    proxy_connect_header:\n      Proxy-Auth:\n      - fake-b1\n      - fake-b2\n      X-Other: [fake-b3]\n    follow_redirects: true\nreceivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header: {X-A: [fake-b4], X-B: [fake-b5]}\n      oauth2:\n        proxy_connect_header:\n          X-C: [fake-b6]\n    send_resolved: true\n",
+      "want": "global:\n  http_config:\n    proxy_connect_header:\n      Proxy-Auth:\n      - <REDACTED:alertmanager_secret>\n      - <REDACTED:alertmanager_secret>\n      X-Other: [<REDACTED:alertmanager_secret>]\n    follow_redirects: true\nreceivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header: {X-A: [<REDACTED:alertmanager_secret>], X-B: [<REDACTED:alertmanager_secret>]}\n      oauth2:\n        proxy_connect_header:\n          X-C: [<REDACTED:alertmanager_secret>]\n    send_resolved: true\n"
+    },
+    {
+      "name": "alertmanager event recorder outputs and tracing headers",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - send_resolved: true\nevent_recorder:\n  webhook_outputs:\n  - url: http://events.example.invalid/x\ntracing:\n  endpoint: otel.example.invalid:4317\n  http_headers:\n    X-A:\n      secrets: [fake-c1]\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - send_resolved: true\nevent_recorder:\n  webhook_outputs:\n  - url: <REDACTED:alertmanager_secret>\ntracing:\n  endpoint: otel.example.invalid:4317\n  http_headers:\n    X-A:\n      secrets: [<REDACTED:alertmanager_secret>]\n"
+    },
+    {
+      "name": "alertmanager secret values on commented lines, prose stays",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - send_resolved: true\n    # url: http://old.example.invalid/hook\n  # - routing_key: fake-d1  # old\n    # url: see the runbook\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - send_resolved: true\n    # url: <REDACTED:alertmanager_secret>\n  # - routing_key: <REDACTED:alertmanager_secret>  # old\n    # url: see the runbook\n"
+    },
+    {
       "name": "alertmanager's own secret mark from its status API becomes the placeholder",
       "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n  slack_configs: [{api_url: <secret>, channel: '#ops'}]\nroute:\n  receiver: a\n",
       "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n  slack_configs: [{api_url: <REDACTED:alertmanager_secret>, channel: '#ops'}]\nroute:\n  receiver: a\n"

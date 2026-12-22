@@ -782,7 +782,7 @@ const spaceChars = `\s\x0b\x1c-\x1f\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}
 var (
 	privateKeyBlock = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
 	urlCredentials  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@"']+:)[^@\s"']+(@)`)
-	authorization   = regexp.MustCompile(`(?i)\b(Bearer|Basic)[` + spaceChars + `]+([A-Za-z0-9._~+/=\-]{16,})`)
+	authorization   = regexp.MustCompile(`(?i)\b(Bearer|Basic)[` + spaceChars + `]+([A-Za-z0-9._~+/=\-]{16,})(:[ \t\r\n]|:$)?`)
 	jwtToken        = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b`)
 	awsAccessKey    = regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)
 	awsSecretValue  = regexp.MustCompile(`(?i)(aws_secret_access_key[` + spaceChars + `]*[:=][` + spaceChars + `]*"?)([A-Za-z0-9/+=]{40})`)
@@ -832,7 +832,10 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 	if o.on("authorization") && (containsFold(s, "bearer") || containsFold(s, "basic")) {
 		s = replaceCount(authorization, s, func(m string) string {
 			sub := authorization.FindStringSubmatch(m)
-			return sub[1] + " <REDACTED:token>"
+			if sub[3] != "" && strings.Contains(strings.TrimSuffix(m, sub[3]), "\n") {
+				return m // `type: Bearer` with a key on the next line
+			}
+			return sub[1] + " <REDACTED:token>" + sub[3]
 		}, &st, "authorization")
 	}
 	if o.on("jwt") && strings.Contains(s, "eyJ") {
@@ -1671,8 +1674,28 @@ func maskSecretFields(t map[string]any, st *Stats) {
 	}
 }
 
+// maskHeaderSecretValues is jsonRewriter.maskHeaderSecrets for a decoded value.
+func maskHeaderSecretValues(v any, st *Stats) any {
+	if list, ok := v.([]any); ok {
+		for i, item := range list {
+			if item != nil {
+				list[i] = maskHeaderSecretValues(item, st)
+			}
+		}
+		return list
+	}
+	if v == "" || v == alertmanagerPlaceholder {
+		return v
+	}
+	if v != amOwnPlaceholder {
+		st.add("alertmanager", 1)
+	}
+	return alertmanagerPlaceholder
+}
+
 // walk's am is where the value sits in an Alertmanager configuration: 1 inside `receivers`, 2 inside a `*_configs` item or
-// `global` (jsonRewriter's amReceivers and amConfig).
+// `global` or `event_recorder`, 3 inside an `http_headers` of one, 4 inside `tracing` (jsonRewriter's amReceivers,
+// amConfig, amHeaders and amTracing).
 func walk(v any, o Options, st *Stats, secret bool, am int) any {
 	switch t := v.(type) {
 	case map[string]any:
@@ -1694,7 +1717,19 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 					continue
 				}
 			}
-			if s, ok := val.(string); ok && am == 2 && o.on("key_name") && s != "" && s != alertmanagerPlaceholder && amKeyIsSecret(k) {
+			if am == 3 && k == "secrets" && val != nil {
+				t[k] = maskHeaderSecretValues(val, st)
+				continue
+			}
+			if headers, ok := val.(map[string]any); ok && (am == 2 || am == 3) && k == "proxy_connect_header" {
+				for name, h := range headers {
+					if h != nil {
+						headers[name] = maskHeaderSecretValues(h, st)
+					}
+				}
+				continue
+			}
+			if s, ok := val.(string); ok && (am == 2 || am == 3) && o.on("key_name") && s != "" && s != alertmanagerPlaceholder && amKeyIsSecret(k) {
 				t[k] = alertmanagerPlaceholder
 				if s != amOwnPlaceholder {
 					st.add("alertmanager", 1)
@@ -1733,10 +1768,14 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				switch {
 				case k == "receivers" && isList:
 					childAM = 1
-				case k == "global" && isMap && hasReceivers:
+				case (k == "global" || k == "event_recorder") && isMap && hasReceivers:
 					childAM = 2
+				case k == "tracing" && isMap && hasReceivers:
+					childAM = 4
 				case am == 1 && isList && amIsConfigs(k):
 					childAM = 2
+				case (am == 2 || am == 4) && normalizeKey(k) == "http_headers":
+					childAM = 3
 				}
 			}
 			t[k] = walk(val, o, st, secret, childAM)
