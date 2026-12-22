@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -1488,6 +1489,7 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         stats.add("secret", n)
     if not o.enabled:
         return text, stats
+    text = _mask_last_applied_text(text, o, stats)
     # Each rule first looks for what it cannot match without: most text goes through none of them.
     if o.on("private_key") and "PRIVATE KEY" in text:
         text = _sub_private_key(text, stats)
@@ -1545,6 +1547,8 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             text = _sub_count(_ENV_LIST_YAML, text, _env_yaml, stats, "key_name")
         text = _sub_on_credential_lines(_INLINE_QUOTED, text, _mask_inline_quoted, stats, "key_name")
         text = _sub_on_credential_lines(_INLINE_PAIR, text, _mask_inline_pair, stats, "key_name")
+    if o.on("key_name"):
+        text = _mask_alertmanager_config(text, stats)
     if o.pii and not o.numbered:
         if o.on("email"):
             seen: Dict[str, int] = {}
@@ -1569,6 +1573,241 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
     return text, stats
 
 
+# Alertmanager configuration (https://prometheus.io/docs/alerting/latest/configuration/). Go twin:
+# services/pkg/redact/alertmanager.go — the rules, the keys and the shapes are the same, and the text cases of
+# tests/fixtures/redact_shape_cases.json hold the two to each other. Under `receivers:` (every `*_configs:` item) and
+# `global:` the values of `url`, `*_url`, `routing_key`, `service_key`, `user_key`, `bot_token`, `api_key`, `api_secret`,
+# `token`, `password`, `credentials`, `authorization`, `bearer_token`, `secret` and `auth_*` become `<REDACTED:alertmanager_secret>` in block
+# form, flow form (`- {url: x}`, `webhook_configs: [{url: x}]`) and as a block scalar (`url: >-` and the lines under it);
+# keys and receiver names stay; the prometheus-operator camelCase spelling is read the same.
+_AM_PLACEHOLDER = "<REDACTED:alertmanager_secret>"
+# what Alertmanager's own status API writes for a secret: rewritten to the placeholder and not counted as a value masked
+_AM_OWN_PLACEHOLDER = "<secret>"
+_AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t]+)(.*)$')
+_AM_SECTION = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?:[ \t]*(?:#.*)?$')
+_AM_FLOW_HEAD = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?[ \t]*:[ \t]*[\[{]')
+_AM_FLOW_PAIR = re.compile(
+    r"""([{,][ \t]*["']?)([A-Za-z0-9_]+)(["']?[ \t]*:[ \t]*)('[^']*'|"[^"]*"|[^,}\]\s{\[](?:[^,}\]]*[^,}\]\s])?)""",
+    re.A,  # ASCII \s as in Go's RE2: a no-break space is part of a value there
+)
+_AM_SECRET_KEYS = {
+    "url", "routing_key", "service_key", "user_key", "bot_token", "api_key", "api_secret", "token", "password",
+    "credentials", "authorization", "bearer_token", "secret", "auth_password", "auth_secret", "auth_token",
+}
+
+
+def _am_key_is_secret(key: str) -> bool:
+    k = _normalize_key(key)
+    return k in _AM_SECRET_KEYS or k.endswith("_url")
+
+
+def _am_is_configs(key: str) -> bool:
+    return _normalize_key(key).endswith("_configs")
+
+
+def _am_indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def _am_inside(line: str, n: int) -> bool:
+    i = _am_indent(line)
+    return i > n or (i == n and line.strip().startswith("-"))
+
+
+def _am_blank(line: str) -> bool:
+    t = line.strip()
+    return t == "" or t.startswith("#")
+
+
+def _am_note(changed: list, value: str) -> None:
+    """changed = [values hidden by this rule, Alertmanager's own placeholders rewritten (not counted)]."""
+    if value == _AM_OWN_PLACEHOLDER:
+        changed[1] += 1
+    elif not value.startswith("<REDACTED:"):
+        changed[0] += 1
+
+
+def _am_flow(line: str, changed: list) -> str:
+    if "{" not in line and "," not in line:
+        return line
+
+    def _pair(m: re.Match) -> str:
+        if not _am_key_is_secret(m.group(2)) or m.group(4) == _AM_PLACEHOLDER:
+            return m.group(0)
+        _am_note(changed, m.group(4))
+        return m.group(1) + m.group(2) + m.group(3) + _AM_PLACEHOLDER
+
+    return _AM_FLOW_PAIR.sub(_pair, line)
+
+
+def _mask_alertmanager_config(text: str, stats: Stats) -> str:
+    if "receivers:" not in text or ("_configs:" not in text and "Configs:" not in text):
+        return text
+    lines = text.split("\n")
+    out: list = []
+    changed = [0, 0]
+    top_indent, top_name, cfg_indent = -1, "", -1
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        line = raw[:-1] if raw.endswith("\r") else raw
+        cr = raw[len(line):]
+        i += 1
+        if _am_blank(line):
+            out.append(raw)
+            continue
+        if top_indent >= 0 and not _am_inside(line, top_indent):
+            top_indent, top_name, cfg_indent = -1, "", -1
+        if cfg_indent >= 0 and not _am_inside(line, cfg_indent):
+            cfg_indent = -1
+        in_scope = top_indent >= 0 and (top_name == "global" or cfg_indent >= 0)
+        key = ""
+        m = _AM_SECTION.match(line)
+        if m:
+            key = m.group(1)
+        else:
+            m = _AM_FLOW_HEAD.match(line)
+            if m:
+                key = m.group(1)
+        if key:
+            if top_indent < 0 and key in ("receivers", "global"):
+                top_indent, top_name = _am_indent(line), key
+            elif top_name == "receivers" and cfg_indent < 0 and _am_is_configs(key):
+                cfg_indent = _am_indent(line)
+            if _AM_FLOW_HEAD.match(line) and (in_scope or top_indent >= 0):
+                line = _am_flow(line, changed)
+            out.append(line + cr)
+            continue
+        if not in_scope:
+            # a receiver written whole in flow form, `- {name: a, webhook_configs: [{url: x}]}`, has no `*_configs:` line
+            if top_name == "receivers" and "{" in line:
+                line = _am_flow(line, changed)
+            out.append(line + cr)
+            continue
+        if "{" in line:
+            line = _am_flow(line, changed)
+        m = _AM_KEY_LINE.match(line)
+        if not m or not _am_key_is_secret(m.group(2)):
+            out.append(line + cr)
+            continue
+        value = m.group(4).strip()
+        if value == "" or value == _AM_PLACEHOLDER or value.startswith("#"):
+            out.append(line + cr)
+            continue
+        _am_note(changed, value)
+        out.append(m.group(1) + m.group(2) + m.group(3) + _AM_PLACEHOLDER + cr)
+        if value[0] in "|>":
+            key_col = len(m.group(1))
+            end = i - 1
+            for j in range(i, len(lines)):
+                l = lines[j][:-1] if lines[j].endswith("\r") else lines[j]
+                if l.strip() == "":
+                    continue
+                if _am_indent(l) <= key_col:
+                    break
+                end = j
+            i = end + 1
+    if changed[0] + changed[1] == 0:
+        return text
+    stats.add("alertmanager", changed[0])
+    return "\n".join(out)
+
+
+# The annotation kubectl.kubernetes.io/last-applied-configuration of an object made by `kubectl apply` holds the whole
+# object again as one line of JSON (a ConfigMap's data as strings inside it). The line rules cannot read such a line, so
+# its value is read as JSON, goes through the object rules and is put back. Go twin: services/pkg/redact/lastapplied.go.
+# The JSON is written compact; Go keeps the source's spacing, which kubectl writes compact too.
+_LAST_APPLIED_LINE = re.compile(r"^([ \t]*)\"?" + re.escape(_LAST_APPLIED_NAME) + r"\"?:[ \t]*(.*)$")
+
+
+def _no_constant(name: str):
+    raise ValueError(name)
+
+
+def _redact_json_value(s: str, o: Options) -> Optional[Tuple[str, Stats]]:
+    """The value as redacted JSON text and what that did, or None when it is not one JSON object or nothing changed."""
+    body = s.strip()
+    if not o.enabled or not body.startswith("{"):
+        return None
+    try:
+        obj = json.loads(body, parse_constant=_no_constant)  # Go's json.Valid takes no NaN or Infinity
+    except ValueError:
+        # opens an object but is not whole JSON (cut by an output limit, or broken): the annotation only repeats the
+        # object, so it goes whole as the mark a Secret's copy has (Go twin: redactJSONValue)
+        st = Stats()
+        st.add("secret", 1)
+        return _SECRET_PLACEHOLDER, st
+    red, st = redact_object(obj, o)
+    if red == json.loads(body):
+        return None
+    return json.dumps(red, ensure_ascii=False, separators=(",", ":")), st
+
+
+def _mask_last_applied_text(text: str, o: Options, stats: Stats) -> str:
+    if _LAST_APPLIED_NAME not in text:
+        return text
+    o = Options(enabled=o.enabled, pii=False, disabled=o.disabled, numbered=o.numbered)  # personal data is read once, after this
+    lines = text.split("\n")
+    out: list = []
+    i = 0
+    while i < len(lines):
+        m = _LAST_APPLIED_LINE.match(lines[i])
+        rest = m.group(2).strip() if m else ""
+        if not m or not rest:
+            out.append(lines[i])
+            i += 1
+            continue
+        head = lines[i][:len(lines[i]) - len(m.group(2))]
+        indent = len(m.group(1))
+        if rest[0] in "|>":
+            body, end = [], i
+            for j in range(i + 1, len(lines)):
+                if lines[j].strip() == "":
+                    body.append("")
+                    continue
+                if _indent_of(lines[j]) <= indent:
+                    break
+                body.append(lines[j].strip())
+                end = j
+            if end == i:
+                out.append(lines[i])
+                i += 1
+                continue
+            joined = "\n".join(body).strip()
+            res = _redact_json_value(joined, o)
+            if res is None:
+                out.extend(lines[i:end + 1])
+            else:
+                pad = lines[i + 1][:_indent_of(lines[i + 1])]
+                out.extend([lines[i], pad + res[0]])
+                stats.merge(res[1])
+            i = end + 1
+            continue
+        res = None
+        wrap = None
+        if rest[0] == "'" and len(rest) >= 2 and rest[-1] == "'":
+            res = _redact_json_value(rest[1:-1].replace("''", "'"), o)
+            wrap = lambda s: "'" + s.replace("'", "''") + "'"
+        elif rest[0] == '"':
+            try:
+                decoded = json.loads(rest)
+            except ValueError:
+                decoded = None
+            if isinstance(decoded, str):
+                res = _redact_json_value(decoded, o)
+                wrap = lambda s: json.dumps(s, ensure_ascii=False)
+        elif rest[0] == "{":
+            res = _redact_json_value(rest, o)
+            wrap = lambda s: s
+        if res is None:
+            out.append(lines[i])
+        else:
+            out.append(head + wrap(res[0]))
+            stats.merge(res[1])
+        i += 1
+    return "\n".join(out)
+
+
 def _mask_secret_fields(value: dict, stats: Stats) -> None:
     """Mask what one mapping under a Secret holds of its values."""
     for f in _SECRET_VALUE_FIELDS:
@@ -1588,7 +1827,7 @@ def _mask_secret_fields(value: dict, stats: Stats) -> None:
 
 
 def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = False, _stats: Optional[Stats] = None,
-                  numbers: Optional[Numbers] = None) -> Tuple[Any, Stats]:
+                  numbers: Optional[Numbers] = None, _am: int = 0) -> Tuple[Any, Stats]:
     """Redact a decoded JSON/YAML value in place: credential-looking keys lose
     their values, a container env entry's value follows its name, every string
     goes through redact_text, and a mapping with kind: Secret (or an item
@@ -1612,6 +1851,18 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
         for k, v in list(value.items()):
             if k in skip:
                 continue
+            if k == _LAST_APPLIED_NAME and isinstance(v, str) and not secret:
+                res = _redact_json_value(v, o)
+                if res is not None:
+                    # a value that was not whole JSON goes whole as the mark alone, as in Go; a whole one keeps its end
+                    value[k] = res[0] if res[0] == _SECRET_PLACEHOLDER else res[0] + v[len(v.rstrip()):]
+                    stats.merge(res[1])
+                    continue
+            if _am == 2 and o.on("key_name") and isinstance(v, str) and v not in ("", _AM_PLACEHOLDER) and _am_key_is_secret(k):
+                value[k] = _AM_PLACEHOLDER  # Alertmanager configuration: services/pkg/redact/jsontext.go
+                if v != _AM_OWN_PLACEHOLDER:
+                    stats.add("alertmanager", 1)
+                continue
             if o.on("key_name") and _holds_credential(k, v):
                 value[k] = "<REDACTED:" + k + ">"
                 stats.add("key_name", 1)
@@ -1629,13 +1880,21 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                 # A typed list's items carry no kind of their own; kubectl reads them as the list's (apimachinery decodeToList).
                 for i, item in enumerate(v):
                     own_kind = isinstance(item, dict) and isinstance(item.get("kind"), str) and item["kind"] != ""
-                    v[i], _ = redact_object(item, o, secret or (isinstance(item, dict) and not own_kind), stats, numbers)
+                    v[i], _ = redact_object(item, o, secret or (isinstance(item, dict) and not own_kind), stats, numbers, _am)
                 continue
-            value[k], _ = redact_object(v, o, secret, stats, numbers)
+            child_am = _am
+            if o.on("key_name"):
+                if k == "receivers" and isinstance(v, list):
+                    child_am = 1
+                elif k == "global" and isinstance(v, dict) and isinstance(value.get("receivers"), list):
+                    child_am = 2
+                elif _am == 1 and isinstance(v, list) and _am_is_configs(k):
+                    child_am = 2
+            value[k], _ = redact_object(v, o, secret, stats, numbers, child_am)
         return value, stats
     if isinstance(value, list):
         for i, v in enumerate(value):
-            value[i], _ = redact_object(v, o, _secret, stats, numbers)
+            value[i], _ = redact_object(v, o, _secret, stats, numbers, _am)
         return value, stats
     if isinstance(value, str):
         out, s = redact_text(value, o, numbers)

@@ -818,6 +818,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 	if !o.Enabled {
 		return s, st
 	}
+	s = maskLastAppliedText(s, o, &st)
 	// Each rule first looks for what it cannot match without: most text goes through none of them.
 	if o.on("private_key") && strings.Contains(s, "PRIVATE KEY") {
 		s = replaceCount(privateKeyBlock, s, func(string) string { return "<REDACTED:private_key>" }, &st, "private_key")
@@ -896,6 +897,9 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		}
 		s = replaceOnCredentialLines(inlineQuoted, s, maskInlineQuoted, &st, "key_name")
 		s = replaceOnCredentialLines(inlinePair, s, maskInlinePair, &st, "key_name")
+	}
+	if o.on("key_name") {
+		s = maskAlertmanagerConfig(s, &st)
 	}
 	return redactPII(s, o, &st, n), st
 }
@@ -1593,7 +1597,7 @@ func jsonValueEnd(s string, i int) int {
 // under it, with the last-applied annotation of any annotations under it.
 func Object(v any, o Options) (any, Stats) {
 	var st Stats
-	return walk(v, o, &st, false), st
+	return walk(v, o, &st, false, 0), st
 }
 
 // StripSecrets removes the values of every Secret in a decoded object or list, in place, and leaves everything else as
@@ -1667,7 +1671,9 @@ func maskSecretFields(t map[string]any, st *Stats) {
 	}
 }
 
-func walk(v any, o Options, st *Stats, secret bool) any {
+// walk's am is where the value sits in an Alertmanager configuration: 1 inside `receivers`, 2 inside a `*_configs` item or
+// `global` (jsonRewriter's amReceivers and amConfig).
+func walk(v any, o Options, st *Stats, secret bool, am int) any {
 	switch t := v.(type) {
 	case map[string]any:
 		if kind, _ := t["kind"].(string); kind == "Secret" {
@@ -1679,6 +1685,20 @@ func walk(v any, o Options, st *Stats, secret bool) any {
 		envName, _ := t["name"].(string) // the key is "value", so the name decides
 		for k, val := range t {
 			if secret && secretValueFields[k] {
+				continue
+			}
+			if s, ok := val.(string); ok && k == lastAppliedName && !secret {
+				if red, st2, ok := redactJSONValue(s, o); ok && red != s {
+					t[k] = red
+					st.merge(st2)
+					continue
+				}
+			}
+			if s, ok := val.(string); ok && am == 2 && o.on("key_name") && s != "" && s != alertmanagerPlaceholder && amKeyIsSecret(k) {
+				t[k] = alertmanagerPlaceholder
+				if s != amOwnPlaceholder {
+					st.add("alertmanager", 1)
+				}
 				continue
 			}
 			if o.on("key_name") && decodedCredential(k, val) {
@@ -1701,16 +1721,30 @@ func walk(v any, o Options, st *Stats, secret bool) any {
 			}
 			if items, ok := val.([]any); ok && k == "items" {
 				for i, item := range items {
-					items[i] = walk(item, o, st, secret || itemIsSecret(t, k, item))
+					items[i] = walk(item, o, st, secret || itemIsSecret(t, k, item), am)
 				}
 				continue
 			}
-			t[k] = walk(val, o, st, secret)
+			childAM := am
+			if o.on("key_name") {
+				_, isList := val.([]any)
+				_, isMap := val.(map[string]any)
+				_, hasReceivers := t["receivers"].([]any)
+				switch {
+				case k == "receivers" && isList:
+					childAM = 1
+				case k == "global" && isMap && hasReceivers:
+					childAM = 2
+				case am == 1 && isList && amIsConfigs(k):
+					childAM = 2
+				}
+			}
+			t[k] = walk(val, o, st, secret, childAM)
 		}
 		return t
 	case []any:
 		for i, val := range t {
-			t[i] = walk(val, o, st, secret)
+			t[i] = walk(val, o, st, secret, am)
 		}
 		return t
 	case string:
