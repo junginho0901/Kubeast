@@ -4,6 +4,7 @@ The text shapes are in fixtures/redact_shape_cases.json, which the Go tests read
 reaches the rule by in Python: an object's string value (a ConfigMap's `data`) and the counts.
 """
 import copy
+import json
 
 from app.services import redact
 
@@ -65,6 +66,28 @@ def test_an_alertmanager_config_read_as_json_objects_loses_its_secret_strings():
     assert spec["receivers"][0]["slackConfigs"][0] == {"apiURL": {"name": "s", "key": "u"}, "channel": "#ops"}
     other = {"links": {"url": "http://k.example.invalid/x"}, "items": [{"webhook_configs": [{"url": "http://k.example.invalid/y"}]}]}
     assert redact.redact_object(copy.deepcopy(other), redact.Options())[0] == other
+
+
+def _last_applied() -> str:
+    obj = {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "am"}, "data": {"alertmanager.yml": CONFIG}}
+    return json.dumps(obj, separators=(",", ":")) + "\n"
+
+
+def test_the_last_applied_copy_of_a_configmap_is_masked_in_an_object_and_in_yaml_text():
+    la = _last_applied()
+    obj = {"kind": "ConfigMap", "metadata": {"name": "am", "annotations": {"kubectl.kubernetes.io/last-applied-configuration": la, "other": "plain"}}}
+    out, stats = redact.redact_object(copy.deepcopy(obj), redact.Options())
+    anno = out["metadata"]["annotations"]
+    for secret in ("path-w1", "path-s1", "rk-p1", "path-p2"):
+        assert secret not in anno["kubectl.kubernetes.io/last-applied-configuration"]
+    assert anno["other"] == "plain" and anno["kubectl.kubernetes.io/last-applied-configuration"].endswith("\n")
+    assert '"name":"am"' in anno["kubectl.kubernetes.io/last-applied-configuration"]
+    assert stats.kinds.get("alertmanager", 0) >= 1
+    for form in ("|\n      " + la.strip(), "'" + la.strip().replace("'", "''") + "'"):
+        text = "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: " + form + "\n  name: am\n"
+        res, _ = redact.redact_text(text, redact.Options())
+        assert not any(s in res for s in ("path-w1", "path-s1", "rk-p1", "path-p2")), res
+        assert "name: am" in res
 
 
 def test_the_rule_follows_the_key_name_switch():
