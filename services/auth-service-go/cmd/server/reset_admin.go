@@ -149,6 +149,9 @@ func recoverAccount(ctx context.Context, store recoveryStore, auditStore audit.W
 	created := user == nil
 	passwordSet := false
 	if created {
+		if nameErr := handler.CheckAccountName(email); nameErr != nil {
+			return nil, false, nameErr
+		}
 		now := time.Now().UTC()
 		user = &model.User{ID: uuid.New().String(), Name: "admin", Email: email, RoleID: role.ID, RoleName: role.Name,
 			PasswordHash: hash, AuthSource: model.AuthSourcePassword, CreatedAt: now, UpdatedAt: now}

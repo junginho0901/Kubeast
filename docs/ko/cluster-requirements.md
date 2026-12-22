@@ -70,6 +70,8 @@ Kubeast는 계정 이메일을 사용자 이름으로 사용합니다. 이메일
 
 Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.users.create` 권한이 있는 사용자나 셀프 가입 요청을 승인하는 관리자는 아직 계정이 없는 주소를 사용할 수 있습니다. 그룹 바인딩을 권장합니다. `User`에 바인딩하려면 해당 사용자의 계정이 이미 있거나 조직의 ID 공급자가 계정을 제공하는지 확인하세요.
 
+`kubeast-impersonator`의 `users` 규칙에는 `resourceNames`가 없고 RBAC는 사용자 이름을 접두어로 제한할 수 없으므로, Kubeast가 등록된 클러스터에 가진 자격 증명은 `system:` 사용자(예: Secret을 읽는 `system:kube-controller-manager`)를 포함해 어떤 사용자 이름으로도 동작할 수 있습니다. 따라서 이 자격 증명은 cluster-admin과 같은 권한입니다. cluster-admin 자격 증명처럼 보호하세요. Kubeast는 계정을 만드는 모든 경로(가입, 관리자 생성, 첫 SSO 로그인, 시작 시 계정, `reset-admin`)에서 이름에 콜론이 든 계정을 만들지 않으므로, 계정으로 그런 이름을 얻을 수 없습니다.
+
 클러스터 자체 로그인(OIDC, IAM)과 Kubeast 계정에 같은 이메일을 사용한다면 `auth.impersonation.userPrefix`로 구분할 수 있습니다. 기본값은 빈 문자열입니다. 예를 들어 `kubeast:user:`를 지정하면 Kubeast 요청의 사용자 이름 앞에 이 접두어가 붙고 클러스터 감사 로그에도 새 이름이 기록됩니다. 이메일로 바인딩한 `User` 권한은 Kubeast 요청에 더 이상 적용되지 않으며 그룹 바인딩은 계속 적용됩니다. 접두어를 설정하기 전에 등록한 모든 클러스터에서 이메일 바인딩을 그룹 바인딩으로 옮기세요.
 
 사용자 없이 보내는 요청. Kubeast가 직접 수행하는 읽기 작업은 클러스터 감사 로그에 Kubeast 신원으로 기록됩니다.
@@ -141,6 +143,8 @@ EKS: 다음 두 가지가 필요합니다.
 kubectl --context <cluster> get clusterrole kubeast-impersonator kubeast:cluster-reader
 kubectl --context <cluster> auth can-i list pods -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated   # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated # no
+kubectl --context <cluster> auth can-i impersonate users/system:kube-controller-manager --as=check --as-group=kubeast:impersonator --as-group=system:authenticated # yes: 이 자격 증명은 cluster-admin과 같은 권한
+# (그룹의 권한만 봅니다. 등록한 자격 증명이 그 그룹에 속하는지는 access entry 매핑에서 확인)
 # 알림 조사를 켰다면
 kubectl --context <cluster> auth can-i get pods --subresource=log -A --as=kubeast:investigator --as-group=kubeast:investigator # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=kubeast:investigator --as-group=kubeast:investigator                  # no

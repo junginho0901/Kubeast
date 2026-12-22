@@ -70,6 +70,8 @@ Kubeast uses the account's email as the user name. If you bind a `User` by email
 
 Kubeast can't verify that the person owns the address. Anyone with `admin.users.create`, or an admin approving a self sign-up, can enter any address that doesn't already have an account. Prefer group bindings. If you bind a `User`, first check that the person's account exists or that your identity provider supplies the accounts.
 
+The `users` rule of `kubeast-impersonator` has no `resourceNames`, and RBAC cannot limit a user name by prefix, so the credential Kubeast holds for a registered cluster can act as any user name, `system:` users included (for example `system:kube-controller-manager`, which reads Secrets). That credential is therefore as strong as cluster-admin. Keep it as protected as a cluster-admin credential. Kubeast refuses to create an account whose name contains a colon, on every path that makes one (sign-up, admin create, first single sign-on sign-in, the start-up accounts and `reset-admin`), so a person cannot get such a name from the accounts.
+
 To distinguish Kubeast users from users who sign in to the cluster through OIDC or IAM with the same email, set `auth.impersonation.userPrefix` to a prefix such as `kubeast:user:`. The default is empty. The prefix changes the user name the cluster receives and records in its audit log. Existing group bindings still apply, but bindings to an unprefixed email address no longer apply to Kubeast requests. Move those `User` bindings to groups on every registered cluster before setting the prefix.
 
 Some reads run without a signed-in person. The cluster audit log identifies Kubeast as the caller for these requests:
@@ -127,6 +129,8 @@ The target cluster's **access entry must map that role to the Kubernetes group `
 kubectl --context <cluster> get clusterrole kubeast-impersonator kubeast:cluster-reader
 kubectl --context <cluster> auth can-i list pods -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated   # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated # no
+kubectl --context <cluster> auth can-i impersonate users/system:kube-controller-manager --as=check --as-group=kubeast:impersonator --as-group=system:authenticated # yes: the credential is as strong as cluster-admin
+# (this asks about the group; that the registered credential is in it is the access entry's mapping)
 # If alert investigation is on
 kubectl --context <cluster> auth can-i get pods --subresource=log -A --as=kubeast:investigator --as-group=kubeast:investigator # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=kubeast:investigator --as-group=kubeast:investigator                  # no
