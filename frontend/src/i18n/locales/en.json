@@ -2386,6 +2386,8 @@
     }
   },
   "common": {
+    "linkOtherCluster": "on cluster {{cluster}}: select it to open",
+    "linkClusterUnknown": "cluster not known: open it from its list",
     "notAvailable": "N/A",
     "controllerManaged": "Kubernetes usually creates this object itself",
     "none": "None",

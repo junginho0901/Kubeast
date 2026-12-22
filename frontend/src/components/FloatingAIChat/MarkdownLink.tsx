@@ -1,5 +1,9 @@
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { useChatAnswerCluster } from '@/contexts/ChatAnswerClusterContext'
+import { useCluster } from '@/contexts/ClusterContext'
+import { clusterLabel, useKnownClusters } from '@/hooks/useKnownClusters'
 import { useResourceDetail } from '../ResourceDetailContext'
 import { linkHost, textOf } from '@/utils/linkHost'
 import { parseResourceLink } from '@/utils/resourceLink'
@@ -22,6 +26,11 @@ interface MarkdownLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
  */
 export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownLinkProps) {
   const { open } = useResourceDetail()
+  const { t } = useTranslation()
+  // the cluster of the answer the link stands in (null: not known) and the one the drawer reads
+  const writtenOn = useChatAnswerCluster()
+  const { currentCluster } = useCluster()
+  const clusters = useKnownClusters()
 
   // a footnote and its reference are on this page
   if (href?.startsWith('#')) {
@@ -37,6 +46,21 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
     if (!parsed) {
       // 유효하지 않은 링크 — 텍스트만 렌더 (XSS/오탐 방어)
       return <span className="text-slate-400">{children}</span>
+    }
+    // the drawer would open the selected cluster's object of that name, with its Delete and Restart
+    // a cluster not known leaves one place to point at when the person has only one
+    const elsewhere = writtenOn === null ? clusters?.length !== 1 : writtenOn !== undefined && writtenOn !== currentCluster
+    if (elsewhere) {
+      return (
+        <>
+          <span>{children}</span>
+          <span className="text-xs text-slate-400" data-testid="link-other-cluster">
+            {writtenOn
+              ? ` (${t('common.linkOtherCluster', { cluster: clusterLabel(clusters, writtenOn), defaultValue: 'on cluster {{cluster}}: select it to open' })})`
+              : ` (${t('common.linkClusterUnknown', { defaultValue: 'cluster not known: open it from its list' })})`}
+          </span>
+        </>
+      )
     }
     const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
       e.preventDefault()
