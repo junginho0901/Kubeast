@@ -188,6 +188,16 @@ podStartup:
   quickReady: true
 podAnnotations:          # (alpha) 서비스별 파드에 붙이는 annotation(차트 자체 annotation 뒤에 붙음). 키: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis. 값은 문자열(--set 대신 --set-string)
   aiService: {}          # 예: {karpenter.sh/do-not-disrupt: "true"} 또는 {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: 채팅 스트림을 쥔 파드를 노드 오토스케일러가 통합(consolidation)하며 옮기지 않게 함(스팟 회수·노드 만료로는 옮겨질 수 있음)
+  authService: {}
+  k8sService: {}
+  k8sServiceStream: {}
+  sessionService: {}
+  frontend: {}
+  toolServer: {}
+  modelConfigController: {}
+  gateway: {}
+  postgres: {}
+  redis: {}
 resources:               # 컨테이너별 requests / memory limit(전체 목록은 values.yaml)
   aiService:
     requests: { cpu: 100m, memory: 256Mi }
