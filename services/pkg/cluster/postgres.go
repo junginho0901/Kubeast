@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -453,10 +454,10 @@ func (r *PostgresRegistry) GetMeta(ctx context.Context, id ID) (*Meta, error) {
 
 // AddExternal registers an external cluster: it stores the kubeconfig through
 // writer (a Secret in helm mode, a file in docker mode) and inserts the
-// clusters row. The ID is slugify(displayName) and is immutable. On INSERT
-// failure the just-written secret is rolled back so a failed registration
-// leaves no orphan. No rollout is triggered — k8s-service reads the secret
-// lazily on the first ?cluster={id} request (00-COMMON §2-4).
+// clusters row. The ID is slugify(displayName) and is immutable; one that is
+// taken, also by a registration still under way, is ErrAlreadyExists and its
+// kubeconfig is not touched. No rollout is triggered — k8s-service reads the
+// secret lazily on the first ?cluster={id} request (00-COMMON §2-4).
 func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubeconfig, apiServerURL, clusterUID, createdBy string, writer SecretWriter) (*Meta, error) {
 	id := ID(Slugify(displayName))
 	if id == "" {
@@ -473,19 +474,35 @@ func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubecon
 		return nil, ErrAlreadyExists
 	}
 
-	secretName, err := writer.WriteKubeconfig(ctx, id, kubeconfig)
+	// The row is inserted first and committed after the kubeconfig is stored: a second registration of this id waits on
+	// the row and is refused before it writes.
+	secretName := KubeconfigName(writer, id)
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("store kubeconfig: %w", err)
+		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
-	_, err = r.pool.Exec(ctx, `
+	defer func() {
+		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackTimeout)
+		defer cancel()
+		_ = tx.Rollback(undo) // nothing to do after a commit
+	}()
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, api_server_url, cluster_uid, is_self_cluster, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6, false, $7)`,
-		id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy)
-	if err != nil {
-		// Roll back the secret so a failed registration leaves nothing behind.
-		if delErr := writer.DeleteKubeconfig(ctx, secretName); delErr != nil {
-			slog.Warn("cluster: kubeconfig rollback after failed insert failed", "id", id, "err", delErr)
+		id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy); err != nil {
+		var refused *pgconn.PgError
+		if errors.As(err, &refused) && refused.ConstraintName == "clusters_pkey" {
+			return nil, ErrAlreadyExists
 		}
+		return nil, fmt.Errorf("insert cluster: %w", err)
+	}
+	storeCtx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	if _, err := writer.WriteKubeconfig(storeCtx, id, kubeconfig); err != nil {
+		return nil, fmt.Errorf("store kubeconfig: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		// the row may be saved all the same: its Secret stays, and registering the name again writes over it
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
 	return r.GetMeta(ctx, id)
