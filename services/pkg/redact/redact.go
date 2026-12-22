@@ -897,6 +897,9 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		s = replaceOnCredentialLines(inlineQuoted, s, maskInlineQuoted, &st, "key_name")
 		s = replaceOnCredentialLines(inlinePair, s, maskInlinePair, &st, "key_name")
 	}
+	if o.on("key_name") {
+		s = maskAlertmanagerConfig(s, &st)
+	}
 	return redactPII(s, o, &st, n), st
 }
 
