@@ -19,7 +19,7 @@ spec:
         app: session-service
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
-        {{- with .Values.podAnnotations.sessionService }}
+        {{- with omit (default dict .Values.podAnnotations.sessionService) "checksum/config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:

@@ -45,7 +45,7 @@ spec:
         app: {{ $name }}
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" $ }}
-        {{- with index $.Values.podAnnotations (ternary "k8sServiceStream" "k8sService" (eq $role "stream")) }}
+        {{- with omit (default dict (index $.Values.podAnnotations (ternary "k8sServiceStream" "k8sService" (eq $role "stream")))) "checksum/config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:

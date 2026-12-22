@@ -20,7 +20,7 @@ spec:
         app: ai-service
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
-        {{- with .Values.podAnnotations.aiService }}
+        {{- with omit (default dict .Values.podAnnotations.aiService) "checksum/config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:

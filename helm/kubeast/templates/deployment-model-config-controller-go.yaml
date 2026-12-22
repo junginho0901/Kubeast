@@ -21,7 +21,7 @@ spec:
         app: model-config-controller-go
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
-        {{- with .Values.podAnnotations.modelConfigController }}
+        {{- with omit (default dict .Values.podAnnotations.modelConfigController) "checksum/config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:

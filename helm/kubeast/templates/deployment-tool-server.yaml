@@ -20,7 +20,7 @@ spec:
         app: tool-server
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
-        {{- with .Values.podAnnotations.toolServer }}
+        {{- with omit (default dict .Values.podAnnotations.toolServer) "checksum/config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:

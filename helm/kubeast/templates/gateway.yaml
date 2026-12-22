@@ -62,7 +62,7 @@ spec:
         app: gateway
       annotations:
         checksum/nginx-config: {{ print (include "kubeast.gatewayNginxConf" .) (toJson .Values.gateway.trustedProxies) $accessLog $moduleLocations | sha256sum }}
-        {{- with .Values.podAnnotations.gateway }}
+        {{- with omit (default dict .Values.podAnnotations.gateway) "checksum/nginx-config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
