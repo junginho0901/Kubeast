@@ -157,6 +157,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - A store reached by its own address gets a query whose encoded request path is longer than 4096 characters as a POST form (`/api/v1/query`, `/api/v1/query_range`). Grafana 12.3.1's data source proxy passes these two paths as POST. If a gateway in front of the store or in front of Grafana refuses POST, the check that sent it gets that error; through the API server's service proxy every query stays a GET.
 - The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
 - Two people registering a cluster under the same name at the same moment: the second is refused as already registered, and the registered cluster keeps the kubeconfig it was given. The second could write its kubeconfig over the first's and then delete it, which left a registered cluster with no kubeconfig, or with another cluster's.
+- Registering a cluster's name again while its deletion is still removing the Secrets no longer loses the new kubeconfig.
 
 ### Security
 
