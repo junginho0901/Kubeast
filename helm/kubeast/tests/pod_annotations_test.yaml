@@ -139,3 +139,11 @@ tests:
           path: spec.template.metadata.annotations["checksum/redis-users"]
         template: redis.yaml
         documentIndex: 0
+  - it: stops an unquoted true, which the API server refuses as an annotation
+    template: deployment-ai-service.yaml
+    set:
+      podAnnotations.aiService:
+        karpenter.sh/do-not-disrupt: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "/podAnnotations/aiService"
