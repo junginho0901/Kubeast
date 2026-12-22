@@ -15,10 +15,16 @@ import (
 
 var lastAppliedLine = regexp.MustCompile(`^([ \t]*)"?` + regexp.QuoteMeta(lastAppliedName) + `"?:[ \t]*(.*)$`)
 
-// redactJSONValue runs the JSON rules over a value that is one JSON object as text. ok is false for any other value.
+// redactJSONValue runs the JSON rules over a value that is one JSON object as text. ok is false for any other value. A
+// value that opens an object but is not whole JSON (cut by an output limit, or broken) cannot be read by the rules, and the
+// annotation only repeats the object, so it goes whole as secretPlaceholder, the mark a Secret's copy already has.
 func redactJSONValue(s string, o Options) (out string, st Stats, ok bool) {
 	if !o.Enabled || !strings.HasPrefix(strings.TrimSpace(s), "{") {
 		return s, st, false
+	}
+	if !json.Valid([]byte(strings.TrimSpace(s))) {
+		st.add("secret", 1)
+		return secretPlaceholder, st, true
 	}
 	return JSONNumbered(s, o, nil)
 }

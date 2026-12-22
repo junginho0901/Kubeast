@@ -85,6 +85,36 @@ func TestAlertmanagerPlaceholderStartsLikeEveryOther(t *testing.T) {
 	}
 }
 
+// Alertmanager's own `<secret>` is rewritten and is not a value this rule masked, so the count stays 0.
+func TestAlertmanagerOwnMarkIsRewrittenAndNotCounted(t *testing.T) {
+	in := "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n  slack_configs: [{api_url: <secret>}]\n"
+	out, st := Text(in, on())
+	if strings.Contains(out, "<secret>") || strings.Count(out, alertmanagerPlaceholder) != 2 || st.Kinds["alertmanager"] != 0 {
+		t.Errorf("stats %+v\n%s", st, out)
+	}
+	obj := map[string]any{"receivers": []any{map[string]any{"name": "a", "webhook_configs": []any{map[string]any{"url": "<secret>"}}}}}
+	got, st2 := Object(obj, on())
+	if s := got.(map[string]any)["receivers"].([]any)[0].(map[string]any)["webhook_configs"].([]any)[0].(map[string]any)["url"]; s != alertmanagerPlaceholder || st2.Kinds["alertmanager"] != 0 {
+		t.Errorf("got %v stats %+v", s, st2)
+	}
+}
+
+// A last-applied annotation that opens an object but is not whole JSON (cut by an output limit) goes whole.
+func TestLastAppliedThatIsNotWholeJSONIsMaskedWhole(t *testing.T) {
+	cut := `{"apiVersion":"v1","data":{"alertmanager.yml":"receivers:\n- name: a\n  webhook_configs:\n  - url: http://a.example.invalid/w1\n"},"kind":"Conf`
+	obj := map[string]any{"kind": "ConfigMap", "metadata": map[string]any{"name": "am", "annotations": map[string]any{lastAppliedName: cut, "other": "plain"}}}
+	got, _ := Object(obj, on())
+	anno := got.(map[string]any)["metadata"].(map[string]any)["annotations"].(map[string]any)
+	if anno[lastAppliedName] != secretPlaceholder || anno["other"] != "plain" {
+		t.Errorf("got %v", anno)
+	}
+	whole := map[string]any{"kind": "Service", "metadata": map[string]any{"name": "s", "annotations": map[string]any{lastAppliedName: `{"kind":"Service","metadata":{"name":"s"}}`}}}
+	got, _ = Object(whole, on())
+	if got.(map[string]any)["metadata"].(map[string]any)["annotations"].(map[string]any)[lastAppliedName] != `{"kind":"Service","metadata":{"name":"s"}}` {
+		t.Errorf("a whole copy changed: %v", got)
+	}
+}
+
 func TestAlertmanagerConfigDescribe(t *testing.T) {
 	in := "Name:         am\nNamespace:    mon\n\nData\n====\nalertmanager.yml:\n----\n" + amConfig + "\nBinaryData\n====\n\nEvents:  <none>\n"
 	out, _ := Text(in, on())

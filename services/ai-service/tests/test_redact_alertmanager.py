@@ -90,6 +90,28 @@ def test_the_last_applied_copy_of_a_configmap_is_masked_in_an_object_and_in_yaml
         assert "name: am" in res
 
 
+def test_alertmanagers_own_secret_mark_is_rewritten_and_not_counted():
+    text = "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n  slack_configs: [{api_url: <secret>}]\n"
+    out, stats = redact.redact_text(text, redact.Options())
+    assert "<secret>" not in out and out.count("<REDACTED:alertmanager_secret>") == 2
+    assert stats.kinds.get("alertmanager", 0) == 0
+    obj = {"receivers": [{"name": "a", "webhook_configs": [{"url": "<secret>"}]}]}
+    out, stats = redact.redact_object(copy.deepcopy(obj), redact.Options())
+    assert out["receivers"][0]["webhook_configs"][0]["url"] == "<REDACTED:alertmanager_secret>"
+    assert stats.kinds.get("alertmanager", 0) == 0
+
+
+def test_a_last_applied_annotation_that_is_not_whole_json_is_masked_whole():
+    key = "kubectl.kubernetes.io/last-applied-configuration"
+    cut = '{"apiVersion":"v1","data":{"alertmanager.yml":"receivers:\\n- name: a\\n  webhook_configs:\\n  - url: http://a.example.invalid/w1\\n"},"kind":"Conf'
+    obj = {"kind": "ConfigMap", "metadata": {"name": "am", "annotations": {key: cut, "other": "plain"}}}
+    out, _ = redact.redact_object(copy.deepcopy(obj), redact.Options())
+    assert out["metadata"]["annotations"][key] == "<REDACTED:secret>" and out["metadata"]["annotations"]["other"] == "plain"
+    whole = '{"apiVersion":"v1","kind":"Service","metadata":{"name":"s"}}'
+    obj = {"kind": "Service", "metadata": {"name": "s", "annotations": {key: whole}}}
+    assert redact.redact_object(copy.deepcopy(obj), redact.Options())[0] == obj
+
+
 def test_the_rule_follows_the_key_name_switch():
     opts = redact.Options(disabled={"key_name"})
     out, _ = redact.redact_text(CONFIG, opts)
