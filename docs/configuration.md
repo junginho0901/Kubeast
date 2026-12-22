@@ -193,8 +193,8 @@ podShutdown:
   preStopSeconds: 5
 podStartup:
   quickReady: true
-podAnnotations:          # (alpha) annotations on each service's pods, after the chart's own; keys: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis
-  aiService: {}          # e.g. {karpenter.sh/do-not-disrupt: "true"} or {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: a pod holding a chat stream is not moved by the node autoscaler
+podAnnotations:          # (alpha) annotations on each service's pods, after the chart's own; keys: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis; values are strings (with --set, use --set-string)
+  aiService: {}          # e.g. {karpenter.sh/do-not-disrupt: "true"} or {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: a pod holding a chat stream is not moved by the node autoscaler's consolidation (spot reclaim and node expiry can still move it)
 resources:               # per-container requests / memory limit (the full list is in values.yaml)
   aiService:
     requests: { cpu: 100m, memory: 256Mi }

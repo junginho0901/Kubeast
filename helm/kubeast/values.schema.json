@@ -9,7 +9,12 @@
     "text": {"description": "a string; a number is taken too (cpu: 1), though a long one in a values file prints as 1.234567e+06", "type": ["string", "number", "null"]},
     "list": {"type": ["array", "null"]},
     "listOrText": {"description": "a list; the chart joins it with commas, so one string is read as one entry", "type": ["array", "string", "null"]},
-    "map": {"type": ["object", "null"]}
+    "map": {"type": ["object", "null"]},
+    "stringMap": {
+      "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
+      "type": ["object", "null"],
+      "additionalProperties": {"type": ["string", "null"]}
+    }
   },
   "type": "object",
   "properties": {
@@ -617,17 +622,17 @@
     "podAnnotations": {
       "type": ["object", "null"],
       "properties": {
-        "authService": {"$ref": "#/definitions/map"},
-        "aiService": {"$ref": "#/definitions/map"},
-        "k8sService": {"$ref": "#/definitions/map"},
-        "k8sServiceStream": {"$ref": "#/definitions/map"},
-        "sessionService": {"$ref": "#/definitions/map"},
-        "frontend": {"$ref": "#/definitions/map"},
-        "toolServer": {"$ref": "#/definitions/map"},
-        "modelConfigController": {"$ref": "#/definitions/map"},
-        "gateway": {"$ref": "#/definitions/map"},
-        "postgres": {"$ref": "#/definitions/map"},
-        "redis": {"$ref": "#/definitions/map"}
+        "authService": {"$ref": "#/definitions/stringMap"},
+        "aiService": {"$ref": "#/definitions/stringMap"},
+        "k8sService": {"$ref": "#/definitions/stringMap"},
+        "k8sServiceStream": {"$ref": "#/definitions/stringMap"},
+        "sessionService": {"$ref": "#/definitions/stringMap"},
+        "frontend": {"$ref": "#/definitions/stringMap"},
+        "toolServer": {"$ref": "#/definitions/stringMap"},
+        "modelConfigController": {"$ref": "#/definitions/stringMap"},
+        "gateway": {"$ref": "#/definitions/stringMap"},
+        "postgres": {"$ref": "#/definitions/stringMap"},
+        "redis": {"$ref": "#/definitions/stringMap"}
       }
     },
     "resources": {
