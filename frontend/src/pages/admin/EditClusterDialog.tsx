@@ -296,7 +296,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             className={inputClass}
           />
           <p className="mt-1 text-[11px] text-slate-500">
-            {tr('cluster.edit.prometheus.labelHint', 'The {{name}} label the store puts on this cluster\'s series — every query gets {{name}}="value". Leave empty when the store holds only this cluster.', { name: status?.label_name ?? 'cluster' })}
+            {tr('cluster.edit.prometheus.labelHint', 'The {{name}} label the store puts on this cluster\'s series — with a URL, every query gets {{name}}="value"; a Service is read as it is, without the label. Leave empty when the store holds only this cluster.', { name: status?.label_name ?? 'cluster' })}
           </p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.tenant', 'Tenant (X-Scope-OrgID)')}</label>
           <input data-testid="edit-prometheus-tenant" value={promTenant} onChange={(e) => setPromTenant(e.target.value)} className={inputClass} />
