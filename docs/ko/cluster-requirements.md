@@ -144,6 +144,7 @@ kubectl --context <cluster> get clusterrole kubeast-impersonator kubeast:cluster
 kubectl --context <cluster> auth can-i list pods -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated   # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=check --as-group=kubeast:viewer --as-group=system:authenticated # no
 kubectl --context <cluster> auth can-i impersonate users/system:kube-controller-manager --as=check --as-group=kubeast:impersonator --as-group=system:authenticated # yes: 이 자격 증명은 cluster-admin과 같은 권한
+# (그룹의 권한만 봅니다. 등록한 자격 증명이 그 그룹에 속하는지는 access entry 매핑에서 확인)
 # 알림 조사를 켰다면
 kubectl --context <cluster> auth can-i get pods --subresource=log -A --as=kubeast:investigator --as-group=kubeast:investigator # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=kubeast:investigator --as-group=kubeast:investigator                  # no
