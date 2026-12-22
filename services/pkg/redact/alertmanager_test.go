@@ -119,3 +119,67 @@ func TestAlertmanagerRuleLeavesOtherTextAlone(t *testing.T) {
 		t.Errorf("non-alertmanager text changed:\n%s", out)
 	}
 }
+
+func TestAlertmanagerFlowForms(t *testing.T) {
+	in := "receivers:\n" +
+		"- name: a\n" +
+		"  webhook_configs:\n" +
+		"  - {url: 'http://f.example.invalid/path-f1', send_resolved: true}\n" +
+		"- name: b\n" +
+		"  slack_configs: [{api_url: http://f.example.invalid/path-f2, channel: '#ops'}, {\"url\": \"http://f.example.invalid/path-f3\"}]\n" +
+		"- name: c\n" +
+		"  webhook_configs:\n" +
+		"  - url: x\n" +
+		"    http_config: {authorization: {credentials: cred-f4}}\n" +
+		"route:\n  receiver: a\n"
+	out, st := Text(in, on())
+	for _, v := range []string{"path-f1", "path-f2", "path-f3", "cred-f4"} {
+		if strings.Contains(out, v) {
+			t.Errorf("%q still present:\n%s", v, out)
+		}
+	}
+	for _, v := range []string{"name: a", "name: b", "name: c", "send_resolved: true", "channel: '#ops'", "slack_configs: [", "receiver: a"} {
+		if !strings.Contains(out, v) {
+			t.Errorf("%q missing:\n%s", v, out)
+		}
+	}
+	if st.Kinds["alertmanager"] != 5 {
+		t.Errorf("stats %+v", st)
+	}
+}
+
+func TestAlertmanagerBlockScalarValue(t *testing.T) {
+	in := "receivers:\n- name: a\n  webhook_configs:\n  - url: >-\n      http://b.example.invalid/\n      path-b1\n    send_resolved: true\n  - url: |\n      http://b.example.invalid/path-b2\n\n- name: z\n"
+	out, _ := Text(in, on())
+	if strings.Contains(out, "path-b") || strings.Contains(out, "b.example") {
+		t.Errorf("block value still present:\n%s", out)
+	}
+	want := "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n  - url: <secret>\n\n- name: z\n"
+	if out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+}
+
+func TestAlertmanagerOperatorCRDCamelCase(t *testing.T) {
+	in := "apiVersion: monitoring.coreos.com/v1alpha1\nkind: AlertmanagerConfig\nspec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: http://c.example.invalid/path-c1\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n    pagerdutyConfigs:\n    - routingKey:\n        name: pd\n        key: rk\n      url: http://c.example.invalid/path-c2\n  route:\n    receiver: team-a\n"
+	out, _ := Text(in, on())
+	if strings.Contains(out, "path-c") {
+		t.Errorf("still present:\n%s", out)
+	}
+	for _, v := range []string{"name: team-a", "webhookConfigs:", "url: <secret>", "sendResolved: true", "name: slack-secret", "key: url", "channel: '#ops'", "receiver: team-a"} {
+		if !strings.Contains(out, v) {
+			t.Errorf("%q missing:\n%s", v, out)
+		}
+	}
+}
+
+func TestAlertmanagerDoesNotCountAValueTheKeyRuleMasked(t *testing.T) {
+	in := "receivers:\n- name: a\n  email_configs:\n  - to: x@example.invalid\n    auth_password: ap-1\n"
+	out, st := Text(in, on())
+	if strings.Contains(out, "ap-1") {
+		t.Errorf("present:\n%s", out)
+	}
+	if st.Kinds["alertmanager"] != 0 || st.Kinds["key_name"] != 1 {
+		t.Errorf("counted twice: %+v", st)
+	}
+}
