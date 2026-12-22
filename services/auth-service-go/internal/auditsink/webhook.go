@@ -59,12 +59,22 @@ type webhookSink struct {
 	wait     func(ctx context.Context, d time.Duration) bool
 }
 
+// newWebhookClient follows no redirect: a 301, 302 or 303 is followed as a GET
+// without the rows, whose 200 would count them as sent, and a 307 or 308 takes
+// them to an address nobody configured.
+func newWebhookClient() *http.Client {
+	return &http.Client{
+		Timeout:       15 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
 func newWebhookSink(s SinkConfig) (Sink, error) {
 	c := s.Webhook
 	if c.Format == "" {
 		c.Format = "json"
 	}
-	w := &webhookSink{cfg: c, hmac: s.secret("hmacSecret"), client: &http.Client{Timeout: 15 * time.Second}, now: time.Now, wait: sleepCtx}
+	w := &webhookSink{cfg: c, hmac: s.secret("hmacSecret"), client: newWebhookClient(), now: time.Now, wait: sleepCtx}
 	w.url = s.secret("url")
 	if w.url == "" {
 		w.url = c.URL
@@ -378,6 +388,9 @@ func (w *webhookSink) do(req *http.Request) error {
 		return fmt.Errorf("webhook %s: %w", w.cfg.Format, w.scrub(err))
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode <= 399 {
+		return fmt.Errorf("webhook %s: HTTP %d: the address answered with a redirect, which is not followed; set the address it redirects to", w.cfg.Format, resp.StatusCode)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		err := fmt.Errorf("webhook %s: HTTP %d: %s", w.cfg.Format, resp.StatusCode, w.refusalText(resp.Body))
 		if w.cfg.Format == "teams" && resp.StatusCode == http.StatusTooManyRequests {
