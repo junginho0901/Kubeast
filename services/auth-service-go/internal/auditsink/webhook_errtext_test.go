@@ -70,3 +70,55 @@ func TestWebhookRefusalBodyHoldsNoWebhookAddress(t *testing.T) {
 		}
 	}
 }
+
+func refusalError(t *testing.T, path, body string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, strings.ReplaceAll(body, "{host}", r.Host))
+	}))
+	defer srv.Close()
+	err := webhook(t, "json", srv.URL+path, nil, nil).Send(context.Background(), sampleEvents())
+	if err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+		t.Fatalf("want the 404, got %v", err)
+	}
+	return err.Error()
+}
+
+func TestWebhookRefusalBodyHoldsNoPartOfTheSecret(t *testing.T) {
+	const secret = "Zq9kLm2nPx7rTv4wYb8cDf3g"
+	const encoded = "Zq9k%2FLm2nPx7r%3DTv4wYb8c"
+	hook := "/hook/" + secret
+	teams := "/workflows/0/triggers/manual/paths/invoke?api-version=1&sig=" + secret
+	enc := "/hook?sig=" + encoded
+	cases := map[string]struct{ path, body string }{
+		"path":                   {hook, "Cannot POST " + hook},
+		"cut at 300":             {hook, strings.Repeat("x", 275) + " " + hook},
+		"last segment":           {hook, "unknown hook " + secret},
+		"html escaped query":     {teams, "bad request /invoke?api-version=1&amp;sig=" + secret},
+		"json escaped query":     {teams, `{"url":"/invoke?api-version=1\u0026sig=` + secret + `"}`},
+		"decoded value":          {enc, "bad signature Zq9k/Lm2nPx7r=Tv4wYb8c"},
+		"lower case encoding":    {enc, "bad signature Zq9k%2fLm2nPx7r%3dTv4wYb8c"},
+		"encoded address":        {hook, "no route for http%3A%2F%2F{host}%2Fhook%2F" + secret},
+		"past the read":          {hook, strings.Repeat(" ", refusalReadBytes-16) + hook},
+		"past the read, escaped": {teams, strings.Repeat(" ", refusalReadBytes-40) + "/invoke?api-version=1&amp;sig=" + secret},
+		"past the read, in json": {enc, strings.Repeat(" ", refusalReadBytes-8) + `Zq9k\/Lm2nPx7r=Tv4wYb8c`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := refusalError(t, c.path, c.body)
+			for _, part := range []string{"Zq9k", "Lm2n", "Tv4w"} {
+				if strings.Contains(got, part) {
+					t.Errorf("error text holds part of the secret: %s", got)
+				}
+			}
+		})
+	}
+}
+
+func TestWebhookRefusalBodyKeepsTextAroundShortPath(t *testing.T) {
+	got := refusalError(t, "/in?a=1", "see /internal/info, a=10")
+	if !strings.HasSuffix(got, "see /internal/info, a=10") {
+		t.Errorf("short path or query garbled the text: %s", got)
+	}
+}
