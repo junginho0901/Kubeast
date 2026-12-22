@@ -268,7 +268,7 @@ VictoriaMetrics는 Prometheus 질의 API를 제공하므로 화면과 AI 도구�
 - 클러스터 레이블 주입: 여러 클러스터가 함께 쓰는 저장소라면 Kubeast가 Prometheus 파서로 `cluster="<값>"`을 넣습니다.
   - 그래서 MetricsQL 전용 문법(`WITH`, `[d]` 없는 `rate(x)` 등)은 400으로 거부됩니다.
   - 클러스터 하나만 담은 저장소(레이블 값 없음)에는 질의를 그대로 보내므로 MetricsQL도 쓸 수 있습니다.
-  - 레이블은 URL로 등록한 저장소의 질의에만 들어갑니다. Service로 등록한 Prometheus는 레이블 없이 읽으므로, 여러 클러스터가 함께 쓰는 저장소는 URL로 등록하세요.
+  - 레이블은 URL로 정한 저장소(클러스터에 등록한 URL 또는 차트 전체 값 `features.prometheus.url`)의 질의에만 들어갑니다. Service로 등록한 Prometheus는 레이블 없이 읽으므로, 여러 클러스터가 함께 쓰는 저장소는 URL로 등록하세요.
 - OTLP로 받을 때: VM은 점으로 구분된 이름을 그대로 저장하므로, hostmetrics를 OTLP로 보내려면 `-opentelemetry.usePrometheusNaming`이 필요합니다. 원격 쓰기로 보내면 수집기가 이미 이름을 바꿔 보냅니다.
 - Read 사용자: 클러스터 안 Service로 읽는다면 Prometheus와 마찬가지로 `auth.impersonation.viewerProxyServices`에 `<ns>/<service>:<port>`를 경로 없이 지정하세요.
 

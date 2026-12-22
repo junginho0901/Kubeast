@@ -239,7 +239,7 @@ The list below covers only the differences.
 - **Metadata** (types and descriptions in AI `prometheus_metrics`): stored by default from v1.137 (`-enableMetadata`). It is kept in memory only, so after a restart there are only names until it builds up again.
 - **Cluster label injection**: for a store shared by several clusters, Kubeast inserts `cluster="<value>"` with the Prometheus parser. So MetricsQL-only syntax, such as `WITH` or `rate(x)` without `[d]`, is refused with 400.
   A store that holds a single cluster (no label value) gets the query as is, so MetricsQL works too.
-  The label goes into the queries of a store named by its URL only. A Prometheus named as a Service is read without it, so name a store shared by several clusters by its URL.
+  The label goes into the queries of a store named by its URL only, the cluster's own or the chart-wide `features.prometheus.url`. A Prometheus named as a Service is read without it, so name a store shared by several clusters by its URL.
 - **When receiving OTLP**: VM stores dotted names as they are, so sending hostmetrics over OTLP needs `-opentelemetry.usePrometheusNaming`. With remote write, the collector already converts them.
 - **Read users**: when reading through a Service in the cluster, put `<ns>/<service>:<port>` (without the path) in `auth.impersonation.viewerProxyServices`, the same as for Prometheus.
 
