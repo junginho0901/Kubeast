@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -430,6 +431,15 @@ func main() {
 // preStop wait, with room for the pool to close after it.
 const serverShutdownWait = 20 * time.Second
 
+// bootstrapNameError refuses a start-up account whose address cannot be a Kubernetes user name; it names the setting
+// that holds it (name is "admin", "read" or "write"). An account that exists keeps its name and is not asked.
+func bootstrapNameError(name, email string) error {
+	if err := handler.CheckAccountName(email); err != nil {
+		return fmt.Errorf("DEFAULT_%s_EMAIL: %w", strings.ToUpper(name), err)
+	}
+	return nil
+}
+
 func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config.Config) {
 	if cfg.DefaultAdminPassword == "change-me-do-not-use-in-prod" {
 		// Outside DEBUG the service does not start with a guessable admin
@@ -463,6 +473,10 @@ func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config
 		}
 		if existing != nil {
 			continue
+		}
+		if err := bootstrapNameError(u.name, u.email); err != nil {
+			slog.Error("refusing to start: "+err.Error(), "email", u.email)
+			os.Exit(1)
 		}
 
 		role, err := repo.GetRoleByName(ctx, u.roleName)
