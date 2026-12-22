@@ -154,6 +154,7 @@ metrics:
 # pod is made.
 nodeShell:
   enabled: false
+  # An empty list (`[]`) allows no image: every node shell is refused.
   images:
     - docker.io/library/busybox:1.38.0
 

@@ -149,6 +149,7 @@ metrics:
 # 그만큼 멈춰도, 장애 조치 포함), 데이터베이스가 행을 받지 못한 셸은 파드를 만들기 전에 거절합니다.
 nodeShell:
   enabled: false
+  # 빈 목록(`[]`)은 이미지를 하나도 허용하지 않아 모든 노드 셸을 거절합니다.
   images:
     - docker.io/library/busybox:1.38.0
 

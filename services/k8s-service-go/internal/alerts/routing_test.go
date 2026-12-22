@@ -142,6 +142,27 @@ func TestRouting_ExplainFollowsAlertmanagersMatching(t *testing.T) {
 	}
 }
 
+// A route that names no group_by takes its parent's, as Alertmanager does; one that names its own keeps it.
+func TestRouting_ExplainInheritsGroupByFromTheParent(t *testing.T) {
+	s := fakeStatus(t, routingConfig)
+	res, err := s.Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.Explain.Matches[0]
+	if m.Receiver != "pager" || strings.Join(m.GroupBy, ",") != "alertname,cluster" {
+		t.Fatalf("pager inherits the root's group_by: %+v", m)
+	}
+	own := strings.Replace(routingConfig, "      receiver: pager\n", "      receiver: pager\n      group_by: [namespace]\n", 1)
+	res, err = fakeStatus(t, own).Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Explain.Matches[0]; strings.Join(m.GroupBy, ",") != "namespace" {
+		t.Fatalf("a route's own group_by stays: %+v", m)
+	}
+}
+
 func TestRoutingServed(t *testing.T) {
 	if !fakeStatus(t, routingConfig).RoutingServed() {
 		t.Fatal("a store with a status configuration serves routing")

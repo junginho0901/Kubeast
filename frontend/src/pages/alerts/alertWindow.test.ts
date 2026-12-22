@@ -23,6 +23,14 @@ describe('the alert window', () => {
     expect(source).not.toContain('rounded-sm')
   })
 
+  it('gives a user limited to namespaces, or without pod read, no Silences tab and the no-permission notice instead of the list', () => {
+    expect(source).toContain("const storeReadable = storeOn && has('resource.pod.read') && !clusterNamespaces?.length")
+    expect(source).toMatch(/\{storeReadable && \(\s*<button[^>]*\s+type="button"\s+onClick=\{\(\) => \{ setShowSilences\(true\)/)
+    expect(source).toContain('{silencesShown && storeReadable && <SilenceList')
+    expect(source).toMatch(/silencesShown && storeOn && !storeReadable && \([\s\S]*?data-testid="alert-silences-forbidden"[\s\S]*?\{forbiddenText\}/)
+    expect(source).not.toContain('{silencesShown && storeOn && <SilenceList')
+  })
+
   it("keeps its title's icon in the neutral icon tone", () => {
     expect(source).toContain('icon={<BellRing className="w-5 h-5 text-slate-400" />}')
   })
