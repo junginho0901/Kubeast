@@ -18,6 +18,26 @@ func TestRedisHostEmptyMeansNoRedis(t *testing.T) {
 	}
 }
 
+// NODE_SHELL_IMAGES set to nothing (chart nodeShell.images: []) allows no image; absent is the default image.
+func TestNodeShellImagesSetToNothingAllowNone(t *testing.T) {
+	t.Setenv("NODE_SHELL_IMAGES", "")
+	if got := Load().NodeShellImages; len(got) != 0 {
+		t.Fatalf("NODE_SHELL_IMAGES=\"\" allows %v, want none", got)
+	}
+	t.Setenv("NODE_SHELL_IMAGES", " , ")
+	if got := Load().NodeShellImages; len(got) != 0 {
+		t.Fatalf("NODE_SHELL_IMAGES=\" , \" allows %v, want none", got)
+	}
+	t.Setenv("NODE_SHELL_IMAGES", "a/b:1,c/d:2")
+	if got := Load().NodeShellImages; len(got) != 2 {
+		t.Fatalf("got %v", got)
+	}
+	os.Unsetenv("NODE_SHELL_IMAGES")
+	if got := Load().NodeShellImages; len(got) != 1 || got[0] != "docker.io/library/busybox:1.38.0" {
+		t.Fatalf("absent NODE_SHELL_IMAGES = %v, want the default image", got)
+	}
+}
+
 // The server's cap on its terminals and followed logs is the chart's default (multicluster.maxStreamsPerServer) when
 // unset, so compose, which sets none, gets the same; 0 is no cap, not the default.
 func TestTheServersStreamCapIsTheChartsDefaultUnlessSet(t *testing.T) {

@@ -70,7 +70,7 @@ export default function AlertInbox() {
   const { currentCluster } = useCluster()
   const features = useClusterFeatures()
   const { open: openDetail } = useResourceDetail()
-  const { has } = usePermission()
+  const { has, clusterNamespaces } = usePermission()
   const queryClient = useQueryClient()
   const [status, setStatus] = useState('')
   const [showSilences, setShowSilences] = useState(false)
@@ -111,6 +111,9 @@ export default function AlertInbox() {
     enabled: inbox === 'on',
   })
   const storeOn = alertStoreEnabledFor(features.data, currentCluster)
+  // the store's silences, like the alerts, are read by users who can read the cluster without a namespace limit; the
+  // server refuses the others (403), so they get no Silences tab
+  const storeReadable = storeOn && has('resource.pod.read') && !clusterNamespaces?.length
   // without the inbox the page is the store's silences
   const inboxOff = inbox === 'off' || inbox === 'aiOff'
   const silencesShown = showSilences || inboxOff
@@ -298,7 +301,7 @@ export default function AlertInbox() {
             </button>
           </>
         )}
-        {storeOn && (
+        {storeReadable && (
           <button
             type="button"
             onClick={() => { setShowSilences(true); setShowIncidents(false) }}
@@ -331,7 +334,12 @@ export default function AlertInbox() {
         )}
       </div>
 
-      {silencesShown && storeOn && <SilenceList canExpire={!!silenceWith} />}
+      {silencesShown && storeReadable && <SilenceList canExpire={!!silenceWith} />}
+      {silencesShown && storeOn && !storeReadable && (
+        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-silences-forbidden">
+          {forbiddenText}
+        </div>
+      )}
       {incidentsShown && <IncidentList cluster={currentCluster} onOpenAlert={open} />}
       <div ref={containerRef} className={`card flex-1 min-h-0 flex flex-col ${listHidden ? 'hidden' : ''}`}>
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
