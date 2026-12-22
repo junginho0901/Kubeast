@@ -62,8 +62,24 @@ func amHolds(s string) bool {
 	return strings.Contains(s, "_configs:") || strings.Contains(s, "Configs:")
 }
 
+// amOwnPlaceholder is what Alertmanager's own status API writes for a secret. It is rewritten to alertmanagerPlaceholder
+// and not counted as a value masked, since nothing was hidden by this rule.
+const amOwnPlaceholder = "<secret>"
+
+// amCount: counted = values this rule hid, own = Alertmanager's own placeholders it rewrote (not counted).
+type amCount struct{ counted, own int }
+
+func (c *amCount) note(value string) {
+	switch {
+	case value == amOwnPlaceholder:
+		c.own++
+	case !strings.HasPrefix(value, "<REDACTED:"):
+		c.counted++
+	}
+}
+
 // amFlow masks the secret keys' values of the flow collections on one line.
-func amFlow(line string, changed *int) string {
+func amFlow(line string, c *amCount) string {
 	if !strings.ContainsAny(line, "{,") {
 		return line
 	}
@@ -72,9 +88,7 @@ func amFlow(line string, changed *int) string {
 		if !amKeyIsSecret(sub[2]) || sub[4] == alertmanagerPlaceholder {
 			return m
 		}
-		if !strings.HasPrefix(sub[4], "<REDACTED:") {
-			*changed++
-		}
+		c.note(sub[4])
 		return sub[1] + sub[2] + sub[3] + alertmanagerPlaceholder
 	})
 }
@@ -85,7 +99,7 @@ func maskAlertmanagerConfig(s string, st *Stats) string {
 	}
 	lines := strings.Split(s, "\n")
 	out := make([]string, 0, len(lines))
-	changed := 0
+	changed := &amCount{}
 	// topIndent: indent of the open `receivers:` / `global:` key; cfgIndent: of the open `*_configs:` key inside receivers
 	topIndent, topName, cfgIndent := -1, "", -1
 	for i := 0; i < len(lines); i++ {
@@ -117,7 +131,7 @@ func maskAlertmanagerConfig(s string, st *Stats) string {
 				cfgIndent = amIndent(line)
 			}
 			if amFlowHead.MatchString(line) && (inScope || topIndent >= 0) {
-				line = amFlow(line, &changed)
+				line = amFlow(line, changed)
 			}
 			out = append(out, line+cr)
 			continue
@@ -125,13 +139,13 @@ func maskAlertmanagerConfig(s string, st *Stats) string {
 		if !inScope {
 			// a receiver written whole in flow form, `- {name: a, webhook_configs: [{url: x}]}`, has no `*_configs:` line
 			if topName == "receivers" && strings.Contains(line, "{") {
-				line = amFlow(line, &changed)
+				line = amFlow(line, changed)
 			}
 			out = append(out, line+cr)
 			continue
 		}
 		if strings.Contains(line, "{") {
-			line = amFlow(line, &changed)
+			line = amFlow(line, changed)
 		}
 		m := amKeyLine.FindStringSubmatch(line)
 		if m == nil || !amKeyIsSecret(m[2]) {
@@ -143,9 +157,7 @@ func maskAlertmanagerConfig(s string, st *Stats) string {
 			out = append(out, line+cr)
 			continue
 		}
-		if !strings.HasPrefix(value, "<REDACTED:") {
-			changed++
-		}
+		changed.note(value)
 		out = append(out, m[1]+m[2]+m[3]+alertmanagerPlaceholder+cr)
 		if value[0] == '|' || value[0] == '>' {
 			// a block scalar: the lines under it are the value
@@ -163,9 +175,9 @@ func maskAlertmanagerConfig(s string, st *Stats) string {
 			i = end
 		}
 	}
-	if changed == 0 {
+	if changed.counted+changed.own == 0 {
 		return s
 	}
-	st.add("alertmanager", changed)
+	st.add("alertmanager", changed.counted)
 	return strings.Join(out, "\n")
 }

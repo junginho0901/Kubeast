@@ -183,7 +183,9 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 			w.st.add("secret", 1)
 		case w.amConfig && w.opts.on("key_name") && isString && value != "" && value != alertmanagerPlaceholder && amKeyIsSecret(m.key):
 			w.replace(m.valueStart, m.valEnd, `"`+alertmanagerPlaceholder+`"`)
-			w.st.add("alertmanager", 1)
+			if value != amOwnPlaceholder {
+				w.st.add("alertmanager", 1)
+			}
 		case w.opts.on("key_name") && holdsCredential(m.key, value, isString, isNumber):
 			w.replace(m.valueStart, m.valEnd, jsonString("<REDACTED:"+m.key+">"))
 			w.st.add("key_name", 1)

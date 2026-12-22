@@ -1696,7 +1696,9 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 			}
 			if s, ok := val.(string); ok && am == 2 && o.on("key_name") && s != "" && s != alertmanagerPlaceholder && amKeyIsSecret(k) {
 				t[k] = alertmanagerPlaceholder
-				st.add("alertmanager", 1)
+				if s != amOwnPlaceholder {
+					st.add("alertmanager", 1)
+				}
 				continue
 			}
 			if o.on("key_name") && decodedCredential(k, val) {

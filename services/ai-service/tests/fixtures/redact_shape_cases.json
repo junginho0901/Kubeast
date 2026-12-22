@@ -1,6 +1,16 @@
 {
   "text": [
     {
+      "name": "alertmanager's own secret mark from its status API becomes the placeholder",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n    send_resolved: true\n  slack_configs: [{api_url: <secret>, channel: '#ops'}]\nroute:\n  receiver: a\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n  slack_configs: [{api_url: <REDACTED:alertmanager_secret>, channel: '#ops'}]\nroute:\n  receiver: a\n"
+    },
+    {
+      "name": "a last-applied annotation cut before its JSON ends is masked whole",
+      "input": "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      {\"apiVersion\":\"v1\",\"data\":{\"alertmanager.yml\":\"receivers:\\n- name: a\\n  webhook_configs:\\n  - url: http://a.example.invalid/w1\\n\"},\"kind\":\"Conf\n  name: am\n",
+      "want": "metadata:\n  annotations:\n    kubectl.kubernetes.io/last-applied-configuration: |\n      <REDACTED:secret>\n  name: am\n"
+    },
+    {
       "name": "alertmanager receiver addresses and tokens in block form",
       "input": "global:\n  resolve_timeout: 5m\n  slack_api_url: http://a.example.invalid/g1\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: http://a.example.invalid/w1\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: cred-w2\n- name: team-b\n  pagerduty_configs:\n  - routing_key: rk-p1\n    url: http://a.example.invalid/p2\n",
       "want": "global:\n  resolve_timeout: 5m\n  slack_api_url: <REDACTED:alertmanager_secret>\nroute:\n  receiver: team-a\nreceivers:\n- name: team-a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    send_resolved: true\n    http_config:\n      authorization:\n        type: Bearer\n        credentials: <REDACTED:alertmanager_secret>\n- name: team-b\n  pagerduty_configs:\n  - routing_key: <REDACTED:alertmanager_secret>\n    url: <REDACTED:alertmanager_secret>\n"

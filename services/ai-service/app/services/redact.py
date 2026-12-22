@@ -1581,6 +1581,8 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
 # form, flow form (`- {url: x}`, `webhook_configs: [{url: x}]`) and as a block scalar (`url: >-` and the lines under it);
 # keys and receiver names stay; the prometheus-operator camelCase spelling is read the same.
 _AM_PLACEHOLDER = "<REDACTED:alertmanager_secret>"
+# what Alertmanager's own status API writes for a secret: rewritten to the placeholder and not counted as a value masked
+_AM_OWN_PLACEHOLDER = "<secret>"
 _AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t]+)(.*)$')
 _AM_SECTION = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?:[ \t]*(?:#.*)?$')
 _AM_FLOW_HEAD = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?[ \t]*:[ \t]*[\[{]')
@@ -1617,6 +1619,14 @@ def _am_blank(line: str) -> bool:
     return t == "" or t.startswith("#")
 
 
+def _am_note(changed: list, value: str) -> None:
+    """changed = [values hidden by this rule, Alertmanager's own placeholders rewritten (not counted)]."""
+    if value == _AM_OWN_PLACEHOLDER:
+        changed[1] += 1
+    elif not value.startswith("<REDACTED:"):
+        changed[0] += 1
+
+
 def _am_flow(line: str, changed: list) -> str:
     if "{" not in line and "," not in line:
         return line
@@ -1624,8 +1634,7 @@ def _am_flow(line: str, changed: list) -> str:
     def _pair(m: re.Match) -> str:
         if not _am_key_is_secret(m.group(2)) or m.group(4) == _AM_PLACEHOLDER:
             return m.group(0)
-        if not m.group(4).startswith("<REDACTED:"):
-            changed[0] += 1
+        _am_note(changed, m.group(4))
         return m.group(1) + m.group(2) + m.group(3) + _AM_PLACEHOLDER
 
     return _AM_FLOW_PAIR.sub(_pair, line)
@@ -1636,7 +1645,7 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
         return text
     lines = text.split("\n")
     out: list = []
-    changed = [0]
+    changed = [0, 0]
     top_indent, top_name, cfg_indent = -1, "", -1
     i = 0
     while i < len(lines):
@@ -1685,8 +1694,7 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
         if value == "" or value == _AM_PLACEHOLDER or value.startswith("#"):
             out.append(line + cr)
             continue
-        if not value.startswith("<REDACTED:"):
-            changed[0] += 1
+        _am_note(changed, value)
         out.append(m.group(1) + m.group(2) + m.group(3) + _AM_PLACEHOLDER + cr)
         if value[0] in "|>":
             key_col = len(m.group(1))
@@ -1699,7 +1707,7 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
                     break
                 end = j
             i = end + 1
-    if changed[0] == 0:
+    if changed[0] + changed[1] == 0:
         return text
     stats.add("alertmanager", changed[0])
     return "\n".join(out)
@@ -1720,7 +1728,11 @@ def _redact_json_value(s: str, o: Options) -> Optional[Tuple[str, Stats]]:
     try:
         obj = json.loads(body)
     except ValueError:
-        return None
+        # opens an object but is not whole JSON (cut by an output limit, or broken): the annotation only repeats the
+        # object, so it goes whole as the mark a Secret's copy has (Go twin: redactJSONValue)
+        st = Stats()
+        st.add("secret", 1)
+        return _SECRET_PLACEHOLDER, st
     red, st = redact_object(obj, o)
     if red == json.loads(body):
         return None
@@ -1843,7 +1855,8 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                     continue
             if _am == 2 and o.on("key_name") and isinstance(v, str) and v not in ("", _AM_PLACEHOLDER) and _am_key_is_secret(k):
                 value[k] = _AM_PLACEHOLDER  # Alertmanager configuration: services/pkg/redact/jsontext.go
-                stats.add("alertmanager", 1)
+                if v != _AM_OWN_PLACEHOLDER:
+                    stats.add("alertmanager", 1)
                 continue
             if o.on("key_name") and _holds_credential(k, v):
                 value[k] = "<REDACTED:" + k + ">"
