@@ -186,6 +186,8 @@ podShutdown:
   preStopSeconds: 5
 podStartup:
   quickReady: true
+podAnnotations:          # (alpha) 서비스별 파드에 붙이는 annotation(차트 자체 annotation 뒤에 붙음). 키: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis
+  aiService: {}          # 예: {karpenter.sh/do-not-disrupt: "true"} 또는 {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: 채팅 스트림을 쥔 파드를 노드 오토스케일러가 옮기지 않게 함
 resources:               # 컨테이너별 requests / memory limit(전체 목록은 values.yaml)
   aiService:
     requests: { cpu: 100m, memory: 256Mi }
@@ -743,6 +745,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | 실제 Entra ID 테넌트에서 그룹이 200개 넘는 사용자의 로그인. 단위 시험에서는 대역 공급자와 대역 Graph로 로그인을 확인했습니다. |
 | `auth.oidc.teamSync.enabled`, `auth.oidc.teamSync.prefix`, `auth.oidc.teamSync.mapping`, `auth.oidc.teamSync.maxGroups` | false, "", [], 200 | alpha | 실제 공급자(Keycloak, Entra, Google 그룹)에서 로그인해 SSO 팀이 만들어지고, 이름이 바뀌고, 빠지는지. 단위 시험에서는 대역 공급자로 로그인을, PostgreSQL로 동기화를, Teams 화면을 확인했습니다. |
 | `podStartup.quickReady` | true | beta | kind 개발 환경에서 서버별 파드를 직접 삭제하거나 노드를 드레인할 때의 동작, ModelConfig 컨트롤러 rollout 소요 시간, 별다른 활동이 없는 하루 동안의 확인 요청 수와 로그 줄 수 |
+| `podAnnotations.<service>` | {} | alpha | Helm 렌더와 단위 시험만 했습니다. 아직 안 한 것: Karpenter나 클러스터 오토스케일러가 있는 클러스터에서 annotation을 건 채 노드 드레인 |
 | `ai.chat.maxSteps` | 20 | beta | kind 개발 환경에서 API 키와 Claude 구독 각각으로 한도에 도달하는 채팅 질문 실행 |
 | `ai.refuseRepeatedReads` | false | alpha | AI 평가(`scripts/ai-eval.py`)에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.toolResultDetails` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |

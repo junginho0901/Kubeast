@@ -1533,6 +1533,20 @@ podShutdown:
 podStartup:
   quickReady: true
 
+# Annotations added to each service's pods, after the chart's own (e.g. aiService: {karpenter.sh/do-not-disrupt: "true"}); alpha.
+podAnnotations:
+  authService: {}
+  aiService: {}
+  k8sService: {}
+  k8sServiceStream: {}
+  sessionService: {}
+  frontend: {}
+  toolServer: {}
+  modelConfigController: {}
+  gateway: {}
+  postgres: {}
+  redis: {}
+
 # --- Resources (requests always; memory limits so a leak is contained) ---
 resources:
   authService:

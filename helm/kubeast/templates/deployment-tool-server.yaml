@@ -20,6 +20,9 @@ spec:
         app: tool-server
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
+        {{- with .Values.podAnnotations.toolServer }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: tool-server
       {{- include "kubeast.terminationGrace" . | nindent 6 }}

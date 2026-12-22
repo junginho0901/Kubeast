@@ -20,6 +20,9 @@ spec:
         app: ai-service
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
+        {{- with .Values.podAnnotations.aiService }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- include "kubeast.terminationGrace" . | nindent 6 }}

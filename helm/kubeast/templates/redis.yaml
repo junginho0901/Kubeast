@@ -29,10 +29,15 @@ spec:
     metadata:
       labels:
         app: redis
-      {{- if $acl }}
+      {{- if or $acl .Values.podAnnotations.redis }}
       annotations:
+        {{- if $acl }}
         # the users and their rules (no password): a change restarts Valkey, which reads the ACL file at start
         checksum/redis-users: {{ include "kubeast.redisUsersAcl" . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations.redis }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
     spec:
       automountServiceAccountToken: false
