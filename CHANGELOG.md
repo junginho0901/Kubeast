@@ -172,6 +172,8 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - A write pressed while the browser is offline (a delete, a restart, a rollback) fails at once with its error. It was held and sent when the connection came back, to the cluster selected by then.
 - The window of an alert of another cluster than the console's (opened by a link, or after another tab changed the cluster) offers to switch to that cluster instead of Silence and the alert's object. Both went to the selected cluster: a silence of the same conditions there, or its object of the same name.
 - An object link in a chat answer about another cluster than the selected one is text that names that cluster; a chat answer's cluster is the one its tool calls ran on, and one that is not known (no tool call, only reads answered from the five-minute cache, or calls on several clusters) is text that says so where there is more than one cluster to choose from. It opened the selected cluster's object of the same name.
+- Two people registering a cluster under the same name at the same moment: the second is refused as already registered, and the registered cluster keeps the kubeconfig it was given. The second could write its kubeconfig over the first's and then delete it, which left a registered cluster with no kubeconfig, or with another cluster's.
+- Registering a cluster's name again while its deletion is still removing the Secrets no longer loses the new kubeconfig.
 
 ### Security
 
