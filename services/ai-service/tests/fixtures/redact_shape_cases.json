@@ -849,6 +849,16 @@
   ],
   "objects": [
     {
+      "name": "a last-applied annotation that is not whole JSON goes whole without its line end",
+      "input": {"kind": "ConfigMap", "metadata": {"name": "am", "annotations": {"kubectl.kubernetes.io/last-applied-configuration": "{\"a\":1,}\n", "other": "plain"}}},
+      "want": {"kind": "ConfigMap", "metadata": {"name": "am", "annotations": {"kubectl.kubernetes.io/last-applied-configuration": "<REDACTED:secret>", "other": "plain"}}}
+    },
+    {
+      "name": "a last-applied annotation holding NaN is not JSON",
+      "input": {"kind": "ConfigMap", "metadata": {"name": "am", "annotations": {"kubectl.kubernetes.io/last-applied-configuration": "{\"a\":NaN}"}}},
+      "want": {"kind": "ConfigMap", "metadata": {"name": "am", "annotations": {"kubectl.kubernetes.io/last-applied-configuration": "<REDACTED:secret>"}}}
+    },
+    {
       "name": "a container env entry",
       "input": {"name": "DB_PASSWORD", "value": "fake-password-1"},
       "want": {"name": "DB_PASSWORD", "value": "<REDACTED:DB_PASSWORD>"}

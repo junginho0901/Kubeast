@@ -1720,13 +1720,17 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
 _LAST_APPLIED_LINE = re.compile(r"^([ \t]*)\"?" + re.escape(_LAST_APPLIED_NAME) + r"\"?:[ \t]*(.*)$")
 
 
+def _no_constant(name: str):
+    raise ValueError(name)
+
+
 def _redact_json_value(s: str, o: Options) -> Optional[Tuple[str, Stats]]:
     """The value as redacted JSON text and what that did, or None when it is not one JSON object or nothing changed."""
     body = s.strip()
     if not o.enabled or not body.startswith("{"):
         return None
     try:
-        obj = json.loads(body)
+        obj = json.loads(body, parse_constant=_no_constant)  # Go's json.Valid takes no NaN or Infinity
     except ValueError:
         # opens an object but is not whole JSON (cut by an output limit, or broken): the annotation only repeats the
         # object, so it goes whole as the mark a Secret's copy has (Go twin: redactJSONValue)
@@ -1850,7 +1854,8 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
             if k == _LAST_APPLIED_NAME and isinstance(v, str) and not secret:
                 res = _redact_json_value(v, o)
                 if res is not None:
-                    value[k] = res[0] + v[len(v.rstrip()):]
+                    # a value that was not whole JSON goes whole as the mark alone, as in Go; a whole one keeps its end
+                    value[k] = res[0] if res[0] == _SECRET_PLACEHOLDER else res[0] + v[len(v.rstrip()):]
                     stats.merge(res[1])
                     continue
             if _am == 2 and o.on("key_name") and isinstance(v, str) and v not in ("", _AM_PLACEHOLDER) and _am_key_is_secret(k):
