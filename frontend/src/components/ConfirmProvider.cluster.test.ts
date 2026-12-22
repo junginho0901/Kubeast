@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A confirm window asks about an object of the cluster it opened on; the write after it carries the cluster selected
@@ -101,5 +102,12 @@ describe('a confirm window and the cluster', () => {
     expect(shown.open).toBe(true)
     await press(0)
     expect(answers).toEqual([false])
+  })
+
+  it('sits under the cluster in the app: above it every window would close as it opens', () => {
+    const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')
+    const at = app.indexOf('<ClusterProvider>')
+    expect(at).toBeGreaterThan(-1)
+    expect(app.indexOf('<ConfirmProvider>')).toBeGreaterThan(at)
   })
 })

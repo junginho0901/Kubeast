@@ -157,6 +157,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - A store reached by its own address gets a query whose encoded request path is longer than 4096 characters as a POST form (`/api/v1/query`, `/api/v1/query_range`). Grafana 12.3.1's data source proxy passes these two paths as POST. If a gateway in front of the store or in front of Grafana refuses POST, the check that sent it gets that error; through the API server's service proxy every query stays a GET.
 - The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
 - A confirm window closes, as Cancel does, when another cluster is selected while it is open (the browser's Back, for example). It stayed, and confirming it sent the write to the newly selected cluster: an Argo CD managed object's YAML with `mode: warn`, Optimization's Apply without restart, ending a silence.
+- A write pressed while the browser is offline (a delete, a restart, a rollback) fails at once with its error. It was held and sent when the connection came back, to the cluster selected by then.
 
 ### Security
 
