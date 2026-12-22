@@ -173,6 +173,50 @@ func TestAlertmanagerOperatorCRDCamelCase(t *testing.T) {
 	}
 }
 
+func TestAlertmanagerReceiverWrittenWholeInFlowForm(t *testing.T) {
+	in := "receivers:\n- {name: a, webhook_configs: [{url: 'http://w.example.invalid/path-w1'}], email_configs: [{to: x@example.invalid, auth_password: ap-w2}]}\nroute:\n  receiver: a\n"
+	out, _ := Text(in, on())
+	if strings.Contains(out, "path-w1") || strings.Contains(out, "ap-w2") {
+		t.Errorf("still present:\n%s", out)
+	}
+	if !strings.Contains(out, "name: a") || !strings.Contains(out, "to: x@example.invalid") || !strings.Contains(out, "receiver: a") {
+		t.Errorf("kept words lost:\n%s", out)
+	}
+}
+
+func TestAlertmanagerConfigAsJSONObject(t *testing.T) {
+	// the operator's resource (camelCase) and a configuration written as JSON, both as JSON objects
+	for name, in := range map[string]string{
+		"crd": `{"apiVersion":"monitoring.coreos.com/v1alpha1","kind":"AlertmanagerConfig","spec":{"route":{"receiver":"a"},"receivers":[{"name":"a","webhookConfigs":[{"url":"http://j.example.invalid/path-j1","sendResolved":true,"httpConfig":{"authorization":{"credentials":{"name":"s","key":"k"}}}}],"slackConfigs":[{"apiURL":{"name":"s","key":"u"},"channel":"#ops"}]}]}}`,
+		"am":  `{"global":{"slack_api_url":"http://j.example.invalid/path-j2","resolve_timeout":"5m"},"route":{"receiver":"a"},"receivers":[{"name":"a","webhook_configs":[{"url":"http://j.example.invalid/path-j3"}]},{"name":"b","pagerduty_configs":[{"routing_key":"rk-j4","url":"http://j.example.invalid/path-j5"}]}]}`,
+	} {
+		out, st, ok := JSONNumbered(in, on(), nil)
+		if !ok {
+			t.Fatalf("%s: not json", name)
+		}
+		if strings.Contains(out, "path-j") || strings.Contains(out, "rk-j4") {
+			t.Errorf("%s: still present:\n%s", name, out)
+		}
+		var back any
+		if err := json.Unmarshal([]byte(out), &back); err != nil {
+			t.Errorf("%s: not JSON: %v", name, err)
+		}
+		for _, v := range []string{`"name":"a"`, `"channel":"#ops"`, `"receiver":"a"`, `"resolve_timeout":"5m"`, `"sendResolved":true`} {
+			if strings.Contains(in, v) && !strings.Contains(out, v) {
+				t.Errorf("%s: %s lost:\n%s", name, v, out)
+			}
+		}
+		if st.Kinds["alertmanager"] == 0 {
+			t.Errorf("%s: stats %+v", name, st)
+		}
+	}
+	// a url outside receivers and global stays
+	other := `{"links":{"url":"http://k.example.invalid/x"},"items":[{"webhook_configs":[{"url":"http://k.example.invalid/y"}]}]}`
+	if out, _, _ := JSONNumbered(other, on(), nil); out != other {
+		t.Errorf("changed:\n%s", out)
+	}
+}
+
 func TestAlertmanagerDoesNotCountAValueTheKeyRuleMasked(t *testing.T) {
 	in := "receivers:\n- name: a\n  email_configs:\n  - to: x@example.invalid\n    auth_password: ap-1\n"
 	out, st := Text(in, on())

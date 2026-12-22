@@ -35,6 +35,38 @@ def test_a_configmap_value_in_an_object_is_masked_and_keeps_its_keys():
     assert stats.kinds.get("alertmanager", 0) >= 4
 
 
+def test_an_alertmanager_config_read_as_json_objects_loses_its_secret_strings():
+    crd = {
+        "kind": "AlertmanagerConfig",
+        "spec": {
+            "route": {"receiver": "a"},
+            "receivers": [{
+                "name": "a",
+                "webhookConfigs": [{"url": "http://j.example.invalid/path-j1", "sendResolved": True,
+                                    "httpConfig": {"authorization": {"credentials": {"name": "s", "key": "k"}}}}],
+                "slackConfigs": [{"apiURL": {"name": "s", "key": "u"}, "channel": "#ops"}],
+            }],
+        },
+    }
+    am = {
+        "global": {"slack_api_url": "http://j.example.invalid/path-j2", "resolve_timeout": "5m"},
+        "route": {"receiver": "a"},
+        "receivers": [{"name": "b", "pagerduty_configs": [{"routing_key": "rk-j4", "url": "http://j.example.invalid/path-j5"}]}],
+    }
+    for obj in (crd, am):
+        out, stats = redact.redact_object(copy.deepcopy(obj), redact.Options())
+        text = str(out)
+        assert "path-j" not in text and "rk-j4" not in text
+        assert stats.kinds.get("alertmanager", 0) >= 1
+    out, _ = redact.redact_object(copy.deepcopy(crd), redact.Options())
+    spec = out["spec"]
+    assert spec["receivers"][0]["name"] == "a" and spec["route"] == {"receiver": "a"}
+    assert spec["receivers"][0]["webhookConfigs"][0]["sendResolved"] is True
+    assert spec["receivers"][0]["slackConfigs"][0] == {"apiURL": {"name": "s", "key": "u"}, "channel": "#ops"}
+    other = {"links": {"url": "http://k.example.invalid/x"}, "items": [{"webhook_configs": [{"url": "http://k.example.invalid/y"}]}]}
+    assert redact.redact_object(copy.deepcopy(other), redact.Options())[0] == other
+
+
 def test_the_rule_follows_the_key_name_switch():
     opts = redact.Options(disabled={"key_name"})
     out, _ = redact.redact_text(CONFIG, opts)

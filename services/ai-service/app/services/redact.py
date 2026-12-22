@@ -1583,7 +1583,8 @@ _AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t
 _AM_SECTION = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?:[ \t]*(?:#.*)?$')
 _AM_FLOW_HEAD = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?[ \t]*:[ \t]*[\[{]')
 _AM_FLOW_PAIR = re.compile(
-    r"""([{,][ \t]*["']?)([A-Za-z0-9_]+)(["']?[ \t]*:[ \t]*)('[^']*'|"[^"]*"|[^,}\]\s{\[](?:[^,}\]]*[^,}\]\s])?)"""
+    r"""([{,][ \t]*["']?)([A-Za-z0-9_]+)(["']?[ \t]*:[ \t]*)('[^']*'|"[^"]*"|[^,}\]\s{\[](?:[^,}\]]*[^,}\]\s])?)""",
+    re.A,  # ASCII \s as in Go's RE2: a no-break space is part of a value there
 )
 _AM_SECRET_KEYS = {
     "url", "routing_key", "service_key", "user_key", "bot_token", "api_key", "api_secret", "token", "password",
@@ -1667,7 +1668,10 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
             out.append(line + cr)
             continue
         if not in_scope:
-            out.append(raw)
+            # a receiver written whole in flow form, `- {name: a, webhook_configs: [{url: x}]}`, has no `*_configs:` line
+            if top_name == "receivers" and "{" in line:
+                line = _am_flow(line, changed)
+            out.append(line + cr)
             continue
         if "{" in line:
             line = _am_flow(line, changed)
@@ -1718,7 +1722,7 @@ def _mask_secret_fields(value: dict, stats: Stats) -> None:
 
 
 def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = False, _stats: Optional[Stats] = None,
-                  numbers: Optional[Numbers] = None) -> Tuple[Any, Stats]:
+                  numbers: Optional[Numbers] = None, _am: int = 0) -> Tuple[Any, Stats]:
     """Redact a decoded JSON/YAML value in place: credential-looking keys lose
     their values, a container env entry's value follows its name, every string
     goes through redact_text, and a mapping with kind: Secret (or an item
@@ -1742,6 +1746,10 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
         for k, v in list(value.items()):
             if k in skip:
                 continue
+            if _am == 2 and o.on("key_name") and isinstance(v, str) and v not in ("", _AM_PLACEHOLDER) and _am_key_is_secret(k):
+                value[k] = _AM_PLACEHOLDER  # Alertmanager configuration: services/pkg/redact/jsontext.go
+                stats.add("alertmanager", 1)
+                continue
             if o.on("key_name") and _holds_credential(k, v):
                 value[k] = "<REDACTED:" + k + ">"
                 stats.add("key_name", 1)
@@ -1759,13 +1767,21 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
                 # A typed list's items carry no kind of their own; kubectl reads them as the list's (apimachinery decodeToList).
                 for i, item in enumerate(v):
                     own_kind = isinstance(item, dict) and isinstance(item.get("kind"), str) and item["kind"] != ""
-                    v[i], _ = redact_object(item, o, secret or (isinstance(item, dict) and not own_kind), stats, numbers)
+                    v[i], _ = redact_object(item, o, secret or (isinstance(item, dict) and not own_kind), stats, numbers, _am)
                 continue
-            value[k], _ = redact_object(v, o, secret, stats, numbers)
+            child_am = _am
+            if o.on("key_name"):
+                if k == "receivers" and isinstance(v, list):
+                    child_am = 1
+                elif k == "global" and isinstance(v, dict) and isinstance(value.get("receivers"), list):
+                    child_am = 2
+                elif _am == 1 and isinstance(v, list) and _am_is_configs(k):
+                    child_am = 2
+            value[k], _ = redact_object(v, o, secret, stats, numbers, child_am)
         return value, stats
     if isinstance(value, list):
         for i, v in enumerate(value):
-            value[i], _ = redact_object(v, o, _secret, stats, numbers)
+            value[i], _ = redact_object(v, o, _secret, stats, numbers, _am)
         return value, stats
     if isinstance(value, str):
         out, s = redact_text(value, o, numbers)

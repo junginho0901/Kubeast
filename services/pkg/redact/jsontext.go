@@ -63,6 +63,9 @@ type jsonRewriter struct {
 	pos  int
 	opts Options
 	st   *Stats
+	// inside an Alertmanager configuration's `receivers` list (amReceivers) and inside one `*_configs` item or `global`
+	// (amConfig), where the keys alertmanager.go names hold secret strings
+	amReceivers, amConfig bool
 }
 
 func (w *jsonRewriter) replace(start, end int, text string) {
@@ -140,7 +143,11 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 	ms := w.members(start, end)
 	envSecret := ""
 	secretList := false
+	hasReceivers := false
 	for _, m := range ms {
+		if m.key == "receivers" && w.src[m.valueStart] == '[' {
+			hasReceivers = true
+		}
 		value, isString := w.stringOf(m.valueStart, m.valEnd)
 		if m.key == "kind" && isString && value == "Secret" {
 			secret = true
@@ -165,6 +172,9 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 		case secret && m.key == lastAppliedName && !isPlaceholderValue(value):
 			w.replace(m.valueStart, m.valEnd, `"`+secretPlaceholder+`"`)
 			w.st.add("secret", 1)
+		case w.amConfig && w.opts.on("key_name") && isString && value != "" && value != alertmanagerPlaceholder && amKeyIsSecret(m.key):
+			w.replace(m.valueStart, m.valEnd, `"`+alertmanagerPlaceholder+`"`)
+			w.st.add("alertmanager", 1)
 		case w.opts.on("key_name") && holdsCredential(m.key, value, isString, isNumber):
 			w.replace(m.valueStart, m.valEnd, jsonString("<REDACTED:"+m.key+">"))
 			w.st.add("key_name", 1)
@@ -178,7 +188,19 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 				w.value(e[0], e[1], secret || w.src[e[0]] == '{' && !w.hasKind(e[0], e[1]))
 			}
 		default:
+			prevReceivers, prevConfig := w.amReceivers, w.amConfig
+			if w.opts.on("key_name") {
+				switch first := w.src[m.valueStart]; {
+				case m.key == "receivers" && first == '[':
+					w.amReceivers = true
+				case m.key == "global" && first == '{' && hasReceivers:
+					w.amConfig = true
+				case w.amReceivers && first == '[' && amIsConfigs(m.key):
+					w.amConfig = true
+				}
+			}
 			w.value(m.valueStart, m.valEnd, secret)
+			w.amReceivers, w.amConfig = prevReceivers, prevConfig
 		}
 	}
 }

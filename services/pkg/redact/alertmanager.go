@@ -122,7 +122,11 @@ func maskAlertmanagerConfig(s string, st *Stats) string {
 			continue
 		}
 		if !inScope {
-			out = append(out, raw)
+			// a receiver written whole in flow form, `- {name: a, webhook_configs: [{url: x}]}`, has no `*_configs:` line
+			if topName == "receivers" && strings.Contains(line, "{") {
+				line = amFlow(line, &changed)
+			}
+			out = append(out, line+cr)
 			continue
 		}
 		if strings.Contains(line, "{") {

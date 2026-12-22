@@ -21,6 +21,16 @@
       "want": "spec:\n  receivers:\n  - name: team-a\n    webhookConfigs:\n    - url: <secret>\n      sendResolved: true\n    slackConfigs:\n    - apiURL:\n        name: slack-secret\n        key: url\n      channel: '#ops'\n"
     },
     {
+      "name": "alertmanager receiver written whole in flow form",
+      "input": "receivers:\n- {name: a, webhook_configs: [{url: 'http://w.example.invalid/p1'}], email_configs: [{to: x@example.invalid, auth_password: ap-w2}]}\nroute:\n  receiver: a\n",
+      "want": "receivers:\n- {name: a, webhook_configs: [{url: <secret>}], email_configs: [{to: x@example.invalid, auth_password: <secret>}]}\nroute:\n  receiver: a\n"
+    },
+    {
+      "name": "alertmanager flow value after a no-break space is one value as in Go",
+      "input": "receivers:\n- name: a\n  webhook_configs:\n  - {url: http://n.example.invalid/\u00a0p1, send_resolved: true}\n",
+      "want": "receivers:\n- name: a\n  webhook_configs:\n  - {url: <secret>, send_resolved: true}\n"
+    },
+    {
       "name": "a url outside the receivers and global blocks of an alertmanager config stays",
       "input": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: http://d.example.invalid/y\n",
       "want": "links:\n  url: http://d.example.invalid/x\nreceivers:\n- name: a\n  webhook_configs:\n  - url: <secret>\n"
