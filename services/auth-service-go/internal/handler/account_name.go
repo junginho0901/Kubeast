@@ -15,7 +15,11 @@ var errAccountName = errors.New("this name cannot be a Kubernetes user: an accou
 
 // checkAccountName is for an account about to be made; one that exists keeps its
 // name and still signs in.
-func checkAccountName(name string) error {
+func checkAccountName(name string) error { return CheckAccountName(name) }
+
+// CheckAccountName is checkAccountName for the paths outside the handlers that make an account: the start-up accounts
+// and reset-admin.
+func CheckAccountName(name string) error {
 	if strings.ContainsRune(name, ':') {
 		return errAccountName
 	}
