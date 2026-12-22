@@ -45,6 +45,11 @@ describe('the app\'s query defaults', () => {
 describe('the app\'s write defaults', () => {
   afterEach(() => { onlineManager.setOnline(true) })
 
+  it('reach the app: main.tsx gives its client them', async () => {
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync(new URL('../main.tsx', import.meta.url), 'utf8')).toContain('mutations: mutationDefaults,')
+  })
+
   it('fail a write pressed offline at once, and send nothing when the connection is back', async () => {
     const client = new QueryClient({ defaultOptions: { mutations: mutationDefaults } })
     const send = vi.fn(async () => { if (!onlineManager.isOnline()) throw new Error('Network Error') })
