@@ -13,9 +13,9 @@ vi.hoisted(() => {
 
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { QueryClient, QueryClientProvider, QueryObserver, type QueryFunction } from '@tanstack/react-query'
+import { MutationObserver, onlineManager, QueryClient, QueryClientProvider, QueryObserver, type QueryFunction } from '@tanstack/react-query'
 import type { Member } from '@/services/api'
-import { everyUntilRefused, queryDefaults, REFUSED_ON_RETURN_MS, retryAsAsked, retryAsAskedDelay, unlessRefused, useAskRefusedOnAccessChange } from './queryDefaults'
+import { everyUntilRefused, mutationDefaults, queryDefaults, REFUSED_ON_RETURN_MS, retryAsAsked, retryAsAskedDelay, unlessRefused, useAskRefusedOnAccessChange } from './queryDefaults'
 
 // A read the cluster refused answers the same until the person's access changes. The app's defaults tried every read
 // once more a second later, so a refused node list went out twice each time a screen opened it.
@@ -38,6 +38,22 @@ describe('the app\'s query defaults', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect({ refused: refused.mock.calls.length, failed: failed.mock.calls.length }).toEqual({ refused: 1, failed: 2 })
     stops.forEach((stop) => stop())
+  })
+})
+
+// A write names no cluster of its own: the client adds the one selected when it goes out.
+describe('the app\'s write defaults', () => {
+  afterEach(() => { onlineManager.setOnline(true) })
+
+  it('fail a write pressed offline at once, and send nothing when the connection is back', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: mutationDefaults } })
+    const send = vi.fn(async () => { if (!onlineManager.isOnline()) throw new Error('Network Error') })
+    onlineManager.setOnline(false)
+    const pressed = new MutationObserver(client, { mutationFn: send }).mutate().then(() => 'sent', (e: Error) => e.message)
+    expect(await Promise.race([pressed, new Promise((resolve) => setTimeout(resolve, 50, 'held'))])).toBe('Network Error')
+    onlineManager.setOnline(true)
+    await client.resumePausedMutations()
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })
 
