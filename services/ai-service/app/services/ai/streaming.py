@@ -170,15 +170,22 @@ def _ready_for_tool_block(out: str) -> str:
     return f"{out.rstrip()}\n{closing}\n\n" if closing else out
 
 
-async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_calls: list, turn_usage: dict) -> None:
+async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_calls: list, turn_usage: dict, *, cut: bool = False) -> None:
     """What a failed turn wrote stays with its question, marked failed (messages.usage, frontend turnUsage): a reload and
     the next model call would otherwise lose what its tools did. Awaited before the error event, so the list the screen
-    reads on that event has it. A failure of this save must not take the turn's error with it."""
+    reads on that event has it. A failure of this save must not take the turn's error with it.
+    cut: the turn was cancelled (a stop, a pod moved) and this runs as a task of its own, also marked cancelled. It saves
+    only while the question is still the newest message, since the screen saves the part a stop cut as well."""
     wrote = any(kind == "tool" or str(value).strip() for kind, value in parts)
     if db is None or not (wrote or tool_calls):
         return
     usage = usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)) or {}
     try:
+        if cut:
+            newest = await db.get_messages(session_id, 1)
+            if not newest or newest[-1].role != "user":
+                return
+            usage = {**usage, "cancelled": True}
         await db.add_message(session_id, "assistant", answer_markdown(parts, tool_calls), tool_calls=tool_calls or None, usage={**usage, "failed": True})
     except Exception as err:
         log.warning("Could not keep the failed answer of session %s: %s", session_id, safe_error(err))
@@ -844,6 +851,7 @@ async def session_chat_stream(
     parts: list = []
     tool_calls_log: list = []
     assistant_content = ""
+    stream_content = ""
     answer_saved = False
 
     try:
@@ -1846,6 +1854,11 @@ async def session_chat_stream(
         # task / finalises the generator). The model has already spent tokens,
         # so the turn is still accounted for; nothing may be awaited or yielded
         # here, the write is handed to the loop and the cancellation re-raised.
+        if not answer_saved and db is not None:
+            written = assistant_content if assistant_content.strip() else stream_content  # the reply being streamed when it was cut
+            kept = {str(v).strip() for k, v in parts if k == "text"}
+            letters = [] if written.strip() in kept else [("text", written)]
+            _spawn(_keep_failed_answer(db, service, session_id, parts + letters, tool_calls_log, turn_usage, cut=True))
         if turn_active and not turn_completed and audit_actor:
             turn_completed = True
             _spawn(_audit_chat_complete(

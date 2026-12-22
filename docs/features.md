@@ -23,6 +23,7 @@
   - A stopped answer is saved with the text so far and a "Stopped · usage not available" marker.
   - An answer whose connection closed before it ended is saved the same way, marked "Ended by an error".
   - Both are saved only while their question is still the newest message, so an answer the server already saved (stopped or cut just as it ended) is not saved twice.
+  - When the server's turn is cancelled (a stop, or the pod is replaced and its connections cut), the server saves the text and tool calls it had, marked "Ended by an error", under the same rule. A turn that had written nothing saves nothing.
   - If the server rejects a question with an HTTP error, such as a 503 or a 413 for exceeding a limit, it does not save the question. The reason appears below it. The question returns to the input unless you've already typed something else there. AI Chat shares one input across conversations, so it restores the question only while that conversation is open. If you opened another conversation before the refusal came, the question comes back with its files when you open its conversation again, and a "Not sent" line above the input gives the reason. In the floating chat, a question sent from a suggestion button returns to the input the same way.
   - session-service accepts only the markers `{"stopped": true}` and `{"failed": true}`, no token counts.
   - The conversation follows new text only while you are at the bottom. When you scroll up, it stays put and a "Jump to latest" button appears.
