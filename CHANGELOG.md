@@ -71,6 +71,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 
 ### Changed
 
+- The cluster requirements page now says that the credential Kubeast holds for a registered cluster can act as any user name, `system:` users included, so it is as strong as cluster-admin, and gives a `kubectl auth can-i` line to check it.
 - A Claude subscription's AI Chat turn gives one usage line per model response, `claude_code_call_N`, in the fields of the API-key path's `session_chat_iteration_N` (and `cache_creation_tokens` where the response wrote to the cache), the lines adding up to the run's own usage; the run's total is the line `claude_code_turn`, which carries it as `run_usage` and no `usage`, so a reader that sums the `usage` of every line counts each token once. The turn's saved and audited usage is the run's total as before.
 - The cause question mode offers 24 tools, not 20, and `alerts_list`, `prometheus_rules`, `traces_metrics` and `alerts_inbox` come after `traces_compare` in its order, so the alert and trace metric tools are among them where their stores are on (6,091 characters of tool definitions more).
 - `ai.causeOneNote` is new (alpha, off by default, nothing without `ai.causeMode`): one note before an answer at most, none for axes or objects no call read alone, and the second check only while no note was given; each note is one more run that sends every tool result again.
