@@ -86,6 +86,21 @@ tests:
         template: logfiles-rbac.yaml
         documentIndex: 1
 
+  - it: renders the ClusterRole and no RoleBinding with bindings off
+    set:
+      features.logFiles.enabled: true
+      features.logFiles.paths: [/var/log/app/*.log]
+      features.logFiles.namespaces: [apps, web]
+      features.logFiles.bindings: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: logfiles-rbac.yaml
+      - isKind:
+          of: ClusterRole
+        template: logfiles-rbac.yaml
+        documentIndex: 0
+
   - it: binds nothing without namespaces
     set:
       features.logFiles.enabled: true

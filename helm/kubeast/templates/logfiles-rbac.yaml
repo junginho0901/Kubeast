@@ -17,6 +17,10 @@ rules:
   - apiGroups: [""]
     resources: ["pods/exec"]
     verbs: ["create", "get"]
+{{- /* features.logFiles.bindings=false leaves the RoleBindings out of the install release, whose namespaces are on other clusters; scripts/render-target-rbac.sh always sets it true. */}}
+{{- $bind := true }}
+{{- if hasKey . "bindings" }}{{- $bind = .bindings }}{{- end }}
+{{- if $bind }}
 {{- range .namespaces }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -37,6 +41,7 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
     name: kubeast:operator
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

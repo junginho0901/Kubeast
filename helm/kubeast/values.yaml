@@ -2023,12 +2023,15 @@ features:
   # also binds pods/exec (kubeast:logfile-reader) to the Read and Write groups
   # in those namespaces of this cluster (other clusters: apply the same
   # template, helm template -s templates/logfiles-rbac.yaml). Each read is
-  # audited as k8s.pod.logfile.read. maxLines caps one read.
+  # audited as k8s.pod.logfile.read. maxLines caps one read. bindings false:
+  # the release binds nothing (the namespaces are on other clusters, where
+  # scripts/render-target-rbac.sh binds them).
   logFiles:
     enabled: false
     paths: []
     namespaces: []
     maxLines: 2000
+    bindings: true
   # Log search (off by default): Pod and workload drawers search a log store
   # (Loki) by text and time range, including pods that are gone. Read as the
   # user's right to the logs: resource.pod.read plus, asked of the cluster as
