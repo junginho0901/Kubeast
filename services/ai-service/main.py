@@ -29,6 +29,7 @@ from app import shared_secrets
 from app.request_body_limit import RequestBodyLimit
 from app.shutdown_cut import ShutdownCut
 from app.services.ai import attachments as attachments_mod
+from app.services.ai import streaming
 from app.services.ai import tool_replay
 import uvicorn
 
@@ -108,6 +109,8 @@ async def lifespan(_app: FastAPI):
     finally:
         # A cut approved run ends itself in a task of its own; the event loop would cancel it once the lifespan returns.
         runs_settled = asyncio.ensure_future(approval_runs.settle(WORKER_STOP_SECONDS))
+        # The saves a turn cut by uvicorn's end of the answers in flight handed to the loop run in the same WORKER_STOP_SECONDS.
+        saves_settled = asyncio.ensure_future(streaming.settle_background(streaming.background_tasks_now(), WORKER_STOP_SECONDS))
         if worker_task is not None:
             restore_signals()
             stop.set()
@@ -118,6 +121,7 @@ async def lifespan(_app: FastAPI):
             except (asyncio.CancelledError, Exception):
                 pass
         await runs_settled
+        await saves_settled
 
 
 app = FastAPI(

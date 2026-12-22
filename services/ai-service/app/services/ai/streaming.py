@@ -404,6 +404,21 @@ def _spawn(coro) -> None:
     task.add_done_callback(_background_tasks.discard)
 
 
+def background_tasks_now() -> list:
+    """The tasks _spawn started that are still running at this moment."""
+    return [task for task in _background_tasks if not task.done()]
+
+
+async def settle_background(tasks: list, timeout: float) -> None:
+    """Waits up to timeout seconds for tasks (the lifespan's end: the saves and audit rows a cut turn handed to the loop);
+    those still running then are left as they are and counted in one log line."""
+    if not tasks:
+        return
+    _, left = await asyncio.wait(tasks, timeout=timeout)
+    if left:
+        log.warning("shutdown: %d background task(s) still running after %s s", len(left), timeout)
+
+
 async def _audit_chat_complete(
     service: "AIService",
     session_id: Optional[str],
