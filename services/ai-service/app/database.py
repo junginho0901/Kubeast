@@ -459,6 +459,39 @@ class DatabaseService:
             await db.refresh(message)
             return message
     
+    async def add_answer(
+        self,
+        session_id: str,
+        asked: tuple,
+        content: str,
+        tool_calls: Optional[List[Dict]] = None,
+        usage: Optional[Dict] = None,
+    ) -> Optional[Message]:
+        """An answer to `asked`, the question's (message id, text), saved only while that question is the conversation's
+        newest message; None when it is not. The session's row is locked for the look and the insert, as
+        session-service's AddAnswer locks it, so the page's save and this one cannot both go in."""
+        from sqlalchemy import select, update
+
+        question_id, question = asked
+        async with self.async_session() as db:
+            # FOR NO KEY UPDATE: an insert of another message is not held up by its foreign key's lock
+            await db.execute(select(Session.id).where(Session.id == session_id).with_for_update(key_share=True))
+            newest = (await db.execute(
+                select(Message.id, Message.role, Message.content)
+                .where(Message.session_id == session_id)
+                .order_by(Message.created_at.desc(), Message.id.desc())
+                .limit(1)
+            )).first()
+            if newest is None or newest.role != "user":
+                return None
+            if newest.id != question_id if question_id is not None else newest.content != question:
+                return None
+            message = Message(session_id=session_id, role="assistant", content=content, tool_calls=tool_calls, usage=usage)
+            db.add(message)
+            await db.execute(update(Session).where(Session.id == session_id).values(updated_at=utcnow()))
+            await db.commit()
+            return message
+
     async def get_messages(self, session_id: str, limit: int = 100) -> List[Message]:
         """메시지 목록 조회"""
         async with self.async_session() as db:
