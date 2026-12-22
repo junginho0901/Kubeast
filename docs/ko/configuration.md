@@ -577,6 +577,9 @@ features:
                              # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
     namespaceScopedReads: false  # (alpha) true면 네임스페이스로 한정된 권한이 그 네임스페이스로 좁혀진 클러스터 Prometheus(질의·메트릭 이름·라벨 값,
                              # AI의 prometheus_query·prometheus_metrics·prometheus_labels)를 읽습니다. 규칙·타깃·알림은 계속 거절합니다. 끄면 전처럼 모두 거절합니다
+  logFiles:
+    bindings: true           # false면 릴리스가 로그 파일 보기의 pods/exec ClusterRole은 만들지만 features.logFiles.namespaces에 RoleBinding은 만들지 않습니다.
+                             # 그 Namespace가 다른 클러스터에 있을 때 씁니다. scripts/render-target-rbac.sh는 늘 만듭니다(cluster-requirements.md §1). true면 전과 같습니다
   logSearch:
     backend: loki            # (alpha) victorialogs면 설치의 로그 저장소가 VictoriaLogs v1.55.0 이상이고, 자체 저장소 값에 loki+ 또는 victorialogs+
                              # 앞머리가 없는 모든 클러스터가 그렇습니다(관리 → 클러스터 → 편집). labels는 점 든 OpenTelemetry 이름,

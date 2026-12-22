@@ -1039,7 +1039,8 @@
             "enabled": {"$ref": "#/definitions/switch"},
             "paths": {"$ref": "#/definitions/listOrText"},
             "namespaces": {"$ref": "#/definitions/list"},
-            "maxLines": {"$ref": "#/definitions/wholeNumber"}
+            "maxLines": {"$ref": "#/definitions/wholeNumber"},
+            "bindings": {"$ref": "#/definitions/switch"}
           }
         },
         "logSearch": {

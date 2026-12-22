@@ -602,6 +602,10 @@ features:
     namespaceScopedReads: false  # (alpha) true: a grant limited to namespaces reads the cluster's Prometheus (queries, metric names, label values,
                              # the AI's prometheus_query, prometheus_metrics, prometheus_labels) narrowed to those namespaces; rules, targets and
                              # alerts stay refused; off: all refused to it, as before
+  logFiles:
+    bindings: true           # false: the release renders the pods/exec ClusterRole of the log files view but no RoleBinding in
+                             # features.logFiles.namespaces, for namespaces that are on other clusters; scripts/render-target-rbac.sh always
+                             # renders them (cluster-requirements.md §1); true: as before
   logSearch:
     backend: loki            # (alpha) victorialogs: the installation's log store is VictoriaLogs v1.55.0 or later, for every cluster whose own store
                              # value has no loki+ or victorialogs+ prefix (Admin → Clusters → Edit); labels take the dotted
