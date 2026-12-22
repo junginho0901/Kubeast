@@ -1545,6 +1545,8 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             text = _sub_count(_ENV_LIST_YAML, text, _env_yaml, stats, "key_name")
         text = _sub_on_credential_lines(_INLINE_QUOTED, text, _mask_inline_quoted, stats, "key_name")
         text = _sub_on_credential_lines(_INLINE_PAIR, text, _mask_inline_pair, stats, "key_name")
+    if o.on("key_name"):
+        text = _mask_alertmanager_config(text, stats)
     if o.pii and not o.numbered:
         if o.on("email"):
             seen: Dict[str, int] = {}
@@ -1567,6 +1569,134 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             if o.on(kind):
                 text = _sub_count(pattern, text, lambda m, kind=kind: n.placeholder(kind, m.group(0)), stats, kind)
     return text, stats
+
+
+# Alertmanager configuration (https://prometheus.io/docs/alerting/latest/configuration/). Go twin:
+# services/pkg/redact/alertmanager.go — the rules, the keys and the shapes are the same, and the text cases of
+# tests/fixtures/redact_shape_cases.json hold the two to each other. Under `receivers:` (every `*_configs:` item) and
+# `global:` the values of `url`, `*_url`, `routing_key`, `service_key`, `user_key`, `bot_token`, `api_key`, `api_secret`,
+# `token`, `password`, `credentials`, `authorization`, `bearer_token`, `secret` and `auth_*` become `<secret>` in block
+# form, flow form (`- {url: x}`, `webhook_configs: [{url: x}]`) and as a block scalar (`url: >-` and the lines under it);
+# keys and receiver names stay; the prometheus-operator camelCase spelling is read the same.
+_AM_PLACEHOLDER = "<secret>"
+_AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t]+)(.*)$')
+_AM_SECTION = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?:[ \t]*(?:#.*)?$')
+_AM_FLOW_HEAD = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?[ \t]*:[ \t]*[\[{]')
+_AM_FLOW_PAIR = re.compile(
+    r"""([{,][ \t]*["']?)([A-Za-z0-9_]+)(["']?[ \t]*:[ \t]*)('[^']*'|"[^"]*"|[^,}\]\s{\[](?:[^,}\]]*[^,}\]\s])?)"""
+)
+_AM_SECRET_KEYS = {
+    "url", "routing_key", "service_key", "user_key", "bot_token", "api_key", "api_secret", "token", "password",
+    "credentials", "authorization", "bearer_token", "secret", "auth_password", "auth_secret", "auth_token",
+}
+
+
+def _am_key_is_secret(key: str) -> bool:
+    k = _normalize_key(key)
+    return k in _AM_SECRET_KEYS or k.endswith("_url")
+
+
+def _am_is_configs(key: str) -> bool:
+    return _normalize_key(key).endswith("_configs")
+
+
+def _am_indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def _am_inside(line: str, n: int) -> bool:
+    i = _am_indent(line)
+    return i > n or (i == n and line.strip().startswith("-"))
+
+
+def _am_blank(line: str) -> bool:
+    t = line.strip()
+    return t == "" or t.startswith("#")
+
+
+def _am_flow(line: str, changed: list) -> str:
+    if "{" not in line and "," not in line:
+        return line
+
+    def _pair(m: re.Match) -> str:
+        if not _am_key_is_secret(m.group(2)) or m.group(4) == _AM_PLACEHOLDER:
+            return m.group(0)
+        if not m.group(4).startswith("<REDACTED:"):
+            changed[0] += 1
+        return m.group(1) + m.group(2) + m.group(3) + _AM_PLACEHOLDER
+
+    return _AM_FLOW_PAIR.sub(_pair, line)
+
+
+def _mask_alertmanager_config(text: str, stats: Stats) -> str:
+    if "receivers:" not in text or ("_configs:" not in text and "Configs:" not in text):
+        return text
+    lines = text.split("\n")
+    out: list = []
+    changed = [0]
+    top_indent, top_name, cfg_indent = -1, "", -1
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        line = raw[:-1] if raw.endswith("\r") else raw
+        cr = raw[len(line):]
+        i += 1
+        if _am_blank(line):
+            out.append(raw)
+            continue
+        if top_indent >= 0 and not _am_inside(line, top_indent):
+            top_indent, top_name, cfg_indent = -1, "", -1
+        if cfg_indent >= 0 and not _am_inside(line, cfg_indent):
+            cfg_indent = -1
+        in_scope = top_indent >= 0 and (top_name == "global" or cfg_indent >= 0)
+        key = ""
+        m = _AM_SECTION.match(line)
+        if m:
+            key = m.group(1)
+        else:
+            m = _AM_FLOW_HEAD.match(line)
+            if m:
+                key = m.group(1)
+        if key:
+            if top_indent < 0 and key in ("receivers", "global"):
+                top_indent, top_name = _am_indent(line), key
+            elif top_name == "receivers" and cfg_indent < 0 and _am_is_configs(key):
+                cfg_indent = _am_indent(line)
+            if _AM_FLOW_HEAD.match(line) and (in_scope or top_indent >= 0):
+                line = _am_flow(line, changed)
+            out.append(line + cr)
+            continue
+        if not in_scope:
+            out.append(raw)
+            continue
+        if "{" in line:
+            line = _am_flow(line, changed)
+        m = _AM_KEY_LINE.match(line)
+        if not m or not _am_key_is_secret(m.group(2)):
+            out.append(line + cr)
+            continue
+        value = m.group(4).strip()
+        if value == "" or value == _AM_PLACEHOLDER or value.startswith("#"):
+            out.append(line + cr)
+            continue
+        if not value.startswith("<REDACTED:"):
+            changed[0] += 1
+        out.append(m.group(1) + m.group(2) + m.group(3) + _AM_PLACEHOLDER + cr)
+        if value[0] in "|>":
+            key_col = len(m.group(1))
+            end = i - 1
+            for j in range(i, len(lines)):
+                l = lines[j][:-1] if lines[j].endswith("\r") else lines[j]
+                if l.strip() == "":
+                    continue
+                if _am_indent(l) <= key_col:
+                    break
+                end = j
+            i = end + 1
+    if changed[0] == 0:
+        return text
+    stats.add("alertmanager", changed[0])
+    return "\n".join(out)
 
 
 def _mask_secret_fields(value: dict, stats: Stats) -> None:
