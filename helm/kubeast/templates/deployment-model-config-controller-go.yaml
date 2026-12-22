@@ -21,6 +21,9 @@ spec:
         app: model-config-controller-go
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
+        {{- with .Values.podAnnotations.modelConfigController }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: model-config-controller-go
       {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 6 }}

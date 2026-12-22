@@ -193,6 +193,8 @@ podShutdown:
   preStopSeconds: 5
 podStartup:
   quickReady: true
+podAnnotations:          # (alpha) annotations on each service's pods, after the chart's own; keys: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis
+  aiService: {}          # e.g. {karpenter.sh/do-not-disrupt: "true"} or {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: a pod holding a chat stream is not moved by the node autoscaler
 resources:               # per-container requests / memory limit (the full list is in values.yaml)
   aiService:
     requests: { cpu: 100m, memory: 256Mi }
@@ -768,6 +770,7 @@ Values used by a default install are beta. Values used only when you set them or
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | A sign-in of a person in more than 200 groups against a real Entra ID tenant. Tested: sign-ins through a stand-in provider and Graph in the unit tests |
 | `auth.oidc.teamSync.enabled`, `auth.oidc.teamSync.prefix`, `auth.oidc.teamSync.mapping`, `auth.oidc.teamSync.maxGroups` | false, "", [], 200 | alpha | A sign-in against a real provider (Keycloak, Entra, Google groups) that makes, renames and drops SSO teams. Tested: sign-ins through a stand-in provider, the sync against PostgreSQL and the Teams screen in the unit tests |
 | `podStartup.quickReady` | true | beta | A pod of each server deleted by hand and a node drain on the kind dev install, how long the ModelConfig controller's rollout takes, and the probes' requests and log lines over a quiet day |
+| `podAnnotations.<service>` | {} | alpha | Helm render and unit tests only. Not run yet: a node drain on a cluster with Karpenter or the cluster autoscaler and the annotation set |
 | `ai.chat.maxSteps` | 20 | beta | A chat question that reaches it, on the kind dev install, with an API key and on a Claude subscription |
 | `ai.refuseRepeatedReads` | false | alpha | The AI evaluation (`scripts/ai-eval.py`) with it off and on, and a run on the kind dev install with it on |
 | `ai.toolResultDetails` | false | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |

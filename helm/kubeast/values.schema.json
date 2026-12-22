@@ -614,6 +614,22 @@
         "quickReady": {"$ref": "#/definitions/switch"}
       }
     },
+    "podAnnotations": {
+      "type": ["object", "null"],
+      "properties": {
+        "authService": {"$ref": "#/definitions/map"},
+        "aiService": {"$ref": "#/definitions/map"},
+        "k8sService": {"$ref": "#/definitions/map"},
+        "k8sServiceStream": {"$ref": "#/definitions/map"},
+        "sessionService": {"$ref": "#/definitions/map"},
+        "frontend": {"$ref": "#/definitions/map"},
+        "toolServer": {"$ref": "#/definitions/map"},
+        "modelConfigController": {"$ref": "#/definitions/map"},
+        "gateway": {"$ref": "#/definitions/map"},
+        "postgres": {"$ref": "#/definitions/map"},
+        "redis": {"$ref": "#/definitions/map"}
+      }
+    },
     "resources": {
       "type": ["object", "null"],
       "properties": {
