@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptrace"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -358,7 +359,7 @@ func (w *webhookSink) post(ctx context.Context, url string, body []byte, headers
 func (w *webhookSink) request(ctx context.Context, url string, body []byte, headers map[string]string) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("webhook %s: %w", w.cfg.Format, w.scrub(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "kubeast-audit-sink")
@@ -371,7 +372,7 @@ func (w *webhookSink) request(ctx context.Context, url string, body []byte, head
 func (w *webhookSink) do(req *http.Request) error {
 	resp, err := w.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("webhook %s: %w", w.cfg.Format, redactToken(err, w.token))
+		return fmt.Errorf("webhook %s: %w", w.cfg.Format, w.scrub(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
@@ -420,11 +421,33 @@ func retryAfter(v string, now time.Time) time.Duration {
 	return min(d, maxBackoff)
 }
 
-// redactToken keeps a Telegram bot token (part of the URL) out of error text,
-// which ends up in logs and the cursor table.
-func redactToken(err error, token string) error {
-	if token == "" {
-		return err
+// scrub keeps the webhook address (the secret itself for Slack, Discord, Teams
+// and json) and a Telegram bot token out of error text, which ends up in logs
+// and the cursor table.
+func (w *webhookSink) scrub(err error) error {
+	var ue *url.Error
+	msg := err.Error()
+	if errors.As(err, &ue) {
+		msg = strings.ReplaceAll(msg, ue.URL, "<webhook url>")
+		if ue.Err != nil {
+			msg = ue.Op + " <webhook url>: " + ue.Err.Error()
+		}
 	}
-	return errors.New(strings.ReplaceAll(err.Error(), token, "<token>"))
+	for _, s := range []string{w.url, w.token} {
+		if s == "" {
+			continue
+		}
+		mark := "<webhook url>"
+		if s == w.token {
+			mark = "<token>"
+		}
+		msg = strings.ReplaceAll(msg, s, mark)
+		if u, perr := url.Parse(s); perr == nil && u.String() != s {
+			msg = strings.ReplaceAll(msg, u.String(), mark)
+		}
+	}
+	if w.token != "" {
+		msg = strings.ReplaceAll(msg, w.token, "<token>")
+	}
+	return errors.New(msg)
 }
