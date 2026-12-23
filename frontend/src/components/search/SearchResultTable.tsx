@@ -106,7 +106,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
   if (results.length === 0) return null
 
   return (
-    <div ref={containerRef} className="flex flex-col flex-1 min-h-0">
+    <div ref={containerRef} data-list-card="" className="flex flex-col flex-1 min-h-0">
       {results.length > maxDisplay && (
         <div className="shrink-0 mb-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-sm">
           {t('advancedSearch.tooManyResults', 'Found {{total}} results. Showing first {{max}}.', {

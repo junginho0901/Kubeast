@@ -30,8 +30,8 @@ beforeAll(async () => {
 })
 const qc = new QueryClient()
 const frames = [{ refId: 'A', name: 'alpha', labels: {}, times: [1, 2], values: [1, 7] }]
-const draw = (options: Record<string, unknown>) => {
-  const panel: Panel = { kind: 'stat', queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }], title: 'T', options }
+const draw = (options: Record<string, unknown>, unit?: string) => {
+  const panel: Panel = { kind: 'stat', queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }], title: 'T', options, fieldDefaults: { unit } }
   return renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(StatPanel, { panel, title: 'x', result: { frames, moreSeries: 0, logs: [], logsTruncated: false } as never, fromMs: 0, toMs: 1 })))))
 }
 
@@ -52,5 +52,16 @@ describe('the stat panel wide layout', () => {
   it('keeps a narrow tile stacked', () => {
     sized.box = { width: 200, height: 100 }
     expect(draw({ textMode: 'value_and_name' })).toContain('data-layout="stacked"')
+  })
+})
+
+describe('a stat value in a tile too narrow for its unit', () => {
+  it('cuts the unit, not the number, and says the whole value on hover', () => {
+    sized.box = { width: 60, height: 60 }
+    const html = draw({}, 'reqps')
+    const [figure] = html.match(/<span[^>]*data-testid="stat-figure".*?<\/span><\/span>/)!
+    expect(figure).toMatch(/title="7[^"]*req\/s"/)
+    expect(figure).toMatch(/<span class="max-w-full shrink-0 truncate"[^>]*data-testid="stat-number"[^>]*>7</)
+    expect(figure).toMatch(/<span class="min-w-0 truncate font-medium"[^>]*>[^<]*req\/s/)
   })
 })

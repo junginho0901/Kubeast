@@ -74,10 +74,11 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
 4. 설치합니다.
 
    ```bash
-   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
+   version=0.9.0
+   curl -fsSLo values-eks.yaml "https://raw.githubusercontent.com/junginho0901/Kubeast/v$version/helm/kubeast/values-eks.yaml"
    # values-eks.yaml을 고친 뒤
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
-     -n kubeast --create-namespace -f values-eks.yaml
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast \
+     --version "$version" -n kubeast --create-namespace -f values-eks.yaml
    ```
 
 게이트웨이는 ClusterIP Service입니다. 인증서를 붙인 로드 밸런서나 Ingress를 앞에 두세요.

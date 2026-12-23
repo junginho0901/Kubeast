@@ -125,8 +125,8 @@ export default function RoutingTab() {
 
           <section>
             <h2 className={SECTION}>{tr('alertInbox.routing.tree', 'Route tree')}</h2>
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-sm" data-testid="routing-tree" data-list-bounded="the routes of one configuration: the server keeps at most 500">
+            <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={tr('alertInbox.routing.tree', 'Route tree')}>
+              <table className="w-full min-w-[48rem] text-sm" data-testid="routing-tree" data-list-bounded="the routes of one configuration: the server keeps at most 500">
                 <thead className="text-slate-400">
                   <tr>
                     <th className={TH}>{tr('alertInbox.routing.col.matchers', 'Matchers')}</th>
@@ -194,8 +194,8 @@ export default function RoutingTab() {
             {(data.inhibit ?? []).length === 0
               ? <p className="mt-2 text-sm text-slate-400" data-testid="routing-no-inhibit">{tr('alertInbox.routing.noInhibit', 'The store has no inhibit rule.')}</p>
               : (
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-sm" data-testid="routing-inhibit" data-list-bounded="the inhibit rules of one configuration: the server keeps at most 200">
+                <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={tr('alertInbox.routing.inhibit', 'Inhibit rules')}>
+                  <table className="w-full min-w-[32rem] text-sm" data-testid="routing-inhibit" data-list-bounded="the inhibit rules of one configuration: the server keeps at most 200">
                     <thead className="text-slate-400">
                       <tr>
                         <th className={TH}>{tr('alertInbox.routing.col.name', 'Name')}</th>
@@ -287,8 +287,8 @@ export function ExplainView({ explain, receivedAt }: { explain: RoutingExplain; 
         {explain.matches.length === 0
           ? <p className="mt-1 text-sm text-slate-300" data-testid="routing-explain-nomatch">{tr('alertInbox.routing.test.noRoute', 'No route takes an alert with these labels.')}</p>
           : (
-            <div className="mt-1 overflow-x-auto">
-              <table className="w-full text-sm" data-testid="routing-explain-matches" data-list-bounded="the routes one alert takes, a path through one tree">
+            <div className="mt-1 overflow-x-auto" tabIndex={0} role="region" aria-label={tr('alertInbox.routing.test.routes', 'Routes taken')}>
+              <table className="w-full min-w-[40rem] text-sm" data-testid="routing-explain-matches" data-list-bounded="the routes one alert takes, a path through one tree">
                 <thead className="text-slate-400">
                   <tr>
                     <th className={TH}>{tr('alertInbox.routing.col.path', 'Path')}</th>

@@ -110,7 +110,7 @@ export default function AdminOrganizations() {
     inputValue: string,
     setInputValue: (v: string) => void,
   ) => (
-    <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-700 bg-slate-800 p-5">
+    <div ref={containerRef} data-list-tall-head="" className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-700 bg-slate-800 p-5">
       <h2 className="text-lg font-semibold text-ink shrink-0">{title}</h2>
       <p className="mt-1 text-sm text-slate-400 shrink-0">{subtitle}</p>
 

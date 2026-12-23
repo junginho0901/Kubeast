@@ -124,6 +124,8 @@ export default function SearchQueryEditor({
               padding: { top: 6, bottom: 6 },
               quickSuggestions: true,
               suggestOnTriggerCharacters: true,
+              // Tab moves the focus on, as in Explore's query box; with a suggestion marked it takes it
+              tabFocusMode: true,
             }}
           />
         </div>

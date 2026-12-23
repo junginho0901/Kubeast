@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -143,6 +143,16 @@ export default function DashboardListPage() {
     filtered: !!q || tags.length > 0 || !!who || !!folder || onlyStarred,
     offer: { ai: aiState, modulesOn: modulesOn.names, matrix, me: me.data, cluster: getCurrentClusterID() },
   })
+  // an address can name a tab past the strip's edge: the strip, not the page, is scrolled to it
+  const tabStrip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const strip = tabStrip.current
+    const chosen = strip?.querySelector('[aria-selected="true"]')
+    if (!strip || !chosen) return
+    const a = chosen.getBoundingClientRect(), b = strip.getBoundingClientRect()
+    if (a.right > b.right) strip.scrollLeft += a.right - b.right
+    else if (a.left < b.left) strip.scrollLeft -= b.left - a.left
+  }, [tab, tabs.length])
   const searchBox = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   useShortcuts('list', { search: () => searchBox.current?.focus(), goExplore: () => navigate('/explore'), ...(mayWrite ? { create: () => navigate('/dashboards/new') } : {}) })
@@ -182,20 +192,22 @@ export default function DashboardListPage() {
       </div>
 
       {tabs.length > 1 && (
-        <div role="tablist" aria-label={t('dashboards.tabs.label')} className="flex shrink-0 gap-1 border-b border-slate-700" data-testid="dashboards-tabs">
-          {tabs.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === x.id}
-              onClick={() => chooseTab(x.id)}
-              className="-mb-px border-b-2 border-transparent px-4 py-2 text-sm text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 aria-selected:border-primary-400 aria-selected:text-ink"
-              data-testid={x.testId}
-            >
-              {t(x.label)}
-            </button>
-          ))}
+        <div className="shrink-0 border-b border-slate-700">
+          <div ref={tabStrip} role="tablist" aria-label={t('dashboards.tabs.label')} className="-mb-px flex gap-1 overflow-x-auto" data-testid="dashboards-tabs">
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === x.id}
+                onClick={() => chooseTab(x.id)}
+                className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-2 text-sm text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400 aria-selected:border-primary-400 aria-selected:text-ink"
+                data-testid={x.testId}
+              >
+                {t(x.label)}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -246,7 +258,7 @@ export default function DashboardListPage() {
         </p>
       ) : (
         <div ref={containerRef} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
-          <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-auto">
+          <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-x-auto">
             <table className="w-full text-sm" data-testid="dashboards-table">
               <thead ref={theadRef} className="bg-slate-800 text-slate-400">
                 <tr className="text-left">

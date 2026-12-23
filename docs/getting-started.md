@@ -74,10 +74,11 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
 4. Install:
 
    ```bash
-   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
+   version=0.9.0
+   curl -fsSLo values-eks.yaml "https://raw.githubusercontent.com/junginho0901/Kubeast/v$version/helm/kubeast/values-eks.yaml"
    # edit values-eks.yaml, then
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
-     -n kubeast --create-namespace -f values-eks.yaml
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast \
+     --version "$version" -n kubeast --create-namespace -f values-eks.yaml
    ```
 
 The gateway is a ClusterIP Service: put your load balancer or Ingress, with its certificate, in front of it.

@@ -126,7 +126,7 @@ export default function Investigations() {
       )}
 
       <RefreshFailure failure={rows.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
+      <div ref={containerRef} data-list-tall-head="" className="card flex-1 min-h-0 flex flex-col">
         <div className="flex flex-wrap items-end gap-3 mb-4 shrink-0">
           <div className="w-44">
             <CustomDropdown

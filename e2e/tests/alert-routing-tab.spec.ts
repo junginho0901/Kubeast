@@ -68,4 +68,19 @@ test.describe('Alerts → Routing', () => {
     await page.getByTestId('routing-test-run').click()
     await expect(page.getByTestId('routing-test-input-error')).toBeVisible()
   })
+
+  test('at 390 px the tables keep their width and scroll in their own box, not the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openRouting(page)
+    const tree = page.getByTestId('routing-tree')
+    expect((await tree.boundingBox())!.width).toBeGreaterThanOrEqual(768)
+    expect(await tree.evaluate((t) => t.parentElement!.scrollWidth > t.parentElement!.clientWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    // the box that scrolls sideways takes the keyboard's focus, by name
+    const box = page.getByRole('region', { name: 'Route tree' })
+    await box.focus()
+    await expect(box).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0)
+  })
 })

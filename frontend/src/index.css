@@ -1229,3 +1229,24 @@ body {
 html {
   scroll-padding-top: var(--app-bar-h, 0px);
 }
+
+/* A list sized to the screen: where the head of the page takes most of a narrow or low window, the list's card was
+   left with no room for a row. It keeps 20rem there and the page scrolls; a larger window keeps its fit. */
+@media (max-width: 767px), (max-height: 599px) {
+  [data-list-card] {
+    min-height: 20rem;
+  }
+  /* a list inside a card of its own: the card and what stands between hold the list instead of shrinking past it, and
+     fill a taller window as before */
+  .card:has([data-list-card]),
+  .card :has([data-list-card]) {
+    flex: 1 0 auto;
+  }
+  .card [data-list-card] {
+    flex: 1 0 20rem;
+  }
+  /* a list card with a form above its table is taller, so the table still holds rows */
+  [data-list-tall-head] {
+    min-height: 35rem;
+  }
+}

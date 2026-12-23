@@ -115,20 +115,22 @@ export function monarchOf(store: QueryStore) {
 
 export interface SyntaxColours { keyword: string; function: string; string: string; number: string; operator: string; ink: string; ground: string; border: string; selected: string }
 
-// the fallback is the default mode's; a value that is not a hex colour (monaco cannot read oklch) is the fallback too
+// the fallback is the default mode's; a value that is not a hex colour (monaco cannot read oklch) is the fallback too.
+// The built CSS shortens #ffffff to #fff: three digits are read and doubled, as monaco takes six
 const FALLBACK: SyntaxColours = { keyword: '#c4b5fd', function: '#7dd3fc', string: '#86efac', number: '#fdba74', operator: '#f9a8d4', ink: '#ffffff', ground: '#111827', border: '#718096', selected: '#202936' }
 const VARS: Record<keyof SyntaxColours, string> = {
   keyword: '--color-syntax-keyword', function: '--color-syntax-function', string: '--color-syntax-string', number: '--color-syntax-number', operator: '--color-syntax-operator',
   ink: '--color-ink', ground: '--color-slate-800', border: '--color-control', selected: '--color-slate-700',
 }
-const HEX = /^#[0-9a-fA-F]{6}$/
+const HEX = /^#(?:[0-9a-fA-F]{3}){1,2}$/
+const long = (hex: string) => (hex.length === 4 ? hex.replace(/[0-9a-fA-F]/g, '$&$&') : hex)
 
 /** The editor's colours as the page's tokens give them now (DESIGN.md: a library that takes a colour takes the token's hex). */
 export function readSyntaxColours(read: (name: string) => string): SyntaxColours {
   const out = { ...FALLBACK }
   for (const k of Object.keys(VARS) as (keyof SyntaxColours)[]) {
     const v = read(VARS[k]).trim()
-    if (HEX.test(v)) out[k] = v
+    if (HEX.test(v)) out[k] = long(v)
   }
   return out
 }
@@ -172,6 +174,9 @@ export function themeColours(c: SyntaxColours): Record<string, string> {
     'editorSuggestWidget.foreground': c.ink,
     'editorSuggestWidget.border': c.border,
     'editorSuggestWidget.selectedBackground': c.selected,
+    'editorSuggestWidget.selectedForeground': c.ink,
+    'editorSuggestWidget.selectedIconForeground': c.ink,
+    'editorSuggestWidget.focusHighlightForeground': c.function,
     'editorSuggestWidget.highlightForeground': c.function,
   }
 }

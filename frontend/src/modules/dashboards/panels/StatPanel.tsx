@@ -122,7 +122,8 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
     const el = number.current
     const figure = el?.parentElement
     if (!el || !figure) return
-    const next = fittedPx(px, figure.clientWidth + el.scrollWidth - el.clientWidth, figure.clientWidth)
+    const over = Array.from(figure.children ?? [el]).reduce((n, c) => n + c.scrollWidth - c.clientWidth, 0)
+    const next = fittedPx(px, figure.clientWidth + over, figure.clientWidth)
     if (next !== px) setFit({ for: fitFor, px: next })
   }, [px, fitFor])
   // a web font that arrives after the first draw changes the widths: measure again
@@ -143,10 +144,10 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
       {name && <span className={`relative truncate text-xs text-slate-400 ${centered && !sideBySide ? 'text-center' : ''}`} title={nameTitle(name, hover, shown !== null)} data-testid="stat-name">{name}</span>}
       <div className={`relative flex min-h-0 min-w-0 flex-1 items-center ${alignLeft ? 'justify-start' : 'justify-center'} ${change !== null ? 'flex-col' : ''}`}>
         {shown && (
-          <span className="flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-ink" style={{ fontSize: px }} data-testid="stat-figure">
+          <span className="flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-ink" style={{ fontSize: px }} title={hover || shown.prefix + shown.text + shown.suffix} data-testid="stat-figure">
             {shown.prefix && <span style={{ fontSize: statUnitPx(px) }}>{shown.prefix}</span>}
-            <span ref={number} className="truncate" style={coloured ? { color: figureColour(tokenColor(token), px) } : undefined} data-testid="stat-number" title={hover || shown.prefix + shown.text + shown.suffix}>{shown.text}</span>
-            {shown.suffix && <span className="font-medium" style={{ fontSize: statUnitPx(px) }}>{shown.suffix}</span>}
+            <span ref={number} className="max-w-full shrink-0 truncate" style={coloured ? { color: figureColour(tokenColor(token), px) } : undefined} data-testid="stat-number" title={hover || shown.prefix + shown.text + shown.suffix}>{shown.text}</span>
+            {shown.suffix && <span className="min-w-0 truncate font-medium" style={{ fontSize: statUnitPx(px) }}>{shown.suffix}</span>}
           </span>
         )}
         {change !== null && (

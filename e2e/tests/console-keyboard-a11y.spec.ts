@@ -149,3 +149,26 @@ test('step 18: the column menu, the YAML preview, Go to and the console lists pa
   await expect(monitoring).toBeVisible({ timeout: 30_000 })
   await commonChecks(page, info, 'monitoring', async () => { await expect(monitoring).toBeVisible({ timeout: 30_000 }) })
 })
+
+test('Advanced Search: Tab leaves the expression field, and takes a marked suggestion first', async ({ page }) => {
+  await page.goto('/cluster/search?cluster=self')
+  const editor = page.locator('.monaco-editor').first()
+  const inEditor = () => page.evaluate(() => !!document.activeElement?.closest('.monaco-editor'))
+  await editor.click()
+  await page.keyboard.type('meta')
+  await expect(page.locator('.suggest-widget.visible')).toBeVisible({ timeout: 30_000 })
+  await page.keyboard.press('Tab')
+  await expect(editor.locator('.view-lines')).toHaveText('metadata')
+  expect(await inEditor(), 'the pick keeps the focus').toBe(true)
+  await page.keyboard.press('Tab')
+  expect(await inEditor(), 'the next Tab moves on').toBe(false)
+  await expect(editor.locator('.view-lines')).toHaveText('metadata')
+})
+
+test('Resource Graph: the small map is left out at 390 px, where it lay over the boxes', async ({ page }) => {
+  await page.goto('/cluster/resource-graph?cluster=self&namespace=kube-system')
+  const map = page.locator('.react-flow__minimap')
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(map).toBeHidden()
+})

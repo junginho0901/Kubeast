@@ -146,6 +146,9 @@ export function useAdaptiveTable(options: UseAdaptiveTableOptions = {}) {
     if (bodyRef.current !== body) setBody(bodyRef.current)
   })
 
+  // the card is marked for index.css: in a narrow or low window it keeps a height that holds rows
+  useLayoutEffect(() => { containerRef.current?.setAttribute('data-list-card', '') })
+
   useScrollMoreHint(body, options.recalculationKey)
   const fitRows = useAdaptiveRowsPerPage(containerRef, {
     ...options,

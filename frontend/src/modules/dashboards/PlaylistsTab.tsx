@@ -122,7 +122,7 @@ export default function PlaylistsTab() {
       </div>
       {error && <p role="alert" className="text-xs text-notice-text-failed" data-testid="playlists-error">{error}</p>}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="relative min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm" data-testid="playlists-table">
             <thead className="bg-slate-800 text-slate-400">
               <tr className="text-left">

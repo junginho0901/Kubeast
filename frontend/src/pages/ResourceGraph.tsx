@@ -716,6 +716,7 @@ export default function ResourceGraph() {
               {/* bottom centre: the legend holds the bottom-left corner and the traffic panel the right edge */}
               <Controls position="bottom-center" orientation="horizontal" className="bg-slate-800! border-control! rounded-lg! [&>button]:bg-slate-800! [&>button]:border-hairline! [&>button]:text-ink! [&>button:hover]:bg-slate-700!" />
               <MiniMap
+                className="max-md:hidden!"
                 nodeColor={node => {
                   const raw = node.data?.raw as ResourceGraphNode | undefined
                   return raw ? nodeColor(raw, colorMode) :'var(--color-slate-500)'

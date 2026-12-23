@@ -47,7 +47,7 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
       >
         {cancelling ? <X aria-hidden className="h-4 w-4" /> : <RefreshCw aria-hidden className="h-4 w-4" />}
       </button>
-      <div className="w-32">
+      <div className="w-44">
         <CustomDropdown size="sm" options={options} value={refresh} onChange={onRefresh} ariaLabel={t('dashboards.view.autoRefresh')} testId="dashboard-refresh-choice" />
       </div>
       {watched && state !== 'off' && state !== 'paused' && (

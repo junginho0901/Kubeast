@@ -253,8 +253,25 @@ async def note_of(service, tools: Optional[Sequence[Dict[str, Any]]], *, detail:
     return note_for(text, await _log_backend(service, "", time.monotonic() + 5.0))
 
 
-_EN_BUILD = re.compile(r"\b(?:create|make|build|add|import)\b\s+(?:me\s+)?(?:a|an|the|new|one)?\s*(?:\w+\s+){0,3}?(?:dashboards?|panels?)\b")
-_KO_BUILD = re.compile(r"(?:대시보드|패널)\S*\s*(?:\S+\s+){0,2}?(?:만들어|추가해|생성해|그려|가져와)\s*(?:줘|주세요|줄래|봐)")
+# Read over the message's words joined by one space, so a long message takes time linear in its length.
+_EN_BUILD = re.compile(r"\b(?:create|make|build|add|import)\b (?:me )?(?:a|an|the|new|one)? ?(?:\w+ ){0,3}?(?:dashboards?|panels?)\b")
+_KO_NOUN = re.compile(r"대시보드|패널")
+_KO_DO = re.compile(r"(?:만들어|추가해|생성해|그려|가져와) ?(?:줘|주세요|줄래|봐)")
+
+
+def _asks_ko(words: List[str]) -> bool:
+    """A dashboard or a panel, and then in the same word or at the start of one of the next three what to do with it."""
+    for i, word in enumerate(words):
+        noun = _KO_NOUN.search(word)
+        if noun is None:
+            continue
+        rest = word[noun.end():]
+        do = _KO_DO.search(" ".join([rest, *words[i + 1:i + 2]]))
+        if do is not None and do.start() < len(rest):
+            return True
+        if any(_KO_DO.match(" ".join(words[j:j + 2])) for j in range(i + 1, min(i + 4, len(words)))):
+            return True
+    return False
 
 
 def builds(message: Any, tools: Optional[Sequence[Dict[str, Any]]]) -> bool:
@@ -262,8 +279,8 @@ def builds(message: Any, tools: Optional[Sequence[Dict[str, Any]]]) -> bool:
     request is not taken as a cause question, so the writes stay offered. False with the module off (note is None)."""
     if not isinstance(message, str) or note(tools) is None:
         return False
-    lowered = message.lower()
-    return bool(_EN_BUILD.search(lowered) or _KO_BUILD.search(lowered))
+    words = message.lower().split()
+    return bool(_EN_BUILD.search(" ".join(words))) or _asks_ko(words)
 
 
 @dataclass
@@ -525,7 +542,8 @@ def _without_comparison(expr: Any) -> Optional[str]:
     return bare or None
 
 
-_VECTOR_FALLBACK = re.compile(r"\s+or\s+(?:on\s*\(\s*\)\s*)?vector\(\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*\)\s*$", re.I)
+# This one and _SET_OP start only where a run of spaces starts, so a long run is read once.
+_VECTOR_FALLBACK = re.compile(r"(?<!\s)\s+or\s+(?:on\s*\(\s*\)\s*)?vector\(\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*\)\s*$", re.I)
 
 
 def _before_vector_fallback(expr: Any) -> Optional[str]:
@@ -596,7 +614,7 @@ async def _series_of(client, expr: str, cluster: str, range_s: int, now: float, 
 
 
 MAX_VECTOR_BRANCHES = 4  # more `or` branches before `or vector(…)` than this are not judged
-_SET_OP = re.compile(r"\s+(or|unless)\s+", re.I)
+_SET_OP = re.compile(r"(?<!\s)\s+(or|unless)\s+", re.I)
 
 
 def _or_branches(expr: str) -> List[str]:

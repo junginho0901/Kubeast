@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 
-import { ALL, interpolate, interpolatePrometheus, type Scope, type ScopeVariable } from './variables'
+import { ALL, interpolate, interpolatePrometheus, REFERENCE, type Scope, type ScopeVariable } from './variables'
 
 // The answers Grafana 13.3.0's own code gave (scenes 9.0.0's sceneInterpolator and formats, the Prometheus data
 // source's applyTemplateVariables), which dashboards-service's internal/variables is held to: 793
@@ -58,6 +58,16 @@ describe('interpolate and interpolatePrometheus', () => {
     expect(loop.text.startsWith('x-x-')).toBe(true)
     expect(loop.left).toHaveLength(1)
     expect(interpolate('$ns', s)).toEqual({ text: 'web', left: [] })
+  })
+
+  it('leave references with no end as they are written, in time linear in the text', () => {
+    const s: Scope = { fromMs: 0, toMs: 1000, interval: '1m', intervalMs: 60000, variables: [] }
+    for (const open of [`\${ns${'.9'.repeat(28)}`, '${ns:'.repeat(20000), '${ns[x'.repeat(20000), `${'${ns['.repeat(20000)}]`, '${ns.b[x'.repeat(15000), `\${ns${'[${ns[]'.repeat(20000)}`]) {
+      const began = performance.now()
+      expect(interpolate(open, s).text).toBe(open)
+      expect(performance.now() - began, open.slice(0, 12)).toBeLessThan(1000)
+    }
+    expect([...'${a.b.c} ${a.b["x.y"].c:csv} ${a.}'.matchAll(REFERENCE)].map((m) => m[5])).toEqual(['.b.c', '.b["x.y"].c'])
   })
 
   it('fill the values only the screen knows: the dashboard and the person', () => {

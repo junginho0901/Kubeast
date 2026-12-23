@@ -192,6 +192,39 @@ test.describe('dashboard screens by keyboard and at 390 px', () => {
     await commonChecks(page, info, 'service-map', async () => { await expect(page.getByTestId('nodegraph-node')).toHaveCount(4) })
   })
 
+  test('the list\'s tabs scroll inside their own row at 390 px, on one line each, and the page does not', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const tab of ['dashboards', 'library', 'playlists', 'trash']) {
+      await page.goto(`/dashboards?tab=${tab}`)
+      const row = page.getByTestId('dashboards-tabs')
+      await expect(row).toBeVisible()
+      expect(await row.evaluate((e) => e.scrollWidth > e.clientWidth), `the row scrolls: ${tab}`).toBe(true)
+      const heights = await row.getByRole('tab').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
+      expect(Math.max(...heights), `one line a tab: ${tab}`).toBeLessThan(45)
+      await noSideScroll(page, `dashboards list ${tab} 390`)
+    }
+  })
+
+  test('an address naming a tab past the row\'s edge opens with that tab in sight, the page not moved', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/dashboards?tab=trash')
+    const row = page.getByTestId('dashboards-tabs')
+    await expect.poll(() => row.evaluate((e) => {
+      const a = e.querySelector('[aria-selected="true"]')!.getBoundingClientRect(), b = e.getBoundingClientRect()
+      return a.left >= b.left - 1 && a.right <= b.right + 1
+    })).toBe(true)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('each auto refresh choice stands on one line', async ({ page }) => {
+    await page.goto(view())
+    await page.getByTestId('dashboard-refresh-choice').click()
+    const options = page.getByRole('option')
+    await expect(options.first()).toBeVisible()
+    const heights = await options.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
+    expect(Math.max(...heights)).toBeLessThan(45)
+  })
+
   test('menus opened inside the enlarged panel dialog keep the keyboard', async ({ page }) => {
     await page.goto(view('&viewPanel=big'))
     const button = page.getByTestId('panel-menu').last()

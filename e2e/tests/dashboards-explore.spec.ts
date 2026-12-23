@@ -37,6 +37,15 @@ test.describe('explore', () => {
   const explore = (extra: Record<string, string> = {}) =>
     `/explore?${new URLSearchParams({ cluster: CLUSTER, store: 'prometheus', kind: 'timeseries', from: 'now-1h', to: 'now', ...extra })}`
 
+  test('at 390 px the query box has a line of its own and Run stands under it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(explore())
+    const query = (await page.getByTestId('explore-query').boundingBox())!
+    const run = (await page.getByTestId('explore-run').boundingBox())!
+    expect(query.width).toBeGreaterThan(200)
+    expect(run.y).toBeGreaterThanOrEqual(query.y + query.height - 1)
+  })
+
   test('a query in the address runs at once: the result is a panel, the line says where and when, the query went out as written', async ({ page }) => {
     const reads = watchRangeReads(page)
     await page.goto(explore({ expr: EXPR }))
@@ -83,6 +92,11 @@ test.describe('explore', () => {
   })
 
   test('the store picker: Logs shows its hint and clears the query, and the address follows', async ({ page }) => {
+    // the picker shows once the cluster has a second store: a log store is stood in, and nothing is read from it here
+    await page.route('**/api/v1/cluster/features**', async (route) => {
+      const res = await route.fetch()
+      await route.fulfill({ response: res, json: { ...(await res.json()), logSearch: { enabled: true, clusters: [CLUSTER], backend: 'loki' } } })
+    })
     await page.goto(explore({ expr: EXPR }))
     await expect(page.getByTestId('explore-ran')).toBeVisible({ timeout: 20_000 })
     await page.getByTestId('explore-store').click()

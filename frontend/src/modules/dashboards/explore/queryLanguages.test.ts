@@ -111,6 +111,14 @@ describe('the theme reads the colour tokens (D2-10)', () => {
     expect(c.ground).toBe('#111827')
     expect(c.selected).toBe('#202936')
   })
+  it('reads the short form the built CSS writes, as six digits', () => {
+    const built: Record<string, string> = { '--color-ink': '#000', '--color-slate-800': '#fff', '--color-slate-700': ' #EdF ' }
+    const short = readSyntaxColours((n) => built[n] ?? '')
+    expect([short.ink, short.ground, short.selected]).toEqual(['#000000', '#ffffff', '#EEddFF'])
+    expect(themeColours(short)['editorSuggestWidget.background']).toBe('#ffffff')
+    // the chosen row is written in the ink: the base theme's white is lost on a light selection
+    expect(themeColours(short)['editorSuggestWidget.selectedForeground']).toBe('#000000')
+  })
   it('colours the five tokens, and the words with no colour of their own in the ink', () => {
     const rules = Object.fromEntries(themeRules(c).map((r) => [r.token, r.foreground]))
     expect(rules.keyword).toBe('6d28d9')

@@ -229,6 +229,9 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 - "Explain this panel" counts the series the query pool cut in its series total, and a suggested action whose `apply_to` is not text is left out instead of failing the request.
 - An object link in an investigation report opens the object's window on the report's cluster, and is text that names that cluster while another one is selected. Its address was emptied, so a click opened the console's own address in a new tab.
 - With `nodeShell.enabled` off, the node's Debug button and the Account page's Node Shell card are left out; `/api/v1/cluster/features` says `nodeShell.enabled`. The button showed and the server refused every click.
+- Tab leaves the expression field of Advanced Search; it was held there. With a suggestion marked, Tab takes it first.
+- In a narrow or low window a list sized to the screen keeps a height that holds rows, and the page scrolls; it could be squeezed to no row at all under a long page head.
+- In a narrow window the Resource Graph no longer draws its small map over the boxes.
 
 ### Security
 

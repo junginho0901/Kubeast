@@ -121,7 +121,9 @@ export interface Scope {
 }
 
 // Grafana's variable syntax (scenes VARIABLE_REGEX): $var, [[var]], [[var:format]], ${var}, ${var:format}, ${var<field path>}.
-export const REFERENCE = /\$(\w+)|\[\[(\w+?)(?::(\w+))?\]\]|\$\{(\w+)((?:\.[^:^{}[\]]+|\["[^"]*"\]|\['[^']*'\]|\[[^\]"']*\])*)(?::([^}]+))?\}/g
+// A dotted part of the path is taken whole (the lookahead) and a format or a [part] holds at most 256 characters
+// and a path 32 parts, so references left open are given up in time linear in the text.
+export const REFERENCE = /\$(\w+)|\[\[(\w+?)(?::(\w+))?\]\]|\$\{(\w+)((?:\.[^:^{}[\]]+(?![^:^{}[\]])|\["[^"]*"\]|\['[^']*'\]|\[[^\]"']{0,256}\]){0,32})(?::([^}]{1,256}))?\}/g
 
 interface Value {
   list: boolean

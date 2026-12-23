@@ -305,7 +305,7 @@ export default function Timeline() {
         </p>
       )}
       <RefreshFailure failure={timeline && !isForbiddenError(error) ? failureOf(error, errorUpdatedAt) : null} />
-      <div ref={listRef} className="flex-1 min-h-0 flex flex-col bg-slate-800 border border-slate-700 rounded-xl">
+      <div ref={listRef} data-list-card="" className="flex-1 min-h-0 flex flex-col bg-slate-800 border border-slate-700 rounded-xl">
         <div ref={listBodyRef} className="flex-1 min-h-0 overflow-y-auto">
         {isLoading ? (
           <div className="flex items-center justify-center py-20">
