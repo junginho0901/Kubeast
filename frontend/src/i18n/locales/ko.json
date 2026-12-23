@@ -2377,6 +2377,8 @@
     }
   },
   "common": {
+    "linkOtherCluster": "{{cluster}} 클러스터: 그 클러스터를 고르면 열립니다",
+    "linkClusterUnknown": "클러스터를 알 수 없음: 해당 목록에서 여세요",
     "notAvailable": "N/A",
     "controllerManaged": "보통 Kubernetes가 직접 만드는 객체입니다",
     "none": "없음",

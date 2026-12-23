@@ -10,6 +10,7 @@ import { fallbackText, type TurnUsage } from '@/utils/turnUsage'
 import { ChatAnswerMarkdown } from '@/components/ChatAnswerMarkdown'
 import { maskValuesOf, type MaskValues } from '@/services/maskValues'
 import { UserQuestion } from '@/components/ChatAttachments/UserQuestion'
+import { answerCluster, ChatAnswerClusterContext } from '@/contexts/ChatAnswerClusterContext'
 
 export interface DisplayMessage {
   // 'error' = why a turn failed, in its place under that turn
@@ -119,7 +120,9 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
       <div className={`min-w-0 max-w-[80%] rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-100 ${pending ? 'opacity-90' : ''}`}>
         {content ? (
           <div onKeyDown={onToolBlockKey} className="chat-md floating-md prose prose-invert prose-sm max-w-none wrap-break-word">
-            <ChatAnswerMarkdown content={content} values={values} />
+            <ChatAnswerClusterContext.Provider value={answerCluster(toolCalls)}>
+              <ChatAnswerMarkdown content={content} values={values} />
+            </ChatAnswerClusterContext.Provider>
             <ChatCharts toolCalls={toolCalls} />
             {!pending && fallbackText(t, usage) && (
               <p className="not-prose mt-2 text-[11px] text-slate-400" data-testid="floating-fallback">{fallbackText(t, usage)}</p>

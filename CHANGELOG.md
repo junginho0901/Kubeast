@@ -157,6 +157,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 - A store reached by its own address gets a query whose encoded request path is longer than 4096 characters as a POST form (`/api/v1/query`, `/api/v1/query_range`). Grafana 12.3.1's data source proxy passes these two paths as POST. If a gateway in front of the store or in front of Grafana refuses POST, the check that sent it gets that error; through the API server's service proxy every query stays a GET.
 - The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
 - The window of an alert of another cluster than the console's (opened by a link, or after another tab changed the cluster) offers to switch to that cluster instead of Silence and the alert's object. Both went to the selected cluster: a silence of the same conditions there, or its object of the same name.
+- An object link in a chat answer about another cluster than the selected one is text that names that cluster; a chat answer's cluster is the one its tool calls ran on, and one that is not known (no tool call, only reads answered from the five-minute cache, or calls on several clusters) is text that says so where there is more than one cluster to choose from. It opened the selected cluster's object of the same name.
 
 ### Security
 
