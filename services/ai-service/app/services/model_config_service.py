@@ -93,7 +93,8 @@ def _key_variables(config: ModelConfig) -> list:
         try:
             model_config_policy.check_api_key_env(name)
         except model_config_policy.PolicyError:
-            logger.warning("model config %s names a disallowed key variable %s; ignoring it", getattr(config, "id", "?"), name)
+            # the config's id only: the name is not one ai-service takes
+            logger.warning("model config %s names a disallowed key variable; ignoring it", getattr(config, "id", "?"))
             continue
         out.append(name)
     return out

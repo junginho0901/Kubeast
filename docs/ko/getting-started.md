@@ -14,7 +14,7 @@
 태그가 붙은 스크립트를 내려받아 내용을 확인한 뒤 실행하세요. 검토하지 않은 스크립트를 `curl | bash`로 바로 실행하지 마세요.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # 차트 버전 지정
-bash install.sh --version 0.8.4
+bash install.sh --version 0.8.5
 ```
 
 > 필요한 것: `kubectl`, `helm`, 접근할 수 있는 Kubernetes 클러스터
@@ -40,19 +40,19 @@ bash install.sh --version 0.8.4
 ### 옵션 2. Helm 직접 사용
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # 선택: 나중에 UI에서도 등록 가능
 
 # 가장 가볍게: AI·캐시 없이 콘솔·관리·감사만 (파드 6개, docs/ko/architecture.md "자원 사용량")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
 ```
 
 ### 옵션 3. Docker Compose (클러스터 없이 단일 호스트)
 
 ```bash
-git clone --branch v0.8.4 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.8.5 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -83,6 +83,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 업그레이드하기 전에 현재 버전과 설치할 버전에 맞는 안내에서 사전 점검, 변경 내용, 롤백 방법을 확인하세요.
 
+- 0.8.4 → 0.8.5: [0.8.4에서 0.8.5로 업그레이드](upgrade-0.8.5.md)
 - 0.8.3 → 0.8.4: [0.8.3에서 0.8.4로 업그레이드](upgrade-0.8.4.md)
 - 0.8.2 → 0.8.3: [0.8.2에서 0.8.3으로 업그레이드](upgrade-0.8.3.md)
 - 0.8.1 → 0.8.2: [0.8.1에서 0.8.2로 업그레이드](upgrade-0.8.2.md)
@@ -94,7 +95,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 [지원 정책](support-policy.md#업그레이드)에 적힌 대로 한 릴리스씩 올리세요. 고침을 받는 릴리스도 거기에 있습니다.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   -n kubeast --reset-then-reuse-values
 ```
 
@@ -182,7 +183,7 @@ SELECT name, 'kubeast:role:' || slug_0_7_7 AS group_0_7_7, 'kubeast:role:' || sl
 - 이미 저장한 모델 설정은 업그레이드해도 유지됩니다. ai-service가 처음 시작할 때 `ai.model`로 생성한 `default-openai`도 마찬가지입니다. 2027-01-14 전에 **Admin > AI Models**에서 모델을 변경하세요.
 - LiteLLM 같은 게이트웨이는 등록된 이름으로만 모델 요청을 처리합니다. 모델 설정을 바꾸기 전에 게이트웨이에 `gpt-6-luna`를 등록하세요.
 - `gpt-6-luna`는 Chat Completions에서 `reasoning_effort: "none"`을 지정해야 도구를 사용할 수 있습니다. Kubeast는 OpenAI · Azure OpenAI 공급자에서 모델 이름이 `gpt-6-sol` · `gpt-6-luna`이면 모든 호출에 이 옵션을 보냅니다.
-  - 게이트웨이 별칭, `custom` 공급자, Azure 배포처럼 `gpt-6-luna`를 다른 이름으로 호출할 때는 오류 메시지를 확인합니다. OpenAI가 400 "Function tools with reasoning_effort are not supported"를 반환하면 `none`으로 다시 호출합니다. 이후 같은 ai-service 파드에서는 재시작 전까지 처음부터 `none`을 보냅니다([기능](features.md)의 "AI 어시스턴트").
+  - 게이트웨이 별칭, `custom` 공급자, Azure 배포처럼 `gpt-6-luna`를 다른 이름으로 호출할 때는 오류 메시지를 확인합니다. OpenAI가 400 "Function tools with reasoning_effort are not supported"나 `none`을 안내하는 새 문구의 400을 반환하면 `none`으로 다시 호출합니다. 이후 같은 ai-service 파드에서는 재시작 전까지 처음부터 `none`을 보냅니다([기능](features.md)의 "AI 어시스턴트").
   - 오류 문구가 다르면 `none`으로 재시도하지 않습니다. Azure OpenAI와 게이트웨이의 오류 문구가 OpenAI와 일치하는지는 확인하지 않았습니다. 첫 호출부터 적용하려면 모델 설정 옵션에 `"reasoning_effort": "none"`을 지정하세요.
 - 저장한 모델 설정도 없고 `ai.model`도 지정하지 않았다면 업그레이드 후에는 `gpt-6-luna`로 요청합니다. 키 없이 `ai.baseUrl`의 게이트웨이를 사용하는 설치가 여기에 해당합니다. 먼저 게이트웨이에 모델을 등록하거나 `ai.model`에 이미 등록된 이름을 지정하세요.
 - 직접 쓰는 값 파일에 `ai.model: gpt-4o-mini`가 있으면(예: 0.7.7의 `helm show values`에서 복사한 파일) 그대로 남습니다. 2027-01-14 전에 바꾸세요.

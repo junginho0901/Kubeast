@@ -141,7 +141,7 @@ def classify(err: BaseException) -> Refusal:
         return Refusal(AUTH)
     if status is not None and (status >= 500 or status in (408, 504, 529)):
         return Refusal(UNAVAILABLE)
-    if code in ("overloaded_error", "api_error", "timeout_error", "connection_error", "server_is_overloaded"):
+    if code in ("overloaded_error", "api_error", "timeout_error", "connection_error", "server_is_overloaded", "server_error"):
         return Refusal(UNAVAILABLE)
     if status is None:
         # No HTTP status (a wrapped error, the subscription CLI): the documented wording.

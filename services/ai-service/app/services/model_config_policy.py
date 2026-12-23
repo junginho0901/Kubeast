@@ -201,7 +201,9 @@ def check_provider_fields(provider: Optional[str], key_envs: Iterable[Optional[s
         raise PolicyError(f"provider {SUBSCRIPTION_PROVIDER} takes no base_url (Claude Code connects to Anthropic itself)")
     for name in names:
         if name != SUBSCRIPTION_TOKEN_ENV and not name.startswith(API_KEY_ENV_PREFIX):
-            raise PolicyError(f"provider {SUBSCRIPTION_PROVIDER} reads a setup-token from {SUBSCRIPTION_TOKEN_ENV} or a {API_KEY_ENV_PREFIX}* variable, not {name}")
+            # the name is said only when it is one of the names ai-service takes
+            said = name if name in API_KEY_ENV_NAMES else "that name"
+            raise PolicyError(f"provider {SUBSCRIPTION_PROVIDER} reads a setup-token from {SUBSCRIPTION_TOKEN_ENV} or a {API_KEY_ENV_PREFIX}* variable, not {said}")
 
 
 def check_extra_headers(headers: Optional[Dict[str, str]]) -> None:

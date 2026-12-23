@@ -2,7 +2,9 @@
 
 A model config decides where every question and tool result goes, so adding, changing and removing one, and the
 calls that use the server's own key against an address (connection test, model list), are recorded. A row names the
-key's variable and the header names, never a key, a header value or a CA."""
+key's variable and the header names, never a key, a header value or a CA. What a form sends is recorded also when it
+is refused, so a row keeps a variable's name only when ai-service takes it (model_config_policy.check_api_key_env),
+and of a secret's name only that one is set."""
 from __future__ import annotations
 
 import logging
@@ -10,10 +12,33 @@ from typing import Any, Optional
 
 from fastapi import HTTPException, Request
 
+from app.services import model_config_policy
+
 logger = logging.getLogger(__name__)
 
 _FIELDS = ("provider", "model", "base_url", "api_key_env", "api_key_secret_name", "api_key_secret_key",
            "tls_verify", "enabled", "is_default", "tier", "context_tokens")
+
+NOT_A_VARIABLE = "(not an allowed variable name)"
+SECRET_NAME_SET = "(set)"
+
+
+def _safe_variable(value: Any) -> str:
+    if not isinstance(value, str):
+        return NOT_A_VARIABLE
+    try:
+        model_config_policy.check_api_key_env(value)
+    except model_config_policy.PolicyError:
+        return NOT_A_VARIABLE
+    return value
+
+
+def _safe_field(field: str, value: Any) -> Any:
+    if field in ("api_key_env", "api_key_secret_key"):
+        return _safe_variable(value)
+    if field == "api_key_secret_name":  # no list of allowed names, so a row only says one was given
+        return SECRET_NAME_SET if value != "" else value
+    return value
 
 
 def view(cfg: Any) -> Optional[dict]:
@@ -21,7 +46,7 @@ def view(cfg: Any) -> Optional[dict]:
     if cfg is None:
         return None
     get = cfg.get if isinstance(cfg, dict) else (lambda f, d=None: getattr(cfg, f, d))
-    out = {f: get(f, None) for f in _FIELDS if get(f, None) is not None}
+    out = {f: _safe_field(f, get(f, None)) for f in _FIELDS if get(f, None) is not None}
     headers = get("extra_headers", None) or {}
     if headers:  # names only; a view passed again keeps its list
         out["extra_headers"] = sorted(headers.keys() if isinstance(headers, dict) else headers)

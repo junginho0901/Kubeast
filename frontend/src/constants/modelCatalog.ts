@@ -79,11 +79,19 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
     needsBaseUrl: false,
     defaultApiKeyEnv: 'OPENAI_API_KEY',
     models: [
-      // None that OpenAI shuts down before 2027 (developers.openai.com/api/docs/deprecations, read 2026-11-15). GPT-6 Astra,
-      // GPT-6.1 Sol and GPT-6.1 Terra are left out: in Chat Completions, which the chat uses, they take no tools.
+      // None that OpenAI shuts down before 2027 (developers.openai.com/api/docs/deprecations, read 2026-12-23)
       { name: 'gpt-6-luna', functionCalling: true },
-      { name: 'gpt-5.5', functionCalling: true },
+      { name: 'gpt-6.3-astra', functionCalling: true },
+      { name: 'gpt-6.2-astra', functionCalling: true },
+      { name: 'gpt-6.2-sol', functionCalling: true },
+      { name: 'gpt-6.1-sol', functionCalling: true },
+      { name: 'gpt-6.1-terra', functionCalling: true },
+      { name: 'gpt-6-astra', functionCalling: true },
       { name: 'gpt-6-sol', functionCalling: true },
+      { name: 'gpt-5.6-sol', functionCalling: true },
+      { name: 'gpt-5.6-terra', functionCalling: true },
+      { name: 'gpt-5.6-luna', functionCalling: true },
+      { name: 'gpt-5.5', functionCalling: true },
       { name: 'gpt-5.4', functionCalling: true },
       { name: 'gpt-5.4-mini', functionCalling: true },
       { name: 'gpt-4o', note: 'deprecated', functionCalling: true },
@@ -101,7 +109,10 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
       { name: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'recommended', functionCalling: true },
       { name: 'claude-opus-5-5', label: 'Claude Opus 5.5', functionCalling: true },
       { name: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', note: 'lowestCost', functionCalling: true },
-      { name: 'claude-fable-5-1', label: 'Claude Fable 5.1', note: 'mostCapable', functionCalling: true },
+      { name: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', functionCalling: true },
+      { name: 'claude-opus-5-6', label: 'Claude Opus 5.6', functionCalling: true },
+      { name: 'claude-fable-5-2', label: 'Claude Fable 5.2', note: 'mostCapable', functionCalling: true },
+      { name: 'claude-fable-5-1', label: 'Claude Fable 5.1', functionCalling: true },
       { name: 'claude-opus-5', label: 'Claude Opus 5', functionCalling: true },
       { name: 'claude-sonnet-5', label: 'Claude Sonnet 5', functionCalling: true },
       { name: 'claude-fable-5', label: 'Claude Fable 5', functionCalling: true },
@@ -133,11 +144,18 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
     needsBaseUrl: false,
     defaultApiKeyEnv: 'GEMINI_API_KEY',
     models: [
-      { name: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro', functionCalling: true },
-      { name: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', functionCalling: true },
-      { name: 'gemini-3-flash', label: 'Gemini 3 Flash', functionCalling: true },
-      { name: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite', functionCalling: true },
-      { name: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', note: 'legacy', functionCalling: true },
+      // Google's own model codes, none it has shut down or sends on to another model (aistudio.google.com/docs/models and
+      // /docs/deprecations, read 2026-12-23)
+      { name: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', functionCalling: true },
+      { name: 'gemini-helium', label: 'Gemini Helium', functionCalling: true },
+      { name: 'gemini-4-carbon', label: 'Gemini 4 Carbon', functionCalling: true },
+      { name: 'gemini-4-neon', label: 'Gemini 4 Neon', functionCalling: true },
+      { name: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', functionCalling: true },
+      { name: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', functionCalling: true },
+      { name: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', functionCalling: true },
+      { name: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', functionCalling: true },
+      { name: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', functionCalling: true },
+      { name: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite', note: 'deprecated', functionCalling: true },
     ],
   },
   {
@@ -200,6 +218,14 @@ export const getProvider = (id: string): ProviderDef | undefined =>
 /** A provider that needs a key with no key variable named: ai-service then gives the setting no key, or OPENAI_API_KEY
  * for an openai setting, so Test and Save wait for a name */
 export const keyVariableMissing = (p: ProviderDef, value: string): boolean => p.needsApiKey && !value.trim()
+
+/** A text in the key variable field that is no name ai-service takes (model_config_policy.check_api_key_env), such as a
+ * key pasted in place of its variable's name: nothing with it is sent */
+export const keyVariableRefused = (value: string): boolean => {
+  const name = value.trim()
+  return name !== '' && !KEY_VARIABLES.includes(name) && !/^KUBEAST_AI_KEY_[A-Z0-9_]+$/.test(name)
+}
+const KEY_VARIABLES = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']
 
 /** The key variable field's placeholder: the provider's own variable, else the form ai-service takes for another key */
 export const keyVariablePlaceholder = (p: ProviderDef): string => p.defaultApiKeyEnv || 'KUBEAST_AI_KEY_<NAME>'

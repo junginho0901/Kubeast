@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -54,7 +56,32 @@ func shortHash(s string) string {
 	return hex.EncodeToString(sum[:6])
 }
 
-// changed reports whether writing next over stored changes what a row keeps
+// The key variables ai-service takes (model_config_policy.check_api_key_env).
+var keyVariable = regexp.MustCompile(`^(OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|KUBEAST_AI_KEY_[A-Z0-9_]+)$`)
+
+const (
+	notAVariable  = "(not an allowed variable name)"
+	secretNameSet = "(set)"
+)
+
+// rowOf is a view as a row is written: a key variable's name only when it is one
+// ai-service takes, and of a secret's name only that one is set. changed compares
+// views before this, so a change between two values a row does not show is still
+// a change.
+func rowOf(v configView) configView {
+	out := maps.Clone(v)
+	for _, f := range []string{"api_key_env", "api_key_secret_key"} {
+		if s, _ := v[f].(string); s != "" && !keyVariable.MatchString(s) {
+			out[f] = notAVariable
+		}
+	}
+	if s, _ := v["api_key_secret_name"].(string); s != "" {
+		out["api_key_secret_name"] = secretNameSet
+	}
+	return out
+}
+
+// changed reports whether writing next over stored changes the config
 // (stored nil = no row yet).
 func changed(stored, next configView) bool {
 	return stored == nil || !reflect.DeepEqual(stored, next)
@@ -83,10 +110,10 @@ FROM model_configs WHERE name = $1`, name).Scan(&d.Provider, &d.Model, &d.BaseUR
 func (r *ModelConfigReconciler) recordSync(ctx context.Context, name, op string, before, after configView, opErr error) {
 	body := map[string]any{"op": op}
 	if before != nil {
-		body["before"] = before
+		body["before"] = rowOf(before)
 	}
 	if after != nil {
-		body["after"] = after
+		body["after"] = rowOf(after)
 	}
 	raw, _ := json.Marshal(body)
 	result, msg := "success", ""

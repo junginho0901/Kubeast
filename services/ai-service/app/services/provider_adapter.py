@@ -25,6 +25,7 @@ from app.services.ai.limits import KUBEAST_KEYS
 from app.services.ai.model_requests import CountedChat
 from app.services.model_config_policy import AZURE_PROVIDERS, AZURE_V1_URL_HINT, default_base_url
 from app.services.model_http import model_client
+from app.services.openai_responses import ResponsesCompletions, only_here
 from app.services.tls import build_verify
 
 
@@ -59,9 +60,13 @@ _REFUSED_VALUE_BY_GATEWAY = re.compile(r"does not support (\w+)=")
 # (provider, base URL, model) → the parameters it refused, so later calls leave them out.
 _refused: Dict[tuple, set] = {}
 # Function tools in Chat Completions only with reasoning_effort "none" (developers.openai.com/api/docs/guides/latest-model).
-_TOOLS_ONLY_WITHOUT_REASONING = re.compile(r"gpt-6-(?:sol|luna)(?:-\d{4}-\d{2}-\d{2})?")
-# Such a model's 400 for tools sent at its default effort, whatever name a deployment or gateway gives it.
-_TOOLS_NEED_NO_REASONING = re.compile(r"function tools with reasoning_effort are not supported", re.IGNORECASE)
+# GPT-5.6 and GPT-6.1 Terra too, by the 400 each gave on 2026-12-23. Those that refuse "none" go to openai_responses.
+_TOOLS_ONLY_WITHOUT_REASONING = re.compile(r"gpt-(?:6-(?:sol|luna)|6\.1-terra|5\.6(?:-(?:sol|terra|luna))?)(?:-\d{4}-\d{2}-\d{2})?")
+# Such a model's 400 for tools sent at its default effort, whatever name a deployment or gateway gives it: OpenAI's words
+# before, and those of 2026-12-23, which name "none" only for a model that takes it.
+_TOOLS_NEED_NO_REASONING = re.compile(
+    r"function tools with reasoning_effort are not supported|"
+    r"function tools conflict with the default 'reasoning_effort'.*set 'reasoning_effort' to 'none'", re.IGNORECASE | re.DOTALL)
 # (provider, base URL, model) that answered so: later calls send "none" from the start.
 _without_reasoning: set = set()
 # What a model refuses only at an effort other than "none" (the latest-model guide above).
@@ -134,8 +139,10 @@ class _CompletionsProxy:
     """
 
     def __init__(self, inner, provider: str, default_options: Optional[Dict[str, Any]], base_url: str = "",
-                 compatible: bool = False):
+                 compatible: bool = False, responses: Any = None):
         self._inner = inner
+        # the client's Responses API, for the models that take tools only there (openai_responses.only_here)
+        self._responses = ResponsesCompletions(responses) if responses is not None else None
         self._provider = provider
         self._default_options = default_options or None
         self._base_url = base_url
@@ -156,6 +163,8 @@ class _CompletionsProxy:
                     extra_body.setdefault(key, value)
             if extra_body:
                 kwargs["extra_body"] = extra_body
+        if self._responses is not None and only_here(self._provider, self._base_url, kwargs.get("model")):
+            return await self._responses.create(**kwargs)
         if self._provider in _COMPLETION_TOKENS_PROVIDERS:
             _leave_out(kwargs, "max_tokens")
         key = (self._provider, self._base_url, kwargs.get("model"))
@@ -247,9 +256,9 @@ class _ChatProxy:
     """self.chat 자리를 대체하며 completions 만 래핑."""
 
     def __init__(self, inner_chat, provider: str, default_options: Optional[Dict[str, Any]], base_url: str = "",
-                 compatible: bool = False):
+                 compatible: bool = False, responses: Any = None):
         self._inner_chat = inner_chat
-        self.completions = _CompletionsProxy(inner_chat.completions, provider, default_options, base_url, compatible)
+        self.completions = _CompletionsProxy(inner_chat.completions, provider, default_options, base_url, compatible, responses)
 
     def __getattr__(self, name):
         return getattr(self._inner_chat, name)
@@ -361,7 +370,7 @@ class ProviderAdapter:
 
         # 생성 옵션(num_ctx 등)을 매 요청에 주입하는 프록시로 chat 인터페이스 노출
         self.chat = CountedChat(_ChatProxy(self._openai_client.chat, self.provider, self._default_options, resolved_base_url,
-                                           self.compatible))
+                                           self.compatible, self._openai_client.responses))
 
         print(
             f"[Provider Adapter] provider={self.provider}, "

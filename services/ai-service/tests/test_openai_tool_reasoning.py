@@ -1,5 +1,5 @@
-"""OpenAI's GPT-6 Sol and Luna take function tools in Chat Completions only with reasoning_effort "none"
-(developers.openai.com/api/docs/guides/latest-model): provider_adapter sends it on every call to OpenAI and Azure for
+"""OpenAI's GPT-5.6, GPT-6 Sol and Luna and GPT-6.1 Terra take function tools in Chat Completions only with
+reasoning_effort "none" (developers.openai.com/api/docs/guides/latest-model): provider_adapter sends it on every call to OpenAI and Azure for
 those names, and to any endpoint whose 400 said tools need it (another deployment name, a gateway's alias), leaves it
 out when the endpoint refuses it, keeps one the options or the call set, and sends nothing new to other models. The
 connection test sends a tool and the config's options, so a model passes it only as it chats."""
@@ -39,6 +39,15 @@ def luna(body):
     if "temperature" in body and effort != "none":
         return bad_request("Unsupported value: 'temperature' does not support 0.7 with this model. Only the default (1) "
                            "value is supported.", param="temperature", code="unsupported_value")
+    return None
+
+
+def new_words(body):
+    """The same refusal as OpenAI words it since December 2026."""
+    if body.get("tools") and body.get("reasoning_effort", "medium") != "none":
+        return bad_request("On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions. "
+                           "To disable reasoning in Chat, set 'reasoning_effort' to 'none'. For reasoning across tool turns, "
+                           "check whether /v1/responses supports your model and settings.", param="reasoning_effort")
     return None
 
 
@@ -109,8 +118,9 @@ def serve(monkeypatch, refuse=lambda body: None):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,base,model", [
     ("openai", None, "gpt-6-luna"), ("openai", None, "gpt-6-sol"), ("openai", None, "gpt-6-luna-2027-03-01"),
-    ("azure", AZURE, "gpt-6-luna")])
-async def test_every_gpt6_sol_or_luna_call_asks_for_no_reasoning_and_keeps_its_temperature(
+    ("openai", None, "gpt-6.1-terra"), ("openai", None, "gpt-5.6"), ("openai", None, "gpt-5.6-sol"),
+    ("openai", None, "gpt-5.6-terra"), ("openai", None, "gpt-5.6-luna"), ("azure", AZURE, "gpt-6-luna")])
+async def test_every_call_to_a_model_with_tools_at_none_only_asks_for_no_reasoning_and_keeps_its_temperature(
         monkeypatch, provider, base, model):
     bodies = serve(monkeypatch, luna)
     adapter = ProviderAdapter(provider=provider, model=model, api_key="k", base_url=base)
@@ -128,8 +138,8 @@ async def test_every_gpt6_sol_or_luna_call_asks_for_no_reasoning_and_keeps_its_t
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,base,model", [
-    ("openai", None, "gpt-4o-mini"), ("openai", None, "gpt-5.5"), ("openai", None, "gpt-6.1-sol"),
-    ("openai", None, "gpt-6-astra"), ("openai", None, "gpt-6-lunar"), ("azure", AZURE, "my-deployment")])
+    ("openai", None, "gpt-4o-mini"), ("openai", None, "gpt-5.5"), ("openai", None, "gpt-6-lunar"),
+    ("azure", AZURE, "my-deployment"), ("azure", AZURE, "gpt-6.1-sol")])
 async def test_other_models_calls_are_sent_as_before_in_one_request(monkeypatch, provider, base, model):
     bodies = serve(monkeypatch, no_reasoning)
     adapter = ProviderAdapter(provider=provider, model=model, api_key="k", base_url=base)
@@ -159,6 +169,14 @@ async def test_a_tools_refusal_at_the_default_effort_gets_the_call_again_at_none
     other = ProviderAdapter(provider=provider, model="another", api_key="k", base_url=base)
     await other.chat.completions.create(model="another", messages=MSG, temperature=0.3)
     assert "reasoning_effort" not in bodies[4]
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_in_openais_newer_words_gets_the_call_again_at_none(monkeypatch):
+    bodies = serve(monkeypatch, new_words)
+    adapter = ProviderAdapter(provider="custom", model="team-default", api_key="k", base_url="https://gw.internal/v1")
+    await adapter.chat.completions.create(model="team-default", messages=MSG, tools=TOOLS)
+    assert [b.get("reasoning_effort") for b in bodies] == [None, "none"]
 
 
 @pytest.mark.asyncio
