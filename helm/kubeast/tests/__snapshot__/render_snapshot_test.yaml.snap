@@ -12,12 +12,40 @@ AI chats kept 180 days:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -32,25 +60,38 @@ AI chats kept 180 days:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -231,7 +272,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
+            checksum/config: f7ba83a3436583a9c5cc0dad3d4bd1db677fff1ebe5f11238701cc5e993c7b84
           labels:
             app: auth-service
         spec:
@@ -370,7 +411,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
+            checksum/config: f7ba83a3436583a9c5cc0dad3d4bd1db677fff1ebe5f11238701cc5e993c7b84
           labels:
             app: ai-service
         spec:
@@ -536,7 +577,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
+            checksum/config: f7ba83a3436583a9c5cc0dad3d4bd1db677fff1ebe5f11238701cc5e993c7b84
           labels:
             app: k8s-service
         spec:
@@ -732,7 +773,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
+            checksum/config: f7ba83a3436583a9c5cc0dad3d4bd1db677fff1ebe5f11238701cc5e993c7b84
           labels:
             app: session-service
         spec:
@@ -929,7 +970,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
+            checksum/config: f7ba83a3436583a9c5cc0dad3d4bd1db677fff1ebe5f11238701cc5e993c7b84
           labels:
             app: tool-server
         spec:
@@ -1078,7 +1119,7 @@ AI chats kept 180 days:
       template:
         metadata:
           annotations:
-            checksum/config: 1a72baabf8b0abc112f7932239915d8a14481bbb69a34019dafed8a6db8d6fa3
+            checksum/config: f7ba83a3436583a9c5cc0dad3d4bd1db677fff1ebe5f11238701cc5e993c7b84
           labels:
             app: model-config-controller-go
         spec:
@@ -3476,12 +3517,40 @@ AI off:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -3496,25 +3565,38 @@ AI off:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "false"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
       AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
       AI_TIMELINE_CHANGES: "false"
       AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -3695,7 +3777,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
+            checksum/config: 192c9e3f916bb192d1de3cdaa1c6d76064f1f31434843d4bc30cff93efa4a983
           labels:
             app: auth-service
         spec:
@@ -3834,7 +3916,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
+            checksum/config: 192c9e3f916bb192d1de3cdaa1c6d76064f1f31434843d4bc30cff93efa4a983
           labels:
             app: k8s-service
         spec:
@@ -4030,7 +4112,7 @@ AI off:
       template:
         metadata:
           annotations:
-            checksum/config: cdd81aef1fe1d311736f066d830d969eb7555bb637fc8d7b446fbe6b9e45d832
+            checksum/config: 192c9e3f916bb192d1de3cdaa1c6d76064f1f31434843d4bc30cff93efa4a983
           labels:
             app: session-service
         spec:
@@ -6121,12 +6203,40 @@ Secrets of your own:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -6141,25 +6251,38 @@ Secrets of your own:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -6340,7 +6463,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
+            checksum/config: e2e1704319c95fb58163563f22c414a2307df659100548fa3e2163be8e2ce0ed
           labels:
             app: auth-service
         spec:
@@ -6479,7 +6602,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
+            checksum/config: e2e1704319c95fb58163563f22c414a2307df659100548fa3e2163be8e2ce0ed
           labels:
             app: ai-service
         spec:
@@ -6645,7 +6768,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
+            checksum/config: e2e1704319c95fb58163563f22c414a2307df659100548fa3e2163be8e2ce0ed
           labels:
             app: k8s-service
         spec:
@@ -6839,7 +6962,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
+            checksum/config: e2e1704319c95fb58163563f22c414a2307df659100548fa3e2163be8e2ce0ed
           labels:
             app: session-service
         spec:
@@ -7036,7 +7159,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
+            checksum/config: e2e1704319c95fb58163563f22c414a2307df659100548fa3e2163be8e2ce0ed
           labels:
             app: tool-server
         spec:
@@ -7183,7 +7306,7 @@ Secrets of your own:
       template:
         metadata:
           annotations:
-            checksum/config: 99a8f6f56e351145be20344fdd5451154d2f9868e45435a9de4d2fc30dc190fd
+            checksum/config: e2e1704319c95fb58163563f22c414a2307df659100548fa3e2163be8e2ce0ed
           labels:
             app: model-config-controller-go
         spec:
@@ -9467,12 +9590,40 @@ ci module on:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -9487,25 +9638,38 @@ ci module on:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -9687,7 +9851,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
+            checksum/config: 4ea1fb2f1d21eda27a614e424c3330f5b42e177f7e0c03e379c3bedae10965e8
           labels:
             app: auth-service
         spec:
@@ -9826,7 +9990,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
+            checksum/config: 4ea1fb2f1d21eda27a614e424c3330f5b42e177f7e0c03e379c3bedae10965e8
           labels:
             app: ai-service
         spec:
@@ -9992,7 +10156,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
+            checksum/config: 4ea1fb2f1d21eda27a614e424c3330f5b42e177f7e0c03e379c3bedae10965e8
           labels:
             app: k8s-service
         spec:
@@ -10188,7 +10352,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
+            checksum/config: 4ea1fb2f1d21eda27a614e424c3330f5b42e177f7e0c03e379c3bedae10965e8
           labels:
             app: session-service
         spec:
@@ -10385,7 +10549,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
+            checksum/config: 4ea1fb2f1d21eda27a614e424c3330f5b42e177f7e0c03e379c3bedae10965e8
           labels:
             app: tool-server
         spec:
@@ -10534,7 +10698,7 @@ ci module on:
       template:
         metadata:
           annotations:
-            checksum/config: e06441d922e56f504038512ed62fc36660c13eb38cfa61a4f1a6b2a01e700319
+            checksum/config: 4ea1fb2f1d21eda27a614e424c3330f5b42e177f7e0c03e379c3bedae10965e8
           labels:
             app: model-config-controller-go
         spec:
@@ -12932,12 +13096,40 @@ dashboards module on:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -12952,25 +13144,38 @@ dashboards module on:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -13152,7 +13357,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
+            checksum/config: 47edcc49076710bad3988084c6e00d8eee28923114e1ddbf853b5b4985dff980
           labels:
             app: auth-service
         spec:
@@ -13291,7 +13496,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
+            checksum/config: 47edcc49076710bad3988084c6e00d8eee28923114e1ddbf853b5b4985dff980
           labels:
             app: ai-service
         spec:
@@ -13457,7 +13662,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
+            checksum/config: 47edcc49076710bad3988084c6e00d8eee28923114e1ddbf853b5b4985dff980
           labels:
             app: k8s-service
         spec:
@@ -13653,7 +13858,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
+            checksum/config: 47edcc49076710bad3988084c6e00d8eee28923114e1ddbf853b5b4985dff980
           labels:
             app: session-service
         spec:
@@ -13850,7 +14055,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
+            checksum/config: 47edcc49076710bad3988084c6e00d8eee28923114e1ddbf853b5b4985dff980
           labels:
             app: tool-server
         spec:
@@ -13999,7 +14204,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/config: 06c871c40383ccc184e5c7dcd6719b00edf2fcdc889c32835a2e7b54756ecb9d
+            checksum/config: 47edcc49076710bad3988084c6e00d8eee28923114e1ddbf853b5b4985dff980
           labels:
             app: model-config-controller-go
         spec:
@@ -16397,12 +16602,40 @@ defaults:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -16417,25 +16650,38 @@ defaults:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -16616,7 +16862,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: auth-service
         spec:
@@ -16755,7 +17001,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: ai-service
         spec:
@@ -16921,7 +17167,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: k8s-service
         spec:
@@ -17117,7 +17363,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: session-service
         spec:
@@ -17314,7 +17560,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: tool-server
         spec:
@@ -17463,7 +17709,7 @@ defaults:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: model-config-controller-go
         spec:
@@ -19861,12 +20107,40 @@ deploy module on:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -19881,25 +20155,38 @@ deploy module on:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -20081,7 +20368,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
+            checksum/config: 885f4596ac9d0130fa215e715ab234d9482bf4cd02cb6e3251312b5834477642
           labels:
             app: auth-service
         spec:
@@ -20220,7 +20507,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
+            checksum/config: 885f4596ac9d0130fa215e715ab234d9482bf4cd02cb6e3251312b5834477642
           labels:
             app: ai-service
         spec:
@@ -20386,7 +20673,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
+            checksum/config: 885f4596ac9d0130fa215e715ab234d9482bf4cd02cb6e3251312b5834477642
           labels:
             app: k8s-service
         spec:
@@ -20582,7 +20869,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
+            checksum/config: 885f4596ac9d0130fa215e715ab234d9482bf4cd02cb6e3251312b5834477642
           labels:
             app: session-service
         spec:
@@ -20779,7 +21066,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
+            checksum/config: 885f4596ac9d0130fa215e715ab234d9482bf4cd02cb6e3251312b5834477642
           labels:
             app: tool-server
         spec:
@@ -20928,7 +21215,7 @@ deploy module on:
       template:
         metadata:
           annotations:
-            checksum/config: 9b65b4983274b32fe5c30ec4785063c0daad656302cc79043286094acb79e69c
+            checksum/config: 885f4596ac9d0130fa215e715ab234d9482bf4cd02cb6e3251312b5834477642
           labels:
             app: model-config-controller-go
         spec:
@@ -23326,12 +23613,40 @@ streams on:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -23346,25 +23661,38 @@ streams on:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -23545,7 +23873,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: auth-service
         spec:
@@ -23684,7 +24012,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: ai-service
         spec:
@@ -23850,7 +24178,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: k8s-service
         spec:
@@ -24046,7 +24374,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: k8s-service-stream
         spec:
@@ -24244,7 +24572,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: session-service
         spec:
@@ -24441,7 +24769,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: tool-server
         spec:
@@ -24590,7 +24918,7 @@ streams on:
       template:
         metadata:
           annotations:
-            checksum/config: f15eb8378efc53d92ab9bec978dfda989016b8e264ea117f23b54d37a9dce723
+            checksum/config: 412f44b11ef8de697ba1fe4b057b842853c2aee8e69de4a4ca2d04c1397d17c3
           labels:
             app: model-config-controller-go
         spec:
@@ -27082,12 +27410,40 @@ two pods of each service:
       ACCESS_REVIEW_ENABLED: "true"
       ACCESS_REVIEW_INTERVAL_DAYS: "90"
       ADMISSION_POLICIES_READ_ONLY: "false"
+      AI_ALERT_ROUTING: "true"
+      AI_ALERT_WHY_ORDER: "true"
+      AI_ALERT_WHY_TIMING: "true"
+      AI_ANOMALY_WORKLOAD_PEAKS: "true"
       AI_ASK_ONCE_MORE: "false"
       AI_BASE_URL_ALLOWED_HOSTS: ""
-      AI_CAUSE_DISCOVERY: "false"
-      AI_CAUSE_MODE: "false"
+      AI_CAUSE_ANSWER_SHORT: "true"
+      AI_CAUSE_BRIEF_PATH: "true"
+      AI_CAUSE_CLOSING_JSON: "true"
+      AI_CAUSE_CLOSING_LABEL: "true"
+      AI_CAUSE_CLOSING_OBJECT: "true"
+      AI_CAUSE_CURRENT_STATE_FIRST: "true"
+      AI_CAUSE_DEFECT_NAMED: "true"
+      AI_CAUSE_DISCOVERY: "true"
+      AI_CAUSE_EVIDENCE_VERBATIM: "true"
+      AI_CAUSE_JSON_FIRST: "true"
+      AI_CAUSE_JSON_QUOTES: "true"
+      AI_CAUSE_LEAN_NOTE: "true"
+      AI_CAUSE_METRICS_FALLBACK: "true"
+      AI_CAUSE_MODE: "true"
       AI_CAUSE_NAMING: "false"
+      AI_CAUSE_NO_NOTE: "true"
+      AI_CAUSE_NOTE_DRAFT_AT_LIMIT: "true"
+      AI_CAUSE_NOTE_KEEP_DRAFT: "true"
+      AI_CAUSE_NOTE_KEEPS_FORM: "true"
+      AI_CAUSE_NOTE_TARGET_ONLY: "true"
+      AI_CAUSE_NOTE_TURNS: "true"
+      AI_CAUSE_ONE_NOTE: "true"
       AI_CAUSE_QUESTIONS: "false"
+      AI_CAUSE_REVERTED: "true"
+      AI_CAUSE_SHORT_TAIL: "true"
+      AI_CAUSE_TIME_MATCH: "true"
+      AI_CAUSE_TOOL_DISCOVERY: "true"
+      AI_CHANGE_LIMIT_EFFECT: "true"
       AI_CHAT_BUDGET_SESSION_TOKENS: "0"
       AI_CHAT_BUDGET_USER_DAILY_TOKENS: "0"
       AI_CHAT_HISTORY_MESSAGES: "10"
@@ -27102,25 +27458,38 @@ two pods of each service:
       AI_CLAUDE_CODE_TURN_TIMEOUT: "600"
       AI_DEBUG_DUMP: "false"
       AI_EDGE_GAP: "false"
+      AI_EMPTY_RESULT_KUBE: "true"
+      AI_EMPTY_RESULT_WHY: "true"
+      AI_EMPTY_RESULT_WHY_READ: "true"
       AI_ENABLED: "true"
-      AI_FAULT_ONSET: "false"
-      AI_FIND_NAMESPACES: "false"
-      AI_LOG_READ_WHOLE: "false"
-      AI_PAST_HINTS: "false"
-      AI_QUIET_CHANGES: "false"
-      AI_REFUSE_REPEATED_READS: "false"
+      AI_ENDED_ACROSS_TOOLS: "true"
+      AI_FAULT_ONSET: "true"
+      AI_FIND_NAMESPACES: "true"
+      AI_ISSUES_ENDED_BY_OBJECT: "true"
+      AI_LOG_READ_WHOLE: "true"
+      AI_METRIC_NAME_PARTS: "true"
+      AI_METRICS_ABSENT_PROMETHEUS: "true"
+      AI_PAST_HINTS: "true"
+      AI_QUIET_CHANGES: "true"
+      AI_REFUSE_REPEATED_READS: "true"
       AI_RULE_CARDS: '[]'
       AI_RULE_CARDS_CHAT: "false"
       AI_RULE_CARDS_INVESTIGATIONS: "true"
       AI_RULE_CARDS_REMOVE: ""
       AI_RULE_CARDS_SYMPTOMS: "false"
-      AI_TIMELINE_CHANGES: "false"
-      AI_TIMELINE_CHANGES_MORE: "false"
-      AI_TOOL_RESULT_DETAILS: "false"
+      AI_SILENCE_SCOPE_ALL: "true"
+      AI_STORE_WARNINGS: "true"
+      AI_TIMELINE_CHANGES: "true"
+      AI_TIMELINE_CHANGES_MORE: "true"
+      AI_TOOL_RESULT_DETAILS: "true"
       AI_TOOL_RESULTS_JSON: "false"
+      AI_TRACE_INSIGHTS: "true"
       AI_TRACE_SPAN_TABLE: "false"
+      AI_WINDOW_VALUES: "true"
+      AI_WINDOW_VALUES_GAUGE_AVERAGE: "true"
+      AI_WINDOW_VALUES_SCOPED: "true"
       AI_WRITE_APPROVAL: "true"
-      AI_YAML_SPEC_FIRST: "false"
+      AI_YAML_SPEC_FIRST: "true"
       ALERT_INBOX_STALE_HOURS: "8"
       ALERT_INVESTIGATION_AUTOMATIC: "true"
       ALERT_INVESTIGATION_CHANGES_FIRST: "true"
@@ -27301,7 +27670,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: auth-service
         spec:
@@ -27440,7 +27809,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: ai-service
         spec:
@@ -27606,7 +27975,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: k8s-service
         spec:
@@ -27802,7 +28171,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: session-service
         spec:
@@ -27999,7 +28368,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: tool-server
         spec:
@@ -28148,7 +28517,7 @@ two pods of each service:
       template:
         metadata:
           annotations:
-            checksum/config: c3655b5a99980bf7ee721a62474961d3f4e1b77b179175d12f99d12ed25d3cee
+            checksum/config: 2dd57bcc4e5b51c0ab39b9b008ef060267414f74c2c68844ea0a8e11a42197ef
           labels:
             app: model-config-controller-go
         spec:

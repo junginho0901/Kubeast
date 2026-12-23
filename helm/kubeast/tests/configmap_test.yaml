@@ -927,11 +927,11 @@ tests:
           path: data.ALERT_INVESTIGATION_NARROW_FIRST
           value: "true"
 
-  - it: keeps timeline's changes view from the AI by default and takes it from ai.timelineChanges
+  - it: offers timeline's changes view to the AI by default
     asserts:
       - equal:
           path: data.AI_TIMELINE_CHANGES
-          value: "false"
+          value: "true"
   - it: offers timeline's changes view to the AI from ai.timelineChanges
     set:
       ai.timelineChanges: true
@@ -939,11 +939,11 @@ tests:
       - equal:
           path: data.AI_TIMELINE_CHANGES
           value: "true"
-  - it: keeps the changes view's further sources off by default
+  - it: turns the changes view's further sources on by default
     asserts:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
-          value: "false"
+          value: "true"
   - it: turns the changes view's further sources on from ai.timelineChangesMore
     set:
       ai.timelineChangesMore: true
@@ -958,11 +958,11 @@ tests:
       - equal:
           path: data.AI_TIMELINE_CHANGES_MORE
           value: "false"
-  - it: keeps the users of ConfigMap and Secret writes off by default
+  - it: turns the users of ConfigMap and Secret writes on by default
     asserts:
       - equal:
           path: data.AI_QUIET_CHANGES
-          value: "false"
+          value: "true"
   - it: turns the users of ConfigMap and Secret writes on from ai.quietChanges
     set:
       ai.quietChanges: true
@@ -996,11 +996,11 @@ tests:
       - equal:
           path: data.AI_CAUSE_QUESTIONS
           value: "false"
-  - it: keeps when a failure began off by default
+  - it: turns when a failure began on by default
     asserts:
       - equal:
           path: data.AI_FAULT_ONSET
-          value: "false"
+          value: "true"
   - it: turns when a failure began on from ai.faultOnset
     set:
       ai.faultOnset: true
@@ -1064,11 +1064,11 @@ tests:
           path: data.AI_EDGE_GAP
           value: "false"
 
-  - it: keeps finding causes past the first failure off by default
+  - it: turns finding causes past the first failure on by default
     asserts:
       - equal:
           path: data.AI_CAUSE_DISCOVERY
-          value: "false"
+          value: "true"
   - it: turns finding causes past the first failure on from ai.causeDiscovery, on its own
     set:
       ai.causeDiscovery: true
@@ -1081,7 +1081,7 @@ tests:
           value: "false"
       - equal:
           path: data.AI_QUIET_CHANGES
-          value: "false"
+          value: "true"
   - it: values without ai.causeDiscovery, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.causeDiscovery: null
@@ -1090,11 +1090,11 @@ tests:
           path: data.AI_CAUSE_DISCOVERY
           value: "false"
 
-  - it: keeps the cause question mode off by default
+  - it: turns the cause question mode on by default
     asserts:
       - equal:
           path: data.AI_CAUSE_MODE
-          value: "false"
+          value: "true"
   - it: turns the cause question mode on from ai.causeMode, alone
     set:
       ai.causeMode: true
@@ -1107,7 +1107,7 @@ tests:
           value: "false"
       - equal:
           path: data.AI_CAUSE_DISCOVERY
-          value: "false"
+          value: "true"
   - it: values without ai.causeMode, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.causeMode: null
@@ -1129,7 +1129,7 @@ tests:
     asserts:
       - equal:
           path: data.AI_REFUSE_REPEATED_READS
-          value: "false"
+          value: "true"
       - equal:
           path: data.ALERT_INVESTIGATION_EVIDENCE_CHECK
           value: "true"
@@ -1226,11 +1226,11 @@ tests:
       - notExists:
           path: data.ALERT_INVESTIGATION_PAST_MODEL
 
-  - it: keeps the tool result details off by default
+  - it: turns the tool result details on by default
     asserts:
       - equal:
           path: data.AI_TOOL_RESULT_DETAILS
-          value: "false"
+          value: "true"
 
   - it: passes the tool result details switch as it is set
     set:
@@ -1240,13 +1240,13 @@ tests:
           path: data.AI_TOOL_RESULT_DETAILS
           value: "true"
 
-  - it: keeps the past hints off by default, with the tool result details on too
+  - it: turns the past hints on by default, with the tool result details on too
     set:
       ai.toolResultDetails: true
     asserts:
       - equal:
           path: data.AI_PAST_HINTS
-          value: "false"
+          value: "true"
 
   - it: passes the past hints switch as it is set and leaves the tool result details' as it is
     set:
@@ -1257,7 +1257,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_TOOL_RESULT_DETAILS
-          value: "false"
+          value: "true"
 
   - it: values without ai.pastHints, as an earlier chart's --reuse-values keeps them, render it off
     set:
@@ -1267,11 +1267,11 @@ tests:
           path: data.AI_PAST_HINTS
           value: "false"
 
-  - it: keeps the whole pod log read off by default
+  - it: turns the whole pod log read on by default
     asserts:
       - equal:
           path: data.AI_LOG_READ_WHOLE
-          value: "false"
+          value: "true"
 
   - it: turns the whole pod log read on from ai.logReadWhole
     set:
@@ -1289,11 +1289,11 @@ tests:
           path: data.AI_LOG_READ_WHOLE
           value: "false"
 
-  - it: keeps the namespace search of k8s_find_resource off by default
+  - it: turns the namespace search of k8s_find_resource on by default
     asserts:
       - equal:
           path: data.AI_FIND_NAMESPACES
-          value: "false"
+          value: "true"
   - it: turns the namespace search of k8s_find_resource on from ai.findNamespaces, and leaves the tool result details' as it is
     set:
       ai.findNamespaces: true
@@ -1303,7 +1303,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_TOOL_RESULT_DETAILS
-          value: "false"
+          value: "true"
   - it: values without ai.findNamespaces, as an earlier chart's --reuse-values keeps them, render it off
     set:
       ai.findNamespaces: null
@@ -1326,7 +1326,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_FIND_NAMESPACES
-          value: "false"
+          value: "true"
       - equal:
           path: data.AI_CAUSE_QUESTIONS
           value: "false"
@@ -1338,10 +1338,16 @@ tests:
           path: data.AI_ASK_ONCE_MORE
           value: "false"
 
-  - it: renders no key for the cause mode's second check by default, so the ConfigMap is what it was
+  - it: renders no key for the cause mode's second check by default
     asserts:
       - notExists:
           path: data.AI_CAUSE_COUNTER_CHECK
+
+  - it: renders the one-note rule on by default
+    asserts:
+      - equal:
+          path: data.AI_CAUSE_ONE_NOTE
+          value: "true"
 
   - it: turns the cause mode's second check on from ai.causeCounterCheck
     set:
@@ -1380,10 +1386,11 @@ tests:
       - notExists:
           path: data.AI_CAUSE_PATH_OBJECTS
 
-  - it: renders no key for the incident brief's request path by default, so the ConfigMap is what it was
+  - it: renders the incident brief's request path on by default
     asserts:
-      - notExists:
+      - equal:
           path: data.AI_CAUSE_BRIEF_PATH
+          value: "true"
 
   - it: turns the incident brief's request path on from ai.causeBriefPath
     set:
@@ -2009,12 +2016,14 @@ tests:
       - notExists:
           path: data.AI_CAUSE_ANSWER_SHORT
 
-  - it: renders no key for the anomaly workload peaks and the short cause answer by default
+  - it: turns the anomaly workload peaks and the short cause answer on by default
     asserts:
-      - notExists:
+      - equal:
           path: data.AI_ANOMALY_WORKLOAD_PEAKS
-      - notExists:
+          value: "true"
+      - equal:
           path: data.AI_CAUSE_ANSWER_SHORT
+          value: "true"
 
   - it: turns the cause current state first switch on from its value
     set:
@@ -2046,12 +2055,14 @@ tests:
       - notExists:
           path: data.AI_EMPTY_RESULT_WHY
 
-  - it: renders no key for the cause current state and the empty result line by default
+  - it: turns the cause current state and the empty result line on by default
     asserts:
-      - notExists:
+      - equal:
           path: data.AI_CAUSE_CURRENT_STATE_FIRST
-      - notExists:
+          value: "true"
+      - equal:
           path: data.AI_EMPTY_RESULT_WHY
+          value: "true"
 
   - it: turns the cause ended said switch on from its value
     set:
@@ -2068,10 +2079,11 @@ tests:
       - notExists:
           path: data.AI_CAUSE_ENDED_SAID
 
-  - it: renders no key for the alert routing read by default
+  - it: turns the alert routing read on by default
     asserts:
-      - notExists:
+      - equal:
           path: data.AI_ALERT_ROUTING
+          value: "true"
 
   - it: turns the alert routing read on from ai.alertRouting
     set:
@@ -2088,16 +2100,16 @@ tests:
       - notExists:
           path: data.AI_ALERT_ROUTING
 
-  - it: keeps the trace span table and the YAML with the spec first off by default
+  - it: keeps the trace span table off and the YAML with the spec first on by default
     asserts:
       - equal:
           path: data.AI_TRACE_SPAN_TABLE
           value: "false"
       - equal:
           path: data.AI_YAML_SPEC_FIRST
-          value: "false"
+          value: "true"
 
-  - it: turns the trace span table on alone
+  - it: turns the trace span table on beside the YAML with the spec first
     set:
       ai.traceSpanTable: true
     asserts:
@@ -2106,7 +2118,7 @@ tests:
           value: "true"
       - equal:
           path: data.AI_YAML_SPEC_FIRST
-          value: "false"
+          value: "true"
 
   - it: turns the YAML with the spec first on alone
     set:
