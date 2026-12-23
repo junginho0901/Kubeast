@@ -14,7 +14,7 @@ Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the
 Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # Set the chart version
-bash install.sh --version 0.8.4
+bash install.sh --version 0.8.5
 ```
 
 > Prerequisites: `kubectl`, `helm`, and a reachable Kubernetes cluster.
@@ -40,19 +40,19 @@ bash install.sh --version 0.8.4
 ### Option 2. Using Helm directly
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # optional: can also be registered in the UI later
 
 # Lightest: console, management and audit only, without AI or cache (6 pods, docs/architecture.md "Resource usage")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
 ```
 
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
-git clone --branch v0.8.4 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.8.5 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -78,11 +78,11 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
+Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.4 to 0.8.5](upgrade-0.8.5.md), [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   -n kubeast --reset-then-reuse-values
 ```
 
@@ -165,7 +165,7 @@ Since 0.8.1, `POST /api/v1/auth/login` and `POST /api/v1/auth/refresh` return `{
 
 - An upgrade leaves the model of every saved setting as it is, also the `default-openai` setting ai-service made from `ai.model` at its first start. Change it in **Admin > AI Models** before 2027-01-14.
 - A gateway (LiteLLM and the like) answers only the model names it maps. Add `gpt-6-luna` there before a setting uses it.
-- `gpt-6-luna` takes tools in Chat Completions only at `reasoning_effort: "none"`. Kubeast sends it on every call to the names `gpt-6-sol` and `gpt-6-luna` on the OpenAI and Azure OpenAI providers. A setting that reaches `gpt-6-luna` under another name (a gateway alias, provider `custom`, an Azure deployment) gets a tool call that is refused with OpenAI's 400 "Function tools with reasoning_effort are not supported" again at `none` and sends `none` from then on, in each ai-service pod until it restarts ("AI assistant" in [Features](features.md)). A refusal worded otherwise is not sent again at `none`; whether Azure OpenAI and gateways use OpenAI's words has not been checked. To send it from the first call, put `"reasoning_effort": "none"` in that setting's options.
+- `gpt-6-luna` takes tools in Chat Completions only at `reasoning_effort: "none"`. Kubeast sends it on every call to the names `gpt-6-sol` and `gpt-6-luna` on the OpenAI and Azure OpenAI providers. A setting that reaches `gpt-6-luna` under another name (a gateway alias, provider `custom`, an Azure deployment) gets a tool call that is refused with OpenAI's 400 "Function tools with reasoning_effort are not supported" (or its later wording that names `none`) again at `none` and sends `none` from then on, in each ai-service pod until it restarts ("AI assistant" in [Features](features.md)). A refusal worded otherwise is not sent again at `none`; whether Azure OpenAI and gateways use OpenAI's words has not been checked. To send it from the first call, put `"reasoning_effort": "none"` in that setting's options.
 - An install with no saved setting and no `ai.model` of its own (a gateway at `ai.baseUrl` with no key) sends `gpt-6-luna` from the upgrade on. Map it on the gateway first, or set `ai.model` to a name the gateway maps.
 - A values file of your own that sets `ai.model: gpt-4o-mini` (one copied from `helm show values` of 0.7.7, for example) keeps it. Change it before 2027-01-14.
 - Docker Compose reads `OPENAI_MODEL` from `.env`, and `install-docker.sh` run again keeps the `OPENAI_MODEL` and `OPENAI_BASE_URL` already there. A `.env` written by 0.7.7 or earlier names `gpt-4o-mini`: change it before 2027-01-14. Like `ai.model`, it names the model only while no setting is saved.

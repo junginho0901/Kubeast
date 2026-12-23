@@ -4,6 +4,28 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-23
+
+Newer Claude, GPT and Gemini models in Admin → AI Models, and a key variable field that takes a variable's name only.
+
+### Upgrading from 0.8.4
+
+Read [Upgrading from 0.8.4 to 0.8.5](docs/upgrade-0.8.5.md) first. No chart value and no database table changes. The default models stay as they were.
+
+### Added
+
+- Admin → AI Models lists Claude Sonnet 5.6, Claude Opus 5.6 and Claude Fable 5.2 for Anthropic, and GPT-5.6 (Sol, Terra, Luna), GPT-6 Astra, GPT-6.1 Sol and Terra, GPT-6.2 Sol and Astra and GPT-6.3 Astra for OpenAI. Each was called once with tools through Kubeast's own code, streamed and not streamed.
+- The Gemini list has the model codes Google lists today: Gemini Helium, Gemini 4 Carbon, Neon and Hydrogen, Gemini 3.8 Flash, 3.6 Flash and 3.5 Flash-Lite. The Gemini models were not called for this release.
+- GPT-6, 6.2 and 6.3 Astra and GPT-6.1 and 6.2 Sol take function tools only in OpenAI's Responses API. On the OpenAI provider with OpenAI's own address, ai-service calls them there with `store: false` ([Features](docs/features.md)).
+
+### Changed
+
+- The key variable field of a model setting takes a variable's name only. The screen says so and sends nothing while the field holds anything else. An audit row keeps the name only when it is one ai-service takes, and of a Secret's name only that one is set.
+- `reasoning_effort: "none"` also goes with every call to GPT-5.6 and GPT-6.1 Terra. An endpoint that answers with OpenAI's later wording of that refusal gets the call again at `none`, as with the earlier wording.
+- The Gemini list no longer has `gemini-3.1-pro` and `gemini-3-flash`, which are not among Google's model codes (`gemini-3.1-pro-preview` and `gemini-3-flash-preview` are), nor `gemini-3.5-flash` and `gemini-2.5-flash`, which Google sends on to a later model. A saved setting keeps the name it has.
+- A 422 answer of ai-service no longer repeats the request in `input`, and the error of a failed database statement is logged without the values it held.
+- Claude Fable 5.2 has the "most capable" mark in the list in place of Claude Fable 5.1.
+
 ## [0.8.4] - 2026-12-23
 
 Log search and the AI's log tools can read VictoriaLogs (alpha, off by default), and each cluster can name its own log store kind and its own trace store (Tempo, Jaeger or VictoriaTraces). A live list can get its first rows over the WebSocket it already has open (`features.sharedWatch.firstRows`, alpha, off by default). Kubeast now watches RoleBindings and Roles, so a removed binding takes effect at once instead of after up to a minute; this changes the default install. The role editor's Restart key opens workload restarts. On a Claude subscription, runs write no session transcript and failed runs count their tokens. Write routes answer 400 for a field they do not read. The bundled PostgreSQL image is fixed at `postgres:18.7-alpine3.24` and restarts once on upgrade. Migration 00038 adds five columns to `clusters`. You can keep your chart values, but most of the new AI values are on by default, so the AI's cause questions and alert investigations read more and use more tokens; read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first.
@@ -820,6 +842,7 @@ Read [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) first. Some installs
 - A redirect from a Service that Kubeast reads through a cluster's API server is followed only on that API server ([GHSA-2hh4-6h6c-6979](https://github.com/junginho0901/Kubeast/security/advisories/GHSA-2hh4-6h6c-6979)). Up to 0.7.7 such a redirect could carry the cluster's credential to another host: when a Prometheus, OpenCost, Hubble Relay or Calico Whisker Service answered a read with a redirect to another host, Kubeast followed it and sent that host the cluster's credential, when it is a token, and the headers that name the signed-in person. This needed someone who could change what answers behind such a Service, or create a Service and a pod where Kubeast looks for one: for Prometheus when Kubeast finds it itself, and for OpenCost in `opencost`, `kubecost`, `monitoring` or `cost`. Where that was possible, replace the token in that cluster's kubeconfig and revoke the old one; the advisory says which credentials need nothing.
 - `go.opentelemetry.io/otel/trace` 1.47.0 in tool-server's kubectl module (GHSA-q7gw-24fr-5p69).
 
+[0.8.5]: https://github.com/junginho0901/Kubeast/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/junginho0901/Kubeast/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/junginho0901/Kubeast/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/junginho0901/Kubeast/compare/v0.8.1...v0.8.2
