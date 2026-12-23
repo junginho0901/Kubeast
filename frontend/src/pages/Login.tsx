@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useCallback, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '@/services/api'
@@ -86,13 +86,16 @@ export default function Login() {
   useEffect(() => clearSessionEndedNotice(), [])
   const [registered, setRegistered] = useState(false)
 
-  const redirectTo = useMemo(() => {
+  // With `person`, a page that was another person's is left out; the single sign-on link is made before anyone is
+  // known (RequireAuth judges it on the way back).
+  const redirectFor = useCallback((person?: string) => {
     const state = location.state as any
     // The whole location: a shared link's ?cluster= and ?detail= come back with it, as on a session expiry.
     const from = state?.from?.pathname ? `${state.from.pathname}${state.from.search ?? ''}${state.from.hash ?? ''}` : ''
-    if (from) return from
-    return getRedirectAfterLogin() || '/'
+    if (from) return person && state.owner && state.owner !== person ? '/' : from
+    return getRedirectAfterLogin(person) || '/'
   }, [location.state])
+  const redirectTo = useMemo(() => redirectFor(), [redirectFor])
 
   const loginMutation = useMutation({
     // Login sets the HttpOnly session cookie; the identity the app runs on
@@ -104,6 +107,7 @@ export default function Login() {
     onError: () => setFailCount((n) => n + 1),
     onSuccess: (me) => {
       setFailCount(0)
+      const to = redirectFor(me.id)
       clearRedirectAfterLogin()
       // Start the new user with a clean slate: drop the previous session's
       // cluster selection (this tab's and the stored one; other tabs keep theirs)
@@ -114,7 +118,7 @@ export default function Login() {
       queryClient.clear()
       queryClient.setQueryData(['me'], me)
       const needsSetup = setupStatus && !setupStatus.configured && !isFetchingSetup
-      navigate(needsSetup ? '/setup' : redirectTo, { replace: true })
+      navigate(needsSetup ? '/setup' : to, { replace: true })
     },
   })
 

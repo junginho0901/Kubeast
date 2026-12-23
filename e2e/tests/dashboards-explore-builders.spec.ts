@@ -34,7 +34,7 @@ test.describe('explore query tools', () => {
     await page.getByTestId('explore-history-toggle').click()
     await expect(page.getByTestId('explore-history-row').first()).toContainText('up')
     expect(reads).toEqual([])
-    const stored = await page.evaluate(() => window.localStorage.getItem('kubeast.explore.history.v1'))
+    const stored = await page.evaluate(() => window.localStorage.getItem(`kubeast.explore.history.v1:${window.localStorage.getItem('kubeast:person')}`))
     expect(stored).toContain('"starred":true')
   })
 

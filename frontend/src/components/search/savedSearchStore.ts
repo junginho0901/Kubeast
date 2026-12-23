@@ -1,6 +1,8 @@
 // Saved Advanced Search queries: a name, the expression, the resource types and the namespace, kept in this
-// browser (as the page's resource choice is) — at most MAX_SAVED, newest first. Every read is checked, so a
+// browser under the signed-in person — at most MAX_SAVED, newest first. Every read is checked, so a
 // hand-edited or older entry is dropped instead of breaking the page.
+
+import { personStorage } from '@/services/personStorage'
 
 export const SAVED_SEARCHES_KEY = 'advanced-search-saved'
 export const MAX_SAVED = 50
@@ -32,7 +34,7 @@ function normalize(value: unknown): SavedSearch | null {
   return { id: v.id, name, query, resources, namespace: typeof v.namespace === 'string' ? v.namespace : '', createdAt: v.createdAt }
 }
 
-export function readSavedSearches(storage: Pick<Storage, 'getItem'> = localStorage): SavedSearch[] {
+export function readSavedSearches(storage: Pick<Storage, 'getItem'> = personStorage): SavedSearch[] {
   try {
     const raw = storage.getItem(SAVED_SEARCHES_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : []
@@ -43,7 +45,7 @@ export function readSavedSearches(storage: Pick<Storage, 'getItem'> = localStora
   }
 }
 
-export function writeSavedSearches(searches: SavedSearch[], storage: Pick<Storage, 'setItem'> = localStorage): void {
+export function writeSavedSearches(searches: SavedSearch[], storage: Pick<Storage, 'setItem'> = personStorage): void {
   try {
     storage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(searches.slice(0, MAX_SAVED)))
   } catch {

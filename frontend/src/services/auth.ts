@@ -1,4 +1,5 @@
 import { forgetFloatingChat } from './floatingChatSession'
+import { forgetPerson, heldPerson, lastTabPerson } from './personStorage'
 
 const REDIRECT_AFTER_LOGIN_KEY = 'kubeast:redirect-after-login'
 const SIGNED_IN_KEY = 'kubeast:signed-in'
@@ -118,6 +119,7 @@ export function logoutSession({ asked }: { asked: boolean } = { asked: true }): 
   if (typeof window === 'undefined') return Promise.resolve()
   resetSessionState()
   forgetFloatingChat()
+  forgetPerson(asked)
   try {
     window.localStorage.removeItem(SIGNED_IN_KEY)
   } catch {
@@ -200,14 +202,39 @@ export function startSessionKeepalive(ttlMinutes: number): () => void {
   }
 }
 
-export function getRedirectAfterLogin(): string | null {
+// The page a session ended on, with whose session it was ('' when the tab had read nobody).
+function keptRedirect(): { path: string; owner: string } | null {
   if (typeof window === 'undefined') return null
   try {
-    const value = (window.sessionStorage.getItem(REDIRECT_AFTER_LOGIN_KEY) || '').trim()
-    return value || null
+    const kept = JSON.parse(window.sessionStorage.getItem(REDIRECT_AFTER_LOGIN_KEY) ?? 'null') as { path?: unknown; owner?: unknown } | null
+    const path = typeof kept?.path === 'string' ? kept.path.trim() : ''
+    return path ? { path, owner: typeof kept?.owner === 'string' ? kept.owner : '' } : null
   } catch {
     return null
   }
+}
+
+/** Keeps the page a session ended on and whose session it was; with nobody known, what is already kept stays. */
+export function noteEndedPage(path: string, owner: string): void {
+  if (!owner) return
+  try {
+    window.sessionStorage.setItem(REDIRECT_AFTER_LOGIN_KEY, JSON.stringify({ path, owner }))
+  } catch {
+    // storage off
+  }
+}
+
+/** The page to return to after signing in; with `person`, none that was another person's. */
+export function getRedirectAfterLogin(person?: string): string | null {
+  const kept = keptRedirect()
+  if (!kept || (person && kept.owner && kept.owner !== person)) return null
+  return kept.path
+}
+
+/** Whether `path` is where another person's session ended: single sign-on returns there before anyone is known. */
+export function isAnotherPersonsPage(person: string, path: string): boolean {
+  const kept = keptRedirect()
+  return !!kept?.owner && kept.owner !== person && kept.path === path
 }
 
 export function clearRedirectAfterLogin() {
@@ -265,13 +292,15 @@ export function handleUnauthorized() {
   if (handlingUnauthorized) return
   handlingUnauthorized = true
 
+  // read before the sign-out forgets it
+  const owner = heldPerson() || lastTabPerson()
   noteSessionEnded()
   // The server refused a request, possibly for a reason other than the sign-in: the cookie goes, the sign-in is not ended.
   void logoutSession({ asked: false })
 
   try {
     const path = window.location.pathname + window.location.search
-    window.sessionStorage.setItem(REDIRECT_AFTER_LOGIN_KEY, path)
+    window.sessionStorage.setItem(REDIRECT_AFTER_LOGIN_KEY, JSON.stringify({ path, owner }))
   } catch {
     // ignore
   }

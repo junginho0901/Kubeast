@@ -94,7 +94,7 @@ export default function QueryTools({ store, source, value, onChange, keys, hint,
     setStarEmpty(false)
     star(value, loadHistory(browserStorage()))
   }
-  const star = (query: string, base: HistoryEntry[] = entries) => {
+  const star = (query: string, base: HistoryEntry[] = loadHistory(browserStorage())) => {
     if (!scope) return
     const next = toggleStar(base, scope, query, Date.now())
     saveHistory(browserStorage(), next)

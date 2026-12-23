@@ -4,6 +4,7 @@
 // endpoints live in admin.ts.
 
 import { resetSessionState } from '../auth'
+import { holdPerson } from '../personStorage'
 import { client } from './client'
 import type { AuthResponse, Member, OIDCLoginConfig, Organization } from './types'
 
@@ -43,6 +44,7 @@ export const authApi = {
 
   me: async (): Promise<Member> => {
     const { data } = await client.get('/auth/me')
+    holdPerson(data?.id)
     return data
   },
 

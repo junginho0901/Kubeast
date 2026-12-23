@@ -1,6 +1,8 @@
 // Explore's history and stars: the queries a person ran and the ones they marked, kept in this browser only (local
-// storage), under the cluster, the store's name and the query language they were written for. Nothing here is sent to a
+// storage, per person), under the cluster, the store's name and the query language they were written for. Nothing here is sent to a
 // server, to the AI or to a dashboard: the AI help reads the box's text when a button is pressed, never this list.
+
+import { personStorage } from '@/services/personStorage'
 
 export const HISTORY_KEY = 'kubeast.explore.history.v1'
 export const HISTORY_MAX = 30
@@ -100,7 +102,7 @@ export function saveHistory(storage: KeyValueStore | null, entries: HistoryEntry
 
 export function browserStorage(): KeyValueStore | null {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage
+    return typeof window === 'undefined' ? null : personStorage
   } catch {
     return null
   }
