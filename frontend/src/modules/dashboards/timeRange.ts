@@ -3,6 +3,7 @@
 
 import { utcOffsetSec } from './layout'
 import { KIOSK_MIN_REFRESH_SECONDS, MIN_REFRESH_SECONDS } from './model'
+import { personStorage } from '@/services/personStorage'
 
 const UNIT_MS: Record<string, number> = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }
 
@@ -286,7 +287,7 @@ export function withRecent(list: RangeText[], range: RangeText): RangeText[] {
 const RECENT_KEY = 'kubeast.dashboards.recentRanges'
 
 /** The recent ranges kept in this browser (nothing where storage is off or holds something else). */
-export function loadRecent(storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): RangeText[] {
+export function loadRecent(storage: Pick<Storage, 'getItem'> | undefined = typeof localStorage === 'undefined' ? undefined : personStorage): RangeText[] {
   try {
     const raw = JSON.parse(storage?.getItem(RECENT_KEY) ?? '[]')
     if (!Array.isArray(raw)) return []
@@ -296,7 +297,7 @@ export function loadRecent(storage: Pick<Storage, 'getItem'> | undefined = typeo
   }
 }
 
-export function saveRecent(list: RangeText[], storage: Pick<Storage, 'setItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): void {
+export function saveRecent(list: RangeText[], storage: Pick<Storage, 'setItem'> | undefined = typeof localStorage === 'undefined' ? undefined : personStorage): void {
   try {
     storage?.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)))
   } catch {

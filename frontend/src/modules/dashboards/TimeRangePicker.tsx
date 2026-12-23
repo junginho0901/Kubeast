@@ -49,8 +49,10 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
   const skipped = open && (skips(from, range.from) || skips(to, range.to))
   const problem = !open ? null : skipped ? 'skipped' : rangeProblem(next, nowMs, timezone, timeOpts)
   const pick = (next: RangeText) => {
-    const kept = withRecent(recent, next)
-    if (kept !== recent) {
+    // another tab, or another person signed in meanwhile, may have written since the list was read
+    const held = loadRecent()
+    const kept = withRecent(held, next)
+    if (kept !== held) {
       setRecent(kept)
       saveRecent(kept)
     }

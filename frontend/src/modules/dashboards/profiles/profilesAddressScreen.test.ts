@@ -26,6 +26,7 @@ vi.mock('@tanstack/react-query', () => ({
   }),
 }))
 
+import { holdPerson } from '@/services/personStorage'
 import ProfilesView from './ProfilesView'
 import { formatTime } from '../zoneTime'
 
@@ -81,10 +82,11 @@ describe('a named filter saved on the Profiles screen', () => {
     // the label box gives its text, not an event
     const typeLabel = (value: string) => { (byId(draw(), 'profiles-label').onChange as (v: string) => void)(value); draw() }
     draw()
+    holdPerson('p1')
     typeLabel('env=prod')
     change('profiles-preset-name', 'mine')
     ;(byId(draw(), 'profiles-preset-save').onClick as () => void)()
-    expect(JSON.parse([...kept.values()][0] ?? '[]')).toEqual([{ name: 'mine', service: '', pod: '', labels: ['env=prod'] }])
+    expect(JSON.parse(kept.get('kubeast.dashboards.profileFilters:p1') ?? '[]')).toEqual([{ name: 'mine', service: '', pod: '', labels: ['env=prod'] }])
     expect(byId(draw(), 'profiles-label').value).toBe('')
   })
 })

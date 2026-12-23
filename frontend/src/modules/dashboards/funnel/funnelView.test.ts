@@ -14,12 +14,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { mount, type Mounted } from '../renderTest'
 import TraceFunnel from './TraceFunnel'
+import { holdPerson, personStorage } from '@/services/personStorage'
 
 let mounted: Mounted | null = null
 beforeEach(() => {
   state.namespaces = null
   const kept = new Map<string, string>()
   Object.assign(window, { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v) }, removeItem: (k: string) => { kept.delete(k) } } })
+  holdPerson('p1')
   state.search.mockReset()
   state.search.mockResolvedValue({ traces: [{ traceId: 'abc123456', matched: 1, spans: [{ spanId: 's', name: 'op', start: '2026-01-01T00:00:00Z', durationMs: 1, attributes: { 'service.name': 'web' } }] }] })
 })
@@ -83,7 +85,7 @@ describe('the trace funnel', () => {
   })
 
   it('says the list of saved funnels is full', async () => {
-    window.localStorage.setItem('kubeast.dashboards.traceFunnels', JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ cluster: 'c1', name: `f${i}`, steps: [] }))))
+    personStorage.setItem('kubeast.dashboards.traceFunnels', JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ cluster: 'c1', name: `f${i}`, steps: [] }))))
     const m = await run(new QueryClient(), 'web')
     await m.change(m.find('trace-funnel-save-name'), 'one more')
     await m.click(m.find('trace-funnel-save'))

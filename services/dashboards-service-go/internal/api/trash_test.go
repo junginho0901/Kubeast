@@ -313,3 +313,27 @@ func TestTheNotesOfADeletedDashboardAreKeptAndComeBackWithIt(t *testing.T) {
 		t.Fatalf("the notes after an undelete = %d %+v", code, l)
 	}
 }
+
+func TestAnUndeleteAnswersAnIDThePersonMayNotKnowOfAsOneThatIsNotThere(t *testing.T) {
+	hs, _ := newTrashHarness(t)
+	shared := hs.create(writer, doc("shared"), "shared").Dashboard.Metadata.ID
+	private := hs.create(writer, doc("private"), "private").Dashboard.Metadata.ID
+	hs.remove(writer, shared)
+	hs.remove(writer, private)
+	const none = "00000000-0000-4000-8000-000000000000"
+	for name, c := range map[string]struct {
+		p  auth.TokenPayload
+		id string
+	}{
+		"another's private one": {otherWriter, private},
+		"of another cluster":    {elsewhere, shared},
+		"with no permission":    {nobody, shared},
+	} {
+		want := hs.do(c.p, http.MethodPost, "/"+none+"/undelete", nil)
+		got := hs.do(c.p, http.MethodPost, "/"+c.id+"/undelete", nil)
+		if got.Code != http.StatusNotFound || got.Code != want.Code || got.Body.String() != want.Body.String() {
+			t.Errorf("%s: undelete = %d %s, an id of none = %d %s", name, got.Code, got.Body.String(), want.Code, want.Body.String())
+		}
+		hs.rows.take()
+	}
+}

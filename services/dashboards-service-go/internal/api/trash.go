@@ -153,6 +153,10 @@ func (a *API) undelete(w http.ResponseWriter, r *http.Request) {
 	restored, err := a.Trash.Undelete(r.Context(), id, days, checked(func(h store.Held) *refusal {
 		row.target(id, h.Cluster)
 		if e := a.stillWritable(r.Context(), p, h); e != nil {
+			// one the person may not know of is answered in the words of an id that no deleted dashboard has
+			if e.status == http.StatusNotFound {
+				e.detail, e.after = trashGoneDetail, nil
+			}
 			return e
 		}
 		// the answer is the document, which is what reading is (readsToWrite)
