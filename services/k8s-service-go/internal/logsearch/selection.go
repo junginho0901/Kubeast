@@ -25,7 +25,7 @@ type Selection struct {
 // Selection collects req's matchers in the order LogQL writes them: the scope, then the pod or the workload's pod
 // pattern, then the container.
 func (c Config) Selection(req Request, clusterValue string) Selection {
-	m := c.scope(clusterValue, req.Namespace, req.HiddenNamespace)
+	m := c.scopeIn(clusterValue, req.Namespace, req.Namespaces, req.HiddenNamespace)
 	var pod *Matcher
 	switch {
 	case req.Pod != "":

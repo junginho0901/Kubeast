@@ -100,7 +100,7 @@ export function ServiceTable({
         <table className="w-full text-sm min-w-[1320px] table-fixed">
           <thead ref={theadRef} className="text-slate-400">
             <tr>
-              {showNamespaceColumn && <th className="col-low text-left py-3 px-4 w-[150px]">{tr('servicesPage.table.namespace', 'Namespace')}</th>}
+              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('servicesPage.table.namespace', 'Namespace')}</th>}
               <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>{tr('servicesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
               </th>
@@ -167,7 +167,7 @@ export function ServiceTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedServicesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="network/services" currentPage={currentPage} totalPages={totalPages} total={sortedServicesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

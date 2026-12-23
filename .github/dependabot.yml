@@ -21,9 +21,11 @@ updates:
       - /services/tool-server/kubectl
       - /services/model-config-controller-go
       - /services/netpol-oracle
+      - /services/k8s-service-go/internal/promscope/oracle
       - /services/deploy-service-go
       - /services/ci-controller-go
       - /services/dashboards-service-go
+      - /sdk/go/dashboards
     schedule:
       interval: weekly
     groups:
@@ -49,6 +51,14 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@typescript/native"
         update-types: ["version-update:semver-major"]
+      # The query syntax check's parsers move together by hand: the two Grafana
+      # packages pin @lezer/lr to one exact version (a lone bump fails npm ci with
+      # ERESOLVE), and lezer-promql follows the Prometheus version in
+      # services/k8s-service-go/go.mod (frontend/.../explore/queryCheck.test.ts).
+      - dependency-name: "@lezer/lr"
+      - dependency-name: "@grafana/lezer-logql"
+      - dependency-name: "@grafana/lezer-traceql"
+      - dependency-name: "@prometheus-io/lezer-promql"
 
   - package-ecosystem: pip
     directory: /services/ai-service
@@ -65,6 +75,7 @@ updates:
       - /services/session-service-go
       - /services/tool-server
       - /services/model-config-controller-go
+      - /services/dashboards-service-go
       - /services/ai-service
       - /frontend
     schedule:

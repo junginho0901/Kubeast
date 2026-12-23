@@ -49,6 +49,24 @@ func (orRefused) Error() string {
 }
 func (orRefused) Is(target error) bool { return target == ErrInvalidTraceQL }
 
+// manyNamespacesRefused is a metrics query whose scope itself needs a `||`.
+type manyNamespacesRefused struct{}
+
+func (manyNamespacesRefused) Error() string {
+	return "this trace store (VictoriaTraces) cannot count the spans of several namespaces together: choose one namespace"
+}
+func (manyNamespacesRefused) Is(target error) bool { return target == ErrInvalidTraceQL }
+
+// needsOr reports whether a scope matcher is written with `||`.
+func needsOr(scope []Matcher) bool {
+	for _, m := range scope {
+		if len(m.Any) > 1 {
+			return true
+		}
+	}
+	return false
+}
+
 // containsOr reports whether query has `||` outside a string, a raw string and a comment.
 func containsOr(query string) bool {
 	rs := []rune(query)

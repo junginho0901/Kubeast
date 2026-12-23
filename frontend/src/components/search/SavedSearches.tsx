@@ -4,6 +4,7 @@ import { Bookmark, BookmarkPlus, ChevronDown, Pencil, Trash2 } from 'lucide-reac
 import { ModalFrame } from '@/components/ModalFrame'
 import { modalButton } from '@/components/modalStyles'
 import { useConfirm } from '@/services/confirm'
+import { isImeKey } from '@/utils/ime'
 import {
   MAX_SAVED,
   addSavedSearch,
@@ -177,7 +178,7 @@ export default function SavedSearches({ query, resources, namespace, onLoad }: P
             maxLength={120}
             onChange={(e) => setEditing({ ...editing, name: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') submit()
+              if (e.key === 'Enter' && !isImeKey(e)) submit()
             }}
             data-testid="saved-search-name"
             className="h-10 w-full px-3 rounded-lg border border-control bg-slate-900 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-400"

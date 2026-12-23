@@ -1,8 +1,7 @@
 import i18next, { type ResourceKey } from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { translateDetailSection } from '../components/resource-detail/detailLabel'
-import en from './locales/en.json'
-import ko from './locales/ko.json'
+import { enWithModules as en, koWithModules as ko } from '@/testing/catalogs'
 import { PSEUDO_END, PSEUDO_OPTIONS, PSEUDO_PADDING, PSEUDO_START, pseudoLocalize, pseudoPostProcessor } from './pseudo'
 
 type Catalog = { [key: string]: ResourceKey }

@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.security import TokenPayload
 from app.services.ai import cause_brief, features, prompts, tools
 from app.services.ai.tool_dispatch import execute_function_with_context
 from tests import cause_brief_fixtures as fx
@@ -245,6 +246,7 @@ async def test_a_models_call_of_the_briefs_words_is_not_given_the_briefs_answer(
     for name in ("ALERT_INVESTIGATION_CHANGES_FIRST", "AI_TOOL_RESULT_DETAILS"):
         monkeypatch.delenv(name, raising=False)
     service = SimpleNamespace(user_role="admin", _is_tool_allowed=MagicMock(return_value=True), k8s_service=MagicMock(),
+                              token=TokenPayload(user_id="u", role="admin", permissions=("*",)),
                               _call_tool_server=AsyncMock(side_effect=['{"read": "brief"}', '{"read": "model"}']))
     ctx = SimpleNamespace(session_id="s1", state={}, cache={})
     args = {"namespace": "shop", "view": "changes", "since_time": "2026-11-30T10:00:00Z"}

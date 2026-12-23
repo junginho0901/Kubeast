@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // OIDC sign-in through a real Keycloak (e2e/scripts/oidc-keycloak.sh up: Keycloak 26.8.2 on the host, realm
 // deploy/kind/keycloak-realm.json, Kubeast pointed at it with deploy/kind/keycloak-oidc-values.yaml). The groups
@@ -21,7 +22,7 @@ const USERS = ['kc-sre', 'kc-dev', 'kc-viewer', 'kc-newbie']
 
 test.beforeEach(async ({ request }) => {
   const cfg = await (await request.get('/api/v1/auth/oidc/config')).json()
-  test.skip(!cfg.enabled || cfg.display_name !== 'Keycloak', 'OIDC does not point at Keycloak — run e2e/scripts/oidc-keycloak.sh up')
+  skipUnlessKit('E2E_KEYCLOAK', !cfg.enabled || cfg.display_name !== 'Keycloak' ? 'OIDC does not point at Keycloak — run e2e/scripts/oidc-keycloak.sh up' : '')
 })
 
 // Signed out from a blank page (cookies of both Kubeast and Keycloak cleared), through Keycloak's own form.

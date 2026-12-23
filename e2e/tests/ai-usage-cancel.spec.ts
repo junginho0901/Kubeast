@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // A turn the user stops half-way still costs tokens, so it is still accounted
 // for: ai.chat.complete is written with finish_reason "cancelled". The ai.*
@@ -36,6 +37,7 @@ const deleteConversation = (page: Page, id: string) =>
   page.request.delete(`/api/v1/sessions/${id}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, failOnStatusCode: false })
 
 test.describe('AI usage accounting — cancelled turns and cluster column', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test('stopping a stream records ai.chat.complete with finish_reason cancelled', async ({ page, request }) => {
     const token = await adminToken(request)
     const since = new Date(Date.now() - 60_000).toISOString()

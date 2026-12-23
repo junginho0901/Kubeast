@@ -1,0 +1,121 @@
+package templates
+
+import (
+	"io/fs"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
+)
+
+func TestEveryTemplateIsAValidDashboardThatNamesItself(t *testing.T) {
+	all := All()
+	entries, _ := fs.ReadDir(files, "files")
+	if len(all) != len(entries) || len(all) < 6 {
+		t.Fatalf("%d templates for %d files", len(all), len(entries))
+	}
+	seen := map[string]bool{}
+	for _, tpl := range all {
+		d := tpl.Dashboard
+		if probs := model.Validate(&d); len(probs) != 0 {
+			t.Errorf("%s: %v", tpl.ID, probs)
+		}
+		if seen[tpl.ID] || tpl.ID == "" || tpl.Title == "" || tpl.Description == "" {
+			t.Errorf("%s: id, title and description must be set and the id unique", tpl.ID)
+		}
+		seen[tpl.ID] = true
+		if d.Metadata.Name != tpl.ID || d.Metadata.Title != tpl.Title {
+			t.Errorf("%s: the document's name and title must be the template's", tpl.ID)
+		}
+		if !slices.Contains(d.Metadata.Tags, TagPrefix+tpl.ID) {
+			t.Errorf("%s: the document must carry the tag %s%s", tpl.ID, TagPrefix, tpl.ID)
+		}
+		if d.Metadata.Scope.Cluster != "*" {
+			t.Errorf("%s: a template is for the cluster the viewer picks", tpl.ID)
+		}
+	}
+}
+
+func TestEveryTemplateQueryReadsAMetricAndEveryPanelIsPlaced(t *testing.T) {
+	for _, tpl := range All() {
+		if len(tpl.Requires) == 0 || tpl.Panels == 0 {
+			t.Errorf("%s: reads no metric or holds no panel", tpl.ID)
+		}
+		placed := map[string]bool{}
+		for _, it := range tpl.Dashboard.Spec.Layout.Items {
+			placed[it.Panel] = true
+			if it.X < 0 || it.X+it.W > 24 {
+				t.Errorf("%s: %s is off the 24-wide grid", tpl.ID, it.Panel)
+			}
+		}
+		for id, p := range tpl.Dashboard.Spec.Panels {
+			if !placed[id] {
+				t.Errorf("%s: panel %s is not placed", tpl.ID, id)
+			}
+			for _, q := range p.Queries {
+				if names := RequiredMetrics(&model.Dashboard{Spec: model.Spec{Panels: map[string]model.Panel{id: {Queries: []model.Query{q}}}}}); len(names) == 0 {
+					t.Errorf("%s: %s query %s reads no metric name: %s", tpl.ID, id, q.RefID, q.Expr)
+				}
+			}
+		}
+	}
+}
+
+func TestNoTemplateHoldsTextFromAnotherProject(t *testing.T) {
+	// the files are this project's own; a pasted dashboard of another project carries these marks of its export
+	for _, tpl := range All() {
+		raw, _ := files.ReadFile("files/" + tpl.ID + ".json")
+		for _, mark := range []string{"grafana", "mixin", "__inputs", "datasource", "gnetId", "schemaVersion"} {
+			if strings.Contains(strings.ToLower(string(raw)), strings.ToLower(mark)) {
+				t.Errorf("%s: holds %q", tpl.ID, mark)
+			}
+		}
+	}
+}
+
+func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testing.T) {
+	byID := map[string]Template{}
+	for _, tpl := range All() {
+		byID[tpl.ID] = tpl
+	}
+	for _, id := range []string{"k8s-workloads", "k8s-pod-health"} {
+		var ns bool
+		for _, v := range byID[id].Dashboard.Spec.Variables {
+			ns = ns || v.Name == "namespace" && v.Kind == model.VarQuery && !v.Multi && !v.IncludeAll
+		}
+		if !ns {
+			t.Errorf("%s: no single-choice namespace variable", id)
+		}
+		for pid, p := range byID[id].Dashboard.Spec.Panels {
+			for _, q := range p.Queries {
+				if strings.Contains(q.Expr, "by (namespace, pod") && !strings.Contains(q.Expr, `namespace="$namespace"`) {
+					t.Errorf("%s: %s reads every pod of the cluster: %s", id, pid, q.Expr)
+				}
+			}
+		}
+	}
+	for _, id := range []string{"service-overview", "service-overview-otel"} {
+		tpl, ok := byID[id]
+		if !ok || tpl.Variant != "service-overview" {
+			t.Fatalf("%s: missing or not in the service-overview group", id)
+		}
+		for pid, p := range tpl.Dashboard.Spec.Panels {
+			for _, q := range p.Queries {
+				if !strings.Contains(q.Expr, `span_kind="SPAN_KIND_SERVER"`) {
+					t.Errorf("%s: %s counts spans of every kind: %s", id, pid, q.Expr)
+				}
+			}
+		}
+	}
+	for _, n := range byID["service-overview-otel"].Requires {
+		if strings.HasPrefix(n, "traces_spanmetrics_") {
+			t.Errorf("the OpenTelemetry variant reads Tempo's name %s", n)
+		}
+	}
+	for _, n := range byID["service-overview"].Requires {
+		if strings.HasPrefix(n, "traces_span_metrics_") {
+			t.Errorf("the Tempo variant reads the OpenTelemetry name %s", n)
+		}
+	}
+}

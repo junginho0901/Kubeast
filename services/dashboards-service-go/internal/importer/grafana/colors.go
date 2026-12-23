@@ -11,7 +11,7 @@ import (
 // the hue alone decides the token.
 var namedTokens = map[string]string{
 	"green": "state-ok", "red": "state-crit", "orange": "state-warn", "yellow": "state-warn",
-	"blue": "state-info", "purple": "series-5",
+	"blue": "state-info", "purple": "series-2",
 	"text": "neutral", "transparent": "neutral", "white": "neutral", "black": "neutral",
 }
 
@@ -20,10 +20,11 @@ var namedTokens = map[string]string{
 // imported: "yellow" reads as state-warn, and the import keeps "yellow" too.
 var tokenColors = map[string]string{
 	"state-ok": "green", "state-crit": "red", "state-warn": "orange", "state-info": "blue",
-	"series-5": "purple", "neutral": "text",
+	"series-2": "purple", "neutral": "text",
 	// Grafana's classic palette for the series tokens without a name
-	"series-1": "#7EB26D", "series-2": "#EAB839", "series-3": "#6ED0E0", "series-4": "#EF843C",
-	"series-6": "#1F78C1", "series-7": "#BA43A6", "series-8": "#705DA0", "series-9": "#508642", "series-10": "#CCA300",
+	// each of the hue of the theme's token (index.css): sky, emerald, amber, red, pink, cyan, lime, orange, violet
+	"series-1": "#1F78C1", "series-5": "#E24D42", "series-3": "#7EB26D", "series-4": "#EAB839",
+	"series-6": "#BA43A6", "series-7": "#6ED0E0", "series-8": "#9AC48A", "series-9": "#EF843C", "series-10": "#A352CC",
 }
 
 // ColorOf is the Grafana colour a theme token is exported as.
@@ -119,6 +120,6 @@ func byHue(r, g, b float64) string {
 	case h < 260:
 		return "state-info"
 	default:
-		return "series-5"
+		return "series-2"
 	}
 }

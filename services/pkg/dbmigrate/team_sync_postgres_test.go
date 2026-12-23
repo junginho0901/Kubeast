@@ -17,8 +17,8 @@ func columnExists(t *testing.T, pool *pgxpool.Pool, table, column string) bool {
 	return ok
 }
 
-// 00043 goes up, down and up again; down drops the membership table and leaves the external_id column and the synced
-// teams' rows, which a build before it never reads (it lists type 'team' only), so the hand-made teams list is the
+// 00043 (the same file 0.8.4 carries) goes up, down and up again, the dashboards' migrations 00044 and later going down
+// with it; down drops the membership table and leaves the external_id column and the synced teams' rows, which a build before it never reads (it lists type 'team' only), so the hand-made teams list is the
 // same before and after, and the synced team is the same row (same id) once up again.
 func TestPostgresTeamSyncMigrationUpDownUp(t *testing.T) {
 	pool := freshDatabase(t)
@@ -68,7 +68,7 @@ func TestPostgresTeamSyncMigrationUpDownUp(t *testing.T) {
 	if !columnExists(t, pool, "organizations", "external_id") || handTeams() != before {
 		t.Fatal("after up again")
 	}
-	// the same group signing in again finds the same team (the same id)
+	// the same group signing in again finds the same team, so what was shared with it is shared again
 	var again int
 	if err := pool.QueryRow(ctx, `SELECT id FROM organizations WHERE type = 'oidc_team' AND external_id = 'g'`).Scan(&again); err != nil || again != ssoID {
 		t.Fatalf("after up again the team is id %d, was %d (%v)", again, ssoID, err)

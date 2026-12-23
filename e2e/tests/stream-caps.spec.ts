@@ -264,9 +264,10 @@ test.describe('terminals and followed logs past an account\'s cap', () => {
       await page.goto(`/cluster-view?cluster=${CLUSTER}`)
       await page.getByPlaceholder(/Search pod name|Pod 이름/i).fill(POD)
       await page.getByTestId('cluster-view-node').locator('button').filter({ hasText: POD }).first().click()
-      const area = page.locator('pre.whitespace-pre-wrap').first()
-      await expect(area).toContainText(`» ${tr('serverShutdown.followLimit')}`, { timeout: 20_000 })
-      expect(await area.innerText()).not.toContain('caps-line-')
+      const area = page.getByTestId('pod-log-box')
+      await expect(page.getByTestId('log-stopped')).toContainText(tr('serverShutdown.followLimit'), { timeout: 20_000 })
+      // nothing was read, which is not a log without lines
+      await expect(area).toBeEmpty()
 
       const failed = await failedRows(request, 'k8s.pod.logs.read')
       expect(failed.length - failedBefore, JSON.stringify(failed)).toBe(2) // the stream above and the Logs tab
@@ -279,7 +280,7 @@ test.describe('terminals and followed logs past an account\'s cap', () => {
         await page.getByPlaceholder(/Search pod name|Pod 이름/i).fill(POD)
         await page.getByTestId('cluster-view-node').locator('button').filter({ hasText: POD }).first().click()
         await page.waitForTimeout(1_000)
-        return (await page.locator('pre.whitespace-pre-wrap').first().innerText()).includes('caps-line-5')
+        return (await page.getByTestId('pod-log-box').innerText()).includes('caps-line-5')
       }, { timeout: 45_000, intervals: [3_000] }).toBe(true)
     } finally {
       held.forEach((f) => f.stop())

@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ColumnsMenu } from '@/components/ColumnsMenu'
 import { PageSizeSelect } from '@/components/PageSizeSelect'
 
 interface Props {
@@ -18,6 +20,12 @@ interface Props {
    */
   endsPage?: boolean
   testId?: string
+  /**
+   * The table's id for the Columns choice (utils/tableColumns): the address without its leading slash (`workloads/pods`), with
+   * `#name` where a page has two tables. Every footer that shows the rows-per-page choice has one, and no two are the same;
+   * the table it hides columns of is the one in this footer's parent.
+   */
+  columnsId?: string
 }
 
 const pagerButton =
@@ -25,13 +33,14 @@ const pagerButton =
 
 // The footer of every list table: rows per page, the range shown and the page buttons — always there, also with
 // one page or no rows, so a list never changes shape with its row count.
-export function ListPager({ currentPage, totalPages, total, counted = true, rowsPerPage, onPageChange, showPageSize = true, endsPage = showPageSize, testId = 'list-pager' }: Props) {
+export function ListPager({ currentPage, totalPages, total, counted = true, rowsPerPage, onPageChange, showPageSize = true, endsPage = showPageSize, testId = 'list-pager', columnsId }: Props) {
   const { t } = useTranslation()
+  const rootRef = useRef<HTMLDivElement>(null)
   const pages = Math.max(1, totalPages)
   return (
     // wraps on a narrow screen (the rows-per-page choice, the range and the buttons do not fit 600 px in one row)
     // instead of widening the page
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-t border-hairline shrink-0" data-testid={testId} data-rows-per-page={rowsPerPage}>
+    <div ref={rootRef} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-t border-hairline shrink-0" data-testid={testId} data-rows-per-page={rowsPerPage}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
         {showPageSize && <PageSizeSelect />}
         {!counted
@@ -45,8 +54,10 @@ export function ListPager({ currentPage, totalPages, total, counted = true, rows
               defaultValue: 'Showing {{start}}-{{end}} of {{total}}',
             })}
       </div>
-      {/* list-pager-pages: a footer that ends a page, kept clear of the floating chat button (index.css) */}
+      {/* list-pager-pages: a footer that ends a page, kept clear of the floating chat button (index.css). The Columns button
+          is on this side: with the detail drawer open the chat button rests over the left side's end. */}
       <div className={`${endsPage ? 'list-pager-pages ' : ''}flex items-center gap-2`}>
+        {showPageSize && columnsId && <ColumnsMenu columnsId={columnsId} anchorRef={rootRef} />}
         <button type="button" onClick={() => onPageChange(Math.max(1, currentPage - 1))} disabled={currentPage <= 1} className={pagerButton}>
           {t('common.prev', 'Prev')}
         </button>

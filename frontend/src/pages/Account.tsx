@@ -10,6 +10,7 @@ import ApiKeysSection from './account/ApiKeysSection'
 import OAuthGrantsSection from './account/OAuthGrantsSection'
 import { useAccountSectionsReady } from './account/accountReady'
 import NodeShellSection from './account/NodeShellSection'
+import TimeZoneSection from './account/TimeZoneSection'
 import { wrongCurrentPassword } from './account/passwordChange'
 import { COLOR_MODES, setColorMode, useColorMode } from '@/utils/colorMode'
 import { passwordFailureText } from '@/utils/passwordRule'
@@ -244,11 +245,13 @@ export default function Account() {
                   colorMode === mode ? 'bg-primary-600 text-white' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'
                 }`}
               >
-                {tr(`account.colorMode.${mode}`, { default: 'Default', dark: 'Dark', light: 'Light', contrast: 'High contrast' }[mode])}
+                {tr(`account.colorMode.${mode}`, { default: 'Default', dark: 'Dark', light: 'Light', hc: 'High contrast' }[mode])}
               </button>
             ))}
           </div>
         </div>
+
+        <TimeZoneSection />
 
         <NodeShellSection ready={sectionsReady} />
         </div>
@@ -300,7 +303,7 @@ export default function Account() {
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
                   placeholder="••••••••"
                   autoComplete="current-password"
                   aria-invalid={currentRefused || undefined}
@@ -321,7 +324,7 @@ export default function Account() {
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
                   placeholder={tr('account.password.minLength', 'At least 4 characters')}
                   autoComplete="new-password"
                 />
@@ -335,7 +338,7 @@ export default function Account() {
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
                   placeholder={tr('account.password.confirmPlaceholder', 'Type again')}
                   autoComplete="new-password"
                 />

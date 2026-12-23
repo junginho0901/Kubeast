@@ -43,7 +43,7 @@ func TestGetPodPage_SaysTheOwnerItKept(t *testing.T) {
 	if err != nil || first == nil {
 		t.Fatalf("the first page: %+v (%v)", first, err)
 	}
-	if first.Filters != (PodPageFilters{Namespace: "a", Owner: "DaemonSet/ds"}) || first.Total != 1 {
+	if !reflect.DeepEqual(first.Filters, PodPageFilters{Namespace: "a", Owner: "DaemonSet/ds"}) || first.Total != 1 {
 		t.Fatalf("filters %+v total %d, want owner DaemonSet/ds and one pod", first.Filters, first.Total)
 	}
 	q.Revision = first.Revision

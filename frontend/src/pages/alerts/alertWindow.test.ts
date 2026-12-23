@@ -23,11 +23,44 @@ describe('the alert window', () => {
     expect(source).not.toContain('rounded-sm')
   })
 
+  it('draws the Details panels of the modules on above the handling section, none of the console\'s own', () => {
+    expect(source).toContain('const extraPanels = alertPanels(enabledModules(MODULES, modulesOn.names))')
+    expect(source.indexOf('{extraPanels.map(')).toBeGreaterThan(source.indexOf('data-testid="alert-open-in-dashboards"'))
+    expect(source.indexOf('{extraPanels.map(')).toBeLessThan(source.indexOf('data-testid="alert-handling-section"'))
+    // what a panel reads (a log, events) is for the person's eyes: it is not handed on to the AI context of the window
+    const context = source.slice(source.indexOf('useAIContext(data ?'), source.indexOf('const failed = save.error'))
+    expect(context).not.toMatch(/extraPanels|enrich|logs/i)
+  })
+
+  it('draws the screen tabs of the modules on only for a grant with no namespace limit, and the panel only once pressed', () => {
+    expect(source).toContain('clusterNamespaces?.length ? [] : alertScreenTabs(')
+    expect(source).toContain('{activeScreenTab && (')
+    expect(source).not.toMatch(/useEffect\([^)]*setScreenTab/)
+    // each other tab (status, Incidents, Silences) leaves the module's tab
+    expect(source).toContain('setShowSilences(false); setShowIncidents(false); setShowRouting(false); setScreenTab(null) }}')
+    expect(source).toContain('setShowIncidents(true); setShowSilences(false); setShowRouting(false); setScreenTab(null) }}')
+    expect(source).toContain('setShowSilences(true); setShowIncidents(false); setShowRouting(false); setScreenTab(null) }}')
+    expect(source).toContain('setShowRouting(true); setShowSilences(false); setShowIncidents(false); setScreenTab(null) }}')
+  })
+
+  it('shows the Routing tab only where the alert store is on and the person reads the whole cluster\'s pods, not to a grant limited to namespaces', () => {
+    expect(source).toContain("const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')")
+    expect(source).toContain('const routingShown = showRouting && storeReadable && !activeScreenTab')
+    expect(source).toContain('{storeReadable && (')
+    // the Silences tab is held to the same guard, and the inbox-off page says why
+    expect(source).toContain('{silencesShown && storeReadable && <SilenceList')
+    expect(source).toContain('const storeForbidden = storeOn && !storeReadable')
+    expect(source).toContain('(forbidden || (inboxOff && storeForbidden))')
+    // another cluster's explain is never read: the tab starts again with the cluster
+    expect(source).toContain('<RoutingTab key={currentCluster} />')
+  })
+
   it('gives a user limited to namespaces, or without pod read, no Silences tab and the no-permission notice instead of the list', () => {
-    expect(source).toContain("const storeReadable = storeOn && has('resource.pod.read') && !clusterNamespaces?.length")
+    expect(source).toContain("const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')")
     expect(source).toMatch(/\{storeReadable && \(\s*<button[^>]*\s+type="button"\s+onClick=\{\(\) => \{ setShowSilences\(true\)/)
     expect(source).toContain('{silencesShown && storeReadable && <SilenceList')
-    expect(source).toMatch(/silencesShown && storeOn && !storeReadable && \([\s\S]*?data-testid="alert-silences-forbidden"[\s\S]*?\{forbiddenText\}/)
+    // with the inbox off the page is the silences: the notice stands there; with it on the inbox's own refusal shows it
+    expect(source).toMatch(/\{\(forbidden \|\| \(inboxOff && storeForbidden\)\) && \([\s\S]*?\{forbiddenText\}/)
     expect(source).not.toContain('{silencesShown && storeOn && <SilenceList')
   })
 

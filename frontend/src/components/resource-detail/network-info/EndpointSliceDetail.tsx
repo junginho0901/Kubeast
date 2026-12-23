@@ -7,7 +7,8 @@ import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from '../De
 import { eventsForAI, fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
-import { DescribeFailure, ListReadFailure, DescribeStale } from '../DescribeFailure'
+import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { PodsReadNote } from '../PodsReadNote'
 
 interface Props {
   name: string
@@ -155,10 +156,9 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
       )}
 
       {serviceName !== '-' && (
-        <InfoSection title={peersError && !Array.isArray(nsSlices) ? 'Peer EndpointSlices for {{service}}' : 'Peer EndpointSlices for {{service}} ({{n}})'} titleValues={{ service: serviceName, n: peerSlices.length }}>
-          {peersError && !Array.isArray(nsSlices) ? (
-            <ListReadFailure error={peersError} list={`Peer EndpointSlices for ${serviceName}`} />
-          ) : peerSlices.length === 0 ? (
+        <InfoSection title={!Array.isArray(nsSlices) ? 'Peer EndpointSlices for {{service}}' : 'Peer EndpointSlices for {{service}} ({{n}})'} titleValues={{ service: serviceName, n: peerSlices.length }}>
+          <PodsReadNote pods={{ unread: !Array.isArray(nsSlices), error: peersError }} list={`Peer EndpointSlices for ${serviceName}`} />
+          {!Array.isArray(nsSlices) ? null : peerSlices.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No other EndpointSlice for this Service in the namespace.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

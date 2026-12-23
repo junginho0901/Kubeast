@@ -39,6 +39,8 @@ export interface InvestigationToolCall {
   error?: string
   // The identity the call reached the cluster as (absent when it reached none)
   access?: ToolAccess
+  // "Open in Explore" for a metric, log or trace read: made by the server from the call's own query (utils/exploreLinks)
+  explore_links?: { store: string; query: string; path: string }[]
 }
 
 // A call number of the report's rca block, given with the call it names (its place in tool_calls, from 1).

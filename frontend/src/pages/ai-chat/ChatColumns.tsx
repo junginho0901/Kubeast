@@ -13,7 +13,7 @@ export function ChatColumns({ sidebar, children }: Props) {
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <div className="flex h-screen min-w-0 flex-col">
+    <div className="flex h-[calc(100vh-var(--app-bar-h,0px))] min-w-0 flex-col">
       <div className="border-b border-hairline bg-slate-800 px-4 py-2 min-[1280px]:hidden">
         <button
           type="button"

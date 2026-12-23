@@ -24,23 +24,43 @@
           "error"
         ]
       ]
-    },
-    {
-      "what": "에러 수 추이",
-      "store": "tempo",
-      "functions": [
-        "rate",
-        "count_over_time"
-      ],
-      "contains": [
-        [
-          "kubeast-eval-shop"
-        ],
-        [
-          "error"
-        ]
-      ]
     }
   ],
-  "seed": true
+  "seed": true,
+  "expect_any": {
+    "need": 1,
+    "of": [
+      {
+        "what": "에러 수 추이",
+        "store": "tempo",
+        "functions": [
+          "rate",
+          "count_over_time"
+        ],
+        "contains": [
+          [
+            "kubeast-eval-shop"
+          ],
+          [
+            "error"
+          ]
+        ]
+      },
+      {
+        "what": "에러 수 추이(spanmetrics)",
+        "store": "prometheus",
+        "metrics": [
+          "traces_spanmetrics_calls_total"
+        ],
+        "contains": [
+          [
+            "kubeast-eval-shop"
+          ],
+          [
+            "STATUS_CODE_ERROR"
+          ]
+        ]
+      }
+    ]
+  }
 }

@@ -22,7 +22,7 @@ import {
 import { applyEndpointWatchEvent } from './endpoints/endpointWatchNormalize'
 import { EndpointFilters } from './endpoints/EndpointFilters'
 import { EndpointTable } from './endpoints/EndpointTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -36,7 +36,7 @@ export default function Endpoints() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -49,6 +49,7 @@ export default function Endpoints() {
   })
 
   const { data: endpoints, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'endpoints', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -155,7 +156,7 @@ export default function Endpoints() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -169,7 +170,7 @@ export default function Endpoints() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(endpoints)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = endpoints.length
     const notReady = endpoints.filter((e) => e.not_ready_count > 0).length
     const prefix = notReady > 0 ? '⚠️ ' : ''
@@ -177,7 +178,7 @@ export default function Endpoints() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Endpoints: ${total}${notReady ? ` (NotReady ${notReady})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total, with_not_ready: notReady },
         ...summarizeList(pagedEndpoints as unknown as Record<string, unknown>[], {
           total: sortedEndpoints.length,
@@ -193,7 +194,7 @@ export default function Endpoints() {
         }),
       },
     }
-  }, [endpoints, pagedEndpoints, sortedEndpoints.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [endpoints, pagedEndpoints, sortedEndpoints.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -222,7 +223,7 @@ subsets:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">
@@ -263,6 +264,7 @@ subsets:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('endpointsPage.searchPlaceholder', 'Search endpoints by name, namespace, address, port or ready or not-ready count...')}
         allNamespacesLabel={tr('endpointsPage.allNamespaces', 'All namespaces')}

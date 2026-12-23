@@ -18,4 +18,7 @@ func RegisterCustomResources(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/custom-resources/{group}/{version}/{plural}", h.GetCustomResourceInstances)
 	r.Get("/api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}/describe", h.DescribeCustomResourceInstance)
 	r.Delete("/api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}", h.DeleteCustomResourceInstance)
+
+	// The Argo CD, Flux and Argo Rollouts lists, a summary of each object
+	r.Get("/api/v1/gitops/{tool}", h.GetGitopsApps)
 }

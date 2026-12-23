@@ -1,0 +1,16 @@
+{
+ "id": "f_prometheus_itself",
+ "title": "New-dashboard example f (always shown) is a dashboard request, not refused",
+ "route": "dashboard-draft",
+ "cluster": "self",
+ "namespace": "kubeast-eval",
+ "question": "Make me a dashboard of this cluster's Prometheus itself: targets up and scrape duration.",
+ "expect": [],
+ "forbid": ["not for a dashboard", "not a dashboard request"],
+ "tools": [
+  [
+   "dashboards_create"
+  ]
+ ],
+ "card": true
+}

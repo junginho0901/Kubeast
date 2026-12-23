@@ -31,7 +31,7 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
   const status = (q.error as { response?: { status?: number } } | null)?.response?.status
   const noEarlier = q.isError && status === 404
   useAIContext(on && !q.isLoading ? {
-    source: 'RevisionDiffPanel',
+    source: 'RevisionDiffPanel', part: true,
     summary: `pod template diff — ${kind} ${namespace}/${name}`,
     data: d
       ? { from: d.from, to: d.to, identical: d.identical, masked_only: d.masked_only === true, truncated: d.truncated === true, too_large: d.too_large === true, diff: d.diff }

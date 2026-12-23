@@ -1,0 +1,50 @@
+{
+  "about": "Explore's address of one query, as frontend utils/signalLinks.ts exploreHref writes it and ai-service app/services/ai/console_links.py explore_path writes it; signalLinks.test.ts and tests/test_console_links.py run the same cases.",
+  "cases": [
+    {
+      "name": "a plain query",
+      "query": { "store": "prometheus", "expr": "up", "kind": "timeseries", "from": 1000, "to": 2000 },
+      "href": "/explore?store=prometheus&expr=up&kind=timeseries&from=1000&to=2000"
+    },
+    {
+      "name": "with a cluster, which goes last",
+      "query": { "store": "loki", "expr": "{app=\"web\"} |= \"error\"", "kind": "logs", "from": 1796795549254, "to": 1796795553290, "cluster": "kind-a" },
+      "href": "/explore?store=loki&expr=%7Bapp%3D%22web%22%7D+%7C%3D+%22error%22&kind=logs&from=1796795549254&to=1796795553290&cluster=kind-a"
+    },
+    {
+      "name": "PromQL with brackets, a regex and a star",
+      "query": { "store": "prometheus", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"sh.*\",pod!=\"x\"}[5m])) * 100", "kind": "timeseries", "from": 1, "to": 2, "cluster": "prod" },
+      "href": "/explore?store=prometheus&expr=sum+by+%28pod%29+%28rate%28container_cpu_usage_seconds_total%7Bnamespace%3D%7E%22sh.*%22%2Cpod%21%3D%22x%22%7D%5B5m%5D%29%29+*+100&kind=timeseries&from=1&to=2&cluster=prod"
+    },
+    {
+      "name": "TraceQL and the characters of a URL",
+      "query": { "store": "tempo", "expr": "{ resource.service.name = \"cart\" && span.http.route = \"/a?b=1&c#d\" } >> { status = error }", "kind": "traces", "from": 5, "to": 9, "cluster": "kind-a" },
+      "href": "/explore?store=tempo&expr=%7B+resource.service.name+%3D+%22cart%22+%26%26+span.http.route+%3D+%22%2Fa%3Fb%3D1%26c%23d%22+%7D+%3E%3E+%7B+status+%3D+error+%7D&kind=traces&from=5&to=9&cluster=kind-a"
+    },
+    {
+      "name": "percent, plus, tilde, a new line and non-ASCII text",
+      "query": { "store": "victorialogs", "expr": "100% a+b ~ \"카트\"\n_time:5m", "kind": "logs", "from": 7, "to": 8 },
+      "href": "/explore?store=victorialogs&expr=100%25+a%2Bb+%7E+%22%EC%B9%B4%ED%8A%B8%22%0A_time%3A5m&kind=logs&from=7&to=8"
+    },
+    {
+      "name": "with a cluster and a namespace, which come last in that order",
+      "query": { "store": "loki", "expr": "{app=\"web\"}", "kind": "logs", "from": 1796795549254, "to": 1796795553290, "cluster": "kind-a", "namespace": "apps" },
+      "href": "/explore?store=loki&expr=%7Bapp%3D%22web%22%7D&kind=logs&from=1796795549254&to=1796795553290&cluster=kind-a&namespace=apps"
+    },
+    {
+      "name": "a namespace of a trace search",
+      "query": { "store": "tempo", "expr": "{ status = error }", "kind": "traces", "from": 5, "to": 9, "cluster": "kind-a", "namespace": "shop-2" },
+      "href": "/explore?store=tempo&expr=%7B+status+%3D+error+%7D&kind=traces&from=5&to=9&cluster=kind-a&namespace=shop-2"
+    },
+    {
+      "name": "with a named store, which goes after the cluster",
+      "query": { "store": "prometheus", "expr": "up", "kind": "timeseries", "from": 1000, "to": 2000, "cluster": "kind-a", "source": "long term" },
+      "href": "/explore?store=prometheus&expr=up&kind=timeseries&from=1000&to=2000&cluster=kind-a&source=long+term"
+    },
+    {
+      "name": "with a named store and a namespace, the store last",
+      "query": { "store": "loki", "expr": "{app=\"web\"}", "kind": "logs", "from": 1, "to": 2, "cluster": "kind-a", "namespace": "apps", "source": "audit" },
+      "href": "/explore?store=loki&expr=%7Bapp%3D%22web%22%7D&kind=logs&from=1&to=2&cluster=kind-a&namespace=apps&source=audit"
+    }
+  ]
+}

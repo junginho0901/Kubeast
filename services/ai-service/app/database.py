@@ -96,9 +96,13 @@ INTERRUPTED_RESULT = (
 )
 # An approved call closed without running because its ai.tool.approve row could not be stored (fail-closed).
 AUDIT_UNAVAILABLE_RESULT = "audit unavailable"
+# A pending card of the dashboards builder that a newer card of the same chat replaced (dashboard_builder.supersede):
+# it ended expired and can no longer be approved.
+SUPERSEDED_RESULT = "replaced by a newer plan"
 # The sentences ai-service itself writes into tool_approvals.result, by the catalog key the screen words them with
 # (aiChat.approval.result.<key>); any other result is the tool's own output and has no key.
-APPROVAL_RESULT_KEYS = {INTERRUPTED_RESULT: "interrupted", AUDIT_UNAVAILABLE_RESULT: "audit_unavailable"}
+APPROVAL_RESULT_KEYS = {INTERRUPTED_RESULT: "interrupted", AUDIT_UNAVAILABLE_RESULT: "audit_unavailable",
+                        SUPERSEDED_RESULT: "superseded"}
 
 
 def late_result_note(status: str) -> str:
@@ -290,7 +294,7 @@ class ClaudeCodeSlot(Base):
 
 # Schema version this build needs — the newest file in
 # services/pkg/dbmigrate/migrations (goose records it in goose_db_version).
-REQUIRED_SCHEMA_VERSION = 43
+REQUIRED_SCHEMA_VERSION = 61
 
 
 async def read_schema_version(engine) -> int:
@@ -713,6 +717,41 @@ class DatabaseService:
                 await db.commit()
         except Exception as e:
             logger.warning("tool approvals: could not expire waiting calls: %s", e.__class__.__name__)
+
+    async def supersede_tool_approvals(self, *, session_id: str, user_id: str, keep_id: str, tool: str,
+                                       dashboard_id: Optional[str] = None) -> List[str]:
+        """The pending cards of this conversation and person that a newer card (keep_id) replaces: the same tool and the
+        same target as the newer card's own arguments (dashboard_builder.card_target: a create's name, else title, in its
+        folder; a change's dashboard), and with dashboard_id the same dashboard (args id, read without case). A card of
+        another target is left waiting. Each ends expired with SUPERSEDED_RESULT and a masked copy of its arguments, as a
+        card nobody decided in time does; one decided meanwhile is left as it is. Returns the ids it ended, oldest first."""
+        from sqlalchemy import select
+
+        from app.services.ai.dashboard_builder import card_target
+        from app.services.audit_target import kept_tool_args
+
+        keep = await self.get_tool_approval(keep_id)
+        target = card_target(tool, keep.args if keep is not None else None)
+        if target is None:
+            return []
+        async with self.async_session() as db:
+            rows = (await db.execute(
+                select(ToolApproval).where(
+                    ToolApproval.session_id == session_id, ToolApproval.user_id == user_id, ToolApproval.status == "pending",
+                    ToolApproval.tool == tool, ToolApproval.id != keep_id,
+                ).order_by(ToolApproval.created_at)
+            )).scalars().all()
+        ended = []
+        for row in rows:
+            if dashboard_id is not None and str((row.args or {}).get("id") or "").lower() != dashboard_id.lower():
+                continue
+            if card_target(tool, row.args) != target:
+                continue
+            moved = await self.transition_tool_approval(row.id, "pending", status="expired", result=SUPERSEDED_RESULT,
+                                                        decided_at=utcnow(), args=kept_tool_args(row.args))
+            if moved is not None:
+                ended.append(row.id)
+        return ended
 
     async def close_interrupted_tool_approvals(self, approval_id: Optional[str] = None, limit: int = 50) -> int:
         """Approved calls whose run never wrote its outcome, because the ai-service running it stopped (out of memory, a

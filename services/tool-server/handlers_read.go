@@ -100,6 +100,9 @@ func handleGetResources(ctx context.Context, args map[string]interface{}, header
 	if outputExpression(output) && strings.TrimSpace(out) == "" && readsMaskedValues(ctx, output) {
 		return "# " + maskedValuesNote, nil
 	}
+	if output == "wide" {
+		out = maskColumns(ctx, out)
+	}
 	// an expression prints nothing for an unset field as well
 	if (resultDetails() || (pastHints() && isEventsKind(resourceType))) && resourceName == "" && !outputExpression(output) {
 		out = withListReason(out, listEmpty(resourceType, namespace, allNamespaces))

@@ -45,7 +45,7 @@ describe('a window straight in ModalOverlay is a dialog named by its heading', (
     expect(r.attrs['aria-label']).toBe('Exec web-1')
     expect(r.attrs['aria-labelledby']).toBeUndefined()
     const src = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8')
-    expect(src('components/resource-detail/PodInfo.tsx')).toContain("label={tr('pod.exec.windowLabel'")
+    expect(src('components/resource-detail/pod-terminal/PodTerminals.tsx')).toContain("label={tr('pod.exec.windowLabel'")
     expect(src('components/resource-detail/node-info/NodeActions.tsx')).toContain("label={tr('nodes.shell.windowLabel'")
   })
 })

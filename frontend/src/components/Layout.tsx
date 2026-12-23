@@ -1,10 +1,11 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
-import { useCallback, useMemo, useState, useEffect, Suspense, type ComponentType } from 'react'
+import { useCallback, useContext, useMemo, useState, useEffect, lazy, Suspense, type ComponentType } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Activity, LogOut } from 'lucide-react'
+import { Activity, LogOut, Search } from 'lucide-react'
 import { api } from '@/services/api'
-import { logoutSession } from '@/services/auth'
+import { askBeforeSignOut, logoutSession } from '@/services/auth'
+import { ConfirmContext } from '@/services/confirm'
 import { useSignInOnSessionEnd } from '@/hooks/useSignInOnSessionEnd'
 import ForbiddenBanner from './ForbiddenBanner'
 import WatchProblemNotice from './WatchProblemNotice'
@@ -16,7 +17,16 @@ import PendingApproval from './PendingApproval'
 import FloatingAIChat from './FloatingAIChat'
 import { BetaTag } from './BetaTag'
 import ClusterPicker from './ClusterPicker'
+import { ClusterBand } from './ClusterMark'
+import { markOf, markSummary } from './clusterMarkStyle'
+import { goToShortcutNames, useGoToShortcut } from './goto/useGoToShortcut'
+import { clearRecent, rememberRecent } from './goto/recent'
+import { fromParam } from './detailParam'
+import { useAIContext } from '@/hooks/useAIContext'
+import { isMacPlatform } from '@/hooks/useChatShortcut'
 import ClusterSwitchProgress from './ClusterSwitchProgress'
+import SidebarShell from './SidebarShell'
+import { useMenuWindowOpen } from '@/utils/narrowSidebar'
 import RouteFallback from './RouteFallback'
 import ScreenBoundary from './ScreenBoundary'
 import { useCluster } from '../contexts/ClusterContext'
@@ -29,9 +39,17 @@ import ClusterGate from './ClusterGate'
 import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor, costEnabled, policyReportsEnabled } from '@/utils/features'
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
 import { ADMIN_PAGE_PERMISSIONS, isGlobalAdmin, readsHygiene } from '@/utils/adminAccess'
-import { MODULES, alertTabs, enabledModules, menuGroups, moduleRoutes } from '@/modules/registry'
+import { MODULES, alertTabs, chatChartActions, enabledModules, goToSources, menuGroups, moduleOverlays, moduleRoutes } from '@/modules/registry'
 import { ModuleSlotsContext } from '@/modules/ModuleSlotsContext'
 import { useModulesOn } from '@/modules/useModulesOn'
+import type { MenuBelowProps } from '@/modules/contract'
+import { kioskActive } from '@/utils/kiosk'
+import { useObsSources } from '@/hooks/useObsSources'
+import { obsLineSwitches, obsMenuSwitches } from '@/utils/obsMenu'
+import { ChatChartActionsContext } from '@/contexts/ChatChartActionsContext'
+
+// the Go to window's code is fetched the first time it is opened
+const GoToWindow = lazy(() => import('./goto/GoToWindow'))
 
 type NavItem = {
   name: string
@@ -48,6 +66,8 @@ type NavItem = {
   permissions?: string[]
   // Shown without the group's menu key: the user holds a key of this entry's own (an all-cluster one).
   ownKey?: boolean
+  // Lines drawn under this entry while its group is open (a module's starred dashboards).
+  below?: ComponentType<MenuBelowProps>
 }
 
 type NavGroup = {
@@ -73,6 +93,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const { currentCluster } = useCluster()
   const queryClient = useQueryClient()
+  const menuOpen = useMenuWindowOpen()
   const [clusterStatus, setClusterStatus] = useState<'connected' | 'disconnected' | 'checking'>('checking')
 
   const {
@@ -138,10 +159,13 @@ export default function Layout() {
     return () => clearInterval(interval)
   }, [])
 
-  const handleLogout = () => {
+  const confirm = useContext(ConfirmContext)
+  const handleLogout = async () => {
+    if (confirm && !(await askBeforeSignOut(me?.id, () => confirm({ title: t('layout.signOutDraftsTitle'), message: t('layout.signOutDraftsMessage'), confirmLabel: t('layout.logout'), danger: true })))) return
     // The session is the HttpOnly cookie; the logout response clears it.
     void logoutSession({ asked: true })
     queryClient.clear()
+    clearRecent()
     navigate('/login')
   }
 
@@ -215,7 +239,21 @@ export default function Layout() {
     const on = enabledModules(MODULES, modulesOn)
     return { routes: moduleRoutes(on).map((r) => r.path), alertTabs: alertTabs(on) }
   }, [modulesOn])
+  // a dashboard's view with ?kiosk=1 draws without the sidebar: only with the module on and the read key held
+  const kiosk = kioskActive({ pathname: location.pathname, search: location.search, moduleOn: modulesOn.includes('dashboards'), mayRead: hasPermission('resource.dashboard.read') })
+  // The data sources of the selected cluster: a menu line of one signal shows only on `on`, never on a guess (unknown).
+  const obs = useObsSources(undefined, { enabled: modulesOn.includes('dashboards') })
+  const { obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles } = obsMenuSwitches(obs)
+  const { obsCalls, obsCoverage, obsStores } = obsLineSwitches(obs, { namespaceLimited: !!clusterNamespaces?.length, canListClusters: hasPermission('admin.clusters.list') })
   const navGroups: NavGroup[] = useMemo(() => menuGroups({
+    obsAny,
+    obsMetrics,
+    obsLogs,
+    obsTraces,
+    obsProfiles,
+    obsCalls,
+    obsCoverage,
+    obsStores,
     ai: aiOn,
     alerts: alertsOn,
     cost: costOn,
@@ -241,9 +279,14 @@ export default function Layout() {
       tag: item.beta ? t('common.beta') : undefined,
       testId: item.testId,
       ownKey: item.ownKey,
+      below: item.below,
       permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
     })),
-  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn])
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn, obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles, obsCalls, obsCoverage, obsStores])
+  // The actions under a chat answer's graph: those of the modules on, for the floating chat and AI Chat alike.
+  const chartActions = useMemo(() => chatChartActions(enabledModules(MODULES, modulesOn)), [modulesOn])
+  // The windows over every screen: those of the modules on.
+  const overlays = useMemo(() => moduleOverlays(enabledModules(MODULES, modulesOn)), [modulesOn])
 
   // What a group lists for this user: its menu key opens it, an entry with a key of its own shows without that.
   const groupItems = useCallback((group: NavGroup) => {
@@ -265,6 +308,27 @@ export default function Layout() {
     return null
   }, [groupItems, location.pathname, location.search, navGroups])
   const activeGroup = active?.group ?? null
+
+  // The Go to window (Ctrl+K / ⌘K): its screens are the menu as drawn for this person, its groups those of the modules on.
+  const [goToOpen, setGoToOpen] = useState(false)
+  const goToScreens = useMemo(() => navGroups.flatMap((g) => groupItems(g).map((item) => ({ name: item.name, href: item.href, group: g.label }))), [navGroups, groupItems])
+  const goToModules = useMemo(() => goToSources(enabledModules(MODULES, modulesOn)), [modulesOn])
+  useGoToShortcut(!kiosk && !menuOpen && !noAccessibleCluster && !!me, goToOpen, () => setGoToOpen(true))
+  const goToKeys = goToShortcutNames(isMacPlatform())
+
+  // What the person has opened lately stays in this tab, for the Go to window's Recent group.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const api = params.get('detailApi')
+    const target = fromParam(params.get('detail'), api)
+    // a custom resource instance is kept with the resource that serves it: its Kind alone may be served by two groups
+    if (target && currentCluster) rememberRecent({ cluster: currentCluster, kind: target.kind === 'CustomResourceInstance' ? String((target.rawJson as { kind?: unknown } | undefined)?.kind ?? target.kind) : target.kind, namespace: target.namespace, name: target.name, ...(api && target.kind === 'CustomResourceInstance' ? { api } : {}) })
+  }, [location.search, currentCluster])
+
+  // The selected cluster's label: a band along the top and a line the chat reads (told only for a cluster that has one).
+  const clusterMark = markOf(accessibleClusters?.find((c) => c.id === currentCluster)?.display_mark)
+  const markText = markSummary(clusterMark)
+  useAIContext(markText && clusterMark ? { source: 'ClusterMark', part: true, summary: markText, data: { cluster_label: clusterMark.label } } : null, [markText])
 
   // Browser tab: "<screen> · Kubeast" (WCAG 2.4.2 Page Titled) — the sidebar's name for the page, or the route's
   // screen name for pages the sidebar does not list (Settings, a Helm release).
@@ -305,19 +369,38 @@ export default function Layout() {
   return (
     <ResourceDetailProvider>
     <ModuleSlotsContext.Provider value={moduleSlots}>
+    <ChatChartActionsContext.Provider value={chartActions}>
     <div className="min-h-screen bg-slate-900">
+      {!kiosk && <ClusterBand mark={clusterMark} />}
+      {goToOpen && (
+        <Suspense fallback={null}>
+          <GoToWindow screens={goToScreens} moduleSources={goToModules} onClose={() => setGoToOpen(false)} />
+        </Suspense>
+      )}
+      {/* the layers beside the page take no focus or press while the narrow window's menu is open over them (SidebarShell) */}
+      <div className="contents" inert={menuOpen ? true : undefined}>
       {/* a drawer, the floating chat or a screen that throws while drawing shows the error in its own place (ScreenBoundary) */}
       {clusterSettled && (
         <ScreenBoundary place="drawer" at={location.pathname + location.search}>
           <ResourceDetailDrawer />
         </ScreenBoundary>
       )}
+      {/* the windows of the modules on that the address asks for (a module's trace view for ?trace=), each fetched then */}
+      {clusterSettled && overlays.filter((o) => o.when(location.search)).map((o) => (
+        <ScreenBoundary key={o.id} place="drawer" at={location.pathname + location.search}>
+          <Suspense fallback={null}><o.overlay /></Suspense>
+        </ScreenBoundary>
+      ))}
       {aiOn && (
         <ScreenBoundary place="chat" at={location.pathname + location.search}>
           <FloatingAIChat />
         </ScreenBoundary>
       )}
-      <div className="fixed inset-y-0 left-0 w-64 bg-slate-800 border-r border-hairline">
+      </div>
+      <SidebarShell
+        kiosk={kiosk}
+        place={location.pathname + location.search}
+        sidebar={
         <div className="flex flex-col h-full">
           <div className="flex items-center gap-3 px-6 border-b border-hairline h-[100px]">
             <img src="/icon.svg" alt="" className="w-8 h-8" data-testid="brand-logo" />
@@ -329,6 +412,20 @@ export default function Layout() {
           </div>
 
           <ClusterPicker />
+
+          <div className="px-4 pt-3">
+            <button
+              type="button"
+              data-testid="goto-open"
+              onClick={() => setGoToOpen(true)}
+              aria-keyshortcuts={goToKeys.aria}
+              className="flex w-full items-center gap-2 rounded-lg border border-control px-3 py-1.5 text-left text-sm text-slate-300 hover:bg-slate-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+            >
+              <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className="flex-1">Go to</span>
+              <kbd className="rounded-sm border border-control px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{goToKeys.label}</kbd>
+            </button>
+          </div>
 
           {/* min-h-0: a flex child defaults to min-height:auto, so without it the nav grows
               past the sidebar and the ADMIN items end up under the account box */}
@@ -362,9 +459,10 @@ export default function Layout() {
                             ? location.pathname === item.href
                             : location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)
                         const Icon = item.icon
+                        const Below = item.below
                         return (
+                          <div key={item.href} className="space-y-0.5">
                           <Link
-                            key={item.href}
                             to={item.href}
                             data-testid={item.testId}
                             title={item.name}
@@ -387,6 +485,8 @@ export default function Layout() {
                               </span>
                             ) : null}
                           </Link>
+                          {Below && <Suspense fallback={null}><Below open={!!openGroups[group.id]} /></Suspense>}
+                          </div>
                         )
                       })}
                       </div>
@@ -399,7 +499,7 @@ export default function Layout() {
           <div className="px-6 py-4">
             <Link
               to="/account"
-              className="block rounded-lg border border-hairline px-3 py-2 hover:bg-slate-700/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600"
+              className="block rounded-lg border border-hairline px-3 py-2 hover:bg-slate-700/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
               title={t('layout.accountTitle')}
             >
               <div className="text-[11px] text-slate-400">{t('layout.account')}</div>
@@ -442,12 +542,11 @@ export default function Layout() {
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="pl-64">
+        }
+      >
         <ClusterSwitchProgress />
         {/* floating-chat-room: the list footers on a page keep their page buttons clear of the floating chat button (index.css) */}
-        <main className={`min-h-screen ${location.pathname === '/ai-chat' ? '' : 'p-8'}${aiOn ? ' floating-chat-room' : ''}`}>
+        <main className={`min-h-[calc(100vh_-_var(--app-bar-h,0px))] ${location.pathname === '/ai-chat' || kiosk ? '' : 'p-8'}${aiOn ? ' floating-chat-room' : ''}`}>
           {/* Remount page content on cluster switch so cluster-specific local UI
               state (selected namespace, filters, open modals) never carries over
               to a different cluster — its namespaces/resources differ. */}
@@ -488,8 +587,9 @@ export default function Layout() {
             </ClusterGate>
           </div>
         </main>
-      </div>
+      </SidebarShell>
     </div>
+    </ChatChartActionsContext.Provider>
     </ModuleSlotsContext.Provider>
     </ResourceDetailProvider>
   )

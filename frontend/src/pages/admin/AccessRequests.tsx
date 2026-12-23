@@ -131,7 +131,7 @@ export default function AccessRequests() {
   const busy = approve.isPending || reject.isPending
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="shrink-0">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-6 h-6 text-slate-400" />
@@ -175,7 +175,7 @@ export default function AccessRequests() {
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder={tr('accessRequests.searchPlaceholder', 'Search by requester, cluster, role, reason or reviewer...')}
           data-testid="access-requests-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 
@@ -291,7 +291,7 @@ export default function AccessRequests() {
           <AdaptiveTableFillerRows count={rowsPerPage - pagedRows.length} columnCount={tab === 'pending' ? 7 : 9} />
         </table>
         </div>
-        <ListPager currentPage={shownPage} totalPages={totalPages} total={total} rowsPerPage={shownLimit} onPageChange={turnPage} testId="access-requests-pager" />
+        <ListPager columnsId="admin/access-requests" currentPage={shownPage} totalPages={totalPages} total={total} rowsPerPage={shownLimit} onPageChange={turnPage} testId="access-requests-pager" />
       </div>
     </div>
   )

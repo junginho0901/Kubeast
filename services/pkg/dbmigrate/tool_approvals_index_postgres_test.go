@@ -65,11 +65,11 @@ func TestPostgresToolApprovalQueriesUseTheirIndexes(t *testing.T) {
 	}
 }
 
-// explain returns the plan the server makes for sql with its one parameter bound (EXPLAIN without ANALYZE, so a
+// explain returns the plan the server makes for sql with its parameters bound (EXPLAIN without ANALYZE, so a
 // DELETE deletes nothing).
-func explain(t *testing.T, ctx context.Context, pool *pgxpool.Pool, sql, arg string) string {
+func explain(t *testing.T, ctx context.Context, pool *pgxpool.Pool, sql string, args ...any) string {
 	t.Helper()
-	rows, err := pool.Query(ctx, "EXPLAIN "+sql, arg)
+	rows, err := pool.Query(ctx, "EXPLAIN "+sql, args...)
 	if err != nil {
 		t.Fatalf("EXPLAIN %s: %v", sql, err)
 	}

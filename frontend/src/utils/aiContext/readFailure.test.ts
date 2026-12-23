@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyReadFailure, failureFields } from './readFailure'
+import { classifyReadFailure, failureFields, failureFieldsOf } from './readFailure'
 
 // A read that did not answer, as a layer tells it: a refusal with the server's reason, else the status and the reason
 // the screen shows (failureText), and no status when no answer came.
@@ -29,5 +29,12 @@ describe('failureFields', () => {
   it('takes the plain names without one', () => {
     expect(failureFields('', { response: { status: 403, data: { detail: 'no' } } })).toEqual({ refused: 'no' })
     expect(failureFields('', { message: 'Network Error' })).toEqual({ failed: { status: undefined, reason: 'Network Error' } })
+  })
+})
+
+describe('failureFieldsOf', () => {
+  it('tells a failure already classified, as failureFields does', () => {
+    expect(failureFieldsOf('status', { refused: true, reason: 'no' })).toEqual({ status_refused: 'no' })
+    expect(failureFieldsOf('', { reason: 'down' })).toEqual({ failed: { status: undefined, reason: 'down' } })
   })
 })

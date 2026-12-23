@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import Editor, { type OnMount } from '@/components/monaco/CodeEditor'
 import { followTabMovesFocus } from '@/components/monaco/tabMovesFocus'
@@ -29,6 +29,10 @@ type Labels = {
   refreshing: string
 }
 
+// What a window that shows what a save would change is given: the text a save would send, the text the edit began from, and
+// the two ways out. onApply saves as the Apply button does and closes the window first, so a refusal is said in the editor.
+export type YamlPreviewArgs = { text: string; opened: string; applying: boolean; onBack: () => void; onApply: () => void }
+
 type YamlEditorProps = {
   value?: string
   canEdit: boolean
@@ -47,6 +51,9 @@ type YamlEditorProps = {
   labels: Labels
   // One line under the hint, for what a save of this object does beyond what the text says.
   note?: string
+  // With it the toolbar has Preview changes beside Apply, on while the text differs from where the edit began. It never saves
+  // and never stands between the text and Apply.
+  renderPreview?: (args: YamlPreviewArgs) => ReactNode
 }
 
 export default function YamlEditor({
@@ -64,6 +71,7 @@ export default function YamlEditor({
   showInlineApplied = true,
   labels,
   note,
+  renderPreview,
 }: YamlEditorProps) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(value || '')
@@ -78,6 +86,7 @@ export default function YamlEditor({
   // Monaco's own Tab switch (Ctrl+M, Ctrl+Shift+M on a Mac), read back from Monaco so the hint follows it.
   const [tabMovesFocus, setTabMovesFocus] = useState(false)
   const [editorMounted, setEditorMounted] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
   const editButtonRef = useRef<HTMLButtonElement>(null)
   const applyButtonRef = useRef<HTMLButtonElement>(null)
@@ -193,6 +202,12 @@ export default function YamlEditor({
     }
   }
 
+  const sentText = draft.replace(/\t/g, '  ')
+  const applyFromPreview = () => {
+    setPreviewing(false)
+    void handleApply()
+  }
+
   // What the last press came to, said once the focus has moved, or when it will not move
   const result = toast ?? (applyError ? { type: 'error' as const, message: applyError } : showInlineApplied && applySuccess ? { type: 'success' as const, message: labels.applied } : null)
   const settled = !isApplying && (!focusNext || !isReady)
@@ -230,6 +245,18 @@ export default function YamlEditor({
               {/* keyed, so Apply never takes over the pressed Edit and its focus */}
               {isEditing ? (
                 <>
+                  {renderPreview && (
+                    <button
+                      key="preview"
+                      type="button"
+                      onClick={() => setPreviewing(true)}
+                      disabled={isApplying || !isReady || sentText === opened}
+                      className="btn-row"
+                      data-testid="yaml-preview-open"
+                    >
+                      {t('yamlPreview.button', { defaultValue: 'Preview changes' })}
+                    </button>
+                  )}
                   <button
                     key="apply"
                     ref={applyButtonRef}
@@ -274,6 +301,8 @@ export default function YamlEditor({
           )}
         </div>
       </div>
+
+      {previewing && renderPreview?.({ text: sentText, opened, applying: isApplying, onBack: () => setPreviewing(false), onApply: applyFromPreview })}
 
       {/* Editor */}
       {isLoading && !value ? (

@@ -18,11 +18,12 @@
 # / K8S_WRITE_TOOLS 의 name 과 매칭되어야 한다 (mismatch = silent failure).
 
 import hashlib
+import json
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from app.services.ai import console_links, limits, permissions, resolvers, trace_first, trace_insights
 from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, alert_routing_on, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
-from app.services.ai.debug_dump import log, safe_error
+from app.services.ai.debug_dump import log, logged_error, public_error, safe_error
 
 if TYPE_CHECKING:
     from app.services.ai_service import AIService, ToolContext
@@ -90,7 +91,7 @@ FEATURE_TOOL_ARGS = {
     "network_policy_effective": ({"namespace", "pod", "workload_kind", "workload_name"}, set(), set()),
     "limit_range_violations": ({"namespace", "name"}, set(), set()),
     "hygiene": ({"severity", "check"}, set(), set()),
-    "gitops_status": ({"namespace", "name", "project", "destination_namespace"}, {"only_problems"}, {"limit"}),
+    "gitops_status": ({"tool", "namespace", "name", "project", "destination_namespace"}, {"only_problems"}, {"limit"}),
     "audit_search": ({"audit_action", "service", "actor_email", "target_id", "namespace", "result", "since_time", "until_time"}, {"all_clusters"}, {"limit", "offset"}),
     "nodes_stats_summary": ({"node", "rank_by"}, set(), {"top"}),
     "nodes_log": ({"node", "source", "pattern", "since_time", "until_time"}, set(), {"tail_lines", "boot"}),
@@ -132,11 +133,16 @@ def _is_refusal(result) -> bool:
     return isinstance(result, str) and len(result) <= _REFUSAL_MAX_CHARS and tool_outcome(result)[0] != "success"
 
 
-def _grant_print(token) -> str:
-    """What the token grants in every cluster, the same for any order of its lists."""
-    held = [token.role, sorted(token.permissions), sorted((cid, sorted(p)) for cid, p in token.matrix.items()),
-            sorted((cid, sorted(n)) for cid, n in token.namespaces.items())]
-    return hashlib.sha256(repr(held).encode()).hexdigest()[:16]
+def _grant_print(token) -> Optional[str]:
+    """What the token grants in every cluster (clusters_list reads them all), the same for any order of its lists; None
+    when it cannot be read."""
+    try:
+        held = [token.role, sorted(token.permissions), sorted(token.roles.items()),
+                sorted((cid, sorted(perms)) for cid, perms in token.matrix.items()),
+                sorted((cid, sorted(names)) for cid, names in token.namespaces.items())]
+        return hashlib.sha256(json.dumps(held).encode()).hexdigest()[:16]
+    except (AttributeError, TypeError):
+        return None
 
 
 def _writes(tool_context) -> int:
@@ -184,8 +190,7 @@ async def execute_function_with_context(
     """Function 실행 (Tool Context 포함). ai_service.py 의
     _execute_function_with_context 본문 그대로 — `self.*` → `service.*` 치환만."""
     """Function 실행 (Tool Context 포함)"""
-    import json
-    
+
     try:
         log.debug("[DEBUG] Executing %s with context, state keys: %s", function_name, list(tool_context.state.keys()))
         if not service._is_tool_allowed(function_name):
@@ -216,13 +221,25 @@ async def execute_function_with_context(
             cache_key = f"{after}|{cache_key}"
         # A grant can shrink while an answer is cached: outside it the call goes on to where the refusal is made.
         in_grant = permissions.namespace_scope_error(getattr(service, "token", None), cluster, function_name, function_args) is None
-        if in_grant and cache_key in tool_context.cache:
+        from app.services.ai import module_ai_tools
+
+        # An answer is given again only under the same grant. A module's tool is read each time: whether this person may
+        # see the object it names (a dashboard's visibility) is in no permission list.
+        grant = _grant_print(getattr(service, "token", None))
+        keeps = grant is not None and module_ai_tools.get(function_name) is None
+        cache_key = f"{cache_key}|grant={grant}"
+        if keeps and in_grant and cache_key in tool_context.cache:
             log.debug("[DEBUG] Cache hit for %s", cache_key)
+            # The answer keeps the identity it was read as, so the screens know which cluster it is of. No cluster
+            # request was made now: that list stays empty.
+            service.answered_from_cache = True  # the call's audit row says so
+            if f"{cache_key}|access" in tool_context.cache:
+                service.tool_server.last_access = tool_context.cache[f"{cache_key}|access"]
             return tool_context.cache[cache_key]
 
-        from app.services.tool_whitelists import WRITE_TOOL_NAMES
+        from app.services.tool_whitelists import is_write_tool
 
-        if function_name in WRITE_TOOL_NAMES:
+        if is_write_tool(function_name):
             try:
                 return await service._call_tool_server(function_name, function_args)
             finally:
@@ -230,9 +247,13 @@ async def execute_function_with_context(
         began = _writes(tool_context)
 
         # 함수 실행
-        if function_name == "get_cluster_overview":
+        if module_ai_tools.get(function_name) is not None:
+            # A turned-on module's read: its route through the gateway (AIService._call_tool_server sends it there).
             result = await service._call_tool_server(function_name, function_args)
-        
+
+        elif function_name == "get_cluster_overview":
+            result = await service._call_tool_server(function_name, function_args)
+
         elif function_name == "k8s_get_resources":
             resource_type = function_args.get("resource_type", "")
             resource_name = function_args.get("resource_name")
@@ -563,13 +584,17 @@ async def execute_function_with_context(
             # AI_TOOL_RESULT_DETAILS: the console screens of what the call and its result name (off: the result as it came)
             result = console_links.add(function_name, function_args, result, cluster)
             # A write that ran meanwhile (Claude Code may call tools at once): this read may hold what was there before it.
-            if _writes(tool_context) == began:
+            if keeps and _writes(tool_context) == began:
                 tool_context.cache[cache_key] = result
+                for client in (getattr(service, "tool_server", None), getattr(service, "k8s_service", None)):
+                    if isinstance(getattr(client, "last_access", None), dict):
+                        tool_context.cache[f"{cache_key}|access"] = client.last_access
+                        break
 
         log.debug("[DEBUG] Function result cached: %s", cache_key)
         return result
     
     except Exception as e:
-        error_msg = f"Error in {function_name}: {safe_error(e)}"
-        log.warning("%s", error_msg)
+        error_msg = f"Error in {function_name}: {public_error(e)}"
+        log.warning("Error in %s: %s", function_name, logged_error(e))
         return json.dumps({"error": error_msg}, ensure_ascii=False)

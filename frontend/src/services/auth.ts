@@ -70,6 +70,45 @@ export function resetSessionState(): void {
   }
 }
 
+const KEPT_DRAFT = 'kubeast.dashboards.draft.'
+
+/** Signing out drops the tab's kept drafts, so a tab that holds one of this person's asks first. */
+export async function askBeforeSignOut(person: string | undefined, ask: () => Promise<boolean>): Promise<boolean> {
+  let kept = false
+  try {
+    const store = window.sessionStorage
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i)
+      if (key?.startsWith(KEPT_DRAFT)) kept ||= !person || draftOwner(store.getItem(key)) === person
+    }
+  } catch {
+    // storage off: nothing is kept
+  }
+  return !kept || ask()
+}
+
+/** Whose a kept draft is; the editor offers a draft to no one else. */
+function draftOwner(raw: string | null): unknown {
+  try {
+    return (JSON.parse(raw ?? '') as { owner?: unknown } | null)?.owner
+  } catch {
+    return undefined
+  }
+}
+
+/** The tab's kept drafts (the dashboards module's keys), dropped. */
+function dropKeptDrafts(): void {
+  try {
+    const store = window.sessionStorage
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i)
+      if (key?.startsWith(KEPT_DRAFT)) store.removeItem(key)
+    }
+  } catch {
+    // storage off
+  }
+}
+
 // Ends the server session (the cookie is cleared by the response). Best-effort:
 // if the call fails the cookie simply expires with the token. The tab's floating
 // chat conversation is forgotten too, so the next sign-in starts a new one, and
@@ -84,6 +123,8 @@ export function logoutSession({ asked }: { asked: boolean } = { asked: true }): 
   } catch {
     // storage off
   }
+  // the person signing out takes the unsaved text they typed with them; a session that only ended keeps it
+  if (asked) dropKeptDrafts()
   // `asked`: the person signed out, and the server ends the sign-in too, so the person's other tabs and any copy of the
   // token stop. A sign-out the app makes on its own — after the server refused a request, or after a change that
   // already ended the account's tokens — only clears the cookie (`end_sign_in=false`).

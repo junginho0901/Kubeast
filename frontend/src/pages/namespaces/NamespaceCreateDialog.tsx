@@ -6,6 +6,7 @@ import { api } from '@/services/api'
 import { isValidNsName } from './namespaceHelpers'
 import { failureText } from '@/utils/failureText'
 import { announceCreated } from '@/services/createdNoticeStore'
+import { isImeKey } from '@/utils/ime'
 
 interface Props {
   onClose: () => void
@@ -73,7 +74,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
           setCreateError(null)
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') {
+          if (e.key === 'Enter' && !isImeKey(e)) {
             e.preventDefault()
             handleCreate()
           }

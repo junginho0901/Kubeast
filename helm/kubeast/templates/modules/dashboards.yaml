@@ -1,0 +1,382 @@
+{{- /*
+The dashboards module (docs/core-and-modules.md): dashboards-service, its Service and its NetworkPolicies, rendered
+only with modules.dashboards.enabled. The gateway's location comes from the module's contract,
+files/modules/dashboards.yaml (kubeast.moduleLocations). One pod by default: what the service keeps in its process is a check of
+the audit store and the hour of the last prune of the AI marks, and its work for one pod at a time takes turns through
+the database (the versions are dropped inside the save's transaction under a row lock, a deleted dashboard's removal is
+FOR UPDATE SKIP LOCKED, the temporary dashboards' sweep an advisory lock), so modules.dashboards.replicas may be more,
+or modules.dashboards.autoscaling gives the count to an HPA (replicas is then left out of the Deployment); 2 or more
+pods (the autoscaling's minReplicas) get a PodDisruptionBudget. The module's own values, images.dashboardsService and postgresql.pool.dashboardsService
+are read with dig, so an earlier release's values (--reuse-values) render as this chart's defaults; a
+resources.dashboardsService it lacks renders no resources block.
+*/}}
+{{- if eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true" }}
+{{- /* modules/ renders before checks/, so --reuse-values stops here with its hint, not on a missing value below. */}}
+{{- $_ := include (print $.Template.BasePath "/checks/upgrade-values.yaml") . }}
+{{- $pool := .Values.postgresql.pool | default dict }}
+{{- $versions := dig "dashboards" "versions" (dict) (.Values.modules | default dict) }}
+{{- $trashKeepDays := dig "dashboards" "trash" "keepDays" 30 (.Values.modules | default dict) }}
+{{- $temporary := dig "dashboards" "temporary" (dict) (.Values.modules | default dict) }}
+{{- $temporaryOn := eq (toString (dig "enabled" false $temporary)) "true" }}
+{{- $maxHours := dig "maxHours" 168 $temporary }}
+{{- $replicas := dig "dashboards" "replicas" 1 (.Values.modules | default dict) }}
+{{- if not (and (or (kindIs "int" $replicas) (kindIs "int64" $replicas) (kindIs "float64" $replicas)) (eq (float64 $replicas) (float64 (int $replicas))) (ge (int $replicas) 1)) }}
+{{- fail (printf "modules.dashboards.replicas must be a whole number, 1 or more (got %v)" $replicas) }}
+{{- end }}
+{{- $hpa := dig "dashboards" "autoscaling" (dict) (.Values.modules | default dict) | default dict }}
+{{- $hpaOn := eq (toString (dig "enabled" false $hpa)) "true" }}
+{{- $least := int $replicas }}
+{{- if $hpaOn }}
+{{- $min := dig "minReplicas" 2 $hpa }}
+{{- $max := dig "maxReplicas" 3 $hpa }}
+{{- if not (and (include "kubeast.wholeNumber" $min) (include "kubeast.wholeNumber" $max) (ge (int $min) 1) (ge (int $max) (int $min))) }}
+{{- fail (printf "modules.dashboards.autoscaling: minReplicas and maxReplicas must be whole numbers with 1 <= minReplicas <= maxReplicas (got %v and %v)" $min $max) }}
+{{- end }}
+{{- $target := dig "targetCPUUtilizationPercentage" 80 $hpa }}
+{{- if not (and (include "kubeast.wholeNumber" $target) (ge (int $target) 1)) }}
+{{- fail (printf "modules.dashboards.autoscaling.targetCPUUtilizationPercentage must be a whole number of percent, 1 or more (got %v)" $target) }}
+{{- end }}
+{{- if not (dig "dashboardsService" "requests" "cpu" "" (.Values.resources | default dict)) }}
+{{- fail "modules.dashboards.autoscaling scales on CPU as a share of resources.dashboardsService.requests.cpu, which is not set: without a request the HPA reads no utilisation and does nothing. Set it." }}
+{{- end }}
+{{- $least = int $min }}
+{{- end }}
+{{- $oidc := (.Values.auth | default dict).oidc | default dict }}
+{{- $teamSync := $oidc.teamSync | default dict }}
+{{- $grafanaCom := eq (toString (dig "grafanaCom" "enabled" false (dig "dashboards" (dict) (.Values.modules | default dict)))) "true" }}
+{{- $feedbackKeep := dig "dashboards" "aiFeedback" "keepDays" 90 (.Values.modules | default dict) }}
+{{- if not (and (or (kindIs "int" $feedbackKeep) (kindIs "int64" $feedbackKeep) (kindIs "float64" $feedbackKeep)) (eq (float64 $feedbackKeep) (float64 (int $feedbackKeep))) (ge (int $feedbackKeep) 1)) }}
+{{- fail (printf "modules.dashboards.aiFeedback.keepDays must be a whole number, 1 or more (got %v)" $feedbackKeep) }}
+{{- end }}
+{{- $keep := dig "keep" 50 $versions }}
+{{- $maxAgeDays := dig "maxAgeDays" 30 $versions }}
+{{- if and $temporaryOn (not (and (or (kindIs "int" $maxHours) (kindIs "int64" $maxHours) (kindIs "float64" $maxHours)) (eq (float64 $maxHours) (float64 (int $maxHours))) (ge (int $maxHours) 1))) }}
+{{- fail (printf "modules.dashboards.temporary.maxHours must be a whole number, 1 or more (got %v)" $maxHours) }}
+{{- end }}
+{{- if not (and (or (kindIs "int" $keep) (kindIs "int64" $keep) (kindIs "float64" $keep)) (eq (float64 $keep) (float64 (int $keep))) (ge (int $keep) 1)) }}
+{{- fail (printf "modules.dashboards.versions.keep must be a whole number, 1 or more (got %v)" $keep) }}
+{{- end }}
+{{- if not (and (or (kindIs "int" $maxAgeDays) (kindIs "int64" $maxAgeDays) (kindIs "float64" $maxAgeDays)) (eq (float64 $maxAgeDays) (float64 (int $maxAgeDays))) (ge (int $maxAgeDays) 0)) }}
+{{- fail (printf "modules.dashboards.versions.maxAgeDays must be a whole number, 0 or more (got %v)" $maxAgeDays) }}
+{{- end }}
+{{- if not (and (or (kindIs "int" $trashKeepDays) (kindIs "int64" $trashKeepDays) (kindIs "float64" $trashKeepDays)) (eq (float64 $trashKeepDays) (float64 (int $trashKeepDays))) (ge (int $trashKeepDays) 1)) }}
+{{- fail (printf "modules.dashboards.trash.keepDays must be a whole number, 1 or more (got %v)" $trashKeepDays) }}
+{{- end }}
+---
+# --- Dashboards Service (modules.dashboards.enabled) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboards-service
+  labels:
+    app: dashboards-service
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  {{- if not $hpaOn }}
+  replicas: {{ int $replicas }}
+  {{- end }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  selector:
+    matchLabels:
+      app: dashboards-service
+  template:
+    metadata:
+      labels:
+        app: dashboards-service
+      annotations:
+        checksum/config: {{ include "kubeast.configChecksum" . }}
+        {{- with omit (default dict .Values.podAnnotations.dashboardsService) "checksum/config" }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "kubeast.terminationGrace" . | nindent 6 }}
+      {{- include "kubeast.podSecurityContext" (dict "root" $ "uid" 65532) | nindent 6 }}
+      {{- include "kubeast.topologySpread" (dict "root" $ "app" "dashboards-service") | nindent 6 }}
+      containers:
+        - name: dashboards-service
+          image: "{{ dig "dashboardsService" "ghcr.io/junginho0901/kubeast-dashboards-service" .Values.images }}:{{ .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- include "kubeast.containerSecurityContext" . | nindent 10 }}
+          {{- with dig "dashboardsService" (dict) (.Values.resources | default dict) }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - containerPort: 8010
+          envFrom:
+            - configMapRef:
+                name: kubeast-config
+          env:
+            # the one key of the main Secret it reads (config.go); the token check needs no secret of its own
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubeast.secretsName" . }}
+                  key: DATABASE_URL
+            # postgresql.pool.dashboardsService.maxConns, which kubeast.dbConnections counts
+            - name: DB_POOL_MAX_DASHBOARDS
+              value: {{ dig "dashboardsService" "maxConns" 5 $pool | int64 | quote }}
+            # modules.dashboards.versions
+            - name: DASHBOARD_VERSIONS_KEEP
+              value: {{ $keep | int64 | quote }}
+            - name: DASHBOARD_VERSIONS_MAX_AGE_DAYS
+              value: {{ $maxAgeDays | int64 | quote }}
+            # modules.dashboards.trash
+            - name: DASHBOARD_TRASH_KEEP_DAYS
+              value: {{ $trashKeepDays | int64 | quote }}
+            # auth.oidc.teamSync.enabled with auth.oidc.enabled: the Teams made from login groups count in team sharing
+            - name: TEAM_SYNC_ENABLED
+              value: {{ and $oidc.enabled $teamSync.enabled | default false | quote }}
+            {{- if $grafanaCom }}
+            # modules.dashboards.grafanaCom.enabled: the import by a dashboard's number reads grafana.com (one host, config.go)
+            - name: DASHBOARD_GRAFANA_COM_IMPORT
+              value: "true"
+            {{- end }}
+            # modules.dashboards.aiFeedback.keepDays
+            - name: DASHBOARD_AI_FEEDBACK_KEEP_DAYS
+              value: {{ $feedbackKeep | int64 | quote }}
+            {{- if $temporaryOn }}
+            # modules.dashboards.temporary (left out while it is off: the service is then as before)
+            - name: DASHBOARD_TEMPORARY_ENABLED
+              value: "true"
+            - name: DASHBOARD_TEMPORARY_MAX_HOURS
+              value: {{ $maxHours | int64 | quote }}
+            {{- end }}
+            {{- with include "kubeast.customCAGoEnv" . }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
+          {{- include "kubeast.serviceVolumeMountsBlock" . | nindent 10 }}
+          {{- include "kubeast.startupProbe" (dict "root" $ "path" "/health" "port" 8010) | nindent 10 }}
+          {{- include "kubeast.preStop" . | nindent 10 }}
+          {{- include "kubeast.readinessProbe" (dict "root" $ "path" "/readyz" "port" 8010 "delay" 3) | nindent 10 }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8010
+            initialDelaySeconds: 10
+            periodSeconds: 30
+      {{- include "kubeast.serviceVolumesBlock" . | nindent 6 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboards-service
+  labels:
+    kubeast.io/metrics: "true"
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  ports:
+    - name: http
+      port: 8010
+      targetPort: 8010
+  selector:
+    app: dashboards-service
+{{- if .Values.networkPolicy.enabled }}
+---
+# dashboards-service: the gateway in; the database and auth-service (JWKS, token versions) out. DNS is allow-dns's.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-service
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: dashboards-service
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - protocol: TCP
+          port: 8010
+  egress:
+{{- include "kubeast.np.postgresEgress" . }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: auth-service
+      ports:
+        - protocol: TCP
+          port: 8004
+{{- if $grafanaCom }}
+{{- $grafanaComCIDRs := dig "grafanaCom" "egressCIDRs" (list) (dig "dashboards" (dict) (.Values.modules | default dict)) }}
+{{- if not $grafanaComCIDRs }}
+{{- fail "modules.dashboards.grafanaCom.enabled with networkPolicy.enabled needs modules.dashboards.grafanaCom.egressCIDRs (the addresses of grafana.com, port 443): a policy cannot name a host, and without them the import by number reads nothing. networkPolicy.allowExternalEgressCIDRs is the model providers' list and is not used here" }}
+{{- end }}
+{{- range $grafanaComCIDRs }}
+    # grafana.com, the one read dashboards-service makes outside (modules.dashboards.grafanaCom.enabled)
+    - to:
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+      ports:
+        - protocol: TCP
+          port: 443
+{{- end }}
+{{- end }}
+---
+# The other ends of those connections, beside their own policies in networkpolicy.yaml (policies add up): the
+# gateway to dashboards-service, dashboards-service to auth-service and to the chart's PostgreSQL.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-gateway
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: gateway
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: dashboards-service
+      ports:
+        - protocol: TCP
+          port: 8010
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-auth
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: auth-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: dashboards-service
+      ports:
+        - protocol: TCP
+          port: 8004
+{{- if .Values.ai.enabled }}
+---
+# ai-service to the gateway, which takes anyone in: the module's AI tools (aiTools of its contract) call its API there
+# as the person the chat is for, so dashboards-service checks them as a screen's requests.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-ai-tools
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: ai-service
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - protocol: TCP
+          port: 8000
+{{- end }}
+{{- if and .Values.metrics.enabled .Values.metrics.networkPolicy.from }}
+---
+# scrapers listed in metrics.networkPolicy.from → dashboards-service's /metrics, as for the other backends
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-metrics-scrape
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: dashboards-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- toYaml .Values.metrics.networkPolicy.from | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 8010
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-postgres
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: dashboards-service
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}
+{{- end }}
+{{- if $hpaOn }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dashboards-service
+  labels:
+    app: dashboards-service
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dashboards-service
+  minReplicas: {{ int (dig "minReplicas" 2 $hpa) }}
+  maxReplicas: {{ int (dig "maxReplicas" 3 $hpa) }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ int (dig "targetCPUUtilizationPercentage" 80 $hpa) }}
+  {{- with dig "behavior" (dict) $hpa }}
+  behavior:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- if and .Values.pdb.enabled (gt $least 1) }}
+---
+# as templates/pdb.yaml gives the other Deployments of more than one pod
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dashboards-service
+  labels:
+    app: dashboards-service
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ int .Values.pdb.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app: dashboards-service
+{{- end }}
+{{- end }}

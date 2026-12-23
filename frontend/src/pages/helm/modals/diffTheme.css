@@ -1,0 +1,30 @@
+/* diff2html's dark scheme, drawn with the console's colour tokens so it follows the colour mode. */
+.helm-diff2html {
+  --diff-ground: var(--color-slate-900);
+  --diff-add: color-mix(in srgb, var(--color-emerald-500) 14%, var(--diff-ground));
+  --diff-del: color-mix(in srgb, var(--color-red-500) 14%, var(--diff-ground));
+  --d2h-dark-color: var(--color-ink);
+  --d2h-dark-bg-color: var(--diff-ground);
+  --d2h-dark-border-color: var(--color-hairline);
+  --d2h-dark-dim-color: var(--color-slate-400);
+  --d2h-dark-line-border-color: var(--color-hairline);
+  --d2h-dark-file-header-bg-color: var(--color-slate-800);
+  --d2h-dark-file-header-border-color: var(--color-hairline);
+  --d2h-dark-empty-placeholder-bg-color: var(--color-slate-700);
+  --d2h-dark-empty-placeholder-border-color: var(--color-hairline);
+  --d2h-dark-selected-color: var(--color-slate-700);
+  --d2h-dark-ins-bg-color: var(--diff-add);
+  --d2h-dark-ins-border-color: var(--color-emerald-500);
+  --d2h-dark-ins-highlight-bg-color: color-mix(in srgb, var(--color-emerald-500) 30%, var(--diff-ground));
+  --d2h-dark-ins-label-color: var(--color-emerald-400);
+  --d2h-dark-del-bg-color: var(--diff-del);
+  --d2h-dark-del-border-color: var(--color-red-500);
+  --d2h-dark-del-highlight-bg-color: color-mix(in srgb, var(--color-red-500) 30%, var(--diff-ground));
+  --d2h-dark-del-label-color: var(--color-red-400);
+  --d2h-dark-change-del-color: var(--diff-del);
+  --d2h-dark-change-ins-color: var(--diff-add);
+  --d2h-dark-info-bg-color: var(--color-slate-800);
+  --d2h-dark-info-border-color: var(--color-hairline);
+  --d2h-dark-change-label-color: var(--color-slate-400);
+  --d2h-dark-moved-label-color: var(--color-slate-400);
+}

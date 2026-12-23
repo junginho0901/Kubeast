@@ -40,6 +40,7 @@ ALL_SERVICES=(
   "frontend:frontend"
   "tool-server:services:tool-server/Dockerfile"
   "model-config-controller-go:services/model-config-controller-go"
+  "dashboards-service:services:dashboards-service-go/Dockerfile"
 )
 
 # Filter by args if provided

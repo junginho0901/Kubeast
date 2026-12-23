@@ -1,0 +1,300 @@
+import { useCallback, useRef, useState } from 'react'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+
+import { useAIState } from '@/hooks/usePrometheusQuery'
+import { api } from '@/services/api'
+import { client } from '@/services/api/client'
+import { hasPermission, parsePermissions } from '@/utils/permissions'
+import { uiLang } from '@/utils/uiLang'
+import { changesOn } from '../access'
+import type { BuilderSource } from '../edit/builder/source'
+import type { QueryProblem } from '../explore/queryCheck'
+import { pickMetricNames, searchWord } from '../explore/metricChips'
+import { jobsOf, type Target } from '../diagnose'
+import { metricOf } from './metricOf'
+import { targetExprs, targetsNote, type TargetsNote } from './targetsNote'
+import { estimateInputTokens } from './tokens'
+import {
+  applyActions, changedKeys, mayProposeQueries, requestBody, withKeys,
+  type AssistAnswer, type Change, type ReadSummary, type EditorDraft, type RequestInput, type Task, type TransformInfo,
+} from './assist'
+import { appliesTo, optionsOf } from '../edit/transforms/transformEdit'
+import type { Panel } from '../model'
+import { explainedUnits } from './analysis/units'
+
+// The panel editor's AI help, one request per press (C7): the hook never asks on its own. An answer's actions fill the
+// draft at once, with one undo and the changed fields marked; a question of the model is a form of choices; nothing is
+// saved.
+//
+// The person keeps typing while an answer is awaited, so an answer is applied to the draft as it is when the answer
+// arrives, and a field the person changed in the meantime is left as they made it. The undo puts back the AI's own fields
+// alone, and a field the person has changed since the AI set it is theirs: its mark goes and the undo leaves it.
+
+/** The scrape targets of the jobs the queries name, as the fix task is told them; a read that fails tells it nothing. */
+export async function readTargets(queryClient: Pick<QueryClient, 'fetchQuery'>, cluster: string, exprs: string[]): Promise<TargetsNote[]> {
+  if (jobsOf(exprs).length === 0) return []
+  try {
+    // the same key and minute as the "Why is this empty" button (WhyEmpty.tsx), so a press of both reads the targets once
+    const data = await queryClient.fetchQuery({
+      queryKey: ['dashboards', 'targets', cluster],
+      queryFn: async () => (await client.get<{ available?: boolean; targets?: Target[] }>('/cluster/prometheus/targets', { params: { cluster }, listStatus: false })).data,
+      staleTime: 60_000,
+    })
+    return data.available === false ? [] : targetsNote(data.targets ?? [], exprs)
+  } catch {
+    return []
+  }
+}
+
+export const TOOL_PERMISSION = 'ai.tool.dashboards_assist'
+export const READ_PERMISSION ='resource.dashboard.read'
+
+export interface AssistInput {
+  cluster: string
+  // the dashboard's own cluster setting ("*": the one the viewer picks), for the write grant
+  scopeCluster: string
+  dashboardId: string
+  draft: EditorDraft
+  // sets the draft; reads says a query or the time range changed, so the preview reads once
+  setDraft: (draft: EditorDraft, reads: boolean) => void
+  suggested: string[]
+  // what the preview showed: its error words, or that it drew nothing
+  error: string
+  empty: boolean
+  shape?: Record<string, unknown>
+  source: BuilderSource
+  window: { start: number; end: number; step: number } | null
+  panel: { title: string; unit: string }
+  // the panel as the form now holds it: an explanation says the unit each of its queries is drawn in
+  written?: Panel
+  // the queries as the preview reads them, with the dashboard's variables and the range's own ($__rate_interval) written
+  // in: an explanation reads these, as the panel does, and not the text with its $names
+  resolveQueries?: (queries: EditorDraft['form']['queries']) => EditorDraft['form']['queries']
+  // the names and types of the tables the transformations work on (and, given a step, that step's counts and output): asked
+  // only when a transformation task is pressed, from the answer the panel already read
+  transformInfo?: (step?: number) => TransformInfo
+}
+
+export interface AssistState {
+  // the buttons are shown: ai on, the grants held
+  available: boolean
+  // the actions that change the draft are allowed (the write grant)
+  changes: boolean
+  busy: boolean
+  say: string
+  explanation: string
+  // what the server read for the explanation (not what the model said): shown folded under it
+  readSummary: ReadSummary | undefined
+  // where the explanation's numbers were read, the model and the provider's tokens of the last answer, and the count made before it was sent
+  evidence: AssistAnswer['evidence']
+  model: string
+  usage: AssistAnswer['usage']
+  estimate: number | null
+  // the last answer's task, so a mark names what was asked
+  answered: Task | null
+  // the cluster and dashboard the help works on, for a mark on its answer
+  cluster: string
+  dashboardId: string
+  failure: string
+  // the fields the AI changed and the person has not changed since
+  held: Change[]
+  // the draft with the AI's fields put back as they were before it (the AI's own fields alone), for a preview only; none
+  // while the AI has changed nothing that is still its own
+  original: EditorDraft | null
+  asks: AssistAnswer['ask']
+  answers: Record<string, string>
+  tries: number
+  dropped: number
+  // the first syntax problem of a query proposal this screen refused ('' key = none)
+  syntaxRefused: QueryProblem | null
+  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number }) => Promise<void>
+  choose: (field: string, value: string) => void
+  // asks again with the choices made (the model's question answered)
+  answer: () => Promise<void>
+  undo: () => void
+  forget: () => void
+}
+
+const detailOf = (err: unknown): string => {
+  const e = err as { response?: { data?: { detail?: unknown }; status?: number }; message?: string }
+  const detail = e?.response?.data?.detail
+  return typeof detail === 'string' && detail ? detail : e?.message || 'failed'
+}
+
+const reads = (keys: Iterable<string>): boolean => [...keys].some((k) => k.startsWith('query:') || k === 'time')
+
+// What `failure` holds when the model's answer was no JSON object the help could read (the parts say it in words)
+export const UNREADABLE_ANSWER = 'unreadable_answer'
+
+// The held fields the person has not changed since the AI set them (`set`: the draft as the AI left it)
+const stillAI = (list: Change[], set: EditorDraft | null, draft: EditorDraft): Change[] => {
+  if (!set) return []
+  const moved = changedKeys(set, draft)
+  return list.filter((c) => !moved.has(c.key))
+}
+
+export function useAssist(i: AssistInput): AssistState {
+  const ai = useAIState()
+  const queryClient = useQueryClient()
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
+  const matrix = parsePermissions(me.data?.permissions_matrix)
+  const key = i.cluster || '*'
+  const available = ai === 'on' && !!i.cluster && hasPermission(matrix, TOOL_PERMISSION, key) && hasPermission(matrix, READ_PERMISSION, key)
+  const changes = available && changesOn(me.data, i.scopeCluster)
+
+  const [busy, setBusy] = useState(false)
+  const [say, setSay] = useState('')
+  const [explanation, setExplanation] = useState('')
+  const [readSummary, setReadSummary] = useState<ReadSummary | undefined>(undefined)
+  const [evidence, setEvidence] = useState<AssistAnswer['evidence']>(undefined)
+  const [model, setModel] = useState('')
+  const [usage, setUsage] = useState<AssistAnswer['usage']>(undefined)
+  const [estimate, setEstimate] = useState<number | null>(null)
+  const [answered, setAnswered] = useState<Task | null>(null)
+  const [failure, setFailure] = useState('')
+  const [held, setHeld] = useState<Change[]>([])
+  const [asks, setAsks] = useState<AssistAnswer['ask']>([])
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [tries, setTries] = useState(0)
+  const [dropped, setDropped] = useState(0)
+  const [syntaxRefused, setSyntaxRefused] = useState<QueryProblem | null>(null)
+  // a press is one at a time, and this says so at once (the state above reaches a click only after the next render)
+  const working = useRef(false)
+  const triesNow = useRef(0)
+  // the fields the AI changed, as they were before it (the first change of each) and as the AI left them
+  const before = useRef<EditorDraft | null>(null)
+  const after = useRef<EditorDraft | null>(null)
+  const heldNow = useRef<Change[]>([])
+  const latest = useRef(i)
+  latest.current = i
+  // the last press, so the answer to a question of the model asks the same thing again with the choices
+  const last = useRef<{ task: Task; text: string }>({ task: 'adjust', text: '' })
+
+  const live = stillAI(held, after.current, i.draft)
+
+  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number }) => {
+    if (working.current) return
+    if ((task === 'fix_query' || task === 'write_query') && !mayProposeQueries(triesNow.current)) return
+    working.current = true
+    const cur = latest.current
+    last.current = { task, text }
+    setBusy(true)
+    setFailure('')
+    setSay('')
+    setAsks([])
+    setExplanation('')
+    setReadSummary(undefined)
+    setEvidence(undefined)
+    setUsage(undefined)
+    setEstimate(null)
+    setAnswered(null)
+    try {
+      // the names the builder already holds (one kept read each, the editor's budget), never a value: the metrics, and the
+      // label names of the metric the panel's query reads
+      const explain = task === 'explain_panel'
+      // the two transformation tasks work on tables the panel has already read: no store is asked, no metric names listed
+      const onTables = task === 'write_transform' || task === 'explain_transform'
+      const metric = explain || onTables ? '' : metricOf(cur.draft.form.queries)
+      // the list is cut at 200 names in alphabetical order, so a metric of the question can lie past it: only when the
+      // plain list came back cut, the one word of the question (or of the query's metric) is read too (at most two reads
+      // for a press), its names put first
+      let names: string[] = []
+      if (!explain && !onTables) {
+        const all = await cur.source.metrics('')
+        const word = all.truncated ? searchWord(text) || searchWord(metric.replace(/[_:]/g, ' ')) : ''
+        const found = word ? (await cur.source.metrics(word)).items : []
+        names = pickMetricNames(text || metric.replace(/[_:]/g, ' '), [...new Set([...found, ...all.items].map((m) => m.name))], 200)
+      }
+      const info = onTables ? cur.transformInfo?.(extra?.step) : undefined
+      const labels = metric ? (await cur.source.labelNames(metric)).items.slice(0, 100) : []
+      const queries = explain && cur.resolveQueries ? cur.resolveQueries(cur.draft.form.queries) : cur.draft.form.queries
+      // a fix reads the scrape targets of the jobs the queries name once (the check of "Why is this empty"), so a down target is told first
+      // the queries as the panel sends them (variables written in), as the "Why is this empty" check reads them
+      const targets = task === 'fix_query' ? await readTargets(queryClient, cur.cluster, targetExprs(cur.draft.form.queries, cur.resolveQueries)) : []
+      // an explanation is told the unit each shown query is drawn in, as on the view
+      const told = explain && cur.written
+        ? explainedUnits({ ...cur.written, queries: cur.draft.form.queries }, queries, cur.panel.title, cur.draft.form.unit)
+        : { title: cur.panel.title, unit: cur.draft.form.unit }
+      const input: RequestInput = {
+        task, text, answers: given, metrics: names, labels, window: cur.window, dashboardId: cur.dashboardId, tries: triesNow.current, lang: uiLang(),
+        time: cur.draft.time,
+        panel: {
+          kind: cur.draft.form.kind, title: told.title, unit: told.unit, queries,
+          thresholds: cur.draft.form.thresholds ? cur.draft.form.steps : [], suggested: cur.suggested, error: cur.error, empty: cur.empty, shape: cur.shape, options: cur.draft.form.options, targets,
+          ...(onTables ? {
+            transforms: cur.draft.form.transforms.map((t) => ({ id: t.id, options: optionsOf(t) ?? {}, disabled: t.disabled, applyTo: appliesTo(t) })),
+            transformInput: info?.input ?? [],
+            transformStep: info?.step,
+          } : {}),
+        },
+      }
+      const body = requestBody(input)
+      setEstimate(estimateInputTokens(body))
+      const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
+      setEvidence(data.evidence)
+      setUsage(data.usage)
+      setModel(data.model ?? '')
+      setAnswered(task)
+      triesNow.current = data.tries
+      setTries(data.tries)
+      setDropped(data.dropped.length)
+      setSyntaxRefused(null)
+      if (explain || task === 'explain_transform') {
+        setExplanation(data.say)
+        setReadSummary(data.summary)
+        return
+      }
+      if (data.invalid) {
+        setFailure(UNREADABLE_ANSWER)
+        return
+      }
+      setSay(data.say)
+      setAsks(data.ask)
+      if (data.actions.length > 0) {
+        // the draft as it is now: the person went on while the answer was awaited
+        const now = latest.current
+        const meanwhile = changedKeys(cur.draft, now.draft)
+        const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile })
+        if (done.changes.length > 0) {
+          const kept = stillAI(heldNow.current, after.current, now.draft)
+          const fresh = done.changes.map((c) => c.key).filter((k) => !kept.some((c) => c.key === k))
+          before.current = withKeys(before.current ?? now.draft, now.draft, fresh)
+          after.current = withKeys(after.current ?? done.draft, done.draft, done.changes.map((c) => c.key))
+          const merged = new Map(kept.map((c) => [c.key, c]))
+          for (const c of done.changes) merged.set(c.key, { ...c, before: merged.get(c.key)?.before ?? c.before })
+          heldNow.current = [...merged.values()]
+          setHeld(heldNow.current)
+          now.setDraft(done.draft, reads(done.changes.map((c) => c.key)))
+        }
+        const skipped = done.refused.filter((r) => r.reason === 'edited_meanwhile').length
+        if (skipped > 0) setDropped(data.dropped.length + skipped)
+        setSyntaxRefused(done.refused.find((r) => r.reason === 'query_syntax')?.detail ?? null)
+      }
+    } catch (err) {
+      setFailure(detailOf(err))
+    } finally {
+      working.current = false
+      setBusy(false)
+    }
+  }, [queryClient])
+
+  const choose = useCallback((field: string, value: string) => setAnswers((a) => ({ ...a, [field]: value })), [])
+  const answer = useCallback(() => run(last.current.task, last.current.text, answers), [run, answers])
+  const forget = useCallback(() => { before.current = null; after.current = null; heldNow.current = []; setHeld([]) }, [])
+  const undo = useCallback(() => {
+    const was = before.current
+    if (!was) return
+    const now = latest.current
+    const mine = stillAI(heldNow.current, after.current, now.draft).map((c) => c.key)
+    before.current = null
+    after.current = null
+    heldNow.current = []
+    setHeld([])
+    setSay('')
+    if (mine.length > 0) now.setDraft(withKeys(now.draft, was, mine), reads(mine))
+  }, [])
+
+  const original = live.length > 0 && before.current ? withKeys(i.draft, before.current, live.map((c) => c.key)) : null
+
+  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, answers, tries, dropped, syntaxRefused, run, choose, answer, undo, forget }
+}

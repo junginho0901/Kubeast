@@ -10,6 +10,7 @@ const storeAllowEnv = "CLUSTER_STORE_ALLOWED_HOSTS"
 var storeValidators = map[string]func(string) error{
 	"prometheus_url": validatePrometheusURL,
 	"log_search_url": validateLogSearchURL,
+	"url":            validateClusterStoreURL,
 }
 
 func TestStoreURLCannotBeCloudMetadata(t *testing.T) {

@@ -177,8 +177,9 @@ func isWorkingDirectory(key, value string) bool {
 	return pathShaped.MatchString(v) && !encodedPathPart.MatchString(v)
 }
 
-// namesASecretObject: keys charts use for the name of a Secret that holds the value (existingSecret, tlsSecret).
-var namesASecretObject = regexp.MustCompile(`(^|_)(existing|tls|ssl|ca|cert|certificate|pull|image_pull)_?secret$`)
+// namesASecretObject: keys charts use for the name of a Secret that holds the value (existingSecret, tlsSecret), and for
+// the name of its namespace (secretNamespace).
+var namesASecretObject = regexp.MustCompile(`(^|_)(existing|tls|ssl|ca|cert|certificate|pull|image_pull)_?secret$|(^|_)namespaces?$`)
 
 func readsAsAName(v string) bool {
 	return nameShaped.MatchString(v) && (strings.ContainsAny(v, "-./") || !strings.ContainsAny(v, "0123456789"))
@@ -226,6 +227,9 @@ func valueStays(key, value string) bool {
 	k := normalizeKey(key)
 	return v == "" || !onlyNumberCharacters(v) || !credentialLastWord.MatchString(k) || countsWhatPassed(k, v)
 }
+
+// HoldsCredential is the key rule for a value printed under a name, such as a table's cell under its column.
+func HoldsCredential(key, value string) bool { return holdsCredential(key, value, true, false) }
 
 // holdsCredential says whether a decoded member's value is a credential by its key. true, false and null say nothing. A
 // number comes as its digits.
@@ -917,9 +921,12 @@ func redactPII(s string, o Options, st *Stats, n *Numbers) string {
 	if !o.Numbered {
 		if o.on("email") {
 			seen := map[string]int{}
+			held := &Numbers{}
+			held.startAfterHeld(s) // an address the text already masked keeps its number to itself
+			after := held.After["email"]
 			s = replaceCount(emailAddr, s, func(m string) string {
 				if _, ok := seen[m]; !ok {
-					seen[m] = len(seen) + 1
+					seen[m] = after + len(seen) + 1
 				}
 				return fmt.Sprintf("<EMAIL_%d>", seen[m])
 			}, st, "email")

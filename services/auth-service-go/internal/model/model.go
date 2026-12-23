@@ -3,6 +3,8 @@ package model
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
 // Role represents a roles row.
@@ -311,6 +313,19 @@ type RegisterClusterRequest struct {
 	DisplayName  string  `json:"display_name"`
 	Kubeconfig   *string `json:"kubeconfig,omitempty"`
 	APIServerURL *string `json:"api_server_url,omitempty"`
+	// RegisterCode is the one-time code of the command-line registration, in place of a kubeconfig (external mode).
+	RegisterCode *string `json:"register_code,omitempty"`
+}
+
+// CreateRegisterCodeRequest is the payload for POST /api/v1/clusters/register-codes.
+type CreateRegisterCodeRequest struct {
+	DisplayName string `json:"display_name"`
+}
+
+// RegisterCodeCredentialRequest is the payload for PUT /api/v1/clusters/register-code/credential: the kubeconfig the
+// command-line tool made, in base64.
+type RegisterCodeCredentialRequest struct {
+	KubeconfigBase64 string `json:"kubeconfig_base64"`
 }
 
 // UpdateClusterRequest is the payload for PATCH /api/v1/clusters/{id}.
@@ -349,6 +364,42 @@ type UpdateClusterRequest struct {
 	TraceStoreAuth         *AuthHeaderRequest `json:"trace_store_auth,omitempty"`
 	TraceStoreTenant       *string            `json:"trace_store_tenant,omitempty"`
 	TraceStoreClusterValue *string            `json:"trace_store_cluster_value,omitempty"`
+	// The label and attribute names this cluster's reads use in place of the install's, by signal (logs, traces,
+	// profiles, metrics): a signal given replaces that signal's names, null clears it, one not given stays.
+	LabelNames *json.RawMessage `json:"label_names,omitempty"`
+	// The colour and label the cluster is shown with ({"color": "red|amber|green|gray", "label": "1-16 characters"}):
+	// an object sets it, null clears it, no key leaves it.
+	DisplayMark cluster.DisplayMarkPatch `json:"display_mark"`
+}
+
+// CreateClusterStoreRequest is the payload for POST /api/v1/clusters/{id}/stores: one log or trace store of the
+// cluster. Kind is required; exactly one of URL and Service names it (neither with the kind prefix of the old
+// columns). Auth is the Authorization header, written to the store's Secret and never read back.
+type CreateClusterStoreRequest struct {
+	Signal       string             `json:"signal"`
+	Name         string             `json:"name"`
+	DisplayName  *string            `json:"display_name,omitempty"`
+	Kind         string             `json:"kind"`
+	URL          *string            `json:"url,omitempty"`
+	Service      *string            `json:"service,omitempty"`
+	Tenant       *string            `json:"tenant,omitempty"`
+	ClusterValue *string            `json:"cluster_value,omitempty"`
+	Auth         *AuthHeaderRequest `json:"auth,omitempty"`
+	IsDefault    *bool              `json:"is_default,omitempty"`
+}
+
+// UpdateClusterStoreRequest is the payload for PATCH /api/v1/clusters/{id}/stores/{signal}/{name}. The name and the
+// signal are fixed; nil leaves a field as it is, and an empty string clears URL, Service, Tenant, ClusterValue and
+// DisplayName (naming one of URL and Service clears the other).
+type UpdateClusterStoreRequest struct {
+	DisplayName  *string            `json:"display_name,omitempty"`
+	Kind         *string            `json:"kind,omitempty"`
+	URL          *string            `json:"url,omitempty"`
+	Service      *string            `json:"service,omitempty"`
+	Tenant       *string            `json:"tenant,omitempty"`
+	ClusterValue *string            `json:"cluster_value,omitempty"`
+	Auth         *AuthHeaderRequest `json:"auth,omitempty"`
+	IsDefault    *bool              `json:"is_default,omitempty"`
 }
 
 // AuthHeaderRequest is PrometheusAuthRequest for the other stores a cluster
@@ -380,6 +431,10 @@ type ClusterConnectionResult struct {
 	Message       string `json:"message,omitempty"`
 	// Refused: the caller may not dial this cluster (k8s-service answered 403), which says nothing of its health.
 	Refused bool `json:"refused,omitempty"`
+	// EKSCluster and EKSRoleARN: the cluster name and role an aws-iam-authenticator kubeconfig names, for the access
+	// entry command the Register cluster window shows. Left out for any other kubeconfig.
+	EKSCluster string `json:"eks_cluster,omitempty"`
+	EKSRoleARN string `json:"eks_role_arn,omitempty"`
 }
 
 // ClusterSwitchRequest is the payload for POST /api/v1/audit/cluster-switch.

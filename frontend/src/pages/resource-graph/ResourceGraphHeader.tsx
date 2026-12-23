@@ -58,6 +58,18 @@ interface Props {
   podCounts?: { pods: number; groups: number; apart: number }
   groupPods?: 'grouped' | 'some' | 'all'
   setGroupPods?: (on: boolean) => void
+  // groups opened one by one: a button folds them again
+  expandedGroups?: number
+  collapseGroups?: () => void
+  // Show related: the boxes joined to what Issues or the search found, and what was found and drawn
+  related?: boolean
+  setRelated?: (on: boolean) => void
+  relatedCounts?: { matched: number; shown: number }
+  // boxes dragged off their place stay so for this graph; the button puts them back
+  canResetLayout?: boolean
+  resetLayout?: () => void
+  timingsOpen?: boolean
+  toggleTimings?: () => void
 }
 
 export function ResourceGraphHeader({
@@ -85,6 +97,15 @@ export function ResourceGraphHeader({
   podCounts,
   groupPods,
   setGroupPods,
+  expandedGroups = 0,
+  collapseGroups,
+  related = false,
+  setRelated,
+  relatedCounts,
+  canResetLayout,
+  resetLayout,
+  timingsOpen,
+  toggleTimings,
 }: Props) {
   const { t } = useTranslation()
   const colorMode = useColorMode()
@@ -217,6 +238,7 @@ export function ResourceGraphHeader({
             type="text"
             placeholder={t('resourceGraph.search', 'Search resources...')}
             value={searchQuery}
+            maxLength={100}
             onChange={e => setSearchQuery(e.target.value)}
             className="h-9 w-full pl-8 pr-8 bg-slate-900 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
           />
@@ -259,6 +281,16 @@ export function ResourceGraphHeader({
                 {t(on ? 'resourceGraph.group.groupPods' : 'resourceGraph.group.expandAll', label)}
               </button>
             ))}
+            {expandedGroups > 0 && collapseGroups && (
+              <button
+                type="button"
+                onClick={collapseGroups}
+                className="px-2.5 py-1.5 rounded-md text-xs text-slate-400 hover:text-ink hover:bg-slate-700/50 transition-colors"
+                data-testid="collapse-groups"
+              >
+                {t('resourceGraph.collapseGroups', { defaultValue: 'Collapse groups ({{n}})', n: expandedGroups })}
+              </button>
+            )}
           </div>
         )}
 
@@ -275,6 +307,29 @@ export function ResourceGraphHeader({
           ⚠ {t('resourceGraph.issuesOnly', 'Issues')}
         </button>
 
+        {/* Show related: with Issues or a search on, the boxes joined to what it found stay drawn */}
+        {setRelated && (
+          <>
+            <button
+              type="button"
+              onClick={() => setRelated(!related)}
+              disabled={statusFilter !== 'issues' && !searchQuery}
+              aria-pressed={related}
+              data-testid="show-related"
+              className={`h-9 px-3 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                related ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control'
+              }`}
+            >
+              {t('resourceGraph.related', 'Show related')}
+            </button>
+            {relatedCounts && (
+              <span className="text-xs text-slate-400 tabular-nums" data-testid="related-count">
+                {t('resourceGraph.relatedCount', { defaultValue: '{{matched}} matched, {{shown}} with related', matched: relatedCounts.matched, shown: relatedCounts.shown })}
+              </span>
+            )}
+          </>
+        )}
+
         {/* Filter toggle */}
         <button
           type="button"
@@ -287,6 +342,17 @@ export function ResourceGraphHeader({
           <Filter className="w-4 h-4" />
           {t('resourceGraph.filter', 'Filter')}
         </button>
+
+        {canResetLayout && resetLayout && (
+          <button type="button" onClick={resetLayout} className="h-9 px-3 rounded-lg text-sm bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control" data-testid="reset-layout">
+            {t('resourceGraph.resetLayout', 'Reset layout')}
+          </button>
+        )}
+        {toggleTimings && (
+          <button type="button" onClick={toggleTimings} aria-pressed={!!timingsOpen} className="h-9 px-3 rounded-lg text-sm bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control" data-testid="timings-button">
+            {t('resourceGraph.timings.title', 'Performance')}
+          </button>
+        )}
       </div>
 
       {/* Filter panel */}

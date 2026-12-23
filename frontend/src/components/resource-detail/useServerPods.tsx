@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isForbiddenError } from '@/services/api'
 import type { PodListRow, PodPage, PodPageParams } from '@/services/api'
 import { readPodPageSince } from '@/services/podPageRead'
 import { unlessRefused } from '@/services/queryDefaults'
@@ -8,6 +9,9 @@ import { keepSameRead } from '@/utils/keepSameRead'
 import { Tx } from './DetailCommon'
 
 export type ServerPodFilter = Omit<PodPageParams, 'offset' | 'limit'>
+
+// The read every page of a drawer's pods is (keepSameRead's name for it): a table that also reads the pods whole notes its whole read under it, so a refusal of either takes both down (services/refusedDown).
+export const drawerPodsRead = (filter: ServerPodFilter | null): string => hashKey(['drawer-pods', JSON.stringify(filter)])
 
 export const drawerPodsKey = (filter: ServerPodFilter | null, page: number, pageSize: number) => ['drawer-pods', JSON.stringify(filter), page, pageSize]
 
@@ -19,18 +23,31 @@ export function useServerPods(filter: ServerPodFilter | null, pageSize = 10): {
   total: number
   isLoading: boolean
   nav: ReactNode
+  /** The pods were not read (no answer yet, or the read failed or was refused and nothing is held): `total` is no count then. */
+  unread: boolean
+  /** The last read's failure, with or without rows held from before. */
+  error: unknown
 } {
   const [page, setPage] = useState(1)
   const key = JSON.stringify(filter)
   useEffect(() => setPage(1), [key])
   const query = useServerPodPage(filter, page, pageSize)
   const total = query.data?.total ?? 0
+  // the last count this pager was drawn for: a page that failed holds none, and the pager stays so the other pages can be asked
+  const known = useRef({ key, total: 0 })
+  if (query.data) known.current = { key, total }
+  const pagerTotal = query.data ? total : known.current.key === key && !isForbiddenError(query.error) ? known.current.total : 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  // a page that failed holds no total: the table stays on its page and says why, it does not go back to the first
+  const read = query.data !== undefined
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages)
-  }, [page, totalPages])
-  return { items: query.data?.items ?? [], total, isLoading: query.isLoading, nav: pagerNav(page, pageSize, total, setPage) }
+    if (read && page > totalPages) setPage(totalPages)
+  }, [read, page, totalPages])
+  return { items: query.data?.items ?? [], total, isLoading: query.isLoading, nav: pagerNav(page, pageSize, pagerTotal, setPage), unread: query.data === undefined, error: query.error }
 }
+
+/** The count a "Used by Pods (n)" title shows: "—" for pods that were not read, never 0. */
+export const podsCount = (pods: { unread: boolean; total: number }): number | string => (pods.unread ? '—' : pods.total)
 
 // One page of a drawer's pods; `readEvery` reads it again with the revision it holds, `retry` says whether a failure is asked again at once, `check` throws on an answer the caller cannot take.
 // The rows stay while another page of the same pods loads, not while another object's (a drawer moved to another object keeps its component).
@@ -50,7 +67,7 @@ export function useServerPodPage(
   return useQuery({
     queryKey,
     queryFn: async () => {
-      const answer = await readPodPageSince(client, queryKey, { ...filter!, offset: (page - 1) * pageSize, limit: pageSize })
+      const answer = await readPodPageSince(client, queryKey, { ...filter!, offset: (page - 1) * pageSize, limit: pageSize }, true)
       check?.(answer)
       return answer
     },

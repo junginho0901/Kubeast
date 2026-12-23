@@ -36,14 +36,14 @@ describe('GPU Dashboard, told to the floating chat', () => {
   it('says a read that did not answer failed, with its reason', () => {
     read.state = failed(502, 'the cluster did not answer')
     const { html, layer } = render()
-    expect(html).toContain('data-testid="gpu-dashboard-error"')
-    expect(layer?.data?.dashboard_failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
+    expect(html).toContain('data-testid="gpu-dashboard-failed"')
+    expect(layer?.data?.failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
   })
   it('says a refused read was refused', () => {
     read.state = failed(403, 'forbidden')
     const { html, layer } = render()
     expect(html).toContain('data-testid="gpu-dashboard-forbidden"')
-    expect(layer?.data?.dashboard_refused).toBe('forbidden')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
   it('sends nothing while the first read is on its way', () => {
     read.state = { data: undefined, isLoading: true, isError: false, error: null, refetch: () => {}, allocationRate: 0 }
@@ -59,18 +59,20 @@ describe('GPU Dashboard read again after it was read', () => {
   }
   const held = (status: number, detail: string) => ({ ...failed(status, detail), data: HELD, errorUpdatedAt: 1 })
   it('keeps the values and says the refresh failed when a read that did not answer comes after a good one', () => {
-    read.state = held(502, 'the cluster did not answer')
+    // the data hook (heldRead) keeps the values and hands over the failure of the read again
+    read.state = { ...held(502, 'the cluster did not answer'), readAgainFailed: { reason: 'the cluster did not answer', at: '2026-12-01T00:00:00Z' } }
     const { html, layer } = render()
     expect(html).toContain('GPU Dashboard')
     expect(html).toContain('data-testid="refresh-failed"')
-    expect(html).not.toContain('gpu-dashboard-error')
+    expect(html).toContain('the cluster did not answer')
+    expect(html).not.toContain('gpu-dashboard-failed')
     expect(layer?.summary).toContain('GPU 1/2 allocated')
   })
   it('shows only the refusal when a later read is refused', () => {
     read.state = held(403, 'forbidden')
     const { html, layer } = render()
     expect(html).toContain('data-testid="gpu-dashboard-forbidden"')
-    expect(layer?.data?.dashboard_refused).toBe('forbidden')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
 })
 

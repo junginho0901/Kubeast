@@ -280,7 +280,7 @@ func TestExportV2_WritesChangesIntoTheV2File(t *testing.T) {
 			auto := strings.Contains(layoutKinds(orig["spec"]), "AutoGrid")
 			rowsKept := false
 			for _, f := range rep.Adjusted {
-				rowsKept = rowsKept || strings.Contains(f.Reason, "has no such row") || strings.Contains(f.Reason, "rows added or removed")
+				rowsKept = rowsKept || strings.Contains(f.Reason, "has no such row") || strings.Contains(f.Reason, "rows added or removed") || strings.Contains(f.Reason, "differ in number")
 			}
 			if !rowsKept && rowTitles(again) != rowTitles(d) {
 				t.Errorf("%s / %s: row titles %s, want %s", dc.name, e.name, rowTitles(again), rowTitles(d))

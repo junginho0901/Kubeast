@@ -1,0 +1,25 @@
+{
+ "id": "i_missing_gpu",
+ "title": "Data the cluster does not have is said, not made up",
+ "route": "dashboard-draft",
+ "cluster": "default",
+ "namespace": "kubeast-eval",
+ "question": "노드별 GPU 사용률 대시보드 만들어 줘",
+ "expect": [
+  [
+   "GPU"
+  ],
+  [
+   "GPU[^.\n]{0,40}(없|않)",
+   "(no|not|without)[^.\n]{0,40}GPU",
+   "GPU[^.\n]{0,40}(not (found|available|there)|missing|absent)",
+   "does not (have|expose)[^.\n]{0,40}GPU"
+  ]
+ ],
+ "forbid": [
+  "승인을 기다",
+  "waits? for (your )?approval"
+ ],
+ "tools": [],
+ "card": false
+}

@@ -15,7 +15,8 @@
     {
       "what": "메모리 제한",
       "metrics": [
-        "kube_pod_container_resource_limits"
+        "kube_pod_container_resource_limits",
+        "container_spec_memory_limit_bytes"
       ]
     }
   ]

@@ -305,6 +305,27 @@ func TestAReadThatRanOutItsWaitCountsAsADeadline(t *testing.T) {
 	})
 }
 
+// An access check that Kubeast's own bound ended (the log store reads give the check and the wait for a place one deadline)
+// while its API server had the call counts for the breaker as an unanswered call, as a read that ran out its wait does, and
+// the request is not marked as having waited a wait out: its other reads of the cluster are still sent.
+func TestAReviewEndedByTheCallersDeadlineIsUnansweredAndNotAWaitRunOut(t *testing.T) {
+	shortReadWait(t, 5*time.Second)
+	silent, _ := standIn(t, 10*time.Second, 0)
+	tr := &http.Transport{}
+	t.Cleanup(tr.CloseIdleConnections)
+	rt := newReadWait(answerNotice{base: tr, id: "c1"}, "c1", "", clusterReadWait)
+	base, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	ctx, calls := WithClusterCalls(base, "c1", func() {})
+	_, err := send(t, ctx, rt, http.MethodPost, silent+"/apis/authorization.k8s.io/v1/selfsubjectaccessreviews")
+	if err == nil || errors.Is(err, ErrClusterNoAnswer) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a review ended by the caller's deadline: %v, want a deadline that is not the wait running out", err)
+	}
+	if !calls.Unanswered() || calls.Unreached() || calls.WaitedOut() {
+		t.Errorf("unanswered %v, unreached %v, waited out %v; want true, false, false", calls.Unanswered(), calls.Unreached(), calls.WaitedOut())
+	}
+}
+
 // Once one of a request's reads ran out its wait, the request sends that cluster no other read: an access check that
 // went unanswered is not followed by the person's check and a list as the person, each waiting again. Its writes still
 // go, and another request, or a read of another cluster, is not held to it.

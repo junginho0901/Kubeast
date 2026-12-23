@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 
 // ai_service.py refactor (1,782 → 311줄, 5 신규 모듈로 분리) 회귀 spec.
 // 분리된 5 모듈 (intent / quantities / optimization / diagnostics / oneshot) 의
@@ -39,6 +40,7 @@ const deleteConversation = (page: Page, id: string) =>
 test.describe('ai_service refactor regression', () => {
 
   test('Korean greeting — build_language_directive 가 정상 동작 (Korean 응답)', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     // The first request pays the cold prompt evaluation (system prompt + tool catalogue, ~7.6k tokens).
     test.setTimeout(90_000)
     await page.goto('/ai-chat')
@@ -65,6 +67,7 @@ test.describe('ai_service refactor regression', () => {
   })
 
   test('Tool-calling — a tool is called and the answer names the pods kube-system runs', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     const pods = kubeSystemPods()
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
@@ -89,6 +92,7 @@ test.describe('ai_service refactor regression', () => {
   })
 
   test('Stop streaming — chatStreamManager 가 SSE 중단', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
 
@@ -128,6 +132,7 @@ test.describe('ai_service refactor regression', () => {
   })
 
   test('Copy 버튼 — intent.py 의 stripToolDetails 가 클립보드에서 tool 메타 제거', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
 
@@ -155,6 +160,7 @@ test.describe('ai_service refactor regression', () => {
   })
 
   test('AI Chat / Dashboard 라우트 이동 후 stream manager 정상', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
 

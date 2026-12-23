@@ -143,7 +143,7 @@ export default function NodeTable({
           <AdaptiveTableFillerRows count={rowsPerPage - pagedNodes.length} columnCount={9} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedNodesCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
+      <ListPager columnsId="cluster/nodes" currentPage={currentPage} totalPages={totalPages} total={sortedNodesCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
     </div>
   )
 }

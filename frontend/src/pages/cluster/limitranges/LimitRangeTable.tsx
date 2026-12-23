@@ -135,7 +135,7 @@ export function LimitRangeTable({
           <AdaptiveTableFillerRows count={rowsPerPage - pagedLimitRanges.length} columnCount={3 + (showNamespaceColumn ? 1 : 0)} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedLimitRangesLength} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
+      <ListPager columnsId="cluster/limit-ranges" currentPage={currentPage} totalPages={totalPages} total={sortedLimitRangesLength} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
     </div>
   )
 }

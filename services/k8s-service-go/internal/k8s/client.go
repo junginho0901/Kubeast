@@ -20,6 +20,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
 	kubetrail "github.com/junginho0901/kubeast/services/pkg/accesstrail/kube"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -61,6 +62,8 @@ type clientBundle struct {
 	// promSvc is a Prometheus Service named for the cluster (registration or
 	// PROMETHEUS_SERVICE), reached through the proxy without discovery.
 	promSvc *promServiceInfo
+	// promValued: the registration names a cluster value or a tenant, which a discovered Service does not carry either
+	promValued bool
 	// promExt is the cluster's external Prometheus source (registration or the
 	// deployment-wide PROMETHEUS_URL); nil = discover one inside the cluster.
 	promExt *promExternal
@@ -70,6 +73,18 @@ type clientBundle struct {
 	// traceStore is the trace store the cluster names for itself
 	// (registration); nil = the deployment-wide one (tracestore.go).
 	traceStore *traces.Place
+	// labelNames are the label and attribute names the cluster's reads use in place of the install's (the signals of
+	// its label_names that pass the rules); nil = none.
+	labelNames *cluster.LabelNames
+	// logStores and traceStores are every store the cluster registered, by name (stores.go); nil from a registry that
+	// keeps none, whose old columns above then say it all.
+	logStores   []logsearch.NamedStore
+	traceStores []traces.NamedPlace
+	// profileStores are the cluster's profile stores by name (profile_stores.go).
+	profileStores []profiles.NamedPlace
+	// promStores are the cluster's metrics stores by name (prometheus_stores.go), read when a read names one with
+	// WithPromSource; the reads that name none read promExt and promSvc above, which hold the default store.
+	promStores []promNamedStore
 	// cost caches this cluster's discovered OpenCost and its recent allocation
 	// answers (cost.go), on the bundle for the same reasons as prom.
 	cost     *costCache
@@ -97,6 +112,13 @@ type clientBundle struct {
 	// another).
 	configVersion int64
 
+	// storesRetryAt is when a bundle built without all of the cluster's stores or headers reads them again (UnixNano),
+	// 0 for a whole one (stores.go).
+	storesRetryAt atomic.Int64
+	// storesUnlisted says the cluster's stores could not be listed, so their names are not known (set before the bundle
+	// is shared; a later read builds a new bundle).
+	storesUnlisted bool
+
 	// cacheClient is the identity the overview informers watch as; inf is the
 	// running set, if any (informer_cache.go). id names the cluster in logs.
 	id          cluster.ID
@@ -107,6 +129,9 @@ type clientBundle struct {
 	// listClient is cacheClient as the clientset the list reads take, set with cacheConfig: a list read once for everyone
 	// reads with it (SharedListReader, clientsetCtx).
 	listClient *kubernetes.Clientset
+	// listDynamic is the dynamic client of the same identity and rate, passing List alone (listOnlyDynamic), set with
+	// cacheConfig: the dynamic list reads of a shared list read go through it (SharedListReader, listDynamicCtx).
+	listDynamic dynamic.Interface
 	// protected is what this cluster's client holds a signed-in user to (services/pkg/protectedns).
 	protected   *guardedNamespaces
 	infMu       sync.Mutex
@@ -155,13 +180,20 @@ type Service struct {
 	maxClusters   int
 	defaultBundle atomic.Pointer[clientBundle]
 
+	// unreadableWarned are the clusters and causes NamesUnreadable has logged, so one cause is logged once.
+	unreadableWarned sync.Map
+
+	// shares is what each cluster reads of the metrics and log stores by address, kept a few seconds
+	// (storeshare.go): a store read by several clusters is read only by one that has its cluster value.
+	shares storeShares
+
 	// health tracks per-cluster reachability in memory for fail-fast (step 15).
 	health *clusterHealth
 	// healthRead is HealthCheck's last read of the default cluster, which every caller shares.
 	healthRead healthReading
 	// promQ coalesces + caches Prometheus queries per cluster (step 15).
 	promQ *promQueryCache
-	// promCut is promQ for the answers the console's reads cut at some series (prometheus_cut.go); nil reads only.
+	// promCut is promQ for the answers the console's and the query pool's reads cut at some series (prometheus_cut.go); nil reads only.
 	promCut *promCutCache
 	// limiters holds per-cluster rate limiters + circuit breakers (step 15).
 	limiters *clusterLimiters
@@ -437,8 +469,10 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		prom:          &promCache{},
 		promExt:       promExt,
 		promSvc:       promSvc,
+		promValued:    promValued(info),
 		logStore:      logStoreFromInfo(info),
 		traceStore:    traceStoreFromInfo(info),
+		labelNames:    labelNamesOf(info, true),
 		cost:          &costCache{},
 		configVersion: info.ConfigVersion,
 		id:            info.ID,
@@ -447,7 +481,11 @@ func buildClientBundle(info cluster.Info) (*clientBundle, error) {
 		noInformers:   informersOff,
 	}
 	if impersonationEnabled {
-		b.cacheConfig, b.listClient = cacheCfg, cacheClient
+		listDyn, err := dynamic.NewForConfig(cacheCfg)
+		if err != nil {
+			return nil, fmt.Errorf("create list dynamic client: %w", err)
+		}
+		b.cacheConfig, b.listClient, b.listDynamic = cacheCfg, cacheClient, listOnlyDynamic{d: listDyn}
 	}
 	b.sharesChecks = sharesChecksOn(info.ID)
 	return b, nil
@@ -489,20 +527,27 @@ func (s *Service) pool() *lru.Cache[cluster.ID, *clientBundle] {
 // access from the registry. Concurrent first-access is de-duplicated via
 // singleflight so two requests don't each build a bundle.
 func (s *Service) For(ctx context.Context, id cluster.ID) (*clientBundle, error) {
-	if b, ok := s.pool().Get(id); ok {
+	if b, ok := s.pool().Get(id); ok && !s.retryStores(ctx, b, id) {
 		return b, nil
 	}
 	v, err, _ := s.buildSF.Do(string(id), func() (interface{}, error) {
 		if b, ok := s.pool().Get(id); ok { // another goroutine just built it
 			return b, nil
 		}
+		// everyone waiting for this cluster gets this build, so the one who started it leaving does not fail it
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storesReadLimit)
+		defer cancel()
 		info, err := s.registry.Get(ctx, id)
 		if err != nil {
 			return nil, fmt.Errorf("registry.Get(%s): %w", id, err)
 		}
 		b, err := buildClientBundle(*info)
 		if err != nil {
-			return nil, fmt.Errorf("build bundle(%s): %w", id, err)
+			return nil, &bundleBuildError{id: id, err: err}
+		}
+		s.loadStores(ctx, b, id)
+		if info.SecretUnreadable {
+			b.storesRetryAt.Store(time.Now().Add(storesRetryAfter).UnixNano())
 		}
 		s.pool().Add(id, b)
 		return b, nil
@@ -512,6 +557,17 @@ func (s *Service) For(ctx context.Context, id cluster.ID) (*clientBundle, error)
 	}
 	return v.(*clientBundle), nil
 }
+
+// bundleBuildError is a cluster's client bundle that could not be made from what the registry gave (its kubeconfig). Its
+// text is as it was ("build bundle(<id>): <cause>"); the cause may quote the kubeconfig, so a log that does not need it
+// names only the kind (errors.As).
+type bundleBuildError struct {
+	id  cluster.ID
+	err error
+}
+
+func (e *bundleBuildError) Error() string { return fmt.Sprintf("build bundle(%s): %v", e.id, e.err) }
+func (e *bundleBuildError) Unwrap() error { return e.err }
 
 // DefaultClusterID is the registry's default cluster: what a request without
 // ?cluster= targets.
@@ -672,6 +728,7 @@ func (s *Service) dropDerivedCaches() {
 	s.promQ.clear()
 	s.promCut.clear()
 	s.accessAnswers.clear()
+	s.shares.clear()
 }
 
 // --- Context-less accessors (default cluster) ---
@@ -893,6 +950,23 @@ func (s *Service) dynamicCtx(ctx context.Context) dynamic.Interface {
 	return nil
 }
 
+// listDynamicCtx is the dynamic client of the cluster in ctx for a list read: a context of SharedListReader reads with
+// the list-only kubeast:cache client (every call but List refused, nothing sent; never the person's client), any other
+// with the person's. The calls that write, get, describe or watch take dynamicCtx, which reads no mark.
+func (s *Service) listDynamicCtx(ctx context.Context) dynamic.Interface {
+	b := s.bundleForCtx(ctx)
+	if b == nil {
+		return nil
+	}
+	if readsAsCache(ctx) {
+		if b.listDynamic == nil {
+			return listOnlyDynamic{}
+		}
+		return b.listDynamic
+	}
+	return b.dynamic
+}
+
 func (s *Service) discoveryCtx(ctx context.Context) discovery.DiscoveryInterface {
 	if b := s.bundleForCtx(ctx); b != nil {
 		return b.discovery
@@ -1030,7 +1104,7 @@ func (s *Service) GetResource(ctx context.Context, gvr schema.GroupVersionResour
 
 // ListResources lists resources by GVR.
 func (s *Service) ListResources(ctx context.Context, gvr schema.GroupVersionResource, namespace string, opts metav1.ListOptions) (*unstructured.UnstructuredList, error) {
-	dyn := s.dynamicCtx(ctx)
+	dyn := s.listDynamicCtx(ctx)
 	if dyn == nil {
 		return nil, errNotLoaded
 	}

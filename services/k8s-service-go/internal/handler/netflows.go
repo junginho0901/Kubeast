@@ -62,6 +62,8 @@ func (h *Handler) NetworkFlows(w http.ResponseWriter, r *http.Request) {
 	if v := strings.TrimSpace(q.Get("verdict")); v != "" {
 		req.Verdicts = strings.Split(v, ",")
 	}
+	// nodes=1: the node of each pod end in the reader's namespaces (the App map's zones); without it the answer is as it was
+	req.Nodes = q.Get("nodes") == "1" || q.Get("nodes") == "true"
 	var err error
 	if req.Since, err = parseSince(q.Get("since")); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
@@ -109,6 +111,10 @@ func (l svcLookup) Workloads(ctx context.Context, namespace string) (map[string]
 
 func (l svcLookup) ServiceIPs(ctx context.Context, namespace string) (map[string]string, error) {
 	return l.s.NetflowsServiceIPs(ctx, namespace)
+}
+
+func (l svcLookup) PodNodes(ctx context.Context, namespace string) (map[string]string, error) {
+	return l.s.NetflowsPodNodes(ctx, namespace)
 }
 
 func (l svcLookup) PodSet(ctx context.Context, namespace, pod string) (string, error) {
@@ -301,6 +307,9 @@ func netflowsAudit(t netflows.Target, req netflows.Request, res *netflows.Result
 	}
 	if req.Graph {
 		after["graph"], after["namespaces"] = true, req.Namespaces()
+	}
+	if req.Nodes {
+		after["nodes"] = true
 	}
 	if res != nil {
 		after["flows"], after["groups"], after["truncated"] = len(res.Flows), len(res.Groups), res.Truncated

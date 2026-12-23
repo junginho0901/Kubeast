@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { leaveOutUnlessKit, skipUnlessKit } from './kit-flag'
 
 import { arg } from './number-check.gateway-shared'
 import { goToPageWith } from './list-pages'
@@ -565,7 +566,7 @@ test.describe('number check — VPA, CRD, custom resource and fallback drawers',
     } catch {
       vpaServed = false
     }
-    test.skip(!t2 || !registered('test2') || !vpaServed, 'needs the kind cluster test2, registered as test2, serving the VPA CRD')
+    skipUnlessKit('E2E_TEST2_CRDS', !t2 || !registered('test2') || !vpaServed ? 'needs the kind cluster test2, registered as test2, serving the VPA CRD' : '')
     const k = t2!
     const cleanup = () => {
       k.kubectl(`delete namespace ${NS} --wait=true --timeout=180s --ignore-not-found`)
@@ -645,7 +646,7 @@ test.describe('number check — VPA, CRD, custom resource and fallback drawers',
         await p.addInitScript((t) => localStorage.setItem('advanced-search-resources', JSON.stringify(t)), types)
         await p.goto(`/cluster/search?cluster=${cluster}`)
         await p.getByTestId('advanced-search-namespace').click()
-        await p.getByRole('button', { name: NS, exact: true }).click()
+        await p.getByRole('option', { name: NS, exact: true }).click()
         await p.locator('.monaco-editor').first().click()
         await p.keyboard.type('true')
         // the editor's word suggestions open over the first row until it loses focus (number-check-detail-links.spec.ts)
@@ -707,7 +708,8 @@ test.describe('number check — VPA, CRD, custom resource and fallback drawers',
       const vpaWide = `num-vpa-wide-${Date.now().toString(36)}`
       const wide = vpaPrintsWideColumns(k.kubectl)
       if (wide) k.kubectl('apply --server-side --field-manager=e2e-cr-drawers -f -', JSON.stringify(vpa17(NS, vpaWide)))
-      else test.info().annotations.push({ type: 'skip', description: `VPA 1.7 fields: ${VPA17_MISSING}` })
+      // E2E_TEST2_CRDS=1: the run applied scripts/kind-test2-crds.sh, whose VPA CRD has the 1.7 columns; without them the run fails
+      else leaveOutUnlessKit('E2E_TEST2_CRDS', `VPA 1.7 fields: ${VPA17_MISSING}`)
       for (const name of ['num-vpa-a', 'num-vpa-b', 'num-vpa-c', ...(wide ? [vpaWide] : [])]) {
         for (const way of [
           { name: 'list', open: (p: Page) => clickRow(p, `/workloads/vpas?cluster=test2&namespace=${NS}`, name) },
@@ -740,7 +742,8 @@ test.describe('number check — VPA, CRD, custom resource and fallback drawers',
       // object, from a ClusterPolicyReport made for this run
       const b = kube('kubeast-b')
       const polr = !!b && registered('default') && b.kubectl('api-resources --api-group=wgpolicyk8s.io -o name').includes('policyreports')
-      if (!polr) test.info().annotations.push({ type: 'skip', description: 'policy violations: needs the second cluster (default) serving PolicyReports' })
+      // E2E_POLICY_REPORTS=1: the run installed the PolicyReport CRD on the second cluster (default); without it the run fails
+      if (!polr) leaveOutUnlessKit('E2E_POLICY_REPORTS', 'policy violations: needs the second cluster (default) serving PolicyReports')
       if (polr) {
         const bk = b!
         const run = Date.now().toString(36)

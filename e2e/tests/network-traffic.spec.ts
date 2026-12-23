@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // The Resource Graph's traffic lines on the Cilium kind cluster that scripts/kind-cilium.sh up registers
 // (kubeast-cilium: the traffic of deploy/kind/cilium-demo.yaml — client reaches web on port 80, stranger is dropped
@@ -97,7 +98,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
   })
 
   test('a Read user’s lines from the Relay are the demo’s connections, recorded once in the audit log', async ({ request }) => {
-    test.skip(!relayReady, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', relayReady ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     const reader = await user(request, 'read', { role: 'Read' })
     const { status, body } = await traffic(request, reader.token, { source: 'relay' })
     expect(status, JSON.stringify(body)).toBe(200)
@@ -121,7 +122,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
     // every workload a line names is one the cluster runs
     const workloads = new Set([NS, 'kube-system'].flatMap((ns) => kubectl!(`-n ${ns} get deploy,ds,sts -o name`).split('\n').map((n) => `${ns}/${n.split('/')[1]}`)))
     for (const l of lines) {
-      for (const e of [l.from, l.to]) if (e.namespace && e.name) expect(workloads, endText(e)).toContain(endText(e))
+      for (const e of [l.from, l.to]) if (e.namespace && e.name && e.kind !== 'Service') expect(workloads, endText(e)).toContain(endText(e))
     }
     // one read, one row: the namespaces and the counts, no flow contents
     const rows = await auditRows(request, reader.email)
@@ -131,7 +132,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
   })
 
   test('the metric lines are what the cluster’s Prometheus counts', async ({ request }) => {
-    test.skip(!metricsReady, `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble TCP metric (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', metricsReady ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble TCP metric (scripts/kind-cilium.sh up)`)
     const reader = await user(request, 'metrics', { role: 'Read' })
     const { status, body } = await traffic(request, reader.token, { source: 'metrics', range: '1h' })
     expect(status, JSON.stringify(body)).toBe(200)
@@ -155,7 +156,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
   })
 
   test('a namespace-limited user is kept to their namespaces, and the cluster decides the rest', async ({ request }) => {
-    test.skip(!relayReady, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', relayReady ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     const scoped = await user(request, 'scoped', { role: 'Read', namespaces: [NS] })
     // a namespace outside the grant: refused by Kubeast before any read, nothing recorded
     const outside = await traffic(request, scoped.token, { source: 'relay', namespaces: `${NS},kube-system` })
@@ -171,7 +172,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
   })
 
   test('the graph draws the lines, and a dropped one opens the NetworkPolicy check', async ({ page, request }) => {
-    test.skip(!relayReady, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', relayReady ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     await page.goto(`/cluster/resource-graph?cluster=${CLUSTER}&namespace=${NS}`)
     await expect(page.getByTestId('graph-view-structure')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
     // off until switched on
@@ -229,7 +230,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
   })
 
   test("Escape leaves the traffic panel under the check window and an end's drawer, then closes it and gives the focus back to its line", async ({ page }) => {
-    test.skip(!relayReady, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', relayReady ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     await page.goto(`/cluster/resource-graph?cluster=${CLUSTER}&namespace=${NS}`)
     await expect(page.getByTestId('graph-view-structure')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
     await page.getByTestId('graph-view-traffic').click()
@@ -269,7 +270,7 @@ test.describe('Resource Graph traffic lines (Hubble)', () => {
   })
 
   test("the traffic panel's X gives the focus back to its line, and Enter on the line opens it with the focus on its title", async ({ page }) => {
-    test.skip(!relayReady, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', relayReady ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     await page.goto(`/cluster/resource-graph?cluster=${CLUSTER}&namespace=${NS}`)
     await expect(page.getByTestId('graph-view-structure')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
     await page.getByTestId('graph-view-traffic').click()

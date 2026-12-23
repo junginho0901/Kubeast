@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 // storeWarningsOn is AI_STORE_WARNINGS by the one switch rule, read at each answer.
@@ -21,6 +22,19 @@ const (
 	// storeWarningsPartial is said once beside the lines, never with a conclusion about the cluster.
 	storeWarningsPartial = "The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that."
 )
+
+// splitStoreNotice takes k8s-service's line about the store's registration out of warnings: it is not a partial answer,
+// so it is given in full beside the store's own lines and takes none of their places.
+func splitStoreNotice(warnings []string) (notice string, rest []string) {
+	for _, w := range warnings {
+		if w == storeurl.ServiceValueWarning {
+			notice = w
+			continue
+		}
+		rest = append(rest, w)
+	}
+	return notice, rest
+}
 
 // addStoreWarnings puts store_warnings and store_warnings_note into result when the switch is on and the store named
 // warnings. Lines past two and characters past 200 of a line are cut.

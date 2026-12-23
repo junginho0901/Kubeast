@@ -23,7 +23,7 @@ interface Props {
 }
 
 // Per-user × per-cluster role grants (step 12), backed by the step-08 API.
-// One row per registered cluster with a role <select> ("none" = no access,
+// One row per registered cluster with a role dropdown ("none" = no access,
 // deny-by-default). Changes apply on the user's NEXT login (token re-issue).
 export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userIsGlobalAdmin, isSelf }: Props) {
   const canEdit = canEditUsers && !isSelf

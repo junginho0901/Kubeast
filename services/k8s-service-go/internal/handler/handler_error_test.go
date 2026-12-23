@@ -75,7 +75,7 @@ func TestAMetricsStoreThatDidNotAnswerInTimeIsA504SayingSo(t *testing.T) {
 		detail string
 	}{
 		{fmt.Errorf("%w: prometheus request failed: %v", k8s.ErrPrometheusUpstream, storeTimeout), http.StatusGatewayTimeout, "metrics store error: prometheus request failed: server did not answer in time"},
-		{fmt.Errorf("%w: prometheus request failed: %v", k8s.ErrPrometheusUpstream, &url.Error{Op: "Get", URL: storeTimeout.URL, Err: errors.New("dial tcp 10.9.8.7:9090: connect: connection refused")}), http.StatusBadGateway, "metrics store error: prometheus request failed: server unreachable"},
+		{fmt.Errorf("%w: prometheus request failed: %v", k8s.ErrPrometheusUpstream, &url.Error{Op: "Get", URL: storeTimeout.URL, Err: errors.New("dial tcp 10.9.8.7:9090: connect: connection refused")}), http.StatusBadGateway, "metrics store error: prometheus request failed: server unreachable (connection refused)"},
 	} {
 		w := httptest.NewRecorder()
 		h.handleError(w, tc.err)
@@ -104,5 +104,22 @@ func TestUninstallConfirmed(t *testing.T) {
 	}
 	if uninstallConfirmed("", "", false) {
 		t.Fatal("empty release name must be refused")
+	}
+}
+
+// A cluster's metrics or cost store that did not answer at all reads as an unreachable cluster, 503, as it did before the
+// store's own words were hidden from the caller: the five ways a call ends with no answer.
+func TestACallWithNoAnswerFromTheClusterIs503(t *testing.T) {
+	for _, words := range []string{
+		"dial tcp 10.1.2.3:9090: connect: connection refused",
+		"lookup prometheus.monitoring.svc on 10.96.0.10:53: no such host",
+		"dial tcp 10.1.2.3:9090: i/o timeout",
+		"Get \"http://x\": context deadline exceeded",
+		"net/http: TLS handshake timeout",
+	} {
+		err := fmt.Errorf("prometheus proxy request failed (status 0): %w", errors.New(words))
+		if got := statusForError(err); got != http.StatusServiceUnavailable {
+			t.Errorf("%q: %d", words, got)
+		}
 	}
 }

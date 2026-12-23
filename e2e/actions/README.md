@@ -14,6 +14,7 @@ cd e2e
 E2E_ACTIONS=1 npx playwright test --project=actions                      # seed + all 92 actions
                                                                          # (the 2 access-request actions pass as skipped when ACCESS_REQUESTS_ENABLED is off)
 E2E_ACTIONS=1 E2E_ACTIONS_ONLY=cm-delete,helm-rollback npx playwright test --project=actions
+E2E_ACTIONS=1 E2E_ACTIONS_ONLY=user-add npx playwright test --project=actions   # the role dropdown's options are role="option": run it after a change to CustomDropdown
 E2E_ACTIONS=1 npx playwright test --project=actions --list               # the catalogue
 ```
 

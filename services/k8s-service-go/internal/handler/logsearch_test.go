@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,13 +23,17 @@ type logSearchFixture struct {
 	store   *memAudit
 	queries []string
 	reviews []string
+	// held while a query is added, for the tests whose reads are made at once
+	queriesMu sync.Mutex
 }
 
 func newLogSearchFixture(t *testing.T, loki http.HandlerFunc) *logSearchFixture {
 	t.Helper()
 	f := &logSearchFixture{store: &memAudit{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.queriesMu.Lock()
 		f.queries = append(f.queries, r.URL.Query().Get("query"))
+		f.queriesMu.Unlock()
 		loki(w, r)
 	}))
 	t.Cleanup(srv.Close)

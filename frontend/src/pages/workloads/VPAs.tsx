@@ -16,7 +16,7 @@ import { parseAgeSeconds, type SortKey } from './vpas/vpaHelpers'
 import { applyVPAWatchEvent } from './vpas/vpaWatchNormalize'
 import { VPAFilters } from './vpas/VPAFilters'
 import { VPATable } from './vpas/VPATable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -29,7 +29,7 @@ export default function VPAs() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -42,6 +42,7 @@ export default function VPAs() {
   })
 
   const { data: vpas, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'vpas', selectedNamespace],
     queryFn: () => (
       selectedNamespace === 'all'
@@ -128,7 +129,7 @@ export default function VPAs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -144,13 +145,13 @@ export default function VPAs() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(vpas)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = vpas.length
     return {
       source: 'base' as const,
       summary: `${nsLabel} VPA: ${total}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total },
         ...summarizeList(pagedVPAs as unknown as Record<string, unknown>[], {
           total: sortedVPAs.length,
@@ -165,7 +166,7 @@ export default function VPAs() {
         }),
       },
     }
-  }, [vpas, pagedVPAs, sortedVPAs.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [vpas, pagedVPAs, sortedVPAs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -200,7 +201,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('vpas.title', 'VerticalPodAutoscalers')}</h1>
@@ -239,6 +240,7 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('vpas.searchPlaceholder', 'Search VPAs by name, namespace or target...')}
         allNamespacesLabel={tr('vpas.allNamespaces', 'All namespaces')}

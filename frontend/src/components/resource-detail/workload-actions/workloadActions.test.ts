@@ -166,8 +166,9 @@ describe('the confirm window', () => {
 
   it('set image lists the containers with the init ones marked, shows the image now and sends a different, valid one', () => {
     const { html } = body({ action: 'image' })
-    expect(html).toContain('setup (init container)')
-    expect(html).toContain('>sidecar<')
+    // the closed dropdown draws the chosen container only
+    expect(body({ action: 'image', container: 'setup' }).html).toContain('setup (init container)')
+    expect(body({ action: 'image', container: 'sidecar' }).html).toContain('>sidecar<')
     expect(html).toContain('Image now: nginx:1.27')
     expect(body({ action: 'image', image: 'nginx:1.27' }).ready, 'the same').toBe(false)
     expect(body({ action: 'image', image: 'nginx:1.28' }).ready).toBe(true)
@@ -308,6 +309,7 @@ describe('a list row\'s menu', () => {
     expect(scrollMovesButton({} as EventTarget, button), 'a target that is not a node (the window)').toBe(false)
     expect(scrollMovesButton(null, button)).toBe(false)
     expect(scrollMovesButton(holds(button), null), 'no button any more').toBe(false)
+    expect(scrollMovesButton(holds(), { isConnected: false } as Node), 'a button drawn again, the menu left where the old one was').toBe(true)
   })
 
   it('Escape in an open row menu, on an item or its button, closes it and focuses the button; every key stays out of the row', () => {

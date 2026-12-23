@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -86,10 +87,12 @@ type NetpolUnevaluated struct {
 // NetpolCheck is the answer for one destination port, and for a Service one
 // group of its pods that share labels and ports.
 type NetpolCheck struct {
-	Pods        []string `json:"pods,omitempty"`
-	Port        int32    `json:"port"`
-	Protocol    string   `json:"protocol"`
-	ServicePort string   `json:"service_port,omitempty"`
+	Pods []string `json:"pods,omitempty"`
+	// Address is the endpoint address checked, for a Service without a selector.
+	Address     string `json:"address,omitempty"`
+	Port        int32  `json:"port"`
+	Protocol    string `json:"protocol"`
+	ServicePort string `json:"service_port,omitempty"`
 	npeval.Verdict
 }
 
@@ -225,6 +228,9 @@ func (r *netpolReader) check(ctx context.Context, src, dst NetpolRef, portSpec s
 			c := NetpolCheck{Port: t.port, Protocol: string(t.protocol), ServicePort: t.servicePort}
 			if dst.Kind != "pod" && dst.Kind != "ip" {
 				c.Pods = g.pods
+			}
+			if dst.Kind == "service" && g.ep.External {
+				c.Address = g.ep.IPs[0].String()
 			}
 			if t.missing != "" {
 				c.Verdict = npeval.Verdict{Result: npeval.Unknown, Notes: []string{t.missing}}
@@ -371,6 +377,53 @@ func netpolTargets(ep npeval.Endpoint, dst NetpolRef, svc *corev1.Service, portS
 	return []netpolTarget{{port: n, protocol: protocol}}, nil
 }
 
+// serviceAddresses resolves a Service without a selector (default/kubernetes, one whose endpoints are set by hand) to
+// its EndpointSlices' addresses, which a policy sees as addresses: a packet's destination is the endpoint, not the
+// cluster IP. A slice names the port each Service port goes to.
+func (r *netpolReader) serviceAddresses(ctx context.Context, svc *corev1.Service, end NetpolEnd) (*netpolResolved, error) {
+	list, err := r.cs.DiscoveryV1().EndpointSlices(svc.Namespace).List(ctx, metav1.ListOptions{LabelSelector: discoveryv1.LabelServiceName + "=" + svc.Name})
+	if err != nil {
+		return nil, err
+	}
+	svc = svc.DeepCopy()
+	out := &netpolResolved{end: end, service: svc}
+	seen := map[netip.Addr]bool{}
+	for _, slice := range list.Items {
+		for _, e := range slice.Endpoints {
+			if e.Conditions.Ready != nil && !*e.Conditions.Ready {
+				continue
+			}
+			if e.TargetRef != nil && e.TargetRef.Kind == "Pod" {
+				return nil, apierrors.NewBadRequest(fmt.Sprintf("service %s/%s has no selector and its endpoints are pods: check the pods instead", svc.Namespace, svc.Name))
+			}
+			for _, a := range e.Addresses {
+				ip, err := netip.ParseAddr(a)
+				if err != nil || seen[ip] {
+					continue
+				}
+				if len(seen) == netpolMaxPods {
+					out.truncated = true
+					continue
+				}
+				seen[ip] = true
+				out.end.IPs = append(out.end.IPs, ip.String())
+				out.groups = append(out.groups, netpolGroup{ep: npeval.Endpoint{External: true, IPs: []netip.Addr{ip}}})
+			}
+		}
+		for _, p := range slice.Ports {
+			for i := range svc.Spec.Ports {
+				if p.Port != nil && (p.Name == nil && svc.Spec.Ports[i].Name == "" || p.Name != nil && *p.Name == svc.Spec.Ports[i].Name) {
+					svc.Spec.Ports[i].TargetPort = intstr.FromInt32(*p.Port)
+				}
+			}
+		}
+	}
+	if len(out.groups) == 0 {
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("service %s/%s has no selector and no ready endpoint address", svc.Namespace, svc.Name))
+	}
+	return out, nil
+}
+
 func (r *netpolReader) resolve(ctx context.Context, ref NetpolRef, nsLabels map[string]map[string]string) (*netpolResolved, error) {
 	if ref.Kind == "ip" {
 		return &netpolResolved{
@@ -387,7 +440,7 @@ func (r *netpolReader) resolve(ctx context.Context, ref NetpolRef, nsLabels map[
 			return nil, err
 		}
 		if len(svc.Spec.Selector) == 0 {
-			return nil, apierrors.NewBadRequest(fmt.Sprintf("service %s/%s has no selector: check its pods or address instead", ref.Namespace, ref.Name))
+			return r.serviceAddresses(ctx, svc, end)
 		}
 		pods, truncated, err := r.pods(ctx, ref.Namespace, &metav1.LabelSelector{MatchLabels: svc.Spec.Selector})
 		if err != nil {

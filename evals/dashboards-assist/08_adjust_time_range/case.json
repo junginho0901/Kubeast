@@ -1,0 +1,13 @@
+{
+  "task": "adjust",
+  "text": "show the last 6 hours",
+  "panel": {
+    "kind": "timeseries", "title": "CPU", "unit": "percent", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "rate(node_cpu_seconds_total[5m])" }],
+    "error": ""
+  },
+  "time": { "from": "now-1h", "to": "now" },
+  "metrics": [],
+  "expect": { "actions": [{ "id": "set_time_range", "from": "now-6h", "to": "now" }] },
+  "reference": { "say": "The preview now reads the last 6 hours.", "actions": [{ "id": "set_time_range", "args": { "from": "now-6h", "to": "now" } }], "ask": [] }
+}

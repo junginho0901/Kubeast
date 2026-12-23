@@ -44,12 +44,10 @@ export function lineState(l: TrafficLine): LineState {
 }
 
 export const lineColor: Record<LineState, string> = { allowed: '#10b981', dropped: '#ef4444', mixed: '#f59e0b' }
-// High contrast: Tailwind's 700 of the same hues, 4:1 or more on the grounds
-const lineColorContrast: Record<LineState, string> = { allowed: '#047857', dropped: '#b91c1c', mixed: '#b45309' }
 // Light: 3:1 or more on white and on the page (#f5f7f8)
 const lineColorLight: Record<LineState, string> = { allowed: '#059669', dropped: '#dc2626', mixed: '#b45309' }
 export const lineColorFor = (state: LineState, mode: ColorMode = 'default'): string =>
-  (mode === 'contrast' ? lineColorContrast : mode === 'light' ? lineColorLight : lineColor)[state]
+  (mode === 'light' ? lineColorLight : lineColor)[state]
 // A state's text (a line's counts, a port row's, the panel's) in the mode's own shade of that state's colour: the line
 // colours above are for the dark grounds and fall under 4.5:1 as text on the light one
 export const lineText: Record<LineState, string> = { allowed: 'var(--color-emerald-400)', dropped: 'var(--color-red-400)', mixed: 'var(--color-amber-400)' }
@@ -135,17 +133,18 @@ export function buildTraffic(lines: TrafficLine[], shown: Map<string, ResourceGr
   return { peers: [...peers.values()], edges, selfLoops }
 }
 
-// endText names an end in one line: namespace/name for a pod or workload, the namespace alone, what is outside,
+// endText names an end in one line: namespace/name for a pod or workload, with "Service" before it for a Service (its
+// pods' workload often has the same name), the namespace alone, what is outside,
 // or "not named" for a peer the metric left unnamed.
 export function endText(e: TrafficEnd): string {
-  if (e.namespace && e.name) return `${e.namespace}/${e.name}`
+  if (e.namespace && e.name) return `${e.kind === 'Service' ? 'Service ' : ''}${e.namespace}/${e.name}`
   if (e.unnamed) return 'not named'
   return e.namespace || e.outside || 'unknown'
 }
 
-const OPENABLE = new Set(['Pod', 'Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Job', 'CronJob'])
+const OPENABLE = new Set(['Pod', 'Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Job', 'CronJob', 'Service'])
 
-// openableEnd: an end with a drawer — a pod or workload Kubeast can open.
+// openableEnd: an end with a drawer — a pod, workload or Service Kubeast can open.
 export function openableEnd(e: TrafficEnd): e is TrafficEnd & { kind: string; name: string; namespace: string } {
   return !!(e.kind && e.name && e.namespace && OPENABLE.has(e.kind))
 }
@@ -162,8 +161,9 @@ export interface LineCheck {
 }
 
 // checkFor fills the NetworkPolicy check for a dropped line from the side the check can name (a pod,
-// Deployment, StatefulSet or DaemonSet): the other end by kind, or by address when it is outside the pods and a
-// connection gives one. The port when the line has only one; without it the check covers every declared port.
+// Deployment, StatefulSet or DaemonSet): the other end by kind (a Service when it is where the line goes), or by address when it is outside the pods and a
+// connection gives one. The port when the line has only one; without it the check covers every declared port, as it
+// does for a Service: Retina sends a dropped packet's port with its bytes swapped, which no Service declares.
 export function checkFor(line: TrafficLine): LineCheck | null {
   if (line.dropped === 0) return null
   const one = line.ports?.length === 1 ? line.ports[0] : undefined
@@ -179,6 +179,7 @@ export function checkFor(line: TrafficLine): LineCheck | null {
     const base = { outgoing, port, protocol }
     let initial: NetpolCheckInitial | null = null
     if (checkable(other)) initial = { ...base, kind: CHECK_KINDS[other.kind!], namespace: other.namespace, name: other.name }
+    else if (outgoing && other.kind === 'Service' && other.namespace && other.name) initial = { ...base, port: undefined, kind: 'service', namespace: other.namespace, name: other.name }
     else if (other.outside && otherIP) initial = { ...base, kind: 'ip', ip: otherIP }
     if (initial) return { self: `${CHECK_KINDS[self.kind!]}/${self.namespace}/${self.name}`, selfName: self.name!, namespace: self.namespace!, initial }
   }

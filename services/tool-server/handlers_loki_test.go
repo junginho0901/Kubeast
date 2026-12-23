@@ -126,6 +126,153 @@ func TestLokiLabels_NamesValuesAndCut(t *testing.T) {
 	}
 }
 
+func TestLokiLabels_AnEmptyNamedNamespaceAlsoListsNamespacesAndServicesThatHaveStreams(t *testing.T) {
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.Contains(r.URL.Path, "/namespaces/") {
+			return 200, `{"values":[],"namespaceLabel":"ns_custom","serviceLabel":"app_custom"}`
+		}
+		switch r.URL.Query().Get("label") {
+		case "ns_custom":
+			return 200, `{"values":["a","b","c","d","e","f","g","h","i","j","k","l"]}`
+		case "app_custom":
+			return 200, `{"values":["kubeast-eval-shop"]}`
+		}
+		return 200, `{"values":[]}`
+	})
+	out, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"label": "service_name", "namespace": "kubeast-eval", "since": "6h"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if len(*seen) != 3 || (*seen)[1].URL.Path != "/api/v1/logsearch/labels" || (*seen)[2].URL.Path != "/api/v1/logsearch/labels" {
+		t.Fatalf("one read of the asked namespace and two unscoped ones: %d", len(*seen))
+	}
+	// the label names are the install's own, the window at most the last hour of the asked one
+	if (*seen)[1].URL.Query().Get("label") != "ns_custom" || (*seen)[2].URL.Query().Get("label") != "app_custom" {
+		t.Fatalf("label names: %s %s", (*seen)[1].URL.RawQuery, (*seen)[2].URL.RawQuery)
+	}
+	for _, r := range (*seen)[1:] {
+		s, _ := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
+		e, _ := time.Parse(time.RFC3339, r.URL.Query().Get("end"))
+		if e.Sub(s) != time.Hour {
+			t.Fatalf("a 6h window is read over %s", e.Sub(s))
+		}
+	}
+	if got := m["namespaces_with_streams"].([]interface{}); len(got) != streamCandidatesCap || m["service_names"].([]interface{})[0] != "kubeast-eval-shop" ||
+		!strings.Contains(m["hint"].(string), "do not swap") || !strings.Contains(m["hint"].(string), "widen since") {
+		t.Fatalf("candidates: %s", out)
+	}
+	// no namespace asked, or values found: no extra read
+	before := len(*seen)
+	if _, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{}, bearer()); err != nil || len(*seen) != before+1 {
+		t.Fatalf("an unscoped empty answer reads once: %d", len(*seen)-before)
+	}
+}
+
+func TestLokiLabels_NoCandidateReadsForAStoreThatIsNotLokiOrAnswerNamesNoLabels(t *testing.T) {
+	for name, first := range map[string]string{
+		"victorialogs": `{"values":[],"backend":"victorialogs","namespaceLabel":"k8s.namespace.name"}`,
+		"no names":     `{"values":[]}`,
+	} {
+		seen := fakeK8sService(t, func(r *http.Request) (int, string) { return 200, first })
+		out, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"label": "service_name", "namespace": "x"}, bearer())
+		if err != nil || len(*seen) != 1 {
+			t.Fatalf("%s: %d reads, %v", name, len(*seen), err)
+		}
+		if m := decode(t, out); m["namespaces_with_streams"] != nil || !strings.Contains(m["hint"].(string), "widen") {
+			t.Fatalf("%s: %s", name, out)
+		}
+	}
+}
+
+const emptyNamed = `{"values":[],"namespaceLabel":"ns_l","serviceLabel":"svc_l"`
+
+func TestLokiLabels_ACandidateReadThatIsLateIsGivenUpAndTheEmptyAnswerStands(t *testing.T) {
+	saved := streamCandidatesTimeout
+	streamCandidatesTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { streamCandidatesTimeout = saved })
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.Contains(r.URL.Path, "/namespaces/") {
+			return 200, emptyNamed + `}`
+		}
+		time.Sleep(400 * time.Millisecond)
+		return 200, `{"values":["late"]}`
+	})
+	began := time.Now()
+	out, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"label": "service_name", "namespace": "x"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if m["namespaces_with_streams"] != nil || m["service_names"] != nil || !strings.Contains(m["hint"].(string), "Nothing in the window") {
+		t.Fatalf("a late candidate read adds nothing: %s", out)
+	}
+	if took := time.Since(began); took > 300*time.Millisecond {
+		t.Fatalf("each read ends at its timeout, not at the server's pace: %s", took)
+	}
+}
+
+func TestLokiLabels_AWindowShorterThanAnHourIsReadAsItIs(t *testing.T) {
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.Contains(r.URL.Path, "/namespaces/") {
+			return 200, emptyNamed + `}`
+		}
+		return 200, `{"values":["a"]}`
+	})
+	if _, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"namespace": "x", "since": "5m"}, bearer()); err != nil {
+		t.Fatal(err)
+	}
+	if len(*seen) != 3 {
+		t.Fatalf("reads: %d", len(*seen))
+	}
+	first := (*seen)[0].URL.Query()
+	for _, r := range (*seen)[1:] {
+		if r.URL.Query().Get("start") != first.Get("start") || r.URL.Query().Get("end") != first.Get("end") {
+			t.Fatalf("a 5m window stays: %s vs %s", r.URL.RawQuery, (*seen)[0].URL.RawQuery)
+		}
+	}
+}
+
+func TestLokiLabels_TheHintNamesOnlyTheCandidatesThatCame(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ns, svc        bool
+		wantNS, wantSV bool
+	}{"both": {true, true, true, true}, "namespaces only": {true, false, true, false}, "services only": {false, true, false, true}} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			switch {
+			case strings.Contains(r.URL.Path, "/namespaces/"):
+				return 200, emptyNamed + `}`
+			case r.URL.Query().Get("label") == "ns_l" && tc.ns:
+				return 200, `{"values":["a"]}`
+			case r.URL.Query().Get("label") == "svc_l" && tc.svc:
+				return 200, `{"values":["shop"]}`
+			}
+			return 200, `{"values":[]}`
+		})
+		out, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"namespace": "x"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		hint := decode(t, out)["hint"].(string)
+		if strings.Contains(hint, "namespaces_with_streams") != tc.wantNS || strings.Contains(hint, "service_names") != tc.wantSV || !strings.Contains(hint, "widen since") {
+			t.Fatalf("%s: %s", name, hint)
+		}
+	}
+}
+
+func TestLokiLabels_ALokiClusterInAVictoriaLogsInstallGetsCandidatesToo(t *testing.T) {
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.Contains(r.URL.Path, "/namespaces/") {
+			return 200, emptyNamed + `,"backend":"loki"}`
+		}
+		return 200, `{"values":["a"]}`
+	})
+	out, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"namespace": "x"}, bearer())
+	if err != nil || len(*seen) != 3 || decode(t, out)["namespaces_with_streams"] == nil {
+		t.Fatalf("%d reads, %v: %s", len(*seen), err, out)
+	}
+}
+
 func TestLokiPatterns_TopAndCutText(t *testing.T) {
 	long := strings.Repeat("x", 400)
 	pats := make([]string, 25)
@@ -165,5 +312,34 @@ func TestLokiArgs_Checked(t *testing.T) {
 	}
 	if err := validateToolArgs(map[string]interface{}{"logql": `sum by (pod) (rate({app="web"} |= "error" [5m]))`, "since": "6h"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLokiLabels_ANamespaceThatIsAServiceNameGetsAHintThatSaysSo(t *testing.T) {
+	for name, tc := range map[string]struct {
+		services string
+		asApp    bool
+	}{"a service name": {`["other","kubeast-eval-shop"]`, true}, "only a longer name": {`["kubeast-eval-shop-2"]`, false}} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			if strings.Contains(r.URL.Path, "/namespaces/") {
+				return 200, `{"values":[],"namespaceLabel":"ns_custom","serviceLabel":"app_custom"}`
+			}
+			if r.URL.Query().Get("label") == "app_custom" {
+				return 200, `{"values":` + tc.services + `}`
+			}
+			return 200, `{"values":["kubeast-eval"]}`
+		})
+		out, err := handleLokiLabels(ctxFor("c1"), map[string]interface{}{"label": "service_name", "namespace": "kubeast-eval-shop"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		hint := decode(t, out)["hint"].(string)
+		if got := strings.Contains(hint, "is a service_name in this window, not a namespace"); got != tc.asApp ||
+			strings.Contains(hint, "do not swap") == tc.asApp || !strings.Contains(hint, "widen since") {
+			t.Fatalf("%s: hint %q", name, hint)
+		}
+		if tc.asApp && !strings.Contains(hint, `app_custom="kubeast-eval-shop" in the namespace the person named`) {
+			t.Fatalf("%s: hint %q", name, hint)
+		}
 	}
 }

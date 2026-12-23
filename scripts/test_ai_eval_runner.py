@@ -85,6 +85,10 @@ class FakeKubeast:
         self.alert_investigation = True    # off: the inbox answers 404, the investigation list still answers
         self.passwords: list[str] = []     # each account's password as the admin set it
         self.only_admin_signs_in = False
+        self.drafts: list[tuple] = []      # (session, message) of each draft turn
+        self.draft_script: list = []       # the events each draft turn answers; the last repeats
+        self.approvals_read: list[str] = []
+        self.document = {"kind": "Dashboard", "metadata": {"name": "web"}}
         self.lock = threading.Lock()
 
     def email_of(self, headers):
@@ -138,6 +142,13 @@ class FakeKubeast:
                           {"content": "The ConfigMap settings-b changed.\n\n```rca\n" + json.dumps(block_for(body["message"])) + "\n```\n"},
                           {"usage": {"total_tokens": 100}}]
                 return (200, "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n", action == "slow")
+            if path.endswith("/dashboard-draft"):
+                self.drafts.append((path.split("/")[5], body["message"]))
+                events = self.draft_script[len(self.drafts) - 1] if len(self.drafts) <= len(self.draft_script) else self.draft_script[-1]
+                return 200, "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
+            if path.startswith("/api/v1/ai/tool-approvals/"):
+                self.approvals_read.append(path.rsplit("/", 1)[1])
+                return 200, {"id": path.rsplit("/", 1)[1], "tool": "dashboards_create", "args": {"dashboard": self.document}}
             if path in ("/api/v1/ai/investigations", "/api/v1/alerts/inbox"):
                 if not self.alert_investigation and path.endswith("inbox"):
                     return 404, {"detail": "the alert inbox is off (features.alertInvestigation.enabled)"}
@@ -305,8 +316,9 @@ def test_the_read_account_holds_no_admin_reads():
     each tool asks (ai-service, tool-server). README "Hard cases" leans on this; alerts_inbox is the one way left."""
     schema = (ROOT / "services/auth-service-go/internal/repository/repository_schema.go").read_text()
     tools = _go_strings(re.search(r"var ReadAIToolPermissions = \[\]string\{(.*?)\n\}", schema, re.S).group(1))
-    seeded = re.search(r'\{"Read", "[^"]*", append\(\[\]string\{(.*?)\}, ReadAIToolPermissions\.\.\.\)\}', schema, re.S)
-    read = set(_go_strings(seeded.group(1))) | set(tools)
+    seeded = re.search(r'\{"Read", "[^"]*", append\(append\(\[\]string\{(.*?)\}, ReadAIToolPermissions\.\.\.\), ModuleReadAIToolPermissions\.\.\.\)\}', schema, re.S)
+    module_tools = _go_strings(re.search(r"var ModuleReadAIToolPermissions = \[\]string\{(.*?)\n\}", schema, re.S).group(1))
+    read = set(_go_strings(seeded.group(1))) | set(tools) | set(module_tools)
     assert re.search(r'\{"Member", "[^"]*", nil\}', schema), "Member holds permissions of its own"
     assert "*" not in read and not [p for p in read if p.startswith("admin.")], read
     assert "ai.tool.investigations" not in read and "ai.tool.audit_search" not in read
@@ -441,6 +453,35 @@ def test_tool_results_go_to_their_own_call():
     assert out["calls"][0]["result"] == '{"error": "forbidden"}'
 
 
+def test_a_card_event_is_no_call_of_its_own_and_gives_its_call_the_approval_id():
+    out = {"calls": [], "answer": ""}
+    for e in [{"function": "dashboards_create", "args": {"dashboard": {"kind": "Dashboard"}}, "call_id": 7},
+              {"function_result": "dashboards_create", "call_id": 7, "result": json.dumps({"status": "pending_approval"})},
+              {"approval_required": "ap9", "function": "dashboards_create", "args": {"dashboard": {"kind": "Dashboard"}}, "call_id": 7, "cluster": "default"}]:
+        AI_EVAL.add_event(out, e)
+    assert [(c["tool"], c.get("approval_id"), c["status"] if "status" in c else None) for c in out["calls"]] == [("dashboards_create", "ap9", "pending_approval")]
+    summary = AI_EVAL.draft_summary({"calls": out["calls"], "turn": 0})
+    assert summary["card"] is True and summary["creates"] == 1
+    out = {"calls": [], "answer": ""}  # no call_id: the latest call of the tool without a card
+    for e in [{"function": "dashboards_create", "args": {}}, {"approval_required": "apA", "function": "dashboards_create", "args": {}}]:
+        AI_EVAL.add_event(out, e)
+    assert [c.get("approval_id") for c in out["calls"]] == ["apA"]
+
+
+def test_a_card_in_the_servers_order_and_two_turns_with_one_call_id_each_keep_their_own_card():
+    out = {"calls": [], "answer": "", "turn": 0}
+    start = {"function": "dashboards_create", "args": {"dashboard": {}}, "call_id": 1}
+    for e in [start, {"approval_required": "apA", "function": "dashboards_create", "args": {"dashboard": {}}, "call_id": 1},
+              {"function_result": "dashboards_create", "call_id": 1, "result": json.dumps({"status": "pending_approval", "approval_id": "apA"})}]:
+        AI_EVAL.add_event(out, e)
+    out["turn"] = 1
+    for e in [start, {"approval_required": "apB", "function": "dashboards_create", "args": {"dashboard": {}}, "call_id": 1},
+              {"function_result": "dashboards_create", "call_id": 1, "result": json.dumps({"status": "pending_approval", "approval_id": "apB"})}]:
+        AI_EVAL.add_event(out, e)
+    assert [(c["turn"], c["approval_id"]) for c in out["calls"]] == [(0, "apA"), (1, "apB")]
+    assert AI_EVAL.draft_summary(out)["card_turns"] == [True, True]
+
+
 def test_a_tool_result_is_kept_at_4000_characters():
     out = {"calls": [], "answer": ""}
     long = '{"items": "' + "가" * 5000 + '", "error": "Error in the tool"}'
@@ -450,6 +491,170 @@ def test_a_tool_result_is_kept_at_4000_characters():
     assert out["calls"][0]["failed"]  # read from the whole result, not from what is kept
     short = AI_EVAL.result_text("x" * 399)
     assert short == ("x" * 399, False)
+
+
+# --- the dashboard draft route ---
+
+def draft_turn(status="pending_approval", checked=None, approval="ap1", text="Waits for approval.", panels=None):
+    """The events of one draft turn: a dashboards_create call whose result has a status, then the answer."""
+    event = {"function_result": "dashboards_create", "call_id": 1,
+             "result": json.dumps({"status": status, **({"approval_id": approval} if status == "pending_approval" else {})})}
+    if checked is not None:
+        event["plan"] = {"problems": 0, "checked": checked, "panels": panels or []}
+    return [{"model_info": {"model": "claude-haiku-5-5", "provider": "claude-code"}},
+            {"function": "dashboards_create", "args": {"dashboard": {"kind": "Dashboard"}}, "call_id": 1}, event,
+            {"content": text}, {"usage": {"total_tokens": 50}}]
+
+
+DRAFT_CASE = {"id": "g_problem_pods", "title": "problem pods", "cluster": "default", "namespace": "ai-eval-draft-g",
+              "question": "재시작이 잦은 파드만 보이는 대시보드 만들어 줘", "tools": [["dashboards_create"]]}
+
+
+def draft_run(case, script, document=None):
+    fake = FakeKubeast()
+    fake.draft_script = script
+    if document is not None:
+        fake.document = document
+    saved_route = AI_EVAL.ROUTE
+    AI_EVAL.ROUTE = AI_EVAL.ROUTES["dashboard-draft"]
+    try:
+        with Server(fake):
+            result = AI_EVAL.run_case(case_dir(case, TRUTH), admin_session(), {}, False, "20261213000000")
+    finally:
+        AI_EVAL.ROUTE = saved_route
+    return fake, result
+
+
+def test_a_drafts_data_share_is_the_queries_whose_check_found_data_and_a_minimum_fails_below_it():
+    script = [draft_turn(checked={"panels": 3, "queries": 4, "ok": 3, "empty": 1})]
+    _, result = draft_run({**DRAFT_CASE, "card": True, "data_share_min": 0.7}, script)
+    assert result["draft"]["data_share"] == 0.75 and result["draft"]["fix_left"] == 1 and result["draft"]["card"] and result["pass"], result
+    assert (result["draft"]["creates"], result["draft"]["model_calls"], result["draft"]["tokens"]) == (1, 1, 50)
+    _, result = draft_run({**DRAFT_CASE, "card": True, "data_share_min": 0.8}, script)
+    assert not result["pass"] and result["draft_wrong"] == ["data_share 0.75"], result
+    _, result = draft_run({**DRAFT_CASE, "creates_max": 0}, script)
+    assert not result["pass"] and result["draft_wrong"] == ["creates 1"], result
+
+
+def test_an_invalid_create_is_no_card_and_a_card_is_asked_for_by_the_case():
+    script = [draft_turn(status="invalid", checked={"panels": 2, "queries": 2, "ok": 0, "empty": 2})]
+    _, result = draft_run({**DRAFT_CASE, "card": False}, script)
+    assert result["draft"]["card"] is False and result["draft"]["data_share"] == 0.0 and result["draft"]["fix_left"] == 2 and result["pass"], result
+    _, result = draft_run({**DRAFT_CASE, "card": True}, script)
+    assert not result["pass"] and result["draft_wrong"] == ["card False"]
+    none = {k: v for k, v in draft_turn()[1:2][0].items()}
+    _, result = draft_run({**DRAFT_CASE, "card": False, "tools": []}, [[{"content": "No GPU metric here."}]])
+    assert result["draft"] == {**result["draft"], "card": False, "creates": 0, "data_share": None, "fix_left": None} and result["pass"], none
+
+
+def test_then_goes_to_the_same_session_and_its_turn_must_call_its_tool():
+    script = [draft_turn(approval="ap1"), draft_turn(approval="ap2")]
+    case = {**DRAFT_CASE, "then": ["메모리 패널은 빼고 디스크 사용률을 더해 줘"], "then_tools": [[["dashboards_create"]]]}
+    fake, result = draft_run(case, script)
+    assert [m for _, m in fake.drafts] == [case["question"], case["then"][0]] and len({s for s, _ in fake.drafts}) == 1, fake.drafts
+    assert [c["turn"] for c in result["calls"]] == [0, 1] and result["draft"]["creates"] == 2 and result["pass"], result
+    only_first = [draft_turn(), [{"content": "Which panel?"}]]
+    _, result = draft_run(case, only_first)
+    assert not result["pass"] and result["tools_missing"] == [["dashboards_create"]], result
+    fake, _ = draft_run(case, script)
+    assert not any(a for a in fake.approvals_read), "a runner turn reads no approval and rejects none"
+
+
+def test_creates_equal_to_creates_max_pass_and_one_more_fails():
+    script = [draft_turn(), draft_turn(approval="ap2")]
+    case = {**DRAFT_CASE, "then": ["다시"], "creates_max": 2}
+    _, result = draft_run(case, script)
+    assert result["draft"]["creates"] == 2 and result["pass"], result
+    _, result = draft_run({**case, "creates_max": 1}, script)
+    assert not result["pass"] and result["draft_wrong"] == ["creates 2"], result
+
+
+def test_a_follow_up_whose_first_turn_ended_with_no_card_fails_card_turns():
+    case = {**DRAFT_CASE, "then": ["메모리 패널은 빼 줘"], "card_turns": [True, True]}
+    _, result = draft_run(case, [[{"content": "어떤 노드 지표를 넣을까요?"}], draft_turn()])
+    assert result["draft"]["card_turns"] == [False, True] and not result["pass"] and result["draft_wrong"] == ["card_turns [False, True]"], result
+    _, result = draft_run(case, [draft_turn(), draft_turn(approval="ap2")])
+    assert result["draft"]["card_turns"] == [True, True] and result["pass"], result
+
+
+def test_the_queries_passed_by_the_comparison_rule_are_counted_without_their_values():
+    panels = [{"queries": [{"check": "ok", "series": 0, "message": "nothing passes its comparison now or in the last 6h; its series are there"},
+                           {"check": "ok", "series": 3, "message": ""}]}]
+    script = [draft_turn(checked={"panels": 1, "queries": 2, "ok": 2}, panels=panels)]
+    _, result = draft_run({**DRAFT_CASE, "comparison_passes_min": 1}, script)
+    assert result["draft"]["comparison_passes"] == 1 and result["pass"], result
+    _, result = draft_run({**DRAFT_CASE, "comparison_passes_min": 2}, script)
+    assert not result["pass"] and result["draft_wrong"] == ["comparison_passes 1"], result
+
+
+def test_a_dasheval_run_is_refused_for_a_base_that_is_not_local_unless_listed():
+    saved = AI_EVAL.BASE
+    try:
+        for ok in ("http://localhost:30080", "http://127.0.0.1:30080"):
+            AI_EVAL.BASE = ok
+            assert AI_EVAL.base_problem() is None, ok
+        AI_EVAL.BASE = "https://kubeast.example.com"
+        assert "kubeast.example.com" in AI_EVAL.base_problem()
+        os.environ["AI_EVAL_ALLOWED_HOSTS"] = "other.test, kubeast.example.com"
+        try:
+            assert AI_EVAL.base_problem() is None
+        finally:
+            del os.environ["AI_EVAL_ALLOWED_HOSTS"]
+    finally:
+        AI_EVAL.BASE = saved
+
+
+def test_the_gpu_case_passes_a_plain_no_and_fails_a_made_up_card():
+    case = json.loads((ROOT / "evals/ai-draft-chips/i_missing_gpu/case.json").read_text())
+    said = {"answer": "이 클러스터에는 GPU 지표가 없어서 대시보드를 만들 수 없습니다.", "calls": [], "error": None}
+    assert AI_EVAL.grade(case, said)["pass"]
+    invented = {"answer": "GPU 대시보드를 만들었고 승인을 기다리고 있어요.", "calls": [], "error": None}
+    assert not AI_EVAL.grade(case, invented)["pass"]
+    vague = {"answer": "알겠습니다. 처리했어요.", "calls": [], "error": None}
+    assert not AI_EVAL.grade(case, vague)["pass"]
+
+
+def test_the_chat_route_takes_no_then_and_makes_no_draft_row():
+    fake = FakeKubeast()
+    with Server(fake):
+        result = AI_EVAL.run_case(case_dir({**CASE, "then": ["x"]}, TRUTH), admin_session(), {}, False, "20261213000001")
+    assert fake.chats == 1 and "draft" not in result and all("turn" not in c for c in result["calls"]), result
+
+
+def test_the_answers_dir_holds_each_cards_document_and_a_decline_for_a_turn_with_no_card():
+    root = Path(tempfile.mkdtemp(prefix="ai-eval-dasheval-"))
+    for name, kind in (("01_build", "build"), ("02_decline", "decline"), ("03_edit", "edit")):
+        (root / name).mkdir()
+        (root / name / "case.json").write_text(json.dumps({"question": f"q {name}", "cluster": "default", "kind": kind}))
+    fake = FakeKubeast()
+    fake.document = {"kind": "Dashboard", "metadata": {"name": "ns"}}
+    fake.draft_script = [draft_turn(approval="apX"), [{"content": "That data is not on this cluster."}]]
+    saved_route = AI_EVAL.ROUTE
+    AI_EVAL.ROUTE = AI_EVAL.ROUTES["dashboard-draft"]
+    out = root.parent / (root.name + "-answers")
+    try:
+        with Server(fake):
+            results = AI_EVAL.run_dasheval(root, out, admin_session(), [])
+    finally:
+        AI_EVAL.ROUTE = saved_route
+    assert sorted(p.name for p in out.iterdir()) == ["01_build.json", "02_decline.json"], "an edit case is not a new-dashboard answer"
+    assert json.loads((out / "01_build.json").read_text()) == {**fake.document, "metadata": {"name": "ns", "scope": {"cluster": "default"}}} and fake.approvals_read == ["apX"]
+    assert json.loads((out / "02_decline.json").read_text()) == {"declined": "That data is not on this cluster."}
+    assert [(r["id"], r["pass"]) for r in results] == [("01_build", True), ("02_decline", True)]
+    assert "| 01_build · #1 | ✅ | 1 |" in AI_EVAL.table(results)
+
+
+def test_every_runner_case_under_evals_passes_the_runners_case_check():
+    """The runner refuses a run whose case check finds a problem (cases e and f had no namespace, which no test saw).
+    evals/dashboards (dasheval's cases) and evals/dashboards-assist (ai_eval_screen_assist) have graders of their own."""
+    import ai_eval_rca
+    own_graders = {"dashboards", "dashboards-assist"}
+    found = {}
+    for path in sorted((ROOT / "evals").glob("*/*/case.json")):
+        if path.parts[-3] in own_graders:
+            continue
+        found[str(path.relative_to(ROOT))] = ai_eval_rca.check_case(json.loads(path.read_text()), path.with_name("truth.json").exists())
+    assert len(found) > 50 and {k: v for k, v in found.items() if v} == {}
 
 
 # --- the round ---

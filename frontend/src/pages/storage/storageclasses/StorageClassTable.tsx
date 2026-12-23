@@ -164,7 +164,7 @@ export function StorageClassTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedStorageClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="storage/storageclasses" currentPage={currentPage} totalPages={totalPages} total={sortedStorageClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

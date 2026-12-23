@@ -9,6 +9,8 @@ import { InfoSection, InfoRow, KeyValueTags, EventsSection, StatusBadge, Th, Tx 
 import { fmtRel, fmtTs } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { useNamespacePodTable } from './useNamespacePodTable'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
@@ -171,11 +173,10 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {podsEnabled && (
-        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingPods.total }}>
+        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount(usingPods) }}>
           {usingPods.note}
-          {usingPods.loading ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : usingPods.total === 0 ? (
+          <PodsReadNote pods={usingPods} />
+          {usingPods.unread ? null : usingPods.total === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pod in this namespace references this ConfigMap.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

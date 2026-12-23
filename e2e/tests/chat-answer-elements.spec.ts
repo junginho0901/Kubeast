@@ -61,10 +61,13 @@ const DOCS = 'https://example.test/docs'
 const FIRST = 'First the logs.'
 const LAST = `All good, see [nginx-abc](kubest://pod?ns=default&name=nginx-abc) and [the docs](${DOCS}). ${WRITTEN}`
 
+// the cluster the call ran on, as its result says: with more than one cluster an object link opens only on that one
+const ACCESS = { cluster: 'self' }
+
 const STREAM = [
   { content: FIRST },
   { function: 'k8s_pod_logs', args: {}, call_id: 0 },
-  { function_result: 'k8s_pod_logs', result: RESULT, call_id: 0 },
+  { function_result: 'k8s_pod_logs', result: RESULT, call_id: 0, access: ACCESS },
   { content: `\n\n${LAST}` },
 ]
 
@@ -79,7 +82,7 @@ function answerWithStream(page: Page, path: RegExp) {
   const handler = async (route: Route) => {
     sessionId = /sessions\/([^/]+)\//.exec(route.request().url())?.[1] ?? ''
     const saved = await page.request.post(`/api/v1/sessions/${sessionId}/messages?cluster=self`, {
-      headers: XRW, data: { messages: [{ role: 'user', content: route.request().postDataJSON().message }, { role: 'assistant', content: SAVED }] },
+      headers: XRW, data: { messages: [{ role: 'user', content: route.request().postDataJSON().message }, { role: 'assistant', content: SAVED, tool_calls: [{ function: 'k8s_pod_logs', args: {}, result: RESULT, call_id: 0, access: ACCESS }] }] },
     })
     expect(saved.ok(), `save messages: ${saved.status()}`).toBeTruthy()
     const body = STREAM.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n'

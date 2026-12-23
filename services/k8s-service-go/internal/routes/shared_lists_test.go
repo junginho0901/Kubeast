@@ -26,6 +26,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sharedwatch"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/ws"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
@@ -67,6 +68,85 @@ var listKinds = map[string]struct{ kind, rest string }{
 	"mutatingwebhookconfigurations":   {"MutatingWebhookConfiguration", `"webhooks":[{"name":"m.example.com","sideEffects":"None","admissionReviewVersions":["v1"],"clientConfig":{"url":"https://m.example.com"}}]`},
 	"clusterroles":                    {"ClusterRole", `"rules":[{"apiGroups":[""],"resources":["pods"],"verbs":["list"]}]`},
 	"clusterrolebindings":             {"ClusterRoleBinding", `"roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"ClusterRole","name":"view"},"subjects":[{"kind":"Group","name":"g"}]`},
+
+	"verticalpodautoscalers": {"VerticalPodAutoscaler", `"spec":{"targetRef":{"apiVersion":"apps/v1","kind":"Deployment","name":"web"},"updatePolicy":{"updateMode":"Auto"}},"status":{"recommendation":{"containerRecommendations":[{"containerName":"c","target":{"cpu":"100m","memory":"128Mi"}}]}}`},
+	"gateways":               {"Gateway", `"spec":{"gatewayClassName":"gc","listeners":[{"name":"http","port":80,"protocol":"HTTP"}]},"status":{"addresses":[{"value":"10.0.0.9"}]}`},
+	"gatewayclasses":         {"GatewayClass", `"spec":{"controllerName":"example.com/gateway-controller"},"status":{"conditions":[{"type":"Accepted","status":"True"}]}`},
+	"httproutes":             {"HTTPRoute", `"spec":{"hostnames":["web.example.com"],"parentRefs":[{"name":"gw"}],"rules":[{"backendRefs":[{"name":"web","port":80}]}]}`},
+	"grpcroutes":             {"GRPCRoute", `"spec":{"hostnames":["rpc.example.com"],"parentRefs":[{"name":"gw"}],"rules":[{"backendRefs":[{"name":"rpc","port":80}]}]}`},
+	"referencegrants":        {"ReferenceGrant", `"spec":{"from":[{"group":"gateway.networking.k8s.io","kind":"HTTPRoute","namespace":"shop"}],"to":[{"group":"","kind":"Service"}]}`},
+	"backendtlspolicies":     {"BackendTLSPolicy", `"spec":{"targetRefs":[{"group":"","kind":"Service","name":"web"}],"validation":{"hostname":"web.example.com","caCertificateRefs":[{"group":"","kind":"ConfigMap","name":"ca"}]}}`},
+	"deviceclasses":          {"DeviceClass", `"spec":{"selectors":[{"cel":{"expression":"device.driver == 'gpu.example.com'"}}]}`},
+	"resourceclaims":         {"ResourceClaim", `"spec":{"devices":{"requests":[{"name":"gpu","exactly":{"deviceClassName":"gpu.example.com"}}]}},"status":{}`},
+	"resourceclaimtemplates": {"ResourceClaimTemplate", `"spec":{"spec":{"devices":{"requests":[{"name":"gpu","exactly":{"deviceClassName":"gpu.example.com"}}]}}}`},
+	"resourceslices":         {"ResourceSlice", `"spec":{"driver":"gpu.example.com","nodeName":"node-1","pool":{"name":"node-1","generation":1,"resourceSliceCount":1},"devices":[{"name":"gpu-0"}]}`},
+}
+
+// listServed is a resource the stand-in API server's discovery gives.
+type listServed struct {
+	name, kind string
+	namespaced bool
+}
+
+// listDiscovery is what the stand-in API server serves besides the core and built-in kinds, by "group/version", at the
+// versions the shared live lists' hubs read them under.
+func listDiscovery() map[string][]listServed {
+	return map[string][]listServed{
+		"autoscaling.k8s.io/v1": {{"verticalpodautoscalers", "VerticalPodAutoscaler", true}},
+		"gateway.networking.k8s.io/v1": {
+			{"gateways", "Gateway", true}, {"gatewayclasses", "GatewayClass", false}, {"httproutes", "HTTPRoute", true}, {"grpcroutes", "GRPCRoute", true},
+		},
+		"gateway.networking.k8s.io/v1beta1":  {{"referencegrants", "ReferenceGrant", true}},
+		"gateway.networking.k8s.io/v1alpha3": {{"backendtlspolicies", "BackendTLSPolicy", true}},
+		"resource.k8s.io/v1": {
+			{"deviceclasses", "DeviceClass", false}, {"resourceclaims", "ResourceClaim", true},
+			{"resourceclaimtemplates", "ResourceClaimTemplate", true}, {"resourceslices", "ResourceSlice", false},
+		},
+	}
+}
+
+// serveDiscovery answers the discovery paths (/api, /apis, /api/v1, /apis/<group>/<version>) from a.served and says
+// whether the path was one of them.
+func (a *listAPI) serveDiscovery(w http.ResponseWriter, path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	switch {
+	case path == "/api":
+		_, _ = io.WriteString(w, `{"kind":"APIVersions","versions":["v1"]}`)
+	case path == "/api/v1":
+		_, _ = io.WriteString(w, `{"kind":"APIResourceList","groupVersion":"v1","resources":[]}`)
+	case path == "/apis":
+		byGroup := map[string][]string{}
+		for gv := range a.served {
+			g, v, _ := strings.Cut(gv, "/")
+			byGroup[g] = append(byGroup[g], v)
+		}
+		groups := []string{}
+		for g, versions := range byGroup {
+			sort.Strings(versions)
+			var vs []string
+			for _, v := range versions {
+				vs = append(vs, fmt.Sprintf(`{"groupVersion":"%s/%s","version":%q}`, g, v, v))
+			}
+			groups = append(groups, fmt.Sprintf(`{"name":%q,"versions":[%s],"preferredVersion":%s}`, g, strings.Join(vs, ","), vs[0]))
+		}
+		sort.Strings(groups)
+		_, _ = fmt.Fprintf(w, `{"kind":"APIGroupList","apiVersion":"v1","groups":[%s]}`, strings.Join(groups, ","))
+	case len(parts) == 3 && parts[0] == "apis":
+		gv := parts[1] + "/" + parts[2]
+		res, ok := a.served[gv]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return true
+		}
+		var rs []string
+		for _, r := range res {
+			rs = append(rs, fmt.Sprintf(`{"name":%q,"kind":%q,"namespaced":%t,"verbs":["list","get"]}`, r.name, r.kind, r.namespaced))
+		}
+		_, _ = fmt.Fprintf(w, `{"kind":"APIResourceList","groupVersion":%q,"resources":[%s]}`, gv, strings.Join(rs, ","))
+	default:
+		return false
+	}
+	return true
 }
 
 // listAPI is an API server that lists every kind of listKinds the same for whoever may list it (deny says who may
@@ -81,12 +161,19 @@ type listAPI struct {
 	mu      sync.Mutex
 	lists   []string // "<user> <path>"
 	reviews []string // "<user> <namespace>"
-	hold    chan struct{}
-	holdFor string
+	// cacheReqs are the requests that went as kubeast:cache but its questions: "<method> <path>?<query>"
+	cacheReqs []string
+	// served is the discovery the API server gives (listDiscovery), changed before the first request; discovery keeps
+	// who asked it in discoveryAs
+	served      map[string][]listServed
+	discoveryAs []string
+	reqs        []string // "<user> <method> <path>?<query>", the reads and the questions, not discovery
+	hold        chan struct{}
+	holdFor     string
 }
 
 func newListAPI() *listAPI {
-	a := &listAPI{allow: func(string, authorizationv1.ResourceAttributes) bool { return true }}
+	a := &listAPI{allow: func(string, authorizationv1.ResourceAttributes) bool { return true }, served: listDiscovery()}
 	a.version.Store(1)
 	return a
 }
@@ -130,7 +217,28 @@ func (a *listAPI) reviewed(user string) bool {
 func (a *listAPI) forget() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.lists, a.reviews = nil, nil
+	a.lists, a.reviews, a.cacheReqs, a.reqs = nil, nil, nil, nil
+}
+
+// requestsSent are the reads and questions the API server has had since forget, sorted.
+func (a *listAPI) requestsSent() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := slices.Clone(a.reqs)
+	sort.Strings(out)
+	return out
+}
+
+func (a *listAPI) discoveryUsers() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.discoveryAs)
+}
+
+func (a *listAPI) cacheRequests() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.cacheReqs)
 }
 
 func (a *listAPI) serve(w http.ResponseWriter, r *http.Request) {
@@ -145,10 +253,22 @@ func (a *listAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		a.mu.Lock()
 		a.reviews = append(a.reviews, user+" "+review.Spec.ResourceAttributes.Namespace)
+		a.reqs = append(a.reqs, user+" "+r.Method+" "+r.URL.Path)
 		a.mu.Unlock()
 		review.APIVersion, review.Kind = "authorization.k8s.io/v1", "SelfSubjectAccessReview"
 		review.Status.Allowed = a.allow(user, *review.Spec.ResourceAttributes)
 		_ = json.NewEncoder(w).Encode(review)
+		return
+	}
+	if user == cacheUser {
+		a.mu.Lock()
+		a.cacheReqs = append(a.cacheReqs, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+		a.mu.Unlock()
+	}
+	if r.Method == http.MethodGet && a.serveDiscovery(w, r.URL.Path) {
+		a.mu.Lock()
+		a.discoveryAs = append(a.discoveryAs, user)
+		a.mu.Unlock()
 		return
 	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
@@ -161,6 +281,7 @@ func (a *listAPI) serve(w http.ResponseWriter, r *http.Request) {
 	version := a.version.Load()
 	a.mu.Lock()
 	a.lists = append(a.lists, user+" "+r.URL.Path)
+	a.reqs = append(a.reqs, user+" "+r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
 	hold := a.hold
 	if a.holdFor != user {
 		hold = nil
@@ -176,7 +297,11 @@ func (a *listAPI) serve(w http.ResponseWriter, r *http.Request) {
 	time.Sleep(a.delay)
 	if a.deny != nil && a.deny(user, r.URL.Path) {
 		w.WriteHeader(http.StatusForbidden)
-		_, _ = fmt.Fprintf(w, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403,"message":"%s cannot list resource %q"}`, user, resource)
+		status, _ := json.Marshal(map[string]any{
+			"kind": "Status", "apiVersion": "v1", "status": "Failure", "reason": "Forbidden", "code": 403,
+			"message": fmt.Sprintf("%s cannot list resource %q: clusterrole.rbac.authorization.k8s.io \"view\" not found", user, resource),
+		})
+		_, _ = w.Write(status)
 		return
 	}
 	apiVersion := "v1"
@@ -242,6 +367,8 @@ func listRouter(t *testing.T, api *listAPI, sw handler.SharedListSwitch) *httpte
 	RegisterStorage(shared, h)
 	RegisterSecurity(shared, h)
 	RegisterConfiguration(shared, h)
+	RegisterGateway(shared, h)
+	RegisterGPU(shared, h)
 	RegisterCustomResources(shared, h)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
@@ -386,6 +513,7 @@ func TestASharedListIsWhatEachPersonsOwnReadGives(t *testing.T) {
 		routes = append(routes, route)
 	}
 	sort.Strings(routes)
+	before := listReadCounts(t)
 	for _, route := range routes {
 		path := listPath(route)
 		alice, bob := listAsk(t, own, "alice@example.com", "", path), listAsk(t, own, "bob@example.com", "", path)
@@ -408,6 +536,152 @@ func TestASharedListIsWhatEachPersonsOwnReadGives(t *testing.T) {
 			t.Errorf("%s: %d lists for 8 people at once, want at most 4: %v", route, n, api.allLists())
 		}
 	}
+	// no shared read failed quietly, which the bytes would not show where the people read as themselves after it
+	after := listReadCounts(t)
+	if after["failed"] != before["failed"] {
+		t.Errorf("shared reads failed: %v → %v", before, after)
+	}
+	if after["ran"]+after["joined"] <= before["ran"]+before["joined"] {
+		t.Errorf("no shared read ran or joined: %v → %v", before, after)
+	}
+	for _, who := range api.discoveryUsers() {
+		if who != "" {
+			t.Errorf("a discovery request went as %q, want Kubeast's own (no user)", who)
+		}
+	}
+}
+
+// The routes of the table are wrapped as the server registers them, also those behind a middleware: each is in the
+// first rows' table, which the wrapping puts it in, and a crowd on one registered with chi's With is read once as
+// kubeast:cache.
+func TestEverySharedListRouteIsWrappedAsRegistered(t *testing.T) {
+	apiSrv := httptest.NewServer(http.HandlerFunc(newListAPI().serve))
+	t.Cleanup(apiSrv.Close)
+	svc, err := k8s.NewService(context.Background(), apiCluster{url: apiSrv.URL}, false, cache.New("", 0, 0, ""), k8s.ServiceOptions{Impersonation: true, NoInformers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := handler.New(svc, config.Config{}, nil)
+	RegisterRole(chi.NewRouter(), h, ws.NewMultiplexer(svc), config.RoleAPI)
+	for route, share := range sharedListRoutes {
+		if !h.FirstRows().HasRoute(share.Group, share.Kind, firstRowsOf(route)) {
+			t.Errorf("%s: not wrapped as registered", route)
+		}
+	}
+	api := newListAPI()
+	api.delay = 40 * time.Millisecond
+	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
+	for _, a := range crowd(t, srv, "/api/v1/gatewayclasses", people(6)...) {
+		if a.status != http.StatusOK || !strings.Contains(a.body, "obj-v1-0") {
+			t.Errorf("gatewayclasses: %d %.200s", a.status, a.body)
+		}
+	}
+	if len(api.listsOf(cacheUser)) == 0 {
+		t.Errorf("no read as kubeast:cache for a route registered with With: %v", api.allLists())
+	}
+}
+
+// A dynamic kind the cluster does not serve answers an empty list with the not-installed header before anyone is asked
+// or anything is read for them, as with the lists shared or not.
+func TestANotInstalledDynamicKindAnswersBeforeTheSharedList(t *testing.T) {
+	api := newListAPI()
+	delete(api.served, "gateway.networking.k8s.io/v1")
+	delete(api.served, "gateway.networking.k8s.io/v1beta1")
+	delete(api.served, "gateway.networking.k8s.io/v1alpha3")
+	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
+	before := listReadCounts(t)
+	for _, path := range []string{"/api/v1/gatewayclasses", "/api/v1/namespaces/shop/httproutes"} {
+		api.forget()
+		for i, a := range crowd(t, srv, path, people(4)...) {
+			if a.status != http.StatusOK || a.body != "[]\n" && a.body != "[]" {
+				t.Errorf("%s: person %d got %d %.200s", path, i, a.status, a.body)
+			}
+		}
+		if got := api.requestsSent(); len(got) > 0 {
+			t.Errorf("%s: the cluster was asked %v", path, got)
+		}
+	}
+	if after := listReadCounts(t); fmt.Sprint(after) != fmt.Sprint(before) {
+		t.Errorf("the counts moved from %v to %v", before, after)
+	}
+	req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/gatewayclasses", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Test-User", "alice@example.com")
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got := res.Header.Get("X-Kubeast-Not-Installed"); got != "gatewayclasses" {
+		t.Errorf("not-installed header %q, want gatewayclasses", got)
+	}
+}
+
+// A read as kubeast:cache that the cluster refuses leaves each person of a dynamic kind's list to read as themselves
+// too, answered as their own read is, on every route of them.
+func TestAFailedSharedListReadOfADynamicKindLeavesEachPersonToReadAsThemselves(t *testing.T) {
+	api := newListAPI()
+	api.delay = 40 * time.Millisecond
+	api.deny = func(user, _ string) bool { return user == cacheUser }
+	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
+	own := listRouter(t, api, nil)
+	before := listReadCounts(t)
+	for _, route := range dynamicListRoutes {
+		path := listPath(route)
+		lone := listAsk(t, own, "alice@example.com", "", path)
+		if lone.status != http.StatusOK || !strings.Contains(lone.body, "obj-v1-0") {
+			t.Fatalf("%s: the own read %d %.200s", route, lone.status, lone.body)
+		}
+		api.forget()
+		users := people(5)
+		for i, a := range crowd(t, srv, path, users...) {
+			if a.status != http.StatusOK || a.body != lone.body {
+				t.Errorf("%s: person %d got %d %.200s, want their own read's", route, i, a.status, a.body)
+			}
+		}
+		if len(api.listsOf(cacheUser)) == 0 {
+			t.Errorf("%s: no read as kubeast:cache was tried", route)
+		}
+	}
+	after := listReadCounts(t)
+	if after["ran"] != before["ran"] || after["joined"] != before["joined"] {
+		t.Errorf("a failed read counted as an answer: %v → %v", before, after)
+	}
+}
+
+// Whatever a route of the table reads as kubeast:cache for a crowd is a plain GET list of that route's own kind — no
+// watch, no other kind, no other verb — so a handler that reads something more with the reader's context is found.
+func TestASharedListReadsOnlyItsOwnKindAsKubeastCache(t *testing.T) {
+	api := newListAPI()
+	api.delay = 40 * time.Millisecond
+	shared := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
+	routes := make([]string, 0, len(sharedListRoutes))
+	for route := range sharedListRoutes {
+		routes = append(routes, route)
+	}
+	sort.Strings(routes)
+	for _, route := range routes {
+		share := sharedListRoutes[route]
+		api.forget()
+		crowd(t, shared, listPath(route), people(4)...)
+		prefix := "/api/v1/"
+		if share.Group != "" {
+			prefix = "/apis/" + share.Group + "/"
+		}
+		reqs := api.cacheRequests()
+		if len(reqs) == 0 {
+			t.Errorf("%s: no read as kubeast:cache", route)
+		}
+		for _, req := range reqs {
+			method, rest, _ := strings.Cut(req, " ")
+			path, query, _ := strings.Cut(rest, "?")
+			if method != http.MethodGet || strings.Contains(query, "watch") || !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, "/"+share.Kind) {
+				t.Errorf("%s: kubeast:cache sent %q, want a GET list of %s%s", route, req, prefix, share.Kind)
+			}
+		}
+	}
 }
 
 // A person the cluster does not let list the kind there reads as themselves and gets the cluster's refusal, while the
@@ -422,7 +696,11 @@ func TestAPersonTheClusterRefusesIsNeverAnsweredFromTheSharedList(t *testing.T) 
 		return user == "bob@example.com" && !strings.Contains(path, "/namespaces/shop/")
 	}
 	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
-	for _, path := range []string{"/api/v1/namespaces/tools/deployments?force_refresh=false", "/api/v1/deployments/all", "/api/v1/clusterroles"} {
+	for _, path := range []string{
+		"/api/v1/namespaces/tools/deployments?force_refresh=false", "/api/v1/deployments/all", "/api/v1/clusterroles",
+		"/api/v1/namespaces/tools/httproutes?force_refresh=false", "/api/v1/vpas/all", "/api/v1/gatewayclasses",
+		"/api/v1/resourceclaims/all", "/api/v1/resourceslices",
+	} {
 		api.forget()
 		users := append(people(6), "bob@example.com")
 		answers := crowd(t, srv, path, users...)
@@ -451,13 +729,25 @@ func TestAPersonTheClusterRefusesIsNeverAnsweredFromTheSharedList(t *testing.T) 
 // when they next read it with others within the minute the answer that let them in is kept: the 403 dropped it, so they
 // are asked again, refused, and read as themselves.
 func TestAPersonRefusedOnTheirOwnReadIsNotAnsweredFromASharedListAfter(t *testing.T) {
+	for _, path := range []string{
+		"/api/v1/namespaces/shop/deployments?force_refresh=false",
+		"/api/v1/namespaces/shop/httproutes?force_refresh=false",
+		"/api/v1/gatewayclasses?force_refresh=false",
+		"/api/v1/namespaces/shop/vpas?force_refresh=false",
+		"/api/v1/namespaces/shop/resourceclaims?force_refresh=false",
+		"/api/v1/resourceslices?force_refresh=false",
+	} {
+		t.Run(path, func(t *testing.T) { refusedOnTheirOwnReadIsNotAnsweredFromASharedListAfter(t, path) })
+	}
+}
+
+func refusedOnTheirOwnReadIsNotAnsweredFromASharedListAfter(t *testing.T, path string) {
 	const gina, first, second = "gina@example.com", "first@example.com", "second@example.com"
 	var revoked atomic.Bool
 	api := newListAPI()
 	api.allow = func(user string, _ authorizationv1.ResourceAttributes) bool { return user != gina || !revoked.Load() }
 	api.deny = func(user, _ string) bool { return user == gina && revoked.Load() }
 	srv := listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{}, 1)})
-	const path = "/api/v1/namespaces/shop/deployments?force_refresh=false"
 	if a := listAsk(t, srv, gina, "", path); a.status != http.StatusOK {
 		t.Fatalf("gina before the grant was taken: %d %.200s", a.status, a.body)
 	}
@@ -643,6 +933,11 @@ func TestASharedListLeavesWhoAsksForMoreIsLimitedOrIsSwitchedOffToReadAsThemselv
 	}{
 		{"a label selector", "", "/api/v1/namespaces/shop/deployments?labelSelector=app%3Dweb", on},
 		{"a page", "", "/api/v1/namespaces/shop/deployments?limit=1", on},
+		{"a label selector on a dynamic kind", "", "/api/v1/namespaces/shop/gateways?labelSelector=app%3Dweb", on},
+		{"every namespace of a dynamic kind, a grant of namespaces", "shop", "/api/v1/httproutes/all", on},
+		{"a dynamic kind of no namespace, a grant of namespaces", "shop", "/api/v1/resourceslices", on},
+		{"a dynamic kind turned off", "", "/api/v1/namespaces/shop/httproutes", listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{Kinds: []string{"httproutes"}}, 2)})},
+		{"the group of a dynamic kind turned off", "", "/api/v1/gatewayclasses", listRouter(t, api, listSwitch{sharedwatch.NewSnapshot(listReadsOn, sharedwatch.Off{Groups: []string{sharedwatch.GroupClusterScoped}}, 2)})},
 		{"the PVCs' usage named", "", "/api/v1/namespaces/shop/pvcs?usage=false", on},
 		{"every namespace, a grant of namespaces", "shop", "/api/v1/deployments/all", on},
 		{"a kind of no namespace, a grant of namespaces", "shop", "/api/v1/clusterroles", on},
@@ -679,7 +974,7 @@ func TestASharedListLeavesWhoAsksForMoreIsLimitedOrIsSwitchedOffToReadAsThemselv
 	before := listReadCounts(t)
 	off := listRouter(t, api, nil)
 	api.forget()
-	for _, route := range []string{"/api/v1/namespaces/shop/deployments", "/api/v1/deployments/all", "/api/v1/crds"} {
+	for _, route := range []string{"/api/v1/namespaces/shop/deployments", "/api/v1/deployments/all", "/api/v1/crds", "/api/v1/vpas/all", "/api/v1/deviceclasses"} {
 		for _, a := range crowd(t, off, route, people(4)...) {
 			if a.status != http.StatusOK {
 				t.Errorf("off: %s %d", route, a.status)

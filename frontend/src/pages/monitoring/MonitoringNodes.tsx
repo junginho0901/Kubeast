@@ -28,6 +28,10 @@ import { metricsReadPace, metricsRefreshFailure, metricsRefusal, refreshFailureF
 import { metricsNotShownLayer, metricsTabView } from './metricsTabView'
 import type { NodeMetric } from './types'
 import { openOnPress } from '@/components/openOnPress'
+import { SortButton } from '@/components/SortButton'
+import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
+import { nextSort, percentOf, sortForChat, sortRows, type NodeSortKey, type SortState } from './monitoringSort'
 
 const COLUMNS = 5
 
@@ -54,11 +58,12 @@ interface MonitoringNodesProps {
   onMetricsUnavailable: (unavailable: boolean) => void
 }
 
-const parsePercent = (v?: string): number | null => {
-  if (!v) return null
-  const m = String(v).match(/(-?\d+(?:\.\d+)?)/)
-  return m ? Number(m[1]) : null
-}
+const parsePercent = percentOf
+
+// the numbers the cells are made from; a node with no sample shows "-" and is last whichever way a column is turned
+const nodeSortValue = (n: NodeMetric, key: NodeSortKey) =>
+  key === 'name' ? n.name : key === 'cpu' ? cpuToMillis(n.cpu) : key === 'cpuPct' ? parsePercent(n.cpu_percent) : key === 'memory' ? memoryToBytes(n.memory) : parsePercent(n.memory_percent)
+const sortedNodes = (nodes: NodeMetric[], sort: SortState<NodeSortKey> | null) => sortRows(nodes, sort, nodeSortValue, (n) => n.name)
 
 const getLatestMetricTimestamp = (
   items: Array<{ timestamp?: string }> | undefined | null,
@@ -85,6 +90,9 @@ export default function MonitoringNodes({
   const { currentCluster } = useCluster()
   const { open: openDetail } = useResourceDetail()
   const [search, setSearch] = useState('')
+  // the order of the table, in the browser: kept through the 5 s refresh, back to the list as it came on the third press
+  const [sort, setSort] = useState<SortState<NodeSortKey> | null>(null)
+  const sortHead = sortHeaderProps<NodeSortKey>(sort?.key ?? null, sort?.dir ?? 'asc', (key) => setSort((prev) => nextSort(prev, key)))
 
   // The node count comes from the node list, not from the metrics samples:
   // without metrics-server the metrics list is empty while the nodes exist.
@@ -133,9 +141,8 @@ export default function MonitoringNodes({
   const aiSnapshot = useMemo(() => {
     if (view === 'refused') return { source: 'base' as const, summary: 'Node monitoring — no permission to view metrics', data: { tab: 'nodes', metrics_refused: refusal } }
     if (view !== 'rows') return metricsNotShownLayer(t, 'nodes', view, { error, notice: pageNotice })
-    const items = [...allNodes].sort(
-      (a, b) => (parsePercent(b.cpu_percent) ?? 0) - (parsePercent(a.cpu_percent) ?? 0),
-    )
+    // the rows in the order of the screen (the chosen sort, else as they came)
+    const items = sortedNodes(allNodes, sort)
     const highCpu = items.filter((n) => (parsePercent(n.cpu_percent) ?? 0) > 85)
     const highMem = items.filter((n) => (parsePercent(n.memory_percent) ?? 0) > 85)
     const prefix = highCpu.length > 0 || highMem.length > 0 ? '⚠️ ' : ''
@@ -145,6 +152,7 @@ export default function MonitoringNodes({
       summary,
       data: {
         tab: 'nodes',
+        sort: sortForChat(sort),
         ...(refreshFailure ? { refresh_failed: refreshFailureForChat(refreshFailure) } : {}),
         ...summarizeList(items as unknown as Record<string, unknown>[], {
           topN: 10,
@@ -181,7 +189,7 @@ export default function MonitoringNodes({
         }),
       },
     }
-  }, [view, t, error, pageNotice, allNodes, refreshFailure, refusal])
+  }, [view, t, error, pageNotice, allNodes, refreshFailure, refusal, sort])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -189,8 +197,10 @@ export default function MonitoringNodes({
 
   const filteredNodes = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return q ? allNodes.filter((n) => n.name.toLowerCase().includes(q)) : allNodes
-  }, [allNodes, search])
+    // sorted before the search and the page cut, so a 5 s refresh keeps the chosen order
+    const ordered = sortedNodes(allNodes, sort)
+    return q ? ordered.filter((n) => n.name.toLowerCase().includes(q)) : ordered
+  }, [allNodes, search, sort])
   // a page at a time in a box sized to the screen, as the list pages; a new search or cluster starts at the first page
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: filteredNodes.length })
   const { items: pagedNodes, page, totalPages, total, setPage } = usePagedItems(filteredNodes, rowsPerPage, `${search}|${currentCluster}`)
@@ -246,11 +256,11 @@ export default function MonitoringNodes({
             <table className="w-full text-sm min-w-[760px] table-fixed">
               <thead ref={theadRef} className="text-slate-400">
                 <tr>
-                  <th className="text-left py-3 px-4">{t('monitoring.table.node', 'Node')}</th>
-                  <th className="text-left py-3 px-4 w-[130px]">{t('monitoring.table.cpuUsage')}</th>
-                  <th className="text-left py-3 px-4 w-[240px]">{t('monitoring.table.cpuPercent', 'CPU (% of allocatable)')}</th>
-                  <th className="text-left py-3 px-4 w-[150px]">{t('monitoring.table.memoryUsage')}</th>
-                  <th className="text-left py-3 px-4 w-[240px]">{t('monitoring.table.memoryPercent', 'Memory (% of allocatable)')}</th>
+                  <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('name')}><SortButton>{t('monitoring.table.node', 'Node')}</SortButton></th>
+                  <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('cpu')}><SortButton>{t('monitoring.table.cpuUsage')}</SortButton></th>
+                  <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('cpuPct')}><SortButton>{t('monitoring.table.cpuPercent', 'CPU (% of allocatable)')}</SortButton></th>
+                  <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('memory')}><SortButton>{t('monitoring.table.memoryUsage')}</SortButton></th>
+                  <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('memoryPct')}><SortButton>{t('monitoring.table.memoryPercent', 'Memory (% of allocatable)')}</SortButton></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-700">
@@ -284,7 +294,7 @@ export default function MonitoringNodes({
               <AdaptiveTableFillerRows count={rowsPerPage - pagedNodes.length - (filteredNodes.length === 0 ? 1 : 0)} columnCount={COLUMNS} />
             </table>
           </div>
-          <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="monitoring-node-pager" />
+          <ListPager columnsId="monitoring/nodes" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="monitoring-node-pager" />
         </div>
         </div>
       ) : view === 'refused' && refusal ? (

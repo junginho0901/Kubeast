@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,6 +27,8 @@ type PostgresRegistry struct {
 	secrets SecretReader
 	// storeLimit is storeTimeout unless a test sets it.
 	storeLimit time.Duration
+	// maxStores is how many stores of one signal a cluster may have; 0 is MaxStoresPerSignal.
+	maxStores int
 }
 
 // storeTimeout bounds the store of one clusters row change (changeRow): it runs while the transaction holds the row's
@@ -56,14 +59,16 @@ const listColumns = `id, display_name, mode, is_self_cluster,
 	COALESCE(prometheus_url, ''), COALESCE(prometheus_cluster_label, ''), COALESCE(prometheus_service, ''),
 	COALESCE(log_search_url, ''), COALESCE(log_search_tenant, ''), COALESCE(log_search_cluster_label, ''),
 	COALESCE(log_search_service, ''), config_version, COALESCE(prometheus_tenant, ''),
-	COALESCE(trace_store_url, ''), COALESCE(trace_store_service, ''), COALESCE(trace_store_tenant, ''), COALESCE(trace_store_cluster_value, '')`
+	COALESCE(trace_store_url, ''), COALESCE(trace_store_service, ''), COALESCE(trace_store_tenant, ''), COALESCE(trace_store_cluster_value, ''),
+	label_names`
 
 // getColumns are the columns Get reads.
 const getColumns = `id, display_name, mode, kubeconfig_secret_name, api_server_url, is_self_cluster,
 	prometheus_url, prometheus_auth_secret_name, prometheus_cluster_label, prometheus_service,
 	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, log_search_service, config_version,
 	prometheus_tenant,
-	trace_store_url, trace_store_service, trace_store_auth_secret_name, trace_store_tenant, trace_store_cluster_value`
+	trace_store_url, trace_store_service, trace_store_auth_secret_name, trace_store_tenant, trace_store_cluster_value,
+	label_names`
 
 // List returns all registered clusters with what their rows hold, as Get
 // reads it; what Secrets hold (kubeconfig blobs, auth headers) only Get
@@ -81,16 +86,19 @@ func (r *PostgresRegistry) List(ctx context.Context) ([]Info, error) {
 	var out []Info
 	for rows.Next() {
 		var (
-			info Info
-			mode string
+			info  Info
+			mode  string
+			names []byte
 		)
 		if err := rows.Scan(&info.ID, &info.DisplayName, &mode, &info.IsSelfCluster,
 			&info.PrometheusURL, &info.PrometheusClusterLabel, &info.PrometheusService,
 			&info.LogSearchURL, &info.LogSearchTenant, &info.LogSearchClusterLabel, &info.LogSearchService, &info.ConfigVersion,
 			&info.PrometheusTenant,
-			&info.TraceStoreURL, &info.TraceStoreService, &info.TraceStoreTenant, &info.TraceStoreClusterValue); err != nil {
+			&info.TraceStoreURL, &info.TraceStoreService, &info.TraceStoreTenant, &info.TraceStoreClusterValue,
+			&names); err != nil {
 			return nil, err
 		}
+		info.LabelNames = string(names)
 		info.Mode = Mode(mode)
 		if info.IsSelfCluster {
 			info.InCluster = true
@@ -124,19 +132,21 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 		trSecret   *string
 		trTenant   *string
 		trValue    *string
+		names      []byte
 	)
 	err := r.pool.QueryRow(ctx, `
 		SELECT `+getColumns+`
 		FROM clusters WHERE id = $1`, id,
 	).Scan(&info.ID, &info.DisplayName, &mode, &secretName, &apiURL, &info.IsSelfCluster, &promURL, &promSecret, &promLabel, &promSvc,
 		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &info.ConfigVersion, &promTenant,
-		&trURL, &trSvc, &trSecret, &trTenant, &trValue)
+		&trURL, &trSvc, &trSecret, &trTenant, &trValue, &names)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	info.LabelNames = string(names)
 	info.Mode = Mode(mode)
 	if promURL != nil {
 		info.PrometheusURL = *promURL
@@ -155,6 +165,7 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 	if promSecret != nil && *promSecret != "" && r.secrets != nil {
 		if h, err := r.secrets.ReadValue(ctx, *promSecret, PrometheusAuthKey); err != nil {
 			slog.Warn("cluster: prometheus auth secret unreadable", "id", id, "secret", *promSecret, "err", err)
+			info.SecretUnreadable = true
 		} else {
 			info.PrometheusAuthHeader = h
 		}
@@ -176,6 +187,7 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 	if lsSecret != nil && *lsSecret != "" && r.secrets != nil {
 		if h, err := r.secrets.ReadValue(ctx, *lsSecret, LogSearchAuthKey); err != nil {
 			slog.Warn("cluster: log search auth secret unreadable", "id", id, "secret", *lsSecret, "err", err)
+			info.SecretUnreadable = true
 		} else {
 			info.LogSearchAuthHeader = h
 		}
@@ -196,6 +208,7 @@ func (r *PostgresRegistry) Get(ctx context.Context, id ID) (*Info, error) {
 	if trSecret != nil && *trSecret != "" && r.secrets != nil {
 		if h, err := r.secrets.ReadValue(ctx, *trSecret, TraceStoreAuthKey); err != nil {
 			slog.Warn("cluster: trace store auth secret unreadable", "id", id, "secret", *trSecret, "err", err)
+			info.SecretUnreadable = true
 		} else {
 			info.TraceStoreAuthHeader = h
 		}
@@ -300,6 +313,10 @@ type Meta struct {
 	TraceStoreAuth         bool   `json:"trace_store_auth"`
 	TraceStoreTenant       string `json:"trace_store_tenant,omitempty"`
 	TraceStoreClusterValue string `json:"trace_store_cluster_value,omitempty"`
+	// The label and attribute names this cluster's reads use in place of the install's (absent = the install's).
+	LabelNames json.RawMessage `json:"label_names,omitempty"`
+	// The colour and label this cluster is shown with (absent = none), as NormalizeDisplayMark wrote it.
+	DisplayMark json.RawMessage `json:"display_mark,omitempty"`
 }
 
 // WithoutURLUser is a server address without the user and password written into it. api_server_url is what the screens
@@ -353,13 +370,17 @@ func scanMeta(row pgx.Row) (Meta, error) {
 		trSecret   *string
 		trTenant   *string
 		trValue    *string
+		names      []byte
+		mark       []byte
 	)
 	if err := row.Scan(&m.ID, &m.DisplayName, &mode, &apiURL, &m.IsSelfCluster,
 		&health, &lastCheck, &m.CreatedBy, &m.CreatedAt, &m.UpdatedAt, &promURL, &promSecret, &promLabel, &promSvc,
 		&lsURL, &lsSecret, &lsTenant, &lsLabel, &lsSvc, &promTenant,
-		&trURL, &trSvc, &trSecret, &trTenant, &trValue); err != nil {
+		&trURL, &trSvc, &trSecret, &trTenant, &trValue, &names, &mark); err != nil {
 		return Meta{}, err
 	}
+	m.LabelNames = names
+	m.DisplayMark = mark
 	if trURL != nil {
 		m.TraceStoreURL = *trURL
 	}
@@ -415,7 +436,8 @@ const metaColumns = `id, display_name, mode, api_server_url, is_self_cluster,
 	prometheus_url, prometheus_auth_secret_name, prometheus_cluster_label, prometheus_service,
 	log_search_url, log_search_auth_secret_name, log_search_tenant, log_search_cluster_label, log_search_service,
 	prometheus_tenant,
-	trace_store_url, trace_store_service, trace_store_auth_secret_name, trace_store_tenant, trace_store_cluster_value`
+	trace_store_url, trace_store_service, trace_store_auth_secret_name, trace_store_tenant, trace_store_cluster_value,
+	label_names, display_mark`
 
 // ListMeta returns metadata for every registered cluster (admin CRUD list).
 func (r *PostgresRegistry) ListMeta(ctx context.Context) ([]Meta, error) {
@@ -454,10 +476,10 @@ func (r *PostgresRegistry) GetMeta(ctx context.Context, id ID) (*Meta, error) {
 
 // AddExternal registers an external cluster: it stores the kubeconfig through
 // writer (a Secret in helm mode, a file in docker mode) and inserts the
-// clusters row. The ID is slugify(displayName) and is immutable; one that is
-// taken, also by a registration still under way, is ErrAlreadyExists and its
-// kubeconfig is not touched. No rollout is triggered — k8s-service reads the
-// secret lazily on the first ?cluster={id} request (00-COMMON §2-4).
+// clusters row. The ID is slugify(displayName) and is immutable. On INSERT
+// failure the just-written secret is rolled back so a failed registration
+// leaves no orphan. No rollout is triggered — k8s-service reads the secret
+// lazily on the first ?cluster={id} request (00-COMMON §2-4).
 func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubeconfig, apiServerURL, clusterUID, createdBy string, writer SecretWriter) (*Meta, error) {
 	id := ID(Slugify(displayName))
 	if id == "" {
@@ -475,38 +497,59 @@ func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubecon
 	}
 
 	// The row is inserted first and committed after the kubeconfig is stored: a second registration of this id waits on
-	// the row and is refused before it writes.
+	// the row and is refused before it writes, so the Secret under this id is written only by the holder of the row.
 	secretName := KubeconfigName(writer, id)
+	const insert = `
+		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, api_server_url, cluster_uid, is_self_cluster, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, false, $7)`
+	args := []any{id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy}
+	// From here the registration does not end with the request: a row half stored is one nobody can account for.
+	ctx, cancel := registrationContext(ctx)
+	defer cancel()
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
-	defer func() {
-		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackTimeout)
-		defer cancel()
-		_ = tx.Rollback(undo) // nothing to do after a commit
-	}()
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, api_server_url, cluster_uid, is_self_cluster, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, false, $7)`,
-		id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy); err != nil {
+	defer rollback(ctx, tx)
+	saved, err := scanMeta(tx.QueryRow(ctx, insert+` RETURNING `+metaColumns, args...))
+	if err != nil {
 		if idTaken(err) {
 			return nil, ErrAlreadyExists
 		}
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
-	storeCtx, cancel := context.WithTimeout(ctx, r.storeWithin())
-	defer cancel()
-	if _, err := writer.WriteKubeconfig(storeCtx, id, kubeconfig); err != nil {
+	// The Kubernetes client sets no timeout on a write, and the commit needs what is left of the registration's time.
+	writeCtx, cancelWrite := context.WithTimeout(ctx, secretWriteWait)
+	defer cancelWrite()
+	if _, err := writer.WriteKubeconfig(writeCtx, id, kubeconfig); err != nil {
 		slog.Warn("cluster: not registered, its kubeconfig may have been stored", "id", id, "secret", secretName, "err", err)
 		return nil, fmt.Errorf("store kubeconfig: %w", err)
 	}
-	if err := tx.Commit(ctx); err != nil {
-		// The row may be saved all the same, so its Secret stays; registering the name again writes over it.
-		slog.Warn("cluster: registration not confirmed, its kubeconfig stays stored", "id", id, "secret", secretName, "err", err)
+	// A row read back is this registration's when it holds the time this transaction gave it: one that lost its
+	// connection while writing may find the row of another registration by the same person.
+	mine := func(m *Meta) bool {
+		own := m.CreatedBy == createdBy && m.CreatedAt.Equal(saved.CreatedAt)
+		if !own {
+			slog.Warn("cluster: another registration holds the name; its kubeconfig Secret may hold this one's, paste it again", "id", id)
+		}
+		return own
+	}
+	m, err := settleInsert(ctx, mine, func(ctx context.Context) (*Meta, error) {
+		if err := tx.Commit(ctx); err != nil {
+			return nil, err
+		}
+		return &saved, nil
+	}, func(ctx context.Context) (*Meta, error) { return r.GetMeta(ctx, id) })
+	if err != nil {
+		// A row that may be saved keeps its Secret.
+		if errors.Is(err, ErrOutcomeUnknown) {
+			slog.Warn("cluster: registration not confirmed, its kubeconfig stays stored", "id", id, "secret", secretName, "err", err)
+		} else {
+			r.discardKubeconfig(ctx, id, writer, secretName)
+		}
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
-	return r.GetMeta(ctx, id)
+	return m, nil
 }
 
 // idTaken reports whether an INSERT into clusters was refused because its id is registered.
@@ -515,12 +558,54 @@ func idTaken(err error) bool {
 	return errors.As(err, &refused) && refused.ConstraintName == "clusters_pkey"
 }
 
-// storeWithin is how long one store of a kubeconfig or another Secret may take while its row is held.
-func (r *PostgresRegistry) storeWithin() time.Duration {
-	if r.storeLimit > 0 {
-		return r.storeLimit
+func rollback(ctx context.Context, tx pgx.Tx) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), insertReadBackWait)
+	defer cancel()
+	_ = tx.Rollback(ctx) // nothing to do after a commit
+}
+
+// discardKubeconfig deletes the kubeconfig a refused registration stored, in the time a read back would have had, so
+// the registration stays inside RegistrationLimit.
+func (r *PostgresRegistry) discardKubeconfig(ctx context.Context, id ID, writer SecretWriter, secretName string) {
+	r.whileIDFree(ctx, id, insertReadBackWait, func(ctx context.Context) {
+		if err := writer.DeleteKubeconfig(ctx, secretName); err != nil {
+			slog.Warn("cluster: kubeconfig of a refused registration stays", "secret", secretName, "err", err)
+		}
+	})
+}
+
+// whileIDFree runs drop, which deletes Secrets named after cluster id, while it holds the id as a registration does,
+// with a row it never commits: a registration of the id waits until drop is done, and when the id is taken the Secrets
+// under it are that cluster's and stay. When the id cannot be held they stay too.
+func (r *PostgresRegistry) whileIDFree(ctx context.Context, id ID, limit time.Duration, drop func(context.Context)) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
+	defer cancel()
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		slog.Warn("cluster: Secrets named after the cluster stay", "id", id, "err", err)
+		return
 	}
-	return storeTimeout
+	defer rollback(ctx, tx)
+	tag, err := tx.Exec(ctx, `INSERT INTO clusters (id, display_name, mode) VALUES ($1, $1, $2) ON CONFLICT (id) DO NOTHING`,
+		id, string(ModeExternal))
+	if err != nil || tag.RowsAffected() == 0 {
+		slog.Warn("cluster: Secrets named after the cluster stay, its id is not free", "id", id, "err", err)
+		return
+	}
+	drop(ctx)
+}
+
+// insertCluster runs the INSERT of the row id and answers the row it saved, in one statement (settleInsert).
+func (r *PostgresRegistry) insertCluster(ctx context.Context, id ID, createdBy, insert string, args ...any) (*Meta, error) {
+	ctx, cancel := registrationContext(ctx)
+	defer cancel()
+	return settleInsert(ctx, func(m *Meta) bool { return m.CreatedBy == createdBy }, func(ctx context.Context) (*Meta, error) {
+		m, err := scanMeta(r.pool.QueryRow(ctx, insert+` RETURNING `+metaColumns, args...))
+		if err != nil {
+			return nil, err
+		}
+		return &m, nil
+	}, func(ctx context.Context) (*Meta, error) { return r.GetMeta(ctx, id) })
 }
 
 // ClusterIDByUID returns the id of a registered cluster whose stored fingerprint
@@ -580,17 +665,17 @@ func (r *PostgresRegistry) AddSelf(ctx context.Context, displayName, createdBy s
 			return nil, &SameClusterError{ID: existing}
 		}
 	}
-	_, err = r.pool.Exec(ctx, `
+	m, err := r.insertCluster(ctx, id, createdBy, `
 		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, cluster_uid, is_self_cluster, created_by)
 		VALUES ($1, $2, $3, NULL, $4, true, $5)`,
 		id, displayName, string(ModeInCluster), nullIfEmpty(uid), createdBy)
-	if idTaken(err) {
-		return nil, ErrAlreadyExists
-	}
 	if err != nil {
+		if idTaken(err) {
+			return nil, ErrAlreadyExists
+		}
 		return nil, fmt.Errorf("insert self cluster: %w", err)
 	}
-	return r.GetMeta(ctx, id)
+	return m, nil
 }
 
 // Remove deletes a cluster row (CASCADE clears its user_cluster_roles, and the
@@ -602,6 +687,11 @@ func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWrite
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
+	if err != nil {
+		return err
+	}
+	// The rows of cluster_stores go with the cluster (ON DELETE CASCADE); their Secrets are named before they go.
+	storeSecrets, err := r.storeSecretNames(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -619,7 +709,7 @@ func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWrite
 	}
 	// The row goes first, so no row is ever left without its Secret; the Secrets are named after the id, which another
 	// registration may take from here on.
-	r.whileIDFree(ctx, id, func(ctx context.Context) {
+	r.whileIDFree(ctx, id, storeTimeout, func(ctx context.Context) {
 		if secretName != nil && *secretName != "" {
 			if err := writer.DeleteKubeconfig(ctx, *secretName); err != nil {
 				slog.Warn("cluster: best-effort kubeconfig secret delete failed", "id", id, "secret", *secretName, "err", err)
@@ -640,33 +730,16 @@ func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWrite
 				slog.Warn("cluster: best-effort trace store secret delete failed", "id", id, "secret", *trSecret, "err", err)
 			}
 		}
+		for _, name := range storeSecrets {
+			if (lsSecret != nil && *lsSecret == name) || (trSecret != nil && *trSecret == name) {
+				continue
+			}
+			if err := writer.DeleteSecret(ctx, name); err != nil {
+				slog.Warn("cluster: best-effort store secret delete failed", "id", id, "secret", name, "err", err)
+			}
+		}
 	})
 	return nil
-}
-
-// whileIDFree runs drop, which deletes Secrets named after cluster id, while it holds the id as a registration does,
-// with a row it never commits: a registration of the id waits until drop is done, and when the id is taken the Secrets
-// under it are that cluster's and stay. When the id cannot be held they stay too.
-func (r *PostgresRegistry) whileIDFree(ctx context.Context, id ID, drop func(context.Context)) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.storeWithin())
-	defer cancel()
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		slog.Warn("cluster: Secrets named after the cluster stay", "id", id, "err", err)
-		return
-	}
-	defer func() {
-		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackTimeout)
-		defer cancel()
-		_ = tx.Rollback(undo)
-	}()
-	tag, err := tx.Exec(ctx, `INSERT INTO clusters (id, display_name, mode) VALUES ($1, $1, $2) ON CONFLICT (id) DO NOTHING`,
-		id, string(ModeExternal))
-	if err != nil || tag.RowsAffected() == 0 {
-		slog.Warn("cluster: Secrets named after the cluster stay, its id is not free", "id", id, "err", err)
-		return
-	}
-	drop(ctx)
 }
 
 // MetaPatch is what UpdateMeta changes: nil leaves a field as it is; for the
@@ -689,6 +762,27 @@ type MetaPatch struct {
 	TraceStoreAuthSecretName *string
 	TraceStoreTenant         *string
 	TraceStoreClusterValue   *string
+	// LabelNames is a patch of the cluster's label_names as NormalizeLabelNamesPatch wrote it: a signal it names
+	// replaces that signal (null clears it), the others stay. nil leaves the column as it is.
+	LabelNames *json.RawMessage
+	// DisplayMark is the cluster's mark as NormalizeDisplayMark wrote it, and ClearDisplayMark takes it away; with
+	// neither the mark stays. Neither changes the connection, so neither sets a new config_version.
+	DisplayMark      *json.RawMessage
+	ClearDisplayMark bool
+	// LogSearchAuthUnnamed and TraceStoreAuthUnnamed are, for a patch that clears the auth, the Secret name the caller read
+	// from the columns before it ("" when none), which it deletes once the change has committed: the change is refused
+	// (ErrStoreChanged) when the signal's default store names another Secret than that one by then.
+	LogSearchAuthUnnamed  *string
+	TraceStoreAuthUnnamed *string
+	// PrometheusAuthUnnamed is the same for the metrics store's header.
+	PrometheusAuthUnnamed *string
+}
+
+// storesTouched says whether the patch changes a column a store is kept in.
+func (p MetaPatch) storesTouched() bool {
+	return p.PrometheusURL != nil || p.PrometheusService != nil || p.PrometheusAuthSecretName != nil || p.PrometheusTenant != nil || p.PrometheusClusterLabel != nil ||
+		p.LogSearchURL != nil || p.LogSearchService != nil || p.LogSearchAuthSecretName != nil || p.LogSearchTenant != nil || p.LogSearchClusterLabel != nil ||
+		p.TraceStoreURL != nil || p.TraceStoreService != nil || p.TraceStoreAuthSecretName != nil || p.TraceStoreTenant != nil || p.TraceStoreClusterValue != nil
 }
 
 // LogSearchAuthSecretName returns the name of the Secret holding cluster id's
@@ -741,7 +835,23 @@ func (p MetaPatch) changesConnection() bool {
 	return p.PrometheusURL != nil || p.PrometheusAuthSecretName != nil || p.PrometheusClusterLabel != nil || p.PrometheusService != nil ||
 		p.PrometheusTenant != nil || p.LogSearchURL != nil || p.LogSearchAuthSecretName != nil || p.LogSearchTenant != nil || p.LogSearchClusterLabel != nil ||
 		p.LogSearchService != nil || p.TraceStoreURL != nil || p.TraceStoreService != nil || p.TraceStoreAuthSecretName != nil ||
-		p.TraceStoreTenant != nil || p.TraceStoreClusterValue != nil
+		p.TraceStoreTenant != nil || p.TraceStoreClusterValue != nil || p.LabelNames != nil
+}
+
+// labelNamesArg is the patch's label_names as the statement's $20 takes it: NULL leaves the column as it is.
+func (p MetaPatch) labelNamesArg() any {
+	if p.LabelNames == nil {
+		return nil
+	}
+	return string(*p.LabelNames)
+}
+
+// displayMarkArg is the patch's display_mark as the statement's $22 takes it: NULL leaves the column as it is.
+func (p MetaPatch) displayMarkArg() any {
+	if p.DisplayMark == nil {
+		return nil
+	}
+	return string(*p.DisplayMark)
 }
 
 // UpdateMeta updates the mutable metadata of a cluster (display name, the
@@ -756,7 +866,14 @@ func (r *PostgresRegistry) UpdateMeta(ctx context.Context, id ID, patch MetaPatc
 // header Secrets) before the row change commits (changeRow). A patch with
 // Secret writes changes the connection, so it sets a new config_version.
 func (r *PostgresRegistry) UpdateMetaStoring(ctx context.Context, id ID, patch MetaPatch, w SecretWrites) (*Meta, error) {
-	err := r.changeRow(ctx, id, `
+	if patch.storesTouched() {
+		// An old pod's write of the columns is taken into the stores in a transaction of its own first, as ReplaceStore
+		// does, so the patch is checked against the columns as the default store holds them.
+		if _, err := r.reconcileCluster(ctx, id); err != nil {
+			return nil, err
+		}
+	}
+	err := r.changeRowIn(ctx, id, `
 		UPDATE clusters
 		SET display_name                = COALESCE($2, display_name),
 		    api_server_url              = COALESCE($3, api_server_url),
@@ -775,11 +892,15 @@ func (r *PostgresRegistry) UpdateMetaStoring(ctx context.Context, id ID, patch M
 		    trace_store_auth_secret_name = CASE WHEN $17::varchar IS NULL THEN trace_store_auth_secret_name ELSE NULLIF($17, '') END,
 		    trace_store_tenant          = CASE WHEN $18::varchar IS NULL THEN trace_store_tenant ELSE NULLIF($18, '') END,
 		    trace_store_cluster_value   = CASE WHEN $19::varchar IS NULL THEN trace_store_cluster_value ELSE NULLIF($19, '') END,
+		    label_names                 = CASE WHEN $20::jsonb IS NULL THEN label_names ELSE NULLIF(jsonb_strip_nulls(COALESCE(label_names, '{}'::jsonb) || $20::jsonb), '{}'::jsonb) END,
+		    display_mark                = CASE WHEN $21::boolean THEN NULL WHEN $22::jsonb IS NULL THEN display_mark ELSE $22::jsonb END,
 		    config_version              = CASE WHEN $12 THEN nextval('cluster_config_version_seq') ELSE config_version END,
 		    updated_at                  = NOW()
 		WHERE id = $1`, []any{id, patch.DisplayName, patch.APIServerURL, patch.PrometheusURL, patch.PrometheusAuthSecretName, patch.PrometheusClusterLabel, patch.PrometheusService,
 		patch.LogSearchURL, patch.LogSearchAuthSecretName, patch.LogSearchTenant, patch.LogSearchClusterLabel, patch.changesConnection(), patch.LogSearchService,
-		patch.PrometheusTenant, patch.TraceStoreURL, patch.TraceStoreService, patch.TraceStoreAuthSecretName, patch.TraceStoreTenant, patch.TraceStoreClusterValue}, w)
+		patch.PrometheusTenant, patch.TraceStoreURL, patch.TraceStoreService, patch.TraceStoreAuthSecretName, patch.TraceStoreTenant, patch.TraceStoreClusterValue, patch.labelNamesArg(),
+		patch.ClearDisplayMark, patch.displayMarkArg()},
+		func(ctx context.Context, tx pgx.Tx) error { return patch.syncDefaultStores(ctx, tx, id, r.MaxStores()) }, w)
 	if err != nil {
 		return nil, err
 	}
@@ -844,6 +965,13 @@ const (
 // fails like any other error. ErrNotFound when no row matched (Store is not
 // run). Store runs only with an UPDATE that sets a new config_version.
 func (r *PostgresRegistry) changeRow(ctx context.Context, id ID, sql string, args []any, w SecretWrites) error {
+	return r.changeRowIn(ctx, id, sql, args, nil, w)
+}
+
+// changeRowIn is changeRow that runs in, when it is not nil, in the same transaction right after the UPDATE: the
+// store table's rows (stores.go) change together with the clusters row and its config_version, and an error of in
+// ends the change before the Secrets are written.
+func (r *PostgresRegistry) changeRowIn(ctx context.Context, id ID, sql string, args []any, in func(context.Context, pgx.Tx) error, w SecretWrites) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -860,10 +988,19 @@ func (r *PostgresRegistry) changeRow(ctx context.Context, id ID, sql string, arg
 	if err := tx.QueryRow(ctx, sql+" RETURNING config_version", args...).Scan(&after); err != nil {
 		return err
 	}
+	if in != nil {
+		if err := in(ctx, tx); err != nil {
+			return err
+		}
+	}
 	if w.Store == nil {
 		return tx.Commit(ctx)
 	}
-	storeCtx, cancel := context.WithTimeout(ctx, r.storeWithin())
+	limit := r.storeLimit
+	if limit <= 0 {
+		limit = storeTimeout
+	}
+	storeCtx, cancel := context.WithTimeout(ctx, limit)
 	err = w.Store(storeCtx)
 	cancel()
 	if err != nil {

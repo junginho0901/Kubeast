@@ -6,7 +6,8 @@ import { fmtRel } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
-import { useServerPods } from './useServerPods'
+import { podsCount, useServerPods } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { usePagination } from './usePagination'
 import { ResourceLink } from './ResourceLink'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
@@ -37,10 +38,11 @@ export default function RuntimeClassInfo({ name }: Props) {
   })
   useDrawerFollowsEvents({ describeKey: ['runtimeclass-describe', name], answer: desc, kind: 'RuntimeClass', name })
 
-  const { items: pagedPods, total: usingTotal, nav: podsNav } = useServerPods(name ? { runtime_class: name } : null)
+  const usingPods = useServerPods(name ? { runtime_class: name } : null)
+  const { items: pagedPods, total: usingTotal, nav: podsNav } = usingPods
 
   // scheduling.node_selector 가 있을 때만 cluster-wide Node 목록을 fetch (equality match 로 필터)
-  const { data: allNodes } = useQuery({
+  const { data: allNodes, error: nodesError } = useQuery({
     queryKey: ['all-nodes'],
     queryFn: () => api.getNodes(false),
     enabled: !!name,
@@ -141,8 +143,9 @@ export default function RuntimeClassInfo({ name }: Props) {
       )}
 
       {schedulableNodes && (
-        <InfoSection title="Nodes matching scheduling.nodeSelector ({{n}})" titleValues={{ n: schedulableNodes.length }}>
-          {schedulableNodes.length === 0 ? (
+        <InfoSection title="Nodes matching scheduling.nodeSelector ({{n}})" titleValues={{ n: podsCount({ unread: !Array.isArray(allNodes), total: schedulableNodes.length }) }}>
+          <PodsReadNote pods={{ unread: !Array.isArray(allNodes), error: nodesError }} list="Nodes matching scheduling.nodeSelector" />
+          {!Array.isArray(allNodes) ? null : schedulableNodes.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No Node matches scheduling.nodeSelector.</Tx></p>
           ) : (
             <>
@@ -157,8 +160,9 @@ export default function RuntimeClassInfo({ name }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingTotal }}>
-        {usingTotal === 0 ? (
+      <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount({ unread: usingPods.unread, total: usingTotal }) }}>
+        <PodsReadNote pods={usingPods} />
+        {usingPods.unread ? null : usingTotal === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No pod in the cluster uses this RuntimeClass.</Tx></p>
         ) : (
           <div className="overflow-x-auto">

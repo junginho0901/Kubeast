@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn, skipUnlessKit } from './kit-flag'
 
 // customCAs against the kind setup of scripts/kind-private-ca.sh: an HTTPS front in the second cluster whose
 // certificate a throwaway CA signed, and Kubeast trusting that CA. k8s-service (Go) searches Loki through the
@@ -20,7 +21,9 @@ function hasDevCA(): boolean {
     fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
     const values = execSync(`helm --kubeconfig ${kcPath} -n kubeast get values kubeast -o json`, { encoding: 'utf8' })
     return JSON.stringify(JSON.parse(values).customCAs ?? []).includes('kubeast-dev-ca')
-  } catch {
+  } catch (err) {
+    // a tool that failed is no answer about the kit: with the kit on it fails the run
+    if (kitOn('E2E_CUSTOM_CA')) throw new Error(`E2E_CUSTOM_CA=1 but kind or helm failed: ${String(err).split('\n')[0]}`)
     return false
   }
 }
@@ -33,7 +36,7 @@ async function login(request: APIRequestContext): Promise<string> {
 
 test.describe('custom CAs', () => {
   test.beforeEach(() => {
-    test.skip(!hasDevCA(), 'customCAs is not set to the dev CA — run scripts/kind-logsearch.sh up and scripts/kind-private-ca.sh up')
+    skipUnlessKit('E2E_CUSTOM_CA', hasDevCA() ? '' : 'customCAs is not set to the dev CA — run scripts/kind-logsearch.sh up and scripts/kind-private-ca.sh up')
   })
 
   test('k8s-service searches Loki behind a certificate the private CA signed', async ({ request }) => {

@@ -23,6 +23,8 @@ import WorkloadContainers from './workload-info/WorkloadContainers'
 import WorkloadAffinity from './workload-info/WorkloadAffinity'
 import WorkloadDialogs from './workload-info/WorkloadDialogs'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import WorkloadLogsSection from './WorkloadLogsSection'
+import DiagnosisSection from './diagnosis/DiagnosisSection'
 
 interface Props {
   name: string
@@ -48,14 +50,17 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
   const data = useWorkloadData({ name, namespace, kind, rawJson })
 
   const {
+    diagnosis,
     describe,
     isLoading,
     describeError,
     dataUpdatedAt,
     needsDescribe,
     ownedJobs,
+    ownedJobsError,
     owned,
     revisions,
+    revisionsError,
     suspendMut,
     triggerMut,
     rollbackMut,
@@ -114,6 +119,8 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
   return (
     <div className="space-y-4">
+      <DiagnosisSection diagnosis={diagnosis} namespace={namespace ?? ''} />
+
       <WorkloadReplicasSection
         isJob={isJob}
         isCronJob={isCronJob}
@@ -188,6 +195,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         isStatefulSet={isStatefulSet}
         describe={describe}
         ownedJobs={ownedJobs}
+        ownedJobsError={ownedJobsError}
       />
 
       {Object.keys(selector).length > 0 && (
@@ -318,6 +326,8 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         </InfoSection>
       )}
 
+      <WorkloadLogsSection kind={kind} namespace={namespace} name={name} containerNames={containers.map((c: { name: string }) => c.name)} />
+
       {Object.keys(labels).length > 0 && (
         <InfoSection title="Labels">
           <KeyValueTags data={labels} />
@@ -329,7 +339,9 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         </InfoSection>
       )}
 
-      <EventsSection events={describe?.events} error={describe?.events_error} loading={isLoading} />
+      <div data-diagnosis-target="events">
+        <EventsSection events={describe?.events} error={describe?.events_error} loading={isLoading} />
+      </div>
 
       <WorkloadDialogs
         target={`${kind} ${namespace}/${name}`}
@@ -343,6 +355,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         setRollbackDialogOpen={setRollbackDialogOpen}
         rollbackMut={rollbackMut}
         revisions={revisions}
+        revisionsError={revisionsError}
         selectedRevision={selectedRevision}
         setSelectedRevision={setSelectedRevision}
       />

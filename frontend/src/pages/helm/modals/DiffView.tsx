@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { html as diffToHtml, parse as diffParse } from 'diff2html'
 import 'diff2html/bundles/css/diff2html.min.css'
+import './diffTheme.css'
 import { revisionFiles } from './diffFiles'
 import DiffHtml from './DiffHtml'
 

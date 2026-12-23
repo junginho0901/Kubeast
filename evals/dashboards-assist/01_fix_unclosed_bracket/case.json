@@ -1,0 +1,12 @@
+{
+  "task": "fix_query",
+  "text": "",
+  "panel": {
+    "kind": "timeseries", "title": "kube-system CPU", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"kube-system\"}[5m]" }],
+    "error": "1:75: parse error: unclosed left parenthesis"
+  },
+  "metrics": ["container_cpu_usage_seconds_total", "container_memory_working_set_bytes"],
+  "expect": { "actions": [{ "id": "set_query", "ref_id": "A", "expr_contains": ["container_cpu_usage_seconds_total", "rate(", "kube-system"], "expr_balanced": true }] },
+  "reference": { "say": "The query was missing a closing parenthesis.", "actions": [{ "id": "set_query", "args": { "ref_id": "A", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"kube-system\"}[5m]))" } }], "ask": [] }
+}

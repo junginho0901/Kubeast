@@ -62,26 +62,28 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
           "card 4111-1111-1111-1111 earlier <EMAIL_4> <PHONE_2>\npassword: <PHONE_1>\nAuthorization: Bearer abcdefghijklmnop0123\n")
 
 # sha256 of each of the above as main d58cf599 sends it (hashes of the JSON written with ensure_ascii=False).
-# v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.
+# 12-20: the hashes of what holds gitops_status's name, description, parameters or prompt lines (tool choice argocd, flux, rollouts) are taken anew; the others are d58cf599's.
+# 12-23: taken anew for the chat and MCP tools (audit_search's result takes unknown) and for the floating messages and the
+# masked text (a new <EMAIL_n> is past the numbers the text already holds).
 V078 = {
-    "chat messages ko": "68afb98f58f0de1cb0963997038a0e43454ed72926242e88e6bb268fac0bd3dd",
-    "chat messages en": "1573903a24b67517dea7a7ed6d583c6a3a0efbf03c3e97e5aab8bedc9464a9b9",
-    "chat messages fr": "ddd7c0bb24893979dd3a537a96af44d7b39237c08d434820bcf3bc040ced91e6",
-    "chat tools": "38f7b54a4600480c391c5b34fca42a9edff87435c038511754f93f172c58fa66",
-    "floating messages ko": "72ae8d680f5caf53d35fc463ac21fc00fbe2bfb862d9e202ab5940e17cea05b6",
-    "floating messages en": "3153b3ab1f4e83b603108a1386ed83b2d5d2591d2f2d6e45d0af1ad21ccbcf4e",
-    "floating messages fr": "82a9a4b1c4dce0d7aff16e9c9ef3dd9afd885a08dfc02614ee27014ed6c79e5e",
-    "floating tools": "b82c92ce63444cff62ad78df573526d9f1b31a2045814600645d5b0311e660c6",
-    "chat second call": "c58e7c62a59a34b888ecf2a60cb33e996641212e3b8ad4c4df185c2cc2b48793",
+    "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
+    "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
+    "chat messages fr": "3ac4b8a19e9d2c5e5b3ec24d519395f12fead8e0871487c9de94eaa599687608",
+    "chat tools": "763bcc205da02133e477bc79de24dfe63536aef66bacbde4af9ecce7f232c415",
+    "floating messages ko": "53fa0b9de7d1f0ac2413dcce49e016028dd23efaf35971ab0809b981e4374e78",
+    "floating messages en": "5a33fe77c40289a08ed4c0a1097d7ab72202b10465e9576afdb332fb66e3a85d",
+    "floating messages fr": "c2f48b9cd581a2a215cfed7c637c0fa70bb918eb74f86580256c855784ac3988",
+    "floating tools": "3a97abedce8f1f28f9e10169778f99084f407784f1bda1785e7caa3adbabb584",
+    "chat second call": "109f86d3914d2bcf916602c28f9b0d4ab45f5718aba066ffe60d9c383a07c621",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
-    # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca… only with the traces_search and traces_compare descriptions put back too.
-    "investigation first call": "35b763c502aca0204475932b4ca8380cff730009e5ccf1ad8d5387184a1166c8",
+    # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
+    "investigation first call": "a70a650e24a5005e48ff7762bc03a7e1104538a5bf0ee276543724450abbc04f",
     "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "f56e14d1e69d8ea7259f4b75950cfa28eeccfb1dfcdbb4bbcec07374c86ea8fe",
-    "masked text": "c86dd3f61d49c68ed59dfa80c31c1c899ee5a57da982c402a989c432dde6d902",
+    "mcp tools": "7acef14d3b1574115f94402387af38541b61d607169b036bce5991e316d475be",
+    "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 
 
@@ -301,8 +303,14 @@ async def _what_the_model_reads(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_with_every_v079_switch_off_the_model_is_sent_what_v078_sent(monkeypatch):
+    from app.services.ai import module_ai_tools
+
     for name in V079_SWITCHES:
         monkeypatch.delenv(name, raising=False)
+    # A module besides console off too: its AI tools and the dashboards builder's rules are not sent (tests/test_dashboard_builder.py).
+    for name in ("MODULES_ON", "MODULE_AI_TOOLS"):
+        monkeypatch.delenv(name, raising=False)
+    module_ai_tools.clear()
     monkeypatch.setenv("REDACTION_PII", "true")  # a 0.7.8 switch: the masking the model reads with it on
     got = await _what_the_model_reads(monkeypatch)
     assert got == V078

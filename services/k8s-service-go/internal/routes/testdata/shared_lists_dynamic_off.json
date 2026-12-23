@@ -1,0 +1,686 @@
+{
+ "/api/v1/backendtlspolicies/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/backendtlspolicies/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/backendtlspolicies/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/namespaces/shop/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/backendtlspolicies/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/namespaces/shop/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/deviceclasses alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"selector_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"selector_count\":1}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/deviceclasses?"
+  ]
+ },
+ "/api/v1/deviceclasses alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"selector_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"selector_count\":1}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/deviceclasses?"
+  ]
+ },
+ "/api/v1/deviceclasses dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"selector_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"selector_count\":1}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/deviceclasses?"
+  ]
+ },
+ "/api/v1/deviceclasses dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"selector_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"selector_count\":1}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/deviceclasses?"
+  ]
+ },
+ "/api/v1/gatewayclasses alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"parameters_ref\":null,\"status\":\"Accepted\"},{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"parameters_ref\":null,\"status\":\"Accepted\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/gatewayclasses?"
+  ]
+ },
+ "/api/v1/gatewayclasses alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"parameters_ref\":null,\"status\":\"Accepted\"},{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"parameters_ref\":null,\"status\":\"Accepted\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/gatewayclasses?"
+  ]
+ },
+ "/api/v1/gatewayclasses dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"parameters_ref\":null,\"status\":\"Accepted\"},{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"parameters_ref\":null,\"status\":\"Accepted\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/gatewayclasses?"
+  ]
+ },
+ "/api/v1/gatewayclasses dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"parameters_ref\":null,\"status\":\"Accepted\"},{\"accepted\":true,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"conditions\":[{\"status\":\"True\",\"type\":\"Accepted\"}],\"controller_name\":\"example.com/gateway-controller\",\"created_at\":\"2026-10-01T00:00:00Z\",\"description\":\"\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"parameters_ref\":null,\"status\":\"Accepted\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/gatewayclasses?"
+  ]
+ },
+ "/api/v1/gateways/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/gateways?"
+  ]
+ },
+ "/api/v1/gateways/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/gateways?"
+  ]
+ },
+ "/api/v1/gateways/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?"
+  ]
+ },
+ "/api/v1/gateways/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?"
+  ]
+ },
+ "/api/v1/grpcroutes/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/grpcroutes?"
+  ]
+ },
+ "/api/v1/grpcroutes/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/grpcroutes?"
+  ]
+ },
+ "/api/v1/grpcroutes/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?"
+  ]
+ },
+ "/api/v1/grpcroutes/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?"
+  ]
+ },
+ "/api/v1/httproutes/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/httproutes?"
+  ]
+ },
+ "/api/v1/httproutes/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/httproutes?"
+  ]
+ },
+ "/api/v1/httproutes/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?"
+  ]
+ },
+ "/api/v1/httproutes/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/backendtlspolicies alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/namespaces/shop/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/backendtlspolicies alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/namespaces/shop/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/backendtlspolicies dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/namespaces/shop/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/backendtlspolicies dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1alpha3\",\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"target_refs\":[{\"kind\":\"Service\",\"name\":\"web\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1alpha3/namespaces/shop/backendtlspolicies?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/gateways alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/gateways alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/gateways dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/gateways dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]},{\"accepted\":false,\"addresses\":[{\"value\":\"10.0.0.9\"}],\"addresses_count\":1,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"attached_routes\":0,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"gateway_class_name\":\"gc\",\"labels\":{\"app\":\"web\"},\"listeners\":[{\"name\":\"http\",\"port\":80,\"protocol\":\"HTTP\"}],\"listeners_count\":1,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"programmed\":false,\"status\":\"Unknown\",\"status_listeners\":[]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/gateways?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/grpcroutes alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/grpcroutes alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/grpcroutes dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/grpcroutes dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"rpc.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"rpc\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/grpcroutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/httproutes alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/httproutes alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/httproutes dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/httproutes dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"},{\"accepted\":false,\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1\",\"backend_refs_count\":1,\"conditions\":[],\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"hostnames\":[\"web.example.com\"],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"parent_refs\":[{\"name\":\"gw\"}],\"parent_refs_count\":1,\"parents\":[],\"resolved_refs\":false,\"rule_count\":1,\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}],\"status\":\"Unknown\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1/namespaces/shop/httproutes?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/referencegrants alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1beta1/namespaces/shop/referencegrants?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/referencegrants alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1beta1/namespaces/shop/referencegrants?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/referencegrants dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1beta1/namespaces/shop/referencegrants?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/referencegrants dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1beta1/namespaces/shop/referencegrants?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaims alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaims?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaims alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaims?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaims dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaims?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaims dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaims?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaimtemplates alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaimtemplates alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaimtemplates dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/resourceclaimtemplates dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/vpas alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/autoscaling.k8s.io/v1/namespaces/shop/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/vpas alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/autoscaling.k8s.io/v1/namespaces/shop/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/vpas dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/autoscaling.k8s.io/v1/namespaces/shop/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/namespaces/{namespace}/vpas dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/autoscaling.k8s.io/v1/namespaces/shop/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/referencegrants/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1beta1/referencegrants?"
+  ]
+ },
+ "/api/v1/referencegrants/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "alice@example.com GET /apis/gateway.networking.k8s.io/v1beta1/referencegrants?"
+  ]
+ },
+ "/api/v1/referencegrants/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1beta1/namespaces/shop/referencegrants?"
+  ]
+ },
+ "/api/v1/referencegrants/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]},{\"annotations\":{\"note\":\"n\"},\"api_version\":\"gateway.networking.k8s.io/v1beta1\",\"created_at\":\"2026-10-01T00:00:00Z\",\"finalizers\":[],\"from\":[{\"group\":\"gateway.networking.k8s.io\",\"kind\":\"HTTPRoute\",\"namespace\":\"shop\"}],\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"to\":[{\"group\":\"\",\"kind\":\"Service\",\"name\":\"\"}]}]\n",
+  "requests": [
+   "dan@example.com GET /apis/gateway.networking.k8s.io/v1beta1/namespaces/shop/referencegrants?"
+  ]
+ },
+ "/api/v1/resourceclaims/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/resourceclaims?"
+  ]
+ },
+ "/api/v1/resourceclaims/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/resourceclaims?"
+  ]
+ },
+ "/api/v1/resourceclaims/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaims?"
+  ]
+ },
+ "/api/v1/resourceclaims/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1,\"state\":\"pending\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaims?"
+  ]
+ },
+ "/api/v1/resourceclaimtemplates/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"request_count\":1}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/resourceclaimtemplates/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"request_count\":1}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/resourceclaimtemplates/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/resourceclaimtemplates/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"request_count\":1},{\"created_at\":\"2026-10-01T00:00:00Z\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"request_count\":1}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/namespaces/shop/resourceclaimtemplates?"
+  ]
+ },
+ "/api/v1/resourceslices alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"},{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/resourceslices?"
+  ]
+ },
+ "/api/v1/resourceslices alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"},{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/resource.k8s.io/v1/resourceslices?"
+  ]
+ },
+ "/api/v1/resourceslices dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"},{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/resourceslices?"
+  ]
+ },
+ "/api/v1/resourceslices dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-0\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"},{\"all_nodes\":false,\"created_at\":\"2026-10-01T00:00:00Z\",\"device_count\":1,\"driver_name\":\"gpu.example.com\",\"labels\":{\"app\":\"web\"},\"name\":\"obj-v1-1\",\"node_name\":\"node-1\",\"pool_name\":\"node-1\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/resource.k8s.io/v1/resourceslices?"
+  ]
+ },
+ "/api/v1/vpas/all alice@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/autoscaling.k8s.io/v1/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/vpas/all alice@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"tools\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"tools\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "alice@example.com GET /apis/autoscaling.k8s.io/v1/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/vpas/all dan@example.com force_refresh=false": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/autoscaling.k8s.io/v1/namespaces/shop/verticalpodautoscalers?"
+  ]
+ },
+ "/api/v1/vpas/all dan@example.com labelSelector=app%3Dweb": {
+  "status": 200,
+  "contentType": "application/json",
+  "notInstalled": "",
+  "body": "[{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-0\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"},{\"conditions\":null,\"container_policies\":null,\"cpu_target\":\"100m\",\"created_at\":\"2026-10-01T00:00:00Z\",\"evict_after_oom_seconds\":null,\"eviction_requirements\":null,\"labels\":{\"app\":\"web\"},\"memory_target\":\"128Mi\",\"min_replicas\":null,\"name\":\"obj-v1-1\",\"namespace\":\"shop\",\"observed_generation\":null,\"provided\":\"\",\"recommendations\":[{\"container_name\":\"c\",\"target\":{\"cpu\":\"100m\",\"memory\":\"128Mi\"}}],\"recommenders\":null,\"startup_boost\":null,\"target_ref\":\"Deployment/web\",\"target_ref_api_version\":\"apps/v1\",\"target_ref_kind\":\"Deployment\",\"target_ref_name\":\"web\",\"update_mode\":\"Auto\"}]\n",
+  "requests": [
+   "dan@example.com GET /apis/autoscaling.k8s.io/v1/namespaces/shop/verticalpodautoscalers?"
+  ]
+ }
+}

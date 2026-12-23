@@ -1,19 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // A key no query reads refreshes nothing: after a save, the window it was meant to refresh goes on showing the old object.
 
-const SRC = join(process.cwd(), 'src')
-const sources: string[] = []
-const walk = (dir: string) => {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name)
-    if (e.isDirectory()) walk(p)
-    else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) sources.push(readFileSync(p, 'utf8'))
-  }
-}
-walk(SRC)
+const sources = srcSources().filter((f) => /\.tsx?$/.test(f.rel)).map((f) => f.text)
 
 const INVALIDATED = /invalidateQueries\(\{\s*queryKey:\s*\[\s*'([^']+)'/g
 const ACTING_ON_A_KEY = /(?:invalidate|remove|cancel|refetch|reset)Queries\(\{[^}]*\}\)/g

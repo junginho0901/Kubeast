@@ -121,6 +121,13 @@ func (r sharedReadRouter) Get(pattern string, fn http.HandlerFunc) {
 	r.Router.Get(pattern, fn)
 }
 
+// With keeps the sharing for the routes registered behind a middleware (chi's With makes a router of its own, which
+// would leave them unwrapped): the middleware stays outside the wrapping, so a list a cluster does not serve answers
+// before anyone is asked or read for.
+func (r sharedReadRouter) With(mw ...func(http.Handler) http.Handler) chi.Router {
+	return sharedReadRouter{Router: r.Router.With(mw...), h: r.h}
+}
+
 // sharingReads is r with the reads of sharedReadRoutes and sharedListRoutes shared.
 func sharingReads(r chi.Router, h *handler.Handler) chi.Router {
 	return sharedReadRouter{Router: r, h: h}

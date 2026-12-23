@@ -1,0 +1,147 @@
+{
+  "id": "k8s-pod-health",
+  "title": "Kubernetes pod health",
+  "description": "Pods that are not running, containers that wait, and deployments short of their replicas.",
+  "tags": [
+    "template",
+    "kubernetes"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "k8s-pod-health",
+      "title": "Kubernetes pod health",
+      "description": "Pods that are not running, containers that wait, and deployments short of their replicas.",
+      "tags": [
+        "template:k8s-pod-health"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "namespace",
+          "label": "Namespace",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "kube_pod_info",
+            "label": "namespace"
+          },
+          "refresh": "timeRange"
+        }
+      ],
+      "panels": {
+        "phase": {
+          "title": "Pods by phase",
+          "kind": "piechart",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (phase) (kube_pod_status_phase)",
+              "legend": "{{phase}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "waiting": {
+          "title": "Containers waiting, by reason",
+          "kind": "table",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace, pod, reason) (kube_pod_container_status_waiting_reason{namespace=\"$namespace\"}) > 0",
+              "legend": "{{namespace}}/{{pod}} {{reason}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "short-deploy": {
+          "title": "Deployments short of replicas",
+          "kind": "table",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "kube_deployment_spec_replicas - kube_deployment_status_replicas_available > 0",
+              "legend": "{{namespace}}/{{deployment}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "restart-rate": {
+          "title": "Restarts by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (increase(kube_pod_container_status_restarts_total[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "phase",
+            "x": 0,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "waiting",
+            "x": 8,
+            "y": 0,
+            "w": 16,
+            "h": 8
+          },
+          {
+            "panel": "short-deploy",
+            "x": 0,
+            "y": 8,
+            "w": 24,
+            "h": 8
+          },
+          {
+            "panel": "restart-rate",
+            "x": 0,
+            "y": 16,
+            "w": 24,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

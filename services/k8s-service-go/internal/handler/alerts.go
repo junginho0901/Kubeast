@@ -79,6 +79,8 @@ func alertStoreError(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, alerts.ErrNotServed):
 		status, err = http.StatusNotFound, fmt.Errorf("the alert store's API is %w (an Alertmanager API v2 at the configured URL?)", err)
+	case errors.Is(err, alerts.ErrNoConfig):
+		status, err = http.StatusNotFound, fmt.Errorf("the alert store %w", err)
 	case errors.Is(err, alerts.ErrTimeout):
 		status = http.StatusGatewayTimeout
 	case errors.As(err, &se) && se.Status == http.StatusBadRequest:

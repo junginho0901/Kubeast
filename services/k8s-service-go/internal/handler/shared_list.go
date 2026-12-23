@@ -103,7 +103,7 @@ func (a *answerStatus) Unwrap() http.ResponseWriter { return a.ResponseWriter }
 // read to wait for reads as themselves, and a read that did not answer 200 leaves everyone who waited to read as
 // themselves; a 403 to such a person's own read drops the answer kept that let them in (k8s.ForgetSharedListAccess), so
 // their next read asks the cluster again instead of joining a shared read on it. The answer is the handler's own bytes, which hold nothing of who asked: only handlers whose rows are the
-// objects alone and that read the cluster through the clientset are wrapped (internal/routes sharedListRoutes). With
+// objects alone and that read the cluster through the clientset or the list-only dynamic client are wrapped (internal/routes sharedListRoutes). With
 // listReads off nothing here runs.
 func (h *Handler) SharedList(share ListShare, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

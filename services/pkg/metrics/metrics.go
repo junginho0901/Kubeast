@@ -14,9 +14,12 @@ package metrics
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -127,7 +130,48 @@ func (m *Metrics) Handler() http.Handler {
 	if !Enabled() {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
 	}
-	return promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{})
+	// One failing collector must not turn the whole scrape into a 500: serve
+	// what was gathered and count each error in promhttp_metric_handler_errors_total
+	// (cause gathering: a collector failed; cause encoding: the answer could
+	// not be written, once for each metric family left, client_golang
+	// ContinueOnError). The log has one line for the scrape: how many errors and the first.
+	// Each scrape collects its own errors: scrapes run at once, and a collector shared by them would count one scrape's
+	// errors into another's line and let the first to end log and clear the others'.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		errs := &scrapeErrors{}
+		promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{
+			ErrorHandling: promhttp.ContinueOnError,
+			ErrorLog:      errs,
+			Registry:      m.Registry,
+		}).ServeHTTP(w, r)
+		errs.flush()
+	})
+}
+
+// scrapeErrors collects what the handler reports while it serves, for one log line after it.
+type scrapeErrors struct {
+	mu    sync.Mutex
+	count int
+	first string
+}
+
+func (e *scrapeErrors) Println(v ...interface{}) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.count == 0 {
+		e.first = strings.TrimSpace(fmt.Sprintln(v...))
+	}
+	e.count++
+}
+
+func (e *scrapeErrors) flush() {
+	e.mu.Lock()
+	count, first := e.count, e.first
+	e.count, e.first = 0, ""
+	e.mu.Unlock()
+	if count > 0 {
+		slog.Warn("metrics: scrape error", "errors", count, "first", first)
+	}
 }
 
 // Gauge registers a gauge whose value is read at scrape time.

@@ -112,7 +112,7 @@ export default function DeviceClassesTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedDeviceClasses.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setCurrentPage(() => p)} />
+      <ListPager columnsId="gpu/device-classes" currentPage={currentPage} totalPages={totalPages} total={sortedDeviceClasses.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setCurrentPage(() => p)} />
     </div>
   )
 }

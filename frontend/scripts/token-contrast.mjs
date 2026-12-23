@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Token pair contrast: the colour pairs the console uses, read from its colour tokens in every colour mode and held
 // to WCAG 2.2 — 4.5:1 for text (SC 1.4.3), 3:1 for large text and for what one needs to see of a control or a graphic
-// (SC 1.4.11); in high contrast 7:1 for text and 4.5:1 for large text (SC 1.4.6). No browser: values come from frontend/src/index.css (the colour-mode blocks over @theme) and
+// (SC 1.4.11); in the High contrast mode ("hc") 7:1 for text and 4.5:1 for large text (SC 1.4.6). No browser: values come from frontend/src/index.css (the colour-mode blocks over @theme) and
 // Tailwind's own palette (node_modules/tailwindcss/theme.css); the pairs from token-pairs.json and DESIGN.md.
 //
 //   npm run check:contrast -- [options]     (in frontend; node scripts/token-contrast.mjs is the same)
 //   options: [--frontend <dir>] [--theme <theme.css>] [--pairs <file>] [--design <DESIGN.md>]
-//            [--used] [--matrix] [--modes default,dark,light,contrast] [--strict] [--json <out>]
+//            [--used] [--matrix] [--modes default,dark,light,hc] [--strict] [--json <out>]
 //
 //   --used    also the pairs a class string writes itself (one text-* colour and one bg-* colour in the same string,
 //             no variant prefix), from frontend/src; files drawn in the default mode (the sign-in pages) count in
@@ -26,11 +26,10 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const NEED = { text: 4.5, large: 3, nontext: 3, decorative: null }
-// high contrast: text 7:1 and large text 4.5:1 (SC 1.4.6), what one needs to see of a control or a graphic still 3:1
-const NEED_CONTRAST = { text: 7, large: 4.5, nontext: 3, decorative: null }
+// High contrast holds text to SC 1.4.6 (7:1, large text 4.5:1); a control or a graphic stays at SC 1.4.11's 3:1.
+const ENHANCED = { text: 7, large: 4.5 }
 const NEAR = 0.2
-const MODES = ['default', 'dark', 'light', 'contrast']
-export const needFor = (kind, mode) => (mode === 'contrast' ? NEED_CONTRAST : NEED)[kind]
+const MODES = ['default', 'dark', 'light', 'hc']
 
 function args(argv) {
   const out = { modes: MODES }
@@ -245,7 +244,7 @@ export function ratio(fg, bg) {
 const toHex = (c) => `#${[c.r, c.g, c.b].map((x) => Math.round(clamp(x) * 255).toString(16).padStart(2, '0')).join('')}`
 const cut = (x) => Math.floor(x * 100) / 100
 
-// One pair in one mode. bg is the stack under the foreground, opaque first.
+// One pair in one mode. bg is the stack under the foreground, opaque first; fg can be a stack too (a colour mixed with another).
 export function judge(pair, mode, { vars, fills }) {
   const bgList = Array.isArray(pair.bg) ? pair.bg : [pair.bg]
   let fgVars = vars
@@ -257,13 +256,13 @@ export function judge(pair, mode, { vars, fills }) {
   let ground = tokenColour(bgList[0], vars)
   if (ground.a < 1) throw new Error(`${pair.id}: the bottom of the ground is not opaque (${bgList[0]})`)
   for (const layer of bgList.slice(1)) ground = over(tokenColour(layer, vars), ground)
-  const fg = over(tokenColour(pair.fg, fgVars), ground)
+  const fg = [pair.fg].flat().reduce((under, layer) => over(tokenColour(layer, fgVars), under), ground)
   const r = ratio(fg, ground)
-  const need = needFor(pair.kind, mode)
+  const need = (mode === 'hc' ? ENHANCED[pair.kind] : undefined) ?? NEED[pair.kind]
   if (need === undefined) throw new Error(`${pair.id}: unknown kind ${pair.kind}`)
   const ok = need === null ? null : r >= need
   return {
-    id: pair.id, mode, kind: pair.kind, fg: pair.fg, bg: bgList.join(' + '), fgHex: toHex(fg), bgHex: toHex(ground),
+    id: pair.id, mode, kind: pair.kind, fg: [pair.fg].flat().join(' + '), bg: bgList.join(' + '), fgHex: toHex(fg), bgHex: toHex(ground),
     ratio: cut(r), need, ok, near: ok === true && r < need + NEAR, clipped: fg.clipped || ground.clipped, gate: pair.gate !== false,
   }
 }
@@ -320,7 +319,7 @@ export function designTable(md) {
   const rows = []
   for (const line of md.split('\n')) {
     const cells = line.split('|').map((c) => c.trim())
-    if (cells.length < 3 + MODES.length || !cells[1].startsWith('`')) continue
+    if (cells.length < 3 + MODES.length + 1 || !cells[1].startsWith('`')) continue
     const tokens = [...cells[1].matchAll(/`([\w-]+)`/g)].map((m) => m[1])
     const perMode = cells.slice(3, 3 + MODES.length).map((c) => c.split('·').map((x) => x.trim()))
     if (!perMode.every((vals) => vals.length === tokens.length && vals.every((x) => /^#[0-9a-fA-F]{6}$/.test(x)))) continue

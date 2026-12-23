@@ -1,0 +1,137 @@
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Network, RefreshCw } from 'lucide-react'
+
+import { api, isForbiddenError } from '@/services/api'
+import { useCluster } from '@/contexts/ClusterContext'
+import CustomDropdown from '@/components/CustomDropdown'
+import { useAIContext } from '@/hooks/useAIContext'
+import '../strings'
+import { GraphDrawing } from '../panels/NodeGraphPanel'
+import { readCalls, type CallsAnswer } from '../panels/consoleReads'
+import { GRAPH_EVERY_MS } from '../panels/listKinds'
+import { graphShown, layoutOf } from '../panels/nodeGraph'
+import { SelfNote } from '../panels/selfRead'
+import type { PanelViewer } from '../panelState'
+import { errorText } from '../variableState'
+import { failureFields } from '@/utils/aiContext/readFailure'
+import { SERVICE_MAP_RANGES, defaultGraphOptions, rangeOf } from './serviceMap'
+import { useHeldWindow } from './heldWindow'
+
+// /service-map: who calls whom in one namespace, drawn by the node graph panel's own drawing from the same read (the
+// Resource Graph route with include=calls: the traces' service graph metrics and Hubble's, from the cluster's Prometheus,
+// as the signed-in person). Nothing is read until a namespace is chosen; the choice and the window are in the address.
+export default function ServiceMapPage() {
+  const { t } = useTranslation()
+  const { currentCluster: cluster } = useCluster()
+  const [params, setParams] = useSearchParams()
+  const namespace = params.get('namespace') ?? ''
+  const range = rangeOf(params.get('range'))
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params)
+    if (value === '') next.delete(key)
+    else next.set(key, value)
+    setParams(next, { replace: true })
+  }
+  const namespaces = useQuery({ queryKey: ['dashboards', 'servicemap', 'namespaces', cluster], queryFn: () => api.getNamespaces(), enabled: !!cluster, retry: false, staleTime: 60_000 })
+  const names = useMemo(() => (namespaces.data ?? []).map((n) => n.name).sort(), [namespaces.data])
+  // the window is cut to whole minutes: the key changes once a minute at most, and only a press of "Read again" asks sooner
+  const { window, renew } = useHeldWindow(range)
+  const askable = namespace !== '' && !!cluster
+  const read = useQuery<CallsAnswer | null>({
+    queryKey: ['dashboards', 'servicemap', cluster, namespace, range, window.start, window.end],
+    queryFn: ({ signal }) => readCalls(cluster, namespace, window, signal),
+    enabled: askable,
+    retry: false,
+    staleTime: GRAPH_EVERY_MS,
+    refetchOnWindowFocus: false,
+  })
+  const reread = () => { if (!renew()) void read.refetch() }
+  const opts = useMemo(defaultGraphOptions, [])
+  // what the person picked or switched on in the drawing (a name and a flag, no numbers), told to the floating chat
+  const [viewer, setViewer] = useState<PanelViewer | undefined>(undefined)
+  const calls = read.data === undefined ? undefined : read.data ?? OFF
+  const layout = calls && calls.available ? layoutOf(calls, opts) : undefined
+  const shown = graphShown({ askable, namespace, calls, layout, active: true, loading: read.isLoading, error: read.error })
+  // the floating chat is told the namespace, the window and what is drawn: counts only, never a call's name
+  // the call read's failure says why (refused, past the limit, failed) as the note beside the map does; the namespace list's failure, shown above the body, is told with it
+  const readFailed = read.error && shown.reason ? { state: shown.state, reason: shown.reason } : null
+  const state = !askable ? 'no_namespace' : readFailed ? readFailed.state : read.error ? 'failed' : !calls ? 'loading' : !calls.available ? `off: ${calls.reason || 'off'}` : `${layout?.nodes.length ?? 0} services, ${layout?.edges.length ?? 0} calls`
+  const namespacesFailed = namespaces.isError ? failureFields('namespaces', namespaces.error) : null
+  const failedNote = [readFailed ? `${readFailed.state}: ${readFailed.reason}` : '', namespacesFailed ? `namespaces: ${errorText(namespaces.error)}` : ''].filter(Boolean).join('; ')
+  useAIContext({
+    source: 'base',
+    summary: `Service map of cluster ${cluster}: ${state}${failedNote ? ` (${failedNote})` : ''}`,
+    data: { screen: 'service-map', cluster, namespace, range, state, ...(readFailed ? { reason: readFailed.reason } : {}), ...namespacesFailed, ...(viewer ? { viewer } : {}) },
+  }, [cluster, namespace, range, state, failedNote, viewer])
+  return (
+    <div className="flex flex-col gap-4 p-6" data-testid="service-map-page">
+      <div className="page-head items-center">
+        <div>
+          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
+            <Network aria-hidden className="h-7 w-7 text-slate-400" />
+            {t('dashboards.serviceMap.title')}
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">{t('dashboards.serviceMap.about')}</p>
+        </div>
+        {askable && (
+          <button type="button" className="btn-row" onClick={reread} disabled={read.isFetching} data-testid="service-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex items-center gap-2">
+          <span>{t('dashboards.serviceMap.namespace')}</span>
+          <CustomDropdown
+            size="sm"
+            className="w-48"
+            value={namespace}
+            onChange={(v) => set('namespace', v)}
+            options={[
+              { value: '', label: t('dashboards.serviceMap.choose'), testId: 'service-map-namespace-choose' },
+              ...(namespace !== '' && !names.includes(namespace) ? [{ value: namespace, label: namespace, testId: 'service-map-namespace-option' }] : []),
+              ...names.map((n) => ({ value: n, label: n, testId: 'service-map-namespace-option' })),
+            ]}
+            ariaLabel={t('dashboards.serviceMap.namespace')}
+            testId="service-map-namespace"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span>{t('dashboards.serviceMap.range')}</span>
+          <CustomDropdown
+            size="sm"
+            className="w-32"
+            value={range}
+            onChange={(v) => set('range', v === '1h' ? '' : v)}
+            options={SERVICE_MAP_RANGES.map((r) => ({ value: r, label: t(`dashboards.serviceMap.ranges.${r}`) }))}
+            ariaLabel={t('dashboards.serviceMap.range')}
+            testId="service-map-range"
+          />
+        </div>
+      </div>
+      {namespaces.isError && (isForbiddenError(namespaces.error)
+        ? <p className="text-xs text-notice-text-failed" data-testid="service-map-namespaces-refused">{t('dashboards.serviceMap.namespacesRefused', { reason: errorText(namespaces.error) })}</p>
+        : <p className="text-xs text-notice-text-failed" data-testid="service-map-namespaces-failed">{t('dashboards.serviceMap.namespacesFailed', { reason: errorText(namespaces.error) })}</p>)}
+      <div className="min-h-[24rem] flex-1" data-testid="service-map-body">
+        {!askable ? (
+          <p className="text-sm text-slate-400" data-testid="service-map-pick">{t('dashboards.serviceMap.pick')}</p>
+        ) : read.error ? (
+          <SelfNote tone={shown.state === 'limited' ? 'quiet' : 'failed'} text={shown.state === 'refused' ? t('dashboards.lists.refused', { reason: shown.reason }) : t('dashboards.lists.failed', { reason: shown.reason })} testId="service-map-error">
+            {shown.state !== 'refused' && <button type="button" className="btn-row" onClick={reread} data-testid="service-map-retry">{t('dashboards.issue.retry')}</button>}
+          </SelfNote>
+        ) : !calls ? (
+          <p className="text-xs text-slate-400" data-testid="service-map-loading">{t('dashboards.panel.loading')}</p>
+        ) : !calls.available ? (
+          <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="service-map-unavailable" />
+        ) : !layout || layout.nodes.length === 0 ? (
+          <SelfNote tone="quiet" text={t('dashboards.lists.graph.none')} testId="service-map-none" />
+        ) : (
+          <div className="h-[32rem]"><GraphDrawing layout={layout} calls={calls} onViewer={setViewer} /></div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const OFF: CallsAnswer = { available: false, reason: 'off', sources: [], paths: [], suspects: [], edges: [], edges_total: 0 }

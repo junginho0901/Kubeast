@@ -19,6 +19,8 @@ import (
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
 	"golang.org/x/time/rate"
+
+	pkgresponse "github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 var (
@@ -138,6 +140,8 @@ type Request struct {
 	PodSet string
 	// Lookup fills in what the flows leave out (nil: nothing).
 	Lookup Lookup
+	// Nodes asks for the node of each end that is a pod of the reader's namespaces (End.Node), by Lookup when it is a NodeLookup.
+	Nodes bool
 	// atAddress: the Relay is at a registered address (mode address, set by Read), with no API server in between to
 	// refuse, so every 401 or 403 is the Relay's own.
 	atAddress bool
@@ -279,7 +283,7 @@ func (r Request) redact(e *End) bool {
 		return false
 	}
 	changed := e.Pod != "" || e.Workload != nil || e.Service != "" || e.Identity != 0 || len(e.Names) > 0
-	e.Pod, e.Workload, e.Service, e.Identity, e.Names = "", nil, "", 0, nil
+	e.Pod, e.Workload, e.Service, e.Identity, e.Names, e.Node = "", nil, "", 0, nil, ""
 	return changed
 }
 
@@ -577,6 +581,9 @@ func (s *Store) keep(ctx context.Context, req Request, flows []Flow, now time.Ti
 		}
 		out = append(out, f)
 	}
+	if req.Nodes {
+		fillNodes(ctx, req.Lookup, out)
+	}
 	return &Result{
 		Namespace: req.Namespace, Kind: req.Kind, Name: req.Name, Since: req.Since.String(),
 		Flows: out, Truncated: truncated, Redacted: redacted, Groups: group(out),
@@ -597,7 +604,15 @@ func sendError(err error) error {
 func failedAnswer(resp *http.Response) (detail string, cluster bool) {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, proxypath.MaxStatusBytes+1))
 	_, cluster = proxypath.APIServerAnswer(resp.StatusCode, body)
-	return strings.TrimSpace(string(body[:min(len(body), 512)])), cluster
+	text := strings.TrimSpace(string(body[:min(len(body), 1024)]))
+	if !cluster {
+		// the Relay's or Whisker's own words (or a proxy's in front of them), not the API server's
+		text = pkgresponse.Answer(text)
+	}
+	if len(text) > 512 {
+		text = strings.ToValidUTF8(text[:512], "")
+	}
+	return text, cluster
 }
 
 // statusError is a Relay's failed answer; atAddress: no API server is in between, so a 401 or 403 is never its refusal,

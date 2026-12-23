@@ -20,16 +20,19 @@ import {
   jobChatStats,
   jobDurationSeconds,
   jobNeedsALook,
-  jobSummary,
   type SortKey,
 } from './jobs/jobHelpers'
 import { applyJobWatchEvent } from './jobs/jobWatchNormalize'
 import { JobFilters } from './jobs/JobFilters'
 import { JobTable } from './jobs/JobTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
+import { StatCards } from '@/components/StatCards'
+import { useStateParam } from '@/hooks/useStateParam'
+import { JOB_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
 
 export default function Jobs() {
   const queryClient = useQueryClient()
@@ -39,7 +42,8 @@ export default function Jobs() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
+  const [stateFilter, setStateFilter] = useStateParam(stateIds(JOB_STATES))
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -52,6 +56,7 @@ export default function Jobs() {
   })
 
   const { data: jobs, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'jobs', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -93,12 +98,17 @@ export default function Jobs() {
     })
   }, [normalizedJobs, searchQuery])
 
-  const summary = useMemo(() => jobSummary(filteredJobs), [filteredJobs])
+  // the cards count the searched rows before a state is applied; the filter a pressed card makes is the same function
+  const summary = useMemo(() => {
+    const counts = stateCounts(filteredJobs, JOB_STATES)
+    return { total: filteredJobs.length, completed: counts.completed, running: counts.running, suspended: counts.suspended, failed: counts.failed }
+  }, [filteredJobs])
   const cards = countsOf(jobs, summary)
+  const stateJobs = useMemo(() => rowsInState(filteredJobs, JOB_STATES, stateFilter), [filteredJobs, stateFilter])
 
   const sortedJobs = useMemo(() => {
-    if (!sortKey) return filteredJobs
-    const list = [...filteredJobs]
+    if (!sortKey) return stateJobs
+    const list = [...stateJobs]
 
     const getValue = (job: JobInfo): string | number => {
       switch (sortKey) {
@@ -133,7 +143,7 @@ export default function Jobs() {
     })
 
     return list
-  }, [filteredJobs, sortDir, sortKey])
+  }, [stateJobs, sortDir, sortKey])
 
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
     recalculationKey: sortedJobs.length,
@@ -142,7 +152,7 @@ export default function Jobs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -155,18 +165,29 @@ export default function Jobs() {
     return sortedJobs.slice(start, start + rowsPerPage)
   }, [sortedJobs, currentPage, rowsPerPage])
 
+  const bulk = useBulkList<JobInfo>({
+    kind: 'Job',
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    rows: sortedJobs,
+    complete: Array.isArray(jobs),
+    pageRows: pagedJobs,
+    target: workloadTarget,
+    reread: noReread,
+  })
+
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(jobs)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const stats = jobChatStats(filteredJobs)
     const prefix = stats.failed > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Job: ${stats.total} (completed ${stats.completed}, running ${stats.running}, suspended ${stats.suspended}, failed ${stats.failed})`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
         stats,
+        ...bulk.chat,
         ...summarizeList(pagedJobs as unknown as Record<string, unknown>[], {
           total: sortedJobs.length,
           currentPage,
@@ -182,7 +203,7 @@ export default function Jobs() {
         }),
       },
     }
-  }, [jobs, filteredJobs, pagedJobs, sortedJobs.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [jobs, filteredJobs, pagedJobs, sortedJobs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -215,7 +236,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('jobs.title', 'Jobs')}</h1>
@@ -252,34 +273,26 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('jobs.searchPlaceholder', 'Search jobs by name, namespace, status, container or image...')}
         allNamespacesLabel={tr('jobs.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('jobs.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-emerald-300">{tr('jobs.stats.completed', 'Completed')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.completed}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-emerald-300">{tr('jobs.stats.running', 'Running')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.running}</p>
-        </div>
-        {/* yellow as a suspended Job's badge-warning */}
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-yellow-300">{tr('jobs.stats.suspended', 'Suspended')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.suspended}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-red-300">{tr('jobs.stats.failed', 'Failed')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.failed}</p>
-        </div>
-      </div>
+      <StatCards
+        cards={[
+          { state: null, label: tr('jobs.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
+          { state: 'completed', label: tr('jobs.stats.completed', 'Completed'), value: cards.completed, labelClass: 'text-emerald-300' },
+          { state: 'running', label: tr('jobs.stats.running', 'Running'), value: cards.running, labelClass: 'text-emerald-300' },
+          // yellow as a suspended Job's badge-warning
+          { state: 'suspended', label: tr('jobs.stats.suspended', 'Suspended'), value: cards.suspended, labelClass: 'text-yellow-300' },
+          { state: 'failed', label: tr('jobs.stats.failed', 'Failed'), value: cards.failed, labelClass: 'text-red-300' },
+        ]}
+        active={stateFilter}
+        onPick={setStateFilter}
+        className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        testId="jobs-stat-cards"
+      />
 
       {searchQuery && (
         <p className="text-sm text-slate-400 shrink-0">
@@ -290,7 +303,10 @@ spec:
         </p>
       )}
 
+      {bulk.bar}
+
       <JobTable
+        bulk={bulk.column}
         pagedJobs={pagedJobs}
         sortedJobsLength={sortedJobs.length}
         isLoading={isLoading}
@@ -311,6 +327,8 @@ spec:
         openDetail={openDetail}
         tr={tr}
       />
+
+      {bulk.dialog}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

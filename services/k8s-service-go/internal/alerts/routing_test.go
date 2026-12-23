@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,6 +60,10 @@ time_intervals:
 func fakeStatus(t *testing.T, original string) *Store {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v2/alerts" || r.URL.Path == "/api/v2/silences" {
+			_, _ = w.Write([]byte("[]"))
+			return
+		}
 		if r.URL.Path != "/api/v2/status" {
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -73,6 +78,15 @@ func fakeStatus(t *testing.T, original string) *Store {
 		t.Fatal(err)
 	}
 	return s
+}
+
+// a status that answers with no configuration is its own error: the API is served, it gives none
+func TestRouting_AStatusWithNoConfigurationIsErrNoConfig(t *testing.T) {
+	s := fakeStatus(t, "  ")
+	_, err := s.Routing(context.Background(), "alpha", Query{})
+	if !errors.Is(err, ErrNoConfig) || errors.Is(err, ErrNotServed) {
+		t.Fatalf("%v", err)
+	}
 }
 
 func TestRouting_TreeReceiversAndNoSettings(t *testing.T) {
@@ -271,15 +285,122 @@ func TestParseMatcher(t *testing.T) {
 		`a=~b.*`:              `a=~"b.*"`,
 		`{x!="y z"}`:          `x!="y z"`,
 		`n !~ "q"`:            `n!~"q"`,
+		`"foo.bar"="x"`:       `foo.bar="x"`,
+		`{"a=b" =~ "x.*"}`:    `a=b=~"x.*"`,
 	} {
 		p := parseMatcher(text)
 		if !p.ok || p.String() != want {
 			t.Errorf("%q: %q ok %v, want %q", text, p.String(), p.ok, want)
 		}
 	}
-	for _, bad := range []string{"", "novalue", "=x", `a=~"("`} {
+	for _, bad := range []string{"", "novalue", "=x", `a=~"("`, `"a="x"`, `"a" b="x"`} {
 		if parseMatcher(bad).ok {
 			t.Errorf("%q should not parse", bad)
 		}
+	}
+}
+
+// Alertmanager's status gives the configuration rewritten: a route's `group_by: []` is dropped, so a route that shows
+// no group_by under one that groups is not told apart from one that inherits it. The explain says it is not certain.
+const rewrittenGroupByConfig = `
+route:
+  receiver: root
+  group_by:
+  - alertname
+  continue: false
+  routes:
+  - receiver: child-empty
+    matchers:
+    - team="x"
+    continue: false
+    routes:
+    - receiver: grandchild
+      matchers:
+      - sev="w"
+      continue: false
+  - receiver: child-all
+    group_by:
+    - '...'
+    matchers:
+    - team="y"
+    continue: false
+  group_wait: 3s
+receivers:
+- name: root
+- name: child-empty
+- name: grandchild
+- name: child-all
+`
+
+func TestRouting_AGroupByTheRewrittenConfigurationDroppedIsNotAssertedOnARouteBelowAGroupingOne(t *testing.T) {
+	s := fakeStatus(t, rewrittenGroupByConfig)
+	explain := func(labels map[string]string) *RoutingExplain {
+		res, err := s.Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: labels})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Explain
+	}
+	for name, c := range map[string]struct {
+		labels  map[string]string
+		unknown bool
+	}{
+		"root":       {nil, false},
+		"child":      {map[string]string{"team": "x"}, true},
+		"grandchild": {map[string]string{"team": "x", "sev": "w"}, true},
+		"own":        {map[string]string{"team": "y"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ex := explain(c.labels)
+			if len(ex.Matches) != 1 || ex.Matches[0].GroupByUnknown != c.unknown {
+				t.Fatalf("group_by_unknown should be %v: %+v", c.unknown, ex.Matches)
+			}
+			noted := false
+			for _, n := range ex.Notes {
+				noted = noted || strings.Contains(n, "group_by of a route taken is not certain")
+			}
+			if noted != c.unknown {
+				t.Fatalf("the note should be %v: %v", c.unknown, ex.Notes)
+			}
+		})
+	}
+}
+
+// The tree and the explain carry the same verdict, and a store that gives the configuration as written (an explicit
+// `group_by: []`) says "one group" for certain in both.
+func TestRouting_TheTreeAndTheExplainAgreeOnGroupByUnknown(t *testing.T) {
+	for name, c := range map[string]struct {
+		config  string
+		labels  map[string]string
+		unknown bool
+		groupBy string
+	}{
+		"rewritten":   {rewrittenGroupByConfig, map[string]string{"team": "x"}, true, "alertname"},
+		"explicit-[]": {"route:\n  receiver: r\n  group_by: [alertname]\n  routes:\n  - receiver: c\n    group_by: []\n    matchers: ['team=\"x\"']\nreceivers:\n- name: r\n- name: c\n", map[string]string{"team": "x"}, false, ""},
+		"root-none":   {"route:\n  receiver: r\n  routes:\n  - receiver: c\n    matchers: ['team=\"x\"']\nreceivers:\n- name: r\n- name: c\n", map[string]string{"team": "x"}, false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := fakeStatus(t, c.config).Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: c.labels})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := res.Explain.Matches[0].GroupByUnknown; got != c.unknown {
+				t.Fatalf("explain group_by_unknown = %v, want %v", got, c.unknown)
+			}
+			if got := res.Route.Routes[0].GroupByUnknown; got != c.unknown {
+				t.Fatalf("tree group_by_unknown = %v, want %v", got, c.unknown)
+			}
+			if res.Route.GroupByUnknown {
+				t.Fatalf("the root is never unknown")
+			}
+			// the tree and the explain give the grouping the route works with, and an empty one stays in the JSON
+			if got, want := strings.Join(res.Route.Routes[0].GroupBy, ","), c.groupBy; got != want || got != strings.Join(res.Explain.Matches[0].GroupBy, ",") {
+				t.Fatalf("tree group_by %q, explain %q, want %q", got, strings.Join(res.Explain.Matches[0].GroupBy, ","), want)
+			}
+			b, _ := json.Marshal(res)
+			if c.groupBy == "" && !strings.Contains(string(b), `"group_by":[]`) {
+				t.Fatalf("an empty group_by is kept in the answer: %s", b)
+			}
+		})
 	}
 }

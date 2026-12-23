@@ -9,6 +9,10 @@ be stored. Read tools; with MCP_WRITE_TOOLS and a Write-ceiling key, the chat's
 write tools too (each call signed as its own approval). alert_investigate changes
 no cluster, so it follows its button's permission and not that switch. Every call
 also needs what a screen asks for it (app/services/ai/screen_permissions.py).
+Console's tools, and the reads of a turned-on module (app/services/ai/module_ai_tools.py):
+a module's read is the route its screen reads, called through the gateway with the
+caller's token, so the module decides as it does for a screen. A module's writes
+are the chat's (its approval card and checks), and a module that is off offers nothing.
 
 Stateless with JSON responses: there is no session to hijack, any replica
 answers, and the bearer token is checked on every request (MCP spec,
@@ -42,13 +46,14 @@ from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.security import TokenPayload, decode_access_token, hop_headers
+from app.security import TokenPayload, decode_access_token, hop_headers, is_oauth_marked
 from app.services.ai.permissions import app_permission_error, missing_permissions, namespace_scope_error, token_may_call
 from app.services.ai import features as feature_gate
+from app.services.ai import dashboard_panel_state, mcp_limits, module_ai_tools
 from app.services.ai.access import with_mode
-from app.services.ai.debug_dump import safe_error
+from app.services.ai.debug_dump import public_error, safe_error
 from app.services.ai import trace_insights
-from app.services.ai.tools import anomaly_rank_on, module_tools, offer_alert_routing, offer_call_graph, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
+from app.services.ai.tools import CONSOLE, anomaly_rank_on, module_tools, offer_alert_routing, offer_call_graph, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
 from app.services.k8s_client import K8sServiceClient
 from app.services.approval_token import ApprovalTokenUnavailable, sign as sign_approval
 from app.services.audit_target import EXEC_TOOL, pod_exec_row, tool_target, write_tool_input
@@ -95,7 +100,7 @@ READ_ENTRIES: Dict[str, Dict[str, Any]] = {}  # the chat-shaped entry of each re
 def _read_tools(entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
     for entry in trace_insights.offer_insights(offer_alert_routing(offer_log_read_whole(offer_cause_discovery(offer_edge_gap(offer_node_neighbors(offer_client_latency(offer_call_graph(offer_fault_onset(offer_result_shapes(
-            offer_result_details(offer_quiet_changes(offer_timeline_changes(module_tools("metrics", "reads", "admin_reads", "previews")))))))))))))):
+            offer_result_details(offer_quiet_changes(offer_timeline_changes(module_tools("metrics", "reads", "admin_reads", "previews", modules=CONSOLE)))))))))))))):
         fn = entry["function"]
         if fn["name"] == "anomaly_rank" and not anomaly_rank_on():
             continue  # listed only where it is turned on (ANOMALY_RANK_ENABLED)
@@ -112,6 +117,23 @@ def _read_tools(entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str
 
 READ_TOOLS: Dict[str, Tool] = _read_tools(READ_ENTRIES)
 
+
+def _module_read_tools(token: str) -> Dict[str, Tool]:
+    """The reads of the modules that are turned on now, besides console's (read at each call: a module off has none).
+    A token made for an OAuth grant gets none: a module's tool goes through the gateway, which refuses such a token."""
+    tools: Dict[str, Tool] = {}
+    if is_oauth_marked(token):
+        return tools
+    for entry in module_tools("reads", modules=module_ai_tools.turned_on()):
+        fn = entry["function"]
+        tools[fn["name"]] = Tool(
+            name=fn["name"],
+            description=" ".join(str(fn.get("description", "")).split()),
+            input_schema=_with_cluster(fn.get("parameters")),
+            annotations=READ_ONLY,
+        )
+    return tools
+
 # The chat's write tools (the turned-on modules' writes, app/services/ai/tools.py), offered only
 # when MCP_WRITE_TOOLS is on and the token holds ai.tool.<name> somewhere, and for
 # Pod exec the screen's permission too — a key with a Read ceiling carries neither
@@ -124,7 +146,7 @@ WRITE_NON_DESTRUCTIVE = frozenset({"k8s_annotate_resource", "k8s_remove_annotati
 
 def _write_tools() -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
-    for entry in module_tools("writes"):
+    for entry in module_tools("writes", modules=CONSOLE):
         fn = entry["function"]
         tools[fn["name"]] = Tool(
             name=fn["name"],
@@ -145,7 +167,7 @@ WRITE_TOOLS: Dict[str, Tool] = _write_tools()
 
 def _action_tools() -> Dict[str, Tool]:
     tools: Dict[str, Tool] = {}
-    for entry in module_tools("actions"):
+    for entry in module_tools("actions", modules=CONSOLE):
         fn = entry["function"]
         tools[fn["name"]] = Tool(
             name=fn["name"],
@@ -320,10 +342,10 @@ def _may_use_mcp(payload: TokenPayload, cluster: Optional[str] = None) -> bool:
     return any(payload.has_permission_for_cluster(MCP_PERMISSION, cid) for cid in payload.matrix if cid != "*")
 
 
-def _tools_allowed_in(payload: TokenPayload, cluster: str) -> List[str]:
+def _tools_allowed_in(payload: TokenPayload, cluster: str, token: str) -> List[str]:
     if not _may_use_mcp(payload, cluster):
         return []
-    names = [name for name in (*READ_TOOLS, *ACTION_TOOLS) if token_may_call(payload, cluster, name)]
+    names = [name for name in (*READ_TOOLS, *_module_read_tools(token), *ACTION_TOOLS) if token_may_call(payload, cluster, name)]
     if mcp_write_tools_enabled():
         names += [name for name in WRITE_TOOLS if token_may_call(payload, cluster, name)]
     return names
@@ -411,7 +433,7 @@ class KubeastMCPServer(MCPServer):
         if not _may_use_mcp(payload):
             # Nothing to call yet; with write tools on the agent may still ask for a role.
             return [REQUEST_ACCESS] if mcp_write_tools_enabled() else []
-        reads = {**READ_TOOLS, **ACTION_TOOLS}
+        reads = {**READ_TOOLS, **_module_read_tools(token.token), **ACTION_TOOLS}
         tools = [LIST_CLUSTERS, *(reads[n] for n in _callable_anywhere(payload, reads)), *(WRITE_TOOLS[n] for n in _write_tools_anywhere(payload))]
         if mcp_write_tools_enabled():
             tools.append(REQUEST_ACCESS)
@@ -426,7 +448,7 @@ class KubeastMCPServer(MCPServer):
             return await self._list_clusters(token, payload)
         if name == REQUEST_ACCESS_TOOL and mcp_write_tools_enabled():
             return await self._request_access(token, payload, dict(arguments or {}), context)
-        tool = READ_TOOLS.get(name) or ACTION_TOOLS.get(name) or (WRITE_TOOLS.get(name) if mcp_write_tools_enabled() else None)
+        tool = READ_TOOLS.get(name) or _module_read_tools(token.token).get(name) or ACTION_TOOLS.get(name) or (WRITE_TOOLS.get(name) if mcp_write_tools_enabled() else None)
         if tool is None:
             return _text(f"unknown tool: {name}", error=True)
         is_write = name in WRITE_TOOLS
@@ -485,7 +507,7 @@ class KubeastMCPServer(MCPServer):
         try:
             await require_audit_ready()
         except AuditUnavailable as e:
-            return _text(f"audit unavailable: {e}", error=True)
+            return _text(f"audit unavailable: {public_error(e)}", error=True)
 
         # tool-server's approval gate (AI_WRITE_APPROVAL) exists for the chat, where
         # the model picks the call and the user approves it in a card. Here the
@@ -503,6 +525,40 @@ class KubeastMCPServer(MCPServer):
         # The row the terminal writes, so a search or a sink filter on exec finds this one too.
         exec_row = {**audit, **pod_exec_row(args, tool_input, approval_id=after.get("approval_id"))} if name == EXEC_TOOL else None
 
+        module_tool = module_ai_tools.get(name)
+        if module_tool is not None:
+            if name in dashboard_panel_state.FAN_OUT_TOOLS and (wait := mcp_limits.LIMIT.take(payload.user_id)) is not None:
+                # reads through the query pool for a person: this many calls a minute (S12 load 3); the call reads nothing
+                after["status"] = 429
+                await write_audit(**audit, after=after, result="failure", error="rate_limited")
+                return _text(f"rate limited: at most {mcp_limits.CALLS_PER_MINUTE} {name} calls a minute for one person; try again in {wait} s", error=True)
+            # A turned-on module's read: its route through the gateway as the caller; the module checks it as a screen's
+            statuses: List[int] = []
+            # The call was asked for one cluster; a dashboard it reads may be scoped to another.
+            readable = None if payload.has_permission(MCP_PERMISSION) else (lambda other: _may_use_mcp(payload, other))
+            if readable is not None:
+                readable.refused = []  # the clusters a read of a dashboard was refused for (module_ai_tools.refused)
+            try:
+                content, masked = await module_ai_tools.call(module_tool, args, authorization=f"Bearer {token.token}", cluster=cluster, statuses=statuses,
+                                                            readable=readable)
+            except Exception as e:
+                error = safe_error(e) or e.__class__.__name__
+                await write_audit(**audit, after=after, result="failure", error=error[:500])
+                return _text(public_error(e) or e.__class__.__name__, error=True)
+            after["redacted"] = masked
+            if statuses and not 200 <= statuses[-1] < 300:
+                # the module's own refusal (403, 404, ...) is a failed call, as tool-server's is for a console tool
+                after["status"] = statuses[-1]
+                # the refusal made here for the dashboard's cluster reads as the module's 404 to the caller, not in the row
+                why = "answered as not found: no ai.mcp.use on the dashboard's cluster" \
+                    if getattr(readable, "refused", None) else f"module answered {statuses[-1]}"
+                await write_audit(**audit, after=after, result="failure", error=why)
+                return _text(content, error=True)
+            stored = await write_audit(**audit, after=after)
+            if stored is False and fail_closed_enabled():
+                return _text("audit unavailable: the call could not be recorded, so its answer is withheld", error=True)
+            return _text(content)
+
         client = ToolServerClient(authorization=f"Bearer {token.token}", base_url=self._tool_server_url)
         try:
             content = await client.call_tool(name, args, headers=headers)
@@ -514,7 +570,7 @@ class KubeastMCPServer(MCPServer):
             await write_audit(**audit, after=after, result="failure", error=error[:500])
             if exec_row:
                 await write_audit(**exec_row, result="failure", error=error[:500])
-            return _text(error, error=True)
+            return _text(public_error(e) or e.__class__.__name__, error=True)
         after["redacted"] = client.last_redacted
         after["access"] = with_mode(client.last_access, name)
         after["requests"] = client.last_requests
@@ -562,7 +618,7 @@ class KubeastMCPServer(MCPServer):
         try:
             await require_audit_ready()
         except AuditUnavailable as e:
-            return _text(f"audit unavailable: {e}", error=True)
+            return _text(f"audit unavailable: {public_error(e)}", error=True)
         try:
             res = await self._clusters.post(
                 "/api/v1/auth/access-requests",
@@ -576,7 +632,7 @@ class KubeastMCPServer(MCPServer):
                 return _text(f"access request refused ({res.status_code}): {detail}", error=True)
         except Exception as e:
             await write_audit(**audit, after=after, result="failure", error=str(e)[:500])
-            return _text(f"access request failed: {e}", error=True)
+            return _text(f"access request failed: {public_error(e)}", error=True)
         after["request_id"] = (body or {}).get("id")
         await write_audit(**audit, after=after)
         return _text(json.dumps({"status": "pending", "request": body, "note": "an admin approves it in Kubeast → Access Requests; retry the call afterwards (takes effect within a minute)"}, ensure_ascii=False))
@@ -591,13 +647,13 @@ class KubeastMCPServer(MCPServer):
             res.raise_for_status()
             items = (res.json() or {}).get("items") or []
         except Exception as e:
-            return _text(f"could not list clusters: {e}", error=True)
+            return _text(f"could not list clusters: {public_error(e)}", error=True)
         out = []
         for item in items:
             cid = str(item.get("id") or "")
             if not cid:
                 continue
-            tools = _tools_allowed_in(payload, cid)
+            tools = _tools_allowed_in(payload, cid, token.token)
             features = None
             if any(feature_gate.gated(name) for name in tools):
                 # Feature tools only where that cluster serves them (k8s-service /features, as the caller)

@@ -323,7 +323,8 @@ func (h *Handler) NodeDebugShellWS(w http.ResponseWriter, r *http.Request) {
 	writeShellStatus(conn, shellStatus{Status: shellStarting})
 
 	slog.Info("debug shell attached", "pod", podName, "node", nodeName)
-	err = streamShell(ctx, conn, in, restConfig, attachURL(clientset, namespace, podName, "debugger"), rec, r.URL.Query().Get("lang"))
+	err = streamShell(ctx, conn, in, restConfig, attachURL(clientset, namespace, podName, "debugger"), rec, r.URL.Query().Get("lang"),
+		shellOptions{firstEnter: true, hangup: true, stdin: true, tty: true})
 	releasePlace() // the shell is over: its account's place comes back before the pod's delete, which waits on the API server
 	if err != nil {
 		slog.Error("failed to connect to K8s API", "err", err)

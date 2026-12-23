@@ -6,6 +6,9 @@ import { ArrowLeft, FlaskConical, Loader2, Trash2 } from 'lucide-react'
 import { api } from '@/services/api'
 import { usePermission } from '@/hooks/usePermission'
 import { useAIContext } from '@/hooks/useAIContext'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
+import { formatTime } from '@/utils/time'
 import { useHelmWatchList, type HelmWatchEvent } from '@/services/useHelmWatchList'
 import { useCluster } from '@/contexts/ClusterContext'
 import OverviewTab from './tabs/OverviewTab'
@@ -99,6 +102,10 @@ function HelmReleaseDetail() {
     queryFn: () => api.helm.getResources(namespace, name),
     enabled: !!namespace && !!name && tab === 'resources',
   })
+  const detailCode = (detailQuery.error as { response?: { status?: number } } | null)?.response?.status
+  const releaseGone = !detailQuery.data || (detailQuery.isError && (detailCode === 404 || detailCode === 403))
+  // a release kept after a read again that failed was read at this time: it may be an old one, and the page and the chat say so
+  const shownFrom = detailQuery.isError && !releaseGone ? new Date(detailQuery.dataUpdatedAt).toISOString() : null
   const historyError = historyQuery.isError ? historyQuery.error : null
   const resourcesError = resourcesQuery.isError ? resourcesQuery.error : null
 
@@ -107,10 +114,12 @@ function HelmReleaseDetail() {
   // 8KB cap 으로 자른 뒤 함께 전달.
   const aiSnapshot = useMemo(() => {
     const rel = detailQuery.data
-    // the page draws the failure over whatever was held, so the chat is told the failure, not the release held before
-    if (detailQuery.isError) {
-      const code = (detailQuery.error as { response?: { status?: number } } | null)?.response?.status
-      return { source: 'base' as const, summary: `helm release ${namespace}/${name} · ${code === 403 ? 'the read was refused' : code === 404 ? 'the release was not found' : 'the read could not be made'}`, data: failureFields('release', detailQuery.error) }
+    if (releaseGone && !detailQuery.isLoading) {
+      // the release did not come, or was found gone or refused on a read again: told as the page tells them (below); another failure on a read again keeps the release and RefreshFailure says it
+      const code = detailCode
+      const where = `Helm Release ${name} (${namespace})`
+      if (code === 404 || !detailQuery.isError) return { source: 'base' as const, summary: `${where} · not found in this cluster`, data: { kind: 'HelmRelease', name, namespace, not_found: true } }
+      return { source: 'base' as const, summary: `${where} · ${code === 403 ? 'not allowed' : 'could not be read'}`, data: { kind: 'HelmRelease', name, namespace, ...failureFields('', detailQuery.error) } }
     }
     if (!rel) return null
     const status = String(rel.status ?? '')
@@ -127,6 +136,8 @@ function HelmReleaseDetail() {
       const text = (sectionQuery.data as any)?.content
       const yaml = truncate(text)
       if (yaml) tabContent = { [`${tab}_text`]: yaml }
+      // a read that failed or was refused says so as the tab does, never an empty text
+      else if (sectionQuery.isError && !sectionQuery.data) tabContent = failureFields(tab, sectionQuery.error)
     } else if (tab === 'history' && Array.isArray(historyQuery.data)) {
       // the newest first, as the History tab lists them, with the history answer's own fields (chartVersion, appVersion)
       const items = [...historyQuery.data].sort((a, b) => b.revision - a.revision)
@@ -160,8 +171,9 @@ function HelmReleaseDetail() {
 
     return {
       source: 'base' as const,
-      summary: `${prefix}Helm Release ${rel.name} (${rel.namespace}) · rev ${rel.revision} · ${status} · tab: ${tab}`,
+      summary: `${prefix}Helm Release ${rel.name} (${rel.namespace}) · rev ${rel.revision} · ${status} · tab: ${tab}${shownFrom ? ` · the release's own fields are old, read at ${shownFrom}: the read again failed` : ''}`,
       data: {
+        ...(shownFrom ? { shown_from: { read_at: shownFrom, revision: rel.revision, read_again_failed: true } } : {}),
         kind: 'HelmRelease',
         name: rel.name,
         namespace: rel.namespace,
@@ -174,7 +186,7 @@ function HelmReleaseDetail() {
         ...(tabContent ?? {}),
       },
     }
-  }, [detailQuery.data, detailQuery.isError, detailQuery.error, namespace, name, tab, sectionQuery.data, historyQuery.data, historyError, resourcesQuery.data, resourcesError])
+  }, [detailQuery.data, detailQuery.isError, detailQuery.isLoading, detailQuery.error, releaseGone, detailCode, shownFrom, name, namespace, tab, sectionQuery.data, sectionQuery.isError, sectionQuery.error, historyQuery.data, historyError, resourcesQuery.data, resourcesError])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -198,10 +210,10 @@ function HelmReleaseDetail() {
     </div>
   )
 
-  if (detailQuery.isError || !detailQuery.data) {
+  if (releaseGone) {
     // Not found, no permission and a failed request read differently (re-QA #44).
     // Switching clusters keeps this page, so "not found" names the cluster and offers its list.
-    const status = (detailQuery.error as { response?: { status?: number } } | null)?.response?.status
+    const status = detailCode
     const key = status === 403 ? 'forbidden' : !detailQuery.isError || status === 404 ? 'notFound' : 'loadFailed'
     return (
       <div className="space-y-4">
@@ -229,8 +241,14 @@ function HelmReleaseDetail() {
   const listTab = tab === 'history' || tab === 'resources'
 
   return (
-    <div className={listTab ? 'flex flex-col h-[calc(100vh-4rem)] gap-4' : 'space-y-4'}>
+    <div className={listTab ? 'flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4' : 'space-y-4'}>
       {backToReleases}
+      <RefreshFailure
+        failure={detailQuery.isError ? failureOf(detailQuery.error, detailQuery.errorUpdatedAt) : null}
+        note={shownFrom ? t('helmReleaseDetail.shownFrom', { revision: rel.revision, time: formatTime(shownFrom), defaultValue: 'The header and Overview show rev {{revision}} as read at {{time}}; the other tabs are read on their own.' }) : undefined}
+        onRetry={handleHelmResync}
+        retrying={detailQuery.isFetching}
+      />
 
       <div className="page-head items-start gap-4 shrink-0">
         <div className="min-w-0">
@@ -285,7 +303,7 @@ function HelmReleaseDetail() {
       {tab === 'values' && <ValuesTab namespace={namespace} name={name} />}
       {tab === 'manifest' && <ManifestTab namespace={namespace} name={name} />}
       {tab === 'notes' && <NotesTab namespace={namespace} name={name} />}
-      {tab === 'history' && <HistoryTab namespace={namespace} name={name} currentRevision={rel.revision} />}
+      {tab === 'history' && <HistoryTab namespace={namespace} name={name} currentRevision={rel.revision} releaseNotReadAgain={detailQuery.isError} />}
       {tab === 'resources' && <ResourcesTab namespace={namespace} name={name} />}
 
       {uninstallOpen && (

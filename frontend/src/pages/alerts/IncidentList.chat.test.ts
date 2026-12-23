@@ -71,7 +71,7 @@ describe('the Incidents tab reaches the floating chat beside the inbox', () => {
   })
   it('sends a first read that failed', () => {
     const { overlays } = chatOf('incidents', failWith(undefined, 502, 'the store did not answer'))
-    expect(overlays.join('|')).toContain('incidents: the read could not be made')
+    expect(overlays.join('|')).toContain('incidents: could not be read')
   })
   it('sends the failure, not a count of none, when a list read as empty fails to be read again', () => {
     const { overlays } = chatOf('incidents', failWith([], 502, 'the store did not answer'))

@@ -6,7 +6,8 @@ investigated in AI Chat as every alert investigation is:
   answer from one source, stop searching) and carry RULES in their place; the chat's list the tools it is offered only
   (prompts.cause_mode_message, investigation/prompt.py);
 - at most TOOL_LIMIT tools, in the order of TOOL_ORDER among those the turn would offer anyway (pick_tools): the permission
-  tables and the feature gates decide first, this only leaves tools out;
+  tables and the feature gates decide first, this only leaves tools out; where alerts_list is offered with `routing` and the
+  question names alerts, silences or inhibitions (asks_about_alerts), prometheus_rules and alerts_list come first;
 - each call is counted by the axes its tool and arguments read (axes_of, TOOL_AXES); once, before the answer, the model is
   told the axes the offered tools could read and no call read (Turn.note_before_answer) — no order, one note at most, none
   while the last round's calls all failed or fewer than two model calls are left;
@@ -594,6 +595,16 @@ TOOL_ORDER = (
     "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
     "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",
 )
+
+# A question that speaks of the alert store's own objects (alerts, silences, inhibitions) takes the rules and the alerts
+# among the tools when alerts_list is offered with `routing`: the two are far down TOOL_ORDER and would not be picked.
+_ALERT_TOPIC = re.compile(r"\balert\w*|\bsilenc\w*|\binhibit\w*|\bfir(?:e|es|ed|ing)(?![a-z])|알림|알람|경보|얼럿|알럿|얼러트|노티|무음|사일런스|억제|(?<![서어])울(?:리|려|렸|린|릴|림|립)")
+ALERT_FIRST = ("prometheus_rules", "alerts_list")
+
+
+def asks_about_alerts(text: str) -> bool:
+    """Whether the question names the alert store's objects (alert, silence, inhibit), says one fires, or their Korean words."""
+    return bool(_ALERT_TOPIC.search((text or "").lower()))
 
 
 def tool_discovery_on() -> bool:
@@ -1641,7 +1652,15 @@ def chat_turn(message: Optional[str], tools: Sequence[dict], *, grant: Sequence[
     from app.services import cause_naming
     from app.services.ai import cause_counter
 
-    picked = pick_tools(tools)
+    from app.services.ai import tools as tool_catalog
+
+    alert_first = ALERT_FIRST if tool_catalog.alert_routing_offered(tools) and asks_about_alerts(message) else ()
+    picked = pick_tools(tools, first=alert_first)
+    if not asks_about_alerts(message):
+        # the alert reading order follows the `routing` argument (prompts.with_alert_routing): a question that names no alert
+        # object is offered alerts_list without it, so nothing of routing is sent with that question
+        picked = [tool_catalog.without_params(t, tuple(tool_catalog.ALERT_ROUTING_PARAMS), tool_catalog.ALERT_ROUTING_DESCRIPTION)
+                  if tool_name(t) == "alerts_list" else t for t in picked]
     offered = frozenset(tool_name(t) for t in picked)
     outside = outside_grant(grant)
     prompt = prompts.cause_mode_message(offered)

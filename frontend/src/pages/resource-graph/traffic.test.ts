@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getBezierPath, Position } from '@xyflow/react'
 import type { ClusterFeatures, NetflowGroup, ResourceGraphNode, TrafficLine } from '@/services/api'
-import { anchorOf, boxHeight, buildTraffic, byPort, checkFor, endText, lineState, MAX_ROWS, metricsFailure, pickedLine, pointOnBezier, portText, rowCenter, roundedPath, trafficParams, trafficSources, PEER_KIND } from './traffic'
+import { anchorOf, boxHeight, buildTraffic, byPort, checkFor, endText, lineState, MAX_ROWS, metricsFailure, openableEnd, pickedLine, pointOnBezier, portText, rowCenter, roundedPath, trafficParams, trafficSources, PEER_KIND } from './traffic'
 
 const node = (kind: string, namespace: string, name: string): ResourceGraphNode => ({ id: `${kind}/${namespace}/${name}`, kind, name, namespace, status: 'Running' })
 const shown = new Map([node('Deployment', 'shop', 'web'), node('Deployment', 'shop', 'client'), node('Pod', 'shop', 'debug'), node('StatefulSet', 'shop', 'db')].map((n) => [n.id, n]))
@@ -130,6 +130,16 @@ describe('checkFor', () => {
     const l = line(client, { namespace: 'shop', kind: 'Pod', name: 'debug' }, 1, 1, { ports: [{ protocol: 'TCP', port: 80 }, { protocol: 'TCP', port: 81 }] })
     expect(checkFor(l)?.initial).toEqual({ outgoing: true, kind: 'pod', namespace: 'shop', name: 'debug', port: undefined, protocol: undefined })
     expect(checkFor(line(client, web, 5))).toBeNull()
+  })
+  it('asks for the Service a dropped connection was going to', () => {
+    const dns = { namespace: 'kube-system', kind: 'Service', name: 'kube-dns' }
+    expect(checkFor(line(client, dns, 0, 1, { ports: [{ protocol: 'UDP', port: 13568 }], connections: [conn('10.244.0.5', '10.96.0.10')] }))?.initial).toEqual({
+      outgoing: true, kind: 'service', namespace: 'kube-system', name: 'kube-dns', port: undefined, protocol: 'UDP', // 13568 is 53 as Retina sends it
+    })
+    // a Service is not a side a check can start from, nor a sender
+    expect(checkFor(line(dns, web, 0, 1))).toBeNull()
+    expect(endText(dns)).toBe('Service kube-system/kube-dns')
+    expect(openableEnd(dns)).toBe(true)
   })
   it('asks from the destination when the source cannot be named', () => {
     // the world reaching web: by the address of a connection

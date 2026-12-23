@@ -149,6 +149,13 @@
             "maxDays": {"$ref": "#/definitions/wholeNumber"}
           }
         },
+        "clusterRegisterCodes": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "ttlMinutes": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
         "accessReview": {
           "type": ["object", "null"],
           "properties": {
@@ -206,6 +213,14 @@
         "timeoutSeconds": {"$ref": "#/definitions/wholeNumber"}
       }
     },
+    "podDebug": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "images": {"$ref": "#/definitions/listOrText"},
+        "timeoutSeconds": {"$ref": "#/definitions/wholeNumber"}
+      }
+    },
     "sessionRecording": {
       "type": ["object", "null"],
       "properties": {
@@ -250,7 +265,133 @@
         "dashboards": {
           "type": ["object", "null"],
           "properties": {
-            "enabled": {"$ref": "#/definitions/switch"}
+            "enabled": {"$ref": "#/definitions/switch"},
+            "replicas": {"$ref": "#/definitions/wholeNumber"},
+            "autoscaling": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "minReplicas": {"$ref": "#/definitions/wholeNumber"},
+                "maxReplicas": {"$ref": "#/definitions/wholeNumber"},
+                "targetCPUUtilizationPercentage": {"$ref": "#/definitions/wholeNumber"},
+                "behavior": {"$ref": "#/definitions/map"}
+              }
+            },
+            "versions": {
+              "type": ["object", "null"],
+              "properties": {
+                "keep": {"$ref": "#/definitions/wholeNumber"},
+                "maxAgeDays": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "trash": {
+              "type": ["object", "null"],
+              "properties": {
+                "keepDays": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "grafanaCom": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "egressCIDRs": {"$ref": "#/definitions/list"}
+              }
+            },
+            "aiFeedback": {
+              "type": ["object", "null"],
+              "properties": {
+                "keepDays": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "temporary": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "maxHours": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "queryPool": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "replicas": {"$ref": "#/definitions/wholeNumber"},
+                "resources": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "requests": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "cpu": {"$ref": "#/definitions/text"},
+                        "memory": {"$ref": "#/definitions/text"}
+                      }
+                    },
+                    "limits": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "memory": {"$ref": "#/definitions/text"}
+                      }
+                    }
+                  }
+                },
+                "autoscaling": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "enabled": {"$ref": "#/definitions/switch"},
+                    "minReplicas": {"$ref": "#/definitions/wholeNumber"},
+                    "maxReplicas": {"$ref": "#/definitions/wholeNumber"},
+                    "targetCPUUtilizationPercentage": {"$ref": "#/definitions/wholeNumber"},
+                    "behavior": {"$ref": "#/definitions/map"}
+                  }
+                },
+                "perPersonPerMinute": {"$ref": "#/definitions/wholeNumber"},
+                "storeTimeoutSeconds": {"$ref": "#/definitions/wholeNumber"},
+                "maxRangeSteps": {"$ref": "#/definitions/wholeNumber"},
+                "slowReadSeconds": {"$ref": "#/definitions/wholeNumber"},
+                "namespaceScope": {"$ref": "#/definitions/switch"},
+                "logReadsPerMinute": {"$ref": "#/definitions/wholeNumber"},
+                "logAuditWindowMinutes": {"$ref": "#/definitions/wholeNumber"}
+              }
+            },
+            "signalLinks": {
+              "type": ["object", "null"],
+              "properties": {
+                "mode": {"$ref": "#/definitions/text"},
+                "clusters": {"$ref": "#/definitions/map"},
+                "kinds": {"$ref": "#/definitions/map"},
+                "manual": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "traceIdLabels": {"$ref": "#/definitions/list"},
+                    "traceIdPattern": {"$ref": "#/definitions/text"},
+                    "traceUrl": {"$ref": "#/definitions/text"},
+                    "namespaceLabel": {"$ref": "#/definitions/text"},
+                    "podLabel": {"$ref": "#/definitions/text"},
+                    "logs": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "tags": {"$ref": "#/definitions/list"},
+                        "spanStartTimeShift": {"$ref": "#/definitions/text"},
+                        "spanEndTimeShift": {"$ref": "#/definitions/text"},
+                        "spanIdLabel": {"$ref": "#/definitions/text"},
+                        "query": {"$ref": "#/definitions/text"},
+                        "title": {"$ref": "#/definitions/text"}
+                      }
+                    },
+                    "metrics": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "tags": {"$ref": "#/definitions/list"},
+                        "spanStartTimeShift": {"$ref": "#/definitions/text"},
+                        "spanEndTimeShift": {"$ref": "#/definitions/text"},
+                        "queries": {"$ref": "#/definitions/list"},
+                        "title": {"$ref": "#/definitions/text"}
+                      }
+                    },
+                    "valueLinks": {"$ref": "#/definitions/list"}
+                  }
+                }
+              }
+            }
           }
         },
         "deploy": {
@@ -630,6 +771,7 @@
         "frontend": {"$ref": "#/definitions/stringMap"},
         "toolServer": {"$ref": "#/definitions/stringMap"},
         "modelConfigController": {"$ref": "#/definitions/stringMap"},
+        "dashboardsService": {"$ref": "#/definitions/stringMap"},
         "gateway": {"$ref": "#/definitions/stringMap"},
         "postgres": {"$ref": "#/definitions/stringMap"},
         "redis": {"$ref": "#/definitions/stringMap"}
@@ -782,6 +924,24 @@
             }
           }
         },
+        "dashboardsService": {
+          "type": ["object", "null"],
+          "properties": {
+            "requests": {
+              "type": ["object", "null"],
+              "properties": {
+                "cpu": {"$ref": "#/definitions/text"},
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            },
+            "limits": {
+              "type": ["object", "null"],
+              "properties": {
+                "memory": {"$ref": "#/definitions/text"}
+              }
+            }
+          }
+        },
         "gateway": {
           "type": ["object", "null"],
           "properties": {
@@ -907,6 +1067,12 @@
       "type": ["object", "null"],
       "properties": {
         "clusterStoreAllowedHosts": {"$ref": "#/definitions/listOrText"},
+        "clusterStores": {
+          "type": ["object", "null"],
+          "properties": {
+            "maxPerSignal": {"$ref": "#/definitions/wholeNumber"}
+          }
+        },
         "prometheus": {
           "type": ["object", "null"],
           "properties": {
@@ -921,6 +1087,8 @@
             "tenant": {"$ref": "#/definitions/text"},
             "namespaceScopedReads": {"$ref": "#/definitions/switch"},
             "clusterLabel": {"$ref": "#/definitions/text"},
+            "namespaceLabel": {"$ref": "#/definitions/text"},
+            "exportedNamespaceLabel": {"$ref": "#/definitions/text"},
             "service": {"$ref": "#/definitions/text"},
             "discover": {"$ref": "#/definitions/switch"},
             "egressCIDRs": {"$ref": "#/definitions/list"}
@@ -1091,6 +1259,7 @@
             "clusters": {"$ref": "#/definitions/map"},
             "defaultRange": {"$ref": "#/definitions/text"},
             "maxRange": {"$ref": "#/definitions/text"},
+            "maxRangeSelector": {"$ref": "#/definitions/text"},
             "maxLines": {"$ref": "#/definitions/wholeNumber"},
             "timeout": {"$ref": "#/definitions/text"},
             "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
@@ -1142,6 +1311,35 @@
                 "services": {"$ref": "#/definitions/list"}
               }
             },
+            "egressCIDRs": {"$ref": "#/definitions/list"}
+          }
+        },
+        "profileStore": {
+          "type": ["object", "null"],
+          "properties": {
+            "enabled": {"$ref": "#/definitions/switch"},
+            "url": {"$ref": "#/definitions/text"},
+            "auth": {
+              "type": ["object", "null"],
+              "properties": {
+                "existingSecret": {"$ref": "#/definitions/text"}
+              }
+            },
+            "tenant": {"$ref": "#/definitions/text"},
+            "labels": {
+              "type": ["object", "null"],
+              "properties": {
+                "cluster": {"$ref": "#/definitions/text"},
+                "namespace": {"$ref": "#/definitions/text"},
+                "service": {"$ref": "#/definitions/text"}
+              }
+            },
+            "clusters": {"$ref": "#/definitions/map"},
+            "defaultRange": {"$ref": "#/definitions/text"},
+            "maxRange": {"$ref": "#/definitions/text"},
+            "maxNodes": {"$ref": "#/definitions/wholeNumber"},
+            "timeout": {"$ref": "#/definitions/text"},
+            "perUserPerMinute": {"$ref": "#/definitions/wholeNumber"},
             "egressCIDRs": {"$ref": "#/definitions/list"}
           }
         },
@@ -1324,6 +1522,7 @@
         "sessionService": {"$ref": "#/definitions/text"},
         "toolServer": {"$ref": "#/definitions/text"},
         "modelConfigController": {"$ref": "#/definitions/text"},
+        "dashboardsService": {"$ref": "#/definitions/text"},
         "postgres": {"$ref": "#/definitions/text"},
         "redis": {"$ref": "#/definitions/text"},
         "gateway": {"$ref": "#/definitions/text"}

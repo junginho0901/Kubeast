@@ -41,7 +41,7 @@ func ExportShared(d *model.Dashboard) ([]byte, *ExportReport, error) {
 	}
 	s := newSharer(root, rep)
 	s.share()
-	b, err := json.MarshalIndent(root, "", "  ")
+	b, err := marshalIndentPlain(root)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -53,7 +53,7 @@ func ExportShared(d *model.Dashboard) ([]byte, *ExportReport, error) {
 var (
 	panelPlugins = map[string]string{
 		"alertlist": "Alert list", "annolist": "Annotations list", "barchart": "Bar chart", "bargauge": "Bar gauge",
-		"candlestick": "Candlestick", "canvas": "Canvas", "dashlist": "Dashboard list", "debug": "Debug",
+		"candlestick": "Candlestick", "canvas": "Canvas", "dashlist": "Dashboard list", "datagrid": "Datagrid", "debug": "Debug",
 		"flamegraph": "Flame Graph", "gauge": "Gauge", "geomap": "Geomap", "heatmap": "Heatmap", "histogram": "Histogram",
 		"live": "Live", "logs": "Logs", "logstable": "Logs Table", "news": "News", "nodeGraph": "Node Graph",
 		"piechart": "Pie chart", "stat": "Stat", "state-timeline": "State timeline", "status-history": "Status history",
@@ -65,7 +65,7 @@ var (
 		"grafana-pyroscope-datasource": "Grafana Pyroscope", "grafana-testdata-datasource": "TestData",
 		"graphite": "Graphite", "influxdb": "InfluxDB", "jaeger": "Jaeger", "loki": "Loki",
 		"mssql": "Microsoft SQL Server", "mysql": "MySQL", "opentsdb": "OpenTSDB", "prometheus": "Prometheus",
-		"stackdriver": "Google Cloud Monitoring", "tempo": "Tempo", "zipkin": "Zipkin",
+		"stackdriver": "Google Cloud Monitoring", "tempo": "Tempo", "zipkin": "Zipkin", "victoriametrics-logs-datasource": "VictoriaLogs",
 	}
 	builtInDS = map[string]bool{"-- Grafana --": true, "-- Mixed --": true, "-- Dashboard --": true, "grafana": true}
 	// varUse is Grafana's variableRegex: $name, ${name}, ${name:format}, [[name]].
@@ -343,6 +343,9 @@ func (s *sharer) byCurrent(uid string) (typ, name string) {
 // nameStore reads a bare data source name as the import does.
 func nameStore(name string) (string, bool) {
 	lower := strings.ToLower(name)
+	if strings.Contains(lower, "victorialogs") {
+		return vlPluginID, true
+	}
 	for _, t := range []string{"prometheus", "loki", "tempo", "alertmanager"} {
 		if strings.Contains(lower, t) {
 			return t, true

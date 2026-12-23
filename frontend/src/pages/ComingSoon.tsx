@@ -11,7 +11,7 @@ export default function ComingSoon({ title, description }: ComingSoonProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="min-h-[calc(100vh-4rem)]">
+    <div className="min-h-[calc(100vh-4rem-var(--app-bar-h,0px))]">
       <div className="card mx-auto max-w-3xl">
         <div className="text-xs text-slate-400">{t('comingSoon.badge', 'Coming soon')}</div>
         <h1 className="mt-3 text-[28px] leading-9 font-medium text-ink [overflow-wrap:anywhere]">{title}</h1>

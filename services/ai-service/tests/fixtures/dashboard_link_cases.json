@@ -1,0 +1,22 @@
+[
+  {"url": "https://example.com/runbook", "ok": true},
+  {"url": "http://example.com", "ok": true},
+  {"url": "/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "ok": true},
+  {"url": "/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b?var-pod=a&from=1&to=2", "ok": true},
+  {"url": "/dashboards/grafana/abc_1-2", "ok": true},
+  {"url": "/d/abc123/some-title?orgId=1", "ok": true},
+  {"url": "/explore?cluster=c1&left=%5B%5D", "ok": true},
+  {"url": "/pods?namespace=shop", "ok": false},
+  {"url": "/dashboards", "ok": false},
+  {"url": "/dashboards/not-an-id", "ok": false},
+  {"url": "/explore", "ok": false},
+  {"url": "/explore?x=1", "ok": false},
+  {"url": "//example.com/a", "ok": false},
+  {"url": "example.com/a", "ok": false},
+  {"url": "javascript:alert(1)", "ok": false},
+  {"url": "/pods?namespace=$namespace", "ok": false},
+  {"url": "/explore?cluster=$cluster&left=%5B%5D", "ok": true},
+  {"url": "/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b?${__url_time_range}&${__all_variables}", "ok": true},
+  {"url": "https://example.com/$x", "ok": true},
+  {"url": "", "ok": false}
+]

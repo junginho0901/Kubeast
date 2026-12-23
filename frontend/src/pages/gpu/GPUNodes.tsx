@@ -61,7 +61,7 @@ export default function GPUNodes() {
   }
 
   return (
-    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-4rem)] overflow-y-auto' : 'h-[calc(100vh-4rem)]'}`}>
+    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-4rem-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-4rem-var(--app-bar-h,0px))]'}`}>
       {/* Header */}
       <div className="page-head items-center shrink-0">
         <div>
@@ -99,7 +99,7 @@ export default function GPUNodes() {
           placeholder={tr('gpuNodes.searchPlaceholder', 'Search by node name, vendor, GPU model, or driver version...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 

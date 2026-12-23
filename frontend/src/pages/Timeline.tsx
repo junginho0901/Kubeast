@@ -25,7 +25,7 @@ import RevisionDiffPanel from '@/components/resource-detail/workload-info/Revisi
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
-import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { timelineRowKey } from './timelineRowKey'
 
 const TIME_RANGES = [
@@ -107,13 +107,17 @@ export default function Timeline() {
   const { items: visibleItems, page, totalPages, total, setPage } = usePagedItems(mergedItems, rowsPerPage, `${namespace}|${hours}|${eventFilter}`)
 
   // 플로팅 AI 위젯용 스냅샷
+  const forbiddenText = isForbiddenError(error)
+    ? t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/timeline'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
+    : null
+  const readFailedText = error && !timeline && !forbiddenText
+    ? t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(error) })
+    : null
   const aiSnapshot = useMemo(() => {
-    // what the list says when it has none: a refused read (the screen shows only that, none of what was held) or one that did
-    // not answer with nothing held; a list held from an earlier read stays on screen beside its refresh failure
-    if (isForbiddenError(error) || (error && !timeline)) {
-      const refused = !!classifyReadFailure(error).refused
-      return { source: 'base' as const, summary: `timeline · ${allNamespaces ? 'all namespaces' : namespace} · the read ${refused ? 'was refused' : 'could not be made'}`, data: failureFields('timeline', error) }
-    }
+    // what the screen says in place of the list (a refusal, none of what was held, or a read that failed with nothing held),
+    // told as it says it; a list held from an earlier read stays on screen beside its refresh failure
+    const unread = forbiddenText ?? readFailedText
+    if (unread) return { source: 'base' as const, summary: `timeline · ${unread}`, data: { filters: { namespace: allNamespaces ? '*' : namespace, hours, event_filter: eventFilter }, ...failureFields('', error) } }
     if (!timeline) return null
     // the cards' numbers: every event of the window, not the ones listed
     const totalEvents = timeline.summary.total_events
@@ -153,7 +157,7 @@ export default function Timeline() {
         ),
       },
     }
-  }, [timeline, error, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage])
+  }, [timeline, error, forbiddenText, readFailedText, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -169,7 +173,7 @@ export default function Timeline() {
   }, [namespaces])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       {/* Header */}
       <div className="shrink-0">
         <h1 className="text-xl font-medium text-ink">
@@ -376,7 +380,7 @@ export default function Timeline() {
         )}
         </div>
         {!isLoading && !isForbiddenError(error) && (
-          <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="timeline-pager" />
+          <ListPager columnsId="timeline" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="timeline-pager" />
         )}
       </div>
     </div>

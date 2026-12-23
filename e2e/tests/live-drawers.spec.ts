@@ -401,7 +401,7 @@ test.describe('what keeps up by itself', () => {
     await page.goto('/custom-resources/instances?cluster=self')
     await expect(page.getByTestId('cr-not-live')).toHaveCount(1, { timeout: 30_000 })
     await page.getByTestId('cr-instances-kind').click()
-    await page.getByRole('button', { name: 'LiveWidget', exact: true }).click()
+    await page.getByRole('option', { name: 'LiveWidget', exact: true }).click()
     await expect(page.getByTestId('cr-not-live')).toHaveCount(0, { timeout: 20_000 })
     const rows = page.locator('main tbody tr')
     await expect(rows.filter({ hasText: 'second' })).toHaveCount(1, { timeout: 20_000 })

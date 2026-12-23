@@ -376,8 +376,9 @@ def is_working_directory(key: str, value: str) -> bool:
     return bool(_PATH_SHAPED.match(v)) and not _ENCODED_PATH_PART.search(v)
 
 
-# Keys charts use for the name of a Secret that holds the value (existingSecret, tlsSecret).
-_NAMES_A_SECRET_OBJECT = re.compile(r"(^|_)(existing|tls|ssl|ca|cert|certificate|pull|image_pull)_?secret$")
+# Keys charts use for the name of a Secret that holds the value (existingSecret, tlsSecret), and for the name of its
+# namespace (secretNamespace).
+_NAMES_A_SECRET_OBJECT = re.compile(r"(^|_)(existing|tls|ssl|ca|cert|certificate|pull|image_pull)_?secret$|(^|_)namespaces?$")
 
 
 def _reads_as_a_name(v: str) -> bool:
@@ -1562,9 +1563,10 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
     if o.pii and not o.numbered:
         if o.on("email"):
             seen: Dict[str, int] = {}
+            after = highest_numbers([text]).get("email", 0)  # an address the text already masked keeps its number to itself
 
             def _email(m: re.Match) -> str:
-                seen.setdefault(m.group(0), len(seen) + 1)
+                seen.setdefault(m.group(0), after + len(seen) + 1)
                 return "<EMAIL_%d>" % seen[m.group(0)]
 
             text = _sub_count(_EMAIL, text, _email, stats, "email")
@@ -2491,7 +2493,7 @@ def _mask_alertmanager_config(text: str, stats: Stats) -> str:
 # object again as one line of JSON (a ConfigMap's data as strings inside it). The line rules cannot read such a line, so
 # its value is read as JSON, goes through the object rules and is put back. Go twin: services/pkg/redact/lastapplied.go.
 # The JSON is written compact; Go keeps the source's spacing, which kubectl writes compact too.
-_LAST_APPLIED_LINE = re.compile(r"^([ \t]*)\"?" + re.escape(_LAST_APPLIED_NAME) + r"\"?:[ \t]*(.*)$")
+_LAST_APPLIED_LINE = re.compile(r"^([ \t]*)\"?" + re.escape(_LAST_APPLIED_NAME) + r"\"?:[ \t]*(.*)")
 
 
 def _no_constant(name: str):

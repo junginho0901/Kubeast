@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // Network flows from the Hubble Relay of the Cilium kind cluster that scripts/kind-cilium.sh up registers
 // (kubeast-cilium, traffic of deploy/kind/cilium-demo.yaml): client reaches web on port 80, which the
@@ -90,7 +91,7 @@ test.describe('Network flows (Hubble Relay)', () => {
   })
 
   test('a Read user sees the allowed and the dropped connection, as the cluster has them', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     // what the cluster has: the policy and the three workloads
     expect(kubectl!(`-n ${NS} get networkpolicy web-only-client -o jsonpath={.spec.ingress[0].from[0].podSelector.matchLabels.app}`)).toBe('client')
     const reader = await user(request, 'read', { role: 'Read' })
@@ -125,7 +126,7 @@ test.describe('Network flows (Hubble Relay)', () => {
   })
 
   test('a user the cluster does not let use the Relay is refused before any read', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     // a namespace-limited grant acts as kubeast:role:read, which the Relay Role does not bind
     const scoped = await user(request, 'scoped', { role: 'Read', namespaces: [NS] })
     const { status, body } = await flows(request, scoped.token, { kind: 'Deployment', name: 'web' })
@@ -137,7 +138,7 @@ test.describe('Network flows (Hubble Relay)', () => {
   })
 
   test('the drawer shows the connections and a drop opens the NetworkPolicy check for it', async ({ page }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     const pod = kubectl!(`-n ${NS} get pod -l app=web -o jsonpath={.items[0].metadata.name}`)
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=${NS}&detail=Pod/${NS}/${pod}`)
     const section = page.getByTestId('netflow-section')
@@ -156,7 +157,7 @@ test.describe('Network flows (Hubble Relay)', () => {
   })
 
   test('the AI tool reads the same connections over MCP', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no network flows (scripts/kind-cilium.sh up)`)
     const config = await request.get('/api/v1/ai/mcp/config', { headers: bearer(admin) })
     test.skip(!(config.ok() && (await config.json()).enabled), 'the MCP server is off (mcp.enabled)')
     await settled(request)

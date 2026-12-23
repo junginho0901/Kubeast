@@ -65,6 +65,9 @@ const live = vi.hoisted(() => {
     addEventListener() {}
     removeEventListener() {}
     focus() {}
+    // an open CustomDropdown looks for its options to move the focus to; there is no focus to move here
+    querySelectorAll() { return [] }
+    querySelector() { return null }
     contains(other: Node | null): boolean {
       for (let n = other; n; n = n.parentNode) if (n === this) return true
       return false
@@ -84,6 +87,7 @@ const live = vi.hoisted(() => {
   document.querySelector = () => null
   document.createTextNode =(v: string) => Object.assign(new Node(3, '#text', document), { nodeValue: v })
   document.body = new Node(1, 'BODY', document)
+  document.documentElement = new Node(1, 'HTML', document)
   const window = Object.assign(new EventTarget(), {
     document,
     location: { search: '' },

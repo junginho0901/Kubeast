@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 import { sessionToken } from './session-token'
 
 // The agreed terms in the Korean UI: Kubernetes kinds, screen names, field names, condition values and
@@ -63,6 +64,8 @@ const ENGLISH_SCREEN_NAME_KEYS = [
   'notFound.title',
 ]
 const SCREEN_NAMES = new Set(ENGLISH_SCREEN_NAME_KEYS.map((k) => lookup(k)).filter((v): v is string => typeof v === 'string'))
+// Screen names stay English in the Korean UI (the decision of 25588ed9b, #1293): a name of three words or more is not a sentence left untranslated.
+const SCREEN_NAMES_IN_ENGLISH = new Set(['Connect an AI agent (MCP)', 'Dashboard AI marks', 'AI agents signed in'])
 
 // An English sentence: three or more words, no Hangul, not made of names, paths or numbers.
 function englishSentence(line: string): boolean {
@@ -106,7 +109,7 @@ test.describe('language and terms', () => {
       expect(ko.filter((l) => /[가-힣]/.test(l)).length, `${route}: Korean text on screen`).toBeGreaterThan(3)
       expect(en.filter((l) => englishSentence(l)).length, `${route}: English sentences in the English UI`).toBeGreaterThan(0)
       const enSet = new Set(en)
-      for (const line of ko) if (enSet.has(line) && englishSentence(line) && !SCREEN_NAMES.has(line)) left.push(`${route}: ${line}`)
+      for (const line of ko) if (enSet.has(line) && englishSentence(line) && !SCREEN_NAMES.has(line) && !SCREEN_NAMES_IN_ENGLISH.has(line)) left.push(`${route}: ${line}`)
     }
     await test.info().attach('lines per screen', { body: JSON.stringify(seen, null, 2), contentType: 'application/json' })
     expect([...new Set(left)]).toEqual([])
@@ -201,6 +204,7 @@ test.describe('language and terms', () => {
     })
 
     test('optimization: the table headings and the AI explanation come back in Korean, without the English source line', async ({ request }) => {
+      test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
       test.setTimeout(300_000) // the dev model takes ~30 s; the whole stream is awaited
       const res = await request.get('/api/v1/ai/suggest-optimization/stream', {
         headers: { ...(await bearer(request)), Accept: 'text/event-stream', 'X-Cluster-Name': 'self' },

@@ -236,8 +236,10 @@ spec:
     await page.getByTestId('netpol-check-direction').click()
     await page.getByTestId('netpol-check-direction-opt-in').click()
     await modal.getByTestId('netpol-check-name-input').fill('cli')
-    await expect.poll(() => modal.locator('#netpol-check-name-matches option').evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value)), { timeout: 10_000 }).toContain('client')
+    await expect.poll(() => modal.getByTestId('netpol-check-name-matches').getByRole('option').allTextContents(), { timeout: 10_000 }).toContain('client')
     await modal.getByTestId('netpol-check-name-input').fill('client')
+    // the suggestion list lies over the fields below until the box is left
+    await modal.getByTestId('netpol-check-name-input').press('Tab')
     await page.getByTestId('netpol-check-port').fill('9090')
     await page.getByTestId('netpol-check-run').click()
     await expect(modal.getByTestId('netpol-check-overall')).toHaveText('Denied')

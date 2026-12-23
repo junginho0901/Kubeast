@@ -59,7 +59,7 @@ func TestCostGates(t *testing.T) {
 }
 
 // resource.*.read (the Read role) covers cost: the request passes the gate and
-// reaches the cluster, which here has no OpenCost.
+// reaches the cluster, which here cannot be reached: the answer says it could not check, not that OpenCost is absent.
 func TestCostReadRolePasses(t *testing.T) {
 	t.Setenv("COST_ENABLED", "true")
 	svc, err := k8s.NewService(context.Background(), middlewareRegistry{}, false, nil, k8s.ServiceOptions{})
@@ -74,13 +74,13 @@ func TestCostReadRolePasses(t *testing.T) {
 		rec := httptest.NewRecorder()
 		if strings.HasSuffix(path, "/status") {
 			h.GetCostStatus(rec, r)
-			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"available":false`) {
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"available":false`) || !strings.Contains(rec.Body.String(), `"check_failed":true`) {
 				t.Fatalf("status: %d %s", rec.Code, rec.Body.String())
 			}
 			continue
 		}
 		h.GetCost(rec, r)
-		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "OpenCost not found") {
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "could not check for OpenCost") {
 			t.Fatalf("cost: %d %s", rec.Code, rec.Body.String())
 		}
 	}

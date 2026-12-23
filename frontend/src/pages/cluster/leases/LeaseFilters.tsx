@@ -1,89 +1,28 @@
-// Leases 페이지 상단 필터 (검색 + namespace dropdown).
-//
-// Leases.tsx 본체에서 분리. search input + namespace dropdown +
-// useDismiss 를 자체 보유.
-
-import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Search } from 'lucide-react'
-import { useDismiss } from '@/hooks/useDismiss'
+import { NamespaceFilters } from '@/components/NamespaceFilters'
+import type { NamespaceSetter } from '@/hooks/useNamespaceParam'
 
 interface LeaseFiltersProps {
   searchQuery: string
   onSearchChange: (value: string) => void
   selectedNamespace: string
-  onNamespaceChange: (value: string) => void
-  namespaces: any[] | undefined
+  onNamespaceChange: NamespaceSetter
+  selectedNamespaces?: string[]
+  namespaces: { name: string }[] | undefined
 }
 
-export function LeaseFilters({
-  searchQuery,
-  onSearchChange,
-  selectedNamespace,
-  onNamespaceChange,
-  namespaces,
-}: LeaseFiltersProps) {
+export function LeaseFilters({ searchQuery, onSearchChange, selectedNamespace, onNamespaceChange, selectedNamespaces, namespaces }: LeaseFiltersProps) {
   const { t } = useTranslation()
-  const tr = (key: string, fallback: string, options?: Record<string, any>) =>
-    t(key, { defaultValue: fallback, ...options })
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-
-  useDismiss(isOpen, dropdownRef, setIsOpen)
-
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 shrink-0">
-      <div className="xl:col-span-2">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-          <input
-            type="text"
-            placeholder={tr('leases.searchPlaceholder', 'Search leases by name, namespace or holder...')}
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="h-10 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          />
-        </div>
-      </div>
-      <div ref={dropdownRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          className="h-10 w-full flex items-center justify-between px-4 bg-slate-700 border border-control rounded-lg text-sm text-ink"
-        >
-          <span className="truncate">
-            {selectedNamespace === 'all'
-              ? tr('leases.allNamespaces', 'All namespaces')
-              : selectedNamespace}
-          </span>
-          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-        </button>
-        {isOpen && (
-          <div className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto rounded-lg bg-slate-800 border border-slate-600 shadow-xl">
-            <button
-              type="button"
-              className={`w-full break-all text-left px-4 py-2.5 text-sm hover:bg-slate-700 ${
-                selectedNamespace === 'all' ? 'text-primary-400 font-medium' : 'text-ink'
-              }`}
-              onClick={() => { onNamespaceChange('all'); setIsOpen(false) }}
-            >
-              {tr('leases.allNamespaces', 'All namespaces')}
-            </button>
-            {(namespaces || []).map((ns: any) => (
-              <button
-                key={ns.name}
-                type="button"
-                className={`w-full break-all text-left px-4 py-2.5 text-sm hover:bg-slate-700 ${
-                  selectedNamespace === ns.name ? 'text-primary-400 font-medium' : 'text-ink'
-                }`}
-                onClick={() => { onNamespaceChange(ns.name); setIsOpen(false) }}
-              >
-                {ns.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+    <NamespaceFilters
+      searchQuery={searchQuery}
+      setSearchQuery={onSearchChange}
+      selectedNamespace={selectedNamespace}
+      setSelectedNamespace={onNamespaceChange}
+      selectedNamespaces={selectedNamespaces}
+      namespaces={namespaces}
+      searchPlaceholder={t('leases.searchPlaceholder', { defaultValue: 'Search leases by name, namespace or holder...' })}
+      allNamespacesLabel={t('leases.allNamespaces', { defaultValue: 'All namespaces' })}
+    />
   )
 }

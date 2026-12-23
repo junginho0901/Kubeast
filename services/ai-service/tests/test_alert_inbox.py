@@ -280,6 +280,21 @@ async def test_the_report_opens_from_the_inbox_with_its_audit_row(monkeypatch, s
 
 
 @pytest.mark.asyncio
+async def test_the_report_from_the_inbox_shows_explore_links_only_to_who_may_open_explore(monkeypatch, sqlite_db):
+    monkeypatch.setenv("MODULES_ON", "dashboards")
+    await put(sqlite_db)
+    row = (await rows_of(sqlite_db))[0][0]
+    link = [{"store": "prometheus", "query": "up", "path": "/explore?store=prometheus&expr=up&kind=timeseries&from=1&to=2&cluster=self"}]
+    inv = await store.insert(sqlite_db, cluster="self", fingerprint="fp1", status="queued", received_at=NOW)
+    await store.finish(sqlite_db, inv, status="done", report="r", tool_calls=[{"tool": "prometheus_query", "args": {}, "explore_links": link}])
+    url = f"/api/v1/alerts/inbox/{row.id}/investigation"
+    c, _ = client(monkeypatch, sqlite_db, matrix={"self": ("resource.pod.read", "resource.dashboard.read")})
+    assert c.get(url).json()["tool_calls"][0]["explore_links"] == link
+    c, _ = client(monkeypatch, sqlite_db)
+    assert "explore_links" not in c.get(url).json()["tool_calls"][0]
+
+
+@pytest.mark.asyncio
 async def test_search_matches_name_labels_summary_and_assignee_any_case_with_literal_wildcards(sqlite_db):
     db = sqlite_db
     await put(db, fp="a", name="KubePodCrashLooping")

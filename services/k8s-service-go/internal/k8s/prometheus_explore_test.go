@@ -121,6 +121,31 @@ func TestPrometheusMetricNamesFor_PartsOverAllNamesAndTheUnlistedByFirstWord(t *
 	}
 }
 
+// The store keeps a metric's help, type and unit for the metric, not per series, so no namespace matcher narrows them:
+// a read held to namespaces gets the names of its series and none of the store's metadata (and asks for none).
+func TestPrometheusMetricNames_NamespaceScopeGetsNoMetadata(t *testing.T) {
+	f := &fakeStore{paths: map[string]string{
+		"/api/v1/label/__name__/values": `["container_cpu_usage_seconds_total"]`,
+		"/api/v1/metadata":              `{"container_cpu_usage_seconds_total":[{"type":"counter","help":"Cumulative cpu time of customer-x","unit":""}]}`,
+	}}
+	s := storeService(t, f, "alpha")
+	got, _, err := s.PrometheusMetricNames(WithPromNamespaces(context.Background(), []string{"shop"}), "", 10)
+	if err != nil || len(got) != 1 || got[0].Name != "container_cpu_usage_seconds_total" {
+		t.Fatalf("names = %+v %v", got, err)
+	}
+	if got[0].Type != "" || got[0].Help != "" || got[0].Unit != "" {
+		t.Fatalf("a namespace-limited read carries the store's metadata: %+v", got[0])
+	}
+	if f.last("/api/v1/metadata") != nil {
+		t.Fatal("a namespace-limited read asked the store for metadata")
+	}
+	// the whole cluster still gets it
+	got, _, err = s.PrometheusMetricNames(context.Background(), "", 10)
+	if err != nil || len(got) != 1 || got[0].Help == "" {
+		t.Fatalf("the whole cluster loses its metadata: %+v %v", got, err)
+	}
+}
+
 func TestPrometheusMetricNames_OwnStoreSendsNoMatch(t *testing.T) {
 	f := &fakeStore{paths: map[string]string{"/api/v1/label/__name__/values": `["up"]`}}
 	s := storeService(t, f, "")

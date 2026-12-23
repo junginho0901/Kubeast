@@ -26,7 +26,7 @@ test.describe('an admin press says what it made or took away', () => {
       await dialog.locator('input[type="email"]').fill(email)
       await dialog.locator('input[type="password"]').fill('e2e-admin-results-1')
       await page.getByTestId('create-user-role').click()
-      await dialog.getByRole('button', { name: 'Member', exact: true }).click()
+      await dialog.getByRole('option', { name: 'Member', exact: true }).click()
       const answer = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/auth/admin/users')
       await dialog.locator('button[type="submit"]').click()
       const res = await answer

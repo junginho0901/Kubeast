@@ -73,8 +73,9 @@ test.describe('quiet terminals and followed logs stay open', () => {
     await expect(page.getByRole('heading', { name: /클러스터 뷰|Cluster view/i })).toBeVisible({ timeout: 15_000 })
     await page.getByPlaceholder(/Search pod name|Pod 이름/i).fill(POD)
     await page.getByTestId('cluster-view-node').locator('button').filter({ hasText: POD }).first().click()
-    const area = page.locator('pre.whitespace-pre-wrap').first()
+    const area = page.getByTestId('pod-log-box')
     await expect(area).toContainText('idle-line-5', { timeout: 20_000 })
+    await expect(page.getByTestId('log-timestamps')).toHaveAttribute('aria-pressed', 'true')
 
     const term = await page.context().newPage()
     await term.goto('/color-mode.js')
@@ -96,7 +97,7 @@ test.describe('quiet terminals and followed logs stay open', () => {
     kubectl(`-n ${NS} exec ${POD} -- sh -c 'echo idle-after-${STAMP} > /proc/1/fd/1'`)
     await expect(area).toContainText(`idle-after-${STAMP}`, { timeout: 15_000 })
 
-    // Every line once, and as kubectl prints them (the tab shows the kubelet's stamp in front).
+    // Every line once, and as kubectl prints them (with Timestamps on the tab shows the kubelet's stamp in front).
     const shown = (await area.innerText()).split('\n').map((l) => l.trim()).filter(Boolean)
     expect(new Set(shown).size, `lines shown: ${JSON.stringify(shown)}`).toBe(shown.length)
     const printed = kubectl(`-n ${NS} logs ${POD}`).split('\n').map((l) => l.trim()).filter(Boolean)

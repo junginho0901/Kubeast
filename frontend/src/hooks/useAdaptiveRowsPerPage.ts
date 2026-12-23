@@ -18,6 +18,8 @@ interface UseAdaptiveRowsPerPageOptions {
   minRows?: number
   maxRows?: number
   recalculationKey?: string | number
+  /** The wrapper bodyRef holds, once it is on screen: another one is watched anew */
+  body?: HTMLElement | null
 }
 
 /** The elements a Fit count reads, as they are when it is worked out. */
@@ -166,6 +168,7 @@ export function useAdaptiveRowsPerPage(
     minRows = FIT_LIMITS.minRows,
     maxRows = FIT_LIMITS.maxRows,
     recalculationKey = '',
+    body = null,
   } = options
 
   const [rowsPerPage, setRowsPerPage] = useState(FIRST_COUNT)
@@ -207,6 +210,7 @@ export function useAdaptiveRowsPerPage(
     minRows,
     maxRows,
     recalculationKey,
+    body,
   ])
 
   // after every render, before its paint (FitWatch.check)

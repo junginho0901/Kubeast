@@ -28,6 +28,8 @@ from app.services.ai import noise_guard
 from app.services.ai import tool_result_compact
 from app.services.ai import charts
 from app.services.ai import chat_steps
+from app.services.ai import console_links
+from app.services.ai import dashboard_builder
 from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import limits
@@ -44,9 +46,9 @@ from app.services.ai import context_note
 from app.services.ai import tool_results
 from app.services.ai import tool_turn
 from app.services.ai import usage as usage_acct
-from app.services.ai.debug_dump import dump, log, safe_error
+from app.services.ai.debug_dump import dump, log, logged_error, public_error, safe_error
 
-from app.services.ai.prompts import system_message
+from app.services.ai.prompts import system_message, with_alert_routing
 from app.services.prompt_fence import inside_tag
 from app.services.audit_target import shown_tool_args
 from app.services.redact import Numbers, highest_numbers, redact_text
@@ -101,7 +103,7 @@ def model_error(service, err: Exception) -> dict:
     the screen shows it in its language."""
     from app.services.ai.model_errors import AUTH, BUSY, classify, provider_code
     provider = (getattr(service, "provider", None) or "").strip().lower()
-    label, detail = PROVIDER_LABELS.get(provider, provider or "unknown"), safe_error(err)
+    label, detail = PROVIDER_LABELS.get(provider, provider or "unknown"), public_error(err)
     refusal = classify(err)
     if refusal.kind == BUSY:  # nothing was sent: the subscription's slots stayed taken (claude_code.ClaudeCodeBusy)
         return {"error": str(err), "error_key": refusal.key, "error_args": {"provider": label}}
@@ -119,6 +121,15 @@ def model_error(service, err: Exception) -> dict:
         args["retry_at"] = refusal.retry_at.strftime("%Y-%m-%dT%H:%M:%SZ")
         text = f"{text} The limit lifts at {args['retry_at']}."
     return {"error": text, "error_key": refusal.key, "error_args": args}
+
+
+async def _explore_links(service, function_name: str, function_args, function_response) -> list:
+    """console_links.explore_links, which never ends a turn: a link that cannot be made is none."""
+    try:
+        return await console_links.explore_links(service, function_name, function_args, function_response)
+    except Exception as err:
+        log.warning("No Explore link for %s: %s", function_name, safe_error(err))
+        return []
 
 
 def tool_block_markdown(tc: dict) -> str:
@@ -559,6 +570,32 @@ def read_outcome(tool: str, response, service) -> tuple[str, Optional[str], Opti
     return ("failure" if problem else "success"), problem, status
 
 
+async def _card_cluster(service, function_name, function_args) -> tuple[str, Optional[str], Optional[dict]]:
+    """The cluster a write's approval card names, the answer for the model when no card is made, and the plan the person
+    reads of a dashboards builder's write: the chat's cluster for a console write, and for a module's write the cluster
+    of what it changes (module_ai_tools.card_cluster), so the card, its rows and the run's message name the cluster
+    whose dashboard changes; a builder's write first passes its check (dashboard_builder.card)."""
+    from app.services.ai import module_ai_tools
+    from app.services.ai import permissions as _perm
+
+    cluster = _perm.effective_cluster(service)
+    module_tool = module_ai_tools.get(function_name)
+    if module_tool is None:
+        return cluster, None, None
+    authorization, numbers = getattr(service, "_authorization", None), getattr(service.tool_server, "numbers", None)
+    if dashboard_builder.handles(function_name) is not None:
+        made = await dashboard_builder.card(service, module_tool, function_args, authorization=authorization,
+                                            cluster=cluster, numbers=numbers)
+        return made.cluster, made.answer, made.plan
+    if function_name == dashboard_builder.IMPORT_TOOL:
+        made = await dashboard_builder.import_card(service, module_tool, function_args, authorization=authorization,
+                                                   cluster=cluster, numbers=numbers)
+        return made.cluster, made.answer, made.plan
+    named, answer = await module_ai_tools.card_cluster(module_tool, function_args, authorization=authorization,
+                                                       cluster=cluster, numbers=numbers)
+    return named, answer, None
+
+
 async def _call_tool(service, db, session, session_id, tools, tool_context, function_name, function_args, *,
                      iteration, audit_actor, audit_http, call_id=None, repeats=None,
                      timeout: Optional[float] = None) -> tuple[list[str], dict, str]:
@@ -572,7 +609,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     from app.services.audit_target import EXEC_TOOL, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import audit_ready, fail_closed_enabled, write_audit
     from app.services.ai import permissions as _perm
-    from app.services.tool_whitelists import ACTION_TOOL_NAMES, WRITE_TOOL_NAMES, write_approval_required
+    from app.services.tool_whitelists import ACTION_TOOL_NAMES, is_write_tool, write_approval_required
 
     events: list[str] = []
     call_access = call_requests = None
@@ -582,13 +619,14 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     pending_approval_id = None
     ran = False
     repeat_of = None
+    plan = None  # the plan of a dashboards builder's write (dashboard_builder.py), which the person reads
     if repeats is not None:
         repeats.conversation_wrote(tool_context)
     refusal = _perm.tool_refusal(service, function_name, function_args)
     if refusal:
         # Needs what a screen asks and this role does not hold: no approval card, and the model can say why.
         function_response = json.dumps({"status": "not_permitted", "message": refusal}, ensure_ascii=False)
-    elif (function_name in ACTION_TOOL_NAMES or (function_name in WRITE_TOOL_NAMES and write_approval_required())) and not _perm.may_request_approval(service, tools, function_name):
+    elif (function_name in ACTION_TOOL_NAMES or (is_write_tool(function_name) and write_approval_required())) and not _perm.may_request_approval(service, tools, function_name):
         # Not offered this turn (read-only widget) or not
         # permitted for this user: no approval card, and the
         # model is told so instead of running anything.
@@ -596,17 +634,31 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             "status": "not_permitted",
             "message": f"{function_name} is not available in this conversation.",
         }, ensure_ascii=False)
-    elif function_name in WRITE_TOOL_NAMES and write_approval_required():
+    elif is_write_tool(function_name) and write_approval_required() and (card := await _card_cluster(service, function_name, function_args))[1] is not None:
+        # A module's write whose arguments make no call, or whose dashboard the person cannot read, or a dashboard the
+        # builder's check found problems in: no card.
+        function_response, plan = card[1], card[2]
+    elif is_write_tool(function_name) and write_approval_required():
+        plan = card[2]
         approval = await db.create_tool_approval(
             session_id=session_id,
             user_id=(audit_actor or {}).get('user_id') or session.user_id,
             user_email=(audit_actor or {}).get('email'),
-            cluster=_perm.effective_cluster(service),
+            cluster=card[0],
             tool=function_name,
             args=function_args if isinstance(function_args, dict) else {},
         )
         pending_approval_id = approval.id
-        events.append(f"data: {json.dumps({'approval_required': approval.id, 'function': function_name, 'args': function_args, 'cluster': approval.cluster, 'expires_at': approval.expires_at.isoformat() + 'Z'}, ensure_ascii=False)}\n\n")
+        card_event = {'approval_required': approval.id, 'function': function_name, 'args': function_args, 'cluster': approval.cluster, 'expires_at': approval.expires_at.isoformat() + 'Z'}
+        if call_id is not None:
+            # the call the card goes on, as its result's call_id names it: an earlier call of the same tool keeps no card
+            card_event['call_id'] = call_id
+        events.append(f"data: {json.dumps(card_event, ensure_ascii=False)}\n\n")
+        # A builder's new card replaces the older waiting card of this chat for the same dashboard (or the same create).
+        if dashboard_builder.handles(function_name) is not None and (replaced := await dashboard_builder.supersede(
+                db, session_id=session_id, user_id=(audit_actor or {}).get('user_id') or session.user_id, keep_id=approval.id,
+                tool=function_name, args=function_args)):
+            events.append(f"data: {json.dumps({'approvals_superseded': replaced})}\n\n")
         if audit_actor:
             await write_audit(
                 action='ai.tool.approval_requested',
@@ -626,7 +678,16 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             "status": "pending_approval",
             "approval_id": approval.id,
             "message": "This action changes the cluster and is waiting for the user's approval in the chat. Do not call the tool again; tell the user it awaits their approval.",
+            **dashboard_builder.pending_fields(plan),
         }, ensure_ascii=False)
+    elif dashboard_builder.handles(function_name) is not None and (card := await _card_cluster(service, function_name, function_args))[1] is not None:
+        # Writes not waiting for approval (AI_WRITE_APPROVAL off, local dev): the builder's check still keeps a dashboard
+        # it found problems in from the run.
+        function_response, plan = card[1], card[2]
+    elif is_write_tool(function_name) and (run_refusal := _perm.approved_module_run_error(
+            getattr(service, 'token', None), getattr(service, 'cluster_name', None) or '', function_name)):
+        # Writes not waiting for approval: a module's write asks ai.tool.<name> as the approval's run does (C1).
+        function_response = json.dumps({"status": "not_permitted", "message": run_refusal}, ensure_ascii=False)
     elif repeats is not None and (repeat_of := repeats.earlier(function_name, function_args)) is not None:
         # The same read answered earlier in this turn: not run again, the model is told where its answer is.
         access_mod.reset(service)
@@ -636,6 +697,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
         function_response = AUDIT_UNAVAILABLE_RESULT
     else:
         ran = True
+        if dashboard_builder.handles(function_name) is not None:
+            plan = card[2]  # the check above passed (writes not waiting for approval)
         writes_before = repeats.writes if repeats is not None else None
         access_mod.reset(service)
         if timeout is None:
@@ -677,6 +740,8 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
                 'redacted': getattr(service.tool_server, 'last_redacted', None),
                 # the identity the cluster saw the call as (None when it reached no cluster)
                 'access': call_access,
+                # the answer was kept from an earlier call of the conversation: no request now, access is that call's
+                **({'cached': True} if ran and getattr(service, 'answered_from_cache', False) is True else {}),
                 # the cluster requests it made, each with the Audit-ID to find it in the cluster's audit log
                 'requests': call_requests,
                 **({'objects': target.objects} if target.objects else {}),
@@ -706,7 +771,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
                 result=tool_result,
                 error=tool_error,
             )
-        if stored is False and ran and function_name not in WRITE_TOOL_NAMES and fail_closed_enabled():
+        if stored is False and ran and not is_write_tool(function_name) and fail_closed_enabled():
             # As on the screens, a read nobody could find later gives no answer. A write has happened, so it keeps its own.
             function_response = AUDIT_UNAVAILABLE_RESULT
     if repeats is not None and ran and read_outcome(function_name, function_response, service)[0] == "success":
@@ -754,6 +819,12 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     chart = charts.chart_from_result(function_args, function_response) if function_name in charts.CHART_TOOLS else None
     if chart is not None:
         payload["chart"] = chart
+    if plan is not None:
+        payload["plan"] = plan
+    # "Open in Explore" beside the call (dashboards module on, a person who may open it, a store of this cluster); the model reads none of it
+    explore = await _explore_links(service, function_name, function_args, function_response) if ran else []
+    if explore:
+        payload["explore_links"] = explore
     events.append(f"data: {json.dumps(payload, ensure_ascii=False)}\n\n")
 
     log_entry = {
@@ -776,6 +847,10 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
         log_entry['requests'] = call_requests
     if chart is not None:
         log_entry['chart'] = chart
+    if plan is not None:
+        log_entry['plan'] = plan
+    if explore:
+        log_entry['explore_links'] = explore
 
     if chart is not None:
         return events, log_entry, charts.for_model(chart)
@@ -1095,6 +1170,9 @@ async def _session_chat_turn(
         # Feature tools (Prometheus, log store) only where this cluster serves them.
         from app.services.ai import features as feature_gate
         tools = await feature_gate.gate_tools(tools, service)
+        if not system_prompt_override:
+            # the alert reading order, only where alerts_list is offered with routing (the prompt is otherwise untouched)
+            messages[0]["content"] = with_alert_routing(messages[0]["content"], tools)
         # YAML/WIDE 요청 시 legacy JSON-only 도구는 제외
         tools = service._filter_tools_for_output_preference(tools, message)
         # 확장점: 호출자가 넘긴 tool filter (ex. READONLY 화이트리스트)
@@ -1107,16 +1185,21 @@ async def _session_chat_turn(
                 messages.append({"role": "system", "content": note})
         # ai.causeMode: a cause question in AI Chat gets its tools and prompt, and the axes its calls read are counted.
         cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service))
-                 if system_prompt_override is None else None)
+                 if system_prompt_override is None and not dashboard_builder.builds(message, tools) else None)
         limits.mark_cause(service, cause is not None)  # its results are cut at the cause mode's length (limits.py)
         if cause is not None:
             tools = cause.tools
-            messages[0] = {"role": "system", "content": cause.prompt}
+            # the cause mode's prompt is made anew from system_message(): the alert reading order goes in again where routing is offered
+            messages[0] = {"role": "system", "content": with_alert_routing(cause.prompt, cause.tools)}
         # ai.ruleCards.chat: the checks of a failure the question names, with the tools this turn offers (this turn only).
         from app.services import rule_cards
         card_note, card_kinds = rule_cards.chat_cards(message, tools)
         if card_note:
             messages.append({"role": "system", "content": card_note})
+        # The dashboards module's builder: its rules while this turn offers its writes (dashboard_builder.py); else none.
+        detail = dashboard_builder.wants_detail(message, tools, recent_history, system_prompt_override)
+        if builder_note := await dashboard_builder.note_of(service, tools, detail=detail):
+            messages.append({"role": "system", "content": builder_note})
 
         # This answer's personal-data numbers start past the highest the model already reads here (earlier answers, the
         # summary, the question, the page), so a new value never takes a number an earlier answer gave another one.
@@ -1934,9 +2017,9 @@ async def _session_chat_turn(
             ))
         raise
     except Exception as e:
-        log.error("Session chat error: %s", safe_error(e))
+        log.error("Session chat error: %s", logged_error(e))
         if not answer_saved:
             # a continuation that failed has its letters only here; the final text may already be a part
             letters = [] if ("text", assistant_content) in parts else [("text", assistant_content)]
             await _keep_failed_answer(db, service, session_id, parts + letters, tool_calls_log, turn_usage)
-        yield f"data: {json.dumps({'error': safe_error(e)}, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'error': public_error(e)}, ensure_ascii=False)}\n\n"

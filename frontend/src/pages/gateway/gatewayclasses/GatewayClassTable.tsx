@@ -152,7 +152,7 @@ export function GatewayClassTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedGatewayClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gateway/gatewayclasses" currentPage={currentPage} totalPages={totalPages} total={sortedGatewayClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

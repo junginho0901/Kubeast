@@ -60,7 +60,7 @@ export function PodContextMenu({ menu, canExec, onClose, onExec, onDelete }: Pro
             onDelete(menu.pod)
             onClose()
           }}
-          className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-slate-600 flex items-center gap-2"
+          className="w-full px-4 py-2 text-left text-sm text-red-200 hover:bg-slate-600 flex items-center gap-2"
           role="menuitem"
         >
           <Trash2 className="w-4 h-4" />

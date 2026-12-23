@@ -139,3 +139,171 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: counts dashboards-service with modules.dashboards.enabled, its pod and one while it rolls at its pool of 5
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      postgresql.maxConnections: 165
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 166 database connections
+
+  - it: counts dashboards-service's autoscaling maxReplicas and one while it rolls
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      modules.dashboards.autoscaling.enabled: true
+      postgresql.maxConnections: 175
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 176 database connections
+
+  - it: counts the temporary dashboards sweep's lock connection, one for each pod and one while it rolls
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      modules.dashboards.temporary.enabled: true
+      postgresql.maxConnections: 167
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 168 database connections
+
+  - it: counts the temporary sweep's lock connection of each pod the autoscaler may add
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      modules.dashboards.temporary.enabled: true
+      modules.dashboards.autoscaling.enabled: true
+      postgresql.maxConnections: 179
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 180 database connections
+
+  - it: leaves dashboards-service out while the module is off, as by default
+    set:
+      postgresql.pool.dashboardsService.maxConns: 50
+      postgresql.maxConnections: 156
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: fits three pods of each service and the dashboards module without its query pool in the default 300
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      replicas.authService: 3
+      replicas.sessionService: 3
+      replicas.k8sService: 3
+      replicas.aiService: 3
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: stops three pods of each service and the dashboards module past 300 with a larger dashboards pool
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      postgresql.pool.dashboardsService.maxConns: 6
+      replicas.authService: 3
+      replicas.sessionService: 3
+      replicas.k8sService: 3
+      replicas.aiService: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 302 database connections
+
+  - it: counts dashboards-service's default pool on the values of a release before it (--reuse-values)
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+      postgresql.pool:
+        authService: { maxConns: 20 }
+        sessionService: { maxConns: 20 }
+        k8sService: { maxConns: 10 }
+        aiService: { maxConns: 15 }
+        modelConfigController: { maxConns: 4 }
+        dashboardsService: null
+      postgresql.maxConnections: 165
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 166 database connections
+
+  - it: refuses a dashboards-service pool below 1
+    set:
+      postgresql.pool.dashboardsService.maxConns: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: postgresql.pool.dashboardsService.maxConns must be a whole number, 1 or more
+
+  - it: counts the dashboards' query pool with the module, its pod and one while it rolls at its pool of 3 and no lock
+    set:
+      modules.dashboards.enabled: true
+      postgresql.maxConnections: 171
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 172 database connections
+
+  - it: counts the query pool's replicas
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.replicas: 3
+      postgresql.maxConnections: 177
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 178 database connections
+
+  - it: counts the query pool's autoscaling maxReplicas where it is on
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.autoscaling.enabled: true
+      modules.dashboards.queryPool.autoscaling.maxReplicas: 4
+      postgresql.maxConnections: 180
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 181 database connections
+
+  - it: counts the query pool at postgresql.pool.k8sServiceQuery
+    set:
+      modules.dashboards.enabled: true
+      postgresql.pool.k8sServiceQuery.maxConns: 5
+      postgresql.maxConnections: 175
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 176 database connections
+
+  - it: leaves the query pool out while the module is off, as by default
+    set:
+      postgresql.pool.k8sServiceQuery.maxConns: 50
+      modules.dashboards.queryPool.replicas: 5
+      postgresql.maxConnections: 156
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: stops three pods of each service, the dashboards module and its query pool past the default 300, naming the sum
+    set:
+      modules.dashboards.enabled: true
+      replicas.authService: 3
+      replicas.sessionService: 3
+      replicas.k8sService: 3
+      replicas.aiService: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 306 database connections .* Raise postgresql.maxConnections to 306 or more
+
+  - it: counts the query pool's default pool on the values of a release before it (--reuse-values)
+    set:
+      modules.dashboards.enabled: true
+      postgresql.pool.k8sServiceQuery: null
+      postgresql.maxConnections: 171
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 172 database connections
+
+  - it: refuses a query pool below 1 connection
+    set:
+      postgresql.pool.k8sServiceQuery.maxConns: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: postgresql.pool.k8sServiceQuery.maxConns must be a whole number, 1 or more

@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useConfirm } from '@/services/confirm'
+import { libraryPanelsApi, contentOf, refOf, saveToLibrary, type LibraryVisibility } from '../libraryPanels'
+import type { LibraryRef, Panel } from '../model'
+import { errorText } from '../variableState'
+import { FieldSelect } from './controls'
+import { Field } from './fields'
+import { inputClass } from './formText'
+
+interface Props {
+  // the panel's link as the editor holds it, or none
+  link: LibraryRef | null
+  // the panel as the form now writes it
+  written: Panel
+  // the form differs from the library panel as it was read
+  changed: boolean
+  // the cluster a new library panel is for: the dashboard's scope
+  cluster: string
+  defaultName: string
+  onLink: (ref: LibraryRef) => void
+  onUnlink: () => void
+  // the library panel saved: its new link, the form now being its content
+  onSaved: (ref: LibraryRef) => void
+}
+
+// The panel editor's library part: a panel that is not one can be saved as one, a panel that is one says how many
+// dashboards use it, saves its changes to the library panel (which changes all of them, asked first) or is unlinked
+// (it stays as it is here, and nothing else changes). The dashboard is saved only by its own Save.
+export default function LibrarySection({ link, written, changed, cluster, defaultName, onLink, onUnlink, onSaved }: Props) {
+  const { t } = useTranslation()
+  const confirm = useConfirm()
+  const [name, setName] = useState(defaultName)
+  const [visibility, setVisibility] = useState<LibraryVisibility>('shared')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const run = async (fn: () => Promise<string>, told?: (err: unknown) => string | null) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      setMessage({ ok: true, text: await fn() })
+    } catch (err) {
+      setMessage({ ok: false, text: told?.(err) ?? t('dashboards.library.failed', { reason: errorText(err) }) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const create = () => run(async () => {
+    const made = await libraryPanelsApi.create({ name: name.trim(), cluster: cluster || '*', visibility, panel: contentOf(written) })
+    onLink({ ...refOf(made), uses: 0 })
+    return t('dashboards.library.created', { name: made.name })
+  })
+
+  const saveChanges = async () => {
+    if (!link) return
+    if (!(await confirm({ title: t('dashboards.library.saveTitle'), message: t('dashboards.library.saveMessage', { name: link.name ?? '', count: link.uses ?? 0 }), confirmLabel: t('dashboards.library.saveConfirm'), danger: true }))) return
+    await run(async () => {
+      const saved = await saveToLibrary(libraryPanelsApi, link, contentOf(written))
+      onSaved(refOf(saved))
+      return t('dashboards.library.saved', { version: saved.version })
+    }, (err) => ((err as { response?: { status?: number } })?.response?.status === 409 ? t('dashboards.library.conflict') : null))
+  }
+
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-hairline bg-slate-800 p-3" aria-label={t('dashboards.library.heading')} data-testid="library-section">
+      <h3 className="text-sm font-medium text-ink">{t('dashboards.library.heading')}</h3>
+      {link ? (
+        <>
+          <p className="text-xs text-slate-300" data-testid="library-linked">
+            {link.missing
+              ? t('dashboards.library.missing')
+              : link.tooLarge ? t('dashboards.library.tooLarge')
+              : (link.uses ?? 0) > 0 ? t('dashboards.library.linked', { name: link.name ?? '', version: link.version ?? 1, count: link.uses ?? 0 }) : t('dashboards.library.linkedNew', { name: link.name ?? '' })}
+          </p>
+          {changed && !link.missing && !link.tooLarge && <p role="status" className="text-xs text-notice-text-warning" data-testid="library-changed">{t('dashboards.library.changed', { count: link.uses ?? 0 })}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            {changed && !link.missing && !link.tooLarge && (
+              <button type="button" className="btn btn-primary text-xs" onClick={() => void saveChanges()} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</button>
+            )}
+            <button type="button" className="btn btn-secondary text-xs" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</button>
+          </div>
+          <p className="text-xs text-slate-400">{t('dashboards.library.unlinkHint')}</p>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Field label={t('dashboards.library.name')}>
+              {(ids) => <input {...ids} className={inputClass} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-testid="library-name" />}
+            </Field>
+            <Field label={t('dashboards.library.visibility')}>
+              {(ids) => (
+                <FieldSelect
+                  ids={ids}
+                  value={visibility}
+                  onChange={(v) => setVisibility(v as LibraryVisibility)}
+                  options={[{ value: 'shared', label: t('dashboards.library.shared') }, { value: 'private', label: t('dashboards.library.private') }]}
+                  testId="library-visibility"
+                />
+              )}
+            </Field>
+          </div>
+          <div>
+            <button type="button" className="btn btn-secondary text-xs" onClick={() => void create()} disabled={busy || name.trim() === ''} data-testid="library-create">{t('dashboards.library.create')}</button>
+          </div>
+        </div>
+      )}
+      {message && <p role={message.ok ? 'status' : 'alert'} className={`text-xs ${message.ok ? 'text-slate-300' : 'text-notice-text-failed'}`} data-testid="library-message">{message.text}</p>}
+    </section>
+  )
+}

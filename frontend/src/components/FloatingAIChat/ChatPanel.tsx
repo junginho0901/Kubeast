@@ -9,12 +9,14 @@ import type {
 } from '@/services/chatStreamManager'
 import { api } from '@/services/api'
 import { getAuthHeaders, handleUnauthorized } from '@/services/auth'
+import { getCurrentClusterID } from '@/services/clusterRef'
 import type { PageContextSnapshot } from '@/components/PageContext'
 import { serializeSnapshotForBackend } from '@/utils/aiContext/serializeSnapshot'
 import { chatErrorText } from '@/utils/chatError'
 import { failureText, responseFailure } from '@/utils/failureText'
 import { ActionFailure } from '@/components/ActionFailure'
 
+import { ChatSessionClusterContext } from '@/contexts/ChatSessionClusterContext'
 import { MessageList, type DisplayMessage } from './MessageList'
 import { conversationGone, forgetsConversation, turnsOnScreen } from './turnsOnScreen'
 import { modalOpen } from '@/hooks/useModalStack'
@@ -50,6 +52,8 @@ interface ChatPanelProps {
   inputRef?: RefObject<HTMLTextAreaElement | null>
   /** chart ai.attachments as /cluster/features reports it; null or absent when off */
   fileLimits?: AttachmentLimits | null
+  /** a draft a screen outside the shell asks to have in the input: not sent */
+  draft?: { text: string } | null
 }
 
 /**
@@ -73,6 +77,7 @@ export function ChatPanel({
   panelRef,
   inputRef: givenInput,
   fileLimits = null,
+  draft = null,
 }: ChatPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -128,7 +133,14 @@ export function ChatPanel({
     let activeSessionId = sessionGone ? null : sessionId
     if (!activeSessionId) {
       try {
+        const askedOf = getCurrentClusterID()
         const session = await createSessionMutation.mutateAsync()
+        // the cluster was switched meanwhile: the question was asked of the one before, so it goes back in the box
+        if (getCurrentClusterID() !== askedOf) {
+          // the conversation made for it holds nothing
+          void api.deleteSession(session.id).catch(() => undefined)
+          return false
+        }
         activeSessionId = session.id
         setSessionId(activeSessionId)
       } catch {
@@ -249,6 +261,7 @@ export function ChatPanel({
       toolCalls: Array.isArray(m.tool_calls) ? m.tool_calls : undefined,
       failed: m.usage?.failed === true,
       usage: m.usage,
+      createdAt: m.created_at || undefined,
     }))
   }, [heldMessages])
 
@@ -353,16 +366,18 @@ export function ChatPanel({
         ) : (
           <>
           <EarlierMessages hidden={hiddenEarlier(sessionDetail, heldMessages)} loading={earlier.loading} error={earlier.error} onLoad={earlier.load} />
-          <MessageList
-            messages={visibleMessages}
-            sessionId={sessionId}
-            emptyExtras={
-              <SuggestedQuestions
-                pageType={currentPageType ?? 'default'}
-                onPick={handlePick}
-              />
-            }
-          />
+          <ChatSessionClusterContext.Provider value={sessionDetail?.cluster_id || null}>
+            <MessageList
+              messages={visibleMessages}
+              sessionId={sessionId}
+              emptyExtras={
+                <SuggestedQuestions
+                  pageType={currentPageType ?? 'default'}
+                  onPick={handlePick}
+                />
+              }
+            />
+          </ChatSessionClusterContext.Provider>
           </>
         )}
       </div>
@@ -384,6 +399,7 @@ export function ChatPanel({
         onNewChat={sessionId ? () => { setStopSaveFailure(null); setSessionId(null) } : undefined}
         attachments={fileLimits ? { limits: fileLimits, state: files } : undefined}
         back={pickedBack}
+        draft={draft}
       />
     </div>
   )

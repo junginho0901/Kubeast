@@ -139,6 +139,7 @@ func handleTracesGet(ctx context.Context, args map[string]interface{}, headers h
 		Hidden    int           `json:"hidden"`
 		Errors    int           `json:"errors"`
 		Truncated bool          `json:"truncated"`
+		Partial   bool          `json:"partial"`
 	}
 	if out, done, err := tracesGet(ctx, headers, namespace, "/traces/trace/"+url.PathEscape(traceID), q, &reply); done {
 		return out, err
@@ -147,6 +148,9 @@ func handleTracesGet(ctx context.Context, args map[string]interface{}, headers h
 	edgeChars := 0
 	if edgeGap() {
 		edgeChars = addTraceEdges(ctx, edges, reply.Spans)
+	}
+	if reply.Partial {
+		edges["partial"] = "The trace store gave part of this trace: a span that is not here may exist."
 	}
 	if traceSpanTable() {
 		if spans, ok := traceSpansOf(reply.Spans); ok {
@@ -157,6 +161,14 @@ func handleTracesGet(ctx context.Context, args map[string]interface{}, headers h
 	truncated := reply.Truncated
 	if len(spans) > traceSpansCap {
 		spans, truncated = spans[:traceSpansCap], true
+	}
+	// host, node and container are the dashboards' colour bases; the model's answer stays what it was without them
+	for _, s := range spans {
+		if m, ok := s.(map[string]interface{}); ok {
+			delete(m, "host")
+			delete(m, "node")
+			delete(m, "container")
+		}
 	}
 	result := map[string]interface{}{
 		"trace_id": traceID, "namespace": namespaceOrAll(namespace), "spans": spans,

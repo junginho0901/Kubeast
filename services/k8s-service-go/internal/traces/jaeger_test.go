@@ -145,6 +145,13 @@ func TestJaegerSearchRequestAndResult(t *testing.T) {
 		t.Fatalf("effective %s", res.EffectiveQuery)
 	}
 
+	// the answer says how many traces were asked for, the cap where the caller asked for more
+	capped, err := search(s, self, `{ resource.service.name = "basket-api" }`, 100000, 0)
+	if err != nil || res.Limit != 7 || capped.Limit != s.cfg.MaxTraces {
+		t.Fatalf("limits %d %d (%v)", res.Limit, capped.Limit, err)
+	}
+	f.requests = f.requests[:1]
+
 	// the limit is not the store's: the scope drops traces after it
 	if _, err := search(s, self, `{ resource.service.name = "basket-api" && name = "POST /items" }`, 7, 0); err != nil {
 		t.Fatal(err)
@@ -289,7 +296,7 @@ func TestJaegerOneNameForClusterAndNamespaceExcusesNothing(t *testing.T) {
 	if a := pathAttribute(true, "x", "x"); a != "" {
 		t.Fatal(a)
 	}
-	if inScope(map[string]string{}, map[string]string{"ns": "shop"}, pathAttribute(true, "cluster", "ns")) {
+	if inScope(map[string]string{}, map[string][]string{"ns": {"shop"}}, pathAttribute(true, "cluster", "ns")) {
 		t.Fatal("a missing namespace attribute was shown")
 	}
 }

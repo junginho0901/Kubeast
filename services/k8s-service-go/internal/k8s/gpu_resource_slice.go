@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/drarow"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // ========== ResourceSlices (cluster-scoped) ==========
@@ -52,7 +53,7 @@ func (s *Service) DescribeResourceSlice(ctx context.Context, name string) (map[s
 
 	// the claims holding this slice's devices, read here so the drawer does not list every claim itself
 	if claims, err := s.draClaims(ctx); err != nil {
-		result["allocations_error"] = err.Error()
+		result["allocations_error"] = response.Public(err)
 	} else {
 		result["allocations"] = drarow.SliceAllocations(obj, claims)
 	}

@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // MaxVerifyRows bounds one verification call; a longer range is verified in
@@ -142,7 +144,7 @@ func (r *Report) fail(seq int64, reason string) {
 func (v Verifier) checkObject(ctx context.Context, a Anchor, c *AnchorCheck) {
 	body, err := v.Objects.GetObject(ctx, a.ObjectKey)
 	if err != nil {
-		c.Error = err.Error()
+		c.Error = response.Public(err)
 		f := false
 		c.ObjectOK = &f
 		return
@@ -155,7 +157,7 @@ func (v Verifier) checkObject(ctx context.Context, a Anchor, c *AnchorCheck) {
 	}
 	var d Digest
 	if err := json.Unmarshal(body, &d); err != nil {
-		c.Error = "digest: " + err.Error()
+		c.Error = "digest: " + response.Public(err)
 		return
 	}
 	if len(d.AccessReviews) == 0 {
@@ -169,7 +171,7 @@ func (v Verifier) checkObject(ctx context.Context, a Anchor, c *AnchorCheck) {
 	}
 	have, err := v.Store.ReviewHashes(ctx, ids)
 	if err != nil {
-		c.Error = err.Error()
+		c.Error = response.Public(err)
 		return
 	}
 	reviewsOK := true

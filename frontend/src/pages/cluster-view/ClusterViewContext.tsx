@@ -79,8 +79,6 @@ export interface ClusterViewContextValue {
   podContextMenu: PodContextMenuPosition | null
   setPodContextMenu: (m: PodContextMenuPosition | null) => void
   deleteTargetPod: NodeBoxRow | null
-  deleteForce: boolean
-  setDeleteForce: (b: boolean) => void
   deleteError: string | null
   setDeleteError: (s: string | null) => void
   isDeletingPod: boolean

@@ -19,7 +19,7 @@ import { gpuPodsByNode } from './gpuNumbers'
 
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
 const chat: { current: { summary?: string; data?: Record<string, any> } | null } = { current: null }
-vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { summary?: string; data?: Record<string, any> } | null) => { chat.current = input } }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { source?: string; summary?: string; data?: Record<string, any> } | null) => { if (input && (input.source ?? 'base') === 'base') chat.current = input } }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {

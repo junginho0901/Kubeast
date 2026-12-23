@@ -136,6 +136,54 @@ func (c *Caps) Try(account string, kind Kind) (release func(), refusal Refusal) 
 	}, Taken
 }
 
+// TryN is Try for n places at once (one merged followed log of n pods): either all n are taken or none, whichever cap
+// refuses first, so a log that cannot hold every pod it asked for holds no pod at all. The n releases give the places
+// back one by one (a pod that ends gives its own back); each does so once. n below 1 takes nothing.
+func (c *Caps) TryN(account string, kind Kind, n int) (releases []func(), refusal Refusal) {
+	if n < 1 {
+		return nil, Taken
+	}
+	if c == nil {
+		releases = make([]func(), n)
+		for i := range releases {
+			releases[i] = func() {}
+		}
+		return releases, Taken
+	}
+	k := key{account, kind}
+	c.mu.Lock()
+	if c.max[kind] > 0 && c.open[k]+n > c.max[kind] {
+		c.mu.Unlock()
+		c.refused[kind].Add(1)
+		return nil, ByAccount
+	}
+	if c.server > 0 && c.total+n > c.server {
+		c.mu.Unlock()
+		c.serverRefused[kind].Add(1)
+		return nil, ByServer
+	}
+	c.open[k] += n
+	c.total += n
+	c.mu.Unlock()
+	releases = make([]func(), n)
+	for i := range releases {
+		var once sync.Once
+		releases[i] = func() {
+			once.Do(func() {
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				c.total--
+				if c.open[k] <= 1 {
+					delete(c.open, k)
+					return
+				}
+				c.open[k]--
+			})
+		}
+	}
+	return releases, Taken
+}
+
 // Total is how many places of every account and kind are held now.
 func (c *Caps) Total() int {
 	if c == nil {

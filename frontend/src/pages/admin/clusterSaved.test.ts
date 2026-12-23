@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import i18next from 'i18next'
@@ -40,6 +41,9 @@ describe('Edit cluster: Save refused', () => {
 describe('Edit cluster: Save went through', () => {
   it('names the cluster and what was saved, in en and ko, and the page that holds it keeps it until closed', () => {
     expect(savedGroups({ display_name: 'x', log_search_url: 'a', log_search_tenant: 'b', trace_store_url: 'c', prometheus_auth: { type: 'none' } })).toEqual(['name', 'logSearch', 'traceStore', 'prometheus'])
+    // a color and label saved alone is told as such, and clearing them (null) too
+    expect(savedGroups({ display_mark: { color: 'red', label: 'PROD' } })).toEqual(['mark'])
+    expect(savedGroups({ display_mark: null })).toEqual(['mark'])
     announceDone('/admin/clusters', 'cluster.admin.saved', 'Saved {{name}}: {{what}}', { name: 'prod-a', groups: ['logSearch', 'traceStore'] })
     const d = doneNoticeNow()!
     expect(doneText((k, o) => i18n.t(k, o) as string, d)).toBe('Saved prod-a: log search, trace store')
@@ -92,7 +96,7 @@ describe('Clusters list: badges', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, enabled: false } } })
     qc.setQueryData(['clusters-all'], [c])
     qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
-    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(AdminClusters)))
+    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(AdminClusters))))
     expect(out).toMatch(/<span class="block truncate" title="https:\/\/a+\.example:6443">[^<]*<\/span><span class="mt-1 flex min-h-5 flex-wrap gap-1" data-testid="cluster-badges-c1">/)
     expect(out).toContain('title="https://l.example" data-testid="cluster-logsearch-own"')
     expect(out).not.toMatch(/<td class="[^"]*truncate/)
@@ -103,7 +107,7 @@ describe('Clusters list: badges', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, enabled: false } } })
     qc.setQueryData(['clusters-all'], [c])
     qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
-    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(AdminClusters)))
+    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(AdminClusters))))
     expect(out).toContain('title="https://api.example:6443"')
     expect(out).not.toContain('cluster-badges-c2')
   })
@@ -112,7 +116,7 @@ describe('Clusters list: badges', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, enabled: false } } })
     qc.setQueryData(['clusters-all'], [c])
     qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
-    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(AdminClusters)))
+    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(AdminClusters))))
     expect(out).toMatch(/class="mt-1 flex min-h-5 flex-wrap gap-1" data-testid="cluster-badges-c3"/)
   })
 })

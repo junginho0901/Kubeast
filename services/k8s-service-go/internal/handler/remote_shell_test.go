@@ -50,7 +50,10 @@ type fakeExecutor struct {
 	result         error
 	endAfterPrompt bool
 	endOnEOT       bool
-	gotCfg         *rest.Config
+	// blockAfterEOF holds the stream open after stdin closes until the context ends and then returns its error, as the
+	// API server's stream does for a container that goes on running.
+	blockAfterEOF bool
+	gotCfg        *rest.Config
 
 	mu    sync.Mutex
 	stdin []byte
@@ -82,6 +85,10 @@ func (f *fakeExecutor) StreamWithContext(ctx context.Context, o remotecommand.St
 			}
 		}
 		if err != nil {
+			if f.blockAfterEOF {
+				<-ctx.Done()
+				return ctx.Err()
+			}
 			return f.result
 		}
 	}
@@ -107,7 +114,7 @@ func bridge(t *testing.T, fake *fakeExecutor) (*websocket.Conn, <-chan error) {
 			return
 		}
 		defer conn.Close()
-		done <- streamShell(r.Context(), conn, readFrames(r.Context(), conn), &rest.Config{Host: "https://k8s.example:6443", Impersonate: rest.ImpersonationConfig{UserName: "u@example.com"}}, &url.URL{Path: "/x"}, nil, "")
+		done <- streamShell(r.Context(), conn, readFrames(r.Context(), conn), &rest.Config{Host: "https://k8s.example:6443", Impersonate: rest.ImpersonationConfig{UserName: "u@example.com"}}, &url.URL{Path: "/x"}, nil, "", shellFull)
 	}))
 	t.Cleanup(srv.Close)
 	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
@@ -262,5 +269,136 @@ func TestRecordingNoticeFollowsTheScreenLanguage(t *testing.T) {
 		if got := recordingNotice("r1", lang); got != "\r\n"+want+"\r\n" {
 			t.Errorf("lang %q: %q, want %q", lang, got, want)
 		}
+	}
+}
+
+// shellFull is what an exec and a node shell ask of the bridge.
+var shellFull = shellOptions{firstEnter: true, hangup: true, stdin: true, tty: true}
+
+// queueWindow is a queued window whose drain is not running: what a window holds while its drain waits on a socket.
+func queueWindow(t *testing.T) *shellWriter {
+	t.Helper()
+	serverConn := make(chan *websocket.Conn, 1)
+	up := websocket.Upgrader{}
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		c, err := up.Upgrade(rw, r, nil)
+		if err != nil {
+			return
+		}
+		serverConn <- c
+	}))
+	t.Cleanup(srv.Close)
+	client, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	sc := <-serverConn
+	w := &shellWriter{conn: sc, q: newOutQueue()}
+	w.register()
+	t.Cleanup(func() {
+		w.unregister()
+		client.Close()
+		sc.Close()
+	})
+	return w
+}
+
+// A window that is cut stops counting against its server at once, while its frames are still queued: a window that
+// keeps up is not cut for them, and the server's total returns to where it was, once, whatever is written after.
+func TestACutWindowsQueueStopsCountingAgainstTheServerAtOnce(t *testing.T) {
+	origBudget := boundedServerBytes
+	boundedServerBytes = 256 << 10
+	t.Cleanup(func() { boundedServerBytes = origBudget })
+	boundedQueues.mu.Lock()
+	left := len(boundedQueues.all)
+	boundedQueues.mu.Unlock()
+	if left != 0 || boundedQueues.total.Load() != 0 {
+		t.Fatalf("a window of an earlier test is still registered (%d windows, %d bytes): the total is not this test's alone", left, boundedQueues.total.Load())
+	}
+
+	good := queueWindow(t)
+	hog1 := queueWindow(t)
+	hog2 := queueWindow(t)
+	// A frame is 8 KiB + 1 byte, the budget 256 KiB, so the 32nd frame written to both is the first to cross it. hog1
+	// gets two frames first and then the two take turns, so the 32nd frame is hog2's write and hog1, with 17 frames to
+	// hog2's 15, is the one furthest behind: that write is taken, and the budget cuts the other window (the path that
+	// closes a window by another's write). hog2 then writes alone and is cut by its own 32nd frame (the path that
+	// closes the writer itself), which gives that frame back.
+	frame := make([]byte, 8*1024)
+	one := int64(len(frame) + 1)
+	for i := 0; i < 2; i++ {
+		if _, err := hog1.channel(shellStdout).Write(frame); err != nil {
+			t.Fatalf("a first frame of hog1 was refused: %v", err)
+		}
+	}
+	var crossing error
+	for i := 0; i < 64 && !hog1.q.cut.Load(); i++ {
+		if _, err := hog1.channel(shellStdout).Write(frame); err != nil {
+			t.Fatalf("hog1 was refused before the budget was crossed: %v", err)
+		}
+		_, crossing = hog2.channel(shellStdout).Write(frame)
+	}
+	if crossing != nil {
+		t.Fatalf("the write that crossed the budget was refused although another window was the one cut: %v", crossing)
+	}
+	if !hog1.q.cut.Load() || hog2.q.cut.Load() {
+		t.Fatalf("the budget should have cut hog1 (cut=%v) and not hog2 (cut=%v)", hog1.q.cut.Load(), hog2.q.cut.Load())
+	}
+	for i := 0; i < 64 && !hog2.q.cut.Load(); i++ {
+		_, _ = hog2.channel(shellStdout).Write(frame)
+	}
+	if !hog2.q.cut.Load() {
+		t.Fatal("hog2 was not cut by the budget")
+	}
+	if got, want := hog1.q.queued.Load(), 17*one; got != want {
+		t.Fatalf("hog1 holds %d bytes, want %d (its 17 frames, still queued)", got, want)
+	}
+	if got, want := hog2.q.queued.Load(), 31*one; got != want {
+		t.Fatalf("hog2 holds %d bytes, want %d (31 frames: the frame whose write cut it was given back)", got, want)
+	}
+
+	line := make([]byte, 16*1024)
+	if _, err := good.channel(shellStdout).Write(line); err != nil {
+		t.Fatalf("the window that keeps up was cut for the bytes of cut windows: %v", err)
+	}
+	if good.q.cut.Load() {
+		t.Fatal("the window that keeps up is cut")
+	}
+	if got := boundedQueues.total.Load(); got != int64(len(line)+1) {
+		t.Fatalf("the server total holds %d bytes, want only the window that keeps up (%d)", got, len(line)+1)
+	}
+
+	for _, w := range []*shellWriter{hog1, hog2, good} {
+		go w.drain()
+		w.finish(nil)
+	}
+	if got := boundedQueues.total.Load(); got != 0 {
+		t.Fatalf("the server total is %d bytes off after every window ended", got)
+	}
+
+	// a write after the window left is refused and counts for nothing
+	if _, err := good.channel(shellStdout).Write([]byte("late")); err == nil {
+		t.Fatal("a write after the window left was taken")
+	}
+	if got := boundedQueues.total.Load(); got != 0 {
+		t.Fatalf("a write after the window left stays in the server total: %d bytes", got)
+	}
+}
+
+// A frame given back after the window finished (the warning goroutine of a shell can write while the window ends)
+// leaves the queue at 0, not below it, and the server's total as it was.
+func TestAFinishedWindowsReleaseNeverMakesItsQueueNegative(t *testing.T) {
+	w := queueWindow(t)
+	before := boundedQueues.total.Load()
+	if _, ok, _ := w.charge(100); !ok {
+		t.Fatal("the window refused a frame")
+	}
+	w.unregister()
+	w.release(100)
+	if got := w.q.queued.Load(); got != 0 {
+		t.Fatalf("the queue of a finished window holds %d bytes after a frame was given back, want 0", got)
+	}
+	if got := boundedQueues.total.Load(); got != before {
+		t.Fatalf("the server total moved by %d for a window that was already out of it", got-before)
 	}
 }

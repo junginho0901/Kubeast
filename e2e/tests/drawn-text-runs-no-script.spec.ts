@@ -419,9 +419,11 @@ test.describe.serial('Drawn text runs no script: a pod\'s logs and events', () =
     await page.getByTestId('cluster-view-pod').filter({ hasText: pod }).first().click()
 
     if (files) await expect(page.getByTestId('log-source-stdout')).toHaveAttribute('aria-pressed', 'true')
-    const stdout = page.locator('pre.whitespace-pre-wrap').first()
+    const stdout = page.getByTestId('pod-log-box')
     await expect(stdout).toContainText(PLANTED[PLANTED.length - 1], { timeout: 15_000 })
-    // the tab follows the log with its times: each line is a time, then the words the pod wrote
+    // with Timestamps on (the tab's start) each line is a time, then the words the pod wrote
+    await expect(page.getByTestId('log-timestamps')).toHaveAttribute('aria-pressed', 'true')
+    await expect(stdout.locator('[data-row]').first()).toHaveText(LINE_TIME)
     const lines = (await stdout.innerText()).trimEnd().split('\n')
     for (const line of lines) expect(line).toMatch(LINE_TIME)
     expect(lines.map((line) => line.replace(LINE_TIME, ''))).toEqual(PLANTED)
@@ -590,7 +592,7 @@ test.describe.serial('Drawn text runs no script: resource names', () => {
     await page.addInitScript(() => localStorage.setItem('advanced-search-resources', JSON.stringify(['roles', 'rolebindings'])))
     await page.goto(`/cluster/search?cluster=${CLUSTER}`)
     await page.getByTestId('advanced-search-namespace').click()
-    await page.getByRole('button', { name: ns, exact: true }).click()
+    await page.getByRole('option', { name: ns, exact: true }).click()
     await page.locator('.monaco-editor').first().click()
     await page.keyboard.type('true')
     const results = page.locator('main table tbody:not([aria-hidden])').first()

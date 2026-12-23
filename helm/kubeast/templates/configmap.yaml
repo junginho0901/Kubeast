@@ -15,26 +15,26 @@ data:
   WS_HEARTBEAT_INTERVAL: "30"
   JWT_ISSUER: "kubeast-auth"
   JWT_AUDIENCE: "kubeast"
-  JWT_EXPIRES_MINUTES: {{ .Values.auth.tokenTTLMinutes | quote }}
-  SESSION_ABSOLUTE_HOURS: {{ .Values.auth.sessionAbsoluteHours | quote }}
+  JWT_EXPIRES_MINUTES: {{ include "kubeast.quoteNumber" .Values.auth.tokenTTLMinutes }}
+  SESSION_ABSOLUTE_HOURS: {{ include "kubeast.quoteNumber" .Values.auth.sessionAbsoluteHours }}
   ACCESS_REQUESTS_ENABLED: {{ .Values.auth.accessRequests.enabled | quote }}
-  ACCESS_REQUESTS_MAX_HOURS: {{ .Values.auth.accessRequests.maxHours | quote }}
+  ACCESS_REQUESTS_MAX_HOURS: {{ include "kubeast.quoteNumber" .Values.auth.accessRequests.maxHours }}
   ACCESS_REQUESTS_ROLES: {{ join "," .Values.auth.accessRequests.roles | quote }}
-  ACCESS_REQUESTS_SWEEP_SEC: {{ .Values.auth.accessRequests.sweepSeconds | quote }}
+  ACCESS_REQUESTS_SWEEP_SEC: {{ include "kubeast.quoteNumber" .Values.auth.accessRequests.sweepSeconds }}
   ACCESS_HELP_TEXT: {{ .Values.auth.accessHelp.text | default "" | quote }}
   ACCESS_HELP_URL: {{ .Values.auth.accessHelp.url | default "" | quote }}
   API_KEYS_ENABLED: {{ .Values.auth.apiKeys.enabled | quote }}
-  API_KEYS_MAX_DAYS: {{ .Values.auth.apiKeys.maxDays | quote }}
+  API_KEYS_MAX_DAYS: {{ include "kubeast.quoteNumber" .Values.auth.apiKeys.maxDays }}
   ACCESS_REVIEW_ENABLED: {{ .Values.auth.accessReview.enabled | quote }}
-  ACCESS_REVIEW_DORMANT_DAYS: {{ .Values.auth.accessReview.dormantDays | quote }}
-  ACCESS_REVIEW_INTERVAL_DAYS: {{ .Values.auth.accessReview.intervalDays | quote }}
+  ACCESS_REVIEW_DORMANT_DAYS: {{ include "kubeast.quoteNumber" .Values.auth.accessReview.dormantDays }}
+  ACCESS_REVIEW_INTERVAL_DAYS: {{ include "kubeast.quoteNumber" .Values.auth.accessReview.intervalDays }}
   DORMANT_ACCOUNTS_ENABLED: {{ .Values.auth.dormantAccounts.enabled | quote }}
-  DORMANT_ACCOUNTS_DAYS: {{ .Values.auth.dormantAccounts.days | quote }}
+  DORMANT_ACCOUNTS_DAYS: {{ include "kubeast.quoteNumber" .Values.auth.dormantAccounts.days }}
   DORMANT_ACCOUNTS_EXEMPT_ADMINS: {{ .Values.auth.dormantAccounts.exemptAdmins | quote }}
-  DORMANT_ACCOUNTS_SWEEP_HOURS: {{ .Values.auth.dormantAccounts.sweepHours | quote }}
+  DORMANT_ACCOUNTS_SWEEP_HOURS: {{ include "kubeast.quoteNumber" .Values.auth.dormantAccounts.sweepHours }}
   ALLOW_REGISTRATION: {{ .Values.auth.allowRegistration | quote }}
   BOOTSTRAP_DEMO_USERS: {{ .Values.auth.bootstrapDemoUsers | quote }}
-  PASSWORD_MIN_LENGTH: {{ .Values.auth.passwordMinLength | quote }}
+  PASSWORD_MIN_LENGTH: {{ include "kubeast.quoteNumber" .Values.auth.passwordMinLength }}
   PASSWORD_LOGIN: {{ .Values.auth.passwordLogin | quote }}
   OIDC_ENABLED: {{ .Values.auth.oidc.enabled | quote }}
   {{- with .Values.auth.oidc }}
@@ -74,7 +74,10 @@ data:
   NODE_SHELL_ENABLED: {{ .Values.nodeShell.enabled | quote }}
   NODE_SHELL_NAMESPACE: {{ .Values.nodeShell.namespace | quote }}
   NODE_SHELL_IMAGES: {{ join "," .Values.nodeShell.images | quote }}
-  NODE_SHELL_TIMEOUT_SEC: {{ .Values.nodeShell.timeoutSeconds | quote }}
+  NODE_SHELL_TIMEOUT_SEC: {{ include "kubeast.quoteNumber" .Values.nodeShell.timeoutSeconds }}
+  POD_DEBUG_ENABLED: {{ .Values.podDebug.enabled | quote }}
+  POD_DEBUG_IMAGES: {{ join "," .Values.podDebug.images | quote }}
+  POD_DEBUG_TIMEOUT_SEC: {{ include "kubeast.quoteNumber" .Values.podDebug.timeoutSeconds }}
   SESSION_RECORDING_ENABLED: {{ .Values.sessionRecording.enabled | quote }}
   {{- with .Values.sessionRecording }}
   {{- if .enabled }}
@@ -83,7 +86,7 @@ data:
   {{- end }}
   SESSION_RECORDING_REQUIRED: {{ .required | quote }}
   SESSION_RECORDING_MAX_BYTES: {{ .maxBytes | int64 | quote }}
-  SESSION_RECORDING_CHUNK_SEC: {{ .chunkSeconds | quote }}
+  SESSION_RECORDING_CHUNK_SEC: {{ include "kubeast.quoteNumber" .chunkSeconds }}
   SESSION_RECORDING_STORAGE: {{ .storage | quote }}
   SESSION_RECORDING_S3_BUCKET: {{ .s3.bucket | quote }}
   SESSION_RECORDING_S3_PREFIX: {{ .s3.prefix | quote }}
@@ -328,23 +331,23 @@ data:
   AI_EDGE_GAP: {{ dig "edgeGap" false .Values.ai | quote }}
   AI_CAUSE_DISCOVERY: {{ dig "causeDiscovery" false .Values.ai | quote }}
   AI_CAUSE_MODE: {{ dig "causeMode" false .Values.ai | quote }}
-  AI_CHAT_MAX_STEPS: {{ dig "maxSteps" 20 .Values.ai.chat | quote }}
-  AI_CHAT_HISTORY_MESSAGES: {{ .Values.ai.chat.historyMessages | quote }}
+  AI_CHAT_MAX_STEPS: {{ include "kubeast.quoteNumber" (dig "maxSteps" 20 .Values.ai.chat) }}
+  AI_CHAT_HISTORY_MESSAGES: {{ include "kubeast.quoteNumber" .Values.ai.chat.historyMessages }}
   AI_CHAT_SUMMARY_ENABLED: {{ .Values.ai.chat.summary.enabled | quote }}
-  AI_CHAT_SUMMARY_MAX_CHARS: {{ .Values.ai.chat.summary.maxChars | quote }}
-  AI_CHAT_BUDGET_SESSION_TOKENS: {{ .Values.ai.chat.budget.sessionTokens | quote }}
-  AI_CHAT_BUDGET_USER_DAILY_TOKENS: {{ .Values.ai.chat.budget.userDailyTokens | quote }}
+  AI_CHAT_SUMMARY_MAX_CHARS: {{ include "kubeast.quoteNumber" .Values.ai.chat.summary.maxChars }}
+  AI_CHAT_BUDGET_SESSION_TOKENS: {{ include "kubeast.quoteNumber" .Values.ai.chat.budget.sessionTokens }}
+  AI_CHAT_BUDGET_USER_DAILY_TOKENS: {{ include "kubeast.quoteNumber" .Values.ai.chat.budget.userDailyTokens }}
   {{- /* ai.attachments (kubeast.attachments): rendered only when on, so an install with it off renders as before */}}
   {{- with include "kubeast.attachments" . | fromYaml }}
   AI_ATTACHMENTS_ENABLED: "true"
-  AI_ATTACHMENTS_MAX_IMAGES: {{ .maxImages | quote }}
-  AI_ATTACHMENTS_MAX_IMAGE_MB: {{ .maxImageMB | quote }}
+  AI_ATTACHMENTS_MAX_IMAGES: {{ include "kubeast.quoteNumber" .maxImages }}
+  AI_ATTACHMENTS_MAX_IMAGE_MB: {{ include "kubeast.quoteNumber" .maxImageMB }}
   AI_ATTACHMENTS_IMAGE_MAX_EDGE: {{ .imageMaxEdge | quote }}
-  AI_ATTACHMENTS_MAX_TEXT_FILES: {{ .maxTextFiles | quote }}
-  AI_ATTACHMENTS_MAX_TEXT_FILE_MB: {{ .maxTextFileMB | quote }}
-  AI_ATTACHMENTS_MAX_TEXT_CHARS: {{ .maxTextChars | quote }}
+  AI_ATTACHMENTS_MAX_TEXT_FILES: {{ include "kubeast.quoteNumber" .maxTextFiles }}
+  AI_ATTACHMENTS_MAX_TEXT_FILE_MB: {{ include "kubeast.quoteNumber" .maxTextFileMB }}
+  AI_ATTACHMENTS_MAX_TEXT_CHARS: {{ include "kubeast.quoteNumber" .maxTextChars }}
   AI_ATTACHMENTS_MAX_REQUEST_MB: {{ .maxRequestMB | quote }}
-  AI_ATTACHMENTS_RESEND_TURNS: {{ .resendTurns | quote }}
+  AI_ATTACHMENTS_RESEND_TURNS: {{ include "kubeast.quoteNumber" .resendTurns }}
   {{- end }}
   AI_RULE_CARDS_CHAT: {{ .Values.ai.ruleCards.chat | quote }}
   AI_RULE_CARDS_INVESTIGATIONS: {{ .Values.ai.ruleCards.investigations | quote }}
@@ -352,11 +355,11 @@ data:
   AI_RULE_CARDS: {{ .Values.ai.ruleCards.cards | default (list) | toJson | quote }}
   AI_RULE_CARDS_REMOVE: {{ .Values.ai.ruleCards.remove | default (list) | join "," | quote }}
   AI_CLAUDE_CODE_ENABLED: {{ .Values.ai.providers.claudeCode.enabled | quote }}
-  AI_CLAUDE_CODE_MAX_CONCURRENT: {{ .Values.ai.providers.claudeCode.maxConcurrent | quote }}
+  AI_CLAUDE_CODE_MAX_CONCURRENT: {{ include "kubeast.quoteNumber" .Values.ai.providers.claudeCode.maxConcurrent }}
   AI_CLAUDE_CODE_MAX_CONCURRENT_TOTAL: {{ dig "maxConcurrentTotal" 0 .Values.ai.providers.claudeCode | int64 | quote }}
   AI_CLAUDE_CODE_QUEUE_WAIT: {{ dig "queueWaitSeconds" 60 .Values.ai.providers.claudeCode | int64 | quote }}
-  AI_CLAUDE_CODE_TURN_TIMEOUT: {{ .Values.ai.providers.claudeCode.turnTimeoutSeconds | quote }}
-  AI_CLAUDE_CODE_MAX_TURNS: {{ .Values.ai.providers.claudeCode.maxTurns | quote }}
+  AI_CLAUDE_CODE_TURN_TIMEOUT: {{ include "kubeast.quoteNumber" .Values.ai.providers.claudeCode.turnTimeoutSeconds }}
+  AI_CLAUDE_CODE_MAX_TURNS: {{ include "kubeast.quoteNumber" .Values.ai.providers.claudeCode.maxTurns }}
   MCP_ENABLED: {{ .Values.mcp.enabled | quote }}
   MCP_WRITE_TOOLS: {{ .Values.mcp.writeTools | quote }}
   {{- if eq (include "kubeast.mcpOAuth" .) "true" }}
@@ -371,13 +374,13 @@ data:
   AUDIT_SINK_SECRETS_DIR: /etc/kubeast/audit-sinks/secrets
   {{- end }}
   AUDIT_INTEGRITY_ENABLED: {{ .Values.audit.integrity.enabled | quote }}
-  AUDIT_INTEGRITY_SEAL_SEC: {{ .Values.audit.integrity.sealSeconds | quote }}
+  AUDIT_INTEGRITY_SEAL_SEC: {{ include "kubeast.quoteNumber" .Values.audit.integrity.sealSeconds }}
   AUDIT_INTEGRITY_ANCHOR_SINK: {{ .Values.audit.integrity.anchor.sink | quote }}
-  AUDIT_INTEGRITY_ANCHOR_HOURS: {{ .Values.audit.integrity.anchor.hours | quote }}
+  AUDIT_INTEGRITY_ANCHOR_HOURS: {{ include "kubeast.quoteNumber" .Values.audit.integrity.anchor.hours }}
   MIGRATIONS_MODE: {{ .Values.migrations.mode | quote }}
-  RETENTION_AUDIT_DAYS: {{ .Values.retention.auditDays | quote }}
-  RETENTION_CHAT_DAYS: {{ .Values.retention.chatDays | quote }}
-  RETENTION_REVIEW_DAYS: {{ .Values.retention.reviewDays | quote }}
+  RETENTION_AUDIT_DAYS: {{ include "kubeast.quoteNumber" .Values.retention.auditDays }}
+  RETENTION_CHAT_DAYS: {{ include "kubeast.quoteNumber" .Values.retention.chatDays }}
+  RETENTION_REVIEW_DAYS: {{ include "kubeast.quoteNumber" .Values.retention.reviewDays }}
   RETENTION_INVESTIGATION_DAYS: {{ .Values.retention.investigationDays | int64 | quote }}
   TOOL_SERVER_USE_INCLUSTER: "false"
   {{- /* The modules turned on besides console, those with a contract in files/modules (modules.<name>.enabled, the
@@ -390,12 +393,22 @@ data:
   {{- $modulesOn = append $modulesOn $name }}
   {{- end }}
   {{- end }}
+  {{- /* dashboards' temporary switch is named too (dashboards-temporary), so the new-dashboard screen asks the service only while it is on */}}
+  {{- if and (has "dashboards" $modulesOn) (eq (toString (dig "enabled" false (dig "dashboards" "temporary" (dict) ($.Values.modules | default dict)))) "true") }}
+  {{- $modulesOn = append $modulesOn "dashboards-temporary" }}
+  {{- end }}
   {{- with $modulesOn }}
   MODULES_ON: {{ join "," . | quote }}
+  {{- end }}
+  {{- /* The AI tools of those modules, from their contracts (kubeast.moduleAITools), which ai-service offers in the
+       chat: written only while one has tools */}}
+  {{- with include "kubeast.moduleAITools" . }}
+  MODULE_AI_TOOLS: {{ . | quote }}
   {{- end }}
   # Feature flags — wired to frontend via /api/v1/cluster/features.
   PROMETHEUS_ENABLED: {{ .Values.features.prometheus.enabled | quote }}
   CLUSTER_STORE_ALLOWED_HOSTS: {{ join "," (dig "clusterStoreAllowedHosts" (list) .Values.features) | quote }}
+  CLUSTER_STORES_MAX_PER_SIGNAL: {{ dig "clusterStores" "maxPerSignal" 5 .Values.features | int | quote }}
   PROMETHEUS_URL: {{ .Values.features.prometheus.url | quote }}
 {{- with .Values.features.prometheus.tenant }}
   PROMETHEUS_TENANT: {{ . | quote }}
@@ -410,8 +423,8 @@ data:
 {{- end }}
 {{- end }}
   PROMETHEUS_SERVICE: {{ .Values.features.prometheus.service | default "" | quote }}
-  ISSUES_EVENT_WINDOW_MINUTES: {{ .Values.features.issues.eventWindowMinutes | quote }}
-  OPTIMIZATION_WINDOW_HOURS: {{ .Values.features.optimization.windowHours | quote }}
+  ISSUES_EVENT_WINDOW_MINUTES: {{ include "kubeast.quoteNumber" .Values.features.issues.eventWindowMinutes }}
+  OPTIMIZATION_WINDOW_HOURS: {{ include "kubeast.quoteNumber" .Values.features.optimization.windowHours }}
   COST_ENABLED: {{ .Values.features.cost.enabled | quote }}
   POLICY_REPORTS_ENABLED: {{ .Values.features.policyReports.enabled | quote }}
   ALERT_INVESTIGATION_ENABLED: {{ .Values.features.alertInvestigation.enabled | quote }}
@@ -468,10 +481,10 @@ data:
   AUTH_INVESTIGATOR_TOKEN_URL: "http://auth-service:8004/api/v1/auth/internal/investigator-token"
   INVESTIGATOR_TOKEN_MINUTES: {{ add (div (int .Values.features.alertInvestigation.timeoutSeconds) 60) 5 | quote }}
   HYGIENE_ENABLED: {{ .Values.features.hygiene.enabled | quote }}
-  HYGIENE_INTERVAL_DAYS: {{ .Values.features.hygiene.intervalDays | quote }}
+  HYGIENE_INTERVAL_DAYS: {{ include "kubeast.quoteNumber" .Values.features.hygiene.intervalDays }}
   HYGIENE_EXCLUDE_NAMESPACES: {{ join "," .Values.features.hygiene.excludeNamespaces | quote }}
-  HYGIENE_TLS_WARN_DAYS: {{ .Values.features.hygiene.tlsWarnDays | quote }}
-  HYGIENE_TLS_CRITICAL_DAYS: {{ .Values.features.hygiene.tlsCriticalDays | quote }}
+  HYGIENE_TLS_WARN_DAYS: {{ include "kubeast.quoteNumber" .Values.features.hygiene.tlsWarnDays }}
+  HYGIENE_TLS_CRITICAL_DAYS: {{ include "kubeast.quoteNumber" .Values.features.hygiene.tlsCriticalDays }}
   HYGIENE_RELIABILITY_CHECKS: {{ dig "reliabilityChecks" false .Values.features.hygiene | quote }}
   ISSUES_WIDER: {{ dig "issuesWider" false .Values.features | quote }}
   IN_PLACE_RESIZE_ENABLED: {{ .Values.features.inPlaceResize.enabled | quote }}
@@ -489,7 +502,7 @@ data:
 {{- end }}
   LOG_FILES_PATHS: {{ join "," .paths | quote }}
   LOG_FILES_NAMESPACES: {{ join "," .namespaces | quote }}
-  LOG_FILES_MAX_LINES: {{ .maxLines | quote }}
+  LOG_FILES_MAX_LINES: {{ include "kubeast.quoteNumber" .maxLines }}
 {{- end }}
 {{- end }}
 {{- with .Values.features.logSearch }}
@@ -509,6 +522,7 @@ data:
   {{- fail (printf "features.logSearch.proxy.%s must be a whole number, 0 (the default) or more (got %v)" $key $value) }}
 {{- end }}
 {{- end }}
+{{- include "kubeast.checkStoreReadWait" (dict "root" $ "path" "features.logSearch" "timeout" .timeout "queue" (dig "proxy" "queueSeconds" 0 . | default (include "kubeast.logSearchDefaultQueueSeconds" $))) }}
 {{- $urlTurns := dig "urlConcurrency" 0 . }}
 {{- if not (and (include "kubeast.wholeNumber" $urlTurns) (ge (int $urlTurns) 0)) }}
   {{- fail (printf "features.logSearch.urlConcurrency must be a whole number, 0 (no limit) or more (got %v)" $urlTurns) }}
@@ -541,9 +555,12 @@ data:
   LOG_SEARCH_CLUSTERS: {{ join "," $pairs | quote }}
   LOG_SEARCH_DEFAULT_RANGE: {{ .defaultRange | quote }}
   LOG_SEARCH_MAX_RANGE: {{ .maxRange | quote }}
-  LOG_SEARCH_MAX_LINES: {{ .maxLines | quote }}
+  {{- with .maxRangeSelector }}
+  LOG_SEARCH_MAX_RANGE_SELECTOR: {{ . | quote }}
+  {{- end }}
+  LOG_SEARCH_MAX_LINES: {{ include "kubeast.quoteNumber" .maxLines }}
   LOG_SEARCH_TIMEOUT: {{ .timeout | quote }}
-  LOG_SEARCH_PER_USER_PER_MINUTE: {{ .perUserPerMinute | quote }}
+  LOG_SEARCH_PER_USER_PER_MINUTE: {{ include "kubeast.quoteNumber" .perUserPerMinute }}
   LOG_SEARCH_LOGQL: {{ .logql | default false | quote }}
   LOG_SEARCH_QUERY_MAX_BYTES: {{ dig "queryMaxBytes" 0 . | int64 | quote }}
   LOG_SEARCH_SERVICE: {{ .service | default "" | quote }}
@@ -613,6 +630,7 @@ data:
 {{- end }}
 {{- end }}
 {{- end }}
+{{- include "kubeast.checkStoreReadWait" (dict "root" $ "path" "features.traceStore" "timeout" .timeout "queue" 0) }}
   TRACE_STORE_URL: {{ .url | quote }}
 {{- if eq $backend "jaeger" }}
   TRACE_STORE_BACKEND: "jaeger"
@@ -630,9 +648,31 @@ data:
   TRACE_STORE_CLUSTERS: {{ join "," $pairs | quote }}
   TRACE_STORE_DEFAULT_RANGE: {{ .defaultRange | quote }}
   TRACE_STORE_MAX_RANGE: {{ .maxRange | quote }}
-  TRACE_STORE_MAX_TRACES: {{ .maxTraces | quote }}
+  TRACE_STORE_MAX_TRACES: {{ include "kubeast.quoteNumber" .maxTraces }}
   TRACE_STORE_TIMEOUT: {{ .timeout | quote }}
-  TRACE_STORE_PER_USER_PER_MINUTE: {{ .perUserPerMinute | quote }}
+  TRACE_STORE_PER_USER_PER_MINUTE: {{ include "kubeast.quoteNumber" .perUserPerMinute }}
+{{- end }}
+{{- end }}
+{{- if and (eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true") .Values.features.profileStore.enabled }}
+{{- with .Values.features.profileStore }}
+{{- if and (or .url .clusters) (not (and (or (hasPrefix "http://" (.url | toString)) (hasPrefix "https://" (.url | toString))) .clusters)) }}
+  {{- fail "features.profileStore needs url (http:// or https://) and clusters (Kubeast cluster ID: value of labels.cluster) when enabled; both empty = every cluster names its own store" }}
+{{- end }}
+{{- include "kubeast.checkStoreReadWait" (dict "root" $ "path" "features.profileStore" "timeout" .timeout "queue" 0) }}
+  PROFILE_STORE_ENABLED: "true"
+  PROFILE_STORE_URL: {{ .url | quote }}
+  PROFILE_STORE_TENANT: {{ .tenant | quote }}
+  PROFILE_STORE_LABEL_CLUSTER: {{ .labels.cluster | quote }}
+  PROFILE_STORE_LABEL_NAMESPACE: {{ .labels.namespace | quote }}
+  PROFILE_STORE_LABEL_SERVICE: {{ .labels.service | quote }}
+  {{- $pairs := list }}
+  {{- range $id, $value := .clusters }}{{ $pairs = append $pairs (printf "%s=%s" $id $value) }}{{ end }}
+  PROFILE_STORE_CLUSTERS: {{ join "," $pairs | quote }}
+  PROFILE_STORE_DEFAULT_RANGE: {{ .defaultRange | quote }}
+  PROFILE_STORE_MAX_RANGE: {{ .maxRange | quote }}
+  PROFILE_STORE_MAX_NODES: {{ include "kubeast.quoteNumber" .maxNodes }}
+  PROFILE_STORE_TIMEOUT: {{ .timeout | quote }}
+  PROFILE_STORE_PER_USER_PER_MINUTE: {{ include "kubeast.quoteNumber" .perUserPerMinute }}
 {{- end }}
 {{- end }}
 {{- with .Values.features.networkFlows }}
@@ -652,10 +692,10 @@ data:
   NETWORK_FLOWS_RELAY: {{ .relay | quote }}
   NETWORK_FLOWS_DEFAULT_RANGE: {{ .defaultRange | quote }}
   NETWORK_FLOWS_MAX_RANGE: {{ .maxRange | quote }}
-  NETWORK_FLOWS_MAX_FLOWS: {{ .maxFlows | quote }}
-  NETWORK_FLOWS_GRAPH_MAX_FLOWS: {{ .graphMaxFlows | quote }}
+  NETWORK_FLOWS_MAX_FLOWS: {{ include "kubeast.quoteNumber" .maxFlows }}
+  NETWORK_FLOWS_GRAPH_MAX_FLOWS: {{ include "kubeast.quoteNumber" .graphMaxFlows }}
   NETWORK_FLOWS_TIMEOUT: {{ .timeout | quote }}
-  NETWORK_FLOWS_PER_USER_PER_MINUTE: {{ .perUserPerMinute | quote }}
+  NETWORK_FLOWS_PER_USER_PER_MINUTE: {{ include "kubeast.quoteNumber" .perUserPerMinute }}
 {{- if .tls.existingSecret }}
   NETWORK_FLOWS_TLS_CA_FILE: /etc/kubeast/network-flows/ca.crt
 {{- if .tls.clientCertificate }}
@@ -685,9 +725,9 @@ data:
   NETWORK_FLOW_MONITOR_CLUSTERS: {{ join "," $pairs | quote }}
   NETWORK_FLOW_MONITOR_DEFAULT_RANGE: {{ .defaultRange | quote }}
   NETWORK_FLOW_MONITOR_MAX_RANGE: {{ .maxRange | quote }}
-  NETWORK_FLOW_MONITOR_LIMIT: {{ .limit | quote }}
+  NETWORK_FLOW_MONITOR_LIMIT: {{ include "kubeast.quoteNumber" .limit }}
   NETWORK_FLOW_MONITOR_TIMEOUT: {{ .timeout | quote }}
-  NETWORK_FLOW_MONITOR_PER_USER_PER_MINUTE: {{ .perUserPerMinute | quote }}
+  NETWORK_FLOW_MONITOR_PER_USER_PER_MINUTE: {{ include "kubeast.quoteNumber" .perUserPerMinute }}
 {{- with .endpoint }}
   NETWORK_FLOW_MONITOR_ENDPOINT: {{ . | quote }}
 {{- end }}
@@ -718,9 +758,9 @@ data:
   ALERT_STORE_TENANT: {{ .tenant | quote }}
   ALERT_STORE_CLUSTER_LABEL: {{ .clusterLabel | quote }}
   ALERT_STORE_CLUSTERS: {{ join "," $pairs | quote }}
-  ALERT_STORE_MAX_ALERTS: {{ .maxAlerts | quote }}
+  ALERT_STORE_MAX_ALERTS: {{ include "kubeast.quoteNumber" .maxAlerts }}
   ALERT_STORE_TIMEOUT: {{ .timeout | quote }}
-  ALERT_STORE_PER_USER_PER_MINUTE: {{ .perUserPerMinute | quote }}
+  ALERT_STORE_PER_USER_PER_MINUTE: {{ include "kubeast.quoteNumber" .perUserPerMinute }}
   ALERT_STORE_SILENCES_ENABLED: {{ .silences | quote }}
   ALERT_STORE_SILENCE_MAX_HOURS: {{ .silenceMaxHours | int64 | quote }}
 {{- end }}

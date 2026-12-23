@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
-// The Alerts inbox's read, as AlertInbox makes it: its key holds the row count the page's height gives. A refused read
+// The Alerts inbox's read, as AlertInbox makes it: its key holds the read serverPageRead makes of the row count (under
+// Fit the first page is one block), which the page's height gives. A refused read
 // is not asked again when that count moves between 7 and 8 (the refusal notice changes the height); once the read is
 // not refused the count is the page's again. Run in react-dom with the few DOM parts it touches (nothing it renders is
 // an element, as in useSignInOnSessionEnd.test.ts).

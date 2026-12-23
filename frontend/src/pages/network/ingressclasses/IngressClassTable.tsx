@@ -151,7 +151,7 @@ export function IngressClassTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedIngressClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="network/ingressclasses" currentPage={currentPage} totalPages={totalPages} total={sortedIngressClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

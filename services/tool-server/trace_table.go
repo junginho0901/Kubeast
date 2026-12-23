@@ -357,7 +357,7 @@ func traceTable(ctx context.Context, traceID, namespace string, spans []*traceSp
 	for k, v := range edges {
 		result[k] = v
 	}
-	return marshalOrdered(result, []string{"trace_id", "namespace", "namespaces", "start", "trace_ms", "errors", "shown", "truncated", "hint", "cut",
+	return marshalOrdered(result, []string{"trace_id", "namespace", "namespaces", "start", "trace_ms", "errors", "shown", "partial", "truncated", "hint", "cut",
 		"hidden", "note", "edges", "edges_note", "columns", "table"}, []string{"legend", "attributes"})
 }
 

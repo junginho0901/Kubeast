@@ -1,13 +1,38 @@
+import path from 'node:path'
 import { test, expect } from '@playwright/test'
 
 import { pagerRange, readEveryPage } from './list-pages'
 import { sidebarStill } from './sidebar-screens'
+import { kitOn } from './kit-flag'
 
 // Monitoring page — split in Phase 0 (Monitoring.tsx 739 → 93 + 4
 // sub-files). Both tabs (Nodes / Pods) are mounted on demand so we
 // exercise both.
 
+// With the dashboards module on the page has a "More in Metrics" line above the cards, which pushes everything below it
+// down; with it off the line is not there. The pictures are of the page without it (its row is taken out of the layout, not
+// masked, so the pictures read the same in both states), and the test below holds that the line shows with the module on.
+const WITHOUT_METRICS_LINK = path.join(__dirname, 'monitoring-snapshot.css')
+
 test.describe('Monitoring', () => {
+  test('the More in Metrics line shows exactly while the dashboards module is on', async ({ page }) => {
+    const features = page.waitForResponse((r) => /\/api\/v1\/cluster\/features(\?|$)/.test(r.url()) && r.ok(), { timeout: 30_000 })
+    await page.goto('/monitoring')
+    const f = await (await features).json()
+    const on = ((f.modules?.enabled ?? []) as string[]).includes('dashboards')
+    // whether the run turned the module on is told from outside the product (E2E_DASHBOARDS=1): then a features answer without it fails
+    // (the line also needs Prometheus, a readable status and resource.pod.read, which the run's admin has)
+    if (kitOn('E2E_DASHBOARDS')) expect(on, 'E2E_DASHBOARDS=1 but features has no dashboards module').toBe(true)
+    const link = page.getByTestId('monitoring-more-in-metrics')
+    if (on) {
+      await expect(link).toBeVisible({ timeout: 15_000 })
+      await expect(link).toHaveAttribute('href', /^\/metrics/)
+    } else {
+      await expect(page.locator('h1.text-3xl').first()).toBeVisible()
+      await expect(link).toHaveCount(0)
+    }
+  })
+
   test('Nodes tab — initial render', async ({ page }) => {
     await page.goto('/monitoring')
     await page.waitForLoadState('networkidle')
@@ -30,7 +55,10 @@ test.describe('Monitoring', () => {
       // for this spec — 500/1.3M pixels (~0.04 %) is well below any
       // meaningful UI change.
       maxDiffPixels: 500,
+      stylePath: WITHOUT_METRICS_LINK,
       mask: [
+        // the menu lists a group more with a module on (Observability): the page is the picture, not the menu's entries
+        page.getByTestId('sidebar-nav'),
         page.locator('.bg-slate-700.rounded-lg'),
         // the node rows' live numbers and bars
         page.getByTestId('monitoring-node'),
@@ -55,6 +83,9 @@ test.describe('Monitoring', () => {
     await expect(page).toHaveScreenshot('monitoring-pods-empty.png', {
       fullPage: true,
       animations: 'disabled',
+      // the menu lists a group more with a module on (Observability): the page is the picture, not the menu's entries
+      mask: [page.getByTestId('sidebar-nav')],
+      stylePath: WITHOUT_METRICS_LINK,
     })
   })
 

@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // Recent flows and the Resource Graph's traffic lines from Calico's Whisker, on the kind cluster that
 // scripts/kind-calico.sh up registers (kubeast-calico: a control plane and a worker, Calico through the Tigera
@@ -58,7 +59,7 @@ test.describe('Recent flows and traffic lines from Calico', () => {
   })
 
   test('a Deployment’s recent flows: what Calico allowed and denied, and the policy that allowed it', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
+    skipUnlessKit('E2E_CALICO', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
     const body = await get(request, `/api/v1/cluster/namespaces/${NS}/networkflows`, { kind: 'Deployment', name: 'web', since: '5m' })
     expect(body).toMatchObject({ provider: 'calico', relay: 'calico-system/whisker:8443', mode: 'proxy' })
     const groups = body.groups as Group[]
@@ -82,7 +83,7 @@ test.describe('Recent flows and traffic lines from Calico', () => {
   })
 
   test('a web pod’s drawer reads its set’s flows as arriving from client and stranger', async ({ page }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
+    skipUnlessKit('E2E_CALICO', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
     const pod = kubectl!(`-n ${NS} get pods -l app=web -o jsonpath={.items[0].metadata.name}`)
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=${NS}&detail=Pod/${NS}/${pod}`)
     const section = page.getByTestId('netflow-section')
@@ -97,7 +98,7 @@ test.describe('Recent flows and traffic lines from Calico', () => {
   })
 
   test('the lines count a connection where it arrived', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
+    skipUnlessKit('E2E_CALICO', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
     const body = await get(request, '/api/v1/cluster/networktraffic', { namespaces: NS, source: 'relay', since: '5m' })
     expect(body).toMatchObject({ available: true, source: 'relay', provider: 'calico' })
     const lines = body.lines as Line[]
@@ -112,7 +113,7 @@ test.describe('Recent flows and traffic lines from Calico', () => {
   })
 
   test('the graph draws the lines from Whisker, and a dropped one opens the NetworkPolicy check', async ({ page }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
+    skipUnlessKit('E2E_CALICO', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Calico cluster with network flows (scripts/kind-calico.sh up)`)
     await page.goto(`/cluster/resource-graph?cluster=${CLUSTER}&namespace=${NS}`)
     await page.getByTestId('graph-view-traffic').click({ timeout: 20_000 })
     await expect(page.locator(`[aria-label="${NS}/client → ${NS}/web (TCP 80)"]`)).toHaveCount(1, { timeout: 30_000 })

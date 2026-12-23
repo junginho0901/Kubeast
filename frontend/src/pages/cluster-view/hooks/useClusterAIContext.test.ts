@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { PodNodeSummary } from '@/services/api'
 
-import { buildClusterViewSnapshot } from './useClusterAIContext'
+import { buildClusterViewSnapshot, clusterViewNodesUnreadSnapshot, clusterViewReadText, clusterViewUnreadSnapshot } from './useClusterAIContext'
 
 // What the floating chat is told about Cluster View: a node is ready as kubectl prints it (the first part of STATUS),
 // and while the map is searched its counts are of the pods found, next to the whole.
@@ -56,33 +56,36 @@ describe('buildClusterViewSnapshot', () => {
   })
 })
 
-describe('the Cluster View snapshot without a node map', () => {
-  const err = (status: number, detail: string) => Object.assign(new Error(detail), { response: { status, data: { detail } } })
-  it('says a map read that did not answer failed, with its reason', () => {
-    const snap = buildClusterViewSnapshot({ nodes: [], summary: undefined, selectedNamespace: 'all', summaryError: err(502, 'the cluster did not answer') })!
-    expect(snap.data).toEqual({ map_failed: { status: 502, reason: 'the cluster did not answer' } })
-    expect(snap.summary).toContain('could not be made')
-  })
-  it('says a refused map read was refused', () => {
-    const snap = buildClusterViewSnapshot({ nodes: [], summary: undefined, selectedNamespace: 'all', summaryError: err(403, 'forbidden') })!
-    expect(snap.data).toEqual({ map_refused: 'forbidden' })
-  })
-  it('sends nothing while the first read is on its way', () => {
-    expect(buildClusterViewSnapshot({ nodes: undefined, summary: undefined, selectedNamespace: 'all' })).toBeNull()
+describe('a map that could not be read', () => {
+  const say = (_key: string, fallback: string, o?: Record<string, unknown>) => fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => String(o?.[k]))
+  it('the page says why, and the layer says the same with the status or refusal', () => {
+    const failed = { response: { status: 500, data: { detail: 'index not ready' } }, message: 'x' }
+    expect(clusterViewReadText(failed, say)).toBe('Could not read the list: index not ready')
+    expect(clusterViewUnreadSnapshot(failed, clusterViewReadText(failed, say), 'all')).toMatchObject({
+      summary: 'cluster view · Could not read the list: index not ready',
+      data: { filters: { namespace: 'all' }, failed: { status: 500, reason: 'index not ready' } },
+    })
+    const refused = { response: { status: 403, data: { detail: 'pods is forbidden' } }, message: 'x' }
+    expect(clusterViewReadText(refused, say)).toContain('permission to view')
+    expect(clusterViewUnreadSnapshot(refused, 'x', 'web', 'api').data).toMatchObject({ filters: { namespace: 'web', search: 'api' }, refused: 'pods is forbidden' })
   })
 })
 
-describe('the Cluster View snapshot when the node list could not be read', () => {
-  it('sends the map and says the nodes were not read', () => {
-    const err = Object.assign(new Error('forbidden'), { response: { status: 403, data: { detail: 'forbidden' } } })
-    const snap = buildClusterViewSnapshot({ nodes: undefined, summary, selectedNamespace: 'all', nodesError: err })!
-    expect(snap).not.toBeNull()
-    expect(snap.data.nodes_refused).toBe('forbidden')
-    expect((snap.data.stats as Record<string, unknown>).total_pods).toBe(summary.all)
-    expect(snap.summary).not.toContain('nodes: 0')
+describe('a node list that could not be read, beside a map that was', () => {
+  it('sends the Pod counts and says the nodes were not read, with no count of nodes', () => {
+    const refused = { response: { status: 403, data: { detail: 'forbidden' } }, message: 'x' }
+    const snap = clusterViewNodesUnreadSnapshot(summary, refused, 'You do not have permission', 'all')
+    expect(snap.summary).toBe('cluster view · Pod: 12 · nodes: You do not have permission')
+    expect(snap.data).toMatchObject({ nodes_refused: 'forbidden', stats: { total_pods: 12, warning_pods: 2, error_pods: 1 } })
+    expect(snap.data.stats).not.toHaveProperty('total_nodes')
+    const failed = { response: { status: 502, data: { detail: 'no answer' } }, message: 'x' }
+    expect(clusterViewNodesUnreadSnapshot(summary, failed, 'x', 'web', 'api').data).toMatchObject({
+      filters: { namespace: 'web', search: 'api' }, nodes_failed: { status: 502, reason: 'no answer' }, stats: { matched_pods: 5 },
+    })
   })
-  it('sends nothing about nodes while their first read is on its way', () => {
-    const snap = buildClusterViewSnapshot({ nodes: undefined, summary, selectedNamespace: 'all' })
-    expect(snap === null || snap.data.nodes_refused === undefined).toBe(true)
+
+  it('sends nothing while the first reads are on their way', () => {
+    expect(buildClusterViewSnapshot({ nodes: undefined, summary, selectedNamespace: 'all' })).toBeNull()
+    expect(buildClusterViewSnapshot({ nodes: undefined, summary: undefined, selectedNamespace: 'all' })).toBeNull()
   })
 })

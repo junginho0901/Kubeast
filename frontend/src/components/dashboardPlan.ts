@@ -1,0 +1,202 @@
+// The plan of a dashboard the AI builder writes, as ai-service sends it beside the dashboards module's write
+// (app/services/ai/dashboard_plan.py plan_of): on the approval card when its check passed, under the call when it did
+// not. What the person reads before a dashboard is saved: its panels with their queries and what the check found of
+// each, its variables, its cluster, and for a change of a saved dashboard what the change adds, changes, keeps or removes.
+
+export interface PlanQuery {
+  refId: string
+  store: string
+  expr: string
+  check: string
+  series: number
+  message?: string
+  source?: string // the store it is read from, when not the cluster's default one
+}
+
+export interface PlanPanel {
+  id: string
+  title: string
+  kind: string
+  unit: string
+  queries: PlanQuery[]
+  problem?: string
+  change?: string
+  tries?: number
+}
+
+export interface PlanVariable {
+  name: string
+  kind: string
+  value: string
+  change?: string
+}
+
+// A field's value as the plan shows it (dashboard_plan.field_value): its text, and how many items and letters past it.
+export interface PlanValue {
+  text: string
+  more?: number
+  cut?: number
+}
+
+// What a write sets or changes besides panels and variables (dashboard_plan.fields_of): a create's visibility and each
+// member its document sets, or a change's added, changed or removed members with their values before and after.
+export interface PlanField {
+  field: string
+  change?: string
+  before?: PlanValue
+  after?: PlanValue
+}
+
+// The conversion report of a Grafana import (dashboard_builder.report_of): its counts and the first of each list.
+export interface PlanReport {
+  panels: number
+  counts: { preserved: number; dropped: number; adjusted: number; unsupported: number }
+  preserved: string[]
+  dropped: string[]
+  adjusted: { path: string; reason: string }[]
+  unsupported: { path: string; reason: string }[]
+}
+
+export interface DashboardPlan {
+  tool: string
+  title: string
+  name: string
+  cluster: string
+  time: { from: string; to: string }
+  variables: PlanVariable[]
+  panels: PlanPanel[]
+  schema: { path: string; message: string }[]
+  problems: number
+  checked: Record<string, number>
+  fields: PlanField[]
+  more_fields?: number
+  // each store a query was read over less than the dashboard's time of, with the seconds read (dashboard_builder)
+  shortened: { store: string; read_seconds: number; time_seconds: number }[]
+  more_panels?: number
+  // the templates the cluster has every metric of and this dashboard's queries share names with (dashboard_builder.template_hints)
+  templates: { id: string; title: string; shared: string[] }[]
+  removed?: { id: string; title: string }[]
+  // an import's plan: what the conversion did with each key of the Grafana document (the queries are not run)
+  report?: PlanReport
+}
+
+/** A length of time as a dashboard's time writes it: 30d, 6h, 15m or 45s (dashboard_builder.span_words). */
+export function spanText(seconds: number): string {
+  for (const [unit, size] of [['d', 86400], ['h', 3600], ['m', 60]] as const) {
+    if (seconds >= size && seconds % size === 0) return `${seconds / size}${unit}`
+  }
+  return `${seconds}s`
+}
+
+// The fields the plan names by a word of their own (dashboard_plan.FIELDS and the visibility); any other is its path.
+export const FIELD_NAMES: readonly string[] = ['visibility', 'title', 'name', 'description', 'folder', 'tags', 'namespaces', 'time', 'refresh', 'timezone', 'cursorSync', 'links', 'annotations', 'layout']
+
+// What a query's check found that keeps the dashboard from a card (dashboard_plan.PROBLEM_CHECKS).
+export const PROBLEM_CHECKS: ReadonlySet<string> = new Set(['error', 'empty', 'forbidden', 'out_of_scope', 'no_store'])
+export const CHECKS: readonly string[] = ['ok', 'empty', 'error', 'forbidden', 'out_of_scope', 'no_store', 'unchecked', 'kept', 'pending', 'time', 'busy']
+export const CHANGES: readonly string[] = ['added', 'changed', 'kept', 'removed']
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
+const known = (v: unknown, among: readonly string[]): string | undefined => (typeof v === 'string' && among.includes(v) ? v : undefined)
+
+function queryOf(v: unknown): PlanQuery | null {
+  if (!isObject(v)) return null
+  return { refId: text(v.refId), store: text(v.store), expr: text(v.expr), check: known(v.check, CHECKS) ?? 'pending', series: count(v.series), message: text(v.message) || undefined, source: text(v.source) || undefined }
+}
+
+function valueOf(v: unknown): PlanValue | undefined {
+  if (!isObject(v)) return undefined
+  return { text: text(v.text), more: count(v.more) || undefined, cut: count(v.cut) || undefined }
+}
+
+function fieldOf(v: unknown): PlanField | null {
+  if (!isObject(v) || typeof v.field !== 'string' || !v.field) return null
+  return { field: v.field, change: known(v.change, CHANGES), before: valueOf(v.before), after: valueOf(v.after) }
+}
+
+function panelOf(v: unknown): PlanPanel | null {
+  if (!isObject(v) || typeof v.id !== 'string') return null
+  const queries = Array.isArray(v.queries) ? v.queries.map(queryOf).filter((q): q is PlanQuery => q !== null) : []
+  return {
+    id: v.id, title: text(v.title), kind: text(v.kind), unit: text(v.unit), queries,
+    problem: text(v.problem) || undefined, change: known(v.change, CHANGES), tries: count(v.tries) || undefined,
+  }
+}
+
+function reportOf(v: unknown): PlanReport | undefined {
+  if (!isObject(v)) return undefined
+  const counts = isObject(v.counts) ? v.counts : {}
+  const names = (x: unknown): string[] => (Array.isArray(x) ? x.filter((n): n is string => typeof n === 'string') : [])
+  const findings = (x: unknown) => (Array.isArray(x) ? x.filter(isObject).map((f) => ({ path: text(f.path), reason: text(f.reason) })) : [])
+  return {
+    panels: count(v.panels),
+    counts: { preserved: count(counts.preserved), dropped: count(counts.dropped), adjusted: count(counts.adjusted), unsupported: count(counts.unsupported) },
+    preserved: names(v.preserved), dropped: names(v.dropped), adjusted: findings(v.adjusted), unsupported: findings(v.unsupported),
+  }
+}
+
+/** The plan a tool call carries, read as its shape says, or null for anything else. */
+export function planOf(value: unknown): DashboardPlan | null {
+  if (!isObject(value) || !Array.isArray(value.panels)) return null
+  const time = isObject(value.time) ? value.time : {}
+  const checked = isObject(value.checked) ? Object.fromEntries(Object.entries(value.checked).map(([k, v]) => [k, count(v)])) : {}
+  return {
+    tool: text(value.tool), title: text(value.title), name: text(value.name), cluster: text(value.cluster),
+    time: { from: text(time.from), to: text(time.to) },
+    variables: Array.isArray(value.variables)
+      ? value.variables.filter(isObject).map((v) => ({ name: text(v.name), kind: text(v.kind), value: text(v.value), change: known(v.change, CHANGES) }))
+      : [],
+    panels: value.panels.map(panelOf).filter((p): p is PlanPanel => p !== null),
+    schema: Array.isArray(value.schema) ? value.schema.filter(isObject).map((p) => ({ path: text(p.path), message: text(p.message) })) : [],
+    problems: count(value.problems),
+    checked,
+    fields: Array.isArray(value.fields) ? value.fields.map(fieldOf).filter((f): f is PlanField => f !== null) : [],
+    more_fields: count(value.more_fields) || undefined,
+    shortened: Array.isArray(value.shortened)
+      ? value.shortened.filter(isObject).map((s) => ({ store: text(s.store), read_seconds: count(s.read_seconds), time_seconds: count(s.time_seconds) }))
+        .filter((s) => s.store && s.read_seconds > 0 && s.time_seconds > s.read_seconds)
+      : [],
+    templates: Array.isArray(value.templates)
+      ? value.templates.filter(isObject).map((x) => ({ id: text(x.id), title: text(x.title), shared: Array.isArray(x.shared) ? x.shared.filter((n): n is string => typeof n === 'string') : [] })).filter((x) => x.id && x.title)
+      : [],
+    more_panels: count(value.more_panels) || undefined,
+    removed: Array.isArray(value.removed) ? value.removed.filter(isObject).map((p) => ({ id: text(p.id), title: text(p.title) })) : undefined,
+    report: reportOf(value.report),
+  }
+}
+
+/** The plans of the calls whose check kept the dashboard from a card: those with a card show theirs on it. */
+export function heldPlans(toolCalls: unknown[] | undefined): { key: string; plan: DashboardPlan }[] {
+  const out: { key: string; plan: DashboardPlan }[] = []
+  for (const [i, tc] of (toolCalls ?? []).entries()) {
+    if (!isObject(tc) || tc.approval_id) continue
+    const plan = planOf(tc.plan)
+    if (plan) out.push({ key: `${String(tc.call_id ?? i)}-${plan.tool}`, plan })
+  }
+  return out
+}
+
+/** What the plan tells the floating chat, in its words (useAIContext): one line, and the panels with their checks. */
+export function planLayer(plan: DashboardPlan): { source: string; part?: boolean; summary: string; data: Record<string, unknown> } {
+  const name = plan.title || plan.name || 'untitled'
+  const verdict = plan.problems > 0
+    ? `not saved: the check found ${plan.problems} problem${plan.problems === 1 ? '' : 's'}`
+    : 'checked, waiting for the approval on its card'
+  return {
+    source: 'DashboardPlan', part: true,
+    summary: `Dashboard plan "${name}" on cluster ${plan.cluster || '-'}: ${plan.panels.length} panel${plan.panels.length === 1 ? '' : 's'}, ${verdict}.`,
+    data: {
+      tool: plan.tool,
+      cluster: plan.cluster,
+      problems: plan.problems,
+      panels: plan.panels.map((p) => ({ id: p.id, title: p.title, kind: p.kind, ...(p.change ? { change: p.change } : {}), ...(p.problem ? { problem: p.problem } : {}), checks: p.queries.map((q) => q.check) })),
+      // the fields it sets or changes besides panels and variables, by name (their values are on the card)
+      fields: plan.fields.map((f) => (f.change ? `${f.field} (${f.change})` : f.field)),
+      ...(plan.report ? { conversion: { panels: plan.report.panels, ...plan.report.counts } } : {}),
+      ...(plan.templates.length ? { templates: plan.templates.map((x) => x.id) } : {}),
+      ...(plan.shortened.length ? { shortened: plan.shortened.map((s) => `${s.store}: the last ${spanText(s.read_seconds)} of ${spanText(s.time_seconds)}`) } : {}),
+    },
+  }
+}

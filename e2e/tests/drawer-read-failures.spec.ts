@@ -32,7 +32,7 @@ const DRAWERS: { what: string; detail: string; notShown?: string }[] = [
   { what: 'ClusterRoleBinding', detail: 'ClusterRoleBinding/cluster-admin' },
   { what: 'RoleBinding', detail: 'RoleBinding/kube-system/kube-proxy' },
   { what: 'ConfigMap', detail: 'ConfigMap/kube-system/coredns' },
-  { what: 'Secret', detail: 'Secret/kubeast/kubeast-ai-keys' },
+  { what: 'Secret', detail: 'Secret/kubeast/kubeast-secrets' },
   { what: 'ServiceAccount', detail: 'ServiceAccount/kube-system/coredns' },
   { what: 'CustomResourceDefinition', detail: 'CustomResourceDefinition/modelconfigs.ai.kubeast.io' },
   { what: 'Pod', detail: 'Pod/kube-system/etcd-kubeast-control-plane' },
@@ -128,7 +128,7 @@ test.describe('what a drawer could not read is not 0 or None', () => {
     await failing(page, (p) => p === '/api/v1/cluster/namespaces/kube-system/owned-pods')
     await page.goto(`/?cluster=self&detail=${encodeURIComponent('Namespace/kube-system')}`)
     const drawer = page.locator(DRAWER).last()
-    await expect(drawer.getByTestId('list-read-failed')).toHaveText(EN.common.readFailed.replace('{{reason}}', REASON), { timeout: 30_000 })
+    await expect(drawer.getByTestId('pods-read-failed')).toHaveText(EN.common.readFailed.replace('{{reason}}', REASON), { timeout: 30_000 })
     await expect(drawer.getByText('Pods: —', { exact: true }), 'a count not read is not 0').toHaveCount(1)
   })
 
@@ -136,7 +136,7 @@ test.describe('what a drawer could not read is not 0 or None', () => {
     await failing(page, (p) => p === `/api/v1/cluster/ingressclasses/${INGRESS_CLASS}/ingresses`)
     await page.goto(`/?cluster=self&detail=${encodeURIComponent(`IngressClass/${INGRESS_CLASS}`)}`)
     const drawer = page.locator(DRAWER).last()
-    await expect(drawer.getByTestId('list-read-failed')).toHaveText(EN.common.readFailed.replace('{{reason}}', REASON), { timeout: 30_000 })
+    await expect(drawer.getByTestId('pods-read-failed')).toHaveText(EN.common.readFailed.replace('{{reason}}', REASON), { timeout: 30_000 })
     await expect(drawer.getByText('No Ingress in the cluster uses this IngressClass.', { exact: true })).toHaveCount(0)
   })
 

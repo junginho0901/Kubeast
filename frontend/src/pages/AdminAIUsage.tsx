@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
@@ -15,6 +15,8 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { MODULES, aiUsagePanels, enabledModules } from '@/modules/registry'
+import { useModulesOn } from '@/modules/useModulesOn'
 
 // Admin view over the ai.chat.complete audit records (chat turns, Optimization
 // explanations) and, in rows of their own, the ai.investigation.run records:
@@ -56,12 +58,18 @@ export default function AdminAIUsage() {
     }
   }, [sinceDay, untilDay, group])
 
+  // panels a module on draws under the table (the dashboards module's marks on its AI's answers); none with it off
+  const modulesOn = useModulesOn()
+  const usagePanels = aiUsagePanels(enabledModules(MODULES, modulesOn.names))
   const usageKey = ['admin-ai-usage', query]
+  // called on every render, so every range read is noted as one read (a refusal of one range takes down the others'), not
+  // only while a date is half typed
+  const keepRange = keepSameRead(usageKey, ['since', 'until'])
   const { data, isLoading, isFetching, refetch, error: listError, errorUpdatedAt } = useQuery({
     queryKey: usageKey,
     queryFn: () => api.adminAIUsage(query),
     enabled: rangeOk,
-    placeholderData: rangeOk ? undefined : keepSameRead(usageKey, ['since', 'until']),
+    placeholderData: rangeOk ? undefined : keepRange,
     // Each read is itself audited (admin.audit.read), so no background polling.
     staleTime: 60_000,
     refetchInterval: false,
@@ -91,7 +99,7 @@ export default function AdminAIUsage() {
   const num = (n: number | undefined) => (n === undefined ? '-' : fmtInt(n))
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminAIUsage.title', 'AI 사용량')}</h1>
@@ -220,7 +228,7 @@ export default function AdminAIUsage() {
           <AdaptiveTableFillerRows count={rowsPerPage - pageRows.length} columnCount={COLUMNS} cellClassName="py-2" />
         </table>
         </div>
-        <ListPager currentPage={currentPage} totalPages={pageCount} total={rows.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setFirstRow((p - 1) * rowsPerPage)} testId="ai-usage-pager" />
+        <ListPager columnsId="admin/ai-usage" currentPage={currentPage} totalPages={pageCount} total={rows.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setFirstRow((p - 1) * rowsPerPage)} testId="ai-usage-pager" />
       </div>
       {/* list-page-note: ends clear of the floating chat button, as the footer's page buttons do (index.css) */}
       <p className="list-page-note shrink-0 text-xs text-slate-500" data-testid="ai-usage-note">
@@ -237,6 +245,9 @@ export default function AdminAIUsage() {
             {data!.feedback!.map((f) => `${f.model || '-'} +${fmtInt(f.up)} −${fmtInt(f.down)}`).join(' · ')}
           </span>
         )}
+        {rangeOk && usagePanels.map(({ id, panel: Panel }) => (
+          <Suspense key={id} fallback={null}><Panel since={query.since} until={query.until} /></Suspense>
+        ))}
         {partialTokens && <span className="mr-1 text-amber-400" data-testid="ai-usage-partial-legend">* {tr('adminAIUsage.partialLegend', 'Some requests have no token count (the provider sent none, or an alert investigation failed before the end); the row total leaves them out.')}</span>}
         {tr('adminAIUsage.note', 'Token counts are added up only when the provider sends the usage value in its response. The raw records are in the audit log under the actions ai.chat.complete and ai.investigation.run, with CSV export.')}
       </p>

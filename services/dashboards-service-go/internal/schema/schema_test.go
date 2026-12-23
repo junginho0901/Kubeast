@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -52,7 +53,7 @@ var keywords = map[string]bool{
 	"$schema": true, "$id": true, "title": true, "description": true, "$ref": true, "$defs": true,
 	"type": true, "properties": true, "required": true, "additionalProperties": true, "items": true,
 	"enum": true, "const": true, "pattern": true, "minimum": true, "maximum": true,
-	"minLength": true, "minProperties": true, "propertyNames": true,
+	"minLength": true, "minProperties": true, "propertyNames": true, "maxLength": true, "maxItems": true,
 }
 
 func TestSchemaUsesKnownKeywords(t *testing.T) {
@@ -204,6 +205,14 @@ func TestBrokenFailsBoth(t *testing.T) {
 		{"empty title", func(d map[string]any) { obj(d, "metadata")["title"] = "" }},
 		{"no cluster", func(d map[string]any) { obj(d, "metadata", "scope")["cluster"] = "" }},
 		{"bad namespace", func(d map[string]any) { obj(d, "metadata", "scope")["namespaces"] = []any{"Web_NS"} }},
+		{"twenty-one tags", func(d map[string]any) {
+			tags := make([]any, 21)
+			for i := range tags {
+				tags[i] = "t" + strconv.Itoa(i)
+			}
+			obj(d, "metadata")["tags"] = tags
+		}},
+		{"a tag of 51 characters", func(d map[string]any) { obj(d, "metadata")["tags"] = []any{strings.Repeat("t", 51)} }},
 		{"no time", func(d map[string]any) { delete(obj(d, "spec"), "time") }},
 		{"bad refresh", func(d map[string]any) { obj(d, "spec")["refresh"] = "fast" }},
 		{"bad cursorSync", func(d map[string]any) { obj(d, "spec")["cursorSync"] = "all" }},
@@ -363,6 +372,9 @@ func (c *checker) at(path string, s map[string]any, v any) {
 		if m, ok := s["minLength"].(float64); ok && float64(utf8.RuneCountInString(x)) < m {
 			c.fail(path, "shorter than %v", m)
 		}
+		if m, ok := s["maxLength"].(float64); ok && float64(utf8.RuneCountInString(x)) > m {
+			c.fail(path, "longer than %v", m)
+		}
 	case float64:
 		if m, ok := s["minimum"].(float64); ok && x < m {
 			c.fail(path, "%v is below %v", x, m)
@@ -371,6 +383,9 @@ func (c *checker) at(path string, s map[string]any, v any) {
 			c.fail(path, "%v is above %v", x, m)
 		}
 	case []any:
+		if m, ok := s["maxItems"].(float64); ok && float64(len(x)) > m {
+			c.fail(path, "%d items, at most %v", len(x), m)
+		}
 		if items, ok := s["items"].(map[string]any); ok {
 			for i, it := range x {
 				c.at(fmt.Sprintf("%s[%d]", path, i), items, it)

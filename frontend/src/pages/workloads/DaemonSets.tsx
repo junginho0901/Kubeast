@@ -18,10 +18,14 @@ import { applyDaemonSetWatchEvent } from './daemonsets/daemonSetWatchNormalize'
 import { DaemonSetFilters } from './daemonsets/DaemonSetFilters'
 import { DaemonSetTable } from './daemonsets/DaemonSetTable'
 import { workloadStatusText } from '@/utils/workloadStatus'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
+import { StatCards } from '@/components/StatCards'
+import { useStateParam } from '@/hooks/useStateParam'
+import { WORKLOAD_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
 
 export default function DaemonSets() {
   const queryClient = useQueryClient()
@@ -31,7 +35,8 @@ export default function DaemonSets() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
+  const [stateFilter, setStateFilter] = useStateParam(stateIds(WORKLOAD_STATES))
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -44,6 +49,7 @@ export default function DaemonSets() {
   })
 
   const { data: daemonsets, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'daemonsets', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -84,30 +90,17 @@ export default function DaemonSets() {
     })
   }, [daemonsets, searchQuery, t])
 
+  // the cards count the searched rows before a state is applied; the filter a pressed card makes is the same function
   const summary = useMemo(() => {
-    const total = filteredDaemonSets.length
-    let healthy = 0
-    let idle = 0
-    let degraded = 0
-    let unavailable = 0
-    for (const daemonset of filteredDaemonSets) {
-      const status = (daemonset.status || '').toLowerCase()
-      // backend workloads_formatters.go 는 "Healthy" / "Idle" (desired=0) /
-      // "Degraded" / "Unavailable" 4 값을 보냄. Idle 은 nodeSelector 미매칭 등
-      // 사용자가 인지해야 할 비활성 상태이므로 별도 카드로 표시 (ReplicaSets
-      // 와 동일한 5 카드 layout).
-      if (status.includes('healthy')) healthy += 1
-      else if (status.includes('idle')) idle += 1
-      else if (status.includes('unavailable')) unavailable += 1
-      else degraded += 1
-    }
-    return { total, healthy, idle, degraded, unavailable }
+    const counts = stateCounts(filteredDaemonSets, WORKLOAD_STATES)
+    return { total: filteredDaemonSets.length, healthy: counts.healthy, idle: counts.idle, degraded: counts.degraded, unavailable: counts.unavailable }
   }, [filteredDaemonSets])
   const cards = countsOf(daemonsets, summary)
+  const stateDaemonSets = useMemo(() => rowsInState(filteredDaemonSets, WORKLOAD_STATES, stateFilter), [filteredDaemonSets, stateFilter])
 
   const sortedDaemonSets = useMemo(() => {
-    if (!sortKey) return filteredDaemonSets
-    const list = [...filteredDaemonSets]
+    if (!sortKey) return stateDaemonSets
+    const list = [...stateDaemonSets]
 
     const getValue = (daemonset: DaemonSetInfo): string | number => {
       switch (sortKey) {
@@ -146,7 +139,7 @@ export default function DaemonSets() {
     })
 
     return list
-  }, [filteredDaemonSets, sortDir, sortKey])
+  }, [stateDaemonSets, sortDir, sortKey])
 
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
     recalculationKey: sortedDaemonSets.length,
@@ -155,7 +148,7 @@ export default function DaemonSets() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -168,10 +161,20 @@ export default function DaemonSets() {
     return sortedDaemonSets.slice(start, start + rowsPerPage)
   }, [sortedDaemonSets, currentPage, rowsPerPage])
 
+  const bulk = useBulkList<DaemonSetInfo>({
+    kind: 'DaemonSet',
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    rows: sortedDaemonSets,
+    complete: Array.isArray(daemonsets),
+    pageRows: pagedDaemonSets,
+    target: workloadTarget,
+    reread: noReread,
+  })
+
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(daemonsets)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = daemonsets.length
     const unavailable = daemonsets.filter((d) => d.unavailable > 0 || d.misscheduled > 0).length
     const prefix = unavailable > 0 ? '⚠️ ' : ''
@@ -179,8 +182,9 @@ export default function DaemonSets() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} DaemonSet: ${total}${unavailable ? ` (problem ${unavailable})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
         stats: { total, unavailable },
+        ...bulk.chat,
         ...summarizeList(pagedDaemonSets as unknown as Record<string, unknown>[], {
           total: sortedDaemonSets.length,
           currentPage,
@@ -198,7 +202,7 @@ export default function DaemonSets() {
         }),
       },
     }
-  }, [daemonsets, pagedDaemonSets, sortedDaemonSets.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [daemonsets, pagedDaemonSets, sortedDaemonSets.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -238,7 +242,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('daemonsets.title', 'DaemonSets')}</h1>
@@ -277,33 +281,25 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('daemonsets.searchPlaceholder', 'Search daemonsets by name, namespace, status, selector or image...')}
         allNamespacesLabel={tr('daemonsets.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('daemonsets.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-emerald-300">{tr('daemonsets.stats.healthy', 'Healthy')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.healthy}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-300">{tr('daemonsets.stats.idle', 'Idle')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.idle}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-amber-300">{tr('daemonsets.stats.degraded', 'Degraded')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.degraded}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-red-300">{tr('daemonsets.stats.unavailable', 'Unavailable')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.unavailable}</p>
-        </div>
-      </div>
+      <StatCards
+        cards={[
+          { state: null, label: tr('daemonsets.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
+          { state: 'healthy', label: tr('daemonsets.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-emerald-300' },
+          { state: 'idle', label: tr('daemonsets.stats.idle', 'Idle'), value: cards.idle, labelClass: 'text-slate-300' },
+          { state: 'degraded', label: tr('daemonsets.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-amber-300' },
+          { state: 'unavailable', label: tr('daemonsets.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-red-300' },
+        ]}
+        active={stateFilter}
+        onPick={setStateFilter}
+        className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        testId="daemonsets-stat-cards"
+      />
 
       {searchQuery && (
         <p className="text-sm text-slate-400 shrink-0">
@@ -314,7 +310,10 @@ spec:
         </p>
       )}
 
+      {bulk.bar}
+
       <DaemonSetTable
+        bulk={bulk.column}
         pagedDaemonSets={pagedDaemonSets}
         sortedDaemonSetsLength={sortedDaemonSets.length}
         isLoading={isLoading}
@@ -335,6 +334,8 @@ spec:
         openDetail={openDetail}
         tr={tr}
       />
+
+      {bulk.dialog}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

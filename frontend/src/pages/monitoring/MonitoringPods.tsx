@@ -18,6 +18,9 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
 import { usageTone } from './podUsage'
+import { SortButton } from '@/components/SortButton'
+import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { nextSort, sortForChat, sortRows, type PodSortKey, type SortState } from './monitoringSort'
 import {
   api,
   isMetricsUnavailableError,
@@ -45,6 +48,29 @@ interface MonitoringPodsProps {
 const MIB = 1024 ** 2
 const COLUMNS = 6
 
+// a pod's row with the numbers its cells are made from; the limit columns are sorted by the % of the limit they show
+function podRowOf(m: PodMetric) {
+  const cpu = cpuToMillis(m.cpu)
+  const memory = memoryToBytes(m.memory)
+  // the pod's limits as the kubelet sizes its cgroup, null when it sets none (k8s-service podLimits)
+  const cpuLimit = m.cpu_limit_millicores ?? null
+  const memoryLimit = m.memory_limit_bytes ?? null
+  return {
+    metric: m,
+    cpu,
+    memory,
+    cpuLimit,
+    memoryLimit,
+    cpuPct: cpu !== null && cpuLimit ? (cpu / cpuLimit) * 100 : null,
+    memoryPct: memory !== null && memoryLimit ? (memory / memoryLimit) * 100 : null,
+  }
+}
+type PodRow = ReturnType<typeof podRowOf>
+
+const podSortValue = (r: PodRow, key: PodSortKey) =>
+  key === 'name' ? r.metric.name : key === 'namespace' ? r.metric.namespace : key === 'cpu' ? r.cpu : key === 'cpuLimit' ? r.cpuPct : key === 'memory' ? r.memory : r.memoryPct
+const sortedPodRows = (metrics: PodMetric[], sort: SortState<PodSortKey> | null) => sortRows(metrics.map(podRowOf), sort, podSortValue, (r) => r.metric.name)
+
 const getLatestMetricTimestamp = (
   items: Array<{ timestamp?: string }> | undefined | null,
 ): Date | null => {
@@ -70,6 +96,9 @@ export default function MonitoringPods({
   const { t } = useTranslation()
   const [selectedNamespace, setSelectedNamespace] = useState<string>('')
   const [search, setSearch] = useState('')
+  // the order of the table, in the browser: kept through the 5 s refresh, back to the list as it came on the third press
+  const [sort, setSort] = useState<SortState<PodSortKey> | null>(null)
+  const sortHead = sortHeaderProps<PodSortKey>(sort?.key ?? null, sort?.dir ?? 'asc', (key) => setSort((prev) => nextSort(prev, key)))
   const { currentCluster } = useCluster()
   const { open: openDetail } = useResourceDetail()
   // a grant limited to namespaces: "All namespaces" reads only those (k8s-service narrows), so an empty answer is theirs
@@ -100,17 +129,18 @@ export default function MonitoringPods({
   // what the tab draws in place of its rows, and the floating chat is told the same: no count of usage without rows
   const view = metricsTabView({ namespace: selectedNamespace, limitedTo, isLoading, rows: podMetrics, refused: Boolean(refusal), error })
 
+  // sorted once for the table and the floating chat, before the search and the page cut, so a 5 s refresh keeps the chosen order
+  const ordered = useMemo(() => (Array.isArray(podMetrics) ? sortedPodRows(podMetrics, sort) : []), [podMetrics, sort])
+  const rows = ordered
+
   // 플로팅 AI 위젯용 스냅샷 — Pod 메트릭 요약
   const aiSnapshot = useMemo(() => {
     if (view === 'refused') {
       return { source: 'base' as const, summary: `Pod monitoring — ${selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace}: no permission to view metrics`, data: { tab: 'pods', filters: { namespace: selectedNamespace }, metrics_refused: refusal } }
     }
     if (view !== 'rows' || !podMetrics) return metricsNotShownLayer(t, 'pods', view, { error, namespace: selectedNamespace, limitedTo, notice: pageNotice })
-    const items = [...podMetrics].sort((a, b) => {
-      const aCpu = Number(String(a.cpu).replace(/[^0-9.]/g, '')) || 0
-      const bCpu = Number(String(b.cpu).replace(/[^0-9.]/g, '')) || 0
-      return bCpu - aCpu
-    })
+    // the rows in the order of the screen (the chosen sort, else as they came)
+    const items = ordered.map((r) => r.metric)
     const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     return {
       source: 'base' as const,
@@ -119,6 +149,7 @@ export default function MonitoringPods({
         tab: 'pods',
         ...(refreshFailure ? { refresh_failed: refreshFailureForChat(refreshFailure) } : {}),
         filters: { namespace: selectedNamespace },
+        sort: sortForChat(sort),
         ...summarizeList(items as unknown as Record<string, unknown>[], {
           topN: 15,
           pickFields: ['name', 'namespace', 'cpu', 'memory'],
@@ -129,29 +160,10 @@ export default function MonitoringPods({
         }),
       },
     }
-  }, [view, t, error, pageNotice, podMetrics, selectedNamespace, limitedTo, refreshFailure, refusal])
+  }, [view, t, error, pageNotice, podMetrics, ordered, selectedNamespace, limitedTo, refreshFailure, refusal, sort])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
-  const rows = useMemo(() => {
-    if (!Array.isArray(podMetrics)) return []
-    return podMetrics.map((m) => {
-      const cpu = cpuToMillis(m.cpu)
-      const memory = memoryToBytes(m.memory)
-      // the pod's limits as the kubelet sizes its cgroup, null when it sets none (k8s-service podLimits)
-      const cpuLimit = m.cpu_limit_millicores ?? null
-      const memoryLimit = m.memory_limit_bytes ?? null
-      return {
-        metric: m,
-        cpu,
-        memory,
-        cpuLimit,
-        memoryLimit,
-        cpuPct: cpu !== null && cpuLimit ? (cpu / cpuLimit) * 100 : null,
-        memoryPct: memory !== null && memoryLimit ? (memory / memoryLimit) * 100 : null,
-      }
-    })
-  }, [podMetrics])
 
   const podStats = podMetrics
     ? {
@@ -261,35 +273,35 @@ export default function MonitoringPods({
           <table className="w-full">
             <thead ref={theadRef}>
               <tr className="border-b border-slate-700">
-                <th className="text-left py-3 px-4 text-slate-400 font-medium">
-                  {t('monitoring.table.pod')}
+                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('name')}>
+                  <SortButton>{t('monitoring.table.pod')}</SortButton>
                 </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium">
-                  {t('monitoring.table.namespace')}
+                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('namespace')}>
+                  <SortButton>{t('monitoring.table.namespace')}</SortButton>
                 </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium">
-                  <div className="flex items-center gap-2">
+                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('cpu')}>
+                  <SortButton>
                     <Cpu className="w-4 h-4" />
                     {t('monitoring.table.cpuUsage')}
-                  </div>
+                  </SortButton>
                 </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium">
-                  <div className="flex items-center gap-2">
+                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" title={t('monitoring.table.sortByLimitPct', 'Sorted by the % of the limit')} {...sortHead('cpuLimit')}>
+                  <SortButton>
                     <Cpu className="w-4 h-4" />
                     {t('monitoring.table.cpuLimit')}
-                  </div>
+                  </SortButton>
                 </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium">
-                  <div className="flex items-center gap-2">
+                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('memory')}>
+                  <SortButton>
                     <HardDrive className="w-4 h-4" />
                     {t('monitoring.table.memoryUsage')}
-                  </div>
+                  </SortButton>
                 </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium">
-                  <div className="flex items-center gap-2">
+                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" title={t('monitoring.table.sortByLimitPct', 'Sorted by the % of the limit')} {...sortHead('memoryLimit')}>
+                  <SortButton>
                     <HardDrive className="w-4 h-4" />
                     {t('monitoring.table.memoryLimit')}
-                  </div>
+                  </SortButton>
                 </th>
               </tr>
             </thead>
@@ -341,7 +353,7 @@ export default function MonitoringPods({
             <AdaptiveTableFillerRows count={rowsPerPage - pagedRows.length - (filteredRows.length === 0 ? 1 : 0)} columnCount={COLUMNS} />
           </table>
           </div>
-          <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="monitoring-pod-pager" />
+          <ListPager columnsId="monitoring/pods" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="monitoring-pod-pager" />
         </div>
       ) : view === 'refused' && refusal ? (
         <RefusedMetrics path="/cluster/metrics/pods" reason={refusal.reason} testId="pod-metrics-forbidden" />

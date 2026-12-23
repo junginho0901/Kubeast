@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,6 +24,10 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
+
+// queryOriginHeader tells k8s-service's query pool the read is the AI's, so its load is counted apart
+// (kubeast_query_origin_reads_total, caller "ai").
+const queryOriginHeader = "X-Kubeast-Query-Origin"
 
 // featureHTTP follows no redirect: a call that forwards a token made for an OAuth grant adds the internal token, which
 // Go would otherwise send on to the host a redirect names.
@@ -70,6 +75,7 @@ func k8sServiceRead(ctx context.Context, headers http.Header, path string, q url
 		req.Header.Set("Authorization", authorization)
 		setMarkedHop(req, authorization)
 	}
+	req.Header.Set(queryOriginHeader, "ai")
 	resp, err := doTraced(featureHTTP, req)
 	if err != nil {
 		return 0, nil, nil, serviceUnreached(path, err)
@@ -137,17 +143,18 @@ func doTraced(client *http.Client, req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-// detailOf reads k8s-service's {"detail": …} / {"error": …} message.
+// detailOf reads the {"detail": …} / {"error": …} message of another service's refusal. A failed call written in it
+// reads as response.Public words it, whatever service wrote it, so no server address goes on to the model or the screen.
 func detailOf(body []byte) string {
 	var m map[string]interface{}
 	if json.Unmarshal(body, &m) == nil {
 		for _, k := range []string{"detail", "error", "message"} {
 			if s, ok := m[k].(string); ok && s != "" {
-				return s
+				return response.Public(errors.New(s))
 			}
 		}
 	}
-	return strings.TrimSpace(string(body))
+	return response.Public(errors.New(strings.TrimSpace(string(body))))
 }
 
 // featureFailure maps a k8s-service refusal to a JSON result; ok is false for
@@ -164,6 +171,13 @@ func featureFailure(feature, alternative string, status int, body []byte) (strin
 	case status == http.StatusForbidden:
 		result = map[string]interface{}{"status": "forbidden", "feature": feature, "reason": detail,
 			"hint": "Your grant does not reach this. Tell the user what was refused instead of trying another way."}
+	case status == http.StatusConflict && strings.Contains(detail, "is a Service with a cluster value or a tenant"):
+		result = map[string]interface{}{"status": "conflict", "feature": feature, "reason": detail,
+			"hint": "The cluster's registration must change (an admin does that; the reason says how). Tell the user what was refused instead of trying another way."}
+	case status == http.StatusConflict && strings.Contains(detail, "shared with other clusters"):
+		// k8s-service refused a store that several clusters read, for this cluster has no cluster value in it
+		result = map[string]interface{}{"status": "conflict", "feature": feature, "reason": detail,
+			"hint": "The cluster's registration must change (an admin sets its cluster value). Tell the user what was refused instead of trying another way."}
 	case status == http.StatusTooManyRequests:
 		result = map[string]interface{}{"status": "rate_limited", "feature": feature, "reason": detail,
 			"hint": "Too many calls in a minute. Do not retry now; answer with what you already have."}
@@ -259,7 +273,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		Results   []map[string]interface{} `json:"results"`
 		// More: the series k8s-service left out of Results (it keeps 200)
 		More int `json:"more"`
-		// Warnings: what the store said of data it left out (k8s-service keeps two short lines)
+		// Warnings: what the store said of data it left out (k8s-service keeps five, each cut at 300 characters, and puts its registration line first)
 		Warnings []string `json:"warnings"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
@@ -269,6 +283,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		return unavailableResult("prometheus", "no Prometheus is reachable for this cluster", promAlternative)
 	}
 	truncated := false
+	histogramCut := false
 	results := reply.Results
 	if len(results) > promSeriesCap {
 		results = results[:promSeriesCap]
@@ -279,6 +294,15 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		if pts, ok := r["points"].([]interface{}); ok && len(pts) > promPointsCap {
 			r["points"] = thin(pts, promPointsCap)
 			truncated = true
+		}
+		// k8s-service keeps a native histogram series to promPointsCap samples and each to its busiest buckets
+		if _, cut := r["samples_total"]; cut {
+			truncated = true
+		}
+		// buckets merged or histograms left out: the quantiles to read are the server's, by histogram_quantile
+		if cut, _ := r["histogram_cut"].(bool); cut {
+			truncated = true
+			histogramCut = true
 		}
 	}
 	result := map[string]interface{}{
@@ -296,6 +320,9 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	if truncated {
 		result["truncated"] = true
 		result["hint"] = "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)) or add matchers and query again."
+		if histogramCut {
+			result["hint"] = result["hint"].(string) + " Native histograms were merged into fewer buckets or left out: ask histogram_quantile(…), histogram_count(…) or histogram_sum(…) instead of reading buckets (sum by (…) does not shrink them)."
+		}
 	}
 	if len(reply.Results) == 0 {
 		result["hint"] = "The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it)."
@@ -303,7 +330,17 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	if emptyResultWhy() && len(reply.Results) == 0 {
 		result["empty_why"] = promEmptyWhy(ctx, headers, promql, isRange, start, end)
 	}
-	addStoreWarnings(result, reply.Warnings)
+	// what k8s-service warned about the numbers (part of the data, or a store that may hold other clusters' series): with
+	// AI_STORE_WARNINGS the capped lines and their note, without it the lines as they came
+	if storeWarningsOn() {
+		notice, said := splitStoreNotice(reply.Warnings)
+		addStoreWarnings(result, said)
+		if notice != "" {
+			result["store_notice"] = notice
+		}
+	} else if len(reply.Warnings) > 0 {
+		result["warnings"] = reply.Warnings
+	}
 	if resultDetails() {
 		window, emptyReason := "", ""
 		if isRange {
@@ -313,7 +350,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		}
 		addDetails(result, seriesCut(len(reply.Results)+reply.More, len(results), false, 0, mostPoints), window, emptyReason)
 	}
-	return marshalJSON(result)
+	// the warnings first: a model reads a long result from its start and only so far
+	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note"}, nil)
 }
 
 // promWindow is a range query's span: since_time (24h, 7d or an RFC3339 time)
@@ -409,6 +447,7 @@ func handleLogSearch(ctx context.Context, args map[string]interface{}, headers h
 	}
 	if lines, ok := reply["lines"].([]interface{}); ok {
 		reply["returned"] = len(lines)
+		maskLogLines(ctx, lines)
 		if len(lines) > limit {
 			reply["lines"] = lines[:limit]
 			reply["truncated"] = true

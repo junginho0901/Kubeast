@@ -16,7 +16,7 @@ from app.services.prompt_fence import inside_arrows
 from app.models.floating_ai import FloatingChatRequest
 from pydantic import ValidationError
 from app.security import require_auth, decode_access_token, bearer_or_cookie
-from app.services.ai.debug_dump import safe_error
+from app.services.ai.debug_dump import logged_error, public_error, safe_error
 from app.services.sse_keepalive import with_keepalive
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ def _validation_message(err: ValidationError) -> str:
 def _stream_start_failed(stream: str, err: Exception) -> JSONResponse:
     """The error goes to the log; the caller reads a fixed message, as response.Public keeps internal text out in Go.
     error_key names the screen's words for it (aiChat.error.*), as the budget refusal's event does."""
-    logger.error("%s stream could not start: %s", stream, safe_error(err))
+    logger.error("%s stream could not start: %s", stream, logged_error(err))
     return JSONResponse(status_code=500, content={"detail": "the answer stream could not start", "error_key": "streamStartFailed"})
 
 
@@ -670,8 +670,8 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     from app.database import APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, utcnow
     from app.services.audit_target import EXEC_TOOL, kept_tool_args, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import fail_closed_enabled, write_audit
-    from app.services.ai import access as tool_access, formatters
-    from app.services.ai.permissions import app_permission_error
+    from app.services.ai import access as tool_access, formatters, module_ai_tools
+    from app.services.ai.permissions import app_permission_error, approved_module_run_error
     from app.services.ai.streaming import tool_outcome
 
     actor, http = _extract_audit_meta(request, authorization)
@@ -693,7 +693,11 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     args = dict(approval.args or {})
     status, error = "executed", None
     # A card from before the role lost the permission: tool-server would refuse too, this says why without calling it.
-    refusal = app_permission_error(payload, approval.cluster, approval.tool, args)
+    # A module's write reaches no tool-server, so its ai.tool.<name> is asked here again (C1).
+    refusal = (app_permission_error(payload, approval.cluster, approval.tool, args)
+               or approved_module_run_error(payload, approval.cluster, approval.tool))
+    # The cluster whose document a module's write changed, as its outcome names it; else the approval's.
+    changed_on = None
     try:
         if refusal:
             response = json.dumps({"status": "forbidden", "message": refusal})
@@ -704,24 +708,28 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
                 response = await ai_service._call_tool_server(approval.tool, args, approval_id=approval.id, approval_token=approval_token)
             finally:
                 await _drop_kept_answers(db, approval.session_id)
+            if module_ai_tools.get(approval.tool) is not None:
+                changed_on = module_ai_tools.changed_cluster(response)
         formatted, _, _ = formatters._format_tool_result(approval.tool, args, response)
         # refused before tool-server (a namespace-scoped grant): not executed
         _outcome, problem, _status = tool_outcome(response)
         if problem:
             status, error = "failed", problem
     except Exception as e:  # tool-server error (403 from the cluster, kubectl failure, ...)
-        status, error = "failed", safe_error(e)
-        formatted = f"error: {error}"
+        status, error = "failed", safe_error(e)  # the audit row keeps the text as it was
+        formatted = f"error: {public_error(e)}"
     call_access = tool_access.with_mode(ai_service.tool_server.last_access, approval.tool)
     call_requests = ai_service.tool_server.last_requests
     # The run is over, so nothing needs the arguments as they were: the row and the saved message keep a masked copy.
     kept_args = kept_tool_args(args)
     target = tool_target(approval.tool, args)
     tool_input = write_tool_input(approval.tool, args)
+    cluster = changed_on or approval.cluster
     outcome_row = dict(
-        action="ai.tool.execute", actor_user_id=actor.get("user_id"), actor_email=actor.get("email"), cluster=approval.cluster,
+        action="ai.tool.execute", actor_user_id=actor.get("user_id"), actor_email=actor.get("email"), cluster=cluster,
         target_type=target.type, target_id=target.id, namespace=target.namespace,
-        after={"approval_id": approval.id, "session_id": approval.session_id, "cluster": approval.cluster, "tool": approval.tool, "approved": True,
+        after={"approval_id": approval.id, "session_id": approval.session_id, "cluster": cluster,
+               **({"approval_cluster": approval.cluster} if cluster != approval.cluster else {}), "tool": approval.tool, "approved": True,
                "access": call_access, "requests": call_requests, **({"objects": target.objects} if target.objects else {}), **tool_input},
         request_ip=http.get("ip"), user_agent=http.get("user_agent"), request_id=http.get("request_id"), path=http.get("path"),
         result="success" if status == "executed" else "failure", error=error[:500] if error else error,
@@ -744,7 +752,7 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     fence = formatters.code_fence(approval.result or "")
     await db.add_message(
         approval.session_id, "assistant",
-        f"{icon} `{approval.tool}` on `{approval.cluster}` {said}.\n\n"
+        f"{icon} `{approval.tool}` on `{cluster}` {said}.\n\n"
         + (f"{access_line}\n\n" if access_line else "") + f"{fence}\n{approval.result}\n{fence}",
         tool_calls=[{"function": approval.tool, "args": kept_args, "result": approval.result, "approval_id": approval.id,
                      "approval_status": approval.status if late else status,

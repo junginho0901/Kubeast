@@ -162,10 +162,14 @@ test.describe('AI alerts_list', () => {
     expect(route.status(), await route.text()).toBe(200)
     const tab = (await route.json()).silences as Array<Silence & { scope?: string }>
     const told = await alertsList(request, reader, { cluster: 'self', silences: true })
-    expect(told.silences).toEqual(tab)
+    // with ai.silenceScopeAll each row also says whether it applies here, and a silence of every cluster or of this one's label counts as its own
+    const rows = told.silences as Array<Silence & { applies_here?: boolean }>
+    const wide = rows.some((s) => s.applies_here !== undefined)
+    const applies = (scope = 'cluster') => scope === 'cluster' || (wide && (scope === 'all' || scope === 'pattern'))
+    expect(rows).toEqual(tab.map((s) => (wide ? { ...s, applies_here: applies(s.scope || undefined) } : s)))
     expect(told.total).toBe(tab.length)
     expect(told.returned).toBe(tab.length)
-    const own = tab.filter((s) => (s.scope ?? 'cluster') === 'cluster').length
+    const own = tab.filter((s) => applies(s.scope || undefined)).length
     expect(told.this_cluster).toBe(own)
     expect(told.other_scopes).toBe(tab.length - own)
     expect(told.alerts).toBeUndefined()

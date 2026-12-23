@@ -106,7 +106,7 @@ func TestAuditCatalogIsTheDocs(t *testing.T) {
 	if !reflect.DeepEqual(en, ko) {
 		t.Errorf("%s §5-2 names other actions than %s:\n%v\n%v", catalogDocKo, catalogDoc, ko, en)
 	}
-	part := map[string]string{"auth-service": "core", "k8s-service": "console", "ai-service": "console"}
+	part := map[string]string{"auth-service": "core", "k8s-service": "console", "ai-service": "console", "dashboards-service": "dashboards"}
 	declaredBy := map[string][]string{}
 	for _, declared := range actionDeclarations {
 		d := declared()

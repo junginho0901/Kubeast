@@ -49,6 +49,39 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
   -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
 ```
 
+#### On EKS, with your own sign-in and database
+
+[`values-eks.yaml`](../helm/kubeast/values-eks.yaml) is an example to edit for a team install on EKS: sign-in through your identity provider (OIDC), the database on RDS, passwords and keys in Secrets you make, and AWS access through IRSA. It comes with 0.9.0.
+
+1. Make the Secrets and the IAM roles that the comment at the top of the file lists.
+2. Download the file and replace every `<...>`:
+
+   | Value | What to write |
+   |---|---|
+   | `auth.oidc.issuerUrl`, `redirectUrl`, `allowedDomains` | Your provider's address, Kubeast's address, your email domain ([Single sign-on](oidc.md)) |
+   | `auth.oidc.roleMapping` | The provider's groups for Admin and Member |
+   | `auth.oidc.clusterGroupMapping` | `<group>=<cluster id>:Read`. A Member whose groups give no cluster signs in and sees none. A group has one line here, and the last one counts: for more clusters use another group, or groups named `kubeast:cluster:<cluster id>:Read`. The cluster `/setup` registers has the id `default`; the API key form of your account shows every cluster's id beside its name |
+   | `aws.region`, `serviceAccounts.*.annotations` | The region and the two IAM roles |
+   | `gateway.allowedOrigins` | Kubeast's address |
+   | `gateway.trustedProxies` | Address ranges of the load balancer or the Ingress controller's pods, so that the audit log shows the person's address |
+
+3. Write `DATABASE_URL` in the `kubeast-app` Secret whole, in this form. Keep `+asyncpg`: without it ai-service does not start. URL-encode special characters of the password. The chart does not read `postgresql.sslMode` when you bring that Secret yourself.
+
+   ```text
+   postgresql+asyncpg://<user>:<password>@<RDS address>:5432/<db>?sslmode=verify-full&sslrootcert=/etc/kubeast/db-ca/ca.crt
+   ```
+
+4. Install:
+
+   ```bash
+   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
+   # edit values-eks.yaml, then
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+     -n kubeast --create-namespace -f values-eks.yaml
+   ```
+
+The gateway is a ClusterIP Service: put your load balancer or Ingress, with its certificate, in front of it.
+
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
@@ -78,7 +111,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.4 to 0.8.5](upgrade-0.8.5.md), [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
+Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.5 to 0.9.0](upgrade-0.9.0.md), [Upgrading from 0.8.4 to 0.8.5](upgrade-0.8.5.md), [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
@@ -308,10 +341,10 @@ To use your own password instead of the generated one, first set it with `helm u
 
 Sign in with the `admin` account and change the password immediately. If Kubeast has no registered cluster, it opens the `/setup` wizard after sign-in. Both the wizard and its API require admin permission.
 
-- Choose **In-cluster** for the cluster where Kubeast runs. It connects using its ServiceAccount permissions, recognizes its own cluster and [limits its own namespace to global admins](cluster-requirements.md#who-reaches-kubeasts-own-namespace).
+- Choose **Use this cluster** for the cluster where Kubeast runs. It connects using its ServiceAccount permissions, recognizes its own cluster and [limits its own namespace to global admins](cluster-requirements.md#who-reaches-kubeasts-own-namespace).
 
   Kubeast also recognizes a kubeconfig for that cluster by the UID of its `kube-system` Namespace. Either registration method rejects a duplicate and reports the existing name. The kubeconfig credential needs `get` on the `kube-system` Namespace to read the UID. The `kubeast-impersonator` ClusterRole grants it ([Cluster requirements](cluster-requirements.md) §1). If Kubeast can't read the UID, it accepts the registration without a UID or duplicate check. When you replace a registered kubeconfig, Kubeast rejects a different cluster only if it could read both UIDs.
-- Choose **External** to register another cluster using its kubeconfig.
+- Choose **Connect external cluster** to register another cluster using its kubeconfig.
   - If you leave the API server address empty, the address actually used during the connection check is filled in.
   - For a cluster registered without an address, the connection test in **Admin > Clusters** fills it in.
 
@@ -343,6 +376,21 @@ users:
 
 The exec command of a registered kubeconfig must be on the allow list (`multicluster.execCommands`, default `aws-iam-authenticator`).
 Static key env vars such as `AWS_ACCESS_KEY_ID` are rejected.
+
+#### Connect your cluster: three ways
+
+Whichever way you take, the cluster needs the RBAC of [Cluster requirements §1](cluster-requirements.md#1-permissions-rbac--every-target-cluster). The first two ways give it to you ready to apply.
+
+1. **From a terminal, with a one-time code.** This way is off by default. Turn it on with `auth.clusterRegisterCodes.enabled` ([Configuration](configuration.md)), then:
+   - In **Admin > Clusters**, open **Register cluster** and choose the **CLI** tab. Give the cluster a **Display name**, type the kubeconfig context if you want one in the command, and press **Make command**. The window shows a one-time code (`kbr_…`) once, and shows the command. Keep the window open.
+   - Run it on a machine whose kubectl reaches the cluster: `KUBEAST_REGISTER_CODE=kbr_… bash kubeast-cluster-add.sh --url https://<kubeast> [--context <your-context>]`. The script comes from `https://<kubeast>/downloads/kubeast-cluster-add.sh`. The code is read from the environment, so it never appears in the process list. It needs bash, kubectl and curl, and the identity of the context must be allowed to create ClusterRoleBindings.
+   - The script shows the context and server and asks before it changes anything (`--yes` skips the question, `--dry-run` prints the YAML and applies nothing). It applies the RBAC and a ServiceAccount token, sends the resulting kubeconfig to Kubeast and waits. A Role or RoleBinding of a namespace the cluster does not have (`viewerProxyServices`, `features.logFiles`, `customRoles`) is left out and named, with what does not work there; the script creates no namespace. If Kubeast cannot reach the address in your kubeconfig (a kind cluster's `127.0.0.1`), pass `--server <address Kubeast can reach>`.
+   - The window then shows the **server host** the script sent. Check it is the cluster you meant, and press **Register this server**. Nothing is registered until an administrator does.
+   - This way takes only a token kubeconfig. A kubeconfig with an exec plugin (EKS) is not accepted, so register an EKS cluster by the third way and external IAM. `--remove` deletes what the script made.
+2. **By hand, with the RBAC from the window.** In **Register cluster**, choose **External**. The **Prepare the cluster** panel shows the RBAC and the credential for the cluster. Use **Copy** or **Download** (each tab, **RBAC** and **Credential**, has its own file) and apply them to the cluster with kubectl. Then build the kubeconfig and paste it into the window. When the panel says the chart does not render them (Docker Compose), run `scripts/render-target-rbac.sh` as [Cluster requirements §1](cluster-requirements.md#1-permissions-rbac--every-target-cluster) shows.
+3. **Paste an existing kubeconfig.** If the cluster already has the RBAC, paste its kubeconfig into **Register cluster** > **External**. This is also the way for EKS with an exec plugin (see above).
+
+After you register, open **Admin > Clusters** and press **Check** on the cluster's row. It asks the cluster whether each permission and each store (metrics-server, Prometheus, OpenCost, log and trace stores) is there, and shows the YAML that fixes a row ([Cluster requirements §1](cluster-requirements.md#1-permissions-rbac--every-target-cluster)). For the tools that fill the stores, [Target stack](target-stack.md) has values for each of them.
 
 ### 4. Enable AI
 

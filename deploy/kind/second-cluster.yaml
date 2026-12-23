@@ -2,7 +2,7 @@
 # (scripts/add-kind-cluster.sh --addons): metrics-server v0.9.1 and
 # kube-state-metrics v2.20.0 as published upstream (kube-system), plus a
 # one-pod Prometheus v3.16.0 and node-exporter v1.13.1 in `monitoring`; the
-# Prometheus keeps two hours in memory. OpenCost 1.121.5 in `opencost` reads
+# Prometheus keeps two hours in memory, and exemplars (exemplar-storage). OpenCost 1.121.5 in `opencost` reads
 # that Prometheus and the Prometheus scrapes OpenCost back (cost.spec.ts).
 # The multi-cluster, Prometheus and cost specs compare this cluster with `self`.
 ---
@@ -122,13 +122,18 @@ data:
             regex: (.+)
             target_label: __metrics_path__
             replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
-      # OpenCost (below) emits the node/PV price metrics it reads back for allocation.
+      # OpenCost (below) emits the node/PV price metrics it reads back for allocation. Its GPU series are dropped:
+      # kind has no GPU, and the AI case i_missing_gpu asks for a cluster with no GPU metric.
       - job_name: opencost
         honor_labels: true
         scrape_interval: 1m
         static_configs:
           - targets: [opencost.opencost.svc:9003]
             labels: {cluster: kubeast-b}
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: .*gpu.*
+            action: drop
   # Rules for the AI's prometheus_rules tool (ai-prometheus-discovery.spec.ts): one alert that always
   # fires with this cluster's label, one that never fires, one recording rule. They carry no
   # kubeast_eval label, so none of them is sent to Alertmanager.
@@ -172,6 +177,10 @@ spec:
             - --storage.tsdb.retention.time=2h
             # scripts/kind-hostmetrics.sh: the first cluster's hostmetrics collector writes here.
             - --web.enable-remote-write-receiver
+            # Exemplars kept in memory (storage.exemplars.max_exemplars, 100 000 by default, about 100 bytes each):
+            # scraped from OpenMetrics targets and taken from remote write, here Tempo's span metrics
+            # (deploy/kind/tracing-tempo.yaml), for the dashboards' exemplar points (/api/v1/query_exemplars).
+            - --enable-feature=exemplar-storage
           ports:
             - name: http
               containerPort: 9090
@@ -434,7 +443,9 @@ spec:
     spec:
       automountServiceAccountToken: true
       containers:
-        - image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
+        - args:
+            - --metric-labels-allowlist=pods=[team]
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
           livenessProbe:
             httpGet:
               path: /livez

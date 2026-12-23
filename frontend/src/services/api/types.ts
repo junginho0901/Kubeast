@@ -701,8 +701,23 @@ export interface PrometheusQueryResult {
 }
 
 // GET /cluster/prometheus/status — where the cluster's metrics come from.
+// One registered store as /cluster/features lists it (the dashboards module on only): the same form for metrics, log, trace and profile stores.
+export interface StoreFeature {
+  name: string
+  kind: string
+  default: boolean
+  // the store holds other clusters' data too
+  shared: boolean
+  // a node graph can be drawn from it
+  nodeGraph: boolean
+  displayName?: string
+  install?: boolean
+}
+
 export interface PrometheusStatus {
   available: boolean
+  // dashboards module on only: the store holds other clusters' series too (absent = not said, read as unknown)
+  shared?: boolean
   source?: 'external' | 'proxy' | 'none'
   endpoint?: string
   auth?: boolean
@@ -756,9 +771,30 @@ export interface PrometheusRangePoint {
   v: number
 }
 
+/**
+ * A native histogram bucket as the query routes answer it: rule is the Prometheus API's boundary rule (0 open left,
+ * 1 open right, 2 open both, 3 closed both), a boundary that is infinite is null.
+ */
+export interface HistogramBucket {
+  rule: number
+  lower: number | null
+  upper: number | null
+  count: number
+}
+
+/** A native histogram sample (the API's "histogram"/"histograms"): t in Unix seconds. */
+export interface HistogramSample {
+  t: number
+  count: number | null
+  sum: number | null
+  buckets: HistogramBucket[]
+}
+
 export interface PrometheusRangeSeries {
   metric: Record<string, string>
   points: PrometheusRangePoint[]
+  // the series' native histogram samples, in time order, when it is a native histogram
+  histograms?: HistogramSample[]
 }
 
 export interface PrometheusRangeResponse {
@@ -785,7 +821,7 @@ export interface ClusterFeatures {
   writeGuardedNamespaces?: string[]
   // namespaceLimited: the caller's grant on this cluster is limited to namespaces, and the cluster's Prometheus,
   // which answers for the whole cluster, refuses it
-  prometheus: { enabled: boolean; namespaceLimited?: boolean }
+  prometheus: { enabled: boolean; namespaceLimited?: boolean; stores?: StoreFeature[] }
   gitops?: {
     argocd: { enabled: boolean; mode: 'warn' | 'block'; url: string; trackingAnnotation: string; instanceLabel: string }
   }
@@ -793,10 +829,18 @@ export interface ClusterFeatures {
   optimization?: { windowHours: number }
   // Log files inside containers; namespaces empty = every namespace.
   logFiles?: { enabled: boolean; maxLines: number; namespaces: string[] }
+  // Chart podDebug: a debug container can be added to a pod, from these images (the first is the default); the key is absent while it is off.
+  podDebug?: { enabled: boolean; images: string[] }
+  // Chart nodeShell; absent from a server older than this key.
+  nodeShell?: { enabled: boolean }
   // Log store search (Loki): the clusters it is configured for, and its limits.
-  logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; backend?: 'loki' | 'victorialogs'; defaultBackend?: 'victorialogs'; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number }
+  logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; backend?: 'loki' | 'victorialogs'; defaultBackend?: 'victorialogs'; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number; stores?: StoreFeature[] }
   // Trace store reads (Tempo, Jaeger, VictoriaTraces): the clusters it is configured for; backend only for a cluster whose store is not Tempo.
-  traceStore?: { enabled: boolean; clusters: string[]; backend?: 'jaeger' | 'victoriatraces' }
+  traceStore?: { enabled: boolean; clusters: string[]; backend?: 'jaeger' | 'victoriatraces'; stores?: StoreFeature[] }
+  // Chart features.profileStore (dashboards module): the clusters whose profiles are read; the key is absent with the module or the store off.
+  profileStore?: { enabled: boolean; clusters: string[]; stores?: StoreFeature[] }
+  // Chart features.callGraph: a node graph can be drawn from the cluster's traces.
+  callGraph?: { enabled: boolean }
   // Trace links: URL templates with {{traceId}} {{cluster}} {{namespace}} {{pod}} {{container}} {{service}}.
   tracing?: { enabled: boolean; traceUrl?: string; searchUrl?: string }
   // Optimization → apply without restart (pod resize subresource, server 1.35+).
@@ -946,6 +990,8 @@ export interface NetflowEnd {
   port?: number
   names?: string[]
   service?: string
+  // the node the pod runs on, named only when the read asked for nodes (?nodes=1) and only for a pod of the reader's namespaces
+  node?: string
 }
 
 export interface NetflowPolicyRef {
@@ -1127,6 +1173,7 @@ export interface NetpolSide {
 
 export interface NetpolCheck {
   pods?: string[]
+  address?: string // the endpoint address, for a Service without a selector
   port: number
   protocol: string
   service_port?: string
@@ -1251,6 +1298,14 @@ export interface LogSearchLine {
   traceId?: string
 }
 
+// Where Loki got the console's fixed rows (namespace, pod, container, service, traceId) and which keys the query's parser
+// extracted: one per answer, no value in it; only where the read asked for sources and Loki answered with categorized labels.
+export type LogFieldSource = 'label' | 'metadata' | 'parsed'
+export interface LogFieldSources {
+  rows?: Record<string, LogFieldSource>
+  parsed?: string[]
+}
+
 export interface LogSearchResult {
   lines: LogSearchLine[]
   // More lines in the range: ask again with end = oldest.
@@ -1260,6 +1315,9 @@ export interface LogSearchResult {
   bytes: number
   // A LogQL query as sent: the one written with the cluster and namespace matchers added.
   effectiveQuery?: string
+  fieldSources?: LogFieldSources
+  // what the store said about its answer (a part of it left out)
+  warnings?: string[]
 }
 
 // GET /cluster/namespaces/{ns}/logsearch/query — LogQL written by hand (features.logSearch.logql).
@@ -1355,6 +1413,10 @@ export interface CostStatus {
   source: 'proxy' | 'none'
   endpoint?: string
   message?: string
+  // the cluster could not be searched (a list failed or was refused, /healthz did not answer): not "not installed"
+  check_failed?: boolean
+  refused?: boolean
+  reason?: string
 }
 
 export type CostWindow = '1h' | '6h' | '12h' | '24h' | '48h' | '7d' | '14d' | '30d'
@@ -1408,6 +1470,7 @@ export interface OptimizationResponse {
   namespace: string
   window_hours: number
   source: 'prometheus' | 'metrics-server' | 'none'
+  store_refused?: boolean // the metrics store is not read for this person
   generated_at: string
   rows: OptimizationRow[]
   totals: {
@@ -1759,7 +1822,7 @@ export interface PodListRow {
   service_account_name?: string
 }
 
-/** The Pods list's summary cards, over the namespace chosen (not the search). */
+/** The Pods list's summary cards, over the namespaces, the search and the label selector, before the state a pressed card keeps. */
 export interface PodListStats {
   total: number
   ready: number
@@ -1789,7 +1852,7 @@ export interface PodPage {
   /** with `groups`: the matched pods per namespace, largest first, the rest as "(other)" */
   by_namespace?: { name: string; count: number }[]
   /** a drawer table's conditions as the server applied them; a server from before them sends none */
-  filters?: { namespace?: string; config_map?: string; secret?: string; service_account?: string; label_selector?: string; owner?: string }
+  filters?: { namespace?: string; namespaces?: string[]; state?: string; config_map?: string; secret?: string; service_account?: string; label_selector?: string; owner?: string }
 }
 
 /** One node on the Cluster View node map: its pods by the cards' colour (getPodHealth); node "" = not scheduled. */
@@ -1858,6 +1921,10 @@ export interface PodPageParams {
   groups?: 1
   /** how many of each group before "(other)" (server default 20, at most 1000) */
   group_top?: number
+  /** `a,b`: pods of any of these namespaces (at most 20; not with `namespace`) */
+  namespaces?: string
+  /** one of the card states: ready, not_ready, pending, completed, terminating, error, restarted */
+  state?: string
 }
 
 export interface PodRbacRule {
@@ -1936,6 +2003,7 @@ export interface PVCInfo {
   requested_access_modes?: string[]
   created_at: string
   usage?: PVCUsage | null // only with getPVCs(..., usage = true)
+  usage_blocked?: boolean // the metrics store is not read for this person
 }
 
 export interface PVInfo {
@@ -2349,6 +2417,22 @@ export interface YamlApplied {
   unchanged?: boolean
 }
 
+// What a YAML window's Preview changes answers (k8s-service PreviewResourceYAML): the lines a save would change, as the
+// cluster worked them out without saving. `unchanged` is missing for a Secret whose values the caller may not reveal
+// and who wrote a value: the masks would say the same whether it moved or not. The two name lists are keys only.
+export interface YamlPreviewAnswer {
+  diff: string
+  lines_added: number
+  lines_removed: number
+  unchanged?: boolean
+  // too many changed lines for a line by line comparison: no diff and no counts, only how many lines lie between what the two keep
+  too_large?: boolean
+  changed_from?: number
+  changed_to?: number
+  kept_masked?: string[]
+  changed_masked?: string[]
+}
+
 export interface BulkCreateFailure {
   email: string
   // cluster_role: said by the screen before anything is sent, the rest by the server too
@@ -2419,7 +2503,7 @@ export interface AuditLogFilter {
   target_id?: string
   cluster?: string
   namespace?: string
-  result?: 'success' | 'failure'
+  result?: 'success' | 'failure' | 'unknown'
   since?: string  // RFC3339
   until?: string  // RFC3339
   limit?: number
@@ -2527,6 +2611,8 @@ export interface SessionDetail {
   }>
   // the conversation's messages older than `messages`, which holds its newest page
   messages_before?: number
+  // the cluster the conversation was started on ("" for none)
+  cluster_id?: string
 }
 
 // GET /cluster/nodes/{name}/drain/status. Any server answers it from the database: `interrupted` is a drain whose

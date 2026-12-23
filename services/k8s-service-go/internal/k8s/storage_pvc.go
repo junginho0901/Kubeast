@@ -10,6 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	pvcrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/pvc"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // --- PersistentVolumeClaims ---
@@ -159,6 +160,13 @@ func (s *Service) DescribePVC(ctx context.Context, namespace, name string) (map[
 	// Used by pods
 	if podsErr == nil {
 		result["used_by_pods"] = findPodsUsingPVC(pods, newPVCUsers(name, pvc))
+	} else {
+		// the claim is described without its pods: the drawer says why, not "none" or a wait
+		reason := response.Public(podsErr)
+		if reason == "" {
+			reason = "the pods of this claim could not be listed"
+		}
+		result["used_by_pods_error"] = reason
 	}
 
 	// Conditions
@@ -188,7 +196,7 @@ func (s *Service) DescribePVC(ctx context.Context, namespace, name string) (map[
 	// Events
 	setEvents(result, events, eventsErr, about(pvc.UID))
 
-	attachPVCUsage([]map[string]interface{}{result}, s.pvcUsage(ctx))
+	s.addPVCUsage(ctx, []map[string]interface{}{result})
 	return result, nil
 }
 

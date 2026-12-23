@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useAdaptiveRowsPerPage } from './useAdaptiveRowsPerPage'
 import { usePageSize } from '@/utils/pageSize'
 
@@ -22,7 +22,9 @@ function fitTable(body: HTMLElement) {
   const head = table?.tHead?.rows[0]
   const cells = head ? Array.from(head.cells) : []
   const fixed = !!table && getComputedStyle(table).tableLayout === 'fixed'
-  const auto = fixed ? cells.filter((cell) => !OWN_WIDTH.test(cell.className)) : []
+  // the places the person hid (data-hide, written by ListPager's Columns list): their width is 0 and stays out of the fit
+  const hidden = new Set((body.getAttribute('data-hide') ?? '').split(' ').filter(Boolean).map(Number))
+  const auto = fixed ? cells.filter((cell, i) => !OWN_WIDTH.test(cell.className) && !hidden.has(i + 1)) : []
   const holdAuto = (min: number) => {
     const fold = body.getAttribute('data-fold')
     for (const cell of auto) {
@@ -54,11 +56,10 @@ function fitTable(body: HTMLElement) {
 // with data-scroll-more="left|right|both" while what is left still overflows,
 // so index.css can paint an edge fade + chevron (background-attachment: scroll
 // keeps it pinned to the wrapper's edge). Without it a wide table just looks
-// cut off. recalculationKey re-attaches it to a wrapper that mounts after a spinner.
-function useScrollMoreHint(bodyRef: React.RefObject<HTMLElement | null>, recalculationKey?: string | number) {
+// cut off.
+function useScrollMoreHint(body: HTMLElement | null, recalculationKey?: string | number) {
   // Before the paint, and before the rows are counted: a fold can change a row's height.
   useLayoutEffect(() => {
-    const body = bodyRef.current
     if (!body) return
     let frameId = 0
     let refold = true
@@ -85,6 +86,12 @@ function useScrollMoreHint(bodyRef: React.RefObject<HTMLElement | null>, recalcu
     update()
     body.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', resized)
+    // a column hidden or shown (data-hide) fits the rest again
+    let hideObserver: MutationObserver | null = null
+    if (typeof MutationObserver !== 'undefined') {
+      hideObserver = new MutationObserver(resized)
+      hideObserver.observe(body, { attributes: true, attributeFilter: ['data-hide'] })
+    }
     let observer: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(resized)
@@ -96,10 +103,11 @@ function useScrollMoreHint(bodyRef: React.RefObject<HTMLElement | null>, recalcu
       body.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', resized)
       observer?.disconnect()
+      hideObserver?.disconnect()
       body.removeAttribute('data-scroll-more')
       body.removeAttribute('data-fold')
     }
-  }, [bodyRef, recalculationKey])
+  }, [body, recalculationKey])
 }
 
 interface UseAdaptiveTableOptions {
@@ -130,9 +138,18 @@ export function useAdaptiveTable(options: UseAdaptiveTableOptions = {}) {
   const theadRef = useRef<HTMLTableSectionElement>(null)
   const firstRowRef = useRef<HTMLTableRowElement>(null)
 
-  useScrollMoreHint(bodyRef, options.recalculationKey)
+  // The wrapper on screen. It can mount in a render that leaves recalculationKey as it was (a spinner gives way to a table
+  // whose rows were counted before), so the element itself is what the fit and the row count follow.
+  const [body, setBody] = useState<HTMLElement | null>(null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- after every render: a ref tells nobody that it changed
+  useLayoutEffect(() => {
+    if (bodyRef.current !== body) setBody(bodyRef.current)
+  })
+
+  useScrollMoreHint(body, options.recalculationKey)
   const fitRows = useAdaptiveRowsPerPage(containerRef, {
     ...options,
+    body,
     bodyRef,
     theadRef,
     rowRef: firstRowRef,

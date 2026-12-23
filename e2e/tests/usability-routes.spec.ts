@@ -45,7 +45,8 @@ test.describe('Usability and routes', () => {
   test('the sidebar groups by scope', async ({ page }) => {
     await page.goto('/')
     const groupOf = (href: string) => page.locator(`nav a[href="${href}"]`).evaluate((a) =>
-      a.closest('div.space-y-0\\.5')?.querySelector(':scope > button')?.textContent?.trim().toLowerCase())
+      // the group is the nav's direct child: an item's own wrapper (Layout.tsx, 7c5e2ac06) has the same classes and is met first by a class match
+      a.closest('[data-testid="sidebar-nav"] > div')?.querySelector(':scope > button')?.textContent?.trim().toLowerCase())
     for (const href of ['/cluster/resourcequotas', '/cluster/limitranges', '/cluster/leases']) expect(await groupOf(href)).toBe('configuration')
     for (const href of ['/cluster/priorityclasses', '/cluster/runtimeclasses', '/cluster/mutatingwebhookconfigurations']) expect(await groupOf(href)).toBe('cluster')
     expect(await groupOf('/cluster/search')).toBe('core')

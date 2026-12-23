@@ -22,15 +22,16 @@ COMBINATIONS = [on for n in range(len(OTHERS) + 1) for on in itertools.combinati
 # anomaly_rank's on, 81f6eda1e's with that tool's two lines as test_anomaly_rank_switch.py holds them, and the order rule's
 # sentence on no_baseline (prompts.ANOMALY_NO_BASELINE, 104 characters and 230 bytes more).
 CHANGES, ANOMALY, CALLS = OTHERS
+# 12-20: gitops_status's two prompt lines name its tool choice, 48 characters and 52 bytes more in every row below; the rows are the prompt as it now is.
 BEFORE = {
-    (): (25850, 35837, "2a1b00a8b9bead52beded5f8b6fbcd11467e8e52c4f7a5578fd4fa9e7b5b9a47"),
-    (CHANGES,): (26593, 37030, "9c81984f213c6ed5f8c1c863767f2734bbd63bf85db351e4926ac84ad0b626b6"),
-    (ANOMALY,): (27209, 38147, "95b2aa82160e28a3ab7554c7928ce8485e1f6c3744ba0fbed4a4a6624af1fdb4"),
-    (CALLS,): (26167, 36481, "94e31865484fa79b751f26f06199159dcda3cc5b57f30b6133ae232658fef857"),
-    (CHANGES, ANOMALY): (27814, 39036, "097b479fef746ce96c00024337ca1026a5a2a50448076af89052e64ca97c604d"),
-    (CHANGES, CALLS): (26772, 37370, "55d5d6e86f4467c7860ee7c3a49d87017e654af7d6dfdcc5937e86176555d67a"),
-    (ANOMALY, CALLS): (27209, 38147, "95b2aa82160e28a3ab7554c7928ce8485e1f6c3744ba0fbed4a4a6624af1fdb4"),
-    (CHANGES, ANOMALY, CALLS): (27814, 39036, "097b479fef746ce96c00024337ca1026a5a2a50448076af89052e64ca97c604d"),
+    (): (25898, 35889, "d44ba2b4f4e3ec73815f198a25bd50966d46d5915ecbcc64a04533a080bddea5"),
+    (CHANGES,): (26641, 37082, "26bb8d3c29e9149541d1f4fba9425176f08f2f3fc373d7b2d56c63ad3b437c35"),
+    (ANOMALY,): (27257, 38199, "07e364d8495fe57753e23c48fe50ffd121169bba7b4d3db7f7367e62dadacc89"),
+    (CALLS,): (26215, 36533, "37e3d856788447e8735bdf330b91bfa02397c79edf6d33c68cdf72070fb9e6a3"),
+    (CHANGES, ANOMALY): (27862, 39088, "56fabf38a9bfee573970a31c77ee0ae7b2cd7382323af3739d7b645b52a63557"),
+    (CHANGES, CALLS): (26820, 37422, "f04b151e555064335e6544af633fbb0ee83ef9019b1b96bcf8389089d9b05835"),
+    (ANOMALY, CALLS): (27257, 38199, "07e364d8495fe57753e23c48fe50ffd121169bba7b4d3db7f7367e62dadacc89"),
+    (CHANGES, ANOMALY, CALLS): (27862, 39088, "56fabf38a9bfee573970a31c77ee0ae7b2cd7382323af3739d7b645b52a63557"),
 }
 # What the rules add to any of them, so a longer text is seen here: every model call of an answer sends it.
 ADDED_CHARS, ADDED_BYTES = 1942, 4042

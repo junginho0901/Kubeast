@@ -76,6 +76,7 @@ JOINED = [
     "auth.impersonation.sharedReadChecks.excludeClusters",
     "auth.accessRequests.roles",
     "nodeShell.images",
+    "podDebug.images",
     "gatewayApi.policyKinds",
     "ai.baseUrlAllowedHosts",
     "ai.redaction.disable",

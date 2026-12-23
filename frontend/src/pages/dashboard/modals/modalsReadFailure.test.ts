@@ -1,0 +1,118 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import i18next from 'i18next'
+import { I18nextProvider, initReactI18next } from 'react-i18next'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import en from '@/i18n/locales/en.json'
+import { OptimizationModal } from './OptimizationModal'
+import { StorageModal } from './StorageModal'
+
+// The optimization table and the storage lists that could not be read or were refused: the window says why, and the
+// floating chat is told the same with the status or refusal.
+
+vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true }) }))
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: {} }) }))
+vi.mock('@/hooks/useCanCreate', () => ({ useWritesRefusedIn: () => () => false }))
+vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
+vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: unknown }) => children }))
+type Layer = { source?: string; summary?: string; data?: Record<string, any> }
+const layers: Layer[] = []
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: Layer | null) => { if (input) layers.push(input) } }))
+
+const i18n = i18next.createInstance()
+beforeAll(async () => {
+  await i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } })
+})
+beforeEach(() => { layers.length = 0 })
+const err = (status: number, detail: string) => ({ response: { status, data: { detail } }, message: 'x' })
+const render = (el: unknown) => renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: new QueryClient() }, el as never)))
+const noop = () => {}
+
+const optimization = (tableError: string, tableErrorSource: unknown) => createElement(OptimizationModal, {
+  open: true, onClose: noop, namespace: 'shop', setNamespace: noop, namespaces: ['shop'], isLoadingNamespaces: false, isDropdownOpen: false, setIsDropdownOpen: noop,
+  table: undefined, isTableLoading: false, tableError, tableErrorSource, isStreaming: false, copied: false, copyFailed: false, fullMarkdown: '', observedMarkdown: '',
+  answerMarkdown: '', answerMarkdownForStreaming: '', answerContent: '', streamError: '', usage: null, meta: null, onRun: noop, onStop: noop, onCopy: noop,
+} as never)
+
+const storage = (tab: 'pvcs' | 'pvs', listErrors: { pvcs: unknown; pvs: unknown }) => createElement(StorageModal, {
+  open: true, onClose: noop, sortedPVCs: [], sortedPVs: [], pvcStatusCounts: {}, pvStatusCounts: {}, activeTab: tab, setActiveTab: noop, namespaceFilter: 'all',
+  setNamespaceFilter: noop, namespaces: [], isDropdownOpen: false, setIsDropdownOpen: noop, searchQuery: '', setSearchQuery: noop, isLoading: false,
+  storageTopology: undefined, isLoadingStorageTopology: false, isStorageTopologyError: false, storageTopologyError: null, listErrors,
+} as never)
+
+describe('Optimization window table failure', () => {
+  it('a failed read says failed with the status and reason', () => {
+    const html = render(optimization('table timed out', err(500, 'table timed out')))
+    expect(html).toContain('optimization-table-error')
+    expect(layers.at(-1)?.summary).toContain('Failed to load the table: table timed out')
+    expect(layers.at(-1)?.data).toMatchObject({ failed: { status: 500, reason: 'table timed out' } })
+  })
+
+  it('a refusal says refused', () => {
+    const html = render(optimization('pods is forbidden', err(403, 'pods is forbidden')))
+    expect(html).toContain('optimization-table-refused')
+    expect(layers.at(-1)?.summary).toContain('You may not read the table')
+    expect(layers.at(-1)?.data).toMatchObject({ refused: 'pods is forbidden' })
+  })
+})
+
+describe('Storage window list failure', () => {
+  it('PVCs that could not be read say so, not "No PVCs to display"', () => {
+    const html = render(storage('pvcs', { pvcs: err(500, 'pvc list timed out'), pvs: null }))
+    expect(html).toContain('storage-pvcs-failed')
+    expect(html).not.toContain('No PVCs to display')
+    expect(layers.at(-1)?.summary).toContain('Could not read the PVCs: pvc list timed out')
+    expect(layers.at(-1)?.data).toMatchObject({ failed: { status: 500, reason: 'pvc list timed out' } })
+  })
+
+  it('PVs refused say refused', () => {
+    const html = render(storage('pvs', { pvcs: null, pvs: err(403, 'persistentvolumes is forbidden') }))
+    expect(html).toContain('storage-pvs-refused')
+    expect(layers.at(-1)?.data).toMatchObject({ refused: 'persistentvolumes is forbidden' })
+  })
+})
+
+describe('Storage window: the list that could not be read is no zero', () => {
+  it('the PV list failing on the PVC tab says "-" and a failed PV in the layer, never PV 0', () => {
+    const html = render(createElement(StorageModal, {
+      open: true, onClose: noop, sortedPVCs: [{ name: 'c1', namespace: 'a', status: 'Bound' }], sortedPVs: [], pvcStatusCounts: { Bound: 1 }, pvStatusCounts: {}, activeTab: 'pvcs', setActiveTab: noop, namespaceFilter: 'all',
+      setNamespaceFilter: noop, namespaces: [], isDropdownOpen: false, setIsDropdownOpen: noop, searchQuery: '', setSearchQuery: noop, isLoading: false,
+      storageTopology: undefined, isLoadingStorageTopology: false, isStorageTopologyError: false, storageTopologyError: null, listErrors: { pvcs: null, pvs: err(500, 'pv list timed out') },
+    } as never))
+    expect(html).toContain('PV -')
+    expect(html).not.toContain('PV 0')
+    expect(layers.at(-1)?.summary).toContain('PV: not read')
+    expect(layers.at(-1)?.data).toMatchObject({ pvs_failed: { status: 500, reason: 'pv list timed out' } })
+  })
+})
+
+describe('a metrics store refused to this person', () => {
+  // the line holds for both reasons: a grant limited to namespaces, and a shared store with no value for the cluster
+  const line = 'This metrics store is not read here until an admin fixes this cluster'
+  const table = (store_refused: boolean) => ({ namespace: 'shop', window_hours: 24, source: 'metrics-server', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_refused })
+
+  it('is said beside the Optimization source', () => {
+    expect(render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table: table(true) } as never))).toContain(line)
+    expect(render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table: table(false) } as never))).not.toContain(line)
+  })
+
+  it('is told to the floating chat with the table', () => {
+    const chat = (store_refused: boolean) => {
+      layers.length = 0
+      render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table: table(store_refused) } as never))
+      return layers.at(-1)!
+    }
+    expect(chat(true).summary).toContain('the metrics store is not read until an admin fixes')
+    expect(chat(true).data).toMatchObject({ store_refused: true })
+    expect(chat(false).summary).not.toContain('metrics store')
+    expect(chat(false).data).not.toHaveProperty('store_refused')
+  })
+
+  it('is said once above the claims, however many', () => {
+    const claim = (name: string) => ({ namespace: 'shop', name, status: 'Bound', usage: null, usage_blocked: true })
+    const html = render(createElement(StorageModal, { ...(storage('pvcs', { pvcs: null, pvs: null }).props as object), sortedPVCs: [claim('a'), claim('b')] } as never))
+    expect(html.split(line)).toHaveLength(2)
+  })
+})

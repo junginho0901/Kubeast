@@ -17,12 +17,12 @@ func TestACutReadOfAnExternalStoreAnswersOnlyThoseHoldingTheReadPermission(t *te
 	s := &Service{promQ: newPromQueryCache(time.Minute), promCut: newPromCutCache(time.Minute)}
 	const path = "/api/v1/query?query=up"
 	reader := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"c1": {"resource.*.read"}}}
-	if a, err := s.promFetchCut(asCaller(reader), src, path, 200); err != nil || len(a.series) != 1 {
+	if a, _, err := s.promFetchCut(asCaller(reader), src, path, 200); err != nil || len(a.series) != 1 {
 		t.Fatalf("reader: %v, %v", a, err)
 	}
 	// refused before the cache: the reader's answer is kept under the shared key by now
 	unbound := auth.TokenPayload{UserID: "u2", Perms: auth.PermissionMatrix{"c1": {"menu.dashboard"}}}
-	if a, err := s.promFetchCut(asCaller(unbound), src, path, 200); !apierrors.IsForbidden(err) || a != nil {
+	if a, _, err := s.promFetchCut(asCaller(unbound), src, path, 200); !apierrors.IsForbidden(err) || a != nil {
 		t.Fatalf("no permission: %v, %v, want forbidden", a, err)
 	}
 	if asked.Load() != 1 {
@@ -39,7 +39,7 @@ func TestACutAnswerThroughTheProxyIsKeptPerIdentity(t *testing.T) {
 	reader := auth.TokenPayload{UserID: "u1", Email: "ops@example.com", Roles: map[string]string{"": "Read"}}
 	scoped := auth.TokenPayload{UserID: "u3", Email: "shop@example.com", Roles: map[string]string{"": "Read"}, Namespaces: map[string][]string{"": {"shop"}}}
 	for _, p := range []auth.TokenPayload{reader, scoped, reader} {
-		if _, err := s.PrometheusInstantCut(as(p), "up", 200); err != nil {
+		if _, err := s.PrometheusInstantCut(as(p), "up", time.Time{}, false, 200); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/handler"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/registercode"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -26,7 +27,11 @@ var knownAuthBodies = map[string]string{
 	"POST /api/v1/auth/internal/investigator-token":                     `{"cluster_id":"c","namespace":"shop"}`,
 	"POST /api/v1/clusters":                                             `{"mode":"external","display_name":"other","kubeconfig":"apiVersion: v1","api_server_url":"https://other.example.com"}`,
 	"POST /api/v1/clusters/validate":                                    `{"mode":"external","kubeconfig":"apiVersion: v1"}`,
+	"POST /api/v1/clusters/register-codes":                              `{"display_name":"other"}`,
+	"PUT /api/v1/clusters/register-code/credential":                     `{"kubeconfig_base64":"YXBpVmVyc2lvbjogdjE="}`,
 	"PATCH /api/v1/clusters/{id}":                                       `{"display_name":"renamed","prometheus_auth":{"type":"none"},"log_search_auth":{"type":"bearer","token":"t"}}`,
+	"POST /api/v1/clusters/{id}/stores":                                 `{"signal":"logs","name":"app","display_name":"App","kind":"loki","url":"https://loki.example","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":true}`,
+	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                `{"display_name":"App","kind":"loki","url":"https://loki.example","service":"","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":false}`,
 	"POST /api/v1/audit/cluster-switch":                                 `{"previous_cluster":"a","new_cluster":"c"}`,
 	"POST /api/v1/auth/setup":                                           `{"mode":"in_cluster"}`,
 	"POST /api/v1/auth/change-password":                                 `{"current_password":"wrong","new_password":"Another-long-phrase-77"}`,
@@ -68,6 +73,7 @@ func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
 		AccessRequests:            config.AccessRequestsConfig{Enabled: true, MaxHours: 8, Roles: []string{"Write"}},
 		AccessReview:              config.AccessReviewConfig{Enabled: true},
 		AuditIntegrity:            config.AuditIntegrityConfig{Enabled: true},
+		ClusterRegisterCodes:      config.ClusterRegisterCodesConfig{Enabled: true, TTLMinutes: 15},
 		PasswordHashIterations:    1000,
 		PasswordMinLength:         12,
 		JWTExpiresMinutes:         5,
@@ -90,7 +96,9 @@ func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
 			protectedAuthRoutes(r, authHandler, roleHandler, setupHandler, api.store)
 		})
 	})
-	topLevelRoutes(r, authMiddleware, clusterListAuth, authHandler, handler.NewClustersHandler(registry, nil, api.store, cfg), setupHandler, api.store)
+	clustersHandler := handler.NewClustersHandler(registry, cluster.NewFilesystemSecretStore(t.TempDir()), api.store, cfg)
+	clustersHandler.SetRegisterCodes(registercode.NewMemory())
+	topLevelRoutes(r, authMiddleware, clusterListAuth, authHandler, clustersHandler, setupHandler, api.store)
 	// as main.go: the fakes answer some reads with a panic
 	return chimw.Recoverer(r), api, r
 }
@@ -138,7 +146,7 @@ func refusedForItsBody(w *httptest.ResponseRecorder) bool {
 func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 	served, api, routes := fieldsAuthAPI(t)
 	admin, person := api.grantor([]string{"*"}), api.sessionToken()
-	fill := strings.NewReplacer("{id}", "2", "{user_id}", "owner", "{cluster_id}", "c")
+	fill := strings.NewReplacer("{id}", "2", "{user_id}", "owner", "{cluster_id}", "c", "{signal}", "logs", "{name}", "app")
 	ask := func(token, method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)

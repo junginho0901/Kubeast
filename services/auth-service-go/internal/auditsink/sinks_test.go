@@ -54,6 +54,19 @@ func TestFilter(t *testing.T) {
 			t.Errorf("%+v: got %v want %v", c.f, got, c.want)
 		}
 	}
+	lost := Event{Action: "admin.cluster.register", Result: "unknown"}
+	for _, r := range []string{"failure", "unknown"} {
+		f := Filter{Results: []string{r}}
+		if err := f.validate(); err != nil || !f.Match(lost) {
+			t.Errorf("results [%s]: validate %v, takes unknown %t", r, err, f.Match(lost))
+		}
+	}
+	if (Filter{Results: []string{"success"}}).Match(lost) || (Filter{Results: []string{"unknown"}}).Match(Event{Result: "failure"}) {
+		t.Error("unknown is not a success, and a failure is not unknown")
+	}
+	if got := pagerDutyEvent("k", "info", lost)["payload"].(map[string]any)["severity"]; got != "error" {
+		t.Errorf("PagerDuty severity of an unknown outcome = %v, want error", got)
+	}
 	if err := (Filter{Results: []string{"ok"}}).validate(); err == nil {
 		t.Error("unknown result must be refused")
 	}

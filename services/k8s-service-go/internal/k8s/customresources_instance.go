@@ -13,6 +13,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // CustomResourceInstances is every custom resource instance the caller may list and the CRDs it could not list. A
@@ -128,7 +130,7 @@ func (s *Service) GetAllCustomResourceInstances(ctx context.Context) (*CustomRes
 				forbidden = append(forbidden, label+" ("+strings.Join(refused, ", ")+")")
 			}
 			if listErr != nil {
-				failed = append(failed, CustomResourceListFailure{Kind: label, Code: apiStatusCode(listErr), Error: listErr.Error()})
+				failed = append(failed, CustomResourceListFailure{Kind: label, Code: apiStatusCode(listErr), Error: response.Public(listErr)})
 			}
 			mu.Unlock()
 

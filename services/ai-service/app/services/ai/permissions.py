@@ -1,14 +1,17 @@
-# 사용자 권한 / role 기반 tool 필터링. ai_service.py 에서 추출 (Phase 4.5.2).
+# Who may call which tool, and the role filter of the tools a chat offers (taken out of ai_service.py). The functions
+# take the service first, for its token, user_role and _token_payload.
 #
-# self.token / self.user_role / self._token_payload (instance attribute) 의존
-# 이라 service 첫 인자 패턴으로 추출. 모든 tool 권한은 요청의 활성 클러스터
-# (service.cluster_name, 없으면 DEFAULT_CLUSTER) 기준으로만 판단한다 — 다른
-# 클러스터에서 받은 권한은 여기서 아무 효력이 없다.
+# A console tool is judged in the request's cluster only (service.cluster_name, else DEFAULT_CLUSTER): what a role
+# holds in another cluster counts for nothing there. A turned-on module's tool (module_ai_tools) asks ai.tool.<name> in
+# the request's cluster too, then what its route asks: in that cluster when the call writes the chat's cluster into its
+# body, else in some cluster, and the module decides each call on the cluster of what it names (a dashboard's), as it
+# decides a screen's request. So the chat may read or change a dashboard of a cluster where the role holds no ai.tool.*
+# key, when the role lets the person do the same on the dashboard screens there.
 
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from app.security import DEFAULT_CLUSTER, decode_access_token
-from app.services.ai import screen_permissions
+from app.services.ai import module_ai_tools, screen_permissions
 from app.services.ai.masked_writes import masked_write_refusal
 from app.services.switch import env_on
 from app.services.tool_whitelists import WRITE_TOOL_NAMES
@@ -69,11 +72,32 @@ def missing_permissions(token, cluster: str, tool: str, args: Any = None) -> Lis
     return [p for p in screen_permissions.app_permissions(tool, args) or [] if not _holds(token, cluster, p)]
 
 
+def holds_anywhere(token, permission: str) -> bool:
+    """The token holds permission in every cluster or in some cluster of its matrix."""
+    return token.has_permission(permission) or any(
+        token.has_permission_for_cluster(permission, cluster) for cluster in (getattr(token, "matrix", None) or {}) if cluster != "*")
+
+
+def _module_permission_error(token, cluster: str, tool) -> Optional[str]:
+    """A turned-on module's tool (module_ai_tools) asks what its route asks first, and no more: its permission in the
+    chat's cluster when the call writes the chat's cluster into its body (the module asks it there), else in some
+    cluster — the module decides each call on the cluster of what it names, so the AI is refused nothing its screen
+    would give."""
+    if tool.cluster:
+        return None if _holds(token, cluster, tool.permission) else _refusal(tool.name, [tool.permission], cluster)
+    if holds_anywhere(token, tool.permission):
+        return None
+    return f"forbidden: {tool.name} needs the permission {tool.permission} in some cluster; your roles hold it in none"
+
+
 def token_may_call(token, cluster: str, tool: str, args: Any = None) -> bool:
     """The token holds the tool and what a screen asks for the call, both in this cluster. Without arguments, for a
     list: some call of the tool could pass. A tool that is not in the table is refused to everyone."""
     if not token.has_permission_for_cluster(f"ai.tool.{tool}", cluster):
         return False
+    module_tool = module_ai_tools.get(tool)
+    if module_tool is not None:
+        return _module_permission_error(token, cluster, module_tool) is None
     if args is None:
         return screen_permissions.may_be_called(lambda p: _holds(token, cluster, p), tool)
     return screen_permissions.app_permissions(tool, args) is not None and not missing_permissions(token, cluster, tool, args)
@@ -85,8 +109,29 @@ def _refusal(tool: str, required: List[str], cluster: str) -> str:
     return f"forbidden: {tool} needs the permission {named} in cluster {cluster}; your role there does not hold it"
 
 
+def approved_module_run_error(token, cluster: str, tool: str) -> Optional[str]:
+    """Why an approved call of a module's write may not run now, or None: the person's ai.tool.<name>, asked again when
+    the call runs as tool-server asks it of a console write's run (C1). A module's write never reaches tool-server, and a
+    role may have lost the key since the card was made. A write whose body carries the chat's cluster asks it in the
+    approval's cluster, the chat's. Another's card names the cluster of the dashboard it changes, and a chat on any
+    cluster where the role holds the key could make that card (the module decides on the dashboard's cluster), so it
+    asks the key in some cluster. None for any other tool."""
+    module_tool = module_ai_tools.get(tool)
+    if module_tool is None or token is None:
+        return None
+    key = f"ai.tool.{tool}"
+    if module_tool.cluster:
+        return None if token.has_permission_for_cluster(key, cluster) else _refusal(tool, [key], cluster)
+    if holds_anywhere(token, key):
+        return None
+    return f"forbidden: {tool} needs the permission {key} in some cluster; your roles hold it in none"
+
+
 def app_permission_error(token, cluster: str, tool: str, args: Any = None) -> Optional[str]:
     """Why what a screen asks refuses this call, or None."""
+    module_tool = module_ai_tools.get(tool)
+    if module_tool is not None:
+        return _module_permission_error(token, cluster, module_tool)
     if screen_permissions.app_permissions(tool, args) is None:
         return f"forbidden: no permission is on record for {tool}, so it is not run"
     missing = missing_permissions(token, cluster, tool, args)
@@ -130,6 +175,13 @@ def unavailable_note(service: "AIService") -> Optional[str]:
         f"This user's role in cluster {cluster} does not hold {screen_permissions.LISTS_AND_DETAILS}, so this chat reads no list or detail there. "
         "If they ask for one, say that their role lacks the permission and that an admin can grant it. ")
     if not any(is_tool_allowed(service, name) for name in WRITE_TOOL_NAMES):
+        # A turned-on module's writes it is offered (module_ai_tools) change what they name, not the cluster's objects.
+        module_writes = [name for name in module_ai_tools.write_names() if is_tool_allowed(service, name)]
+        if module_writes:
+            return (f"{reads}This user's role in cluster {cluster} holds no write tools for the cluster's objects, so this chat "
+                    f"cannot change an object there. Its other write tools ({', '.join(module_writes)}) change only what "
+                    "they name, once the user approves each. If they ask to change an object, say that their role does not "
+                    "allow it and that an admin can grant one.")
         return (f"{reads}This user's role in cluster {cluster} holds no write tools, so this chat cannot change anything there. "
                 "If they ask for a change, say that their role does not allow it and that an admin can grant one.")
 
@@ -259,7 +311,8 @@ def namespace_scope_error(token, cluster: str, function_name: str, args: Dict) -
     cases tests/test_ai_tools_pods_files.py runs here); this gives the model the
     reason before the call leaves ai-service and tool-server refuses again on its own."""
     scope = token.namespaces.get(cluster, ()) if token else ()
-    if not scope or function_name in NAMESPACE_FREE_TOOLS:
+    # A module's tool: the module decides a grant's namespaces on the cluster of what the call names.
+    if not scope or function_name in NAMESPACE_FREE_TOOLS or module_ai_tools.get(function_name) is not None:
         return None
     listed = ", ".join(scope)
     if function_name in KUBEAST_RECORD_TOOLS and all(token.has_permission(p) for p in screen_permissions.app_permissions(function_name) or ["*"]):

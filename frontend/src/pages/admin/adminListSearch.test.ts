@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import en from '../../i18n/locales/en.json'
@@ -93,7 +94,7 @@ describe('the admin list searches', () => {
 const render = (el: ReactElement, data: [QueryKey, unknown][]) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, enabled: false } } })
   for (const [key, value] of data) qc.setQueryData(key, value)
-  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, el)))
+  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, el))))
 }
 const admin = { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } } as unknown as Member
 const placeholder = (html: string, testId: string) => html.match(new RegExp(`<input[^>]*data-testid="${testId}"[^>]*>`))?.[0].match(/placeholder="([^"]*)"/)?.[1]

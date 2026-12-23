@@ -211,7 +211,7 @@ export default function AdminRoles() {
   const nameTaken = isModalOpen && !editingRole?.is_system ? takenRoleName(formName, roles, editingRole) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminRoles.title', 'Role Management')}</h1>
@@ -246,7 +246,7 @@ export default function AdminRoles() {
           placeholder={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission...')}
           aria-label={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission...')}
           data-testid="roles-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 
@@ -370,7 +370,7 @@ export default function AdminRoles() {
             <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={ROLE_COLUMNS} />
           </table>
           </div>
-          <ListPager currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="roles-pager" />
+          <ListPager columnsId="admin/roles" currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="roles-pager" />
         </div>
       )}
 
@@ -504,7 +504,7 @@ export default function AdminRoles() {
                   aria-invalid={nameProblem ? true : undefined}
                   aria-describedby={nameProblem ? nameProblemId : undefined}
                   disabled={editingRole?.is_system}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600 disabled:opacity-50"
+                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
                   placeholder={tr('adminRoles.form.namePh', 'e.g. InfraManager')}
                 />
                 {nameProblem && (
@@ -527,7 +527,7 @@ export default function AdminRoles() {
                 <input
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
                   placeholder={tr('adminRoles.form.descPh', 'e.g. Infrastructure team lead')}
                 />
               </div>
@@ -591,7 +591,7 @@ export default function AdminRoles() {
                           checked={formPerms.has(p.key)}
                           onChange={() => togglePerm(p.key)}
                           disabled={editingRole?.is_system}
-                          className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-600 focus:ring-primary-600 focus:ring-offset-0 disabled:opacity-50"
+                          className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-500 focus:ring-primary-400 focus:ring-offset-0 disabled:opacity-50"
                         />
                         <div className="flex-1 min-w-0">
                           <span className="text-xs font-mono text-slate-300 group-hover:text-ink transition-colors break-all">

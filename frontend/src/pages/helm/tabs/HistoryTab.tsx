@@ -19,10 +19,13 @@ export default function HistoryTab({
   namespace,
   name,
   currentRevision,
+  releaseNotReadAgain = false,
 }: {
   namespace: string
   name: string
   currentRevision: number
+  /** the release shown is one held from before a read again that failed: its revision may be an old one */
+  releaseNotReadAgain?: boolean
 }) {
   const { t } = useTranslation()
   const { has } = usePermission()
@@ -40,6 +43,10 @@ export default function HistoryTab({
   const items = useMemo(() => [...(historyQuery.data ?? [])].sort((a, b) => b.revision - a.revision), [historyQuery.data])
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: items.length })
   const { items: paged, page, totalPages, total, setPage } = usePagedItems(items, rowsPerPage, `${namespace}/${name}`)
+  // while the release could not be read again, the history's newest revision is the current one, if this history was
+  // read and is not older than the release held; else it is not known, and no rollback is offered (null)
+  const newest = historyQuery.isError || historyQuery.isFetching ? undefined : items[0]?.revision
+  const current = !releaseNotReadAgain ? currentRevision : newest !== undefined && newest >= currentRevision ? newest : null
 
   if (historyQuery.isLoading) {
     return (
@@ -70,6 +77,11 @@ export default function HistoryTab({
 
   return (
     <>
+      {current === null && canRollback && (
+        <p role="status" data-testid="helm-rollback-off" className="shrink-0 text-sm text-amber-300 break-words">
+          {t('helmReleaseDetail.history.rollbackOff')}
+        </p>
+      )}
       <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-xl border border-hairline">
         <div ref={bodyRef} className="overflow-auto flex-1 min-h-0">
         <table className="w-full text-sm">
@@ -86,7 +98,7 @@ export default function HistoryTab({
           </thead>
           <tbody className="bg-slate-900/40 divide-y divide-hairline">
             {paged.map((h, idx) => {
-              const isCurrent = h.revision === currentRevision
+              const isCurrent = h.revision === current
               return (
                 <tr
                   key={h.revision}
@@ -114,13 +126,15 @@ export default function HistoryTab({
                       <button
                         type="button"
                         data-testid={`helm-rollback-${h.revision}`}
+                        disabled={current === null}
+                        title={current === null ? t('helmReleaseDetail.history.rollbackOff') : undefined}
                         onClick={(e) => {
                           // Stop the row's onClick from opening the
                           // inspect modal underneath the rollback one.
                           e.stopPropagation()
                           setRollbackTarget(h.revision)
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/20 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                       >
                         <HistoryIcon className="w-3 h-3" />
                         {t('helmReleaseDetail.rollback.button')}
@@ -133,7 +147,7 @@ export default function HistoryTab({
           </tbody>
         </table>
         </div>
-        <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="helm-history-pager" />
+        <ListPager columnsId="helm/release-history" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="helm-history-pager" />
       </div>
 
       {rollbackTarget !== null && (
@@ -150,7 +164,7 @@ export default function HistoryTab({
           namespace={namespace}
           name={name}
           revision={inspectTarget}
-          currentRevision={currentRevision}
+          currentRevision={current}
           onClose={() => setInspectTarget(null)}
         />
       )}

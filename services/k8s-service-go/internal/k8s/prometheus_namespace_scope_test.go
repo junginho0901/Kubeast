@@ -14,6 +14,20 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
+// injectNamespaces and namespaceMatcher are 0.8.4's names for what 0.9.0 does with the scope of a ctx.
+func injectNamespaces(query string, names []string) (string, error) {
+	return (&promSource{}).scoped(WithPromNamespaces(context.Background(), names), query)
+}
+
+func namespaceMatcher(names []string) (*labels.Matcher, error) {
+	ns, _ := promNamespacesOf(WithPromNamespaces(context.Background(), names))
+	ms, err := ns.matchers()
+	if err != nil {
+		return nil, err
+	}
+	return ms[0], nil
+}
+
 // selectorsOf is every vector selector of a query with its matchers on the namespace label, as the store would read them.
 func selectorsOf(t *testing.T, query string) [][]*labels.Matcher {
 	t.Helper()
@@ -26,7 +40,7 @@ func selectorsOf(t *testing.T, query string) [][]*labels.Matcher {
 		if vs, ok := n.(*parser.VectorSelector); ok {
 			var ns []*labels.Matcher
 			for _, m := range vs.LabelMatchers {
-				if m.Name == promNamespaceLabel {
+				if m.Name == PrometheusNamespaceLabelName() {
 					ns = append(ns, m)
 				}
 			}
@@ -121,13 +135,13 @@ func TestInjectedNamespaceMatcherIsAnIntersection(t *testing.T) {
 	}
 }
 
-// Namespace names are matched whole and literally: a grant to "a.b" does not reach "axb", "a" does not reach "ab".
+// Namespace names are matched whole and literally: a grant to "a-b" does not reach "axb", "a" does not reach "ab".
 func TestNamespaceMatcherIsLiteralAndAnchored(t *testing.T) {
-	m, err := namespaceMatcher([]string{"a.b", "web"})
+	m, err := namespaceMatcher([]string{"a-b", "web"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for ns, want := range map[string]bool{"a.b": true, "web": true, "axb": false, "a": false, "webx": false, "xweb": false, "": false} {
+	for ns, want := range map[string]bool{"a-b": true, "web": true, "axb": false, "a": false, "webx": false, "xweb": false, "": false} {
 		if m.Matches(ns) != want {
 			t.Errorf("%q matches = %v", ns, !want)
 		}
@@ -149,8 +163,9 @@ func TestInjectNamespacesRefusesWhatItCannotRead(t *testing.T) {
 }
 
 func TestScopedAddsTheGrantAfterTheClusterLabel(t *testing.T) {
-	src := &promSource{ext: &promExternal{labelValue: "alpha"}, namespaces: []string{"shop"}}
-	got, err := src.scoped(`up`)
+	src := &promSource{ext: &promExternal{labelValue: "alpha"}}
+	shop := WithPromNamespaces(context.Background(), []string{"shop"})
+	got, err := src.scoped(shop, `up`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,33 +173,34 @@ func TestScopedAddsTheGrantAfterTheClusterLabel(t *testing.T) {
 		t.Fatalf("%s", got)
 	}
 	whole := &promSource{ext: &promExternal{labelValue: "alpha"}}
-	if got, _ := whole.scoped(`up`); strings.Contains(got, "namespace") {
+	if got, _ := whole.scoped(context.Background(), `up`); strings.Contains(got, "namespace") {
 		t.Fatalf("a grant of the whole cluster was narrowed: %s", got)
 	}
-	if got, err := (&promSource{}).scoped(`not promql (`); err != nil || got != `not promql (` {
+	if got, err := (&promSource{}).scoped(context.Background(), `not promql (`); err != nil || got != `not promql (` {
 		t.Fatalf("no scope must leave the query alone: %q %v", got, err)
 	}
 }
 
 // The metric names and label values are read through a match[] that holds the grant, also when the caller gave none.
 func TestMatchParamHoldsTheGrantWithoutASelector(t *testing.T) {
-	src := &promSource{namespaces: []string{"shop", "cart"}}
-	got, err := src.matchParam("")
-	if err != nil || !strings.Contains(got, "namespace=~") || !strings.Contains(got, "shop|cart") {
+	src := &promSource{}
+	ctx := WithPromNamespaces(context.Background(), []string{"shop", "cart"})
+	got, err := src.matchParam(ctx, "")
+	if err != nil || !strings.Contains(got, "namespace=~") || !strings.Contains(got, "cart|shop") {
 		t.Fatalf("%q %v", got, err)
 	}
-	got, err = src.matchParam(`kube_pod_info{namespace="other"}`)
-	if err != nil || !strings.Contains(got, `namespace=~"shop|cart"`) || !strings.Contains(got, `namespace="other"`) {
+	got, err = src.matchParam(ctx, `kube_pod_info{namespace="other"}`)
+	if err != nil || !strings.Contains(got, `namespace=~"cart|shop"`) || !strings.Contains(got, `namespace="other"`) {
 		t.Fatalf("%q %v", got, err)
 	}
-	if _, err := src.matchParam(`sum(up)`); err == nil {
+	if _, err := src.matchParam(ctx, `sum(up)`); err == nil {
 		t.Fatal("an expression is not a series selector")
 	}
-	shared := &promSource{ext: &promExternal{labelValue: "alpha"}, namespaces: []string{"shop"}}
-	if got, _ := shared.matchParam(""); !strings.Contains(got, `cluster="alpha"`) || !strings.Contains(got, `namespace="shop"`) {
+	shared := &promSource{ext: &promExternal{labelValue: "alpha"}}
+	if got, _ := shared.matchParam(WithPromNamespaces(context.Background(), []string{"shop"}), ""); !strings.Contains(got, `cluster="alpha"`) || !strings.Contains(got, `namespace="shop"`) {
 		t.Fatalf("%q", got)
 	}
-	if got, _ := (&promSource{}).matchParam(""); got != "" {
+	if got, _ := (&promSource{}).matchParam(context.Background(), ""); got != "" {
 		t.Fatalf("no scope, no store label: %q", got)
 	}
 }
@@ -259,7 +275,7 @@ func TestLimitedCallerReadsSendTheStoreOnlyNarrowedSelectors(t *testing.T) {
 	ctx := nsCtx(true)
 	f := nsStore()
 	s := storeService(t, f, "")
-	if _, err := s.PrometheusInstantCut(ctx, nsHostile, 10); err != nil {
+	if _, err := s.PrometheusInstantCut(ctx, nsHostile, time.Time{}, false, 10); err != nil {
 		t.Fatal(err)
 	}
 	allSelectorsHoldTheGrant(t, "query", f.last("/api/v1/query").Get("query"))
@@ -288,7 +304,7 @@ func TestWholeClusterCallerReadsAreSentAsWritten(t *testing.T) {
 	ctx := nsCtx(false)
 	f := nsStore()
 	s := storeService(t, f, "")
-	if _, err := s.PrometheusInstantCut(ctx, nsHostile, 10); err != nil {
+	if _, err := s.PrometheusInstantCut(ctx, nsHostile, time.Time{}, false, 10); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.last("/api/v1/query").Get("query"); got != nsHostile {
@@ -315,7 +331,7 @@ func TestLimitedCallerWithAnUnparseableQueryAsksTheStoreNothing(t *testing.T) {
 	ctx := nsCtx(true)
 	f := nsStore()
 	s := storeService(t, f, "")
-	if _, err := s.PrometheusInstantCut(ctx, `sum(`, 10); !errors.Is(err, ErrBadQuery) {
+	if _, err := s.PrometheusInstantCut(ctx, `sum(`, time.Time{}, false, 10); !errors.Is(err, ErrBadQuery) {
 		t.Fatalf("instant: %v", err)
 	}
 	now := time.Now()
@@ -339,7 +355,7 @@ func TestSwitchDecidesWhetherTheServiceNarrows(t *testing.T) {
 		t.Setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", on)
 		f := nsStore()
 		s := storeService(t, f, "")
-		if _, err := s.PrometheusInstantCut(ctx, "up", 10); err != nil {
+		if _, err := s.PrometheusInstantCut(ctx, "up", time.Time{}, false, 10); err != nil {
 			t.Fatal(err)
 		}
 		if got := strings.Contains(f.last("/api/v1/query").Get("query"), "namespace"); got != want {

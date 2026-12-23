@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Plus, Search, Trash2, Activity, Loader2, Server, Pencil, Users } from 'lucide-react'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { Plus, Search, Trash2, Activity, Loader2, Server, Pencil, Users, Database, ClipboardCheck } from 'lucide-react'
+
+import { useCluster } from '@/contexts/ClusterContext'
 
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { ListPager } from '@/components/ListPager'
@@ -13,12 +16,19 @@ import { clustersApi, type ClusterMeta, type ConnectionResult } from '@/services
 import RegisterClusterDialog from './RegisterClusterDialog'
 import EditClusterDialog from './EditClusterDialog'
 import ClusterAccessModal from './ClusterAccessModal'
+import ClusterStores from './ClusterStores'
+import ClusterCheck from './ClusterCheck'
+import { canCheck, clusterToCheck } from './clusterCheckView'
+import { clusterWrites } from './clusterStoresService'
+import { usePermission } from '@/hooks/usePermission'
+import { useModulesOn } from '@/modules/useModulesOn'
 import { healthChecked, testOutcome, type TestOutcome } from './clusterTest'
 import { healthDotClass } from '@/utils/clusterHealth'
 import { failureText } from '@/utils/failureText'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { clustersMatching } from './adminListSearch'
+import ClusterMark from '@/components/ClusterMark'
 import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
 
 // Admin > Clusters (step 11): list every registered cluster with register /
@@ -37,6 +47,20 @@ export default function AdminClusters() {
   const [deleteTarget, setDeleteTarget] = useState<ClusterMeta | null>(null)
   const [editTarget, setEditTarget] = useState<ClusterMeta | null>(null)
   const [accessTarget, setAccessTarget] = useState<ClusterMeta | null>(null)
+  const [storesTarget, setStoresTarget] = useState<ClusterMeta | null>(null)
+  const [checkTarget, setCheckTarget] = useState<ClusterMeta | null>(null)
+  // the Check route asks for registering or editing clusters, so the button shows for those who hold one of them
+  const { has } = usePermission()
+  const checkOn = canCheck(has)
+  // the buttons that write show for the permissions their routes ask; the list and the Test button need only the list
+  const writes = clusterWrites(has)
+  // the id of a cluster just registered from the CLI tab, whose Check opens once the list holds it
+  const [checkAfter, setCheckAfter] = useState<string | null>(null)
+  // the stores screen belongs to the dashboards module: off, the page is the 0.8.4 one
+  const storesOn = useModulesOn().names.includes('dashboards')
+  const { currentCluster } = useCluster()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [testResults, setTestResults] = useState<Record<string, TestOutcome>>({})
   const [testing, setTesting] = useState<Record<string, boolean>>({})
 
@@ -53,6 +77,18 @@ export default function AdminClusters() {
   const [page, setPage] = useState(1)
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${isLoading}:${found.length}` })
   const shown = pageOf(found, page, rowsPerPage)
+  // the menu's Data sources line comes here as #stores: the window of the chosen cluster is open at once; with none chosen (or one the list lacks) the list stands as it is
+  const fromMenu = storesOn && location.hash === '#stores' ? (clusters.find((c) => c.id === currentCluster) ?? null) : null
+  const shownStores = storesTarget ?? fromMenu
+  // #stores the menu line pushed is a history entry of its own, whichever screen it was pressed on: closing goes back over it, to that screen. A #stores that was the entry itself (a reload, a typed address) is replaced.
+  const navigationType = useNavigationType()
+
+  useEffect(() => {
+    const registered = clusterToCheck(checkAfter, clusters)
+    if (!registered) return
+    setCheckTarget(registered)
+    setCheckAfter(null)
+  }, [checkAfter, clusters])
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['clusters-all'] })
@@ -86,7 +122,7 @@ export default function AdminClusters() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink flex items-center gap-2">
@@ -97,15 +133,17 @@ export default function AdminClusters() {
             {tr('cluster.admin.subtitle', 'Register and manage the clusters this platform connects to.')}
           </p>
         </div>
-        <button
-          type="button"
-          data-testid="register-cluster-btn"
-          onClick={() => setRegisterOpen(true)}
-          className="btn btn-primary flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          {tr('cluster.admin.register', 'Register cluster')}
-        </button>
+        {writes.register && (
+          <button
+            type="button"
+            data-testid="register-cluster-btn"
+            onClick={() => setRegisterOpen(true)}
+            className="btn btn-primary flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            {tr('cluster.admin.register', 'Register cluster')}
+          </button>
+        )}
       </div>
 
       <RefreshFailure failure={clusters.length ? failureOf(listError, errorUpdatedAt) : null} />
@@ -119,7 +157,7 @@ export default function AdminClusters() {
           placeholder={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator...')}
           aria-label={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator...')}
           data-testid="clusters-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 
@@ -158,6 +196,7 @@ export default function AdminClusters() {
                 <tr key={c.id} ref={idx === 0 ? firstRowRef : undefined} className="text-ink">
                   <td className="px-4 py-3">
                     {c.display_name}
+                    <ClusterMark mark={c.display_mark} className="ml-2 align-middle" />
                     {c.is_self_cluster && (
                       <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300">self</span>
                     )}
@@ -224,35 +263,65 @@ export default function AdminClusters() {
                         {testing[c.id] ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
                         {tr('cluster.admin.test', 'Test')}
                       </button>
-                      <button
-                        type="button"
-                        data-testid={`access-cluster-${c.id}`}
-                        onClick={() => setAccessTarget(c)}
-                        className="btn-row"
-                        title={tr('cluster.admin.access', 'Manage access')}
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        {tr('cluster.admin.access', 'Access')}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid={`edit-cluster-${c.id}`}
-                        onClick={() => setEditTarget(c)}
-                        className="btn-row"
-                        title={tr('cluster.admin.edit', 'Edit')}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        {tr('cluster.admin.edit', 'Edit')}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid={`delete-cluster-${c.id}`}
-                        onClick={() => { deleteMutation.reset(); setDeleteTarget(c) }}
-                        className="btn-row-danger"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        {tr('cluster.admin.delete', 'Delete')}
-                      </button>
+                      {checkOn && (
+                        <button
+                          type="button"
+                          data-testid={`check-cluster-${c.id}`}
+                          onClick={() => setCheckTarget(c)}
+                          className="btn-row"
+                          title={tr('cluster.admin.check', 'Check')}
+                        >
+                          <ClipboardCheck className="w-3.5 h-3.5" />
+                          {tr('cluster.admin.check', 'Check')}
+                        </button>
+                      )}
+                      {writes.access && (
+                        <button
+                          type="button"
+                          data-testid={`access-cluster-${c.id}`}
+                          onClick={() => setAccessTarget(c)}
+                          className="btn-row"
+                          title={tr('cluster.admin.access', 'Manage access')}
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          {tr('cluster.admin.access', 'Access')}
+                        </button>
+                      )}
+                      {storesOn && (
+                        <button
+                          type="button"
+                          data-testid={`stores-cluster-${c.id}`}
+                          onClick={() => setStoresTarget(c)}
+                          className="btn-row"
+                          title={tr('cluster.admin.stores', 'Stores')}
+                        >
+                          <Database className="w-3.5 h-3.5" />
+                          {tr('cluster.admin.stores', 'Stores')}
+                        </button>
+                      )}
+                      {writes.edit && (
+                        <button
+                          type="button"
+                          data-testid={`edit-cluster-${c.id}`}
+                          onClick={() => setEditTarget(c)}
+                          className="btn-row"
+                          title={tr('cluster.admin.edit', 'Edit')}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          {tr('cluster.admin.edit', 'Edit')}
+                        </button>
+                      )}
+                      {writes.remove && (
+                        <button
+                          type="button"
+                          data-testid={`delete-cluster-${c.id}`}
+                          onClick={() => { deleteMutation.reset(); setDeleteTarget(c) }}
+                          className="btn-row-danger"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {tr('cluster.admin.delete', 'Delete')}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -262,16 +331,18 @@ export default function AdminClusters() {
           <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={CLUSTER_COLUMNS} />
         </table>
         </div>
-        <ListPager currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="clusters-pager" />
+        <ListPager columnsId="admin/clusters" currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="clusters-pager" />
       </div>
 
       {registerOpen && (
         <RegisterClusterDialog
           onClose={() => setRegisterOpen(false)}
-          onRegistered={(name) => {
+          onRegistered={(name, clusterId) => {
             announceCreated(window.location.pathname, [{ kind: 'Cluster', name }])
             setRegisterOpen(false)
             refresh()
+            // a cluster registered from the CLI tab opens its connection check, for whoever may run it
+            if (clusterId && checkOn) setCheckAfter(clusterId)
           }}
         />
       )}
@@ -287,6 +358,20 @@ export default function AdminClusters() {
           }}
         />
       )}
+
+      {shownStores && storesOn && (
+        <ClusterStores
+          cluster={shownStores}
+          onClose={() => {
+            setStoresTarget(null)
+            if (!fromMenu) return
+            if (navigationType === 'PUSH') navigate(-1)
+            else navigate({ pathname: location.pathname, search: location.search }, { replace: true })
+          }}
+        />
+      )}
+
+      {checkTarget && checkOn && <ClusterCheck cluster={checkTarget} onClose={() => setCheckTarget(null)} />}
 
       {accessTarget && (
         <ClusterAccessModal cluster={accessTarget} onClose={() => setAccessTarget(null)} />

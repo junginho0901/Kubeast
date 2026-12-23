@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/registercode"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -30,13 +32,25 @@ const clusterValidateTimeout = 10 * time.Second
 // row plus a kubeconfig secret/file only — no rollout — and k8s-service reads
 // the secret lazily on the first ?cluster={id} request (00-COMMON §2-4).
 type ClustersHandler struct {
-	registry   *cluster.PostgresRegistry
+	registry *cluster.PostgresRegistry
+	// usesSource is where the shared-store rule reads who reads which store; nil = registry (tests set it).
+	usesSource storeUsesSource
+	// getMeta is where an update reads the cluster as it is; nil = registry (tests set it).
+	getMeta    func(context.Context, cluster.ID) (*cluster.Meta, error)
 	secrets    cluster.SecretWriter // nil when no store is configured for this mode
 	auditStore audit.Store
 	cfg        config.Config
 	// OnRegistered runs after a cluster is registered (the dev demo accounts get
 	// their grant on it, main.go); nil does nothing.
 	OnRegistered func(ctx context.Context, id string)
+	// Stopping ends when the server is told to stop (main.go), which ends a store search under way; nil never does.
+	Stopping context.Context
+
+	// codes, codeLimiter and now serve the one-time codes of the command-line registration (cluster_register_codes.go);
+	// codes is nil, and every code route 404, until SetRegisterCodes.
+	codes       registercode.Store
+	codeLimiter *registercode.Limiter
+	now         func() time.Time
 }
 
 func NewClustersHandler(registry *cluster.PostgresRegistry, secrets cluster.SecretWriter, auditStore audit.Store, cfg config.Config) *ClustersHandler {
@@ -89,7 +103,22 @@ func (h *ClustersHandler) ListClusters(w http.ResponseWriter, r *http.Request) {
 		clusters = filtered
 	}
 
+	// Where a cluster's API server and stores are is for whoever registers or lists clusters (Admin → Clusters); the
+	// picker's other readers get the rest of the row, as storeStatusFor leaves the store address out of a status.
+	if !showAll && !payload.HasPermission(auth.PermClustersCreate) && !payload.HasPermission(auth.PermClustersUpdate) {
+		for i := range clusters {
+			hideStoreAddresses(&clusters[i])
+		}
+	}
+
 	response.JSON(w, http.StatusOK, map[string]interface{}{"items": clusters})
+}
+
+// hideStoreAddresses leaves out of a cluster's row where its API server and its stores are: the four addresses and the
+// three Services in the cluster ("namespace/service:port"), which name a place as much as an address does.
+func hideStoreAddresses(m *cluster.Meta) {
+	m.APIServerURL, m.PrometheusURL, m.LogSearchURL, m.TraceStoreURL = "", "", "", ""
+	m.PrometheusService, m.LogSearchService, m.TraceStoreService = "", "", ""
 }
 
 // validateAPIServerURL refuses an address with a user or password in it, which would go to the screens and the audit
@@ -124,6 +153,15 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
+	// with the switch off the field is one this route does not read, as it was before the codes
+	if req.RegisterCode != nil && !h.codesOn() {
+		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", &jsonbody.UnknownFieldError{Field: "register_code"}))
+		return
+	}
+	if req.RegisterCode != nil && req.Kubeconfig != nil {
+		response.Error(w, http.StatusBadRequest, "register_code and kubeconfig cannot be sent together")
+		return
+	}
 	if strings.TrimSpace(req.DisplayName) == "" {
 		response.Error(w, http.StatusBadRequest, "display_name required")
 		return
@@ -136,10 +174,33 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, "display_name must contain alphanumeric characters")
 		return
 	}
+	if cluster.ReservedID(cluster.Slugify(req.DisplayName)) {
+		response.Error(w, http.StatusBadRequest, reservedNameMessage)
+		return
+	}
 	if err := validateAPIServerURL(req.APIServerURL); err != nil {
 		h.audit(r, "admin.cluster.register", payload, "", nil, map[string]string{"display_name": req.DisplayName}, err)
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
+	}
+
+	// A registration with a code claims it and reads the kubeconfig the command-line tool sent; from there it is the
+	// registration of a pasted kubeconfig, and its answer is held until the code's state says how it ended.
+	var via *codeRun
+	if req.RegisterCode != nil {
+		run, ok := h.beginCodeRegistration(w, r, payload, &req)
+		if !ok {
+			return
+		}
+		via = run
+		answer, real := &capturedAnswer{}, w
+		defer func() { h.finishCodeRegistration(real, r, via, answer) }()
+		w = answer
+	}
+	// what a failure row of this registration says of the name, and that a code made it
+	nameAfter := map[string]any{"display_name": req.DisplayName}
+	if via != nil {
+		nameAfter["via"] = "cli_code"
 	}
 
 	var (
@@ -155,14 +216,14 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if verr := validateKubeconfigStatic(*req.Kubeconfig, h.cfg.KubeconfigExecCommands); verr != nil {
-			h.audit(r, "admin.cluster.register", payload, "", nil, map[string]string{"display_name": req.DisplayName}, fmt.Errorf("kubeconfig refused: %w", verr))
+			h.audit(r, "admin.cluster.register", payload, "", nil, nameAfter, fmt.Errorf("kubeconfig refused: %w", verr))
 			response.Error(w, http.StatusBadRequest, verr.Error())
 			return
 		}
 		probe, perr := probeKubeconfig(r, h.cfg, *req.Kubeconfig)
 		if perr != nil {
-			h.audit(r, "admin.cluster.register", payload, "", nil, map[string]string{"display_name": req.DisplayName}, fmt.Errorf("connection test failed: %w", perr))
-			response.Error(w, http.StatusBadRequest, "Connection test failed: "+perr.Error())
+			h.audit(r, "admin.cluster.register", payload, "", nil, nameAfter, fmt.Errorf("connection test failed: %w", perr))
+			response.Error(w, http.StatusBadRequest, "Connection test failed: "+shownProbeError(perr))
 			return
 		}
 		uid = probe.UID
@@ -175,7 +236,7 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 				slog.Warn("cluster: in-cluster rows without a kube-system UID stay without one", "err", ferr)
 			}
 			if existing, ferr := h.registry.ClusterIDByUID(r.Context(), uid); ferr == nil {
-				h.audit(r, "admin.cluster.register", payload, string(existing), nil, map[string]string{"display_name": req.DisplayName},
+				h.audit(r, "admin.cluster.register", payload, string(existing), nil, nameAfter,
 					errors.New("the same cluster is already registered"))
 				response.Error(w, http.StatusConflict,
 					fmt.Sprintf("This kubeconfig points to the same cluster already registered as '%s'.", existing))
@@ -205,8 +266,12 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 			// Self registration only fails on bad input (not running in-cluster).
 			status = http.StatusBadRequest
 		}
-		h.audit(r, "admin.cluster.register", payload, cluster.Slugify(req.DisplayName), map[string]any{"mode": req.Mode, "display_name": req.DisplayName}, nil, err)
-		response.Error(w, status, err.Error())
+		failed := map[string]any{"mode": req.Mode, "display_name": req.DisplayName}
+		if via != nil {
+			failed["via"] = "cli_code"
+		}
+		h.audit(r, "admin.cluster.register", payload, cluster.Slugify(req.DisplayName), failed, nil, err)
+		response.Error(w, status, response.Public(err))
 		return
 	}
 
@@ -220,12 +285,25 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 		meta.HealthStatus = "healthy"
 	}
 
-	h.audit(r, "admin.cluster.register", payload, string(meta.ID),
-		nil, map[string]any{"mode": meta.Mode, "display_name": meta.DisplayName, "api_server_url": meta.APIServerURL}, nil)
+	h.recordRegistration(r, payload, via, meta)
 	if h.OnRegistered != nil {
 		h.OnRegistered(r.Context(), string(meta.ID))
 	}
 	response.JSON(w, http.StatusCreated, meta)
+}
+
+// recordRegistration writes the audit row of a registration that is done and then, for one made with a code (via), looks
+// for the cluster's stores: the row does not wait for a search that may be slow or cut.
+func (h *ClustersHandler) recordRegistration(r *http.Request, payload auth.TokenPayload, via *codeRun, meta *cluster.Meta) {
+	registered := map[string]any{"mode": meta.Mode, "display_name": meta.DisplayName, "api_server_url": meta.APIServerURL}
+	if via != nil {
+		via.clusterID = string(meta.ID)
+		registered["via"] = "cli_code"
+	}
+	h.audit(r, "admin.cluster.register", payload, string(meta.ID), nil, registered, nil)
+	if via != nil {
+		h.readProxyFor(r, via, meta.ID)
+	}
 }
 
 // DeleteCluster handles DELETE /api/v1/clusters/{id}.
@@ -285,8 +363,39 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// The names are put into queries unquoted: they are checked here and again when k8s-service reads them.
+	var labelNames *json.RawMessage
+	if req.LabelNames != nil {
+		norm, err := cluster.NormalizeLabelNamesPatch(*req.LabelNames)
+		if err != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, map[string]string{"label_names": "refused"}, errors.New("label_names refused"))
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if norm != nil {
+			n := json.RawMessage(norm)
+			labelNames = &n
+		}
+	}
 
-	before, _ := h.registry.GetMeta(r.Context(), id)
+	// The mark is shown to every person who picks a cluster, so a label that says nothing is refused here.
+	var displayMark *json.RawMessage
+	if req.DisplayMark.Set && req.DisplayMark.Value != nil {
+		norm, err := cluster.NormalizeDisplayMark(req.DisplayMark.Value)
+		if err != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, map[string]string{"display_mark": "refused"}, errors.New("display_mark refused"))
+			response.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		n := json.RawMessage(norm)
+		displayMark = &n
+	}
+
+	getMeta := h.getMeta
+	if getMeta == nil {
+		getMeta = h.registry.GetMeta
+	}
+	before, _ := getMeta(r.Context(), id)
 
 	// Kubeconfig rotation (credential renewal). The id + RBAC grants are kept;
 	// only the stored secret is replaced. Guarded so it can't be re-pointed at a
@@ -309,7 +418,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		probe, verr := probeKubeconfig(r, h.cfg, *req.Kubeconfig)
 		if verr != nil {
 			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("connection test failed: %w", verr))
-			response.Error(w, http.StatusBadRequest, "Connection test failed: "+verr.Error())
+			response.Error(w, http.StatusBadRequest, "Connection test failed: "+shownProbeError(verr))
 			return
 		}
 		newUID := probe.UID
@@ -346,6 +455,9 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		LogSearchService: req.LogSearchService,
 		TraceStoreURL:    req.TraceStoreURL, TraceStoreService: req.TraceStoreService, TraceStoreTenant: req.TraceStoreTenant,
 		TraceStoreClusterValue: req.TraceStoreClusterValue,
+		LabelNames:             labelNames,
+		DisplayMark:            displayMark,
+		ClearDisplayMark:       req.DisplayMark.Set && req.DisplayMark.Value == nil,
 	}
 	if verr := checkTraceStoreAfter(req, before); verr != nil {
 		response.Error(w, http.StatusBadRequest, verr.Error())
@@ -392,6 +504,58 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	// A metrics Service takes no cluster value or tenant, as they are after this change (the URL wins over the Service).
+	if before != nil && (req.PrometheusURL != nil || req.PrometheusService != nil || req.PrometheusClusterLabel != nil || req.PrometheusTenant != nil) {
+		if msg := metricsServiceValueProblem(patchedField(before.PrometheusURL, req.PrometheusURL), patchedField(before.PrometheusService, req.PrometheusService),
+			patchedField(before.PrometheusClusterLabel, req.PrometheusClusterLabel), patchedField(before.PrometheusTenant, req.PrometheusTenant)); msg != "" {
+			response.Error(w, http.StatusBadRequest, msg)
+			return
+		}
+	}
+	// A store another cluster reads too needs this cluster's value in it, as it is after this change.
+	if before != nil {
+		// the label names the cluster holds after this change, which decide what its value names
+		namesNow := string(before.LabelNames)
+		if labelNames != nil {
+			namesNow = cluster.ApplyLabelNamesPatch(namesNow, *labelNames)
+		}
+		for _, c := range []struct {
+			signal                   cluster.Signal
+			field                    string
+			touched                  bool
+			rawURL, tenant, valueNow string
+		}{
+			{cluster.SignalMetrics, "prometheus_cluster_label", req.PrometheusURL != nil || req.PrometheusTenant != nil || req.PrometheusClusterLabel != nil,
+				patchedField(before.PrometheusURL, req.PrometheusURL), patchedField(before.PrometheusTenant, req.PrometheusTenant), patchedField(before.PrometheusClusterLabel, req.PrometheusClusterLabel)},
+			{cluster.SignalLogs, "log_search_cluster_label", req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || labelNames != nil,
+				patchedField(before.LogSearchURL, req.LogSearchURL), patchedField(before.LogSearchTenant, req.LogSearchTenant), patchedField(before.LogSearchClusterLabel, req.LogSearchClusterLabel)},
+		} {
+			if !c.touched {
+				continue
+			}
+			msg, serr := h.sharedStoreRefusalAfter(r.Context(), id, c.signal, "", c.field, c.rawURL, c.tenant, c.valueNow, &namesNow)
+			if serr != nil {
+				response.InternalError(w, r, serr)
+				return
+			}
+			if msg != "" {
+				response.Error(w, http.StatusBadRequest, msg)
+				return
+			}
+		}
+		// the rows and the install's list read by the same names
+		if labelNames != nil {
+			msg, serr := h.sharedLogReadsRefusal(r.Context(), id, namesNow)
+			if serr != nil {
+				response.InternalError(w, r, serr)
+				return
+			}
+			if msg != "" {
+				response.Error(w, http.StatusBadRequest, msg)
+				return
+			}
+		}
+	}
 	// The Authorization header goes to the cluster-prometheus-<id> Secret; the
 	// row only keeps the Secret's name, and "none" removes both. The Secret is
 	// written inside the row change (UpdateMetaStoring) and removed after it.
@@ -405,9 +569,11 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if header == "" {
-			if name, _ := h.registry.PrometheusAuthSecretName(r.Context(), id); name != "" && h.secrets != nil {
+			name, _ := h.registry.PrometheusAuthSecretName(r.Context(), id)
+			if name != "" && h.secrets != nil {
 				unnamed = append(unnamed, name)
 			}
+			patch.PrometheusAuthUnnamed = &name
 			cleared := ""
 			patch.PrometheusAuthSecretName = &cleared
 			promAuthChange = "cleared"
@@ -416,7 +582,16 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
 				return
 			}
-			name := cluster.PrometheusSecretName(id)
+			// As the log store's: the Secret the columns name now, else one no store holds already.
+			name, _ := h.registry.PrometheusAuthSecretName(r.Context(), id)
+			if name == "" {
+				free, ferr := h.registry.FreeLegacySecretName(r.Context(), cluster.SignalMetrics, id)
+				if ferr != nil {
+					response.InternalError(w, r, ferr)
+					return
+				}
+				name = free
+			}
 			staged = append(staged, h.stageValue("prometheus auth", name, cluster.PrometheusAuthKey, header))
 			patch.PrometheusAuthSecretName = &name
 			promAuthChange = "set"
@@ -431,9 +606,11 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if header == "" {
-			if name, _ := h.registry.LogSearchAuthSecretName(r.Context(), id); name != "" && h.secrets != nil {
+			name, _ := h.registry.LogSearchAuthSecretName(r.Context(), id)
+			if name != "" && h.secrets != nil {
 				unnamed = append(unnamed, name)
 			}
+			patch.LogSearchAuthUnnamed = &name
 			cleared := ""
 			patch.LogSearchAuthSecretName = &cleared
 			logSearchAuthChange = "cleared"
@@ -442,7 +619,18 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
 				return
 			}
-			name := cluster.LogSearchSecretName(id)
+			// The default store of the signal (cluster_stores) may name another Secret than the cluster's own old one:
+			// the header goes to the one the columns name, so the store and the columns keep one Secret.
+			name, _ := h.registry.LogSearchAuthSecretName(r.Context(), id)
+			if name == "" {
+				// The cluster's own old name may be a plain store's by now: a header never goes to a Secret a store holds.
+				free, ferr := h.registry.FreeLegacySecretName(r.Context(), cluster.SignalLogs, id)
+				if ferr != nil {
+					response.InternalError(w, r, ferr)
+					return
+				}
+				name = free
+			}
 			staged = append(staged, h.stageValue("log search auth", name, cluster.LogSearchAuthKey, header))
 			patch.LogSearchAuthSecretName = &name
 			logSearchAuthChange = "set"
@@ -457,9 +645,11 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if header == "" {
-			if name, _ := h.registry.TraceStoreAuthSecretName(r.Context(), id); name != "" && h.secrets != nil {
+			name, _ := h.registry.TraceStoreAuthSecretName(r.Context(), id)
+			if name != "" && h.secrets != nil {
 				unnamed = append(unnamed, name)
 			}
+			patch.TraceStoreAuthUnnamed = &name
 			cleared := ""
 			patch.TraceStoreAuthSecretName = &cleared
 			traceStoreAuthChange = "cleared"
@@ -468,7 +658,15 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
 				return
 			}
-			name := cluster.TraceStoreSecretName(id)
+			name, _ := h.registry.TraceStoreAuthSecretName(r.Context(), id)
+			if name == "" {
+				free, ferr := h.registry.FreeLegacySecretName(r.Context(), cluster.SignalTraces, id)
+				if ferr != nil {
+					response.InternalError(w, r, ferr)
+					return
+				}
+				name = free
+			}
 			staged = append(staged, h.stageValue("trace store auth", name, cluster.TraceStoreAuthKey, header))
 			patch.TraceStoreAuthSecretName = &name
 			traceStoreAuthChange = "set"
@@ -479,10 +677,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// same row change, which commits only when the header Secrets are written.
 	meta, err := h.registry.UpdateMetaStoring(r.Context(), id, patch, secretWrites(staged))
 	if err != nil {
-		var asked interface{}
-		if promAuthChange != "" || logSearchAuthChange != "" || traceStoreAuthChange != "" {
-			asked = map[string]string{"prometheus_auth": promAuthChange, "log_search_auth": logSearchAuthChange, "trace_store_auth": traceStoreAuthChange}
-		}
+		asked := failedPatchAsked(promAuthChange, logSearchAuthChange, traceStoreAuthChange, labelNames != nil)
 		h.failClusterChange(w, r, payload, id, before, asked, staged, err)
 		return
 	}
@@ -498,7 +693,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	if req.PrometheusURL != nil || req.PrometheusClusterLabel != nil || req.PrometheusAuth != nil || req.PrometheusService != nil ||
 		req.PrometheusTenant != nil || req.LogSearchURL != nil || req.LogSearchTenant != nil || req.LogSearchClusterLabel != nil || req.LogSearchAuth != nil ||
 		req.LogSearchService != nil || req.TraceStoreURL != nil || req.TraceStoreService != nil || req.TraceStoreAuth != nil ||
-		req.TraceStoreTenant != nil || req.TraceStoreClusterValue != nil {
+		req.TraceStoreTenant != nil || req.TraceStoreClusterValue != nil || labelNames != nil {
 		h.invalidateK8sBundle(r, id)
 	}
 	after := struct {
@@ -673,16 +868,16 @@ func (h *ClustersHandler) checkInfo(r *http.Request, info *cluster.Info) model.C
 		return model.ClusterConnectionResult{Healthy: false, Message: "no kubeconfig available"}
 	}
 	if err != nil {
-		return probeFailed(err)
+		return withEKSExec(probeFailed(err), info.KubeconfigBlob)
 	}
-	return model.ClusterConnectionResult{Healthy: true, ServerVersion: probe.ServerVersion, Server: probe.Server}
+	return withEKSExec(model.ClusterConnectionResult{Healthy: true, ServerVersion: probe.ServerVersion, Server: probe.Server}, info.KubeconfigBlob)
 }
 
 // probeFailed: why the probe did not answer; one refused for this caller is marked so, as it says nothing of the
 // cluster's health.
 func probeFailed(err error) model.ClusterConnectionResult {
 	var refused probeRefused
-	return model.ClusterConnectionResult{Healthy: false, Message: err.Error(), Refused: errors.As(err, &refused)}
+	return model.ClusterConnectionResult{Healthy: false, Message: shownProbeError(err), Refused: errors.As(err, &refused)}
 }
 
 // validateKubeconfigYAML performs the cheap structural checks (valid YAML with
@@ -725,9 +920,22 @@ func writeClusterAudit(store audit.Store, r *http.Request, action string, payloa
 	}
 	if opErr != nil {
 		rec.Result = audit.ResultFailure
+		if errors.Is(opErr, cluster.ErrOutcomeUnknown) {
+			rec.Result = audit.ResultUnknown
+		}
 		rec.Error = opErr.Error()
+	} else {
+		rec.Result = audit.ResultSuccess
 	}
-	if _, err := store.Write(r.Context(), rec); err != nil {
+	// the row is of something already done or refused: it does not end with the request or its caller, and has the longer
+	// of audit.WriteGrace and the time the request has left
+	wait := audit.WriteGrace
+	if deadline, ok := r.Context().Deadline(); ok {
+		wait = max(wait, time.Until(deadline))
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), wait)
+	defer cancel()
+	if _, err := store.Write(ctx, rec); err != nil {
 		slog.Error("cluster audit write failed", "action", action, "err", err)
 	}
 }

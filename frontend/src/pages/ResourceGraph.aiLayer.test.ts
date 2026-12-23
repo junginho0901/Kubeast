@@ -59,6 +59,41 @@ describe('ResourceGraph floating chat layer', () => {
     expect(layer.data?.forbidden_kinds).toBeUndefined()
     expect(layer.summary).not.toContain('권한')
   })
+
+  it('a graph that could not be read is told as the page tells it, with the status and reason', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    client.setQueryData(['namespaces'], [{ name: 'default' }])
+    const key = ['resource-graph', ['default'], true, 'none', []]
+    const q = client.getQueryCache().build(client, { queryKey: key })
+    q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status: 500, data: { detail: 'graph timed out' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client },
+      createElement(MemoryRouter, null, createElement(ResourceGraph)))))
+    const layer = layers[layers.length - 1]
+    expect(html).toContain('Could not load Resource Graph (server error 500): graph timed out')
+    expect(layer.summary).toContain('Could not load Resource Graph (server error 500): graph timed out')
+    expect(layer.data).toMatchObject({ failed: { status: 500, reason: 'graph timed out' } })
+  })
+
+  it('a namespace list that could not be read is said on the page and told, not left as an empty start page', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    const q = client.getQueryCache().build(client, { queryKey: ['namespaces'] })
+    q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status: 500, data: { detail: 'namespaces timed out' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client },
+      createElement(MemoryRouter, null, createElement(ResourceGraph)))))
+    const layer = layers[layers.length - 1]
+    expect(html).toContain('data-testid="resource-graph-namespaces-failed"')
+    expect(html).toContain('Could not read the list: namespaces timed out')
+    expect(layer.data).toMatchObject({ namespaces_failed: { status: 500, reason: 'namespaces timed out' } })
+  })
+
+  it('a namespace list that was refused is the banner\'s to say, not a failed read', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    const q = client.getQueryCache().build(client, { queryKey: ['namespaces'] })
+    q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status: 403, data: { detail: 'no' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client },
+      createElement(MemoryRouter, null, createElement(ResourceGraph)))))
+    expect(html).not.toContain('resource-graph-namespaces-failed')
+  })
 })
 
 // A first read that was refused or did not answer is told as that, with its reason, not as a graph with nothing in it.
@@ -76,11 +111,13 @@ describe('ResourceGraph without a graph, told to the floating chat', () => {
   it('says a read that did not answer failed, with its reason', () => {
     const { html, layer } = openFailed(502, 'the cluster did not answer')
     expect(html).toContain('data-testid="resource-graph-error"')
-    expect(layer?.data?.graph_failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
+    expect(layer?.data?.failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
   })
   it('says a refused read was refused', () => {
     const { html, layer } = openFailed(403, 'forbidden')
     expect(html).toContain('data-testid="resource-graph-refused"')
-    expect(layer?.data?.graph_refused).toBe('forbidden')
+    expect(html).toContain('You do not have permission to view Resource Graph in this cluster.')
+    expect(layer?.summary).toContain('You do not have permission to view Resource Graph')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
 })

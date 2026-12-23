@@ -47,14 +47,14 @@ const (
 	FlagUnused30d     = "unused_30d"
 	FlagAdminPerms    = "has_admin_permissions"
 	FlagUnusedRole    = "unused"
-	// FlagSensitiveAccess: the role reaches a node's shell, a pod's exec or Secret
+	// FlagSensitiveAccess: the role reaches a node's shell, a pod's exec or debug container or Secret
 	// values, on the rows where a role acts on a cluster. Not on an account's row:
 	// a global role's resource keys are not in its token.
 	FlagSensitiveAccess = "sensitive_access"
 )
 
 // sensitiveKeys are the keys that reach past what the cluster lists show.
-var sensitiveKeys = []string{"resource.node.shell", "resource.pod.exec", "resource.secret.reveal"}
+var sensitiveKeys = []string{"resource.node.shell", "resource.pod.exec", "resource.pod.debug", "resource.secret.reveal"}
 
 const (
 	keyExpiringWindow = 30 * 24 * time.Hour

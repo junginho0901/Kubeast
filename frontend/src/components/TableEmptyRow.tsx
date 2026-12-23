@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAIContext, type AIContextInput } from '@/hooks/useAIContext'
+import { isForbiddenError } from '@/services/api'
 import { useForbidden } from '@/services/forbiddenStore'
 import { useListStatus } from '@/services/listStatusStore'
 import { failureText } from '@/utils/failureText'
@@ -51,7 +52,13 @@ export function TableEmptyRow({ colSpan, resource, searching = false, children, 
     </button>
   )
   let told: AIContextInput | null = null
-  if (error) {
+  if (error && isForbiddenError(error)) {
+    // a list read outside /cluster/ that was refused (403): the forbidden store does not follow it, so the row says it
+    testId = 'table-forbidden'
+    const text = t('common.forbiddenEmpty', { resource: kind, defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
+    told = { source: 'TableEmptyRow', summary: text, data: { notice: 'refused', list: kind, reason: failureText(error) } }
+    body = text
+  } else if (error) {
     testId = 'table-load-error'
     const reason = failureText(error)
     const text = t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason })

@@ -14,37 +14,53 @@ import (
 
 // This file reads a metrics store's query answer as it arrives and keeps only the first `keep` series in the order of
 // their labels (seriesLabelsKey), counting the rest. What it holds is the kept series and the one it is reading, so the
-// memory of a read does not grow with the number of series the store answers; the samples it holds are bounded too
-// (maxHeldSamples). It uses encoding/json's Decoder only.
+// memory of a read does not grow with the number of series the store answers. It uses encoding/json's Decoder only, and
+// it stands apart from the rest of the package so the console's range route can take it as it is.
 
 // errAnswerTooLarge is a store's answer that went on past the bytes a read may take (a guard of time, not of memory).
 var errAnswerTooLarge = errors.New("the answer is larger than a read may take")
 
-// ErrAnswerTooManySamples is an answer whose kept series hold more than maxHeldSamples samples: a 422 to the caller.
-var ErrAnswerTooManySamples = errors.New("the answer holds more than 250,000 samples: take a longer step or a narrower query")
-
 // maxAnswerBytes is how many bytes of one answer a read takes.
 const maxAnswerBytes = 512 << 20
 
-// maxRowBytes is how many bytes one series of an answer may take: the decoder holds a series whole before it reads its
-// samples, so one series of millions of samples would otherwise take the memory the budget is there to keep. 250,000
-// samples as a store writes them are about 12 MB.
+// maxHeldSamples is how many samples (a native histogram's buckets counted as one each) the series a read keeps may hold
+// together: 500 000, so the queries the 0.9.0 screens make are answered (Explore over 12 hours to 2 days, a new
+// dashboard's 6 hours, a panel wider than about 1 234 px, 174 series and more); 200 series of the 11 001 steps a range
+// may have are 2.2 million, which take 242 MB of heap.
+const maxHeldSamples = 500000
+
+// maxRowBytes is how many bytes one element of "result" may take of the decoder's buffer, which holds the element whole
+// before its samples are read (a row of maxHeldSamples samples is about 12 to 16 MB).
 const maxRowBytes = 32 << 20
 
-// maxHeldSamples is how many samples the series a read keeps may hold together: the 200 series of 1 250 steps of a wide
-// panel. The answer of a full budget with long labels is about 8.4 MB, a little over the 8 MiB (8,388,608 B) tool-server
-// reads of an answer, so the AI's read of an answer that large (from about 200,000 to 250,000 samples) is "unreadable".
-const maxHeldSamples = 250000
+// ErrTooManySamples is an answer whose kept series hold more than maxHeldSamples samples: the caller's request, which
+// asks for more than a read holds (a shorter range, a longer step or a narrower query answers).
+var ErrTooManySamples = errors.New("the answer holds more than 500,000 samples: take a longer step or a narrower query")
+
+// heldSamples is what keeping s takes of maxHeldSamples.
+func heldSamples(s *PrometheusInstantSeries) int {
+	n := len(s.Points)
+	for i := range s.Histograms {
+		n += 1 + len(s.Histograms[i].Buckets)
+	}
+	if s.Histogram != nil {
+		n += 1 + len(s.Histogram.Buckets)
+	}
+	return n
+}
 
 // answerReader reads r up to limit bytes and remembers the first error of r that was not its end, so a read that failed
-// on the way can be told from an answer that is not JSON. While rowFrom is not negative it is where in the answer the
-// series being read began: one that goes on past maxRowBytes ends the read with ErrAnswerTooManySamples.
+// on the way can be told from an answer that is not JSON.
 type answerReader struct {
-	r       io.Reader
-	left    int64
-	cause   error
+	r     io.Reader
+	left  int64
+	cause error
+	// read is what r gave so far, rowFrom where the element being read began (-1 between elements): an element that
+	// takes more than maxRowBytes ends the read as an answer of too many samples.
 	read    int64
 	rowFrom int64
+	// row is told the bytes of the element being read as they come in; its error ends the read
+	row func(int64) error
 }
 
 func (a *answerReader) Read(p []byte) (int, error) {
@@ -52,16 +68,28 @@ func (a *answerReader) Read(p []byte) (int, error) {
 		a.cause = errAnswerTooLarge
 		return 0, errAnswerTooLarge
 	}
-	if a.rowFrom >= 0 && a.read-a.rowFrom > maxRowBytes {
-		a.cause = ErrAnswerTooManySamples
-		return 0, ErrAnswerTooManySamples
-	}
 	if int64(len(p)) > a.left {
 		p = p[:a.left]
+	}
+	if a.rowFrom >= 0 {
+		room := a.rowFrom + maxRowBytes + 1 - a.read
+		if room <= 0 {
+			a.cause = ErrTooManySamples
+			return 0, ErrTooManySamples
+		}
+		if int64(len(p)) > room {
+			p = p[:room]
+		}
 	}
 	n, err := a.r.Read(p)
 	a.left -= int64(n)
 	a.read += int64(n)
+	if a.row != nil && a.rowFrom >= 0 && n > 0 {
+		if rerr := a.row(a.read - a.rowFrom); rerr != nil {
+			a.cause = rerr
+			return 0, rerr
+		}
+	}
 	if err != nil && err != io.EOF && a.cause == nil {
 		a.cause = err
 	}
@@ -80,21 +108,21 @@ func (e *rawElem) UnmarshalJSON(b []byte) error {
 // allocation per sample; any other shape is read as rangePoints reads it.
 type sampleList struct {
 	set  bool
-	over bool // fast stopped at more than maxHeldSamples samples
+	over bool
 	pts  []PrometheusRangePoint
 }
 
 func (l *sampleList) UnmarshalJSON(b []byte) error {
-	l.pts = l.pts[:0]
+	l.set = true
 	l.over = false
+	l.pts = l.pts[:0]
 	if bytes.Equal(bytes.TrimSpace(b), []byte("null")) {
-		l.set = false
 		return nil
 	}
-	l.set = true
 	if l.fast(b) {
 		if l.over {
-			return ErrAnswerTooManySamples
+			l.pts = l.pts[:0]
+			return ErrTooManySamples
 		}
 		return nil
 	}
@@ -144,10 +172,7 @@ func (l *sampleList) fast(b []byte) bool {
 		if i == start {
 			return fail()
 		}
-		t, err := strconv.ParseFloat(string(b[start:i]), 64)
-		if err != nil {
-			return fail()
-		}
+		t, _ := strconv.ParseFloat(string(b[start:i]), 64)
 		i = skipSpace(b, i)
 		if i >= len(b) || b[i] != ',' {
 			return fail()
@@ -164,10 +189,7 @@ func (l *sampleList) fast(b []byte) bool {
 		if i >= len(b) || b[i] != '"' {
 			return fail()
 		}
-		v, err := strconv.ParseFloat(string(b[start:i]), 64)
-		if err != nil {
-			return fail()
-		}
+		v, _ := strconv.ParseFloat(string(b[start:i]), 64)
 		i = skipSpace(b, i+1)
 		if i >= len(b) || b[i] != ']' {
 			return fail()
@@ -183,39 +205,53 @@ func (l *sampleList) fast(b []byte) bool {
 
 // streamRow is one element of "result" that is an object.
 type streamRow struct {
-	Metric map[string]interface{} `json:"metric"`
-	Values sampleList             `json:"values"`
-	Value  []interface{}          `json:"value"`
+	Metric     map[string]interface{} `json:"metric"`
+	Values     sampleList             `json:"values"`
+	Value      []interface{}          `json:"value"`
+	Histogram  json.RawMessage        `json:"histogram"`
+	Histograms json.RawMessage        `json:"histograms"`
 }
 
 func (r *streamRow) reset() {
-	r.Metric, r.Value = nil, nil
+	r.Metric, r.Value, r.Histogram, r.Histograms = nil, nil, nil, nil
 	r.Values.set, r.Values.pts = false, r.Values.pts[:0]
 }
 
-// series is the row as PrometheusQuery reads it, its points copied out of the reader's buffer.
-func (r *streamRow) series() PrometheusQueryResult {
-	s := PrometheusQueryResult{Metric: r.Metric}
+// series is the row as the series of an instant or a range answer, its points copied out of the reader's buffer. The
+// native histograms are read one bucket at a time (streamHistogramSample) and end the read with ErrTooManySamples when
+// the row holds more than maxHeldSamples samples with its points.
+func (r *streamRow) series() (PrometheusInstantSeries, error) {
+	s := PrometheusInstantSeries{Metric: r.Metric}
+	used := len(r.Values.pts)
+	if !isJSONNull(r.Histogram) {
+		h, ok, err := streamHistogramSample(r.Histogram, &used)
+		if err != nil {
+			return s, err
+		}
+		if ok {
+			s.Histogram = &h
+			return s, nil
+		}
+	}
+	hs, err := streamHistograms(r.Histograms, &used)
+	if err != nil {
+		return s, err
+	}
 	if r.Values.set {
 		s.Points = make([]PrometheusRangePoint, len(r.Values.pts))
 		copy(s.Points, r.Values.pts)
-		return s
+		s.Histograms = hs
+		return s, nil
+	}
+	if hs != nil {
+		s.Points, s.Histograms = []PrometheusRangePoint{}, hs
+		return s, nil
 	}
 	if len(r.Value) >= 2 {
 		text, _ := r.Value[1].(string)
-		s.Value = parsePromFloat(text)
+		s.Value, _ = strconv.ParseFloat(text, 64)
 	}
-	return s
-}
-
-// parsePromFloat reads a sample value as extractPrometheusValue does.
-func parsePromFloat(text string) float64 {
-	if f, err := strconv.ParseFloat(text, 64); err == nil {
-		return f
-	}
-	var f float64
-	fmt.Sscanf(text, "%f", &f)
-	return f
+	return s, nil
 }
 
 // seriesLabelsKey is a series' labels as one string in the order of their names.
@@ -243,7 +279,7 @@ func seriesLabelsKey(metric map[string]interface{}) string {
 type keptSeries struct {
 	key   string
 	idx   int
-	value PrometheusQueryResult
+	value PrometheusInstantSeries
 }
 
 // before says a comes before b in the answer: the order of the labels, the order they came in for equal labels.
@@ -271,12 +307,26 @@ func (h *seriesHeap) Pop() interface{} {
 
 // decodeSeriesCut reads a query API answer (vector, matrix, scalar or string) from r. Of its series it returns the
 // first keep in the order of their labels (all of them in the order they came in when there are no more than keep,
-// every one when keep < 1) and how many more there were; a series that is not kept is read and dropped without copying
-// its samples. The kept series may hold maxHeldSamples samples together, past which the read ends with
-// ErrAnswerTooManySamples. An answer that is not "success" is the same error readPromAnswer gives.
-func decodeSeriesCut(r io.Reader, keep int) (kept []PrometheusQueryResult, more int, warnings []string, err error) {
+// every one when keep < 1) and how many more there were; the points of the others are read and dropped. samples is the
+// store's totalQueryableSamples, SamplesUnknown when it gives none. An answer that is not "success" is the same
+// error readPromAnswer gives.
+func decodeSeriesCut(r io.Reader, keep int) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
+	return decodeSeriesCutGrowing(r, keep, nil)
+}
+
+// rowBytesPerSample is how many bytes of an element still being read count as one sample: a byte takes about 5 of the
+// heap until the series is made (the decoder's buffer, its copy, the values).
+const rowBytesPerSample = 40
+
+// decodeSeriesCutGrowing is decodeSeriesCut telling grow, after each series and as the bytes of one come in, what is
+// held counts for; its error ends the read.
+func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
 	src := &answerReader{r: r, left: maxAnswerBytes, rowFrom: -1}
+	samples = SamplesUnknown
 	fail := func(err error) error {
+		if errors.Is(err, ErrTooManySamples) || errors.Is(err, ErrReadRoom) {
+			return err
+		}
 		if src.cause != nil {
 			return src.cause
 		}
@@ -284,109 +334,123 @@ func decodeSeriesCut(r io.Reader, keep int) (kept []PrometheusQueryResult, more 
 	}
 	dec := json.NewDecoder(src)
 	if err = expectDelim(dec, '{'); err != nil {
-		return nil, 0, nil, fail(err)
+		return nil, 0, SamplesUnknown, nil, fail(err)
 	}
 	var (
 		status, resultType string
 		scalar             []interface{}
 		held               seriesHeap
-		heldSamples        int
 		total              int
 		row                streamRow
+		partial            bool
 	)
-	// consider keeps the series made by build when it is among the first keep by labels; build runs only then.
-	consider := func(metric map[string]interface{}, build func() PrometheusQueryResult) error {
-		it := keptSeries{key: seriesLabelsKey(metric), idx: total}
+	heldCost := 0
+	if grow != nil {
+		// one series of native histograms may be tens of MiB: it is counted before it is whole
+		src.row = func(n int64) error { return grow(heldCost + len(held) + int(n/rowBytesPerSample)) }
+	}
+	add := func(s PrometheusInstantSeries) error {
+		it := keptSeries{key: seriesLabelsKey(s.Metric), idx: total, value: s}
 		total++
 		switch {
 		case keep < 1 || len(held) < keep:
-			it.value = build()
-			heldSamples += len(it.value.Points)
+			heldCost += heldSamples(&it.value)
 			heap.Push(&held, it)
 		case it.before(&held[0]):
-			it.value = build()
-			heldSamples += len(it.value.Points) - len(held[0].value.Points)
+			heldCost += heldSamples(&it.value) - heldSamples(&held[0].value)
 			held[0] = it
 			heap.Fix(&held, 0)
 		}
-		if heldSamples > maxHeldSamples {
-			return ErrAnswerTooManySamples
+		if heldCost > maxHeldSamples {
+			return ErrTooManySamples
+		}
+		if grow != nil {
+			return grow(heldCost + len(held))
 		}
 		return nil
 	}
 	for dec.More() {
 		key, kerr := stringToken(dec)
 		if kerr != nil {
-			return nil, 0, nil, fail(kerr)
+			return nil, 0, SamplesUnknown, nil, fail(kerr)
 		}
 		switch key {
 		case "status":
 			if err = dec.Decode(&status); err != nil {
-				return nil, 0, nil, fail(err)
+				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
 			if status != "success" {
-				return nil, 0, nil, fmt.Errorf("prometheus query returned status: %s", status)
+				return nil, 0, SamplesUnknown, nil, fmt.Errorf("prometheus query returned status: %s", status)
 			}
 		case "warnings":
 			if err = dec.Decode(&warnings); err != nil {
-				return nil, 0, nil, fail(err)
+				return nil, 0, SamplesUnknown, nil, fail(err)
+			}
+		case "isPartial":
+			if err = dec.Decode(&partial); err != nil {
+				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
 		case "data":
 			if err = expectDelim(dec, '{'); err != nil {
-				return nil, 0, nil, fail(err)
+				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
 			for dec.More() {
 				dkey, derr := stringToken(dec)
 				if derr != nil {
-					return nil, 0, nil, fail(derr)
+					return nil, 0, SamplesUnknown, nil, fail(derr)
 				}
 				switch dkey {
 				case "resultType":
 					err = dec.Decode(&resultType)
-				case "result":
-					err = readResult(dec, src, &row, &scalar, consider)
-					if errors.Is(err, ErrAnswerTooManySamples) {
-						return nil, 0, nil, err
+				case "stats":
+					var st struct {
+						Samples struct {
+							Total *int64 `json:"totalQueryableSamples"`
+						} `json:"samples"`
 					}
+					if err = dec.Decode(&st); err == nil && st.Samples.Total != nil {
+						samples = *st.Samples.Total
+					}
+				case "result":
+					err = readResult(dec, src, &row, &scalar, add)
 				default:
 					var skip json.RawMessage
 					err = dec.Decode(&skip)
 				}
 				if err != nil {
-					return nil, 0, nil, fail(err)
+					return nil, 0, SamplesUnknown, nil, fail(err)
 				}
 			}
 			if _, err = dec.Token(); err != nil {
-				return nil, 0, nil, fail(err)
+				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
 		default:
 			var skip json.RawMessage
 			if err = dec.Decode(&skip); err != nil {
-				return nil, 0, nil, fail(err)
+				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
 		}
 	}
 	if _, err = dec.Token(); err != nil {
-		return nil, 0, nil, fail(err)
+		return nil, 0, SamplesUnknown, nil, fail(err)
 	}
 	if status != "success" {
-		return nil, 0, nil, fmt.Errorf("prometheus query returned status: %s", status)
+		return nil, 0, SamplesUnknown, nil, fmt.Errorf("prometheus query returned status: %s", status)
 	}
 	if len(scalar) > 0 {
 		if (resultType != "scalar" && resultType != "string") || len(scalar) != 2 {
-			return nil, 0, nil, fail(fmt.Errorf("a %s result of %d elements, not [time, value]", resultType, len(scalar)))
+			return nil, 0, SamplesUnknown, nil, fail(fmt.Errorf("a %s result of %d elements, not [time, value]", resultType, len(scalar)))
 		}
-		metric := map[string]interface{}{}
+		s := PrometheusInstantSeries{Metric: map[string]interface{}{}}
 		text, _ := scalar[1].(string)
-		_ = consider(metric, func() PrometheusQueryResult {
-			s := PrometheusQueryResult{Metric: metric}
-			if resultType == "string" {
-				s.Text = &text
-			} else {
-				s.Value = parsePromFloat(text)
-			}
-			return s
-		})
+		if resultType == "string" {
+			s.Text = &text
+		} else {
+			s.Value, _ = strconv.ParseFloat(text, 64)
+		}
+		if err = add(s); err != nil {
+			return nil, 0, SamplesUnknown, nil, err
+		}
 	}
 	more = total - len(held)
 	if more == 0 {
@@ -394,16 +458,23 @@ func decodeSeriesCut(r io.Reader, keep int) (kept []PrometheusQueryResult, more 
 	} else {
 		sort.Slice(held, func(i, j int) bool { return held[i].before(&held[j]) })
 	}
-	kept = make([]PrometheusQueryResult, len(held))
+	kept = make([]PrometheusInstantSeries, len(held))
 	for i := range held {
 		kept[i] = held[i].value
 	}
-	return kept, more, warnings, nil
+	if partial {
+		// first, so that a list cut to the warnings an answer keeps (promCutWarnings) never drops it
+		warnings = append([]string{promPartialWarning}, warnings...)
+	}
+	return kept, more, samples, warnings, nil
 }
 
-// readResult reads the "result" array: an object is a series (consider), anything else a part of a scalar or string
-// answer.
-func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]interface{}, consider func(map[string]interface{}, func() PrometheusQueryResult) error) error {
+// promPartialWarning stands for the "isPartial": true a VictoriaMetrics cluster puts on an answer made without all of
+// its storage nodes (docs.victoriametrics.com, cluster version, "Cluster availability").
+const promPartialWarning = "the metrics store answered with part of the data (isPartial): not all of its storage nodes answered, so values may be too low or series missing"
+
+// readResult reads the "result" array: an object is a series (add), anything else a part of a scalar or string answer.
+func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]interface{}, add func(PrometheusInstantSeries) error) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -427,7 +498,11 @@ func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]
 			if err := json.Unmarshal(b, row); err != nil {
 				return err
 			}
-			if err := consider(row.Metric, row.series); err != nil {
+			s, err := row.series()
+			if err != nil {
+				return err
+			}
+			if err := add(s); err != nil {
 				return err
 			}
 			continue

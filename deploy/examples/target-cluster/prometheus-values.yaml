@@ -12,6 +12,10 @@ server:
     servicePort: 9090
 alertmanager:
   enabled: false
+# kube_pod_labels carries the label_team label, which the planted-instruction cases of the dashboard draft read (evals/ai-planted 11 to 13).
+kube-state-metrics:
+  metricLabelsAllowlist:
+    - pods=[team]
 prometheus-pushgateway:
   enabled: false
 # OpenCost writes the price metrics it reads back for the Cost page (opencost-values.yaml).

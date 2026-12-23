@@ -101,7 +101,7 @@ test.describe('Number check — Cluster hygiene', () => {
     await expect.soft(page.getByTestId('hygiene-tab-findings'), 'the Findings tab').toContainText(`(${all})`)
     // the picker's "(N)" for tls.expiry is the rows it lists under All severities, exempt ones too
     await page.getByTestId('hygiene-filter-check').click()
-    const option = page.getByRole('button', { name: /^(TLS certificate expiry|TLS 인증서 만료) \(\d+\)$/ })
+    const option = page.getByRole('option', { name: /^(TLS certificate expiry|TLS 인증서 만료) \(\d+\)$/ })
     await expect.soft(option, 'the picker count').toHaveText(new RegExp(`\\(${tls.length}\\)$`))
     await option.click()
     await expect.soft(page.getByTestId('hygiene-pager'), 'the rows it lists').toContainText(pagerTotal(tls.length))

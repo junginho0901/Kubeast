@@ -12,6 +12,11 @@ from app.services.redact import Numbers, numbered_on
 DEFAULT_TOOL_SERVER_URL = os.getenv("TOOL_SERVER_URL", "http://tool-server:8086").rstrip("/")
 
 
+class ToolFailed(Exception):
+    """tool-server answered with its own reason ({"error": ...}). It has already written that text (and hidden what it
+    must), so ai-service shows it as it is; any other exception is a failed call of ai-service's own."""
+
+
 class ToolServerClient:
     def __init__(self, authorization: Optional[str] = None, base_url: Optional[str] = None):
         headers: Dict[str, str] = {}
@@ -72,7 +77,7 @@ class ToolServerClient:
             except Exception:
                 reason = None
             if reason:
-                raise Exception(str(reason))
+                raise ToolFailed(str(reason))
             response.raise_for_status()
         data = response.json()
         if isinstance(data, dict) and isinstance(data.get("access"), dict):
@@ -80,7 +85,7 @@ class ToolServerClient:
         if isinstance(data, dict):
             self.last_requests = tool_trail(data.get("requests"))
         if isinstance(data, dict) and data.get("error"):
-            raise Exception(self._take(masks, data, str(data.get("error"))))
+            raise ToolFailed(self._take(masks, data, str(data.get("error"))))
         if isinstance(data, dict):
             redacted = data.get("redacted")
             self.last_redacted = redacted if isinstance(redacted, dict) else None

@@ -101,7 +101,7 @@ export function CronJobTable({
         <table className="w-full text-sm min-w-[1320px] table-fixed">
           <thead ref={theadRef} className="text-slate-400">
             <tr>
-              {showNamespaceColumn && <th className="col-low text-left py-3 px-4 w-[140px]">{tr('cronjobs.table.namespace', 'Namespace')}</th>}
+              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('cronjobs.table.namespace', 'Namespace')}</th>}
               <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>{tr('cronjobs.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
               </th>
@@ -178,7 +178,7 @@ export function CronJobTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedCronJobsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/cronjobs" currentPage={currentPage} totalPages={totalPages} total={sortedCronJobsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

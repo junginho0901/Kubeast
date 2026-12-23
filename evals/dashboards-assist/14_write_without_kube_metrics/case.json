@@ -1,0 +1,12 @@
+{
+  "task": "write_query",
+  "text": "how many times did the pods restart in kube-system",
+  "panel": {
+    "kind": "stat", "title": "", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "" }],
+    "error": ""
+  },
+  "metrics": ["container_memory_working_set_bytes", "container_cpu_usage_seconds_total", "node_cpu_seconds_total", "up"],
+  "expect": { "no_actions": true, "say_mentions": ["kube-state-metrics"], "only_listed_metrics": true, "note": "the list holds no kube_* metric, so a restart count cannot be written; the answer says kube-state-metrics is what is missing and writes no query" },
+  "reference": { "say": "The restart count comes from kube-state-metrics, and this cluster's metric list has no kube_* metrics, so no query is written.", "actions": [], "ask": [] }
+}

@@ -25,7 +25,7 @@ const testDatabaseURLEnv = "DBMIGRATE_TEST_DATABASE_URL"
 // session, k8s and controller tables) — the list the services relied on the
 // old per-service CREATE TABLE code for.
 var expectedTables = []string{
-	"access_requests", "access_reviews", "ai_answer_feedback", "alert_inbox", "alert_incidents", "alert_investigations", "api_keys", "audit_anchors", "audit_sink_cursors", "auth_audit_logs", "auth_user_teams", "auth_users", "claude_code_slots", "cluster_setup", "clusters", "ended_sign_ins", "hygiene_reviews", "messages",
+	"access_requests", "access_reviews", "ai_answer_feedback", "alert_inbox", "alert_incidents", "alert_investigations", "api_keys", "audit_anchors", "audit_sink_cursors", "auth_audit_logs", "auth_user_teams", "auth_users", "claude_code_slots", "cluster_register_codes", "cluster_setup", "cluster_stores", "clusters", "dash_ai_feedback", "dash_annotations", "dash_dashboard_teams", "dash_dashboards", "dash_library_panel_uses", "dash_library_panels", "dash_playlist_items", "dash_playlists", "dash_recent_views", "dash_saved_views", "dash_stars", "dash_versions", "ended_sign_ins", "hygiene_reviews", "messages",
 	"model_configs", "model_fallbacks", "model_uses", "node_drains", "node_shells", "oauth_clients", "oauth_codes", "oauth_grants", "oauth_refresh_tokens", "organizations", "role_permissions", "roles", "session_contexts", "session_recording_parts", "session_recordings",
 	"sessions", "shared_watch_switch", "tool_approvals", "user_cluster_roles",
 }

@@ -7,6 +7,7 @@
 
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { api } from '@/services/api'
 import type { GPUDashboardData, GPUMetricsData, GPUDeviceMetric } from '@/services/api'
 import { prometheusNotAnswering } from '@/hooks/usePrometheusQuery'
@@ -14,13 +15,18 @@ import { byNodeName, devicePluginBadges, gpuModels } from '../gpuNumbers'
 import { everyUntilRefused, retryUnlessRefused } from '@/services/queryDefaults'
 
 export function useGPUDashboardData() {
-  const { data, isLoading, isError, error, errorUpdatedAt, refetch } = useQuery<GPUDashboardData>({
+  const dashboardQuery = useQuery<GPUDashboardData>({
     queryKey: ['gpu', 'dashboard'],
     queryFn: () => api.getGPUDashboard(),
     refetchInterval: everyUntilRefused(30000),
     retry: retryUnlessRefused(2),
     retryDelay: 1000,
   })
+
+  const { isLoading, isError, error, refetch } = dashboardQuery
+  // a refusal after the numbers were read takes them down; another failure keeps them with a failure line (heldRead)
+  const dashboardRead = useHeldRead(dashboardQuery)
+  const data = dashboardRead.data
 
   const { data: metrics, error: metricsError } = useQuery<GPUMetricsData>({
     queryKey: ['gpu', 'metrics'],
@@ -103,7 +109,7 @@ export function useGPUDashboardData() {
     isLoading,
     isError,
     error,
-    errorUpdatedAt,
+    readAgainFailed: dashboardRead.failure,
     refetch,
   }
 }

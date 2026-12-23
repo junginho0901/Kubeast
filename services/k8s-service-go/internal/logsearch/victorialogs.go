@@ -2,6 +2,7 @@ package logsearch
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
 )
 
 // vlogs reads VictoriaLogs (/select/logsql/…), asking with the same transport, credentials and turns as loki.
@@ -28,12 +31,13 @@ func newVlogs(cfg Config) *vlogs { return &vlogs{cfg: cfg, l: newLoki(cfg)} }
 // The paths a read may ask; a read of any other path is refused before it is sent.
 const (
 	vlQueryPath       = "/select/logsql/query"
+	vlStatsPath       = "/select/logsql/stats_query"
 	vlStatsRangePath  = "/select/logsql/stats_query_range"
 	vlFieldNamesPath  = "/select/logsql/field_names"
 	vlFieldValuesPath = "/select/logsql/field_values"
 )
 
-var vlPaths = map[string]bool{vlQueryPath: true, vlStatsRangePath: true, vlFieldNamesPath: true, vlFieldValuesPath: true}
+var vlPaths = map[string]bool{vlQueryPath: true, vlStatsPath: true, vlStatsRangePath: true, vlFieldNamesPath: true, vlFieldValuesPath: true}
 
 // vlBodyMax is the most of an answer's lines that is read, as Loki's.
 const vlBodyMax = 32 << 20
@@ -89,10 +93,7 @@ func vlFailed(err error) error {
 
 // vlStatus is a non-200 answer as an error: 400 says the LogsQL was not run.
 func vlStatus(status int, body []byte) error {
-	msg := strings.TrimSpace(string(body))
-	if len(msg) > 300 {
-		msg = msg[:300]
-	}
+	msg := storeAnswer(body, 300)
 	if status == http.StatusBadRequest {
 		msg = "VictoriaLogs could not run the LogsQL: " + msg
 		return &StoreError{Status: status, Body: msg, NotRun: true}
@@ -102,7 +103,7 @@ func vlStatus(status int, body []byte) error {
 
 // readAll reads a 200 answer's body (at most limit bytes); other answers come back as errors.
 func vlReadAll(resp *http.Response, limit int64) ([]byte, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+	body, err := io.ReadAll(io.LimitReader(readroom.Body(resp.Request.Context(), resp.Body), limit))
 	if err != nil {
 		return nil, readFailed(err)
 	}
@@ -143,8 +144,9 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 		return Result{Query: query}, err
 	}
 	res := Result{Query: query, Lines: []Line{}}
-	lr := &io.LimitedReader{R: resp.Body, N: vlBodyMax}
+	lr := &io.LimitedReader{R: readroom.Body(ctx, resp.Body), N: vlBodyMax}
 	br := bufio.NewReaderSize(lr, 64<<10)
+	unshown := 0
 	for {
 		raw, err := br.ReadBytes('\n')
 		if err != nil && err != io.EOF {
@@ -157,6 +159,8 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 		}
 		if line, ok := v.lineOf(raw); ok {
 			res.Lines = append(res.Lines, line)
+		} else if len(bytes.TrimSpace(raw)) > 0 {
+			unshown++
 		}
 		if err == io.EOF {
 			break
@@ -165,6 +169,11 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 	if lr.N == 0 {
 		res.Truncated = true
 	}
+	warnings := vlPartial(resp)
+	if unshown > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d rows of the answer have no _time and are not shown as log lines: a pipe such as uniq or fields removes it (a stats query gives numbers)", unshown))
+	}
+	res.Warnings = keptWarnings(warnings)
 	sort.SliceStable(res.Lines, func(i, j int) bool {
 		if forward {
 			return res.Lines[i].TS.Before(res.Lines[j].TS)
@@ -186,6 +195,19 @@ func (v *vlogs) lines(ctx context.Context, store Store, query string, scope []Ma
 		}
 	}
 	return res, nil
+}
+
+// vlPartial is the warning of an answer a VictoriaLogs cluster made without all of its storage nodes, which it gives
+// only where partial answers are allowed and marks with the VL-Partial-Response header
+// (docs.victoriametrics.com/victorialogs/querying, "Partial responses").
+func vlPartial(resp *http.Response) []string {
+	switch resp.Header.Get("VL-Partial-Response") {
+	case "true":
+		return []string{"the log store answered with part of the data: not all of its storage nodes answered, so lines or counts may be missing"}
+	case "unknown":
+		return []string{"the log store cannot say whether all of its storage nodes answered, so lines or counts may be missing"}
+	}
+	return nil
 }
 
 // lineOf reads one answer line (one JSON object, its fields strings).
@@ -215,7 +237,7 @@ func (v *vlogs) lineOf(raw []byte) (Line, bool) {
 // query runs a LogsQL query written by hand or by the AI: its text goes as it is and the scope goes as
 // extra_stream_filters, which the store applies to every stream the query reads.
 func (v *vlogs) query(ctx context.Context, req QueryRequest, store Store, value string) (Result, error) {
-	scope := v.cfg.scope(value, req.Namespace, req.HiddenNamespace)
+	scope := v.cfg.scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace)
 	eff := vlEffective(scope, req.Query)
 	if err := checkLogsQL(req.Query); err != nil {
 		return Result{}, err
@@ -225,8 +247,12 @@ func (v *vlogs) query(ctx context.Context, req QueryRequest, store Store, value 
 	switch metric := isStats(req.Query); {
 	case metric && !req.Metric:
 		err = fmt.Errorf("%w (the query ends in a stats pipe)", ErrNotLogQuery)
+	case metric && req.Instant:
+		res, err = v.statsInstant(ctx, store, req.Query, scope, req.Start, req.End)
 	case metric:
 		res, err = v.statsRange(ctx, store, req.Query, scope, req.Start, req.End, req.Step)
+	case req.Metric && req.Instant:
+		err = fmt.Errorf("%w (with VictoriaLogs a read at one time takes a stats query, one ending in | stats …)", ErrNotMetricQuery)
 	default:
 		res, err = v.lines(ctx, store, req.Query, scope, req.Start, req.End, req.Limit, req.Forward)
 		if req.Metric && err == nil {
@@ -243,6 +269,9 @@ func (v *vlogs) statsRange(ctx context.Context, store Store, query string, scope
 	if step <= 0 {
 		step = time.Duration(math.Max(math.Floor(end.Sub(start).Seconds()/250), 1)) * time.Second
 	}
+	// VictoriaLogs documents no limit of its own on the points: at most as many as Loki and Prometheus answer
+	// (11 000 a series), and never a step under a second.
+	step = max(step, time.Duration(math.Ceil(end.Sub(start).Seconds()/vlMaxSteps))*time.Second, time.Second)
 	params := url.Values{}
 	params.Set("query", query)
 	params.Set("step", strconv.FormatInt(int64(step/time.Second), 10)+"s")
@@ -255,12 +284,36 @@ func (v *vlogs) statsRange(ctx context.Context, store Store, query string, scope
 	if err != nil {
 		return Result{Query: query}, err
 	}
-	return readMatrix(body, query, step)
+	res, err := readMatrix(body, query, step)
+	res.Warnings = keptWarnings(append(res.Warnings, vlPartial(resp)...))
+	return res, err
+}
+
+// vlMaxSteps is the most steps a stats range read asks.
+const vlMaxSteps = 11000
+
+// statsInstant reads a stats query at one time, end: a vector, a series a sample.
+func (v *vlogs) statsInstant(ctx context.Context, store Store, query string, scope []Matcher, start, end time.Time) (Result, error) {
+	params := url.Values{}
+	params.Set("query", query)
+	params.Set("time", vlTime(end))
+	resp, err := v.get(ctx, store, vlStatsPath, params, scope, start, end)
+	if err != nil {
+		return Result{Query: query}, vlFailed(err)
+	}
+	defer resp.Body.Close()
+	body, err := vlReadAll(resp, vlBodyMax)
+	if err != nil {
+		return Result{Query: query}, err
+	}
+	res, err := readVector(body, query)
+	res.Warnings = keptWarnings(append(res.Warnings, vlPartial(resp)...))
+	return res, err
 }
 
 // labels lists the field names (name empty) or name's values of the scope's streams.
 func (v *vlogs) labels(ctx context.Context, store Store, req LabelsRequest, value string) (LabelsResult, error) {
-	scope := v.cfg.scope(value, req.Namespace, req.HiddenNamespace)
+	scope := v.cfg.scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace)
 	selector := StreamFilter(scope)
 	params := url.Values{}
 	params.Set("query", selector)
@@ -282,28 +335,44 @@ func (v *vlogs) labels(ctx context.Context, store Store, req LabelsRequest, valu
 	var lr struct {
 		Values []struct {
 			Value string `json:"value"`
+			Hits  int64  `json:"hits"`
 		} `json:"values"`
 	}
 	if err := json.Unmarshal(body, &lr); err != nil {
 		return LabelsResult{}, fmt.Errorf("log store: unreadable answer: %w", err)
 	}
 	res := LabelsResult{Label: req.Label, Values: []string{}, Selector: selector}
+	hits := map[string]int64{}
 	for _, x := range lr.Values {
 		if req.Label == "" && strings.HasPrefix(x.Value, "_") {
 			continue // the store's own fields (_time, _msg, _stream …)
 		}
 		res.Values = append(res.Values, x.Value)
+		hits[x.Value] = x.Hits
 	}
 	sort.Strings(res.Values)
 	if len(res.Values) > MaxLabelValues {
 		res.Values, res.Truncated = res.Values[:MaxLabelValues], true
+	}
+	// field_values zeroes every hits once its limit is reached, so counts are given only for a whole list in which
+	// each value has at least one hit; field names (no label) are not counted.
+	if req.Label != "" && !res.Truncated && len(res.Values) > 0 {
+		counts := make([]int64, len(res.Values))
+		for i, v := range res.Values {
+			if hits[v] <= 0 {
+				counts = nil
+				break
+			}
+			counts[i] = hits[v]
+		}
+		res.Counts = counts
 	}
 	return res, nil
 }
 
 // patterns groups the scope's lines by their shape, most lines first.
 func (v *vlogs) patterns(ctx context.Context, store Store, req QueryRequest, value string) (PatternsResult, error) {
-	scope := v.cfg.scope(value, req.Namespace, req.HiddenNamespace)
+	scope := v.cfg.scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace)
 	selector := strings.TrimSpace(req.Query)
 	if selector == "" || selector == "{}" {
 		selector = "*"

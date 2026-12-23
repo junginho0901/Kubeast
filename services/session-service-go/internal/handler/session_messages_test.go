@@ -50,6 +50,27 @@ func TestGetSession_SaysHowManyMessagesComeBefore(t *testing.T) {
 	}
 }
 
+// A conversation's detail names the cluster it was started on, "" for one started on none, as its row holds it.
+func TestGetSession_NamesTheClusterTheConversationWasStartedOn(t *testing.T) {
+	for _, cluster := range []string{"kind-b", ""} {
+		f := sessionWithMessages(2)
+		f.sessions["s1"].ClusterID = cluster
+		h := &SessionHandler{repo: f, auditStore: &memAudit{}}
+		w := httptest.NewRecorder()
+		h.GetSession(w, messagesRequest("/api/v1/sessions/s1", "s1", auth.TokenPayload{UserID: "u1"}))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status %d %s", w.Code, w.Body)
+		}
+		var got map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := got["cluster_id"]; !ok || v != cluster {
+			t.Errorf("cluster_id = %v (present %v), want %q", v, ok, cluster)
+		}
+	}
+}
+
 // The earlier messages come a page at a time before the one named, only to the conversation's owner.
 func TestGetEarlierMessages_APageBeforeTheOneNamed(t *testing.T) {
 	f := sessionWithMessages(250)

@@ -4,6 +4,7 @@ import { buildResourceLink } from '@/utils/resourceLink'
 import { replicaSetOwnerRow } from '../netstoreDetail'
 import { boolText, formatToleration, toPorts } from './workloadInfoFormatters'
 import { workloadPodsLayer } from './workloadPodsLayer'
+import { diagnosisLayer, type Diagnosis } from '../diagnosis/diagnose'
 
 type Fields = Record<string, any>
 
@@ -199,7 +200,7 @@ interface WorkloadLayerInput {
   spec: Fields
   status: Fields
   selector: Record<string, string>
-  owned: { pods: Fields[]; podsEnabled: boolean; podsLoaded: boolean; counted?: { total: number; notRunning?: number }; jobs?: Fields[]; jobsEnabled?: boolean }
+  owned: { pods: Fields[]; podsEnabled: boolean; podsLoaded: boolean; podsRefused?: boolean; counted?: { total: number; notRunning?: number }; jobs?: Fields[]; jobsEnabled?: boolean }
   ownedJobs?: unknown
   // the window's words for a CronJob with no time zone of its own
   controllerZone: string
@@ -208,13 +209,15 @@ interface WorkloadLayerInput {
   selectorExpressions?: unknown
   podTemplate?: Fields
   volumeClaimTemplates?: unknown
+  // what the window's What is wrong section shows
+  diagnosis?: Diagnosis
 }
 
 // What the floating chat is told of a workload's window: what each of its sections shows, from the functions the window
 // draws them with. Labels are told, annotations are not: one value can pass a layer's whole budget (last-applied), which
 // would leave the layer without its data.
 export function workloadLayer({
-  kind, name, namespace, describe: desc, spec, status, selector, owned, ownedJobs, controllerZone, createdAt, labels, selectorExpressions, podTemplate, volumeClaimTemplates,
+  kind, name, namespace, describe: desc, spec, status, selector, owned, ownedJobs, controllerZone, createdAt, labels, selectorExpressions, podTemplate, volumeClaimTemplates, diagnosis,
 }: WorkloadLayerInput) {
   const isJob = kind === 'Job'
   const isCronJob = kind === 'CronJob'
@@ -274,6 +277,7 @@ export function workloadLayer({
       labels: nonEmpty(labels),
       // a list the budget halves goes first: these ahead of the pods and events
       ...templateLayer(podTemplate, selectorExpressions, volumeClaimTemplates),
+      ...diagnosisLayer(diagnosis),
       conditions: conditions.slice(0, 8),
       // no list has answered yet: an empty one would read as "no pods"
       pods: pods.known ? pods.items : undefined,

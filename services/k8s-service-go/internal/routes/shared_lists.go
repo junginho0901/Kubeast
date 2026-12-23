@@ -6,8 +6,10 @@ import "github.com/junginho0901/kubeast/services/k8s-service-go/internal/handler
 // the kind of sharedwatch.Kinds whose switch it follows and its API group: a list of one namespace and of every
 // namespace for a namespaced kind, the list for a kind of no namespace. Each handler reads the route at most (a read
 // with any parameter but cluster and force_refresh, as the PVC lists' usage, which reads Prometheus, goes as the
-// person), reads the cluster through the clientset alone, writes no audit row and builds its rows from the objects
-// alone, so one read as kubeast:cache gives the bytes a person's own read would. TestEverySharedListKindHasItsRoutesOrAReason holds every kind to this table or
+// person), reads the cluster through the clientset or the dynamic list reads (the discovery it needs is read once for
+// everyone as Kubeast itself), writes no audit row and builds its rows from the objects alone, so one read as
+// kubeast:cache gives the bytes a person's own read would. The routes of a kind a cluster may not serve are registered
+// behind handler.ListIfServed, which sharedReadRouter.With keeps outside the sharing. TestEverySharedListKindHasItsRoutesOrAReason holds every kind to this table or
 // notSharedListKinds, and TestASharedListIsWhatEachPersonsOwnReadGives each route's bytes to the person's.
 var sharedListRoutes = map[string]handler.ListShare{
 	"/api/v1/namespaces/{namespace}/deployments":     {Kind: "deployments", Group: "apps"},
@@ -64,26 +66,31 @@ var sharedListRoutes = map[string]handler.ListShare{
 	"/api/v1/mutatingwebhookconfigurations":   {Kind: "mutatingwebhookconfigurations", Group: "admissionregistration.k8s.io"},
 	"/api/v1/clusterroles":                    {Kind: "clusterroles", Group: "rbac.authorization.k8s.io"},
 	"/api/v1/clusterrolebindings":             {Kind: "clusterrolebindings", Group: "rbac.authorization.k8s.io"},
+
+	"/api/v1/namespaces/{namespace}/vpas":                   {Kind: "verticalpodautoscalers", Group: "autoscaling.k8s.io"},
+	"/api/v1/vpas/all":                                      {Kind: "verticalpodautoscalers", Group: "autoscaling.k8s.io"},
+	"/api/v1/namespaces/{namespace}/gateways":               {Kind: "gateways", Group: "gateway.networking.k8s.io"},
+	"/api/v1/gateways/all":                                  {Kind: "gateways", Group: "gateway.networking.k8s.io"},
+	"/api/v1/gatewayclasses":                                {Kind: "gatewayclasses", Group: "gateway.networking.k8s.io"},
+	"/api/v1/namespaces/{namespace}/httproutes":             {Kind: "httproutes", Group: "gateway.networking.k8s.io"},
+	"/api/v1/httproutes/all":                                {Kind: "httproutes", Group: "gateway.networking.k8s.io"},
+	"/api/v1/namespaces/{namespace}/grpcroutes":             {Kind: "grpcroutes", Group: "gateway.networking.k8s.io"},
+	"/api/v1/grpcroutes/all":                                {Kind: "grpcroutes", Group: "gateway.networking.k8s.io"},
+	"/api/v1/namespaces/{namespace}/referencegrants":        {Kind: "referencegrants", Group: "gateway.networking.k8s.io"},
+	"/api/v1/referencegrants/all":                           {Kind: "referencegrants", Group: "gateway.networking.k8s.io"},
+	"/api/v1/namespaces/{namespace}/backendtlspolicies":     {Kind: "backendtlspolicies", Group: "gateway.networking.k8s.io"},
+	"/api/v1/backendtlspolicies/all":                        {Kind: "backendtlspolicies", Group: "gateway.networking.k8s.io"},
+	"/api/v1/deviceclasses":                                 {Kind: "deviceclasses", Group: "resource.k8s.io"},
+	"/api/v1/namespaces/{namespace}/resourceclaims":         {Kind: "resourceclaims", Group: "resource.k8s.io"},
+	"/api/v1/resourceclaims/all":                            {Kind: "resourceclaims", Group: "resource.k8s.io"},
+	"/api/v1/namespaces/{namespace}/resourceclaimtemplates": {Kind: "resourceclaimtemplates", Group: "resource.k8s.io"},
+	"/api/v1/resourceclaimtemplates/all":                    {Kind: "resourceclaimtemplates", Group: "resource.k8s.io"},
+	"/api/v1/resourceslices":                                {Kind: "resourceslices", Group: "resource.k8s.io"},
 }
 
 // notSharedListKinds are the kinds of sharedwatch.Kinds whose list reads are not in sharedListRoutes, and why.
 var notSharedListKinds = map[string]string{
-	"pods":                   "the Pods page reads the overview informers' rows (pods/page), and the other pod lists share by claims (sharedReadRoutes)",
-	"events":                 "the event lists are read once as kubeast:cache for everyone who may list them already (eventWindowFor)",
-	"namespaces":             "the namespace list comes from the overview informers for everyone who may list namespaces (cachedNamespaces)",
-	"verticalpodautoscalers": dynamicReads,
-	"gateways":               dynamicReads,
-	"httproutes":             dynamicReads,
-	"grpcroutes":             dynamicReads,
-	"referencegrants":        dynamicReads,
-	"backendtlspolicies":     dynamicReads,
-	"gatewayclasses":         dynamicReads,
-	"resourceclaims":         dynamicReads,
-	"resourceclaimtemplates": dynamicReads,
-	"deviceclasses":          dynamicReads,
-	"resourceslices":         dynamicReads,
+	"pods":       "the Pods page reads the overview informers' rows (pods/page), and the other pod lists share by claims (sharedReadRoutes)",
+	"events":     "the event lists are read once as kubeast:cache for everyone who may list them already (eventWindowFor)",
+	"namespaces": "the namespace list comes from the overview informers for everyone who may list namespaces (cachedNamespaces)",
 }
-
-// dynamicReads: the list reads the cluster through the dynamic client and the discovery as the person, which a shared
-// list read does not change, so its one read would refuse every caller.
-const dynamicReads = "read through the dynamic client and discovery, which read as the person only"

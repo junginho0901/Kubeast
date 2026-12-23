@@ -3,7 +3,7 @@
 // HTTPRoute, GRPCRoute, ReferenceGrant, BackendTLS/TrafficPolicy)
 // live in gateway.ts.
 
-import { client } from './client'
+import { client, OF_WINDOW } from './client'
 import type {
   EndpointInfo,
   EndpointSliceInfo,
@@ -40,7 +40,7 @@ export const networkApi = {
   },
 
   describeService: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/services/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/services/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -77,17 +77,17 @@ export const networkApi = {
   },
 
   describeIngress: async (namespace: string, name: string): Promise<{ events?: Array<Record<string, unknown>>; events_error?: string }> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/ingresses/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/ingresses/${name}/describe`, OF_WINDOW)
     return data
   },
 
   describeIngressClass: async (name: string): Promise<IngressClassInfo & { uid?: string; resource_version?: string; events?: Array<Record<string, unknown>>; events_error?: string }> => {
-    const { data } = await client.get(`/cluster/ingressclasses/${name}/describe`)
+    const { data } = await client.get(`/cluster/ingressclasses/${name}/describe`, OF_WINDOW)
     return data
   },
 
   listIngressesByClass: async (name: string): Promise<Array<{ name: string; namespace: string; created_at?: string }>> => {
-    const { data } = await client.get(`/cluster/ingressclasses/${name}/ingresses`)
+    const { data } = await client.get(`/cluster/ingressclasses/${name}/ingresses`, OF_WINDOW)
     return data
   },
 
@@ -115,7 +115,7 @@ export const networkApi = {
   },
 
   describeEndpoint: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/endpoints/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/endpoints/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -139,7 +139,7 @@ export const networkApi = {
   },
 
   describeEndpointSlice: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/endpointslices/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/endpointslices/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -163,7 +163,7 @@ export const networkApi = {
   },
 
   describeNetworkPolicy: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/networkpolicies/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/networkpolicies/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -172,12 +172,14 @@ export const networkApi = {
   },
 
   getEffectiveNetworkPolicies: async (namespace: string, kind: string, name: string): Promise<NetpolEffective> => {
-    const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/networkpolicies/effective`, { params: { kind, name } })
+    const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/networkpolicies/effective`, { params: { kind, name }, ...OF_WINDOW })
     return data
   },
 
-  getNetworkFlows: async (namespace: string, params: { kind?: string; name?: string; since?: string; verdict?: string; limit?: number }): Promise<NetflowResult> => {
-    const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/networkflows`, { params })
+  // nodes: the server names the node of each end that is a pod of the reader's namespaces (its `node`), for the App map's zones
+  getNetworkFlows: async (namespace: string, params: { kind?: string; name?: string; since?: string; verdict?: string; limit?: number; nodes?: boolean }, signal?: AbortSignal): Promise<NetflowResult> => {
+    const { nodes, ...rest } = params
+    const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/networkflows`, { params: nodes ? { ...rest, nodes: 1 } : rest, ...(signal ? { signal } : {}) })
     return data
   },
 
@@ -186,8 +188,8 @@ export const networkApi = {
     return data
   },
 
-  getNetworkTopFlows: async (namespace: string, params: { kind?: string; name?: string; metric?: NfmMetric; view?: NfmView; range?: string }): Promise<NfmResult> => {
-    const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/networktopflows`, { params })
+  getNetworkTopFlows: async (namespace: string, params: { kind?: string; name?: string; metric?: NfmMetric; view?: NfmView; range?: string }, signal?: AbortSignal): Promise<NfmResult> => {
+    const { data } = await client.get(`/cluster/namespaces/${encodeURIComponent(namespace)}/networktopflows`, { params, ...(signal ? { signal } : {}) })
     return data
   },
 

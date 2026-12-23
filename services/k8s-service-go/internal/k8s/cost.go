@@ -16,7 +16,9 @@ import (
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 	"golang.org/x/sync/singleflight"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 )
@@ -44,12 +46,42 @@ var ErrCostNotFound = errors.New("OpenCost not found in this cluster")
 // own 401 or 403.
 var ErrCostUpstream = errors.New("cost store error")
 
+// CostCheckError is a search for OpenCost that could not tell whether it is there. It holds the cause's words and
+// the code it answers with, and not the cause itself: a 404, 401 or 400 of the search is not the caller's own (not
+// found, a sign-out, a bad request).
+type CostCheckError struct {
+	Status int
+	cause  string
+}
+
+func (e *CostCheckError) Error() string {
+	return ErrCostUpstream.Error() + ": could not check for OpenCost: " + e.cause
+}
+
+func (e *CostCheckError) Is(target error) bool { return target == ErrCostUpstream }
+
+// newCostCheckError: a refusal is 403, a time out 504, no endpoint behind the Service 503, anything else 502.
+func newCostCheckError(cause error) *CostCheckError {
+	code := http.StatusBadGateway
+	switch {
+	case apierrors.IsForbidden(cause):
+		code = http.StatusForbidden
+	case response.TimedOut(cause) || apierrors.IsTimeout(cause) || apierrors.IsServerTimeout(cause) || errors.Is(cause, context.DeadlineExceeded):
+		code = http.StatusGatewayTimeout
+	case apierrors.IsServiceUnavailable(cause):
+		code = http.StatusServiceUnavailable
+	}
+	return &CostCheckError{Status: code, cause: response.Public(cause)}
+}
+
 const (
 	openCostPort = 9003
 	// A found OpenCost is re-verified this often; a cluster without one is
 	// probed again sooner, so installing it shows up within minutes.
 	costHitTTL  = 10 * time.Minute
 	costMissTTL = 5 * time.Minute
+	// A search that could not tell is asked again soon: it is a failure, not an answer.
+	costUncheckedTTL = 30 * time.Second
 	// One allocation answer per cluster, window and aggregate.
 	costAllocTTL = 60 * time.Second
 
@@ -114,8 +146,11 @@ type costCache struct {
 	svc      *costServiceInfo
 	probed   bool
 	probedAt time.Time
-	search   singleflight.Group // searchOnce
-	alloc    map[string]costAllocEntry
+	// unchecked is why the last search could not tell whether OpenCost is there (a Service list refused or failing, a
+	// /healthz that did not answer, a search cut short); nil when it found it or looked everywhere and found none.
+	unchecked error
+	search    singleflight.Group // searchOnce
+	alloc     map[string]costAllocEntry
 }
 
 type costAllocEntry struct {
@@ -132,6 +167,8 @@ func (c *costCache) fresh() bool {
 	ttl := costMissTTL
 	if c.svc != nil {
 		ttl = costHitTTL
+	} else if c.unchecked != nil {
+		ttl = costUncheckedTTL
 	}
 	return time.Since(c.probedAt) < ttl
 }
@@ -144,10 +181,31 @@ func (c *costCache) last() (*costServiceInfo, bool) {
 }
 
 // keep remembers what a discovery that has ended found.
-func (c *costCache) keep(svc *costServiceInfo) {
+func (c *costCache) keep(svc *costServiceInfo, unchecked error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.svc, c.probed, c.probedAt = svc, true, time.Now()
+	c.svc, c.unchecked, c.probed, c.probedAt = svc, unchecked, true, time.Now()
+}
+
+// forget drops the Service last found, so the next read searches again (the one found answered 404: it was deleted or moved).
+func (c *costCache) forget() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.probed = false
+}
+
+// costGoneError is an allocation read that the OpenCost Service (or the API server in front of it) answered 404: the
+// message and the wrapped error are the read's own, the type says the remembered Service no longer holds.
+type costGoneError struct{ err error }
+
+func (e *costGoneError) Error() string { return e.err.Error() }
+func (e *costGoneError) Unwrap() error { return e.err }
+
+// notChecked is why the last search could not tell, nil when it could.
+func (c *costCache) notChecked() error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.unchecked
 }
 
 // CostRow is one allocation: a namespace, or a workload (controller) inside one.
@@ -258,7 +316,19 @@ func (s *Service) CostStatus(ctx context.Context) map[string]interface{} {
 			"message":   "Cost integration disabled (features.cost.enabled=false)",
 		}
 	}
-	info := s.getCostService(ctx)
+	info, unchecked := s.getCostServiceChecked(ctx)
+	if info == nil && unchecked != nil {
+		// not "not installed": the search could not tell. check_failed, refused (the cluster said 403) and reason are
+		// added; available stays false so a caller that reads only that still holds.
+		return map[string]interface{}{
+			"available":    false,
+			"source":       "none",
+			"message":      "Could not check for OpenCost in this cluster: " + response.Public(unchecked),
+			"check_failed": true,
+			"refused":      apierrors.IsForbidden(unchecked),
+			"reason":       response.Public(unchecked),
+		}
+	}
 	if info == nil {
 		return map[string]interface{}{
 			"available": false,
@@ -294,12 +364,19 @@ func (s *Service) costAllocation(ctx context.Context, window, aggregate string, 
 	if b == nil {
 		return nil, errNotLoaded
 	}
-	info := s.getCostService(ctx)
+	info, unchecked := s.getCostServiceChecked(ctx)
+	if info == nil && unchecked != nil {
+		return nil, newCostCheckError(unchecked)
+	}
 	if info == nil {
 		return nil, ErrCostNotFound
 	}
 	entry, err := s.costAllocationCached(ctx, b.cost, *info, window, aggregate, fresh)
 	if err != nil {
+		var gone *costGoneError
+		if errors.As(err, &gone) && b.cost != nil {
+			b.cost.forget()
+		}
 		return nil, err
 	}
 	rows := entry.rows
@@ -483,15 +560,19 @@ func (s *Service) fetchOpenCostAllocation(ctx context.Context, info costServiceI
 	case a.storeOwnAuth():
 		return nil, "", "", fmt.Errorf("%w: opencost allocation request failed (status %d), answered by the OpenCost Service %s/%s:%d itself: %s", ErrCostUpstream, a.code, info.Namespace, info.Name, info.Port, a.bodyText())
 	default:
-		return nil, "", "", fmt.Errorf("opencost allocation request failed (status %d): %w", a.code, a.err)
+		err := fmt.Errorf("opencost allocation request failed (status %d): %w", a.code, a.storeErr())
+		if a.code == http.StatusNotFound {
+			return nil, "", "", &costGoneError{err: err}
+		}
+		return nil, "", "", err
 	}
 	body := a.body
 	var resp openCostResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, "", "", fmt.Errorf("parse opencost response: %w (body: %s)", err, string(body[:min(len(body), 200)]))
+		return nil, "", "", fmt.Errorf("parse opencost response: %w (body: %s)", err, storeBody(body, 200))
 	}
 	if resp.Code != 0 && resp.Code != 200 {
-		return nil, "", "", fmt.Errorf("opencost answered %d: %s", resp.Code, resp.Message)
+		return nil, "", "", fmt.Errorf("opencost answered %d: %s", resp.Code, response.Answer(resp.Message))
 	}
 	if len(resp.Data) == 0 {
 		return []CostRow{}, "", "", nil
@@ -615,39 +696,61 @@ func costTotals(rows []CostRow) CostTotals {
 // --- discovery (the Prometheus pattern, as the overview cache identity: client.go discoveryClient) ---
 
 func (s *Service) getCostService(ctx context.Context) *costServiceInfo {
+	svc, _ := s.getCostServiceChecked(ctx)
+	return svc
+}
+
+// getCostServiceChecked is getCostService and, when none was found, why the search could not tell (nil: it looked and
+// there is none).
+func (s *Service) getCostServiceChecked(ctx context.Context) (*costServiceInfo, error) {
 	b := s.bundleForCtx(ctx)
 	if b == nil || b.cost == nil {
-		return nil
+		return nil, nil
 	}
 	c := b.cost
 	svc, fresh := c.last()
 	// as getPromService
-	if fresh || ctx.Err() != nil || readsHeld(ctx, b.id) {
-		return svc
+	if fresh {
+		return svc, c.notChecked()
+	}
+	if ctx.Err() != nil || readsHeld(ctx, b.id) {
+		// no search ran for this call: with nothing found before, that is "could not tell", not "none"
+		if err := c.notChecked(); err != nil || svc != nil {
+			return svc, err
+		}
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("the search for OpenCost did not run: %w", context.Cause(ctx))
+		}
+		return nil, errors.New("the search for OpenCost did not run: this request's reads of the cluster were already held")
 	}
 	searchOnce(ctx, &c.search, func(ctx context.Context) {
 		if _, fresh := c.last(); !fresh {
 			c.keep(s.discoverOpenCost(ctx))
 		}
 	})
-	svc, _ = c.last()
-	return svc
+	svc, done := c.last()
+	if err := c.notChecked(); err != nil || svc != nil || done {
+		return svc, err
+	}
+	// the caller's time ended before the search did, and nothing was remembered: not "looked and none"
+	return nil, errors.New("the search for OpenCost did not finish")
 }
 
 // discoverOpenCost runs on a search's ctx (searchOnce), which ends at discoveryTime.
-func (s *Service) discoverOpenCost(ctx context.Context) *costServiceInfo {
+func (s *Service) discoverOpenCost(ctx context.Context) (*costServiceInfo, error) {
 	cs := s.discoveryClient(ctx)
 	if cs == nil {
-		return nil
+		return nil, errors.New("no client of this cluster to search with")
 	}
 
 	hits := make([]*costServiceInfo, len(costNamespaces))
+	fails := make([]error, len(costNamespaces))
 	var wg sync.WaitGroup
 	for i, ns := range costNamespaces {
 		wg.Add(1)
 		go func(i int, ns string) {
 			defer wg.Done()
-			hits[i] = probeOpenCostNamespace(ctx, cs, ns)
+			hits[i], fails[i] = probeOpenCostNamespace(ctx, cs, ns)
 		}(i, ns)
 	}
 	wg.Wait()
@@ -655,18 +758,27 @@ func (s *Service) discoverOpenCost(ctx context.Context) *costServiceInfo {
 	for _, info := range hits {
 		if info != nil {
 			slog.Info("OpenCost discovered via K8s API proxy", "namespace", info.Namespace, "service", info.Name, "port", info.Port)
-			return info
+			return info, nil
+		}
+	}
+	for i, err := range fails {
+		if err != nil {
+			slog.Info("OpenCost search could not tell", "namespace", costNamespaces[i], "err", err)
+			return nil, fmt.Errorf("namespace %s: %w", costNamespaces[i], err)
 		}
 	}
 	slog.Info("OpenCost not found in target cluster")
-	return nil
+	return nil, nil
 }
 
-func probeOpenCostNamespace(ctx context.Context, cs kubernetes.Interface, ns string) *costServiceInfo {
+// probeOpenCostNamespace returns the OpenCost Service of the namespace, or why it could not tell (a list that
+// failed, a /healthz that did not answer); neither means the namespace has none.
+func probeOpenCostNamespace(ctx context.Context, cs kubernetes.Interface, ns string) (*costServiceInfo, error) {
 	svcList, err := cs.CoreV1().Services(ns).List(ctx, metav1.ListOptions{})
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("list Services: %w", err)
 	}
+	var unanswered error
 	for _, svc := range svcList.Items {
 		if !strings.Contains(strings.ToLower(svc.Name), "opencost") {
 			continue
@@ -674,31 +786,40 @@ func probeOpenCostNamespace(ctx context.Context, cs kubernetes.Interface, ns str
 		for _, port := range svc.Spec.Ports {
 			if port.Port == openCostPort {
 				info := &costServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port}
-				if verifyOpenCostProxy(ctx, cs, info) {
-					return info
+				ok, err := verifyOpenCostProxy(ctx, cs, info)
+				if ok {
+					return info, nil
+				}
+				if err != nil && unanswered == nil {
+					unanswered = fmt.Errorf("Service %s/%s:%d did not answer /healthz: %w", info.Namespace, info.Name, info.Port, err)
 				}
 			}
 		}
 	}
-	return nil
+	return nil, unanswered
 }
 
 // verifyOpenCostProxy asks /healthz through the proxy. The API server's
 // refusal (403) still counts as found: the Service is there and the cluster
 // decides on each caller's own read, not on the discovery identity's. The
 // Service's own 401 or 403 does not.
-func verifyOpenCostProxy(ctx context.Context, cs kubernetes.Interface, info *costServiceInfo) bool {
+func verifyOpenCostProxy(ctx context.Context, cs kubernetes.Interface, info *costServiceInfo) (bool, error) {
 	rc, err := proxyClient(cs)
 	if err != nil {
-		return false
+		return false, err
 	}
 	a := proxyGet(ctx, rc.Get().AbsPath(info.proxyBase()).Suffix("healthz"))
 	if a.err != nil {
 		if a.cluster && a.code == http.StatusForbidden {
-			return true
+			return true, nil
 		}
 		slog.Debug("OpenCost verify failed", "status", a.code, "err", a.err)
-		return false
+		if a.storeOwnAuth() {
+			// the Service's own 401 or 403 (an authenticating proxy): the text only, so no status class of it
+			// signs the person out or says the cluster refused them
+			return false, fmt.Errorf("answered %d by the OpenCost Service itself: %s", a.code, a.bodyText())
+		}
+		return false, a.err
 	}
-	return true
+	return true, nil
 }

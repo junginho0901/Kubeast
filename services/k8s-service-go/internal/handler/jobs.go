@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/junginho0901/kubeast/services/pkg/response"
@@ -66,7 +67,18 @@ func (h *Handler) DeleteJob(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
-	err := h.svc.DeleteJob(ctx, namespace, name)
+	// created (unix seconds): a bulk delete names the Job it was shown, so one of the same name made since is not deleted
+	// by a request sent again after no answer
+	created := int64(0)
+	if v := r.URL.Query().Get("created"); v != "" {
+		n, perr := strconv.ParseInt(v, 10, 64)
+		if perr != nil || n < 0 {
+			response.Error(w, http.StatusBadRequest, "created must be a creation time in unix seconds")
+			return
+		}
+		created = n
+	}
+	err := h.svc.DeleteJobChecked(ctx, namespace, name, created)
 	h.recordAudit(r, "k8s.job.delete", "job", name, namespace, err)
 	if err != nil {
 		h.handleError(w, err)

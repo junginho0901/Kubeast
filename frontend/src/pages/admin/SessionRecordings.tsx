@@ -41,6 +41,17 @@ function targetText(r: SessionRecording): string {
   return `${r.namespace ? `${r.namespace}/` : ''}${r.target}${r.container ? ` (${r.container})` : ''}`
 }
 
+// A kind this page does not know is shown as it came, never as a node shell.
+function recordingKindLabel(kind: string, tr: (key: string, fallback: string) => string): string {
+  switch (kind) {
+    case 'exec': return tr('recordings.kind.exec', 'Pod exec')
+    case 'node-shell': return tr('recordings.kind.nodeShell', 'Node shell')
+    case 'attach': return tr('recordings.kind.attach', 'Attach')
+    case 'pod-debug': return tr('recordings.kind.podDebug', 'Debug')
+    default: return kind
+  }
+}
+
 export default function SessionRecordings() {
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, opts?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...opts })
@@ -87,7 +98,7 @@ export default function SessionRecordings() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-slate-700/50 rounded-lg">
@@ -134,6 +145,8 @@ export default function SessionRecordings() {
                 { value: '', label: tr('recordings.kind.all', 'All') },
                 { value: 'exec', label: tr('recordings.kind.exec', 'Pod exec') },
                 { value: 'node-shell', label: tr('recordings.kind.nodeShell', 'Node shell') },
+                { value: 'attach', label: tr('recordings.kind.attach', 'Attach') },
+                { value: 'pod-debug', label: tr('recordings.kind.podDebug', 'Debug') },
               ]}
             />
           </div>
@@ -173,7 +186,7 @@ export default function SessionRecordings() {
                   <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700" data-testid={`recording-row-${r.id}`}>
                     <td className="px-3 py-2 text-slate-300 whitespace-nowrap" title={utcTitle(r.started_at)}>{formatWhen(r.started_at)}</td>
                     <td className="px-3 py-2 text-slate-200"><span className="block max-w-[200px] truncate" title={r.user_email || undefined}>{r.user_email || '-'}</span></td>
-                    <td className="px-3 py-2 text-slate-300">{r.kind === 'exec' ? tr('recordings.kind.exec', 'Pod exec') : tr('recordings.kind.nodeShell', 'Node shell')}</td>
+                    <td className="px-3 py-2 text-slate-300">{recordingKindLabel(r.kind, tr)}</td>
                     <td className="px-3 py-2 font-mono text-xs text-slate-200">
                       <span className="block max-w-[280px] truncate" title={targetText(r)}>{targetText(r)}</span>
                     </td>
@@ -221,6 +234,7 @@ export default function SessionRecordings() {
         </div>
 
         <ListPager
+          columnsId="admin/session-recordings"
           currentPage={shownPage}
           totalPages={Math.max(1, Math.ceil(total / shownLimit))}
           total={total}

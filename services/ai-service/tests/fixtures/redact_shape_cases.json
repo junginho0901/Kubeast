@@ -136,6 +136,11 @@
       "want": "receivers:\n- name: a\n  webhook_configs:\n  - http_config:\n      proxy_connect_header:\n        X.A: [<REDACTED:alertmanager_secret>]\n        \"X~A\": [<REDACTED:alertmanager_secret>]\n    send_resolved: true\n"
     },
     {
+      "name": "a namespace's name stays under a credential's key, a value that does not read as a name does not",
+      "input": "secretNamespace: kube-system\ntokenNamespace: rook-ceph\nsecretNamespace2: a\nvaultTokenNamespace: Zk3Qp9LmX2vB7nRt\npasswordNamespace: P@ssw0rd!x9\ntokenNamespace: c2VjcmV0LXZhbHVlCg==\nsecretNamespace: hunter2abc\nSECRET_NAMESPACE=hunter2abc\n",
+      "want": "secretNamespace: kube-system\ntokenNamespace: rook-ceph\nsecretNamespace2: <REDACTED:secretNamespace2>\nvaultTokenNamespace: <REDACTED:vaultTokenNamespace>\npasswordNamespace: <REDACTED:passwordNamespace>\ntokenNamespace: <REDACTED:tokenNamespace>\nsecretNamespace: <REDACTED:secretNamespace>\nSECRET_NAMESPACE=<REDACTED:SECRET_NAMESPACE>\n"
+    },
+    {
       "name": "alertmanager header secrets as a block list, values and files stay",
       "input": "receivers:\n- name: a\n  webhook_configs:\n  - url: http://h.example.invalid/w\n    http_config:\n      http_headers:\n        X-Api-Key:\n          secrets:\n          - fake-h1\n          # rotated monthly\n          - \"fake h2\"\n          values: [shown-1]\n          files:\n          - /etc/am/header\n        X-Other:\n          secrets:\n            - fake-h3\n    send_resolved: true\n",
       "want": "receivers:\n- name: a\n  webhook_configs:\n  - url: <REDACTED:alertmanager_secret>\n    http_config:\n      http_headers:\n        X-Api-Key:\n          secrets:\n          - <REDACTED:alertmanager_secret>\n          # rotated monthly\n          - <REDACTED:alertmanager_secret>\n          values: [shown-1]\n          files:\n          - /etc/am/header\n        X-Other:\n          secrets:\n            - <REDACTED:alertmanager_secret>\n    send_resolved: true\n"

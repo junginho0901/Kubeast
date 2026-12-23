@@ -1,9 +1,11 @@
 package k8s
 
 import (
+	"context"
 	"reflect"
 	"testing"
 
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -124,5 +126,23 @@ func TestOptimizationTotals_SamePodsOnBothSides(t *testing.T) {
 	}
 	if got != want {
 		t.Fatalf("totals = %+v\nwant     %+v", got, want)
+	}
+}
+
+// A metrics store refused to a person held to namespaces leaves the table with metrics-server's numbers, saying why.
+func TestOptimizationWithoutARefusedMetricsStore(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	api := &listAPI{pods: []corev1.Pod{allocPod("ns", "p", "n1", corev1.PodRunning, allocBox("app", resourceList("cpu", "100m"), nil))}}
+	s := api.serve(t)
+	bundle := s.defaultBundle.Load()
+	_, bundle.promSvc = promSourceFromInfo(cluster.Info{ID: bundle.id, PrometheusService: "monitoring/thanos-query:9090", PrometheusClusterLabel: "alpha"})
+	bundle.prom, s.promQ = &promCache{}, newPromQueryCache(0)
+	ctx := WithPromNamespaces(context.Background(), []string{"ns"})
+	res, err := s.CollectOptimization(ctx, "ns", 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.StoreRefused || res.Source == sourcePrometheus || len(res.Rows) != 1 {
+		t.Errorf("refused %v source %q rows %d", res.StoreRefused, res.Source, len(res.Rows))
 	}
 }

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 
 import { frameOf, kindOf, watchIsOn } from './live-frames'
+import { kindUp, needsKind } from './kind-up'
 
 // A list's Refresh that fails says so under the header — when and the server's reason — until a Refresh that
 // works takes the line away, or the page moves to another namespace or cluster. The screens are a sample of
@@ -28,6 +29,7 @@ const SCREENS = [
 test.describe("a list's Refresh that fails says so", () => {
   for (const screen of SCREENS) {
     test(screen, async ({ page }) => {
+      test.skip(screen.includes('cluster=test2') && !kindUp('test2'), needsKind('test2'))
       await page.goto(screen)
       const head = page.locator('.page-head').first()
       const refresh = head.getByRole('button', { name: /^(Refresh|새로고침)$/ }).first()

@@ -19,7 +19,8 @@ describe('a button that opens a list says whether it is open', () => {
       }
     }
     expect(unsaid).toEqual([])
-    // the pickers of the list pages, the drawer's and Cluster View's container and shell choices, CustomDropdown
-    expect(arrows).toBeGreaterThanOrEqual(46)
+    // the one shared namespace picker (NamespacePicker took the place of a picker in each list's filters), the drawer's and
+    // Cluster View's container and shell choices, CustomDropdown
+    expect(arrows).toBeGreaterThanOrEqual(18)
   })
 })

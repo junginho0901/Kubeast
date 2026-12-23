@@ -47,7 +47,7 @@ func headersRouter(t *testing.T, registry cluster.Registry) chi.Router {
 	}
 	h := handler.New(svc, config.Config{
 		TimelineChangesView: true, TimelineChangesMore: true, AnomalyRankEnabled: true, CallGraphEnabled: true,
-		LogFilesEnabled: true, InPlaceResizeEnabled: true, HygieneEnabled: true, AIEnabled: true,
+		LogFilesEnabled: true, InPlaceResizeEnabled: true, HygieneEnabled: true, AIEnabled: true, ModulesOn: []string{"dashboards"},
 	}, nil)
 	r := chi.NewRouter()
 	r.Use(chimw.Recoverer)
@@ -359,7 +359,7 @@ func TestEveryReadReachesTheServiceThroughTheGatewaysAPILocations(t *testing.T) 
 	for route := range routes {
 		rest, isAPI := strings.CutPrefix(route, "/api/v1/")
 		if !isAPI {
-			if !slices.Contains([]string{"/", "/health", "/livez", "/readyz", "/ready", "/metrics", "/internal/clusters/{id}/kubeconfig"}, route) {
+			if !slices.Contains([]string{"/", "/health", "/livez", "/readyz", "/ready", "/metrics", "/internal/clusters/{id}/kubeconfig", "/internal/clusters/{id}/store-services"}, route) {
 				t.Errorf("GET %s is not under /api/, where the gateway's answers are no-store", route)
 			}
 			continue

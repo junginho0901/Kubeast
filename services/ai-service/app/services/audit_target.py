@@ -15,7 +15,7 @@ from typing import Any, NamedTuple, Optional
 import yaml
 
 from app.services import redact, switch
-from app.services.tool_whitelists import WRITE_TOOL_NAMES
+from app.services.tool_whitelists import WRITE_TOOL_NAMES, is_write_tool
 
 MAX_OBJECTS = 50
 MAX_MANIFEST_CHARS = 1 << 20
@@ -59,6 +59,13 @@ def _manifest_objects(args: dict) -> list[dict]:
 
 
 def tool_target(tool: str, args: dict) -> ToolTarget:
+    from app.services.ai import module_ai_tools
+
+    module_tool = module_ai_tools.get(tool)
+    if module_tool is not None:
+        # A module's tool: its module, and the id its route names (a dashboard's), else the tool.
+        named_id = args.get("id")
+        return ToolTarget(module_tool.module, str(named_id) if isinstance(named_id, (str, int)) and str(named_id) else tool, None, None)
     namespace = args.get("namespace") if isinstance(args.get("namespace"), str) and args.get("namespace") else None
     if tool == "alert_investigate":
         return ToolTarget("alert", args.get("alert_id") or args.get("alertname") or tool, namespace, None)
@@ -228,9 +235,20 @@ def _short(value: Any, opts: redact.Options) -> Any:
 def write_tool_input(tool: str, args: dict) -> dict[str, Any]:
     """What a write tool was asked to do, for its audit row: a command, or a patch's and manifest's length and masked
     start. No hash: a value that can be guessed could be checked against one. A read tool's row has none of this."""
-    if tool not in WRITE_TOOL_NAMES or not isinstance(args, dict):
+    if not is_write_tool(tool) or not isinstance(args, dict):
         return {}
     opts = _row_options()
+    if tool not in WRITE_TOOL_NAMES:
+        # A module's write (module_ai_tools): each document it was given by its length and masked start, the rest short.
+        module_fields: dict[str, Any] = {}
+        for name, value in args.items():
+            if name == "cluster" or value is None:
+                continue
+            if isinstance(value, (dict, list)):
+                module_fields.update(_preview_fields(name, value, opts))
+            else:
+                module_fields[name] = _short(value, opts)
+        return module_fields
     secret = _names_secret(args.get("resource_type"))
     fields: dict[str, Any] = {}
     if tool == EXEC_TOOL:
@@ -297,7 +315,7 @@ def kept_tool_args(args: Any) -> dict[str, Any]:
 def shown_tool_args(tool: str, args: Any) -> Any:
     """A tool call's arguments as anything but the run may hold them: the saved answer, and the stream the page shows and
     saves a stopped answer from. A write's real arguments stay in the approval row, which the waiting card reads."""
-    return kept_tool_args(args) if tool in WRITE_TOOL_NAMES else args
+    return kept_tool_args(args) if is_write_tool(tool) else args
 
 
 def pod_exec_row(args: dict, tool_input: dict[str, Any], **after: Any) -> dict[str, Any]:

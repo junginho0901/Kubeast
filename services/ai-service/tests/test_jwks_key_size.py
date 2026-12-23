@@ -40,6 +40,14 @@ def _keys(monkeypatch):
     monkeypatch.setattr(security, "_small_keys_logged", set())
 
 
+def test_a_tokens_role_names_are_read():
+    now = int(time.time())
+    signed = jwt.encode({"sub": "u", "role": "member", "permissions": {"c1": []}, "roles": {"c1": "team-a"}, "tv": 0,
+                         "iss": security.JWT_ISSUER, "aud": security.JWT_AUDIENCE, "iat": now, "exp": now + 300},
+                        KEYS[2048], algorithm="RS256", headers={"kid": "k2048"})
+    assert security.decode_access_token(signed).roles == {"c1": "team-a"}
+
+
 @pytest.mark.parametrize("bits", [1024, 2047])
 def test_a_token_signed_with_a_key_under_2048_bits_is_refused_and_the_key_logged_once(bits, caplog):
     caplog.set_level(logging.WARNING, logger="app.security")

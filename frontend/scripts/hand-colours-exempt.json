@@ -22,6 +22,11 @@
       "why": "The xterm terminal theme takes colour values (DESIGN.md Literals)."
     },
     {
+      "file": "frontend/src/components/PodDebugTerminal.tsx",
+      "kinds": ["hex"],
+      "why": "The xterm terminal theme takes colour values, as the exec and node shell terminals' (DESIGN.md Literals)."
+    },
+    {
       "file": "frontend/src/components/search/SearchQueryEditor.tsx",
       "kinds": ["hex"],
       "match": "#00000000",
@@ -31,6 +36,31 @@
       "file": "frontend/src/utils/particles.ts",
       "kinds": ["colour-function"],
       "why": "The particle logo is drawn on a canvas, which takes colour values (DESIGN.md Literals: the three.js particles)."
+    },
+    {
+      "file": "frontend/src/modules/dashboards/explore/queryLanguages.ts",
+      "kinds": ["hex"],
+      "why": "The query editor's Monaco theme takes hex values, not classes or variables: the fallback syntax colours of the default mode, and the see-through and selection fills (DESIGN.md Literals); the live colours are read from the mode's tokens at run time."
+    },
+    {
+      "file": "frontend/src/components/monaco/highContrastTheme.ts",
+      "kinds": ["hex"],
+      "why": "Monaco's theme takes hex values, not classes or variables: the High contrast mode's black ground, its text and line number colours and its selection (DESIGN.md Literals); highContrastTheme.test.ts holds each to 7:1."
+    },
+    {
+      "file": "frontend/src/modules/dashboards/export/ground.ts",
+      "kinds": ["hex"],
+      "why": "The ground of an exported picture is drawn into a file, outside the screen, when the screen's own colour cannot be read: the four modes' grounds as index.css sets them (DESIGN.md Literals)."
+    },
+    {
+      "file": "frontend/src/modules/dashboards/transforms/configFromData.ts",
+      "kinds": ["named-colour"],
+      "why": "red and green are colour names kept as data: a dashboard's threshold step stores its colour by that name, and the panels turn the name into a token when they draw."
+    },
+    {
+      "file": "frontend/src/modules/dashboards/panels/XYMarks.tsx",
+      "kinds": ["named-colour"],
+      "why": "white and black are the two levels of an SVG mask (what is white shows, what is black is cut out): they make the ring around an XY point and are never drawn on the screen."
     },
     {
       "file": "frontend/src/pages/Login.tsx",

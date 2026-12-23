@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The gateway's locations of a module come from the api of its contract (helm/kubeast/files/modules/<name>.yaml,
-# kubeast.moduleLocations). No module has an api yet, so this renders a copy of the chart with a contract that has one:
+# kubeast.moduleLocations). This renders a copy of the chart with an example contract that has two entries and a wrong one:
 # turned off, the gateway renders as this chart's does; turned on, its locations are mounted in the server block and
 # nothing else of the gateway changes; a contract with a wrong entry stops the render. Run from anywhere in the checkout.
 set -euo pipefail
@@ -62,6 +62,10 @@ stop example '  - {prefix: /api/v1/example/, service: Example_Service, port: 808
 ' "a service that is no Service's name" "is not the name of a Service"
 stop example '  - {prefix: /api/v1/example/, service: example-service, port: 70000}
 ' "port 70000" "is not a port number"
+stop example '  - {prefix: /api/v1/example/, service: example-service, port: 8080, path: /api/v1}
+' "a path not ending in /" 'api path "/api/v1" in place of prefix "/api/v1/example/"'
+stop example '  - {prefix: /api/v1/example, service: example-service, port: 8080, path: /api/v1/}
+' "a path for a prefix not ending in /" 'api path "/api/v1/" in place of prefix "/api/v1/example"'
 
 [ "$fail" = 0 ] && echo "module locations: off renders as this chart, on adds them to the server block, wrong entries stop"
 exit "$fail"

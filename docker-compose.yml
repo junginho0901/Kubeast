@@ -21,7 +21,7 @@ services:
   # PGDATA stays on the volume — the 18 image's default moved to /var/lib/postgresql/18/docker.
   # The chart's images.postgres tag: a fixed PostgreSQL and Alpine version.
   postgres:
-    image: postgres:18.7-alpine3.24
+    image: postgres:18.7-alpine3.25
     env_file:
       - .env
     environment:
@@ -165,6 +165,10 @@ services:
       # the cause question mode (chart ai.causeMode): its incident brief reads the timeline's changes view; the same
       # value as ai-service's and tool-server's
       - AI_CAUSE_MODE=${AI_CAUSE_MODE:-false}
+      # chart podDebug (off; an ephemeral container added to a running pod, from this image list, the first is the default)
+      - POD_DEBUG_ENABLED=${POD_DEBUG_ENABLED:-false}
+      - POD_DEBUG_IMAGES=${POD_DEBUG_IMAGES-docker.io/library/busybox:1.38.0}
+      - POD_DEBUG_TIMEOUT_SEC=${POD_DEBUG_TIMEOUT_SEC:-3600}
     volumes:
       - kubeconfig_data:/kubeconfig:ro
     networks:

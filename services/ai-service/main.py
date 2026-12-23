@@ -17,6 +17,10 @@ from starlette.routing import Route
 from app.api import router
 from app.api_public import admin_router, public_router
 from app.api_alert_inbox import router as alert_inbox_router
+from app.api_screen_assist import router as screen_assist_router
+from app.api_dashboard_draft import router as dashboard_draft_router
+from app.api_guided_steps import router as guided_steps_router
+from app.api_screen_analysis import router as screen_analysis_router
 from app.api_investigations import router as investigations_router
 from app.api_model_uses import router as model_uses_router
 from app.api_model_fallbacks import router as model_fallbacks_router
@@ -177,6 +181,14 @@ app.include_router(admin_router, prefix="/api/v1/ai")
 app.include_router(model_uses_router, prefix="/api/v1/ai/model-configs")
 app.include_router(model_fallbacks_router, prefix="/api/v1/ai/model-configs")
 app.include_router(public_router, prefix="/api/v1/ai")
+# The dashboards editor's AI help: one model call per press, 404 while the dashboards module is off.
+app.include_router(screen_assist_router, prefix="/api/v1/ai")
+# The new-dashboard screen's AI draft: one SSE turn of the chat with one write (dashboards_create), 404 while the module is off.
+app.include_router(dashboard_draft_router, prefix="/api/v1/ai")
+# The same screen's range comparison, by code with no model call, 404 while the dashboards module is off.
+app.include_router(screen_analysis_router, prefix="/api/v1/ai")
+# The guided checks' steps: one press = at most one model call, 404 while the dashboards module is off.
+app.include_router(guided_steps_router, prefix="/api/v1/ai")
 
 # Alert investigation: Alertmanager's webhook (its own Bearer token, not a user),
 # the alert inbox for whoever reads the cluster, and the reports for admin.investigations.read.

@@ -55,7 +55,7 @@ test.describe('AI Prometheus discovery tools', () => {
   test.describe.configure({ mode: 'serial' })
   test.setTimeout(180_000)
   let token = ''
-  let nodeIP = ''
+  let nodeName = ''
 
   test.beforeAll(async ({ request }) => {
     token = await login(request)
@@ -68,7 +68,7 @@ test.describe('AI Prometheus discovery tools', () => {
     } catch {
       test.skip(true, 'the second cluster Prometheus has no e2e rules — re-apply deploy/kind/second-cluster.yaml')
     }
-    nodeIP = kubectlSecond(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
+    nodeName = kubectlSecond(`get node -o 'jsonpath={.items[0].metadata.name}'`)
   })
 
   test.afterAll(async ({ request }) => {
@@ -121,7 +121,7 @@ test.describe('AI Prometheus discovery tools', () => {
 
   test('a shared store answers for this cluster only, by its label value', async ({ request }) => {
     const store = (value: string) => request.patch('/api/v1/clusters/self', {
-      headers: bearer(token), data: { prometheus_url: `http://${nodeIP}:30090`, prometheus_cluster_label: value, prometheus_auth: { type: 'none' } },
+      headers: bearer(token), data: { prometheus_url: `http://${nodeName}:30090`, prometheus_cluster_label: value, prometheus_auth: { type: 'none' } },
     })
     expect((await store('kubeast-b')).status()).toBe(200)
     const mine = await tool(request, token, 'prometheus_metrics', { cluster: 'self', pattern: 'container_memory_working_set_bytes' })
@@ -138,7 +138,7 @@ test.describe('AI Prometheus discovery tools', () => {
     expect((await store('elsewhere')).status()).toBe(200)
     const none = await tool(request, token, 'prometheus_metrics', { cluster: 'self', pattern: 'container_memory_working_set_bytes' })
     expect(none.total).toBe(0)
-    expect(none.hint).toMatch(/No metric name contains/)
+    expect(none.hint).toMatch(/No metric name (contains that text|holds these parts)/)
     const noneRules = await tool(request, token, 'prometheus_rules', { cluster: 'self', rule: 'KubeastE2EPrometheusUp' })
     expect(noneRules.rules[0]).toMatchObject({ state: 'inactive' })
     expect(noneRules.rules[0].alerts ?? []).toEqual([])
@@ -159,7 +159,7 @@ test.describe('AI Prometheus discovery tools', () => {
     }
     const via = (tokenValue: string) => request.patch('/api/v1/clusters/default', {
       headers: bearer(token),
-      data: { prometheus_url: `http://${nodeIP}:31300/api/datasources/proxy/uid/prometheus`, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'bearer', token: tokenValue } },
+      data: { prometheus_url: `http://${nodeName}:31300/api/datasources/proxy/uid/prometheus`, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'bearer', token: tokenValue } },
     })
     expect((await via(grafanaToken)).status()).toBe(200)
     const metrics = await tool(request, token, 'prometheus_metrics', { cluster: 'default', pattern: 'container_memory_working_set_bytes' })

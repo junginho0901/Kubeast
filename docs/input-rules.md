@@ -64,6 +64,8 @@ The gateway and the chart's services validate incoming requests. The services ar
 | `log_search_tenant` | 1 to 150 of letters, digits and `! - _ . * ' ( )`; not `.` or `..` | `services/auth-service-go/internal/handler/clusters_prometheus.go:21`, `:80-86`, `clusters.go:359` |
 | `prometheus_tenant` | A tenant as `log_search_tenant` takes, or several of them joined by `\|` (Grafana Mimir reads them together when its tenant federation is on) | `services/auth-service-go/internal/handler/clusters_prometheus.go:21`, `:90-97`, `clusters.go:384-389` |
 | `prometheus_cluster_label`, `log_search_cluster_label` | 1 to 128 of letters, digits and `_ . : / -` (the value is written into a query) | `services/auth-service-go/internal/handler/clusters_prometheus.go:17`, `clusters.go:364`, `:380` |
+| Store (`POST /api/v1/clusters/{id}/stores`) `signal`, `name`, `kind` | `signal` is `logs`, `traces`, `metrics` or `profiles`. `name` is 1 to 32 of lowercase letters, digits and `-`, starting and ending with a letter or digit, with no `--`, and not `install`; it is never changed. `kind` is `loki` or `victorialogs` for logs, `tempo`, `jaeger` or `victoriatraces` for traces, `prometheus` for metrics, `pyroscope` for profiles. At most 5 stores a signal. | `services/auth-service-go/internal/handler/clusters_stores.go`, `services/pkg/cluster/stores.go` |
+| Store `url`, `service`, `tenant`, `cluster_value`, `auth` | Exactly one of `url` and `service`, with no kind prefix (the kind is its own field); the address, Service, tenant and cluster value rules are those of `log_search_url`, `log_search_service`, `log_search_tenant` and `log_search_cluster_label` (a trace store's tenant by its kind, its `cluster_value` required). A Service takes no `auth`; a metrics Service takes no `tenant` or `cluster_value` either (nor do `prometheus_tenant` and `prometheus_cluster_label` beside a `prometheus_service` with no URL). | `services/auth-service-go/internal/handler/clusters_stores.go` |
 | Cluster Hygiene sign-off note | At most 2000 characters after trimming (`hygieneNoteMax`) | `services/k8s-service-go/internal/handler/hygiene.go:46`, `:203-209` |
 
 ## 5. Kubernetes objects (k8s-service)
@@ -168,3 +170,21 @@ The model supplies the tool arguments. For arguments that can appear on kubectl'
 | `event_type` | One of `Normal`, `Warning` | — | `services/tool-server/argcheck.go:179` |
 | `sort` | One of `result`, `policy`, `namespace`, `name` | — | `services/tool-server/argcheck.go:182` |
 | `dir` | One of `asc`, `desc` | — | `services/tool-server/argcheck.go:183` |
+
+## 8. Dashboards (dashboards-service)
+
+The dashboards module is off by default (`modules.dashboards.enabled`). When it is on, dashboards-service checks every request itself; the gateway only passes `/api/v1/dashboards` on. An unknown field or a second JSON value in a body is a 400, and so is a field in the body of a delete; the `grafana` object inside an import is the exception, kept as sent and not checked for unknown fields. [Dashboards](dashboards.md#limits) lists the same limits with the other ones of the module.
+
+| Input | Rule | Code |
+| --- | --- | --- |
+| Request body, an import's included (`MaxImportBytes`) | At most 1,048,576 bytes (1 MiB), at the route and again on the import and preview routes. A larger body is a 413 (the answer names the limit; an import's audit row keeps `limit_bytes`). | `services/dashboards-service-go/internal/api/transfer.go:22`, `services/pkg/limits/body.go:19` |
+| A dashboard a person or the AI writes (`MaxSpecBytes`) | At most 1,046,528 bytes as JSON (1 MiB less 2 KiB), for a create, an update and the document a JSON Patch makes. A larger one is a 413. | `services/dashboards-service-go/internal/model/size.go:22` |
+| A stored dashboard (`MaxStoredBytes`) | An import and its preview answer 413 when the dashboard, with its imported source and written-out library panels and as a save sends it back (with its id and version and the longest name the import can give it), is past 1,046,528 bytes (`MaxSpecBytes`), since nothing could save such a dashboard again. What a restore stores again may be up to 4,194,304 bytes (4 MiB) as JSON; a larger one is a 413. | `services/dashboards-service-go/internal/model/size.go:16`, `services/dashboards-service-go/internal/api/transfer.go:290` |
+| A JSON Patch (`MaxOperations`) | At most 100 operations | `services/dashboards-service-go/internal/jsonpatch/jsonpatch.go:20` |
+| Title (`maxTitle`) | At most 100 characters | `services/dashboards-service-go/internal/api/api.go:65` |
+| Folder (`maxFolder`) | At most 100 characters | `services/dashboards-service-go/internal/api/api.go:66` |
+| A version's note (`maxMessage`) | At most 255 characters | `services/dashboards-service-go/internal/api/api.go:67` |
+| How deep the document nests (`MaxJSONDepth`) | At most 64 levels of objects and arrays inside one another, the document's own object the first. This covers the values kept as they came: a panel's options, an `ext`, a variable's `current` and the source's raw document. A deeper one is a 400 at `document`. | `services/dashboards-service-go/internal/model/validate.go:147` |
+| Text with U+0000, a link that is not http, https or a path | A 400 at the path of the text | `services/dashboards-service-go/internal/model/validate.go` |
+
+`TestInputRulesPageHoldsTheDashboardsLimits` (dashboards-service) fails when a number in this section and its constant differ.

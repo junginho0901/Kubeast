@@ -233,6 +233,7 @@ func (h *SessionHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt:      session.UpdatedAt,
 		Messages:       messageResponses(messages),
 		MessagesBefore: before,
+		ClusterID:      session.ClusterID,
 	})
 }
 

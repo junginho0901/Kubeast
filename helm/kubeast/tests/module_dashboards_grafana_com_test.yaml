@@ -1,0 +1,135 @@
+suite: dashboards module — the import by a dashboard's number on grafana.com, off unless modules.dashboards.grafanaCom.enabled
+templates:
+  - modules/dashboards.yaml
+  - checks/upgrade-values.yaml
+  - configmap.yaml
+  - secret.yaml
+  - networkpolicy.yaml
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: renders no variable and no egress with the switch off, the default
+    set:
+      modules.dashboards.enabled: true
+      networkPolicy.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DASHBOARD_GRAFANA_COM_IMPORT
+            value: "true"
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+        template: modules/dashboards.yaml
+        documentIndex: 2
+
+  - it: sets the variable with the switch on
+    set:
+      modules.dashboards.enabled: true
+      networkPolicy.enabled: false
+      modules.dashboards.grafanaCom.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DASHBOARD_GRAFANA_COM_IMPORT
+            value: "true"
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: opens 443 to the allowed addresses only, and refuses to render without any
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.grafanaCom.enabled: true
+      networkPolicy.enabled: true
+      modules.dashboards.grafanaCom.egressCIDRs: ["203.0.113.0/24"]
+      networkPolicy.allowExternalEgressCIDRs: ["160.79.104.0/23"]
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 203.0.113.0/24
+            ports:
+              - protocol: TCP
+                port: 443
+        template: modules/dashboards.yaml
+        documentIndex: 2
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 160.79.104.0/23
+            ports:
+              - protocol: TCP
+                port: 443
+        template: modules/dashboards.yaml
+        documentIndex: 2
+
+  - it: fails with the switch and the policies on and no address
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.grafanaCom.enabled: true
+      networkPolicy.enabled: true
+      modules.dashboards.grafanaCom.egressCIDRs: []
+    asserts:
+      - failedTemplate:
+          errorPattern: "needs modules.dashboards.grafanaCom.egressCIDRs"
+        template: modules/dashboards.yaml
+
+  - it: fails when only the model providers' list is given
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.grafanaCom.enabled: true
+      networkPolicy.enabled: true
+      networkPolicy.allowExternalEgressCIDRs: ["160.79.104.0/23"]
+    asserts:
+      - failedTemplate:
+          errorPattern: "needs modules.dashboards.grafanaCom.egressCIDRs"
+        template: modules/dashboards.yaml
+
+  - it: the AI tool takes gnet_id only with the switch on
+    set:
+      modules.dashboards.enabled: true
+      ai.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: "gnet_id"
+        template: configmap.yaml
+
+  - it: the AI tool takes gnet_id in place of grafana with the switch on
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.grafanaCom.enabled: true
+      networkPolicy.enabled: false
+      ai.enabled: true
+    asserts:
+      - matchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: '"gnet_id":\{"description"'
+        template: configmap.yaml
+      - notMatchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: 'anyOf'
+        template: configmap.yaml
+
+  - it: an earlier release's values without the switch render as off
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards:
+        enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DASHBOARD_GRAFANA_COM_IMPORT
+            value: "true"
+        template: modules/dashboards.yaml
+        documentIndex: 0

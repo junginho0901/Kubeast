@@ -165,10 +165,7 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
 
       // 첫 세션 행 우클릭
       const firstSession = page.locator('[class*="cursor-pointer"]').filter({ hasText: /hi|새 채팅|new chat/i }).first()
-      if ((await firstSession.count()) === 0) {
-        test.skip(true, 'session 행 못 찾음')
-        return
-      }
+      await expect(firstSession, 'the session row of the conversation just made').toBeVisible({ timeout: 5_000 })
       await firstSession.click({ button: 'right' })
       const rename = page.getByRole('button', { name: /^(제목 바꾸기|Rename)$/ })
       await expect(rename).toHaveCount(1, { timeout: 3000 })

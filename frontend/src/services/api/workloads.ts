@@ -2,7 +2,7 @@
 // / jobs / cronjobs / hpa / vpa / pdb. Pod / podlogs / podrbac live in
 // pods.ts.
 
-import { client } from './client'
+import { client, OF_WINDOW } from './client'
 import type {
   CronJobInfo,
   DaemonSetInfo,
@@ -111,8 +111,12 @@ export const workloadsApi = {
     return data
   },
 
-  deleteJob: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/jobs/${name}`)
+  // `created` (the Job's creation time, unix seconds): the server refuses with 409 when the Job of that name was made again since;
+  // `cluster` names the cluster the call goes to (a bulk window names the one it opened on)
+  deleteJob: async (namespace: string, name: string, created?: number, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/jobs/${name}`, {
+      params: { ...(created ? { created } : {}), ...(cluster ? { cluster } : {}) },
+    })
   },
 
   // CronJobs
@@ -149,7 +153,7 @@ export const workloadsApi = {
   },
 
   getCronJobOwnedJobs: async (namespace: string, name: string): Promise<any[]> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/cronjobs/${name}/jobs`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/cronjobs/${name}/jobs`, OF_WINDOW)
     return data
   },
 
@@ -180,7 +184,7 @@ export const workloadsApi = {
   // Workload revisions / rollback (Deployment / DaemonSet / StatefulSet)
   getWorkloadRevisions: async (namespace: string, name: string, kind: string): Promise<any[]> => {
     const plural = kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets'
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/${plural}/${name}/revisions`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/${plural}/${name}/revisions`, OF_WINDOW)
     return data
   },
 
@@ -200,13 +204,14 @@ export const workloadsApi = {
   },
 
   // The buttons of a Deployment, StatefulSet or DaemonSet (k8s-service workload_actions.go); a DaemonSet has no scale.
-  restartWorkload: async (namespace: string, name: string, kind: string): Promise<{ restarted_at: string }> => {
-    const { data } = await client.post(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/restart`)
+  // `cluster` names the cluster the call goes to (a bulk window names the one it opened on)
+  restartWorkload: async (namespace: string, name: string, kind: string, cluster?: string): Promise<{ restarted_at: string }> => {
+    const { data } = await client.post(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/restart`, undefined, cluster ? { params: { cluster } } : undefined)
     return data
   },
 
-  scaleWorkload: async (namespace: string, name: string, kind: string, replicas: number): Promise<{ previous: number; replicas: number }> => {
-    const { data } = await client.patch(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/scale`, { replicas })
+  scaleWorkload: async (namespace: string, name: string, kind: string, replicas: number, cluster?: string): Promise<{ previous: number; replicas: number }> => {
+    const { data } = await client.patch(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/scale`, { replicas }, cluster ? { params: { cluster } } : undefined)
     return data
   },
 

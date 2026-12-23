@@ -14,9 +14,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // ErrTimeout marks a read the store did not answer in time; ErrNotServed a
@@ -26,6 +29,17 @@ var (
 	ErrNotServed = errors.New("not served by this trace store")
 	ErrNotFound  = errors.New("trace not found")
 )
+
+// ErrMetricsNotServed is a trace store that does not serve TraceQL metrics: a Tempo before 2.4 has no
+// /api/metrics/query_range (404), and a Tempo 2.x without the metrics-generator's local-blocks processor answers
+// "localblocks processor not found". Tempo 3.0 serves them without the metrics-generator.
+var ErrMetricsNotServed = errors.New("this Tempo does not serve TraceQL metrics: Tempo 3.0 or later serves them, and Tempo 2.4 to 2.x with the metrics-generator's local-blocks processor")
+
+// MetricsNotServed says whether err, of a TraceQL metrics read, is the store saying it serves none.
+func MetricsNotServed(err error) bool {
+	var se *StoreError
+	return errors.Is(err, ErrNotServed) || (errors.As(err, &se) && strings.Contains(se.Body, "localblocks processor not found"))
+}
 
 // StoreError is a non-200 answer from the store.
 type StoreError struct {
@@ -41,8 +55,10 @@ func (e *StoreError) Error() string {
 const (
 	MaxSeries     = 100
 	MaxTraceSpans = 300
-	MaxTagValues  = 200
-	maxBody       = 32 << 20
+	// MaxTraceSpansAsked is the most spans a read may ask for (?spans=); a read that asks for none gets MaxTraceSpans.
+	MaxTraceSpansAsked = 2000
+	MaxTagValues       = 200
+	maxBody            = 32 << 20
 )
 
 type tempo struct {
@@ -136,14 +152,18 @@ func timedOut(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &te) && te.Timeout())
 }
 
-// storeMessage is the start of a failed answer's body, as a StoreError holds it.
+// storeMessage is the start of a failed answer's body, as a StoreError holds it: the store's addresses hidden before
+// the text is cut.
 func storeMessage(body []byte) string {
-	msg := strings.TrimSpace(string(body))
+	msg := response.Answer(strings.TrimSpace(string(body[:min(len(body), answerRead)])))
 	if len(msg) > 300 {
-		msg = msg[:300]
+		msg = strings.ToValidUTF8(msg[:300], "")
 	}
 	return msg
 }
+
+// answerRead is how much of a failed answer's body is read for its message.
+const answerRead = 4096
 
 // getUpTo is get reading at most limit bytes of the answer.
 func (t *tempo) getUpTo(ctx context.Context, path string, params url.Values, limit int64) ([]byte, error) {
@@ -173,7 +193,7 @@ func (t *tempo) getUpTo(ctx context.Context, path string, params url.Values, lim
 		return nil, fmt.Errorf("trace store: %w", err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+	body, err := io.ReadAll(io.LimitReader(readroom.Body(ctx, resp.Body), limit))
 	if err != nil {
 		return nil, fmt.Errorf("trace store: %w", err)
 	}
@@ -263,6 +283,10 @@ type SearchResult struct {
 	EffectiveQuery string       `json:"effectiveQuery"`
 	// Hidden counts spans a VictoriaTraces answer held that are not the scope's or could not be shown to be (no resource, another one, no answer in time).
 	Hidden int `json:"hidden,omitempty"`
+	// Limit is the traces the store was asked for: the caller's, or the install's cap where that is lower.
+	Limit int `json:"limit,omitempty"`
+	// Namespaces is what a grant limited to namespaces was searched in (Scope.Namespaces), set by the handler.
+	Namespaces []string `json:"namespaces,omitempty"`
 }
 
 type searchResponse struct {
@@ -370,12 +394,18 @@ func (t *tempo) metrics(ctx context.Context, query string, start, end time.Time,
 	return res, nil
 }
 
-// Span is one span of a trace read by ID.
+// Span is one span of a trace read by ID. Pod is the resource's k8s.pod.name (the dashboards' signal links of a span
+// read it), left out when the resource has none. Host, Node and Container are the resource's host.name, k8s.node.name
+// and k8s.container.name, which the waterfall's colour bases read, each held to resourceValueMax bytes.
 type Span struct {
 	SpanID       string            `json:"spanId"`
 	ParentSpanID string            `json:"parentSpanId,omitempty"`
 	Service      string            `json:"service,omitempty"`
 	Namespace    string            `json:"namespace,omitempty"`
+	Pod          string            `json:"pod,omitempty"`
+	Host         string            `json:"host,omitempty"`
+	Node         string            `json:"node,omitempty"`
+	Container    string            `json:"container,omitempty"`
 	Name         string            `json:"name"`
 	Kind         string            `json:"kind,omitempty"`
 	Start        time.Time         `json:"start"`
@@ -395,6 +425,61 @@ type TraceResult struct {
 	Hidden    int    `json:"hidden"`
 	Errors    int    `json:"errors"`
 	Truncated bool   `json:"truncated"`
+	// Partial says the store answered that it holds back part of the trace.
+	Partial bool `json:"partial,omitempty"`
+	// AttributesCut counts the attribute values HoldAttributes cut or left out (none unless it ran).
+	AttributesCut int `json:"attributesCut,omitempty"`
+}
+
+// HoldAttributes holds the spans' attributes and status messages to a size: each attribute name and value cut at
+// valueBytes (on a rune's edge, "…" after it), and the attributes' names and values together kept within total bytes
+// as they are added (a span's in the order of their names), the ones that would pass it left out; AttributesCut counts
+// every cut and every one left out. The spans themselves, their names, times and parents, stay.
+func (r *TraceResult) HoldAttributes(valueBytes, total int) {
+	cut := func(s string) (string, bool) {
+		if len(s) <= valueBytes {
+			return s, false
+		}
+		end := valueBytes
+		for end > 0 && !utf8.RuneStart(s[end]) {
+			end--
+		}
+		return s[:end] + "…", true
+	}
+	used := 0
+	for i := range r.Spans {
+		sp := &r.Spans[i]
+		if m, c := cut(sp.Message); c {
+			sp.Message = m
+			r.AttributesCut++
+		}
+		if len(sp.Attributes) == 0 {
+			continue
+		}
+		names := make([]string, 0, len(sp.Attributes))
+		for k := range sp.Attributes {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		held := make(map[string]string, len(names))
+		for _, k := range names {
+			name, nameCut := cut(k)
+			value, valueCut := cut(sp.Attributes[k])
+			if used+len(name)+len(value) > total {
+				r.AttributesCut++
+				continue
+			}
+			if nameCut {
+				r.AttributesCut++
+			}
+			if valueCut {
+				r.AttributesCut++
+			}
+			held[name] = value
+			used += len(name) + len(value)
+		}
+		sp.Attributes = held
+	}
 }
 
 type traceResponse struct {
@@ -403,6 +488,13 @@ type traceResponse struct {
 	} `json:"trace"`
 	ResourceSpans []resourceSpans `json:"resourceSpans"`
 	Batches       []resourceSpans `json:"batches"`
+	// Status is "PARTIAL" (1) when Tempo's v2 answer holds only part of the trace.
+	Status json.RawMessage `json:"status"`
+}
+
+func (r traceResponse) partial() bool {
+	s := string(r.Status)
+	return s == `"PARTIAL"` || s == "1"
 }
 
 type resourceSpans struct {
@@ -475,8 +567,8 @@ func hexID(id string) string {
 }
 
 // trace reads a trace by ID and keeps the spans whose resource has every
-// scope attribute at its value.
-func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time, scope map[string]string) (TraceResult, error) {
+// scope attribute at one of its values.
+func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time, scope map[string][]string) (TraceResult, error) {
 	params := url.Values{}
 	if !start.IsZero() {
 		window(params, start, end) // no window: everything the store holds
@@ -502,22 +594,23 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 	}
 	res = collectSpans(batches, scope, t.cfg.NamespaceAttribute, t.cfg.ClusterAttribute, false)
 	res.TraceID = traceID
+	res.Partial = tr.partial()
 	if res.Total == 0 {
 		return res, ErrNotFound
 	}
 	return res, nil
 }
 
-// inScope reports whether a resource carries every scope attribute at its
-// value. mayBeAbsent names one attribute that may also be missing ("" = none):
-// present, it still has to be the scope's value.
-func inScope(resAttrs, scope map[string]string, mayBeAbsent string) bool {
-	for k, v := range scope {
+// inScope reports whether a resource carries every scope attribute at one of
+// its values. mayBeAbsent names one attribute that may also be missing
+// ("" = none): present, it still has to be one of the scope's values.
+func inScope(resAttrs map[string]string, scope map[string][]string, mayBeAbsent string) bool {
+	for k, values := range scope {
 		got, ok := resAttrs[k]
 		if !ok && k == mayBeAbsent {
 			continue
 		}
-		if got != v {
+		if !oneOf(got, values) {
 			return false
 		}
 	}
@@ -534,9 +627,20 @@ func pathAttribute(clusterByPath bool, clusterAttr, nsAttr string) string {
 	return clusterAttr
 }
 
+// resourceValueMax is the most bytes of a resource value a span carries beside its attributes (Host, Node, Container).
+const resourceValueMax = 256
+
+func resourceValue(attrs map[string]string, key string) string {
+	v := attrs[key]
+	if len(v) > resourceValueMax {
+		v = strings.ToValidUTF8(v[:resourceValueMax], "")
+	}
+	return v
+}
+
 // collectSpans is the caller's part of OTLP batches: the spans whose resource
-// is in scope, errors first then by start, at most MaxTraceSpans.
-func collectSpans(batches []resourceSpans, scope map[string]string, nsAttr, clusterAttr string, clusterByPath bool) TraceResult {
+// is in scope, errors first then by start, at most MaxTraceSpansAsked (Store.TraceSpans cuts it to what was asked).
+func collectSpans(batches []resourceSpans, scope map[string][]string, nsAttr, clusterAttr string, clusterByPath bool) TraceResult {
 	res := TraceResult{Spans: []Span{}}
 	absent := pathAttribute(clusterByPath, clusterAttr, nsAttr)
 	for _, rs := range batches {
@@ -552,7 +656,8 @@ func collectSpans(batches []resourceSpans, scope map[string]string, nsAttr, clus
 				startNs, endNs := integer(s.StartTimeUnixNano), integer(s.EndTimeUnixNano)
 				span := Span{
 					SpanID: hexID(s.SpanID), ParentSpanID: hexID(s.ParentSpanID), Name: s.Name,
-					Service: resAttrs["service.name"], Namespace: resAttrs[nsAttr],
+					Service: resAttrs["service.name"], Namespace: resAttrs[nsAttr], Pod: resAttrs["k8s.pod.name"],
+					Host: resourceValue(resAttrs, "host.name"), Node: resourceValue(resAttrs, "k8s.node.name"), Container: resourceValue(resAttrs, "k8s.container.name"),
 					Kind: strings.TrimPrefix(string(s.Kind), "SPAN_KIND_"), Start: time.Unix(0, startNs).UTC(),
 					DurationMs: float64(endNs-startNs) / 1e6, Status: strings.TrimPrefix(string(s.Status.Code), "STATUS_CODE_"),
 					Message: s.Status.Message, Attributes: attrMap(s.Attributes),
@@ -571,10 +676,20 @@ func collectSpans(batches []resourceSpans, scope map[string]string, nsAttr, clus
 		}
 		return res.Spans[i].Start.Before(res.Spans[j].Start)
 	})
-	if len(res.Spans) > MaxTraceSpans {
-		res.Spans, res.Truncated = res.Spans[:MaxTraceSpans], true
+	if len(res.Spans) > MaxTraceSpansAsked {
+		res.Spans, res.Truncated = res.Spans[:MaxTraceSpansAsked], true
 	}
 	return res
+}
+
+// oneOf: v is one of values (a span with no such attribute, v empty, is none of them).
+func oneOf(v string, values []string) bool {
+	for _, w := range values {
+		if v == w && v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // TagsResult lists attribute names by scope (resource, span, intrinsic …),

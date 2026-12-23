@@ -64,6 +64,8 @@ jobs:
             dockerfile: session-service-go/Dockerfile
             binary: /app/server
           - name: frontend
+            # the console links the docs of its own release; a dry run (no tag) builds the one that reads main
+            build_args: VITE_KUBEAST_VERSION=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
             context: frontend
             dockerfile: ""
             binary: /usr/sbin/nginx
@@ -75,6 +77,11 @@ jobs:
             context: services/model-config-controller-go
             dockerfile: ""
             binary: /controller
+          # The dashboards module's service; the chart runs it with modules.dashboards.enabled.
+          - name: dashboards-service
+            context: services
+            dockerfile: dashboards-service-go/Dockerfile
+            binary: /app/server
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

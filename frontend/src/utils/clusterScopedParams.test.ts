@@ -9,6 +9,10 @@ describe('paramsForCluster', () => {
   it('drops the node view of the cluster before on a switch', () => {
     expect(paramsForCluster(on('cluster=a&namespace=x&node=ip-1&nodePage=2&pod=x%2Fweb'), 'b', 'a').toString()).toBe('cluster=b&namespace=x')
   })
+  it('drops the Profiles store of the cluster before on a switch', () => {
+    expect(paramsForCluster(on('cluster=a&psrc=main&ptype=x'), 'b', 'a').toString()).toBe('cluster=b&ptype=x')
+    expect(paramsForCluster(on('cluster=a&psrc=main'), 'a', 'a').toString()).toBe('cluster=a&psrc=main')
+  })
   it('keeps it when the cluster stays, and on the first selection after sign-in', () => {
     expect(paramsForCluster(on('cluster=a&node=ip-1&nodePage=2'), 'a', 'a').toString()).toBe('cluster=a&node=ip-1&nodePage=2')
     expect(paramsForCluster(on('node=ip-1'), 'a', '').toString()).toBe('node=ip-1&cluster=a')

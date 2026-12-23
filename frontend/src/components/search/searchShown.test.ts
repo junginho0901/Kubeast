@@ -153,10 +153,20 @@ describe('what Advanced Search tells the floating chat', () => {
     expect(pageSource).toContain('if (!deferredQuery.trim() || !fetchResult) return')
     expect(pageSource).toContain('const shown = searchShown(deferredSearched, deferredQuery, fetchResult)')
     expect(pageSource).toContain("searchLayer(searched, rawQuery, { namespace, types: Array.from(selectedResources), read: fetchResult })")
-    expect(pageSource).toContain('<SearchResultTable results={shownResults} />')
+    expect(pageSource).toContain('<SearchResultTable results={shownResults} cut={cutTypes} failed={fetchErrors.map((e) => e.type)} />')
     expect(pageSource).toContain("shown.state === 'unreadable' && (")
     expect(pageSource).toContain("t('advancedSearch.unreadable', 'The expression could not be read: {{reason}}', { reason: shown.reason })")
     expect(pageSource).toContain("resultCount={deferredQuery.trim() && shown.state !== 'unreadable' ? shownResults.length : null}")
     expect(pageSource).toContain("shown.state === 'done' && shown.results.length === 0 && (")
+  })
+})
+
+describe('searchLayer with no expression typed', () => {
+  it('tells the kinds whose list failed, as the toolbar does, and nothing when the read is whole', () => {
+    const failed = { items: [], namespace: '', types: ['pods'], errors: [{ type: 'pods', error: 'pods is forbidden' }], cut: [] }
+    const layer = searchLayer(null, '', { namespace: '', types: ['pods'], read: failed })
+    expect(layer?.summary).toContain('kinds failed: 1 (pods)')
+    expect(layer?.data).toMatchObject({ complete: false, failed_types: [{ type: 'pods', reason: 'pods is forbidden' }] })
+    expect(searchLayer(null, '', { namespace: '', types: ['pods'], read: { items: [], errors: [], cut: [] } })).toBeNull()
   })
 })

@@ -54,7 +54,7 @@ func (h *Handler) hiddenLogNamespace(r *http.Request, namespace string) string {
 func (h *Handler) serveLogSearch(w http.ResponseWriter, r *http.Request, namespace string) {
 	id, _ := cluster.FromContext(r.Context())
 	if !h.logSearch.Configured(r.Context(), string(id)) {
-		response.Error(w, http.StatusNotFound, "log search is not configured for this cluster")
+		h.logNotConfigured(w, r, id)
 		return
 	}
 	if err := h.requirePermissionForCluster(r, "resource.pod.read"); err != nil {
@@ -84,13 +84,13 @@ func (h *Handler) serveLogSearch(w http.ResponseWriter, r *http.Request, namespa
 	}
 	if !allowed {
 		denied := fmt.Errorf("forbidden: the cluster does not let you read pod logs in %s", namespaceOrAll(namespace))
-		_ = h.recordAuditWithPayload(r, "k8s.pod.logs.search", "namespace", namespace, namespace, denied, nil, logSearchAudit(req, nil))
+		_ = h.recordAuditWithPayload(r, "k8s.pod.logs.search", "namespace", namespace, namespace, denied, nil, withSource(r, logSearchAudit(req, nil)))
 		response.Error(w, http.StatusForbidden, denied.Error())
 		return
 	}
 	if !h.logSearch.Allow(payload.UserID) {
 		limited := fmt.Errorf("too many log searches: %d per minute", h.logSearch.Config().PerUserPerMinute)
-		_ = h.recordAuditWithPayload(r, "k8s.pod.logs.search", "namespace", namespace, namespace, limited, nil, logSearchAudit(req, nil))
+		_ = h.recordAuditWithPayload(r, "k8s.pod.logs.search", "namespace", namespace, namespace, limited, nil, withSource(r, logSearchAudit(req, nil)))
 		response.Error(w, http.StatusTooManyRequests, limited.Error())
 		return
 	}
@@ -101,7 +101,7 @@ func (h *Handler) serveLogSearch(w http.ResponseWriter, r *http.Request, namespa
 	}
 
 	res, serr := h.logSearch.Search(r.Context(), req)
-	if werr := h.recordAuditWithPayload(r, "k8s.pod.logs.search", "namespace", namespace, namespace, serr, nil, logSearchAudit(req, &res)); werr != nil {
+	if werr := h.recordAuditWithPayload(r, "k8s.pod.logs.search", "namespace", namespace, namespace, serr, nil, withSource(r, logSearchAudit(req, &res))); werr != nil {
 		h.refuseUnaudited(w, r, werr)
 		return
 	}
@@ -122,14 +122,25 @@ func (h *Handler) serveLogSearch(w http.ResponseWriter, r *http.Request, namespa
 // which every read answers alike.
 func logStoreError(w http.ResponseWriter, status int, err error) {
 	var busy *logsearch.BusyError
-	switch {
-	case errors.As(err, &busy):
+	if errors.As(err, &busy) {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(busy.RetryAfter.Seconds()))))
-		status = http.StatusServiceUnavailable
-	case errors.Is(err, logsearch.ErrServiceRefused):
-		status = http.StatusForbidden
 	}
-	response.Error(w, status, response.Public(err))
+	response.Error(w, logAnswerStatus(status, err), response.Public(err))
+}
+
+// logAnswerStatus is the status a failed log read is answered, and the outcome its audit row is folded under: status,
+// but 503 for a busy store or unreadable settings and 403 for a Service the person may not read.
+func logAnswerStatus(status int, err error) int {
+	var busy *logsearch.BusyError
+	switch {
+	case errors.As(err, &busy), errors.Is(err, logsearch.ErrNamesUnreadable):
+		return http.StatusServiceUnavailable
+	case errors.Is(err, logsearch.ErrServiceRefused):
+		return http.StatusForbidden
+	case errors.Is(err, cluster.ErrSharedStoreNoValue):
+		return http.StatusConflict
+	}
+	return status
 }
 
 // canReadPodLogs asks the cluster, as the signed-in user, for get pods/log in
@@ -236,13 +247,24 @@ func namespaceOrAll(ns string) string {
 // cluster reads its logs from (its own store or the deployment-wide one) and
 // whether that store answers.
 func (h *Handler) LogSearchStatus(w http.ResponseWriter, r *http.Request) {
-	if h.logSearch == nil {
-		response.JSON(w, http.StatusOK, map[string]interface{}{"available": false, "source": "none", "message": "log search is off (features.logSearch.enabled=false)"})
+	// ?link= asks a signal link of the dashboards module's query pool (modules.dashboards.signalLinks), which reaches
+	// this route when the pool is off: every link is off here, and no store is read for one. With the module off the
+	// parameter is not read and the route answers its status, as before the module.
+	if link := r.URL.Query().Get("link"); link != "" && h.ModuleOn("dashboards") {
+		(&QueryPool{h: h}).serveLink(w, r, link)
 		return
+	}
+	response.JSON(w, http.StatusOK, h.logSearchStatus(r))
+}
+
+// logSearchStatus is LogSearchStatus's answer.
+func (h *Handler) logSearchStatus(r *http.Request) map[string]interface{} {
+	if h.logSearch == nil {
+		return map[string]interface{}{"available": false, "source": "none", "message": "log search is off (features.logSearch.enabled=false)"}
 	}
 	id, _ := cluster.FromContext(r.Context())
 	payload, _ := auth.FromContext(r.Context())
-	response.JSON(w, http.StatusOK, storeStatusFor(payload, h.logSearch.Status(r.Context(), string(id))))
+	return storeStatusFor(payload, h.logSearch.Status(r.Context(), string(id)))
 }
 
 func (h *Handler) logSearchFeature(ctx context.Context) map[string]interface{} {
@@ -264,6 +286,16 @@ func (h *Handler) logSearchFeature(ctx context.Context) map[string]interface{} {
 	}
 	if c.VictoriaLogs() {
 		out["defaultBackend"] = "victorialogs"
+	}
+	// The cluster's registered stores, by name; absent for a cluster that registered none, so its answer is as before.
+	// nodeGraph is a trace store's alone: a log store has no node graph to draw.
+	// With the dashboards module off the list is not shown: only that module's pickers read it.
+	if stores := h.logSearch.Stores(ctx, string(id)); len(stores) > 0 && h.ModuleOn("dashboards") {
+		list := make([]map[string]interface{}, 0, len(stores))
+		for _, s := range stores {
+			list = append(list, storeFeature(s.Name, s.DisplayName, s.Kind, s.Default, s.Shared, s.Install, false))
+		}
+		out["stores"] = list
 	}
 	return out
 }

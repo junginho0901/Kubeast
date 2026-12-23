@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { CheckCircle, ChevronDown, Download, RefreshCw, Terminal, Waypoints } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { Waypoints } from 'lucide-react'
 import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, SummaryBadge, StatusBadge, Th, NoneText, Tx } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { ResourceLink } from './ResourceLink'
 import { useDetailLabel } from './useDetailLabel'
 import { useClusterFeatures, usePrometheusQueries } from '@/hooks/usePrometheusQuery'
 import { PrometheusSection, MetricBar } from './PrometheusMetrics'
-import { ModalOverlay } from '@/components/ModalOverlay'
-import PodExecTerminal from '@/components/PodExecTerminal'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanExecPod, useCanI } from '@/hooks/useCanCreate'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -19,22 +16,26 @@ import { getVolumeDetail } from './pod-info/podInfoFormatters'
 import ContainerCard from './pod-info/ContainerCard'
 import { podDrawerStatus, podLastStates, podLastStateText, runningNotReady } from '@/pages/workloads/pods/podHelpers'
 import ContainerResizeModal from './pod-info/ContainerResizeModal'
-import { LogFilesView, LogSourceToggle, type LogSource } from '@/components/LogFilesView'
-import { LogSearchView } from '@/components/LogSearchView'
-import { useLogSearchAvailable } from '@/hooks/useLogSearchAvailable'
-import { useLogFilesAvailable } from '@/hooks/useLogFilesAvailable'
+import PodLogsSection from './PodLogsSection'
+import { podLogTail, type PodLogRead } from './podLogTail'
+import DiagnosisSection from './diagnosis/DiagnosisSection'
+import { diagnosePod, diagnosisLayer } from './diagnosis/diagnose'
+import { PodTerminalPicker, PodTerminalWindow } from './pod-terminal/PodTerminals'
+import { usePodTerminals } from './pod-terminal/usePodTerminals'
+import PodDebugSection from './pod-terminal/PodDebugSection'
 import { useCluster } from '@/contexts/ClusterContext'
-import { traceTemplates } from '@/utils/features'
+import { moduleOn, traceStoreEnabledFor, traceTemplates } from '@/utils/features'
 import { fillTraceTemplate, podServiceName } from '@/utils/traceLinks'
+import { podTracesTarget } from '@/utils/signalLinks'
+import { useTraceReadsServed } from '@/hooks/useTraceReadsServed'
+import { useNavigate } from 'react-router-dom'
 import PolicyViolations from './PolicyViolations'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
-import { failureText } from '@/utils/failureText'
 import NetworkPolicies from './NetworkPolicies'
 import NetworkFlows from './NetworkFlows'
 import NetworkDrops from './NetworkDrops'
 import TopTalkers from './TopTalkers'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
-import { useDismiss } from '@/hooks/useDismiss'
 import { promString } from '@/utils/promString'
 
 interface Props {
@@ -49,26 +50,19 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
   const tr = (k: string, fb: string, o?: Record<string, any>) => t(k, { defaultValue: fb, ...o })
   const dl = useDetailLabel()
 
-  const [logContainer, setLogContainer] = useState<string>('')
-  const [logLines, setLogLines] = useState(100)
-  const [showLogs, setShowLogs] = useState(false)
-  const logRef = useRef<HTMLDivElement>(null)
-  const logFilesAvailable = useLogFilesAvailable(namespace)
-  const logSearchAvailable = useLogSearchAvailable()
-  const [logSource, setLogSource] = useState<LogSource>('stdout')
-  const showLogFiles = logFilesAvailable && logSource === 'files'
-  const showLogSearch = logSearchAvailable && logSource === 'search'
-  const logSources: LogSource[] = ['stdout', ...(logFilesAvailable ? (['files'] as const) : []), ...(logSearchAvailable ? (['search'] as const) : [])]
-  const [execTarget, setExecTarget] = useState<string | null>(null)
+  const [logRead, setLogRead] = useState<PodLogRead>({ shown: false, data: undefined })
+  const term = usePodTerminals()
+  const { setExecTarget } = term
   const [resizeTarget, setResizeTarget] = useState<{ container: string; requests?: { cpu?: string; memory?: string } } | null>(null)
   const { data: features } = useClusterFeatures()
   const { currentCluster } = useCluster()
-  const [execSelectContainer, setExecSelectContainer] = useState<string>('')
-  const [execCommand, setExecCommand] = useState<string>('/bin/sh')
-  const [isExecContainerOpen, setIsExecContainerOpen] = useState(false)
-  const [isExecShellOpen, setIsExecShellOpen] = useState(false)
-  const execContainerRef = useRef<HTMLDivElement>(null)
-  const execShellRef = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+  // ⑦ with the dashboards module and a trace store on this cluster: Traces asks the module's signal link on the click
+  const traceStoreOn = moduleOn(features, 'dashboards') && traceStoreEnabledFor(features, currentCluster)
+  // a grant the pool does not read traces for keeps the configured backend's link
+  const kubeastTraces = useTraceReadsServed(traceStoreOn) && traceStoreOn
+  const [tracesNote, setTracesNote] = useState<string | null>(null)
+  const [tracesAsking, setTracesAsking] = useState(false)
   // the namespace counts too: the server keeps some to fewer people than the permission alone says
   const canExec = useCanExecPod(namespace, name)
   const canEditPod = useCanI('resource.pod.edit', 'patch', { group: '', resource: 'pods', namespace, name })
@@ -83,12 +77,11 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
   // name its static pod's UID, the mirror annotation, as the server keeps them.
   useDrawerFollowsEvents({ describeKey: ['pod-describe', namespace, name], answer: podDescribe, kind: 'Pod', namespace, name, uid: podDescribe?.annotations?.['kubernetes.io/config.mirror'] })
 
-  const { data: logData, isFetching: logsFetching, refetch: refetchLogs, error: logsError } = useQuery({
-    queryKey: ['pod-logs', namespace, name, logContainer, logLines],
-    queryFn: () => api.getPodLogs(namespace, name, logContainer || undefined, logLines),
-    enabled: showLogs && !!logContainer,
-    staleTime: 5000,
-  })
+  // what is wrong, from the describe answer alone (the object's spec only for its affinity)
+  const diagnosis = useMemo(
+    () => diagnosePod(podDescribe, { now: dataUpdatedAt || Date.now(), spec: rawJson?.spec as Record<string, unknown> | undefined }),
+    [podDescribe, rawJson?.spec, dataUpdatedAt],
+  )
 
   // 플로팅 AI 위젯용 overlay — Pod 컨테이너/이벤트/conditions/로그
   const aiSnapshot = useMemo(() => {
@@ -116,8 +109,6 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
     const notReady = containers.filter((c) => c.ready === false).length
     const prefix = notReady > 0 || restarts > 5 ? '⚠️ ' : ''
     const summary = `${prefix}Pod ${name} (${namespace}) — status ${desc?.status ?? 'Unknown'}, phase ${desc?.phase ?? 'Unknown'}, containers: ${containers.length}${notReady ? ` (NotReady ${notReady})` : ''}, restart ${restarts}, events ${events.length}`
-
-    const tail = typeof logData === 'string' && logData.length > 1500 ? logData.slice(-1500) : logData
 
     return {
       source: 'PodInfo' as const,
@@ -152,21 +143,13 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           message: e.message,
           last_timestamp: e.last_timestamp,
         })),
-        ...(showLogs && tail ? { log_tail: tail } : {}),
+        ...diagnosisLayer(diagnosis),
+        ...podLogTail(logRead),
       },
     }
-  }, [name, namespace, podDescribe, logData, showLogs])
+  }, [name, namespace, podDescribe, logRead, diagnosis])
 
   useAIContext(aiSnapshot, [aiSnapshot])
-
-  const logSectionRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (logData && logRef.current) {
-      logRef.current.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
-      logSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-    }
-  }, [logData])
 
   const spec = (rawJson?.spec ?? {}) as Record<string, unknown>
   const status = (rawJson?.status ?? {}) as Record<string, unknown>
@@ -253,15 +236,6 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
     return cs.map((c: any) => c.name)
   }, [containers, status.containerStatuses])
 
-  useEffect(() => {
-    if (!logContainer && containerNames.length > 0) {
-      setLogContainer(containerNames[0])
-    }
-  }, [logContainer, containerNames])
-
-  useDismiss(isExecContainerOpen, execContainerRef, setIsExecContainerOpen)
-  useDismiss(isExecShellOpen, execShellRef, setIsExecShellOpen)
-
   if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
   // the Pods list's row holds no spec or status: without the describe answer the counts and tables would be 0 and None
   if (describeError && !podDescribe && !rawJson?.spec) return <DescribeFailure error={describeError} className="py-4" />
@@ -275,7 +249,27 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         <SummaryBadge label="Phase" value={phase} color={phase === 'Running' ? 'green' : phase === 'Pending' ? 'amber' : phase === 'Failed' ? 'red' : 'default'} />
         <SummaryBadge label="Restarts" value={restartCount} color={restartCount > 5 ? 'amber' : 'default'} />
         <SummaryBadge label="Containers" value={containerNames.length} />
-        {tracesHref && (
+        {kubeastTraces ? (
+          <button
+            type="button"
+            data-testid="pod-traces-kubeast"
+            aria-busy={tracesAsking}
+            disabled={tracesAsking}
+            title={t('clusterView.logSearch.tracesKubeastTitle', 'Search the traces of {{service}} in Kubeast', { service: podService })}
+            className="ml-auto btn-row text-primary-400"
+            onClick={async () => {
+              setTracesAsking(true)
+              setTracesNote(null)
+              const target = await podTracesTarget(currentCluster, { namespace, pod: name, service: podService })
+              setTracesAsking(false)
+              if (target.href) navigate(target.href)
+              else setTracesNote(target.reason ?? '')
+            }}
+          >
+            <Waypoints className="w-3.5 h-3.5" />
+            {t('clusterView.logSearch.traces', 'Traces')}
+          </button>
+        ) : tracesHref && (
           <a
             href={tracesHref}
             target="_blank"
@@ -289,67 +283,31 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           </a>
         )}
         {canExec && phase === 'Running' && containerNames.length > 0 && (
-          <div className={`flex flex-wrap items-center gap-2 ${tracesHref ? '' : 'ml-auto'}`}>
-            {/* Container 커스텀 드롭다운 */}
-            <div className="relative" ref={execContainerRef}>
-              <button
-                onClick={() => { setIsExecContainerOpen(!isExecContainerOpen); setIsExecShellOpen(false) }}
-                aria-expanded={isExecContainerOpen}
-                className="h-8 max-w-full px-2.5 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors flex items-center gap-1.5 min-w-[120px] justify-between"
-              >
-                <span className="text-xs font-medium truncate">{execSelectContainer || containerNames[0]}</span>
-                <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform motion-reduce:transition-none ${isExecContainerOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {isExecContainerOpen && (
-                <div className="absolute top-full left-0 mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50 max-h-[200px] overflow-y-auto">
-                  {containerNames.map((n: string) => (
-                    <button
-                      key={n}
-                      onClick={() => { setExecSelectContainer(n); setIsExecContainerOpen(false) }}
-                      className="w-full px-2.5 py-1.5 text-left text-xs text-ink hover:bg-slate-600 transition-colors flex items-center gap-1.5 first:rounded-t-lg last:rounded-b-lg"
-                    >
-                      {(execSelectContainer || containerNames[0]) === n && <CheckCircle className="w-3 h-3 text-primary-400 shrink-0" />}
-                      <span className={(execSelectContainer || containerNames[0]) === n ? 'font-medium' : ''}>{n}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {/* Shell 커스텀 드롭다운 */}
-            <div className="relative" ref={execShellRef}>
-              <button
-                onClick={() => { setIsExecShellOpen(!isExecShellOpen); setIsExecContainerOpen(false) }}
-                aria-expanded={isExecShellOpen}
-                className="h-8 max-w-full px-2.5 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors flex items-center gap-1.5 min-w-[90px] justify-between"
-              >
-                <span className="text-xs font-medium">{execCommand}</span>
-                <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform motion-reduce:transition-none ${isExecShellOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {isExecShellOpen && (
-                <div className="absolute top-full left-0 mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50">
-                  {['/bin/sh', '/bin/bash', '/bin/ash', 'sh'].map((sh) => (
-                    <button
-                      key={sh}
-                      onClick={() => { setExecCommand(sh); setIsExecShellOpen(false) }}
-                      className="w-full px-2.5 py-1.5 text-left text-xs text-ink hover:bg-slate-600 transition-colors flex items-center gap-1.5 first:rounded-t-lg last:rounded-b-lg"
-                    >
-                      {execCommand === sh && <CheckCircle className="w-3 h-3 text-primary-400 shrink-0" />}
-                      <span className={execCommand === sh ? 'font-medium' : ''}>{sh}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <button
-              onClick={() => setExecTarget(execSelectContainer || containerNames[0])}
-              className="btn-row"
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              Exec
-            </button>
-          </div>
+          <PodTerminalPicker
+            term={term}
+            containerNames={containerNames}
+            containers={containers}
+            namespace={namespace}
+            name={name}
+            className={`flex flex-wrap items-center gap-2 ${tracesHref || kubeastTraces ? '' : 'ml-auto'}`}
+          />
         )}
       </div>
+      {kubeastTraces && tracesNote !== null && (
+        <p role="status" className="text-xs text-slate-400" data-testid="pod-traces-note">
+          {t('clusterView.logSearch.tracesKubeastOff', "Kubeast's trace search does not open here: {{reason}}", { reason: tracesNote })}
+          {tracesHref && (
+            <>
+              {' '}
+              <a href={tracesHref} target="_blank" rel="noopener noreferrer" className="text-primary-400 underline" data-testid="pod-traces-link">
+                {t('clusterView.logSearch.tracesOutside', 'Search them in a new tab')}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+
+      <DiagnosisSection diagnosis={diagnosis} namespace={namespace} />
 
       {/* Top Summary */}
       <InfoSection title="Top">
@@ -513,6 +471,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       </PrometheusSection>
 
       {/* Container States */}
+      <div data-diagnosis-target="containers">
       <InfoSection title="Containers">
         {containers.length > 0 ? (
           <div className="space-y-2">
@@ -534,6 +493,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           </div>
         ) : <NoneText />}
       </InfoSection>
+      </div>
 
       {/* Tolerations */}
       {Array.isArray((podDescribe?.tolerations as any[]) ?? (spec.tolerations as any[])) &&
@@ -725,6 +685,9 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         )
       })()}
 
+      {/* Debug button and the debug containers of the pod: nothing while the chart leaves podDebug off */}
+      <PodDebugSection name={name} namespace={namespace} describe={podDescribe} />
+
       {/* Init Containers */}
       {initContainers.length > 0 && (
         <InfoSection title="Init containers">
@@ -839,108 +802,14 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       <PodImagePullHistory events={events} />
 
       {/* Events */}
-      <EventsSection events={podDescribe?.events} error={podDescribe?.events_error} loading={isLoading} />
-
-      {/* Logs Viewer */}
-      <div ref={logSectionRef}>
-      <InfoSection title="Logs">
-        <div className="space-y-3">
-          {logSources.length > 1 && <LogSourceToggle size="sm" value={logSource} onChange={setLogSource} sources={logSources} />}
-          {showLogSearch ? (
-            <LogSearchView
-              size="sm"
-              namespace={namespace}
-              pod={name}
-              container={logContainer}
-              leading={
-                <CustomDropdown
-                  size="sm"
-                  className="w-40"
-                  testId="pod-logs-container"
-                  value={logContainer}
-                  onChange={setLogContainer}
-                  options={containerNames.map((n: string) => ({ value: n, label: n }))}
-                />
-              }
-            />
-          ) : showLogFiles ? (
-            <LogFilesView
-              size="sm"
-              namespace={namespace}
-              pod={name}
-              container={logContainer}
-              leading={
-                <CustomDropdown
-                  size="sm"
-                  className="w-40"
-                  testId="pod-logs-container"
-                  value={logContainer}
-                  onChange={setLogContainer}
-                  options={containerNames.map((n: string) => ({ value: n, label: n }))}
-                />
-              }
-            />
-          ) : (
-          <>
-          <div className="flex flex-wrap items-center gap-2">
-            <CustomDropdown
-              size="sm"
-              className="w-40"
-              testId="pod-logs-container"
-              value={logContainer}
-              onChange={setLogContainer}
-              options={containerNames.map((n: string) => ({ value: n, label: n }))}
-            />
-            <CustomDropdown
-              size="sm"
-              className="min-w-28"
-              testId="pod-logs-lines"
-              value={String(logLines)}
-              onChange={(v) => setLogLines(Number(v))}
-              options={[50, 100, 500, 1000].map(n => ({ value: String(n), label: tr('clusterView.logs.linesCount', '{{count}} lines', { count: n }) }))}
-            />
-            <button
-              onClick={() => { setShowLogs(true); refetchLogs() }}
-              className="btn-row"
-            >
-              {logsFetching ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-              {dl(showLogs ? 'Refresh' : 'Load logs')}
-            </button>
-          </div>
-          {showLogs && (
-            // in the Tab order, so the keys scroll it (the drawer's Tab cycle counts only what has a tabindex or is a control)
-            <div ref={logRef} tabIndex={0} className="bg-slate-950 rounded-lg p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto whitespace-pre-wrap break-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400">
-              {logsFetching ? dl('Loading...') : logsError ? null : logData || dl('(no logs)')}
-              {/* a refused or failed read is not "no logs": its reason (a container not started, no permission) */}
-              {!logsFetching && logsError && (
-                <span role="alert" data-testid="pod-logs-error" className="text-red-400">
-                  {t('common.logsReadFailed', { defaultValue: 'Could not read the logs: {{reason}}', reason: failureText(logsError) })}
-                </span>
-              )}
-            </div>
-          )}
-          </>
-          )}
-        </div>
-      </InfoSection>
+      <div data-diagnosis-target="events">
+        <EventsSection events={podDescribe?.events} error={podDescribe?.events_error} loading={isLoading} />
       </div>
 
-      {execTarget && (
-        <ModalOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
-          <div
-            className="bg-slate-800 border border-hairline rounded-xl w-full max-w-4xl h-[70vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <PodExecTerminal
-              podName={name}
-              namespace={namespace}
-              container={execTarget}
-              command={execCommand}
-              onClose={() => setExecTarget(null)}
-            />
-          </div>
-        </ModalOverlay>
-      )}
+      {/* Logs Viewer */}
+      <PodLogsSection name={name} namespace={namespace} containerNames={containerNames} onRead={setLogRead} />
+
+      <PodTerminalWindow term={term} name={name} namespace={namespace} />
       {resizeTarget && (
         <ContainerResizeModal
           namespace={namespace}

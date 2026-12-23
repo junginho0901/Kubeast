@@ -170,7 +170,7 @@ export function GatewayTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedGatewaysLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gateway/gateways" currentPage={currentPage} totalPages={totalPages} total={sortedGatewaysLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

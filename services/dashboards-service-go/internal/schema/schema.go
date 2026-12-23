@@ -32,6 +32,8 @@ type rule struct {
 	pattern     string
 	keyPattern  string // propertyNames of a map
 	itemPattern string // items of a string list
+	maxItems    int    // maxItems of a list
+	itemMaxLen  int    // maxLength of the items of a string list
 	min, max    *int
 	nonEmpty    bool // minLength 1
 	minProps    int  // minProperties of a map
@@ -50,12 +52,18 @@ var rules = map[string]rule{
 	"TimeRange.from":       {nonEmpty: true},
 	"TimeRange.to":         {nonEmpty: true},
 	"Scope.namespaces":     {itemPattern: model.NamespacePattern},
+	"Metadata.tags":        {maxItems: model.MaxTags, itemMaxLen: model.MaxTagLength},
 	"Spec.refresh":         {pattern: model.RefreshPattern},
 	"Spec.cursorSync":      {enum: model.EnumCursorSync},
+	"Spec.questions":       {maxItems: model.MaxQuestions, itemMaxLen: model.MaxQuestionLength},
+	"LayoutRow.questions":  {maxItems: model.MaxQuestions, itemMaxLen: model.MaxQuestionLength},
 	"Spec.panels":          {keyPattern: model.PanelNamePattern, minProps: 1},
 	"Panel.kind":           {enum: model.EnumPanelKind},
 	"Query.refId":          {nonEmpty: true},
 	"Query.store":          {enum: model.EnumStore},
+	"Query.source":         {pattern: model.SourcePattern},
+	"Variable.source":      {pattern: model.SourcePattern},
+	"Query.readAs":         {konst: "auto"},
 	"Color.token":          {enum: model.EnumColorToken},
 	"Thresholds.mode":      {enum: model.EnumThresholdMode},
 	"Thresholds.steps":     {nullable: true},
@@ -80,6 +88,7 @@ var rules = map[string]rule{
 	"Annotation.store":     {enum: model.EnumStore},
 	"Annotation.color":     {enum: model.EnumColorToken},
 	"Source.kind":          {enum: model.EnumSourceKind},
+	"LibraryRef.id":        {pattern: model.UUIDPattern},
 }
 
 var rawMessage = reflect.TypeOf(json.RawMessage{})
@@ -198,6 +207,13 @@ func apply(s map[string]any, r rule) map[string]any {
 	if r.itemPattern != "" {
 		items, _ := s["items"].(map[string]any)
 		items["pattern"] = r.itemPattern
+	}
+	if r.itemMaxLen > 0 {
+		items, _ := s["items"].(map[string]any)
+		items["maxLength"] = r.itemMaxLen
+	}
+	if r.maxItems > 0 {
+		s["maxItems"] = r.maxItems
 	}
 	if r.min != nil {
 		s["minimum"] = *r.min

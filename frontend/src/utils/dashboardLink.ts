@@ -14,16 +14,18 @@ export function dashboardLinkOn(modules: readonly string[], features: ClusterFea
   return mayRead && routes.includes(METRICS_PATH.slice(1)) && modules.includes(DASHBOARDS_MODULE) && features?.prometheus?.enabled === true && prometheusReadable(features) && status?.available === true
 }
 
-// The span an alert is looked at over: from an hour before it started to when it resolved (or now while it fires),
-// in epoch milliseconds. A start that does not parse gives no range.
-const LEAD_MS = 60 * 60 * 1000
+// The span an alert is looked at over: from 15 minutes before it started to when it resolved (or now while it fires),
+// and at least an hour wide (the start of the span moves earlier to make it so), in epoch milliseconds. A start that
+// does not parse gives no range.
+const LEAD_MS = 15 * 60 * 1000
+const MIN_SPAN_MS = 60 * 60 * 1000
 
 export function alertRange(startsAt: string, resolvedAt: string | null, now: number): { from: number; to: number } | null {
   const start = Date.parse(startsAt)
   if (Number.isNaN(start)) return null
   const end = resolvedAt ? Date.parse(resolvedAt) : now
   const to = Number.isNaN(end) || end < start ? now : end
-  return { from: start - LEAD_MS, to }
+  return { from: Math.min(start - LEAD_MS, to - MIN_SPAN_MS), to }
 }
 
 // `cluster` is for a link from something that names its own cluster; the page opens on it.

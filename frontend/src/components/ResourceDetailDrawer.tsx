@@ -1,11 +1,13 @@
-import { useState, useEffect, useId, useMemo, useRef } from 'react'
+import { Suspense, useState, useEffect, useId, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useResourceDetail } from './ResourceDetailContext'
 import { useCanI } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
+import { useCluster } from '@/contexts/ClusterContext'
 import { permResource } from '@/utils/permissions'
 import { useAIContext } from '@/hooks/useAIContext'
+import { LayerContext } from '@/hooks/menuLayer'
 import { useModalStackEntry } from '@/hooks/useModalStack'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { api } from '@/services/api'
@@ -19,6 +21,10 @@ import {
   decodeSecretYaml,
 } from './resource-detail/utils'
 import { useResourceDelete } from './resource-detail/useResourceDelete'
+import { PodDeleteChoice } from './resource-detail/PodDeleteChoice'
+import { allowedMode, graceIsOver, hasNoController, isTerminating, removalShut, seenState, type PodRemovalMode } from './resource-detail/podRemoval'
+import CurrentClusterMark from './CurrentClusterMark'
+import { useSeenCreated } from './resource-detail/useSeenCreated'
 import { useDrawerFocus } from './resource-detail/drawerFocus'
 import { drawerKeydown } from './resource-detail/drawerDialog'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
@@ -28,6 +34,7 @@ import { ResourceDetailHeader } from './resource-detail/ResourceDetailHeader'
 import { WorkloadActionButtons } from './resource-detail/workload-actions/WorkloadActionButtons'
 import { WORKLOAD_RESTART_PERMISSION, workloadActionsFor } from './resource-detail/workload-actions/workloadActions'
 import YamlEditor from './YamlEditor'
+import YamlPreviewModal from './resource-detail/YamlPreviewModal'
 import { ModalFrame } from './ModalFrame'
 import { modalButton } from './modalStyles'
 import { TypeToConfirm, WarningBox } from './TypeToConfirm'
@@ -38,7 +45,7 @@ import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFol
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
 import { ObjectUnreadable } from './resource-detail/DetailCommon'
 import { useConfirm } from '@/services/confirm'
-import type { DrawerTab } from '@/modules/contract'
+import type { DrawerTab, DrawerTabAccess } from '@/modules/contract'
 
 import NodeInfo from './resource-detail/NodeInfo'
 import NamespaceInfo from './resource-detail/NamespaceInfo'
@@ -92,7 +99,7 @@ const SYSTEM_REASON_EN: Record<SystemReason, string> = {
 }
 
 // tabs: the drawer's tabs the module registry gives (LazyResourceDetailDrawer); this drawer draws Info and YAML
-export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTab[] }) {
+export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly DrawerTab[]; access?: DrawerTabAccess }) {
   const { t } = useTranslation()
   const { target: asked, close, goBack, canGoBack } = useResourceDetail()
   // An object named with an apiVersion of another group than its Kind's drawer (a second group's Widget, opened from
@@ -108,7 +115,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
   const resolving = crLookup && crdsLoading
   const target = useMemo(() => (asked && crLookup ? customResourceTarget(asked, crds) : asked), [asked, crLookup, crds])
   const { isTop: isTopModal, zIndex } = useModalStackEntry(!!target)
-  const [tab, setTab] = useState<TabId>('info')
+  const [tabAsked, setTab] = useState<TabId>('info')
   // a save's line names the object it saved: one that ends after the drawer moved on is not shown on the next object
   const [applyToast, setApplyToast] = useState<{ of: string; type: 'success' | 'error'; message: string } | null>(null)
   const contentScrollRef = useRef<HTMLDivElement | null>(null)
@@ -140,6 +147,8 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
     setDeleteError,
     deleteObject,
     deletePending,
+    pdb,
+    evictRefusal,
   } = useResourceDelete({
     target: target ? { kind: target.kind, namespace: target.namespace ?? null, name: target.name, apiVersion: target.apiVersion, rawJson: (target as any).rawJson } : null,
     // the object the drawer was opened on is gone with its row: the focus goes to the list
@@ -164,6 +173,15 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
   const workloadButtons = workloadActionsFor(kind, (permission) => (permission === WORKLOAD_RESTART_PERMISSION ? mayRestart : mayEdit))
   const canEditYaml = mayEdit && !policyLocked
   const { has: hasPermission } = usePermission()
+  // A tab a module registers is in the row only where its `when` says yes for this object, from the cluster's sources and
+  // the person's keys the shell worked out (`access`); with none given the tab is not in the row. The tab asked for that
+  // this drawer does not show now (another object, a source gone) is Info.
+  const { currentCluster } = useCluster()
+  const shownTabs = useMemo(
+    () => tabs.filter((x) => !x.when || (!!access && x.when({ kind, namespace: ns ?? undefined, obs: access.obs, can: access.can }))),
+    [tabs, kind, ns, access],
+  )
+  const tab = shownTabs.some((x) => x.id === tabAsked) ? tabAsked : 'info'
 
   const {
     yamlData,
@@ -174,6 +192,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
     isYamlDirty,
     setIsYamlDirty,
     handleApplyYaml,
+    handlePreviewYaml,
     invalidateAfterApply,
   } = useResourceYaml({
     target: target ? { kind: target.kind, namespace: target.namespace ?? null, name: target.name, apiVersion: target.apiVersion, rawJson: (target as any).rawJson } : null,
@@ -239,6 +258,22 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
   const system = systemObject(kind, ns, name, ((fetchedRawJson ?? effectiveRawJson) as { metadata?: { labels?: Record<string, string>; annotations?: Record<string, string> } } | undefined)?.metadata)
   const systemMetaPending = deleteDialogOpen && rawJsonLacksAnnotations && !fetchedRawJson && rawJsonFetching
   const [typedName, setTypedName] = useState('')
+  // How a pod is removed: Delete, Evict (Delete when the cluster refused the caller an eviction) or, for a pod stuck
+  // Terminating, Force delete. Owners are read from the whole object only: a list row's summary may not carry them.
+  const [podModeChosen, setPodModeChosen] = useState<{ of: string; mode: PodRemovalMode }>({ of: '', mode: 'delete' })
+  const podObject = (fetchedRawJson ?? (rawJsonLacksAnnotations ? undefined : effectiveRawJson)) as { metadata?: { ownerReferences?: Array<{ controller?: boolean | null }>; deletionTimestamp?: string } } | undefined
+  const podTerminating = kind === 'Pod' && isTerminating((target?.rawJson as { status?: unknown } | undefined)?.status as string | undefined, podObject?.metadata?.deletionTimestamp)
+  const podGraceOver = graceIsOver(podObject?.metadata?.deletionTimestamp, Date.now())
+  const podMode: PodRemovalMode = kind === 'Pod'
+    ? allowedMode(podModeChosen.of === objectId ? podModeChosen.mode : 'delete', podTerminating, podGraceOver)
+    : 'delete'
+  // an Evict the cluster refused stays chosen and shut: the person picks Delete themselves
+  const podShut = removalShut(podMode, evictRefusal !== null)
+  const metaOfPod = (fetchedRawJson ?? effectiveRawJson) as { metadata?: { creationTimestamp?: string }; created_at?: string } | undefined
+  const podCreatedRead = useSeenCreated(deleteDialogOpen && kind === 'Pod', objectId, metaOfPod?.metadata?.creationTimestamp ?? metaOfPod?.created_at)
+  const podSeen = seenState(podCreatedRead, !rawJsonError && (rawJsonFetching || !metaOfPod))
+  const podCreated = podCreatedRead
+  const typeName = system.reasons.length > 0 || podMode === 'force'
 
 
   // 플로팅 AI 위젯용 오버레이 스냅샷 (Info/YAML 2탭만)
@@ -262,6 +297,13 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
         source: 'ResourceDetailDrawer' as const,
         summary: `${kind} ${name}${ns ? ` (${ns})` : ''} detail — YAML tab`,
         data: { ...base, yaml: isSecret ? '(secret data omitted)' : truncated },
+      }
+    }
+    if (tab !== 'info') {
+      return {
+        source: 'ResourceDetailDrawer' as const,
+        summary: `${kind} ${name}${ns ? ` (${ns})` : ''} detail — ${tab} tab`,
+        data: base,
       }
     }
     // info tab
@@ -399,6 +441,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
           handleClose()
         }}
       />
+      <LayerContext.Provider value={zIndex + 1}>
       <div
         ref={panelRef}
         role="dialog"
@@ -421,7 +464,7 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
             : undefined}
           argo={argo}
           tab={tab}
-          tabs={tabs}
+          tabs={shownTabs}
           titleRef={titleRef}
           labelId={labelId}
           onClose={handleClose}
@@ -465,6 +508,9 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
                 error={yamlError ? `${t('common.yamlError', { defaultValue: 'Failed to load YAML.' })} ${failureText(yamlError)}` : null}
                 onRefresh={() => setYamlRefreshNonce(prev => prev + 1)}
                 onApply={canEditYaml && !argoBlocked && !unreadable ? handleApplyYamlGuarded : undefined}
+                renderPreview={canEditYaml && !argoBlocked && !unreadable ? (p) => (
+                  <YamlPreviewModal kind={kind} namespace={ns ?? null} name={name} text={p.text} opened={p.opened} applying={p.applying} load={handlePreviewYaml} onBack={p.onBack} onApply={p.onApply} />
+                ) : undefined}
                 onApplySuccess={() => {
                   invalidateAfterApply()
                   const { kept, unchanged } = appliedRef.current
@@ -495,14 +541,28 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
               />
             </div>
           )}
+
+          {/* a module's tab: its content is a chunk of its own, fetched when the tab is first opened */}
+          {tab !== 'info' && tab !== 'yaml' && (() => {
+            const TabPanel = shownTabs.find((x) => x.id === tab)?.panel
+            return TabPanel ? (
+              <Suspense fallback={<p className="p-5 text-xs text-slate-400">{t('common.loading', { defaultValue: 'Loading...' })}</p>}>
+                <div className="p-5" key={objectId}>
+                  <TabPanel kind={kind} name={name} namespace={ns ?? undefined} cluster={currentCluster ?? ''} rawJson={target?.rawJson} />
+                </div>
+              </Suspense>
+            ) : null
+          })()}
         </div>
       </div>
+      </LayerContext.Provider>
 
       {/* as the shared confirm window: it opens on Cancel (Close when the delete is refused) and its message describes it */}
       {deleteDialogOpen && (
         <ModalFrame
           size="sm"
           title={t('common.deleteKind', { kind: displayKind, defaultValue: 'Delete {{kind}}' })}
+          subtitle={<CurrentClusterMark />}
           onClose={() => setDeleteDialogOpen(false)}
           busy={deletePending}
           testId="delete-dialog"
@@ -520,12 +580,14 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
                 type="button"
                 data-testid="delete-dialog-confirm"
                 className={modalButton.danger}
-                onClick={deleteObject}
-                disabled={deletePending || systemMetaPending || (system.reasons.length > 0 && typedName !== name)}
+                onClick={() => deleteObject(podMode, podCreated)}
+                disabled={deletePending || systemMetaPending || podShut || (kind === 'Pod' && podSeen === 'reading') || (typeName && typedName !== name)}
               >
                 {deletePending
                   ? t('common.deleting', { defaultValue: 'Deleting...' })
-                  : t('common.delete', { defaultValue: 'Delete' })}
+                  : podMode === 'evict' ? t('podDelete.modeEvict', { defaultValue: 'Evict' })
+                    : podMode === 'force' ? t('podDelete.modeForce', { defaultValue: 'Force delete' })
+                      : t('common.delete', { defaultValue: 'Delete' })}
               </button>
             </>
           )}
@@ -545,18 +607,36 @@ export default function ResourceDetailDrawer({ tabs }: { tabs: readonly DrawerTa
               {argoManaged && !argoBlocked && (
                 <p className="mt-3 text-sm text-amber-300 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg [overflow-wrap:anywhere]">{argoWarnText}</p>
               )}
+              {kind === 'Pod' && ns && (
+                <PodDeleteChoice
+                  namespace={ns}
+                  mode={podMode}
+                  onMode={(mode) => setPodModeChosen({ of: objectId, mode })}
+                  terminating={podTerminating}
+                  graceOver={podGraceOver}
+                  seen={podSeen}
+                  ownerCheckFailed={podObject === undefined && !!rawJsonError}
+                  noController={podObject ? hasNoController(podObject.metadata?.ownerReferences) : null}
+                  evictRefusal={evictRefusal ?? null}
+                  pdb={pdb ?? null}
+                  onRetry={() => deleteObject('evict', podCreated)}
+                  busy={deletePending}
+                />
+              )}
               {kind === 'Node' && (
                 <WarningBox>{t('nodes.delete.warning', { defaultValue: 'Deleting a node can disrupt workloads scheduled on it.' })}</WarningBox>
               )}
               {kind === 'Namespace' && (
                 <WarningBox>{t('namespaces.delete.warning', { defaultValue: 'All resources in this namespace will be permanently deleted.' })}</WarningBox>
               )}
-              {system.reasons.length > 0 && (
+              {typeName && (
                 <>
-                  <WarningBox>
-                    {[t('common.systemObject.title', { defaultValue: 'This is a system object.' }),
-                      ...system.reasons.map((r) => `· ${t(`common.systemObject.${r}`, { defaultValue: SYSTEM_REASON_EN[r] })}`)].join('\n')}
-                  </WarningBox>
+                  {system.reasons.length > 0 && (
+                    <WarningBox>
+                      {[t('common.systemObject.title', { defaultValue: 'This is a system object.' }),
+                        ...system.reasons.map((r) => `· ${t(`common.systemObject.${r}`, { defaultValue: SYSTEM_REASON_EN[r] })}`)].join('\n')}
+                    </WarningBox>
+                  )}
                   <TypeToConfirm expected={name} value={typedName} onChange={setTypedName} />
                 </>
               )}

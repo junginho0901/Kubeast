@@ -98,7 +98,7 @@ export function PDBTable({
           <thead ref={theadRef} className="text-slate-400">
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[140px]">{tr('pdbs.table.namespace', 'Namespace')}</th>
+                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('pdbs.table.namespace', 'Namespace')}</th>
               )}
               <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>
@@ -179,7 +179,7 @@ export function PDBTable({
             <AdaptiveTableFillerRows count={rowsPerPage - pagedPDBs.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPDBsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/pdbs" currentPage={currentPage} totalPages={totalPages} total={sortedPDBsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

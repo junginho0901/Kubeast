@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, ChevronLeft, ChevronRight, Copy, Check, ArrowUpDown, X } from 'lucide-react'
+import { Eye, ChevronLeft, ChevronRight, Copy, Check, ArrowUpDown, X, Download } from 'lucide-react'
 import { copyText } from '@/utils/clipboard'
+import { saveCsv } from '@/utils/csv'
+import { searchCsvFile } from './searchCsv'
 import { SearchResult, SearchSortKey, compareResults } from './searchEngine'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { detailTarget } from '@/components/resource-detail/crDetail'
@@ -11,6 +13,10 @@ import { sortHeaderProps } from '@/components/sortHeaderProps'
 interface Props {
   results: SearchResult[]
   maxDisplay?: number
+  // the types the read of the objects cut at the server's limit: the file holds only what was read of them
+  cut?: { type: string; limit: number }[]
+  // the types whose read failed (all of it or a later page): the file holds none of them or only what came before
+  failed?: string[]
 }
 
 type SortKey = SearchSortKey
@@ -21,7 +27,7 @@ const HEADER_HEIGHT = 41
 const PAGINATION_HEIGHT = 44
 const WARNING_HEIGHT = 44
 
-export default function SearchResultTable({ results, maxDisplay = 500 }: Props) {
+export default function SearchResultTable({ results, maxDisplay = 500, cut = [], failed = [] }: Props) {
   const { t } = useTranslation()
   const { open: openDetail } = useResourceDetail()
   // the object's apiVersion goes along, so a Kind two groups serve opens the right group's object
@@ -207,6 +213,27 @@ export default function SearchResultTable({ results, maxDisplay = 500 }: Props) 
           })}
           {totalPages > 1 && ` (${t('advancedSearch.page', 'Page {{current}} of {{total}}', { current: safePage + 1, total: totalPages })})`}
         </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {cut.length > 0 && (
+            <span className="text-xs text-amber-400" data-testid="search-csv-partial">
+              {t('advancedSearch.csvPartial', { defaultValue: 'Only the first {{limit}} of {{types}} are in the file.', limit: cut[0].limit.toLocaleString('en-US'), types: cut.map((c) => c.type).join(', ') })}
+            </span>
+          )}
+          {failed.length > 0 && (
+            <span className="text-xs text-amber-400" data-testid="search-csv-failed">
+              {t('advancedSearch.csvFailed', { defaultValue: 'Not all of {{types}} is in the file: the read failed.', types: failed.join(', ') })}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => { const file = searchCsvFile(sorted, cut, failed); saveCsv(file.text, file.name) }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-ink btn-secondary focus-visible:outline-2 focus-visible:outline-primary-400 transition-colors"
+            data-testid="search-csv"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {t('advancedSearch.downloadCsv', 'Download CSV')}
+          </button>
+        </div>
         {/* list-pager-pages: the page buttons end clear of the floating chat button, as a list footer's do (index.css) */}
         <div className="list-pager-pages flex items-center gap-1">
           <button

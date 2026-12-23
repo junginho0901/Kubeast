@@ -1,0 +1,169 @@
+[
+  {
+    "name": "half the budget left is ok",
+    "options": {},
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000, 1000] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [1, 0] }
+    ],
+    "expect": { "state": "ok", "total": 2000, "errors": 1, "availability": 99.95, "remaining": 0.5, "burn": 0.5 }
+  },
+  {
+    "name": "under a quarter of the budget left warns",
+    "options": {},
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000, 1000] },
+      { "ref": "B", "labels": { "code": "503" }, "values": [1.6, 0] }
+    ],
+    "expect": { "state": "warn", "total": 2000, "errors": 1.6, "availability": 99.92, "remaining": 0.2, "burn": 0.8 }
+  },
+  {
+    "name": "an overspent budget is critical, a series with no code is all errors",
+    "options": { "objective": 99 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [100] },
+      { "ref": "B", "labels": {}, "values": [5] }
+    ],
+    "expect": { "state": "crit", "total": 100, "errors": 5, "availability": 95, "remaining": -4, "burn": 5 }
+  },
+  {
+    "name": "an expected code and a 4xx are not errors",
+    "options": { "service": "api", "expected": { "*": ["503"], "api": ["5xx"] } },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "503" }, "values": [10] },
+      { "ref": "B", "labels": { "status": "404" }, "values": [10] }
+    ],
+    "expect": { "state": "ok", "total": 1000, "errors": 0, "availability": 100, "remaining": 1, "burn": 0 }
+  },
+  {
+    "name": "an objective out of range is the default 99.9",
+    "options": { "objective": 10 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [0.5] }
+    ],
+    "expect": { "state": "ok", "total": 1000, "errors": 0.5, "availability": 99.95, "remaining": 0.5, "burn": 0.5 }
+  },
+  {
+    "name": "a word code is an error unless it is ok or success",
+    "options": {},
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "error" }, "values": [10] },
+      { "ref": "B", "labels": { "code": "ok" }, "values": [10] },
+      { "ref": "B", "labels": { "code": "success" }, "values": [10] }
+    ],
+    "expect": { "state": "crit", "total": 1000, "errors": 10, "availability": 99, "remaining": -9, "burn": 10 }
+  },
+  {
+    "name": "a class expected of the service is not an error",
+    "options": { "service": "api", "expected": { "api": ["5xx"] } },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "502" }, "values": [10] }
+    ],
+    "expect": { "state": "ok", "total": 1000, "errors": 0, "availability": 100, "remaining": 1, "burn": 0 }
+  },
+  {
+    "name": "the codes of another service do not count",
+    "options": { "service": "web", "expected": { "api": ["5xx"] } },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "502" }, "values": [10] }
+    ],
+    "expect": { "state": "crit", "total": 1000, "errors": 10, "availability": 99, "remaining": -9, "burn": 10 }
+  },
+  {
+    "name": "a code expected of every target is not an error, another 5xx still is",
+    "options": { "expected": { "*": ["502"] } },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "502" }, "values": [10] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [10] }
+    ],
+    "expect": { "state": "crit", "total": 1000, "errors": 10, "availability": 99, "remaining": -9, "burn": 10 }
+  },
+  {
+    "name": "the code label comes before the status label",
+    "options": {},
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "200", "status": "500" }, "values": [10] }
+    ],
+    "expect": { "state": "ok", "total": 1000, "errors": 0, "availability": 100, "remaining": 1, "burn": 0 }
+  },
+  {
+    "name": "the objective is taken from 50",
+    "options": { "objective": 50 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [500] }
+    ],
+    "expect": { "state": "warn", "total": 1000, "errors": 500, "availability": 50, "remaining": 0, "burn": 1 }
+  },
+  {
+    "name": "the objective is taken up to 99.999",
+    "options": { "objective": 99.999 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000000] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [5] }
+    ],
+    "expect": { "state": "ok", "total": 1000000, "errors": 5, "availability": 99.9995, "remaining": 0.5, "burn": 0.5 }
+  },
+  {
+    "name": "an objective past 99.999 is the default 99.9",
+    "options": { "objective": 99.9991 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000000] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [5] }
+    ],
+    "expect": { "state": "ok", "total": 1000000, "errors": 5, "availability": 99.9995, "remaining": 0.995, "burn": 0.005 }
+  },
+  {
+    "name": "exactly a quarter of the budget left is still ok",
+    "options": { "objective": 50 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1024] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [384] }
+    ],
+    "expect": { "state": "ok", "total": 1024, "errors": 384, "availability": 62.5, "remaining": 0.25, "burn": 0.75 }
+  },
+  {
+    "name": "a .5 is rounded up as the panel does: budget 81.25 is 81.3 and burn 0.1875 is 0.19",
+    "options": { "objective": 50 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1024] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [96] }
+    ],
+    "expect": { "state": "ok", "total": 1024, "errors": 96, "availability": 90.625, "remaining": 0.8125, "burn": 0.1875 },
+    "shown": { "availability": 90.625, "budget": 81.3, "burn": 0.19 }
+  },
+  {
+    "name": "a .5 is rounded up as the panel does: burn 0.125 is 0.13",
+    "options": { "objective": 50 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1024] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [64] }
+    ],
+    "expect": { "state": "ok", "total": 1024, "errors": 64, "availability": 93.75, "remaining": 0.875, "burn": 0.125 },
+    "shown": { "availability": 93.75, "budget": 87.5, "burn": 0.13 }
+  },
+  {
+    "name": "a budget of 0.22 left is a warning",
+    "options": { "objective": 50 },
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] },
+      { "ref": "B", "labels": { "code": "500" }, "values": [390] }
+    ],
+    "expect": { "state": "warn", "total": 1000, "errors": 390, "availability": 61, "remaining": 0.22, "burn": 0.78 }
+  },
+  {
+    "name": "without the failed query it is not judged",
+    "options": {},
+    "series": [
+      { "ref": "A", "labels": {}, "values": [1000] }
+    ],
+    "expect": { "state": "no_data", "total": 1000, "errors": 0, "availability": null, "remaining": null, "burn": null }
+  }
+]

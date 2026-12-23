@@ -148,7 +148,7 @@ export function ResourceClaimTemplatesTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedResourceClaimTemplatesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gpu/resourceclaimtemplates" currentPage={currentPage} totalPages={totalPages} total={sortedResourceClaimTemplatesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

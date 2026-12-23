@@ -76,12 +76,16 @@ def test_required_version_matches_go_migrations():
     # session_id for ai-service's sweeps before each new card and a chat's cards and delete; 34 adds model_uses, the
     # config chosen for a use; 35 gives clusters log_search_service, which auth-service writes and k8s-service reads;
     # 36 adds shared_watch_switch, which only k8s-service reads and writes; 37 gives clusters prometheus_tenant, which
-    # auth-service writes and k8s-service reads; 38 gives clusters the five trace_store columns, which auth-service
+    # auth-service writes and k8s-service reads; 38 gives clusters their own trace store columns, which auth-service
     # writes and k8s-service reads; 39 adds ai_answer_feedback, 40 alert_incidents with two alert_inbox columns and
     # 41 model_fallbacks with model_configs.context_tokens, which ai-service writes; 42 adds the four oauth tables,
-    # which only auth-service reads and writes; 43 adds auth_user_teams and organizations.external_id, which only
-    # auth-service reads and writes).
+    # which only auth-service reads and writes; 43 adds the dashboards module's dash_dashboards and dash_versions,
+    # which only dashboards-service reads and writes; 44 indexes messages by (session_id, created_at DESC, id DESC)
+    # for get_messages' last 100 of a chat and session-service's pages; 46 adds the dashboards module's
+    # dash_library_panels and dash_library_panel_uses, which only dashboards-service reads and writes; 47 adds
+    # dash_annotations, the dashboards module's hand-written notes, which only dashboards-service reads and writes; 53 adds dash_playlists and dash_playlist_items, the dashboards
+    # module's playlists; 54 adds dash_ai_feedback, the marks on the screen AI's answers, and 53 dash_dashboards.expires_at for temporary dashboards, all of which only dashboards-service reads and writes).
     import pathlib
     import re
     go = (pathlib.Path(__file__).resolve().parents[2] / "pkg" / "dbmigrate" / "dbmigrate.go").read_text()
-    assert database.REQUIRED_SCHEMA_VERSION == int(re.search(r"const Required int64 = (\d+)", go).group(1)) == 43
+    assert database.REQUIRED_SCHEMA_VERSION == int(re.search(r"const Required int64 = (\d+)", go).group(1)) == 61

@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/eventtime"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // timelinePageSize: ControllerRevisions carry whole pod templates and a ReplicaSet its own, so one list of a busy
@@ -65,7 +66,7 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 		left *refusedNamespaces
 	}{{"events", eventsLeft}, {"rollouts", rolloutsLeft}} {
 		if names, why := part.left.refused(); len(names) > 0 {
-			partly[part.name] = notReadIn(names, why.Error())
+			partly[part.name] = notReadIn(names, response.Public(why))
 		}
 	}
 	if len(partly) > 0 {
@@ -139,7 +140,7 @@ func buildTimelineResult(events []map[string]interface{}, counts eventCounts, ro
 	}
 	if rolloutsErr != nil {
 		rollouts = []map[string]interface{}{}
-		summary["rollouts_error"] = rolloutsErr.Error()
+		summary["rollouts_error"] = response.Public(rolloutsErr)
 	}
 	return &TimelineResult{Events: events, RolloutHistory: rollouts, Summary: summary}
 }

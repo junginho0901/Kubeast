@@ -810,6 +810,20 @@ def test_the_table_shows_alert_rows_and_hides_hidden_ones():
     assert "숨김 사례: 채점된 사례가 둘이 안 되어 결과는 JSON에만" in text
 
 
+def test_the_total_counts_an_alert_rows_grounded_pass_from_its_rca():
+    fake = FakeKubeast()
+    with Server(fake):
+        results, _, _ = run(repeat=1)
+    row = dict(results[0])
+    row.pop("pass_grounded", None)
+    row["rca"] = {"pass": True, "pass_grounded": True, "score": 1.0, "decoys_taken": [], "extras": [], "time_ok": True,
+                  "path_ok": True, "ungrounded": 0, "block": "ok"}
+    text = AI_EVAL.table([row])
+    assert "(근거 있는 정답 1)" in text, text
+    row["rca"] = dict(row["rca"], pass_grounded=False)
+    assert "(근거 있는 정답 0)" in AI_EVAL.table([row])
+
+
 def test_save_keeps_finished_cases_and_names_the_file_by_model():
     out = Path(tempfile.mkdtemp(prefix="ai-eval-save-"))
     name = AI_EVAL.save(out, "20261115000000", [{"id": "01", "setup_error": "x"}], None)

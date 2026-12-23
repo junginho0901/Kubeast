@@ -43,12 +43,12 @@ describe('Timeline without a list, told to the floating chat', () => {
   it('says a read that did not answer failed, with its reason', () => {
     const { html, layer } = open(502, 'the cluster did not answer')
     expect(html).toContain('data-testid="timeline-read-error"')
-    expect(layer?.data?.timeline_failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
+    expect(layer?.data?.failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
   })
   it('says a refused read was refused', () => {
     const { html, layer } = open(403, 'forbidden')
     expect(html).toContain('data-testid="timeline-forbidden"')
-    expect(layer?.data?.timeline_refused).toBe('forbidden')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
 })
 
@@ -58,7 +58,7 @@ describe('Timeline read again after it was read', () => {
     expect(html).toContain('data-testid="timeline-forbidden"')
     expect(html).not.toContain('data-testid="timeline-count"')
     expect(html).not.toContain('sm:grid-cols-4')
-    expect(layer?.data?.timeline_refused).toBe('forbidden')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
   it('keeps the list and its numbers when a read that did not answer comes after a good one', () => {
     const { html, layer } = open(502, 'the cluster did not answer', HELD)
@@ -66,7 +66,7 @@ describe('Timeline read again after it was read', () => {
     expect(html).toContain('data-testid="timeline-count"')
     expect(html).toContain('data-testid="refresh-failed"')
     expect(layer?.summary).toContain('events 7')
-    expect(layer?.data?.timeline_failed).toBeUndefined()
+    expect(layer?.data?.failed).toBeUndefined()
   })
 })
 

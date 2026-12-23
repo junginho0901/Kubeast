@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -97,7 +98,38 @@ func (a proxyAnswer) clusterRefusal() bool {
 	return a.cluster && (a.code == http.StatusUnauthorized || a.code == http.StatusForbidden)
 }
 
-// bodyText is the start of a failed answer's body, for a message.
+// bodyText is the start of a failed answer's body, for a message: the store's addresses hidden before the text is cut.
 func (a proxyAnswer) bodyText() string {
-	return strings.TrimSpace(string(a.body[:min(len(a.body), 200)]))
+	return storeBody(a.body, 200)
+}
+
+// storeBody is the start of a store's failed answer for a message: response.Answer on the first 1 KiB, then cut to
+// limit bytes, so an address at the cut is not left half hidden.
+func storeBody(body []byte, limit int) string {
+	text := response.Answer(strings.TrimSpace(string(body[:min(len(body), 1024)])))
+	if len(text) > limit {
+		text = strings.ToValidUTF8(text[:limit], "")
+	}
+	return text
+}
+
+// storeAnswerErr is an error whose text a store wrote (client-go put the store's answer into the API server's error), with
+// that text's addresses hidden, and the error itself still reachable (errors.Is and errors.As see err).
+type storeAnswerErr struct {
+	err  error
+	text string
+}
+
+func (e *storeAnswerErr) Error() string { return e.text }
+func (e *storeAnswerErr) Unwrap() error { return e.err }
+
+// storeErr is a.err as a caller reads it: when the store wrote the answer (not the API server itself), its text with
+// addresses hidden; the API server's own words stay as they are. A call that got no answer (code 0: a dial, a timeout)
+// stays as it is too: no store wrote anything, the status is read from its words (isClusterUnreachable), and what leaves
+// the service goes through response.Public.
+func (a proxyAnswer) storeErr() error {
+	if a.err == nil || a.cluster || a.code == 0 {
+		return a.err
+	}
+	return &storeAnswerErr{err: a.err, text: response.Answer(a.err.Error())}
 }

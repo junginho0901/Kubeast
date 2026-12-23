@@ -1,49 +1,81 @@
 // Pod 삭제 confirm 모달. ClusterView.tsx 에서 추출 (Phase 3.1.a).
 //
-// 부모가 모든 상태 (deleteTargetPod / force / error / isDeleting) 를 소유 +
-// 콜백 (onForceChange / onClose / onConfirm) 으로 변경 위임. 이 컴포넌트는
-// dialog UI 와 disabled 처리만 담당.
+// 방식(Delete / Evict / Force delete)은 이 컴포넌트가 고르고(PodDeleteChoice, 드로어와 같은 부품), 부모는 콜백
+// (onClose / onConfirm(mode))으로 실행만 맡는다. Force delete 는 Terminating 에 멈춘 파드에만 나온다.
 
 import { useId, useState } from 'react'
-import { HelpCircle } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { Trans, useTranslation } from 'react-i18next'
 import { ModalFrame } from '@/components/ModalFrame'
+import CurrentClusterMark from '@/components/CurrentClusterMark'
 import { modalButton } from '@/components/modalStyles'
 import { TypeToConfirm, WarningBox } from '@/components/TypeToConfirm'
+import { PodDeleteChoice } from '@/components/resource-detail/PodDeleteChoice'
+import { allowedMode, createdSecondsOf, graceIsOver, hasNoController, isTerminating, removalShut, seenState, type PdbBlock, type PodRemovalMode } from '@/components/resource-detail/podRemoval'
 import { systemObject } from '@/components/resource-detail/systemObject'
 import { useAIContext } from '@/hooks/useAIContext'
-import type { NodeBoxRow } from '@/services/api'
+import { api, type NodeBoxRow } from '@/services/api'
 
 interface Props {
   pod: NodeBoxRow | null
-  force: boolean
   error: string | null
   isDeleting: boolean
-  onForceChange: (force: boolean) => void
+  /** a PodDisruptionBudget refused the eviction now */
+  pdb: PdbBlock | null
+  /** the cluster's words when it refused the caller an eviction */
+  evictRefusal: string | null
   onClose: () => void
-  onConfirm: () => void
+  onConfirm: (mode: PodRemovalMode) => void
 }
 
-export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, onClose, onConfirm }: Props) {
+type PodObject = { metadata?: { ownerReferences?: Array<{ controller?: boolean | null }>; deletionTimestamp?: string } }
+
+export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onClose, onConfirm }: Props) {
   const { t } = useTranslation()
-  // the typed name belongs to one pod: opening another starts empty
+  // the typed name and the chosen way belong to one pod: opening another starts empty
   const [typedFor, setTypedFor] = useState({ pod: '', value: '' })
+  const [chosenFor, setChosenFor] = useState<{ pod: string; mode: PodRemovalMode }>({ pod: '', mode: 'delete' })
   // as the shared confirm window: it opens on Cancel and its question describes it
   const questionId = useId()
+  // One read when the window opens: whether a controller owns the pod. The row of the node box has no owners.
+  const rowOwners = pod && 'owner_references' in pod ? pod.owner_references : undefined
+  const objectRead = useQuery({
+    queryKey: ['pod-delete-object', pod?.namespace, pod?.name],
+    queryFn: () => api.getResourceJson('pods', pod!.name, pod!.namespace) as Promise<PodObject>,
+    enabled: !!pod && rowOwners === undefined,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  })
+  const object = objectRead.data as PodObject | undefined
+  const owners = rowOwners ?? object?.metadata?.ownerReferences ?? (object ? [] : undefined)
+  const noController = owners === undefined ? null : hasNoController(owners)
+  const deletionTime = 'deletion_timestamp' in (pod ?? {}) ? (pod as { deletion_timestamp?: string | null }).deletion_timestamp : object?.metadata?.deletionTimestamp
+  const terminating = isTerminating(pod?.status, deletionTime)
+  const graceOver = graceIsOver(deletionTime, Date.now())
+  const podKey = pod ? `${pod.namespace}/${pod.name}` : ''
+  const mode = allowedMode(chosenFor.pod === podKey ? chosenFor.mode : 'delete', terminating, graceOver)
+  // an Evict the cluster refused stays chosen and shut: the person picks Delete themselves
+  const shut = removalShut(mode, evictRefusal !== null)
   useAIContext(pod ? {
     source: 'PodDeleteModal',
     summary: `delete confirm window — Pod ${pod.namespace}/${pod.name}`,
-    data: { action: 'delete', kind: 'Pod', namespace: pod.namespace, name: pod.name, force, error: error ?? undefined },
-  } : null, [pod, force, error])
+    data: {
+      action: 'delete', kind: 'Pod', namespace: pod.namespace, name: pod.name, mode,
+      blocked_by_pdb: pdb ? true : undefined, error: error ?? undefined,
+    },
+  } : null, [pod, mode, pdb, error])
   if (!pod) return null
   const typed = typedFor.pod === pod.name ? typedFor.value : ''
   const setTyped = (value: string) => setTypedFor({ pod: pod.name, value })
   const system = systemObject('Pod', pod.namespace, pod.name, { labels: pod.labels })
-  const needsName = system.reasons.length > 0
+  // a system object asks for the name, and so does a pod the API server is made to forget at once
+  const needsName = system.reasons.length > 0 || mode === 'force'
   return (
     <ModalFrame
       size="sm"
       title={t('podDeleteModal.title')}
+      subtitle={<CurrentClusterMark />}
       onClose={onClose}
       busy={isDeleting}
       testId="pod-delete-dialog"
@@ -53,8 +85,8 @@ export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, o
           <button type="button" className={modalButton.cancel} onClick={onClose} disabled={isDeleting} data-initial-focus="">
             {t('common.cancel')}
           </button>
-          <button type="button" className={modalButton.danger} onClick={onConfirm} disabled={isDeleting || (needsName && typed !== pod.name)}>
-            {t('podDeleteModal.confirm')}
+          <button type="button" className={modalButton.danger} onClick={() => onConfirm(mode)} disabled={isDeleting || shut || (needsName && typed !== pod.name)} data-testid="pod-delete-confirm">
+            {mode === 'evict' ? t('podDelete.modeEvict', { defaultValue: 'Evict' }) : mode === 'force' ? t('podDelete.modeForce', { defaultValue: 'Force delete' }) : t('podDeleteModal.confirm')}
           </button>
         </>
       }
@@ -70,28 +102,29 @@ export function PodDeleteModal({ pod, force, error, isDeleting, onForceChange, o
         {t('podDeleteModal.warning')}
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input
-          id="force-delete-checkbox"
-          type="checkbox"
-          checked={force}
-          onChange={(event) => onForceChange(event.target.checked)}
-          className="w-4 h-4 rounded-sm border-slate-500 bg-slate-700"
-        />
-        <label htmlFor="force-delete-checkbox" className="text-sm text-slate-300">
-          {t('podDeleteModal.force')}
-        </label>
-        <span title={t('podDeleteModal.forceHint')}>
-          <HelpCircle className="w-4 h-4 text-slate-400" />
-        </span>
-      </div>
+      <PodDeleteChoice
+        namespace={pod.namespace}
+        mode={mode}
+        onMode={(next) => setChosenFor({ pod: podKey, mode: next })}
+        terminating={terminating}
+        graceOver={graceOver}
+        seen={seenState(createdSecondsOf((pod as { created_at?: string }).created_at), false)}
+        noController={noController}
+        ownerCheckFailed={objectRead.isError}
+        evictRefusal={evictRefusal}
+        pdb={pdb}
+        onRetry={() => onConfirm('evict')}
+        busy={isDeleting}
+      />
 
       {needsName && (
         <>
-          <WarningBox>
-            {[t('common.systemObject.title', { defaultValue: 'This is a system object.' }),
-              ...system.reasons.map((r) => `· ${t(`common.systemObject.${r}`)}`)].join('\n')}
-          </WarningBox>
+          {system.reasons.length > 0 && (
+            <WarningBox>
+              {[t('common.systemObject.title', { defaultValue: 'This is a system object.' }),
+                ...system.reasons.map((r) => `· ${t(`common.systemObject.${r}`)}`)].join('\n')}
+            </WarningBox>
+          )}
           <TypeToConfirm expected={pod.name} value={typed} onChange={setTyped} />
         </>
       )}
