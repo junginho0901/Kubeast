@@ -201,6 +201,14 @@ export const getProvider = (id: string): ProviderDef | undefined =>
  * for an openai setting, so Test and Save wait for a name */
 export const keyVariableMissing = (p: ProviderDef, value: string): boolean => p.needsApiKey && !value.trim()
 
+/** A text in the key variable field that is no name ai-service takes (model_config_policy.check_api_key_env), such as a
+ * key pasted in place of its variable's name: nothing with it is sent */
+export const keyVariableRefused = (value: string): boolean => {
+  const name = value.trim()
+  return name !== '' && !KEY_VARIABLES.includes(name) && !/^KUBEAST_AI_KEY_[A-Z0-9_]+$/.test(name)
+}
+const KEY_VARIABLES = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN']
+
 /** The key variable field's placeholder: the provider's own variable, else the form ai-service takes for another key */
 export const keyVariablePlaceholder = (p: ProviderDef): string => p.defaultApiKeyEnv || 'KUBEAST_AI_KEY_<NAME>'
 

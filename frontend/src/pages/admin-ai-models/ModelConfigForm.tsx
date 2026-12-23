@@ -35,7 +35,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
     formModel, setFormModel,
     formCustomModel, setFormCustomModel,
     formBaseUrl, setFormBaseUrl, baseUrlProblem,
-    formApiKeyEnv, setFormApiKeyEnv, keyEnvMissing,
+    formApiKeyEnv, setFormApiKeyEnv, keyEnvMissing, keyEnvRefused,
     formEnabled, setFormEnabled,
     formIsDefault, setFormIsDefault,
     formTier, setFormTier,
@@ -206,6 +206,11 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             {keyEnvMissing && (
               <p role="alert" data-testid="model-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
                 {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
+              </p>
+            )}
+            {keyEnvRefused && (
+              <p role="alert" data-testid="model-key-env-refused" className="mt-1 text-xs text-notice-text-failed">
+                {tr('admin.aiModels.apiKeyEnvRefused', 'Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).')}
               </p>
             )}
             <p className="mt-1 text-xs text-slate-500">
@@ -383,7 +388,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       <div className="flex flex-wrap items-center gap-3 pt-2">
         <button
           onClick={handleTest}
-          disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}
+          disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
           title={unavailableReason ?? undefined}
           className="btn-row inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
         >
@@ -407,7 +412,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
           </button>
           <button
             onClick={handleSubmit}
-            disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}
+            disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
             title={unavailableReason ?? undefined}
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-50"
           >

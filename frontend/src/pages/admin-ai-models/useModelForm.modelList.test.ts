@@ -85,6 +85,20 @@ describe('AI Models: the provider model list while the key variable is typed', (
     expect(list.mock.calls.map(([p]) => p.api_key_env)).toEqual([name])
   })
 
+  it('is not asked with a text that is no key variable name, such as a pasted key', () => {
+    const list = opened()
+    render().setFormApiKeyEnv('sk-fake-0000-not-a-key')
+    render()
+    vi.advanceTimersByTime(500)
+    render()
+    expect(list).not.toHaveBeenCalled()
+    render().setFormApiKeyEnv('KUBEAST_AI_KEY_A')
+    render()
+    vi.advanceTimersByTime(500)
+    render()
+    expect(list.mock.calls.map(([p]) => p.api_key_env)).toEqual(['KUBEAST_AI_KEY_A'])
+  })
+
   it('draws the answer for the name in the field, not an answer that came later for a name typed before', async () => {
     const list = opened()
     const waiting: ((answer: ModelList) => void)[] = []

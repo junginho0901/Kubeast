@@ -4836,6 +4836,7 @@
       "optionsNotObject": "Options must be a JSON object, e.g. {\"temperature\": 0.7}",
       "optionsInvalidJson": "Invalid JSON",
       "apiKeyEnvMissing": "Enter the name of the env var that holds the API key",
+      "apiKeyEnvRefused": "Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).",
       "testFailed": "Test failed",
       "note": {
         "deprecated": "deprecated",

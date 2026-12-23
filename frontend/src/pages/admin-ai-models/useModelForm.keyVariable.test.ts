@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: { defaultValue?: string }) => o?.defaultValue ?? key }) }))
 
-import { getProvider, keyVariableMissing, keyVariablePlaceholder, PROVIDER_CATALOG } from '@/constants/modelCatalog'
+import { getProvider, keyVariableMissing, keyVariablePlaceholder, keyVariableRefused, PROVIDER_CATALOG } from '@/constants/modelCatalog'
 import { api } from '@/services/api'
 import { useModelForm } from './useModelForm'
 import formSource from './ModelConfigForm.tsx?raw'
@@ -24,6 +24,7 @@ import pageSource from '../AdminAIModels.tsx?raw'
 import setupSource from '../setup/SetupAIModelPage.tsx?raw'
 
 const render = () => fakeRender(useModelForm)
+const FAKE_KEY = 'sk-fake-0000-not-a-key'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -77,6 +78,42 @@ describe('the key variable of a model setting', () => {
     expect(saved.creates[0]).toMatchObject({ provider: 'custom', api_key_env: 'KUBEAST_AI_KEY_GROQ' })
   })
 
+  // the same names ai-service takes (tests/test_model_config_policy.py)
+  it('is refused when it is no name ai-service takes, such as a key', () => {
+    for (const name of ['', '  ', 'OPENAI_API_KEY', ' ANTHROPIC_API_KEY ', 'GEMINI_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'KUBEAST_AI_KEY_GROQ', 'KUBEAST_AI_KEY_2']) {
+      expect(keyVariableRefused(name), name).toBe(false)
+    }
+    for (const text of [FAKE_KEY, 'fake0key0with0no0prefix', 'DATABASE_URL', 'openai_api_key', 'KUBEAST_AI_KEY_', 'KUBEAST_AI_KEY_groq', `OPENAI_API_KEY=${FAKE_KEY}`]) {
+      expect(keyVariableRefused(text), text).toBe(true)
+    }
+  })
+
+  it('sends nothing with a key pasted in its place: no save, no test', async () => {
+    const test = vi.spyOn(api, 'testModelConnection').mockResolvedValue({ success: true, message: 'ok' })
+    render().openCreateForm()
+    render().setFormName('mine')
+    render().setFormModel('gpt-x')
+    render().setFormApiKeyEnv(FAKE_KEY)
+    const form = render()
+    expect(form.keyEnvRefused).toBe(true)
+    form.handleSubmit()
+    await form.handleTest()
+    expect(saved.creates, 'nothing saved').toEqual([])
+    expect(test, 'nothing tested').not.toHaveBeenCalled()
+
+    // a provider with no key field: its Test and Save go on, without the text
+    render().handleProviderChange('ollama')
+    render().setFormModel('llama')
+    render().setFormApiKeyEnv(FAKE_KEY)
+    const keyless = render()
+    expect(keyless.keyEnvRefused).toBe(false)
+    await keyless.handleTest()
+    keyless.handleSubmit()
+    expect(test).toHaveBeenCalledTimes(1)
+    expect(saved.creates).toHaveLength(1)
+    expect(JSON.stringify([test.mock.calls, saved.creates])).not.toContain(FAKE_KEY)
+  })
+
   it('still offers each other provider its own variable', () => {
     render().openCreateForm()
     expect(render().formApiKeyEnv).toBe('OPENAI_API_KEY')
@@ -89,13 +126,15 @@ describe('the key variable of a model setting', () => {
   })
 
   it('makes Test and Save wait and says why under the field, in the form, the Add Model window and setup', () => {
-    expect(formSource).toContain('disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}')
-    expect(formSource).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}')
+    expect(formSource).toContain('disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
+    expect(formSource).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
     expect(formSource).toContain('data-testid="model-key-env-missing"')
-    expect(pageSource).toContain('!!form.baseUrlProblem || form.keyEnvMissing}')
-    expect(setupSource).toContain('disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}')
-    expect(setupSource).toContain('disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing}')
+    expect(formSource).toContain('data-testid="model-key-env-refused"')
+    expect(pageSource).toContain('!!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused}')
+    expect(setupSource).toContain('disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
+    expect(setupSource).toContain('disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
     expect(setupSource).toContain('data-testid="setup-key-env-missing"')
+    expect(setupSource).toContain('data-testid="setup-key-env-refused"')
     for (const source of [formSource, setupSource]) {
       expect(source).toContain('placeholder={keyVariablePlaceholder(currentProviderDef)}')
       expect(source).not.toContain("|| 'OPENAI_API_KEY'")

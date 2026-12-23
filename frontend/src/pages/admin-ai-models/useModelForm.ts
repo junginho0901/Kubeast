@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ModelConfigResponse } from '@/services/api'
-import { PROVIDER_CATALOG, getDefaultModel, getProvider, keyVariableMissing, type ProviderDef } from '@/constants/modelCatalog'
+import { PROVIDER_CATALOG, getDefaultModel, getProvider, keyVariableMissing, keyVariableRefused, type ProviderDef } from '@/constants/modelCatalog'
 import { urlProblem } from '@/utils/urlField'
 import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useResultFor } from '@/hooks/useResultFor'
@@ -90,6 +90,8 @@ export function useModelForm() {
   // checked as ai-service checks it, so a half-typed address asks the provider for nothing and Test and Save wait
   const baseUrlProblem = currentProviderDef.needsBaseUrl ? urlProblem(formBaseUrl) : null
   const keyEnvMissing = keyVariableMissing(currentProviderDef, formApiKeyEnv)
+  // the field shows only for a provider that needs a key; without it the name is left out of what is sent
+  const keyEnvRefused = currentProviderDef.needsApiKey && keyVariableRefused(formApiKeyEnv)
   // The provider's own model list for the open form; the built-in list when it cannot be had.
   // Typed values are asked 500 ms after the last key; values set in one go (provider, opened model, reset) at once.
   const [listBaseUrl, setListBaseUrl] = useState(formBaseUrl)
@@ -107,7 +109,7 @@ export function useModelForm() {
   const providerModels = useQuery({
     queryKey: ['provider-models', formProvider, listBaseUrl, listApiKeyEnv, listCaCert],
     queryFn: () => api.listProviderModels({ provider: formProvider, base_url: listBaseUrl || undefined, api_key_env: listApiKeyEnv || undefined, ca_cert: listCaCert || undefined }),
-    enabled: formOpen && formProvider !== 'custom' && formProvider !== 'claude-code' && !urlProblem(listBaseUrl),
+    enabled: formOpen && formProvider !== 'custom' && formProvider !== 'claude-code' && !urlProblem(listBaseUrl) && !keyVariableRefused(listApiKeyEnv),
     staleTime: 5 * 60_000,
     retry: false,
   })
@@ -236,7 +238,7 @@ export function useModelForm() {
   }
 
   const handleSubmit = () => {
-    if (keyEnvMissing) return
+    if (keyEnvMissing || keyEnvRefused) return
     const payload: Record<string, any> = {
       name: formName,
       provider: formProvider,
@@ -283,6 +285,7 @@ export function useModelForm() {
       setTestResult({ success: false, message: t('admin.aiModels.apiKeyEnvMissing', { defaultValue: 'Enter the name of the env var that holds the API key' }) })
       return
     }
+    if (keyEnvRefused) return // said under the field
     // the chat sends the saved options with every call, so the test sends them too
     const built = readOptions()
     if (!built) return
@@ -293,7 +296,7 @@ export function useModelForm() {
         provider: formProvider,
         model: formModel,
         base_url: formBaseUrl || undefined,
-        api_key_env: formApiKeyEnv.trim() || undefined,
+        api_key_env: keyVariableRefused(formApiKeyEnv) ? undefined : formApiKeyEnv.trim() || undefined,
         ca_cert: formCaCert.trim() || undefined,
         options: built.options ?? undefined,
       })
@@ -321,7 +324,7 @@ export function useModelForm() {
     formModel, setFormModel,
     formCustomModel, setFormCustomModel,
     formBaseUrl, setFormBaseUrl, baseUrlProblem,
-    formApiKeyEnv, setFormApiKeyEnv, keyEnvMissing,
+    formApiKeyEnv, setFormApiKeyEnv, keyEnvMissing, keyEnvRefused,
     formEnabled, setFormEnabled,
     formIsDefault, setFormIsDefault,
     formTier, setFormTier,

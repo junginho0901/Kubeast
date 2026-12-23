@@ -3208,6 +3208,7 @@
       "optionsNotObject": "옵션은 JSON 객체로 입력하세요. 예: {\"temperature\": 0.7}",
       "optionsInvalidJson": "JSON 형식이 올바르지 않습니다.",
       "apiKeyEnvMissing": "API 키를 담고 있는 환경변수 이름을 입력하세요.",
+      "apiKeyEnvRefused": "키 값이 아니라 환경변수 이름을 입력하세요. 쓸 수 있는 이름은 OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN과 KUBEAST_AI_KEY_로 시작하는 이름(대문자, 숫자, _)입니다.",
       "testFailed": "연결 테스트에 실패했습니다.",
       "note": {
         "deprecated": "지원 종료 예정",
