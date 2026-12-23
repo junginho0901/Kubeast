@@ -16,13 +16,14 @@ Read [Upgrading from 0.8.4 to 0.8.5](docs/upgrade-0.8.5.md) first. No chart valu
 
 - Admin → AI Models lists Claude Sonnet 5.6, Claude Opus 5.6 and Claude Fable 5.2 for Anthropic, and GPT-5.6 (Sol, Terra, Luna), GPT-6 Astra, GPT-6.1 Sol and Terra, GPT-6.2 Sol and Astra and GPT-6.3 Astra for OpenAI. Each was called once with tools through Kubeast's own code, streamed and not streamed.
 - The Gemini list has the model codes Google lists today: Gemini Helium, Gemini 4 Carbon, Neon and Hydrogen, Gemini 3.8 Flash, 3.6 Flash and 3.5 Flash-Lite. The Gemini models were not called for this release.
-- GPT-6 to 6.3 Astra and GPT-6.1 and 6.2 Sol take function tools only in OpenAI's Responses API. On the OpenAI provider with OpenAI's own address, ai-service calls them there with `store: false` ([Features](docs/features.md)).
+- GPT-6, 6.2 and 6.3 Astra and GPT-6.1 and 6.2 Sol take function tools only in OpenAI's Responses API. On the OpenAI provider with OpenAI's own address, ai-service calls them there with `store: false` ([Features](docs/features.md)).
 
 ### Changed
 
 - The key variable field of a model setting takes a variable's name only. The screen says so and sends nothing while the field holds anything else. An audit row keeps the name only when it is one ai-service takes, and of a Secret's name only that one is set.
 - `reasoning_effort: "none"` also goes with every call to GPT-5.6 and GPT-6.1 Terra. An endpoint that answers with OpenAI's later wording of that refusal gets the call again at `none`, as with the earlier wording.
 - The Gemini list no longer has `gemini-3.1-pro` and `gemini-3-flash`, which are not among Google's model codes (`gemini-3.1-pro-preview` and `gemini-3-flash-preview` are), nor `gemini-3.5-flash` and `gemini-2.5-flash`, which Google sends on to a later model. A saved setting keeps the name it has.
+- A 422 answer of ai-service no longer repeats the request in `input`, and the error of a failed database statement is logged without the values it held.
 - Claude Fable 5.2 has the "most capable" mark in the list in place of Claude Fable 5.1.
 
 ## [0.8.4] - 2026-12-23
