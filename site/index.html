@@ -90,7 +90,7 @@
 <main>
   <section class="hero" id="hero">
     <div class="hero-text">
-      <p class="eyebrow"><span class="dot"></span><span lang="en">Open source · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.8.3">v0.8.3</a></span><span lang="ko">오픈소스 · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.8.3">v0.8.3</a></span></p>
+      <p class="eyebrow"><span class="dot"></span><span lang="en">Open source · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.8.4">v0.8.4</a> · <a href="https://github.com/junginho0901/Kubeast/security/advisories/GHSA-gcq8-7q9m-vv7c">Security advisory</a></span><span lang="ko">오픈소스 · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.8.4">v0.8.4</a> · <a href="https://github.com/junginho0901/Kubeast/security/advisories/GHSA-gcq8-7q9m-vv7c">보안 공지</a></span></p>
       <h1 id="hero-title">
         <span lang="en">The Kubernetes<span class="tm">®</span> console with an AI that <em>reads your clusters</em></span>
         <span lang="ko"><em>클러스터를 읽는 AI</em>,<br>Kubernetes<span class="tm">®</span><br>콘솔 안에.</span>
@@ -102,8 +102,8 @@
         <a class="btn btn-ghost" href="#features"><span lang="en">See it work</span><span lang="ko">영상으로 보기</span></a>
       </div>
       <div class="snippet">
-        <code>helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3</code>
-        <button type="button" class="copy" data-copy="helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 --namespace kubeast --create-namespace" aria-label="Copy"><span lang="en">Copy</span><span lang="ko">복사</span></button>
+        <code>helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4</code>
+        <button type="button" class="copy" data-copy="helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 --namespace kubeast --create-namespace" aria-label="Copy"><span lang="en">Copy</span><span lang="ko">복사</span></button>
       </div>
     </div>
     <div class="hero-art" id="particles" role="img" aria-label="Kubeast particle logo"></div>
@@ -158,7 +158,7 @@
      operations.md, features.md, security-audit.md, database-backup-restore.md, configuration.md, high-availability.md,
      metrics.md and supply-chain.md. Each entry of integrations.js says in `tested` whether it was run against the real
      product; the page does not show it. -->
-<section class="integrations-section" id="integrations" aria-labelledby="integrations-title" data-docs-tag="v0.8.3">
+<section class="integrations-section" id="integrations" aria-labelledby="integrations-title" data-docs-tag="v0.8.4">
   <div class="section-head"><h2 id="integrations-title"><span lang="ko">함께 쓰는 도구</span><span lang="en">Integrations</span></h2><p><span lang="ko">Kubeast와 함께 쓰는 도구입니다. <br>분류를 고른 뒤 로고를 눌러 Kubeast에서 어떻게 쓰는지 확인하세요.</span><span lang="en">The tools Kubeast works with. <br>Pick a category, then select a logo to see what Kubeast does with it.</span></p></div>
   <div class="int-box">
     <div class="int-tabs" role="group" aria-label="Categories · 분류"></div>
@@ -190,7 +190,7 @@
       <button type="button" class="arch-box" data-arch="secrets" aria-pressed="false"><b>Kubernetes Secret</b><small><span lang="ko">클러스터 kubeconfig&nbsp;· API&nbsp;키</span><span lang="en">Cluster kubeconfigs&nbsp;· API&nbsp;keys</span></small></button>
       <button type="button" class="arch-box" data-arch="cache" aria-pressed="false"><b>Valkey</b><small><span lang="ko">캐시&nbsp;· 끄면 메모리</span><span lang="en">Cache&nbsp;· or in&nbsp;memory</span></small></button></div>
   </div><div class="arch-notes copy-stack" id="arch-notes" aria-live="polite"></div></div>
-  <div class="capability-strip"><article><h3><span lang="ko">여러 클러스터, 같은 작업 흐름</span><span lang="en">One workflow across clusters</span></h3><p><span lang="ko">클러스터별 권한과 Namespace 범위를 지키며 리소스를 살펴봅니다. 로그, 터미널, Helm 릴리스도 선택한 클러스터에서 이어 갑니다.</span><span lang="en">Browse within each cluster’s permissions and namespace scope. Continue into logs, terminals and Helm releases on the selected cluster.</span></p></article><article><h3><span lang="ko">비용·정책·관측을 함께</span><span lang="en">Cost, policy and observability</span></h3><p><span lang="ko">리소스를 보면서 OpenCost 비용, Kyverno 정책 보고서, Prometheus 지표를 확인하세요. Loki 로그를 연결하고 로그 줄에 Jaeger 링크를 붙일 수 있습니다. AI는 Tempo 트레이스를 읽습니다.</span><span lang="en">Read OpenCost allocations, Kyverno reports and Prometheus metrics alongside resources. Connect Loki logs, let the AI read Tempo traces, and link log lines to Jaeger.</span></p><small><span lang="ko">해당 도구의 설치와 클러스터 연결 설정이 필요합니다.</span><span lang="en">Requires the corresponding tools and cluster connections.</span></small></article><article><h3><span lang="ko">특수한 리소스까지</span><span lang="en">Beyond everyday workloads</span></h3><p><span lang="ko">같은 콘솔에서 기본 워크로드부터 GPU와 DRA 자원, Gateway API, 네트워크 흐름까지 확인해 별도 도구를 오갈 일이 줄어듭니다.</span><span lang="en">Explore GPU and DRA resources, Gateway API and network flows in the same console as everyday workloads.</span></p><small><span lang="ko">GPU 드라이버·해당 CRD·흐름 제공자 등 기능별 조건이 있습니다.</span><span lang="en">Requires the relevant GPU drivers, CRDs or flow providers.</span></small></article></div>
+  <div class="capability-strip"><article><h3><span lang="ko">여러 클러스터, 같은 작업 흐름</span><span lang="en">One workflow across clusters</span></h3><p><span lang="ko">클러스터별 권한과 Namespace 범위를 지키며 리소스를 살펴봅니다. 로그, 터미널, Helm 릴리스도 선택한 클러스터에서 이어 갑니다.</span><span lang="en">Browse within each cluster’s permissions and namespace scope. Continue into logs, terminals and Helm releases on the selected cluster.</span></p></article><article><h3><span lang="ko">비용·정책·관측을 함께</span><span lang="en">Cost, policy and observability</span></h3><p><span lang="ko">리소스를 보면서 OpenCost 비용, Kyverno 정책 보고서, Prometheus 지표를 확인하세요. Loki나 VictoriaLogs에서 로그를 찾고, AI는 Tempo와 Jaeger, VictoriaTraces의 트레이스를 읽습니다.</span><span lang="en">Read OpenCost allocations, Kyverno reports and Prometheus metrics alongside resources. Search logs in Loki or VictoriaLogs, and let the AI read traces from Tempo, Jaeger or VictoriaTraces.</span></p><small><span lang="ko">해당 도구의 설치와 클러스터 연결 설정이 필요합니다.</span><span lang="en">Requires the corresponding tools and cluster connections.</span></small></article><article><h3><span lang="ko">특수한 리소스까지</span><span lang="en">Beyond everyday workloads</span></h3><p><span lang="ko">같은 콘솔에서 기본 워크로드부터 GPU와 DRA 자원, Gateway API, 네트워크 흐름까지 확인해 별도 도구를 오갈 일이 줄어듭니다.</span><span lang="en">Explore GPU and DRA resources, Gateway API and network flows in the same console as everyday workloads.</span></p><small><span lang="ko">GPU 드라이버·해당 CRD·흐름 제공자 등 기능별 조건이 있습니다.</span><span lang="en">Requires the relevant GPU drivers, CRDs or flow providers.</span></small></article></div>
 </section>
 
 <section class="features" id="features">
@@ -305,8 +305,8 @@
         <div class="thumb"><video muted playsinline preload="none" data-poster="media/logs.jpg" data-src="media/logs.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Live logs</span><span lang="ko">실시간 로그</span></h3>
-          <p lang="en">Logs stream in from Cluster View. With Loki, search the logs of pods already gone.</p>
-          <p lang="ko">Cluster View에서 로그를 실시간으로 따라가세요. Loki를 연결하면 이미 사라진 파드의 로그까지 찾을 수 있습니다.</p>
+          <p lang="en">Logs stream in from Cluster View. With Loki or VictoriaLogs, search the logs of pods already gone.</p>
+          <p lang="ko">Cluster View에서 로그를 실시간으로 따라가세요. Loki나 VictoriaLogs를 연결하면 이미 사라진 파드의 로그까지 찾을 수 있습니다.</p>
           <ol class="steps">
             <li data-step="stream"><span lang="en">Requests as they arrive</span><span lang="ko">들어오는 요청을 실시간으로</span></li>
             <li data-step="crash"><span lang="en">Why checkout-api stops</span><span lang="ko">checkout-api가 멈추는 이유 찾기</span></li>
@@ -379,14 +379,18 @@
       <h2><span lang="en">Also in the box</span><span lang="ko">이 밖에도</span></h2>
     </div>
     <div class="tiles">
-      <div class="tile"><b>MCP</b><span lang="en">Turn it on, and Claude Code or Cursor use the chat's read tools with an API key, under its owner's permissions</span><span lang="ko">켜면 Claude Code와 Cursor도 API 키 소유자의 권한으로 같은 읽기 도구를 씁니다</span></div>
+      <div class="tile"><b>MCP</b><span lang="en">Turn it on, and Claude Code or Cursor use the chat's read tools under your permissions, with an API key or, once enabled, a browser sign-in</span><span lang="ko">켜면 Claude Code와 Cursor도 내 권한으로 같은 읽기 도구를 씁니다. API 키로 연결하고, 설정하면 브라우저 로그인도 됩니다</span></div>
       <div class="tile"><b>SSO</b><span lang="en">Keycloak, Google, Entra ID, Okta over OIDC</span><span lang="ko">Keycloak, Google, Entra ID, Okta 계정으로 로그인</span></div>
       <div class="tile"><b>GPU &amp; DRA</b><span lang="en">GPU nodes, usage and DRA resources</span><span lang="ko">GPU 노드와 사용률, DRA 리소스까지</span></div>
       <div class="tile"><b>Policy Reports</b><span lang="en">Kyverno and Trivy Operator results</span><span lang="ko">Kyverno와 Trivy Operator 결과를 한곳에서</span></div>
       <div class="tile"><b>Cost</b><span lang="en">OpenCost per namespace and workload</span><span lang="ko">OpenCost로 보는 Namespace·워크로드별 비용</span></div>
       <div class="tile"><b>Argo CD guard</b><span lang="en">Once turned on, warn or block edits to objects Argo CD manages</span><span lang="ko">켜 두면 Argo CD가 관리하는 리소스는 수정 전에 경고하거나 막습니다</span></div>
-      <div class="tile"><b>Logs &amp; traces</b><span lang="en">Loki logs in the console and the AI, Tempo traces for the AI, trace links to Jaeger</span><span lang="ko">Loki 로그는 콘솔과 AI가, Tempo 트레이스는 AI가 읽고, Jaeger로는 링크를 엽니다</span></div>
+      <div class="tile"><b>Logs &amp; traces</b><span lang="en">Logs from Loki or VictoriaLogs in the console and the AI. Traces from Tempo, Jaeger or VictoriaTraces for the AI</span><span lang="ko">Loki와 VictoriaLogs 로그는 콘솔과 AI가 읽고, Tempo와 Jaeger, VictoriaTraces의 트레이스는 AI가 읽습니다</span></div>
       <div class="tile"><b>English · 한국어</b><span lang="en">The console in both languages</span><span lang="ko">콘솔 전체를 두 언어로</span></div>
+      <div class="tile"><b><span lang="en">Alert incidents</span><span lang="ko">알림 묶음</span></b><span lang="en">Related alerts grouped into one incident, with one AI investigation for all of them when you ask</span><span lang="ko">관련 있는 알림을 한 사건으로 묶고, 버튼을 누르면 AI가 묶음 전체를 한 번에 조사합니다</span></div>
+      <div class="tile"><b><span lang="en">Backup AI models</span><span lang="ko">예비 AI 모델</span></b><span lang="en">When a provider refuses a call, the next model on your list answers</span><span lang="ko">공급자가 호출을 거절하면 정해 둔 다음 모델이 이어서 답합니다</span></div>
+      <div class="tile"><b>Network Path</b><span lang="en">Follow an Ingress or Service to its pods and find the first hop that stops it. Alpha, off by default</span><span lang="ko">Ingress나 Service에서 파드까지 따라가 처음 막히는 곳을 찾습니다. 알파 기능이며 기본은 꺼져 있습니다</span></div>
+      <div class="tile"><b><span lang="en">Color modes</span><span lang="ko">색 모드</span></b><span lang="en">Default, dark, light and a high contrast mode for low vision</span><span lang="ko">기본, 어두운 색, 밝은 색과 저시력 사용자를 위한 고대비 모드</span></div>
     </div>
   </section>
 
@@ -404,18 +408,18 @@
         </div>
         <button type="button" class="copy" data-copy-tab aria-label="Copy"><span lang="en">Copy</span><span lang="ko">복사</span></button>
       </div>
-      <pre class="tab-panel active" data-panel="helm"><code><span class="prompt">$</span> helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.3 \
+      <pre class="tab-panel active" data-panel="helm"><code><span class="prompt">$</span> helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
     --namespace kubeast --create-namespace</code></pre>
-      <pre class="tab-panel" data-panel="script"><code><span class="prompt">$</span> curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.3/install.sh
+      <pre class="tab-panel" data-panel="script"><code><span class="prompt">$</span> curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/install.sh
 <span class="prompt">$</span> less install.sh   <span class="comment"># read it first</span>
 <span class="prompt">$</span> bash install.sh</code></pre>
-      <pre class="tab-panel" data-panel="docker"><code><span class="prompt">$</span> git clone --branch v0.8.3 --depth 1 https://github.com/junginho0901/Kubeast.git
+      <pre class="tab-panel" data-panel="docker"><code><span class="prompt">$</span> git clone --branch v0.8.4 --depth 1 https://github.com/junginho0901/Kubeast.git
 <span class="prompt">$</span> cd Kubeast
 <span class="prompt">$</span> ./install-docker.sh   <span class="comment"># then connect a cluster on the Setup page</span></code></pre>
     </div>
     <p class="install-note">
-      <span lang="en">The admin password, more clusters, turning on AI and connecting a cluster to Docker: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.3/docs/getting-started.md">Getting started →</a></span>
-      <span lang="ko">관리자 비밀번호, 클러스터 추가, AI 설정, Docker에 클러스터 연결까지: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.3/docs/ko/getting-started.md">시작 가이드 →</a></span>
+      <span lang="en">The admin password, more clusters, turning on AI and connecting a cluster to Docker: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.4/docs/getting-started.md">Getting started →</a></span>
+      <span lang="ko">관리자 비밀번호, 클러스터 추가, AI 설정, Docker에 클러스터 연결까지: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.4/docs/ko/getting-started.md">시작 가이드 →</a></span>
     </p>
   </section>
 
@@ -445,7 +449,7 @@
     </details>
     <details>
       <summary><span lang="en">How much does it need?</span><span lang="ko">자원은 얼마나 필요한가요?</span></summary>
-      <div class="answer"><p lang="en">A minimal install without AI fits on a small node; measured numbers per install size are in <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.3/docs/architecture.md">Architecture</a>.</p><p lang="ko">AI를 뺀 최소 설치라면 작은 노드 하나로 충분합니다. 설치 구성별 실측값은 <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.3/docs/ko/architecture.md">아키텍처 문서</a>에서 확인하세요.</p></div>
+      <div class="answer"><p lang="en">A minimal install without AI fits on a small node; measured numbers per install size are in <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.4/docs/architecture.md">Architecture</a>.</p><p lang="ko">AI를 뺀 최소 설치라면 작은 노드 하나로 충분합니다. 설치 구성별 실측값은 <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.4/docs/ko/architecture.md">아키텍처 문서</a>에서 확인하세요.</p></div>
     </details>
     <details>
       <summary><span lang="en">Is it free?</span><span lang="ko">무료인가요?</span></summary>
@@ -458,7 +462,7 @@
   <div class="foot-brand"><img id="footer-mark" src="icon.svg" alt="" width="22" height="22"> Kubeast</div>
   <nav>
     <a href="https://github.com/junginho0901/Kubeast">GitHub</a>
-    <a class="doc" data-doc="" href="https://github.com/junginho0901/Kubeast/tree/v0.8.3/docs"><span lang="en">Docs</span><span lang="ko">문서</span></a>
+    <a class="doc" data-doc="" href="https://github.com/junginho0901/Kubeast/tree/v0.8.4/docs"><span lang="en">Docs</span><span lang="ko">문서</span></a>
     <a href="https://github.com/junginho0901/Kubeast/releases">Releases</a>
     <span>MIT License</span>
   </nav>
