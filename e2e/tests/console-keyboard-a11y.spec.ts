@@ -167,8 +167,14 @@ test('Advanced Search: Tab leaves the expression field, and takes a marked sugge
 
 test('Resource Graph: the small map is left out at 390 px, where it lay over the boxes', async ({ page }) => {
   await page.goto('/cluster/resource-graph?cluster=self&namespace=kube-system')
-  const map = page.locator('.react-flow__minimap')
-  await expect(map).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.react-flow__minimap')).toBeVisible({ timeout: 30_000 })
+  // what a click near the graph's bottom right corner, the map's place, lands on
+  const atCorner = () => page.locator('.react-flow').evaluate((graph) => {
+    const box = graph.getBoundingClientRect()
+    const hit = document.elementFromPoint(box.right - 60, Math.min(box.bottom, innerHeight) - 60)
+    return hit?.closest('.react-flow__minimap') ? 'the map' : hit?.closest('.react-flow') ? 'the graph' : 'something else'
+  })
+  await expect.poll(atCorner).toBe('the map')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(map).toBeHidden()
+  await expect.poll(atCorner).toBe('the graph')
 })
