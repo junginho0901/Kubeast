@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
+import { ClusterMapError } from './ClusterMapError'
+import { ClusterNodesNotRead } from './ClusterNodesNotRead'
 import { usePermission } from '@/hooks/usePermission'
 import { useCanExecPod } from '@/hooks/useCanCreate'
 import { useClusterView } from './ClusterViewContext'
@@ -48,13 +52,13 @@ export function ClusterViewBody() {
   }, [searchQuery])
 
   // Data queries
-  const { namespaces, summary, nodes, isLoading } = useClusterPodsQuery({ selectedNamespace, search })
+  const { namespaces, summary, nodes, nodesError, readNodesAgain, isLoading, summaryError, summaryErrorAt, readSummaryAgain } = useClusterPodsQuery({ selectedNamespace, search })
   const { manifest, describeData, describeError, podRead } = usePodDetailQueries({ selectedPod, showManifest, showDescribe })
   // a window opened from a box's row reads the pod before it shows its containers
   usePodDetailRead({ selectedPod, read: podRead, choice: { activeTab, selectedContainer, execContainer }, setSelectedPod, setSelectedContainer, setExecContainer })
 
   // AI floating widget snapshot
-  useClusterAIContext({ nodes, summary, selectedNamespace, search })
+  useClusterAIContext({ nodes, summary, selectedNamespace, search, summaryError, nodesError })
 
   // Derived: the node boxes and map cells in order
   const entries = useClusterDerived({ summary, nodes, search })
@@ -69,7 +73,13 @@ export function ClusterViewBody() {
     <div className="space-y-6">
       <ClusterViewHeader namespaces={namespaces} />
 
-      {isLoading ? (
+      <RefreshFailure failure={summary ? failureOf(summaryError, summaryErrorAt) : null} />
+
+      {nodesError && !Array.isArray(nodes) && <ClusterNodesNotRead error={nodesError} onRetry={() => void readNodesAgain()} tr={tr} />}
+
+      {summaryError && !summary ? (
+        <ClusterMapError error={summaryError} onRetry={() => void readSummaryAgain()} tr={tr} />
+      ) : isLoading ? (
         <div className="flex flex-col items-center justify-center h-full min-h-[300px]">
           <RefreshCw className="w-8 h-8 text-primary-400 animate-spin mb-4" />
           <p className="text-slate-400">{tr('clusterView.loading', 'Loading data...')}</p>

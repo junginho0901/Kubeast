@@ -14,6 +14,11 @@ func logWords(loki, victoriaLogs string) string {
 	return loki
 }
 
+// logStoreKindIsVictoriaLogs says whether an answer's log store is VictoriaLogs, by the rule logWordsFor reads the words by.
+func logStoreKindIsVictoriaLogs(backend string) bool {
+	return backend == "victorialogs" || (backend == "" && logStoreIsVictoriaLogs())
+}
+
 // logWordsFor is logWords for an answer that names its cluster's log store kind (k8s-service's `backend`): loki or
 // victorialogs decide the words, an answer that names none leaves it to the installation's kind.
 func logWordsFor(backend, loki, victoriaLogs string) string {

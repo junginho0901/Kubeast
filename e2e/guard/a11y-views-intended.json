@@ -1,3 +1,11 @@
 {
-  "rules": []
+  "rules": [
+    {
+      "spec": "aria-tree",
+      "view": "^/account$",
+      "finding": "High contrast",
+      "why": "Account's Color mode lists a fourth radio, High contrast, beside the three it had",
+      "pr": "0.8.4 high contrast colour mode"
+    }
+  ]
 }

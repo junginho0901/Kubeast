@@ -38,6 +38,11 @@ DEFS = {
         "type": ["array", "string", "null"],
     },
     "map": {"type": ["object", "null"]},
+    "stringMap": {
+        "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
+        "type": ["object", "null"],
+        "additionalProperties": {"type": ["string", "null"]},
+    },
 }
 
 # The templates check these themselves and say what to set (pdb.yaml, _helpers.tpl kubeast.preStopSeconds,
@@ -84,6 +89,9 @@ JOINED = [
     "multicluster.execCommands",
 ]
 
+# Maps copied into the manifest where Kubernetes takes strings only.
+STRING_MAPS = ["podAnnotations.*"]
+
 # Whole-number defaults that may take a fraction: the PromQL threshold.
 FRACTION = ["metrics.prometheusRule.p95Seconds"]
 
@@ -104,7 +112,7 @@ def node(value, path):
         return None
     if isinstance(value, dict):
         if not value:
-            return ref("map")
+            return ref("stringMap" if matches(path, STRING_MAPS) else "map")
         props = {}
         for k, v in value.items():
             s = node(v, f"{path}.{k}" if path else str(k))

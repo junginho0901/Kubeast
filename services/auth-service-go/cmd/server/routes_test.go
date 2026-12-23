@@ -283,7 +283,10 @@ func TestMeAnswersAKeyTokenWithTheKeysOwnReach(t *testing.T) {
 		{match: "FROM role_permissions", oids: []uint32{uint32(pgtype.TextOID)}, rows: [][]any{{"admin.users.read"}, {readPerm}, {wide}}},
 		{match: "SELECT cluster_id, role_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.Int4OID), uint32(pgtype.TextArrayOID)},
 			rows: [][]any{{"c", 3, nil}, {"prod", 3, nil}}},
-		{match: "SELECT ucr.cluster_id, ro.name", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID)}, rows: [][]any{{"c", "Admin"}, {"prod", "Admin"}}},
+		// the one read of each grant with its role's name, namespaces and permissions
+		{match: "ucr.namespaces, rp.permission", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID), uint32(pgtype.TextOID)},
+			rows: [][]any{{"c", "Admin", nil, "admin.users.read"}, {"c", "Admin", nil, readPerm}, {"c", "Admin", nil, wide},
+				{"prod", "Admin", "{shop}", "admin.users.read"}, {"prod", "Admin", "{shop}", readPerm}, {"prod", "Admin", "{shop}", wide}}},
 		{match: "SELECT cluster_id, namespaces FROM user_cluster_roles", oids: []uint32{uint32(pgtype.TextOID), uint32(pgtype.TextArrayOID)}, rows: [][]any{{"prod", "{shop}"}}},
 	}
 	type me struct {
@@ -342,6 +345,8 @@ func TestAPIKeyTokenStaysOutOfAdminRoutes(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{http.MethodGet, "/admin/users"},
 		{http.MethodGet, "/admin/audit-logs"},
+		{http.MethodGet, "/admin/organizations?type=all"},
+		{http.MethodGet, "/admin/organizations/1/members"},
 		{http.MethodPut, "/admin/users/target/cluster-roles/c"},
 		{http.MethodDelete, "/admin/users/owner/api-keys/other-key"},
 		{http.MethodPost, "/admin/access-requests/r1/approve"},

@@ -2,7 +2,9 @@ package k8s
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -85,6 +87,37 @@ func TestPrometheusMetricNames_ScopedFilteredWithMetadata(t *testing.T) {
 	got, _, err = s.PrometheusMetricNames(context.Background(), "node", 10)
 	if err != nil || len(got) != 1 || got[0].Name != "node_load1" || got[0].Type != "" {
 		t.Fatalf("no metadata = %+v %v", got, err)
+	}
+}
+
+// With parts, the names that hold every part in order are taken over all the names the store has (after the names that
+// hold the pattern), and a list cut at its limit counts the names it leaves out by their first word, the largest first.
+func TestPrometheusMetricNamesFor_PartsOverAllNamesAndTheUnlistedByFirstWord(t *testing.T) {
+	names := []string{}
+	for i := 0; i < 300; i++ {
+		names = append(names, fmt.Sprintf("a_%03d", i)) // before the wanted names, past any first 200
+	}
+	names = append(names, "x_request_duration_milliseconds_bucket", "x_duration_bucket", "y_bucket_duration", "solo", "k:rule_total", "k:rule_other")
+	raw, _ := json.Marshal(names)
+	f := &fakeStore{paths: map[string]string{"/api/v1/label/__name__/values": string(raw)}}
+	s := storeService(t, f, "")
+	got, total, starts, err := s.PrometheusMetricNamesFor(context.Background(), "duration_bucket", []string{"duration", "bucket"}, 50, 8)
+	if err != nil || total != 2 || starts != nil || len(got) != 2 || got[0].Name != "x_duration_bucket" || got[1].Name != "x_request_duration_milliseconds_bucket" {
+		t.Fatalf("parts: %+v %d %v %v", got, total, starts, err)
+	}
+	got, total, starts, err = s.PrometheusMetricNamesFor(context.Background(), "", nil, 50, 2)
+	if err != nil || total != 306 || len(got) != 50 || starts == nil || starts.Count != 256 {
+		t.Fatalf("cut: %d names, total %d, %+v %v", len(got), total, starts, err)
+	}
+	if starts.ByPrefix[0] != (PromNameStart{Prefix: "a", Count: 250}) || len(starts.ByPrefix) != 2 || starts.Other != 3 {
+		t.Fatalf("by first word: %+v", starts)
+	}
+	// without a start count asked, or a cut list, none is made
+	if _, _, starts, _ := s.PrometheusMetricNamesFor(context.Background(), "", nil, 50, 0); starts != nil {
+		t.Fatalf("starts without asking: %+v", starts)
+	}
+	if _, _, starts, _ := s.PrometheusMetricNamesFor(context.Background(), "solo", nil, 50, 8); starts != nil {
+		t.Fatalf("starts of a list that is not cut: %+v", starts)
 	}
 }
 

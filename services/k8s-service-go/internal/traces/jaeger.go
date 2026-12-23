@@ -314,7 +314,7 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 		return res, err
 	}
 	if most >= n {
-		res.EffectiveQuery += fmt.Sprintf("; the store's limit of %d traces was reached: older traces were not read, narrow with name, duration or a shorter window", n)
+		res.EffectiveQuery += fmt.Sprintf("; the store's limit of %d traces was reached: other matching traces, maybe newer, may not have been read, narrow with name, duration or a shorter window", n)
 	}
 	type found struct {
 		first time.Time // the earliest span of the scope
@@ -420,7 +420,7 @@ func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope
 func (j *jaeger) tags(ctx context.Context, p jaegerProxy, tag, namespace string) (TagsResult, error) {
 	switch tag {
 	case "":
-		return TagsResult{Scopes: map[string][]string{"resource": {"service.name"}, "intrinsic": {"duration", "name", "status"}}}, nil
+		return TagsResult{Scopes: map[string][]string{"resource": {"service.name"}, "intrinsic": {"duration", "name", "status"}}, FixedList: true}, nil
 	case "service.name", "resource.service.name":
 	default:
 		return TagsResult{}, fmt.Errorf("values of %s are not served by Jaeger's query API: %w", tag, ErrNotServed)

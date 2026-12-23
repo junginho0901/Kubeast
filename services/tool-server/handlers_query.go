@@ -56,8 +56,8 @@ func listArgs(ctx context.Context, args map[string]interface{}) ([]string, strin
 	return cmd, scope, nil
 }
 
-// getJSONList runs kubectl get -o json and decodes the list, without the values of any Secret in it: what is computed
-// from it next (a jq program, a group) can only see their key names.
+// getJSONList runs kubectl get -o json and decodes the list masked: what is computed from it next (a jq program, a
+// group) sees no value the answer's masking would hide, and of a Secret only its key names.
 func getJSONList(ctx context.Context, headers http.Header, cmd []string, kind, namespace string) (map[string]interface{}, string, error) {
 	out, err := runKubectl(ctx, headers, append(cmd, "-o", "json")...)
 	if err != nil {
@@ -74,11 +74,15 @@ func getJSONList(ctx context.Context, headers http.Header, cmd []string, kind, n
 	if i := strings.Index(out, "{"); i > 0 {
 		out = out[i:]
 	}
+	masked, ok := maskRead(ctx, out)
+	if !ok {
+		return nil, "", fmt.Errorf("kubectl get -o json: unreadable output")
+	}
 	var list map[string]interface{}
-	if err := json.Unmarshal([]byte(out), &list); err != nil {
+	if err := json.Unmarshal([]byte(masked), &list); err != nil {
 		return nil, "", fmt.Errorf("kubectl get -o json: unreadable output: %w", err)
 	}
-	countReadMasks(ctx, redact.StripSecrets(list))
+	redact.StripSecrets(list) // again on what was decoded: a Secret's values never reach a filter
 	return list, "", nil
 }
 
@@ -163,6 +167,9 @@ func handleJQQuery(ctx context.Context, args map[string]interface{}, headers htt
 	if matches == 0 {
 		out["hint"] = "The expression matched nothing. Check the field path against k8s_get_resource_yaml of one object, or loosen the select()."
 	}
+	if readsMaskedValues(ctx, expr) && !showsMask(answer.Results) {
+		out["masked_values"] = maskedValuesNote
+	}
 	return marshalJSON(out)
 }
 
@@ -186,11 +193,11 @@ func handleTabularQuery(ctx context.Context, args map[string]interface{}, header
 	if out, stop, err := listTooMany(ctx, headers, args, scope); stop {
 		return out, err
 	}
-	cmd = append(cmd, "-o", "custom-columns="+columns)
+	cmd = append(cmd, "-o", "custom-columns="+columns, computedChunk)
 	if v := argString(args, "sort_by", ""); v != "" {
 		cmd = append(cmd, "--sort-by="+v)
 	}
-	out, err := runKubectl(ctx, headers, cmd...)
+	out, err := runComputed(withComputedOutput(ctx), headers, cmd...)
 	if err != nil {
 		return explainFailure(ctx, headers, err, argString(args, "resource_type", ""), "", argString(args, "namespace", ""))
 	}
@@ -304,6 +311,9 @@ func handleCount(ctx context.Context, args map[string]interface{}, headers http.
 		}
 		out["group_by"] = path
 		out["groups"] = groups
+		if readsMaskedValues(ctx, path) {
+			out["masked_values"] = maskedValuesNote
+		}
 	}
 	return marshalJSON(out)
 }

@@ -12,11 +12,13 @@ import {
   ALL_EDGE_TYPES,
   ALL_KINDS,
   edgeLabel,
+  edgeStroke,
   edgeStyles,
   kindIcon,
   SOURCE_GROUPS,
   type GroupBy,
 } from './constants'
+import { useColorMode } from '@/utils/colorMode'
 import { useDismiss } from '@/hooks/useDismiss'
 
 interface NamespaceLite {
@@ -85,6 +87,7 @@ export function ResourceGraphHeader({
   setGroupPods,
 }: Props) {
   const { t } = useTranslation()
+  const colorMode = useColorMode()
   const nsDropdownRef = useRef<HTMLDivElement>(null)
 
   // Close the dropdown on a press outside or Escape
@@ -345,6 +348,7 @@ export function ResourceGraphHeader({
             <div className="flex flex-wrap gap-1.5">
               {ALL_EDGE_TYPES.map(type => {
                 const style = edgeStyles[type]
+                const stroke = edgeStroke(type, colorMode)
                 return (
                   <button
                     key={type}
@@ -359,12 +363,12 @@ export function ResourceGraphHeader({
                     <span
                       className="inline-block w-4 h-0.5"
                       style={{
-                        backgroundColor: style.stroke,
-                        borderTop: style.strokeDasharray ? `2px dashed ${style.stroke}` : undefined,
+                        backgroundColor: stroke,
+                        borderTop: style.strokeDasharray ? `2px dashed ${stroke}` : undefined,
                         height: style.strokeDasharray ? 0 : 2,
                       }}
                     />
-                    <span style={{ color: edgeTypeFilters.has(type) ? style.stroke : undefined }}>
+                    <span style={{ color: edgeTypeFilters.has(type) && (colorMode === 'default' || colorMode === 'dark') ? stroke : undefined }}>
                       {edgeLabel(type, (k, f) => t(k, f))}
                     </span>
                   </button>

@@ -15,7 +15,7 @@ import ClusterHygiene from './ClusterHygiene'
 // sentence and no count, a failed one with the reason the page shows, and a report with its counts.
 
 // the cluster the page picks after its first paint (an effect, which a server render does not run)
-const pick = { cluster: '' }
+const pick = { cluster: '', tab: '', view: '', nulls: 0 }
 vi.mock('react', async (importOriginal) => {
   const real = await importOriginal<typeof import('react')>()
   return {
@@ -25,6 +25,17 @@ vi.mock('react', async (importOriginal) => {
         const cluster = pick.cluster
         pick.cluster = ''
         return real.useState(cluster)
+      }
+      // the tab, and the sign-off report viewed (the third state that starts as null: message, error, viewId)
+      if (initial === 'findings' && pick.tab) {
+        const tab = pick.tab
+        pick.tab = ''
+        return real.useState(tab)
+      }
+      if (initial === null && pick.view && ++pick.nulls === 3) {
+        const view = pick.view
+        pick.view = ''
+        return real.useState(view)
       }
       return real.useState(initial)
     },
@@ -94,5 +105,56 @@ describe('Cluster Hygiene, told to the floating chat', () => {
     expect(layer?.summary).toBe('cluster hygiene check — c1: critical 2, warning 1, info 0, exempt 0')
     expect(layer?.data?.scanning).toBeUndefined()
     expect(layer?.data?.findings_total).toBe(3)
+  })
+})
+
+// A read that fails when the page asks for it: the key is not known before the page builds it
+function failing(qc: QueryClient, which: 'history' | 'snapshot', status: number, detail: string, held?: unknown) {
+  const cache = qc.getQueryCache()
+  const build = cache.build.bind(cache) as (...a: unknown[]) => any
+  ;(cache as any).build = (client: unknown, options: { queryKey: unknown[] }, state: unknown) => {
+    const q = build(client, options, state)
+    if (options.queryKey[2] === which) q.setState({ ...q.state, data: held, status: 'error', error: { response: { status, data: { detail } }, message: detail }, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    return q
+  }
+}
+
+describe('Cluster Hygiene past sign-offs, told to the floating chat', () => {
+  it('says the sign-off list could not be read, not that the cluster was never signed off', () => {
+    pick.tab = 'history'
+    const { html, layer } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'history', 502, 'the store did not answer') })
+    expect(html).not.toContain('This cluster has not been signed off yet.')
+    expect(html).toContain('data-testid="hygiene-history-error"')
+    expect(layer?.data?.history_failed).toEqual({ status: 502, reason: 'the store did not answer' })
+  })
+  it('says a sign-off report that could not be read failed, not that it is still scanning', () => {
+    pick.view = 's1'
+    pick.nulls = 0
+    const { html, layer } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'snapshot', 502, 'the stored report did not answer') })
+    expect(html).not.toContain('Scanning...')
+    expect(html).toContain('the stored report did not answer')
+    expect(layer?.data?.scanning).toBeUndefined()
+    expect(layer?.data?.report_failed).toEqual({ status: 502, reason: 'the stored report did not answer' })
+  })
+  it('says a sign-off list read as empty and then not read again failed, not that it has no sign-offs', () => {
+    pick.tab = 'history'
+    const { html, layer } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'history', 502, 'the store did not answer', { items: [], total: 0, page: 1, limit: 10 }) })
+    expect(html).toContain('data-testid="hygiene-history-error"')
+    expect(layer?.data?.history_failed).toEqual({ status: 502, reason: 'the store did not answer' })
+    expect(layer?.data?.sign_offs_total).toBeUndefined()
+  })
+  it('offers Back to now when the stored report could not be read, and no "Nothing to show"', () => {
+    pick.view = 's1'
+    pick.nulls = 0
+    const { html } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'snapshot', 502, 'the stored report did not answer') })
+    expect(html).toContain('data-testid="hygiene-snapshot-back"')
+    expect(html).not.toContain('Nothing to show.')
+  })
+  it('says the sign-off list refresh failed beside the rows held', () => {
+    pick.tab = 'history'
+    const held = { items: [{ id: 'h1', reviewed_at: '2026-11-01T00:00:00Z', reviewed_by_email: 'a@example.test', note: '', counts: { critical: 1, warning: 0, info: 0, exempt: 0 } }], total: 1, page: 1, limit: 10 }
+    const { html } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'history', 502, 'the store did not answer', held) })
+    expect(html).toContain('data-testid="hygiene-history-row"')
+    expect(html).toContain('data-testid="refresh-failed"')
   })
 })

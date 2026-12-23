@@ -50,6 +50,12 @@
    "refused": ["<REDACTED:db_password>"]
   },
   {
+   "name": "apply an Alertmanager ConfigMap whose receiver address was masked",
+   "tool": "k8s_apply_manifest",
+   "args": {"yaml_content": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: alertmanager\n  namespace: monitoring\ndata:\n  alertmanager.yml: |\n    receivers:\n    - name: team-a\n      slack_configs:\n      - api_url: <REDACTED:alertmanager_secret>\n        channel: '#ops'\n"},
+   "refused": ["<REDACTED:alertmanager_secret>"]
+  },
+  {
    "name": "apply a Deployment whose env value was masked",
    "tool": "k8s_apply_manifest",
    "args": {"yaml_content": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  namespace: shop\nspec:\n  template:\n    spec:\n      containers:\n      - name: app\n        env:\n        - name: DB_PASSWORD\n          value: <REDACTED:DB_PASSWORD>\n"},

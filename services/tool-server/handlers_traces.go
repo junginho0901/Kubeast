@@ -35,7 +35,7 @@ func tracesGet(ctx context.Context, headers http.Header, namespace, path string,
 	}
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		if d := detailOf(body); status == http.StatusBadRequest && (strings.Contains(d, "outside your scope") || strings.Contains(d, "parent.")) {
@@ -72,8 +72,8 @@ func trimMatched(traces []map[string]interface{}) {
 	}
 }
 
-// handleTracesSearch runs a TraceQL search: the newest matching traces with
-// the spans that matched.
+// handleTracesSearch runs a TraceQL search: matching traces, up to the limit and not
+// always the newest (the stores promise no order), with the spans that matched.
 func handleTracesSearch(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	if traceInsights() && argString(args, "group", "") == "exceptions" {
 		return handleTraceExceptions(ctx, args, headers)
@@ -108,8 +108,11 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 	switch {
 	case len(reply.Traces) == 0:
 		result["hint"] = "No trace matched. Check attribute names and values with traces_tags, loosen the filter, or widen the window."
+		if why := tracesEmptyWhy(ctx, headers, namespace, traceql, q); why != "" {
+			result["empty_why"] = "No trace matched in the window." + why
+		}
 	case len(reply.Traces) == limit:
-		result["hint"] = fmt.Sprintf("The %d newest matches; there may be more. Narrow the filter or the window, or count them with traces_metrics.", limit)
+		result["hint"] = fmt.Sprintf("%d matches, not always the newest: the trace store does not promise an order, so there may be more, and newer ones. Narrow the filter or the window, or count them with traces_metrics.", limit)
 	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)
@@ -239,6 +242,11 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 		results, truncated = results[:promSeriesCap], true
 	}
 	cut := seriesCut(len(reply.Series), len(results), reply.Truncated, reply.SeriesTotal, maxPoints(results))
+	if resultDetails() {
+		if before := countPointsBefore(results, start); before > 0 {
+			cut = joinCut(cut, fmt.Sprintf("%d points timed before the window start; they may count its first step or the stretch before it", before))
+		}
+	}
 	for _, r := range results {
 		if pts, ok := r["points"].([]interface{}); ok && len(pts) > promPointsCap {
 			r["points"], truncated = thin(pts, promPointsCap), true
@@ -251,6 +259,9 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	if len(reply.Series) == 0 {
 		result["hint"] = "No series: no span matched. Check names with traces_tags, or widen the window."
+		if why := tracesEmptyWhy(ctx, headers, namespace, traceql, q); why != "" {
+			result["empty_why"] = "No span matched in the window." + why
+		}
 	}
 	if last := lastPointTime(results); last > 0 && end.Unix()-int64(last) >= 120 {
 		result["note"] = fmt.Sprintf("Points end at %s: the trace store leaves the newest spans out of TraceQL metrics (its end cutoff, 30 s by default, rounded down to whole steps). For the last %d minutes use traces_search or a shorter window.",
@@ -262,6 +273,35 @@ func handleTracesMetrics(ctx context.Context, args map[string]interface{}, heade
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)
+}
+
+// countPointsBefore is the number of points timed before start, left in the series. The store's step grid can begin
+// before the window's start. A store that times a point at the start of its step (Tempo up to 2.8; the 2.9 release notes
+// say the buckets are now calculated from data in the past instead of the future, and do not say what a point's time is
+// then) puts window data in such a point, so it is counted and kept, as the anomaly checks read the steps strictly
+// inside a window and leave the others out.
+func countPointsBefore(series []map[string]interface{}, start time.Time) int {
+	from := float64(start.Unix())
+	n := 0
+	for _, s := range series {
+		pts, _ := s["points"].([]interface{})
+		for _, p := range pts {
+			if m, ok := p.(map[string]interface{}); ok {
+				if t, ok := m["t"].(float64); ok && t < from {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// joinCut adds one more part to a cut text.
+func joinCut(cut, part string) string {
+	if cut == "" {
+		return part
+	}
+	return cut + "; " + part
 }
 
 // lastPointTime is the latest point time (unix seconds) over the series, 0 without points.
@@ -280,7 +320,7 @@ func lastPointTime(series []map[string]interface{}) float64 {
 	return last
 }
 
-// handleTracesCompare sums up how long matching spans took over the newest
+// handleTracesCompare sums up how long matching spans took over a sample of the
 // matching traces, with the fastest, typical and slowest samples.
 func handleTracesCompare(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	if traceInsights() && (argString(args, "slow_trace_id", "") != "" || argString(args, "base_trace_id", "") != "") {

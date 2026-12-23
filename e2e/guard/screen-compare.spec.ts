@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 
-import { comparePictures, compileIntended, FAINT_DELTA, FAINT_PIXELS, intendedWithin, TOLERANCE, type IntendedRule } from './screen-compare'
+import { boxesOf, comparePictures, compileIntended, FAINT_DELTA, FAINT_PIXELS, intendedWithin, mergeBoxes, saysLoading, TOLERANCE, type Box, type IntendedRule } from './screen-compare'
 
 // The picture comparison on its own, with pictures drawn in the browser: no cluster.
 
@@ -82,5 +82,35 @@ test.describe('the picture comparison', () => {
     expect(() => compileIntended([{ ...rule, within: ' ' }])).toThrow(/no element to keep to/)
     expect(() => intendedWithin([{ ...rule, within: '' }])).toThrow(/no element to keep to/)
     expect(() => intendedWithin([{ ...rule, pr: '' }])).toThrow(/reason and a PR/)
+  })
+
+  test('a covered element is covered where either build has it', () => {
+    const old = { x: 100.4, y: 50, width: 80, height: 20 }
+    const fresh = { x: 100.4, y: 50, width: 206.2, height: 62 }
+    expect(mergeBoxes([old], [fresh]), 'the two builds draw it at two sizes: one box over both').toEqual([{ x: 100, y: 50, width: 207, height: 62 }])
+    expect(mergeBoxes([], [fresh]), 'only the new build has it').toEqual([{ x: 100, y: 50, width: 207, height: 62 }])
+    expect(mergeBoxes([old, null], [null, fresh]).length, 'each element by its place in the list').toBe(2)
+    const at = (y: number): Box => ({ x: 0, y, width: 20, height: 16 })
+    expect(mergeBoxes([at(68), at(204)], [at(0), at(68), at(204)]), 'a different count: no pairing by order, every box kept').toEqual([at(68), at(204), at(0), at(68), at(204)])
+    expect(mergeBoxes([null], [null]), 'neither draws it').toEqual([])
+  })
+
+  test('a screen that says it is still reading is told from one that does not', () => {
+    for (const text of ['Loading...', 'Cluster\nReading the revisions...', 'Switching to default\u2026']) expect(saysLoading(text), text).toBe(true)
+    for (const text of ['Load logs', 'Loading logs failed', 'Reading list\nDone', '']) expect(saysLoading(text), text).toBe(false)
+  })
+
+  test('the boxes of the covered elements are taken at once, and an element a redraw removes is not waited for', async ({ page }) => {
+    // the last element is there for 6 ms and gone for 400 ms, again and again
+    await page.setContent(`<!doctype html><body style="margin:0"><div class="v" style="width:30px;height:10px"></div><div class="v" style="display:none"></div><div id="blink" class="v" style="width:5px;height:5px"></div>
+      <script>const b = document.getElementById('blink'); const p = b.parentNode; const flip = () => { if (b.isConnected) { b.remove(); setTimeout(flip, 400) } else { p.appendChild(b); setTimeout(flip, 6) } }; flip()</script></body>`)
+    const started = Date.now()
+    for (let i = 0; i < 400; i++) {
+      const boxes = await boxesOf(page, '.v')
+      expect(boxes[0], 'a drawn element has its box').toMatchObject({ width: 30, height: 10 })
+      expect(boxes[1], 'a hidden one has none').toBeNull()
+    }
+    expect(await boxesOf(page, '.nothing'), 'a selector that finds nothing').toEqual([])
+    expect(Date.now() - started, 'no wait for an element that went').toBeLessThan(5_000)
   })
 })

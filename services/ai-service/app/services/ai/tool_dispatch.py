@@ -17,6 +17,7 @@
 # 함수를 거친다. if-elif chain 의 function_name 은 tools.py 의 K8S_READONLY_TOOLS
 # / K8S_WRITE_TOOLS 의 name 과 매칭되어야 한다 (mismatch = silent failure).
 
+import hashlib
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from app.services.ai import console_links, limits, permissions, resolvers, trace_first, trace_insights
@@ -131,6 +132,13 @@ def _is_refusal(result) -> bool:
     return isinstance(result, str) and len(result) <= _REFUSAL_MAX_CHARS and tool_outcome(result)[0] != "success"
 
 
+def _grant_print(token) -> str:
+    """What the token grants in every cluster, the same for any order of its lists."""
+    held = [token.role, sorted(token.permissions), sorted((cid, sorted(p)) for cid, p in token.matrix.items()),
+            sorted((cid, sorted(n)) for cid, n in token.namespaces.items())]
+    return hashlib.sha256(repr(held).encode()).hexdigest()[:16]
+
+
 def _writes(tool_context) -> int:
     return getattr(tool_context, "writes", 0)
 
@@ -200,6 +208,9 @@ async def execute_function_with_context(
         # kept apart from the model's calls.
         if function_name == "timeline" and function_args.get("view") == "changes" and brief_more_on():
             cache_key = f"{cache_key}|brief"
+        # An answer is given again only under the grant it was read with.
+        if (token := getattr(service, "token", None)) is not None:
+            cache_key = f"{cache_key}|grant={_grant_print(token)}"
         # Named by the newest approved write too, so what a turn that does not know of it keeps or saves is not given after it.
         if after := getattr(tool_context, "after", 0):
             cache_key = f"{after}|{cache_key}"

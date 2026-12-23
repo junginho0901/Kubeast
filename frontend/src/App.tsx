@@ -52,12 +52,13 @@ function whenOn(module: ModuleContract, element: ReactElement) {
 }
 
 function App() {
-  // The confirm window sits under the page context too, so the floating chat can read which confirmation is open.
+  // The confirm window sits under the page context too, so the floating chat can read which confirmation is open,
+  // and under the cluster, whose switch closes it.
   return (
     <BrowserRouter>
       <PageContextProvider>
-      <ConfirmProvider>
       <ClusterProvider>
+      <ConfirmProvider>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
           <Route path="/setup" element={<RequireAuth><RequireAdmin page="/setup"><Setup /></RequireAdmin></RequireAuth>} />
@@ -75,8 +76,8 @@ function App() {
           </Route>
           </Routes>
         </Suspense>
-      </ClusterProvider>
       </ConfirmProvider>
+      </ClusterProvider>
       </PageContextProvider>
     </BrowserRouter>
   )

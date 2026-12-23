@@ -17,6 +17,10 @@ spec:
     metadata:
       labels:
         app: frontend
+      {{- with .Values.podAnnotations.frontend }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- include "kubeast.terminationGrace" . | nindent 6 }}

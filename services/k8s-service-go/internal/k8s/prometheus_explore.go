@@ -178,10 +178,13 @@ func (src *promSource) matchParam(sel string) (string, error) {
 	}
 	scopedStore := src.ext != nil && src.ext.labelValue != ""
 	if sel == "" {
-		if !scopedStore {
+		if !scopedStore && len(src.namespaces) == 0 {
 			return "", nil
 		}
-		return fmt.Sprintf(`{%s=%q}`, PrometheusClusterLabelName(), src.ext.labelValue), nil
+		sel = "{" + promNamespaceLabel + `=~".+"}`
+		if scopedStore {
+			sel = fmt.Sprintf(`{%s=%q}`, PrometheusClusterLabelName(), src.ext.labelValue)
+		}
 	}
 	return src.scoped(sel)
 }
@@ -219,32 +222,64 @@ type PromMetricInfo struct {
 // contains pattern (case-insensitive), up to limit, with their metadata.
 // total counts every match.
 func (s *Service) PrometheusMetricNames(ctx context.Context, pattern string, limit int) ([]PromMetricInfo, int, error) {
+	out, total, _, err := s.PrometheusMetricNamesFor(ctx, pattern, nil, limit, 0)
+	return out, total, err
+}
+
+// PromNameStarts counts the names a list leaves out by the word each starts with.
+type PromNameStarts struct {
+	Count    int             `json:"count"`
+	ByPrefix []PromNameStart `json:"by_prefix"`
+	Other    int             `json:"other_prefixes,omitempty"`
+}
+
+// PromNameStart is how many unlisted names start with one word (the text before the first underscore or colon).
+type PromNameStart struct {
+	Prefix string `json:"prefix"`
+	Count  int    `json:"count"`
+}
+
+// PrometheusMetricNamesFor is PrometheusMetricNames that also takes the names holding every one of parts in order
+// (after the names holding pattern as written, each group by name), over all the names the store has, and, with
+// startsMax above 0 and a list cut at limit, counts the names it leaves out by their first word, the startsMax largest
+// first (equal counts by word).
+func (s *Service) PrometheusMetricNamesFor(ctx context.Context, pattern string, parts []string, limit, startsMax int) ([]PromMetricInfo, int, *PromNameStarts, error) {
 	src := s.getPromSource(ctx)
 	if src == nil {
-		return nil, 0, nil
+		return nil, 0, nil, nil
 	}
 	match, err := src.matchParam("")
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	data, err := s.promGetData(ctx, src, "/api/v1/label/__name__/values?"+windowParams(match, 0, 0).Encode())
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	var names []string
 	if err := json.Unmarshal(data, &names); err != nil {
-		return nil, 0, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
+		return nil, 0, nil, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
 	}
 	p := strings.ToLower(strings.TrimSpace(pattern))
 	picked := names[:0]
+	var byParts []string
 	for _, n := range names {
-		if p == "" || strings.Contains(strings.ToLower(n), p) {
+		switch {
+		case p == "" || strings.Contains(strings.ToLower(n), p):
 			picked = append(picked, n)
+		case len(parts) > 1 && holdsPartsInOrder(n, parts):
+			byParts = append(byParts, n)
 		}
 	}
 	sort.Strings(picked)
+	sort.Strings(byParts)
+	picked = append(picked, byParts...)
 	total := len(picked)
+	var starts *PromNameStarts
 	if limit > 0 && len(picked) > limit {
+		if startsMax > 0 {
+			starts = nameStarts(picked[limit:], startsMax)
+		}
 		picked = picked[:limit]
 	}
 	// Metadata is optional (a remote-written store may have none): names alone then.
@@ -260,7 +295,50 @@ func (s *Service) PrometheusMetricNames(ctx context.Context, pattern string, lim
 		}
 		out = append(out, info)
 	}
-	return out, total, nil
+	return out, total, starts, nil
+}
+
+// holdsPartsInOrder reports whether every part is in name, each after the one before (case-insensitive).
+func holdsPartsInOrder(name string, parts []string) bool {
+	rest := strings.ToLower(name)
+	for _, part := range parts {
+		part = strings.ToLower(part)
+		i := strings.Index(rest, part)
+		if i < 0 {
+			return false
+		}
+		rest = rest[i+len(part):]
+	}
+	return true
+}
+
+// nameStarts counts names by the text before their first underscore or colon, the max largest groups first.
+func nameStarts(names []string, most int) *PromNameStarts {
+	count := map[string]int{}
+	for _, n := range names {
+		word := n
+		if i := strings.IndexAny(n, "_:"); i > 0 {
+			word = n[:i]
+		}
+		count[word]++
+	}
+	groups := make([]PromNameStart, 0, len(count))
+	for w, c := range count {
+		groups = append(groups, PromNameStart{Prefix: w, Count: c})
+	}
+	sort.Slice(groups, func(i, j int) bool {
+		if groups[i].Count != groups[j].Count {
+			return groups[i].Count > groups[j].Count
+		}
+		return groups[i].Prefix < groups[j].Prefix
+	})
+	out := &PromNameStarts{Count: len(names)}
+	if len(groups) > most {
+		out.Other = len(groups) - most
+		groups = groups[:most]
+	}
+	out.ByPrefix = groups
+	return out
 }
 
 // PrometheusLabels lists label names (label == "") or the values of one label

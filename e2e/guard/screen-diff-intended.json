@@ -1,3 +1,52 @@
 {
-  "rules": []
+  "rules": [
+    {
+      "screen": "^(default|dark|light) · (/account on |drawer )",
+      "within": "[role=\"radiogroup\"]:has([data-testid=\"color-mode-default\"])",
+      "why": "Account's Color mode lists a fourth choice, High contrast, beside the three it had; nothing else on the page changes",
+      "pr": "0.8.4 high contrast colour mode"
+    },
+    {
+      "screen": "^light · /cluster/resource-graph on ",
+      "why": "In light the graph's lines and box borders take darker values that keep 3:1 on white, and the legend",
+      "pr": "0.8.4 light Resource Graph lines",
+      "within": ".react-flow, div.absolute.bottom-4.left-4"
+    },
+    {
+      "screen": "^(default|dark|light) · ",
+      "within": "[data-testid=\"sidebar-nav\"] a[href=\"/\"]",
+      "why": "The sidebar's first entry is named Overview where 0.8.3 named it Dashboard; nothing else in the sidebar changes, and without this every screen reads as changed",
+      "pr": "0.8.4 Overview name"
+    },
+    {
+      "screen": "^(default|dark|light) · / on ",
+      "within": ".page-head h1",
+      "why": "The Overview page's heading reads Overview where 0.8.3 read Dashboard",
+      "pr": "0.8.4 Overview name"
+    },
+    {
+      "screen": "^(default|dark|light) · /alerts on ",
+      "within": "div:has(> [data-testid=\"alert-tab-all\"])",
+      "why": "The toolbar has an Incidents tab before Silences, so what follows it moves right",
+      "pr": "#1288"
+    },
+    {
+      "screen": "^(default|dark|light) · drawer (Pod|Service) ",
+      "within": "[data-testid=\"field-doc-hint\"]",
+      "why": "A help mark beside the fields Kubernetes describes; no row grows",
+      "pr": "#1287"
+    },
+    {
+      "screen": "^(default|dark|light) · /admin/clusters on ",
+      "within": "table th:nth-child(n+3):nth-child(-n+5), table td:nth-child(n+3):nth-child(-n+5)",
+      "why": "The API server address is no longer cut at 220px, so the width of the columns from API server to Created by moves; the rows and the other columns are compared",
+      "pr": "#1283"
+    },
+    {
+      "screen": "^(default|dark|light) · /cluster/network-path on ",
+      "within": "[data-testid=\"not-found\"]",
+      "why": "The address is NotFound in both builds; its button reads Go to Overview where 0.8.3 read Go to the dashboard, and its width differs",
+      "pr": "0.8.4 Overview name"
+    }
+  ]
 }

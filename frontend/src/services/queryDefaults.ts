@@ -56,6 +56,12 @@ export const queryDefaults = {
   retry: retryUnlessRefused(1),
 }
 
+/**
+ * The app's write defaults (main.tsx). A write goes out when it is pressed or fails there: TanStack Query's default
+ * holds one pressed offline and sends it when the connection is back, to the cluster selected by then.
+ */
+export const mutationDefaults = { networkMode: 'always' } as const
+
 /** `every`, or false once the read was refused: a timer that stops there. */
 export const unlessRefused = (error: unknown, every: number | false | undefined): number | false =>
   isForbiddenError(error) ? false : every ?? false

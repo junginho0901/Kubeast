@@ -134,7 +134,41 @@ WORST = {
     "url, letters and digits": lambda: "@://" + "A1" * (N // 2),
     "url, scheme repeated": lambda: "@" + "A://!:" * (N // 6),
     "url, the at sign last": lambda: "x://u:" + "A://!:" * (N // 6) + "@",
+    "alertmanager, header lists that never close": lambda: _am("    X:\n      secrets: [\n", N),
+    "alertmanager, closed header lists": lambda: _am("    X:\n      secrets: [a]\n", N),
+    "alertmanager, many header keys on a line": lambda: _am_line("  http_headers: {", "secrets: [a], " * (N // 14)),
+    "alertmanager, many unclosed quotes": lambda: _am_line("  http_headers: {", "secrets: ['a, " * (N // 14)),
+    "alertmanager, many dashes before a flow value": lambda: _am("      " + "- " * 1000 + "{secrets: [\n", N),
+    "alertmanager, proxy header lists that never close": lambda: _am("  proxy_connect_header:\n    X: [\n", N),
+    "alertmanager, many proxy collections on a line": lambda: _am_line("  a: {", "proxy_connect_header: {X: [a]}, " * (N // 32)),
+    "alertmanager, proxy collections that never close": lambda: _am_line("  a: {", "proxy_connect_header: {X: [a], " * (N // 32)),
+    "alertmanager, quoted items that never close": lambda: _am('      secrets:\n      - "a\n', N),
+    "alertmanager, commented lines": lambda: _am("    # secrets: [a, {url: b}, c: d\n", N),
+    "alertmanager, many key-like quotes": lambda: _am_line("  a: {", 'url: "\\", ' * (N // 9)),
+    "alertmanager, many marks left over": lambda: _am("    X: <REDACTED:a>,\n", N),
+    "alertmanager, blanks in front of a mark": lambda: _am(" " * N + "password: abc x <REDACTED:a>\n", 1),
+    "alertmanager, dashes in front of a mark": lambda: _am("- " * (N // 2) + "x <REDACTED:a>\n", 1),
+    "alertmanager, a line of hashes": lambda: _am("    " + "#" * N + "x\n", 1),
+    "alertmanager, dashes as a secrets value": lambda: _am("    secrets: " + "- " * (N // 2) + "\n", 1),
+    "alertmanager, many header maps that never close": lambda: _am("    X: {secrets: [\n", N // 20),
+    "alertmanager, brackets behind anchors": lambda: _am_header_line("x " + "&[ " * (N // 3)),
+    "alertmanager, brackets behind tags": lambda: _am_header_line("x " + "!{ " * (N // 3)),
+    "alertmanager, commas and brackets after blanks": lambda: _am_header_line(" " * (N // 2) + "a" + ",[" * (N // 4)),
+    "alertmanager, blanks after a mark": lambda: _am_header_line("x: <REDACTED:a>" + " " * N + "y"),
 }
+
+
+def _am_header_line(rest):
+    return "receivers:\n- webhook_configs:\n  - http_config:\n      http_headers:\n        " + rest + "\n"
+
+
+def _am(line, n):
+    # the comment holds what the rule looks for before it reads a text at all
+    return "receivers:\n  http_headers: # _configs:\n" + line * (n // len(line))
+
+
+def _am_line(head, rest):
+    return "receivers:\n" + head + rest + "\n# _configs:\n"
 
 
 @pytest.mark.parametrize("name", list(WORST))
@@ -151,3 +185,31 @@ def test_long_line_secret_is_still_masked():
     assert "xxxxxxxx" not in out
     url = "postgres://u:" + "p" * 150_000 + "@host/db"
     assert "ppppppp" not in redact.redact_text(url, redact.Options())[0]
+
+
+# The earlier order of the key-value value's branches (commit 09879c8ea put the single comma first): the comma runs were
+# tried first and a line of trailing commas was read again once per comma. The test puts that order back in the pattern
+# and asks for the slowness, so a timing test above that no longer fails on it is found here.
+_KV_VALUE_COMMA_RUNS_FIRST = r'''(?:[^"\r\n \t,]++|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?=")|[ \t]*+,(?=[ \t]*+,))*+'''
+
+
+def _timed(pattern, text, runs=3):
+    best = None
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        pattern.sub("", text)
+        took = time.perf_counter() - t0
+        best = took if best is None else min(best, took)
+    return best
+
+
+def test_key_value_comma_order_mutant_is_found_by_the_timing_inputs():
+    assert redact._KV_VALUE in redact._KEY_VALUE_LINE.pattern
+    mutant = re.compile(redact._KEY_VALUE_LINE.pattern.replace(redact._KV_VALUE, _KV_VALUE_COMMA_RUNS_FIRST), re.M)
+    assert mutant.pattern != redact._KEY_VALUE_LINE.pattern
+    # Both patterns run on the same text in the same process, so the slowness is judged by their ratio and not by a
+    # wall-clock limit, which a slow or a fast runner moves (the real pattern is linear, the mutant takes the square).
+    text = "password: a" + "," * 20_000
+    mutant_time = _timed(mutant, text)
+    real_time = _timed(redact._KEY_VALUE_LINE, text)
+    assert mutant_time > 20 * max(real_time, 1e-4), (real_time, mutant_time)

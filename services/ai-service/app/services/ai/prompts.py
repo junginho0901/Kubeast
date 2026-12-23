@@ -15,7 +15,7 @@ import re
 from typing import Collection
 
 from app.services import cause_naming, edge_gap, switch
-from app.services.ai import cause_mode
+from app.services.ai import cause_mode, window_values
 from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, decisive_lines_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
 SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
@@ -458,10 +458,103 @@ def cause_questions_on() -> bool:
     return switch.env_on("AI_CAUSE_QUESTIONS")
 
 
+# The wider issue check (ISSUES_WIDER, chart features.issuesWider, off by default): the rows it adds, one line under the
+# `issues` guide line. Added only with the switch on, so with it off the prompt is the bytes it was.
+def issues_wider_on() -> bool:
+    return switch.env_on("ISSUES_WIDER")
+
+
+ISSUES_WIDER_LINE = (
+    "  - `issues` 행에는 `topic`(scheduling, missing_ref, condition, workload, storage, autoscaling, node)이 붙고, Pending 파드의 reason은 스케줄러가 못 놓은 까닭을 노드 수와 함께 말합니다. "
+    "`MissingReference` 행은 시작 못한 파드·HPA·Ingress가 이름으로 부르는데 클러스터에 없는 ConfigMap·Secret·ServiceAccount·PVC·Service·대상 워크로드이고, "
+    "Certificate·Application·Gateway·HTTPRoute·ScaledObject 행은 그 operator가 스스로 알린 실패입니다. 없는 것은 원인 후보이니 그 이름을 부른 객체를 먼저 읽으세요."
+)
+
+
 def _swapped(line: str, old: str, new: str) -> str:
     """line with its one `old` as `new` (a line that no longer holds it once is an error at import)."""
     before, after = line.split(old)
     return before + new + after
+
+
+# ai.windowValues (app/services/ai/window_values.py): the three lines that say where a trend, a metric and a trace figure
+# come from, with how a figure over a window is counted and where a percentile or a ratio comes from.
+_TREND_LINE = _line("- 수치의 추이")
+_PROMETHEUS_LINE = _line("- **Prometheus는 찾고 나서")
+_TRACE_LINE = _line("- **트레이스는 기준선부터")
+
+
+# ai.alertWhyOrder (AI_ALERT_WHY_ORDER, no cause mode needed): the order in which why an alert did not come is told apart,
+# a line of its own right after the Prometheus line.
+ALERT_WHY_ORDER_LINE = (
+    "- **알림이 왜 안 왔는지는 순서대로 가립니다**: 규칙이 울리나(`prometheus_rules`) → 무음(`alerts_list`의 silences=true, "
+    "다른 범위로 나온 무음도 그 알림의 레이블과 맞는지) → 억제·경로(Alertmanager 설정의 inhibit_rules·route·receivers, "
+    "그 설정을 담은 ConfigMap이나 Secret을 읽어서). 알림 저장소가 비면 저장소의 상태로는 무음·억제를 가릴 수 없으니, 설정을 읽지 않고 "
+    "경로·억제를 원인으로 대지 마세요. 원인 객체가 설정을 담은 ConfigMap·Secret이라도, 무엇이 잘못됐는지는 그 안의 규칙"
+    "(경로·억제 규칙·무음)으로 말하고 ConfigMap 이름만으로 끝내지 마세요."
+)
+
+
+# ai.alertWhyTiming (AI_ALERT_WHY_TIMING, only while ai.alertWhyOrder is on): one sentence at the end of that line, no new line.
+ALERT_WHY_TIMING_WORDS = (
+    " 모든 알림에서 실패하는 수신처라도 그 실패가 이 알림이 그치기 전부터 이어졌으면 늘 있던 고장이고, 이 알림이 왜 안 왔는지는 그 알림의 마지막 발송 시도"
+    "(Alertmanager 로그)나 마지막 알림이 언제 그쳤는지를 무음 시작(startsAt)·억제하는 알림의 시작과 견주어 그때 시작된 것을 대고, "
+    "범위가 all·pattern이거나 이 클러스터인 무음은 매처가 그 알림의 레이블과 맞으면 그 알림을 막습니다."
+)
+
+
+# ai.causeEvidenceVerbatim (AI_CAUSE_EVIDENCE_VERBATIM, no cause mode needed): a line of its own after the Prometheus line, in the
+# chat's general prompt, so a value or ranking question gets it too.
+EVIDENCE_VERBATIM_LINE = (
+    "- **증거로 대는 줄은 도구 결과에 있는 그대로 옮기세요**: 이름·따옴표·문장부호까지 그대로 두고, 이름=값 꼴이나 "
+    "내 말로 고쳐 쓰지 마세요."
+)
+
+
+# ai.causeJsonQuotes (AI_CAUSE_JSON_QUOTES, with the cause mode): one more line after the evidence line, in the same place. A line copied
+# from a result into a JSON string keeps its quotes, which then are written escaped, or the object does not parse.
+JSON_QUOTES_LINE = (
+    "- **JSON 문자열에 결과의 줄을 옮길 때는 줄 안의 큰따옴표(\")와 역슬래시(\\)를 이스케이프하세요**(\\\", \\\\): "
+    "JSON 객체는 그대로 파싱돼야 합니다."
+)
+
+
+def json_quotes_on() -> bool:
+    """AI_CAUSE_JSON_QUOTES (chart ai.causeJsonQuotes, off by default) while AI_CAUSE_MODE is on, read with the one switch rule, at each use."""
+    from app.services.ai import cause_mode
+
+    return switch.env_on("AI_CAUSE_JSON_QUOTES") and cause_mode.on()
+
+
+def evidence_verbatim_on() -> bool:
+    """AI_CAUSE_EVIDENCE_VERBATIM (chart ai.causeEvidenceVerbatim, off by default), read with the one switch rule, at each use."""
+    return switch.env_on("AI_CAUSE_EVIDENCE_VERBATIM")
+
+
+def alert_why_timing_on() -> bool:
+    """AI_ALERT_WHY_TIMING (chart ai.alertWhyTiming, off by default) while AI_ALERT_WHY_ORDER is on, at each use."""
+    return switch.env_on("AI_ALERT_WHY_TIMING") and alert_why_order_on()
+
+
+def alert_why_order_on() -> bool:
+    """AI_ALERT_WHY_ORDER (chart ai.alertWhyOrder, off by default), read with the one switch rule, at each use."""
+    return switch.env_on("AI_ALERT_WHY_ORDER")
+
+
+def window_value_lines() -> dict:
+    """The lines of SYSTEM_MESSAGE as they read with ai.windowValues on; {} off."""
+    if not window_values.on():
+        return {}
+    scoped = window_values.scoped_on()  # ai.windowValuesScoped
+    return {
+        _TREND_LINE: _TREND_LINE + (
+            window_values.GAUGE_AVERAGE_TREND_WORDS if window_values.gauge_average_on()  # ai.windowValuesGaugeAverage
+            else window_values.SCOPED_TREND_WORDS if scoped else window_values.TREND_WORDS)
+        + (window_values.LATENCY_SOURCE_WORDS if window_values.latency_source_on() else ""),  # ai.latencySourceFind
+        _PROMETHEUS_LINE: _PROMETHEUS_LINE + window_values.HISTOGRAM_WORDS,
+        _TRACE_LINE: (_swapped(_TRACE_LINE, window_values.TRACE_TREND_OLD, window_values.TRACE_TREND_NEW)
+                      + window_values.TRACE_WORDS + (window_values.SCOPED_SOURCE_WORDS if scoped else "")),
+    }
 
 
 CAUSE_SECTION = """### 원인을 묻는 질문
@@ -640,6 +733,15 @@ def system_message() -> str:
             del lines[_TIME_RULE]
     if changes and quiet_changes_on():
         lines[_STATE_RULE] = lines.get(_STATE_RULE, _STATE_RULE) + "\n" + CONFIG_CHANGE_RULE
+    if issues_wider_on():
+        lines[_ISSUES_GUIDE] = lines.get(_ISSUES_GUIDE, _ISSUES_GUIDE) + "\n" + ISSUES_WIDER_LINE
+    lines.update(window_value_lines())
+    if alert_why_order_on():  # ai.alertWhyOrder: its own line after the Prometheus line, whatever windowValues put on that line
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + ALERT_WHY_ORDER_LINE + (ALERT_WHY_TIMING_WORDS if alert_why_timing_on() else "")
+    if evidence_verbatim_on():  # ai.causeEvidenceVerbatim: after whatever the lines above put on the Prometheus line
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + EVIDENCE_VERBATIM_LINE
+    if json_quotes_on():  # ai.causeJsonQuotes: after the evidence line when that is on too
+        lines[_PROMETHEUS_LINE] = lines.get(_PROMETHEUS_LINE, _PROMETHEUS_LINE) + "\n" + JSON_QUOTES_LINE
     if not lines:
         return SYSTEM_MESSAGE
     text = "\n".join(lines.get(line, line) for line in SYSTEM_MESSAGE.split("\n"))

@@ -31,7 +31,7 @@ func lokiGet(ctx context.Context, headers http.Header, namespace, path string, q
 	}
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
-		return "", false, err
+		return "", true, err
 	}
 	if status != http.StatusOK {
 		out, ok, ferr := featureFailure("logSearch", alternative, status, body)
@@ -142,6 +142,15 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		}
 		if causeDiscovery() && len(lines) > 0 {
 			addLogShapes(ctx, headers, result, lines, end)
+		}
+	}
+	if emptyResultWhy() && ((reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0)) {
+		result["empty_why"] = lokiEmptyWhy(logql, start, end, time.Duration(step)*time.Second)
+		if emptyResultWhyRead() && !logStoreKindIsVictoriaLogs(reply.Backend) { // the count read below asks for series, which a VictoriaLogs answer has none of
+			result["empty_why"] = result["empty_why"].(string) + lokiMoreWhy(ctx, headers, namespace, logql, start, end)
+		}
+		if emptyResultWhyKube() {
+			result["empty_why"] = result["empty_why"].(string) + kubeWhy(ctx, headers, kubeInputFromLogQL(logql, namespace, kubeWindow(start, end)))
 		}
 	}
 	if truncated {

@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
@@ -101,4 +102,48 @@ func (c Config) Validate() error {
 
 func isClusterOnlyRole(name string) bool {
 	return name == "Read" || name == "Write"
+}
+
+// DisableUnusableTeamSync turns the team sync off and says why when its settings cannot work: a bad value here must
+// not stop a sign-in, so the service starts without the sync (the chart refuses the same settings at render). It
+// returns "" when the sync is off or its settings are usable.
+func (c *Config) DisableUnusableTeamSync() string {
+	t := c.OIDC.TeamSync
+	if !c.OIDC.Enabled || !t.Enabled {
+		return ""
+	}
+	problem := ""
+	cg := c.OIDC.ClusterGroupPrefix
+	switch {
+	case t.MaxGroups < 1:
+		problem = fmt.Sprintf("OIDC_TEAM_MAX_GROUPS must be at least 1 (got %d)", t.MaxGroups)
+	case cg != "" && t.Prefix != "" && (strings.HasPrefix(t.Prefix, cg) || strings.HasPrefix(cg, t.Prefix)):
+		problem = fmt.Sprintf("OIDC_TEAM_GROUP_PREFIX %q overlaps OIDC_CLUSTER_GROUP_PREFIX %q: a cluster group would be a team", t.Prefix, cg)
+	case c.OIDC.GroupsClaim == "" && !c.OIDC.GoogleGroups.Enabled:
+		problem = "no source of groups: set OIDC_GROUPS_CLAIM, or OIDC_GOOGLE_GROUPS_ENABLED for Google"
+	case len(t.BadMapping) > 0:
+		// dropped, the entry would leave a mapping meant to narrow the sync empty, and every group would be a team
+		problem = fmt.Sprintf("OIDC_TEAM_GROUP_MAPPING %q: want <group>=<team name>", strings.Join(t.BadMapping, ","))
+	}
+	// two groups of one team name would leave out the people of one of them (a team has one group)
+	groups := make([]string, 0, len(t.Mapping))
+	for group := range t.Mapping {
+		groups = append(groups, group)
+	}
+	sort.Strings(groups)
+	byName := map[string]string{}
+	for _, group := range groups {
+		if problem == "" && cg != "" && strings.HasPrefix(group, cg) {
+			problem = fmt.Sprintf("OIDC_TEAM_GROUP_MAPPING group %q starts with OIDC_CLUSTER_GROUP_PREFIX %q", group, cg)
+		}
+		name := strings.TrimSpace(t.Mapping[group])
+		if first, dup := byName[name]; dup && problem == "" {
+			problem = fmt.Sprintf("OIDC_TEAM_GROUP_MAPPING groups %q and %q are both the team %q; a team has one group", first, group, name)
+		}
+		byName[name] = group
+	}
+	if problem != "" {
+		c.OIDC.TeamSync.Enabled = false
+	}
+	return problem
 }

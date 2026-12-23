@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test'
 // cluster, the namespace and the release and links to that cluster's release list (it was a bare "Release not found."
 // with no way back); switching back shows the release again. `default` keeps no Helm release (CLAUDE.md, e2e setup).
 
-const MODES = ['default', 'dark', 'light'] as const
+const MODES = ['default', 'dark', 'light', 'contrast'] as const
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
 
 type Release = { name: string; namespace: string }
@@ -68,7 +68,11 @@ test.describe('Helm release page across a cluster switch', () => {
       await page.goto(`/helm/releases/${rel.namespace}/${rel.name}?cluster=default`)
       await expect(page.getByTestId('helm-release-notFound-list')).toBeVisible({ timeout: 15000 })
       expect(await page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')).toBe(mode)
-      const result = await new AxeBuilder({ page }).withRules(['color-contrast']).include('main').analyze()
+      const result = await new AxeBuilder({ page })
+        .withRules(mode === 'contrast' ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast'])
+        .include('main')
+        .analyze()
+      if (mode === 'contrast') expect([...result.passes, ...result.violations, ...result.incomplete].some((r) => r.id === 'color-contrast-enhanced'), 'color-contrast-enhanced ran').toBe(true)
       low.push(...result.violations.flatMap((v) => v.nodes.map((n) => `${mode}: ${n.target.join(' ')}`)))
     }
     await page.evaluate(() => localStorage.removeItem('kubeast.colorMode'))

@@ -491,7 +491,7 @@ func TestTheSessionEndRowIsStoredAfterTheBrowserClosed(t *testing.T) {
 		t.Fatalf("write deadline = %v, want within %v", store.deadlines, auditAfterCloseTimeout)
 	}
 	if st := guarded.Status(context.Background()); st.WriteFailures != 0 {
-		t.Fatalf("write failures = %d (%s)", st.WriteFailures, st.LastError)
+		t.Fatalf("write failures = %d (%s)", st.WriteFailures, guarded.LastFailure())
 	}
 	if err := guarded.Ready(context.Background()); err != nil {
 		t.Fatalf("store marked broken: %v", err)
@@ -526,7 +526,7 @@ func TestAMutationsRowIsStoredAfterTheBrowserClosed(t *testing.T) {
 		t.Fatalf("write deadline = %v, want none: the request had none", store.deadlines)
 	}
 	if st := guarded.Status(context.Background()); st.WriteFailures != 0 {
-		t.Fatalf("write failures = %d (%s)", st.WriteFailures, st.LastError)
+		t.Fatalf("write failures = %d (%s)", st.WriteFailures, guarded.LastFailure())
 	}
 	if err := guarded.Ready(context.Background()); err != nil {
 		t.Fatalf("store marked broken: %v", err)

@@ -111,7 +111,7 @@ export default function ClusterHygiene() {
   // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage), so a count that wavers asks no new read
   const historyRead = serverPageRead(historyPage, historyTable.rowsPerPage, historyTable.fit)
   const historyKey = ['hygiene', cluster, 'history', historyPage, historyRead]
-  const { data: historyAnswer, isLoading: historyLoading } = useQuery({
+  const { data: historyAnswer, isLoading: historyLoading, error: historyError, errorUpdatedAt: historyErrorAt } = useQuery({
     queryKey: historyKey,
     queryFn: async () => ({
       ...(await api.listHygieneReviews(cluster, historyRead)),
@@ -127,7 +127,7 @@ export default function ClusterHygiene() {
   const history = (historyAnswer?.items ?? []).slice(0, historyLimit)
   const historyHasRows = history.length > 0
   useEffect(() => { if (historyHasRows) setHistoryRowsIn(true) }, [historyHasRows])
-  const { data: viewed } = useQuery({
+  const { data: viewed, error: viewedError } = useQuery({
     queryKey: ['hygiene', cluster, 'snapshot', viewId],
     queryFn: () => api.getHygieneSnapshot(cluster, viewId as string),
     enabled: !!cluster && !!viewId,
@@ -200,8 +200,8 @@ export default function ClusterHygiene() {
 
   // Before a report: the first scan (or a sign-off's stored report) still coming reads "Scanning..." where the findings
   // go, and a scan that failed reads its reason above them; the layer says the same, with no count.
-  const scanning = !report && (isLoading || (!!viewId && !viewed))
-  const scanFailed = !report && !scanning && !viewId && reportError ? reportError : null
+  const scanning = !report && (isLoading || (!!viewId && !viewed && !viewedError))
+  const scanFailed = !report && !scanning ? (viewId ? viewedError : reportError) ?? null : null
   // who signed off and the sign-off notes stay out (people's names, free text)
   useAIContext(scanning ? {
     summary: `cluster hygiene check — ${cluster}${viewId ? ' (report as of the last review)' : ''}: scanning...`,
@@ -216,9 +216,11 @@ export default function ClusterHygiene() {
       server_version: report.server_version, target_version: report.target_version,
       next_due: live?.next_due, due: live?.due, last_reviewed_at: live?.last_review?.reviewed_at,
       // Past sign-offs: the page on screen, and how many the cluster has
-      reviewed_at: tab === 'history' ? history.map((r) => r.reviewed_at) : undefined,
-      sign_offs_total: tab === 'history' && historyAnswer ? historyTotal : undefined,
-      sign_offs_page: tab === 'history' && historyAnswer ? historyShownPage : undefined,
+      reviewed_at: tab === 'history' && !(historyError && !historyHasRows) ? history.map((r) => r.reviewed_at) : undefined,
+      // the list is the screen's failure when it has no row and an error (a list read as empty and not read again too)
+      ...(tab === 'history' && historyError ? failureFields('history', historyError) : {}),
+      sign_offs_total: tab === 'history' && historyAnswer && !(historyError && !historyHasRows) ? historyTotal : undefined,
+      sign_offs_page: tab === 'history' && historyAnswer && !(historyError && !historyHasRows) ? historyShownPage : undefined,
       checks: report.checks.map((c) => ({ id: c.id, severity: c.severity, findings: c.findings, exempt: c.exempt, severities: c.severities })),
       findings_total: total, listed_findings: report.findings.length, truncated: report.truncated || undefined,
       filters: { severity, check, search: search || undefined },
@@ -227,7 +229,7 @@ export default function ClusterHygiene() {
         message: f.message, exempt: f.exempt, exempt_reason: f.exempt_reason,
       })),
     },
-  } : null, [scanning, scanFailed, report, cluster, viewId, tab, live, history, historyAnswer, historyTotal, historyShownPage, severity, check, search, findings, total])
+  } : null, [scanning, scanFailed, historyError, historyHasRows, report, cluster, viewId, tab, live, history, historyAnswer, historyTotal, historyShownPage, severity, check, search, findings, total])
 
   // the sign-off window says what it is for, not its note
   const signWindow = signing && !viewId && canSignoff
@@ -298,9 +300,14 @@ export default function ClusterHygiene() {
         </div>
       )}
 
-      {reportError && !report && (
+      {(viewId ? viewedError : reportError) && !report && (
         <div className="shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200" data-testid="hygiene-error">
-          {failureText(reportError)}
+          {failureText(viewId ? viewedError : reportError)}
+          {viewId && (
+            <button onClick={() => setViewId(null)} className="ml-3 rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink hit-area-40" data-testid="hygiene-snapshot-back">
+              {tr('clusterHygiene.snapshot.back', 'Back to now')}
+            </button>
+          )}
         </div>
       )}
       {/* a Refresh that failed while a report is on screen: that report is the one before */}
@@ -434,13 +441,13 @@ export default function ClusterHygiene() {
                   </tr>
                 </thead>
                 <tbody>
-                  {isLoading || (viewId && !viewed) ? (
+                  {isLoading || (viewId && !viewed && !viewedError) ? (
                     <tr>
                       <td colSpan={FINDING_COLUMNS} className="p-6 text-slate-400">
                         <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('clusterHygiene.scanning', 'Scanning...')}</span>
                       </td>
                     </tr>
-                  ) : findings.length === 0 ? (
+                  ) : findings.length === 0 && scanFailed ? null : findings.length === 0 ? (
                     <tr><td colSpan={FINDING_COLUMNS} className="p-6 text-slate-400" data-testid="hygiene-empty">
                       {/* a report with findings that the filters or the search leave none of is not a clean report */}
                       {(report?.findings.length ?? 0) > 0
@@ -524,6 +531,7 @@ export default function ClusterHygiene() {
 
       {tab === 'history' && (
         <div ref={historyTable.containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg bg-slate-800/50 border border-slate-700">
+          {historyError && historyHasRows && <RefreshFailure failure={failureOf(historyError, historyErrorAt)} className="px-3 pt-2" />}
           <div ref={historyTable.bodyRef} className="overflow-x-auto flex-1 min-h-0">
             <table className="min-w-full text-sm" data-testid="hygiene-history-table">
               <thead ref={historyTable.theadRef} className="text-slate-400">
@@ -543,7 +551,9 @@ export default function ClusterHygiene() {
                     </td>
                   </tr>
                 ) : history.length === 0 ? (
-                  <tr><td colSpan={HISTORY_COLUMNS} className="p-6 text-slate-400">{tr('clusterHygiene.noHistory', 'This cluster has not been signed off yet.')}</td></tr>
+                  <tr><td colSpan={HISTORY_COLUMNS} className="p-6 text-slate-400" data-testid={historyError ? 'hygiene-history-error' : undefined}>
+                    {historyError ? failureText(historyError) : tr('clusterHygiene.noHistory', 'This cluster has not been signed off yet.')}
+                  </td></tr>
                 ) : history.map((h, i) => (
                   <tr key={h.id} ref={i === 0 ? historyTable.firstRowRef : undefined} className="border-t border-slate-700/60 text-slate-300" data-testid="hygiene-history-row">
                     <td className="px-3 py-2 whitespace-nowrap text-ink" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>

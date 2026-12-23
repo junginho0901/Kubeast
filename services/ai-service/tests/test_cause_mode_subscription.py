@@ -252,7 +252,9 @@ def records(turn):
     """What the answer keeps of the mode, the brief's time left out."""
     usage = kept(turn)["usage"]
     out = {k: usage.get(k) for k in ("cause_axes", "cause_checks", "cause_ledger")}
-    out["cause_brief"] = {k: v for k, v in (usage.get("cause_brief") or {}).items() if k != "seconds"}
+    # the record's cut (always written now, "" when nothing was cut), room and current_pods are not in the turns recorded before
+    out["cause_brief"] = {k: v for k, v in (usage.get("cause_brief") or {}).items()
+                          if k not in ("seconds", "room", "current_pods") and not (k == "cut" and v == "")}
     return out
 
 
@@ -262,7 +264,11 @@ def tool_rows(turn):
 
 def without_times(value):
     if isinstance(value, dict):
-        return {k: without_times(v) for k, v in value.items() if k not in ("duration_ms", "seconds")}
+        # the incident brief's record (it holds `given`) also leaves out what the thirteenth bundle added to it: `room`,
+        # `current_pods`, and an empty `cut` (the brief's text is held apart, by `sent` and the requests)
+        brief_record = "given" in value and "reads" in value
+        skip = ("duration_ms", "seconds") + (("room", "current_pods") if brief_record else ())
+        return {k: without_times(v) for k, v in value.items() if k not in skip and not (brief_record and k == "cut" and v == "")}
     if isinstance(value, list):
         return [without_times(v) for v in value]
     return value

@@ -76,6 +76,8 @@ func markOnset(issues []Issue, own map[string]bool, events []map[string]interfac
 		}
 		r, evented := runs[is.ID]
 		switch {
+		case is.EndedBecause != "":
+			is.Background = BackgroundStopped
 		case stopped(*is, own[is.ID], evented && (r.count <= 1 || opts.Now.Sub(r.last) > eventQuiet), unread):
 			is.Background = BackgroundStopped
 		case since.IsZero():

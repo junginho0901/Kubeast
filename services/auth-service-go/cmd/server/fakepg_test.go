@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -31,6 +32,7 @@ type fakePG struct {
 	failing  []string
 	codes    map[string]string // failing text → SQLSTATE, XX000 when not set
 	refusals []pgRefusal
+	delays   map[string]time.Duration // statement text → how long the answer waits
 }
 
 // pgRefusal is a statement the database refuses with an SQLSTATE naming a constraint, as a unique index does.
@@ -103,7 +105,13 @@ func (f *fakePG) answer(be *pgproto3.Backend, sql string) {
 	failing := f.failing
 	codes := f.codes
 	refusals := f.refusals
+	delays := f.delays
 	f.mu.Unlock()
+	for text, wait := range delays {
+		if strings.Contains(sql, text) {
+			time.Sleep(wait)
+		}
+	}
 	for _, r := range refusals {
 		if strings.Contains(sql, r.text) {
 			be.Send(&pgproto3.ErrorResponse{Severity: "ERROR", Code: r.code, Message: "fake refusal", ConstraintName: r.constraint})
@@ -225,4 +233,27 @@ func (f *fakePG) forget() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.seen = nil
+}
+
+// delayOn makes the answer to every statement containing text wait, as a slow database would.
+func (f *fakePG) delayOn(text string, wait time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.delays == nil {
+		f.delays = map[string]time.Duration{}
+	}
+	f.delays[text] = wait
+}
+
+// count is how many statements containing text reached the database.
+func (f *fakePG) count(text string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, sql := range f.seen {
+		if strings.Contains(sql, text) {
+			n++
+		}
+	}
+	return n
 }

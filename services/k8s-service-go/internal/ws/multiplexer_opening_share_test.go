@@ -233,9 +233,11 @@ func TestABookmarkEndsARowOfWatchListsWithoutOne(t *testing.T) {
 // Watch lists still sending their objects at openingHoldFor (a big list on a slow link) are no sign of a missing
 // bookmark: the cluster goes on asking for watch lists.
 func TestWatchListsStillSendingAtOpeningHoldForKeepTheWatchList(t *testing.T) {
-	api := &chanAPI{objects: 300, gap: 2 * time.Millisecond}
+	// the objects take 3 s to send, the hold is 1 s and the check at 1.5 s: a goroutine late by tens of milliseconds
+	// cannot make a pause of the objects look like a stall
+	api := &chanAPI{objects: 600, gap: 5 * time.Millisecond}
 	m := NewMultiplexer(chanClusters{"alpha": api})
-	m.openingHoldFor = 50 * time.Millisecond
+	m.openingHoldFor = time.Second
 	ctx := testCtx(t)
 	for i := 0; i <= noBookmarkCaps; i++ {
 		out := make(chan *ResponseMessage, 16)
@@ -243,7 +245,7 @@ func TestWatchListsStillSendingAtOpeningHoldForKeepTheWatchList(t *testing.T) {
 		go chanWatch(ctx, m, "alpha", fmt.Sprintf("watch=1&labelSelector=a%%3D%d", i), out)
 	}
 	eventually(t, "the watch lists to start", 5*time.Second, func() bool { return len(api.options()) == noBookmarkCaps+1 })
-	time.Sleep(200 * time.Millisecond) // past openingHoldFor, before the bookmarks
+	time.Sleep(1500 * time.Millisecond) // past openingHoldFor, before the bookmarks
 	m.mu.Lock()
 	strikes := m.noBookmark["alpha"]
 	_, refused := m.noWatchList["alpha"]

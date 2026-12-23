@@ -1,0 +1,153 @@
+suite: OIDC teams from sign-in groups — env and guards
+templates:
+  - configmap.yaml
+set:
+  auth.oidc.enabled: true
+  auth.oidc.issuerUrl: https://keycloak.example.com/realms/kubeast
+  auth.oidc.clientId: client
+  auth.oidc.clientSecret: secret
+  auth.oidc.redirectUrl: http://localhost:30080/api/v1/auth/oidc/callback
+tests:
+  - it: is off by default — no env
+    asserts:
+      - notExists:
+          path: data.OIDC_TEAM_SYNC_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.OIDC_TEAM_MAX_GROUPS
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders nothing for values of a release before it, which have no teamSync
+    set:
+      auth.oidc.teamSync: null
+    asserts:
+      - notExists:
+          path: data.OIDC_TEAM_SYNC_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: stays off while OIDC is off
+    set:
+      auth.oidc.enabled: false
+      auth.oidc.teamSync.enabled: true
+    asserts:
+      - notExists:
+          path: data.OIDC_TEAM_SYNC_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: turned on with no filter, takes every group and 200 per sign-in
+    set:
+      auth.oidc.teamSync.enabled: true
+    asserts:
+      - equal:
+          path: data.OIDC_TEAM_SYNC_ENABLED
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_TEAM_GROUP_PREFIX
+          value: ""
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_TEAM_GROUP_MAPPING
+          value: ""
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_TEAM_MAX_GROUPS
+          value: "200"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: passes the prefix, the mapping and the limit
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.prefix: "kubeast:team:"
+      auth.oidc.teamSync.mapping: ["00000000-aaaa=platform", "dev@example.com=dev"]
+      auth.oidc.teamSync.maxGroups: 50
+    asserts:
+      - equal:
+          path: data.OIDC_TEAM_GROUP_PREFIX
+          value: "kubeast:team:"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_TEAM_GROUP_MAPPING
+          value: "00000000-aaaa=platform,dev@example.com=dev"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.OIDC_TEAM_MAX_GROUPS
+          value: "50"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: refuses a mapping given as one string (the schema wants a list) instead of a render error from the template
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: "00000000-aaaa=platform"
+    asserts:
+      - failedTemplate:
+          errorPattern: mapping
+  - it: stops a render whose mapping entry has no equal sign, which the service would drop and so widen to every group
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["sre"]
+    asserts:
+      - failedTemplate:
+          errorPattern: want <group>=<team name>
+  - it: stops a render whose mapping entry has no group or no name
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["=platform"]
+    asserts:
+      - failedTemplate:
+          errorPattern: want <group>=<team name>
+  - it: stops a render whose mapping entry holds a comma, which the service would split in two
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["CN=SRE,OU=Groups=platform"]
+    asserts:
+      - failedTemplate:
+          errorPattern: with no comma
+  - it: stops a render that maps two groups to one team name
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["a=same", "b=same"]
+    asserts:
+      - failedTemplate:
+          errorPattern: both the team
+  - it: stops a render whose prefix overlaps the cluster group prefix
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.prefix: "kubeast:"
+    asserts:
+      - failedTemplate:
+          errorPattern: overlaps auth.oidc.clusterGroupPrefix
+  - it: stops a render whose prefix reaches into the cluster group prefix
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.prefix: "kubeast:cluster:prod-"
+    asserts:
+      - failedTemplate:
+          errorPattern: overlaps auth.oidc.clusterGroupPrefix
+  - it: stops a render whose mapping group is a cluster group
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.mapping: ["kubeast:cluster:prod:Read=prod"]
+    asserts:
+      - failedTemplate:
+          errorPattern: mapping group
+  - it: stops a render with a limit under 1 (the schema)
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.teamSync.maxGroups: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: maxGroups
+  - it: stops a render with no way to get groups
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.claims.groups: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: needs groups
+  - it: takes Google's group lookup as the way to get groups
+    set:
+      auth.oidc.teamSync.enabled: true
+      auth.oidc.claims.groups: ""
+      auth.oidc.googleGroups.enabled: true
+      auth.oidc.googleGroups.credentialsSecret: kubeast-google-groups
+    asserts:
+      - equal:
+          path: data.OIDC_TEAM_SYNC_ENABLED
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}

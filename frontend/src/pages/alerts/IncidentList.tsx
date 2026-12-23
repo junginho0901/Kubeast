@@ -10,6 +10,9 @@ import { canInvestigateAgain, investigateIncidentView, mergeTargets, sortInciden
 import { investigateErrorText } from '@/utils/investigateNow'
 import { severityClass } from '@/utils/investigationFormat'
 import { failureText } from '@/utils/failureText'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { formatAge, utcTitle } from '@/utils/time'
 import { openOnPress } from '@/components/openOnPress'
 
@@ -24,7 +27,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const [openId, setOpenId] = useState<string | null>(null)
   const [showClosed, setShowClosed] = useState(false)
   const listKey = ['alert-inbox', 'incidents', cluster]
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, errorUpdatedAt } = useQuery({
     queryKey: listKey,
     queryFn: () => api.listAlertIncidents(cluster),
     refetchInterval: 15000,
@@ -32,7 +35,15 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const items = sortIncidents(data ?? [])
   const shown = items.filter((i) => showClosed || i.state === 'open')
 
-  useAIContext(data ? {
+  // The screen says the failure when it has no row to show and an error; the chat is told the same, not a count of none.
+  // Rows held beside a failed re-read go with the failure. The layer has its own source: the inbox's screen data is the
+  // page's one `base`, and a second `base` is dropped.
+  useAIContext(error && shown.length === 0 ? {
+    source: 'IncidentList',
+    summary: `incidents: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
+    data: { cluster, ...failureFields('incidents', error) },
+  } : data ? {
+    source: 'IncidentList',
     summary: `incidents: ${items.filter((i) => i.state === 'open').length} open of ${items.length}`,
     data: {
       cluster,
@@ -40,8 +51,9 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
         title: i.title, state: i.state, alerts: i.alert_count, suggested: i.suggested_count || undefined,
         top_severity: i.top_severity || undefined, first_at: i.first_at ?? undefined, last_at: i.last_at ?? undefined,
       })),
+      ...(error ? failureFields('incidents', error) : {}),
     },
-  } : null, [data, cluster])
+  } : null, [data, cluster, error, shown.length])
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
 
@@ -54,6 +66,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
           {tr('alertIncidents.showClosed', 'Show closed')}
         </label>
       </div>
+      {error && shown.length > 0 && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} className="px-4" />}
       <table className="w-full text-sm table-fixed">
         <thead className="text-slate-400">
           <tr>
@@ -73,7 +86,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
             <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400"><span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{tr('common.loading', 'Loading…')}</span></td></tr>
           )}
           {!isLoading && shown.length === 0 && (
-            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid="incident-empty">
+            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid={error ? 'incident-read-error' : 'incident-empty'}>
               {error ? failureText(error) : tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.')}
             </td></tr>
           )}

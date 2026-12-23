@@ -224,35 +224,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
+	// JWT carries a per-cluster permission matrix (step 06); the flat
+	// `permissions` list is kept only for the UserResponse the frontend reads.
+	permissions, grants, err := h.userGrants(r.Context(), user)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load permissions")
 		return
 	}
-
-	// JWT carries a per-cluster permission matrix (step 06); the flat
-	// `permissions` list is kept only for the UserResponse the frontend reads.
-	matrix, err := h.buildPermissionMatrix(r.Context(), user.ID, permissions)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to build permissions")
-		return
-	}
-
-	clusterRoles, err := h.repo.ListUserClusterRoleNames(r.Context(), user.ID)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to load cluster roles")
-		return
-	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(r.Context(), user.ID)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to load cluster roles")
-		return
-	}
-	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, matrix, clusterRoles, namespaces, user.TokenVersion)
+	token, err := h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
 	if errors.Is(err, security.ErrTokenTooLarge) {
 		slog.Warn("login: token too large", "user", user.Email, "err", err)
 		h.writeAuditFailure(r, "user.login.failed", &user.ID, &user.Email, &user.ID, &user.Email, "token_too_large",
-			jsonRaw(map[string]interface{}{"reason": "token_too_large", "clusters": len(clusterRoles)}))
+			jsonRaw(map[string]interface{}{"reason": "token_too_large", "clusters": len(grants.Roles)}))
 		response.Error(w, http.StatusInternalServerError, "Sign-in token too large: too many clusters with different roles")
 		return
 	}
@@ -355,27 +338,12 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusUnauthorized, "Session expired; sign in again")
 		return
 	}
-	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
+	permissions, grants, err := h.userGrants(r.Context(), user)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load permissions")
 		return
 	}
-	matrix, err := h.buildPermissionMatrix(r.Context(), user.ID, permissions)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to build permissions")
-		return
-	}
-	clusterRoles, err := h.repo.ListUserClusterRoleNames(r.Context(), user.ID)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to load cluster roles")
-		return
-	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(r.Context(), user.ID)
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to load cluster roles")
-		return
-	}
-	token, err := h.jwtMgr.CreateTokenAt(user.ID, user.Email, user.RoleName, matrix, clusterRoles, namespaces, user.TokenVersion, authTime)
+	token, err := h.jwtMgr.CreateTokenAt(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion, authTime)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create token")
 		return
@@ -488,38 +456,26 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 
 	// Each read below is the person's access: one that failed answers 503 like the account read above, never an answer
 	// with less access than the person has, which the console would draw as a change of access.
-	permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
-	if err != nil {
-		auth.RefuseSessionUnreadable(w)
-		return
-	}
 	// A key's token carries what that key can do, which is what its holder asks here, and a key cut down to one cluster
 	// says nothing of the owner's others.
 	if payload.APIKeyID != "" {
+		permissions, err := h.repo.GetPermissionsByRoleID(r.Context(), user.RoleID)
+		if err != nil {
+			auth.RefuseSessionUnreadable(w)
+			return
+		}
 		h.writeMe(w, user, intersectPerms(permissions, keyPermissions(payload.Perms)), payload.Perms, payload.Roles, payload.Namespaces)
 		return
 	}
-	// The browser holds the token only as an HttpOnly cookie, so it cannot
-	// read the per-cluster matrix from the JWT; hand it over here (same
-	// buildPermissionMatrix the token is issued from).
-	matrix, err := h.buildPermissionMatrix(r.Context(), user.ID, permissions)
+	// The browser holds the token only as an HttpOnly cookie, so it cannot read the per-cluster matrix from the JWT;
+	// hand it over here (the same grants the token is issued from, and the services read for a token that holds none),
+	// with the namespace-scoped grants the namespace selector and the notices read.
+	permissions, grants, err := h.userGrants(r.Context(), user)
 	if err != nil {
 		auth.RefuseSessionUnreadable(w)
 		return
 	}
-	clusterRoles, err := h.repo.ListUserClusterRoleNames(r.Context(), user.ID)
-	if err != nil {
-		auth.RefuseSessionUnreadable(w)
-		return
-	}
-	// Namespace-scoped grants: the namespace selector and the notices read
-	// the same map the token carries ("ns" claim).
-	clusterNamespaces, err := h.repo.ListUserClusterNamespaces(r.Context(), user.ID)
-	if err != nil {
-		auth.RefuseSessionUnreadable(w)
-		return
-	}
-	h.writeMe(w, user, permissions, matrix, clusterRoles, clusterNamespaces)
+	h.writeMe(w, user, permissions, grants.Perms, grants.Roles, grants.Namespaces)
 }
 
 func (h *AuthHandler) writeMe(w http.ResponseWriter, user *model.User, permissions []string, matrix auth.PermissionMatrix, roles map[string]string, namespaces map[string][]string) {
@@ -629,21 +585,9 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 // issueToken builds a token for user from the current database state (role
 // permissions, cluster grants, token_version) — what login and refresh issue.
 func (h *AuthHandler) issueToken(ctx context.Context, user *model.User) (string, error) {
-	permissions, err := h.repo.GetPermissionsByRoleID(ctx, user.RoleID)
+	_, grants, err := h.userGrants(ctx, user)
 	if err != nil {
-		return "", fmt.Errorf("load permissions: %w", err)
+		return "", fmt.Errorf("load grants: %w", err)
 	}
-	matrix, err := h.buildPermissionMatrix(ctx, user.ID, permissions)
-	if err != nil {
-		return "", fmt.Errorf("build permissions: %w", err)
-	}
-	clusterRoles, err := h.repo.ListUserClusterRoleNames(ctx, user.ID)
-	if err != nil {
-		return "", fmt.Errorf("load cluster roles: %w", err)
-	}
-	namespaces, err := h.repo.ListUserClusterNamespaces(ctx, user.ID)
-	if err != nil {
-		return "", fmt.Errorf("load cluster namespaces: %w", err)
-	}
-	return h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, matrix, clusterRoles, namespaces, user.TokenVersion)
+	return h.jwtMgr.CreateToken(user.ID, user.Email, user.RoleName, grants.Perms, grants.Roles, grants.Namespaces, user.TokenVersion)
 }

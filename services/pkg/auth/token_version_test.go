@@ -491,3 +491,35 @@ func TestValidate_ARefusedTokenDoesNotRefuseAnotherTokenOfTheUserAskedAtOnce(t *
 		t.Errorf("asks gone=%d live=%d, want 1 each", asks(gone), asks(live))
 	}
 }
+
+// The cache holds the people and keys connected lately: an entry past the stale window is dropped at the next answer, and
+// a token made for an OAuth grant, which is never served from an entry nor bridged by one, leaves none.
+func TestValidate_TheCacheDropsStaleEntriesAndKeepsNoneForAnOAuthGrant(t *testing.T) {
+	j := newJWKSServer(t, "k1")
+	tv := newTVServer(t, 3)
+	v := newTVValidator(j, tv, time.Minute, 5*time.Minute)
+	for _, akid := range []string{"key-1", "key-2", "oauth:g1"} {
+		if _, err := v.Validate(signInToken(t, j, 3, time.Now().Unix(), akid)); err != nil {
+			t.Fatalf("%s: %v", akid, err)
+		}
+	}
+	v.tvMu.Lock()
+	size := len(v.tv)
+	_, oauthKept := v.tv["u1|oauth:g1"]
+	for k, e := range v.tv {
+		e.fetched = time.Now().Add(-10 * time.Minute)
+		v.tv[k] = e
+	}
+	v.tvMu.Unlock()
+	if size != 2 || oauthKept {
+		t.Fatalf("two keys' entries and none for the OAuth grant, got %d (oauth kept: %v)", size, oauthKept)
+	}
+	if _, err := v.Validate(signInToken(t, j, 3, time.Now().Unix(), "")); err != nil {
+		t.Fatal(err)
+	}
+	v.tvMu.Lock()
+	defer v.tvMu.Unlock()
+	if _, ok := v.tv["u1"]; len(v.tv) != 1 || !ok {
+		t.Fatalf("the entries past the stale window are gone, got %d", len(v.tv))
+	}
+}

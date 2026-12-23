@@ -257,7 +257,7 @@ type FoundTrace struct {
 	Spans   []MatchedSpan `json:"spans"`
 }
 
-// SearchResult is a page of traces, newest first as Tempo returns them.
+// SearchResult is a page of traces, Tempo's in the order it gives them (the first N matches of a parallel search, no order promised), Jaeger's newest first among the traces Kubeast read.
 type SearchResult struct {
 	Traces         []FoundTrace `json:"traces"`
 	EffectiveQuery string       `json:"effectiveQuery"`
@@ -584,6 +584,9 @@ type TagsResult struct {
 	Tag       string              `json:"tag,omitempty"`
 	Values    []string            `json:"values,omitempty"`
 	Truncated bool                `json:"truncated"`
+	// FixedList says the names are a list the store's API gives whatever it holds (Jaeger's), not read from the spans;
+	// the handler answers it only to a caller that asks (?fixed=1).
+	FixedList bool `json:"fixed_list,omitempty"`
 }
 
 // MarshalJSON keeps "values" when a tag was asked for even if it is empty (the caller's hint for an empty window
@@ -594,7 +597,8 @@ func (r TagsResult) MarshalJSON() ([]byte, error) {
 		Tag       string              `json:"tag,omitempty"`
 		Values    *[]string           `json:"values,omitempty"`
 		Truncated bool                `json:"truncated"`
-	}{Scopes: r.Scopes, Tag: r.Tag, Truncated: r.Truncated}
+		FixedList bool                `json:"fixed_list,omitempty"`
+	}{Scopes: r.Scopes, Tag: r.Tag, Truncated: r.Truncated, FixedList: r.FixedList}
 	if r.Tag != "" {
 		v := r.Values
 		if v == nil {

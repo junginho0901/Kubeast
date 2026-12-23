@@ -624,4 +624,5 @@ async def test_a_turn_asks_the_database_nothing_more(world):
 async def test_with_nothing_approved_the_kept_answers_are_named_as_before(world):
     pod = Pod(world)
     await pod.ask()
-    assert list((await world.db.get_context("s1")).cache) == [f"c1|k8s_get_resources_{json.dumps(READ[1], sort_keys=True)}"]
+    kept = [key.split("|grant=")[0] for key in (await world.db.get_context("s1")).cache]
+    assert kept == [f"c1|k8s_get_resources_{json.dumps(READ[1], sort_keys=True)}"]

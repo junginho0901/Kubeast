@@ -22,7 +22,7 @@ export function FieldDocHint({ apiVersion, kind, path, crd }: { apiVersion: stri
   }, [apiVersion, kind, path, crd])
   if (!doc) return null
   return (
-    <span className="relative ml-1 inline-flex align-middle" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <span className="relative ml-1 -mr-1 inline-flex align-middle" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button
         type="button"
         className="inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 hit-area-40"
