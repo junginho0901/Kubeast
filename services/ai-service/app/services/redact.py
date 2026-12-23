@@ -1593,7 +1593,7 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
 _AM_PLACEHOLDER = "<REDACTED:alertmanager_secret>"
 # what Alertmanager's own status API writes for a secret: rewritten to the placeholder and not counted as a value masked
 _AM_OWN_PLACEHOLDER = "<secret>"
-_AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t]+)(.*)$')
+_AM_KEY_LINE = re.compile(r'^([ \t]*(?:-[ \t]+)*)"?([A-Za-z0-9_]+)"?([ \t]*:[ \t]+)(.*)')
 _AM_SECTION = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?:[ \t]*(?:#.*)?$')
 _AM_FLOW_HEAD = re.compile(r'^[ \t]*(?:-[ \t]+)*"?([A-Za-z0-9_]+)"?[ \t]*:[ \t]*[\[{]')
 _AM_FLOW_PAIR = re.compile(
