@@ -38,6 +38,21 @@ type Numbers struct {
 	// which stand for no value of this answer. Both only with Reveal, and never read from the request.
 	values map[string]string
 	held   map[string]bool
+	own    map[string]bool // the placeholders of values that KeepOwn was called after
+}
+
+// KeepOwn: the placeholders given so far stand for values of this answer, so a later text that holds one (a read
+// masked before a filter ran over it) does not count it as held.
+func (n *Numbers) KeepOwn() {
+	if n == nil || len(n.values) == 0 {
+		return
+	}
+	if n.own == nil {
+		n.own = map[string]bool{}
+	}
+	for p := range n.values {
+		n.own[p] = true
+	}
 }
 
 // maskKeyChars: 64 bits of the HMAC, enough to tell apart the values of one answer.
@@ -115,11 +130,11 @@ func (n *Numbers) startAfterHeld(s string) {
 		if num, err := strconv.Atoi(m[2]); err == nil && num <= maxHeldNumber {
 			n.startAfter(kindOfName[m[1]], num)
 		}
-		if n.Reveal {
+		if p := "<" + m[1] + "_" + m[2] + ">"; n.Reveal && !n.own[p] {
 			if n.held == nil {
 				n.held = map[string]bool{}
 			}
-			n.held["<"+m[1]+"_"+m[2]+">"] = true
+			n.held[p] = true
 		}
 	}
 }

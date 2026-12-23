@@ -71,6 +71,8 @@ func main() {
 		} else {
 			kubectlProxy = p
 		}
+	} else {
+		kubectlProxyOff = true
 	}
 
 	// Console metrics (services/pkg/metrics): the four fixed paths by name.

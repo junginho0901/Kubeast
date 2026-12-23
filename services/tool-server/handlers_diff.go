@@ -110,9 +110,26 @@ func handleDiff(ctx context.Context, args map[string]interface{}, headers http.H
 	if namespace != "" {
 		label = namespace + "/" + label
 	}
-	diff, added, removed := unifiedDiff(liveTextClean, wantText, label)
+	// The lines compared are those of the masked objects: a diff cuts a value away from what names it, and one that
+	// compared the values themselves would tell whether a guess at one is right.
+	wantShown, wantOK := maskRead(ctx, wantText)
+	if !wantOK {
+		return "", fmt.Errorf("diff: the dry run's object cannot be masked")
+	}
+	liveShown := ""
+	if liveTextClean != "" {
+		var ok bool
+		if liveShown, ok = maskRead(ctx, liveTextClean); !ok {
+			return "", fmt.Errorf("diff: the live object cannot be masked")
+		}
+	}
+	diff, added, removed := unifiedDiff(liveShown, wantShown, label)
+	hidden := wantShown != wantText || liveShown != liveTextClean
 	if status == "changed" && added == 0 && removed == 0 {
 		status = "unchanged"
+		if hidden {
+			status = "unchanged_outside_masked_values"
+		}
 	}
 	truncated := false
 	if len(diff) > diffTextCap {
@@ -135,6 +152,9 @@ func handleDiff(ctx context.Context, args map[string]interface{}, headers http.H
 	}
 	if status == "unchanged" {
 		out["hint"] = "Applying this manifest would change nothing (ignoring server-owned fields and status)."
+	}
+	if status == "unchanged_outside_masked_values" {
+		out["hint"] = "Nothing differs outside the masked values, which are not compared: do not say this manifest changes nothing."
 	}
 	if notCompared != nil {
 		keys := "none here"
