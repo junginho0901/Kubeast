@@ -1,14 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const me = vi.hoisted(() => ({ id: '' }))
-vi.mock('./api/client', () => ({ client: { get: async () => ({ data: { id: me.id } }) } }))
+vi.mock('@/services/api/client', () => ({ client: { get: async () => ({ data: { id: me.id } }) } }))
 
-import { loadRecent, saveRecent } from '../modules/dashboards/timeRange'
-import { browserStorage, loadHistory, recordRunInBrowser } from '../modules/dashboards/explore/history'
-import { readSavedSearches, writeSavedSearches } from '../components/search/savedSearchStore'
-import { readWidths, widthsKeyOf, writeWidths } from '../modules/dashboards/panels/tableLayout'
-import { authApi } from './api/auth'
-import { logoutSession } from './auth'
+import { loadRecent, saveRecent } from './timeRange'
+import { browserStorage, loadHistory, recordRunInBrowser } from './explore/history'
+import { readSavedSearches, writeSavedSearches } from '@/components/search/savedSearchStore'
+import { readWidths, widthsKeyOf, writeWidths } from './panels/tableLayout'
+import { authApi } from '@/services/api/auth'
+import { logoutSession } from '@/services/auth'
 
 function memory(data: Record<string, string> = {}) {
   return {
