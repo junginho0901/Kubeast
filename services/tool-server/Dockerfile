@@ -29,12 +29,13 @@ RUN cd kubectl \
          -o /out/kubectl .
 
 # (the plugin's go.mod carries replace directives, so it is built inside its own
-# module checkout rather than with `go install pkg@version`.) Its golang.org/x/net
-# v0.61.0 (CVE-2026-78661) is raised to v0.62.0 while a release still requires it.
+# module checkout rather than with `go install pkg@version`.) While a release still
+# requires golang.org/x/net v0.61.0 (CVE-2026-78661, CVE-2026-97044), that is raised to
+# v0.64.0 and go-openapi/swag/yamlutils v0.25.5 (CVE-2026-85280) to v0.27.1.
 RUN git clone --quiet --depth 1 --branch "v${AWS_IAM_AUTHENTICATOR_VERSION}" \
       https://github.com/kubernetes-sigs/aws-iam-authenticator /build/aws-iam-authenticator \
     && cd /build/aws-iam-authenticator \
-    && if [ "$(go list -m -f '{{.Version}}' golang.org/x/net)" = v0.61.0 ]; then go get golang.org/x/net@v0.62.0; fi \
+    && if [ "$(go list -m -f '{{.Version}}' golang.org/x/net)" = v0.61.0 ]; then go get golang.org/x/net@v0.64.0 github.com/go-openapi/swag/yamlutils@v0.27.1; fi \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
          -ldflags="-w -s -X sigs.k8s.io/aws-iam-authenticator/pkg.Version=v${AWS_IAM_AUTHENTICATOR_VERSION}" \
          -o /out/aws-iam-authenticator ./cmd/aws-iam-authenticator
