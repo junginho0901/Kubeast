@@ -177,6 +177,8 @@ type HygieneOptions struct {
 	HelmManifests func(ctx context.Context) ([]HelmManifest, error)
 	// TargetMinor overrides the upgrade target (0 = the server's minor + 1).
 	TargetMinor int
+	// Reliability adds the reliability and efficiency checks (hygiene_reliability.go).
+	Reliability bool
 }
 
 // HygieneInput is what the checks read. Failed names the lists that could not
@@ -204,8 +206,17 @@ type HygieneInput struct {
 	Metrics         string            // the API server's /metrics text ("" when unreadable)
 	HelmManifests   []HelmManifest
 	SchedulingAlpha []schedulingObject
-	Collectors      []HygieneCollector
-	Failed          map[string]bool
+	// Reliability checks (hygiene_reliability.go), read only with HygieneOptions.Reliability
+	Workloads *workloadSummary
+	// ExtraUses are the Secrets StorageClasses and Gateways name, as Secret/namespace/name ("*" for any namespace)
+	ExtraUses  map[string]bool
+	Ingresses  []networkingv1.Ingress
+	PVs        []corev1.PersistentVolume
+	PVCs       []corev1.PersistentVolumeClaim
+	ConfigMaps []namedObject
+	Secrets    []namedObject
+	Collectors []HygieneCollector
+	Failed     map[string]bool
 }
 
 // CollectHygiene lists what the checks need, as the caller, and evaluates it.
@@ -230,7 +241,7 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 	if sv, err := s.clusterVersion(ctx); ok("serverversion", err) {
 		in.ServerVersion = sv.GitVersion
 	}
-	if sum, err := hygienePodSummaryOf(ctx, cs, hygieneTarget(opts, in.ServerVersion)); ok("pods", err) {
+	if sum, err := hygienePodSummaryFor(ctx, cs, hygieneTarget(opts, in.ServerVersion), opts.Reliability, opts.Now); ok("pods", err) {
 		in.podSummary = sum
 	}
 	if l, err := cs.CoreV1().Namespaces().List(ctx, all); ok("namespaces", err) {
@@ -292,6 +303,44 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 			}
 		}
 	}
+	if opts.Reliability {
+		collectWorkloads(ctx, cs, ok, &in)
+		if l, err := cs.NetworkingV1().Ingresses("").List(ctx, all); ok("ingresses", err) {
+			in.Ingresses = l.Items
+		}
+		// a page at a time, keeping only what the checks read: a PV that is Released or Failed or names CSI secrets, and
+		// a Bound claim with its name, age and annotations
+		lo := metav1.ListOptions{Limit: workloadChunk}
+		var pvs []corev1.PersistentVolume
+		if ok("persistentvolumes", eachPage(ctx, lo, func(o metav1.ListOptions) (*corev1.PersistentVolumeList, error) {
+			return cs.CoreV1().PersistentVolumes().List(ctx, o)
+		}, func(l *corev1.PersistentVolumeList) {
+			for _, pv := range l.Items {
+				if pv.Status.Phase == corev1.VolumeReleased || pv.Status.Phase == corev1.VolumeFailed || len(csiSecretUses(pv)) > 0 {
+					pvs = append(pvs, pv)
+				}
+			}
+		})) {
+			in.PVs = pvs
+		}
+		var pvcs []corev1.PersistentVolumeClaim
+		if ok("persistentvolumeclaims", eachPage(ctx, lo, func(o metav1.ListOptions) (*corev1.PersistentVolumeClaimList, error) {
+			return cs.CoreV1().PersistentVolumeClaims("").List(ctx, o)
+		}, func(l *corev1.PersistentVolumeClaimList) {
+			for _, c := range l.Items {
+				if c.Status.Phase == corev1.ClaimBound {
+					pvcs = append(pvcs, corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Namespace: c.Namespace, Name: c.Name,
+						CreationTimestamp: c.CreationTimestamp, Annotations: c.Annotations}, Status: corev1.PersistentVolumeClaimStatus{Phase: c.Status.Phase}})
+				}
+			}
+		})) {
+			in.PVCs = pvcs
+		}
+		// names and the few fields the orphan check reads, never a value
+		in.ConfigMaps = collectNamed(ctx, s, "configmaps", ok)
+		in.Secrets = collectNamed(ctx, s, "secrets", ok)
+		collectOrphanUses(ctx, s, cs, ok, &in)
+	}
 	in.KubeProxyConfig = map[string]string{}
 	for _, name := range []string{"kube-proxy", "kube-proxy-config"} {
 		cm, err := cs.CoreV1().ConfigMaps("kube-system").Get(ctx, name, metav1.GetOptions{})
@@ -337,6 +386,10 @@ type hygienePodSummary struct {
 	findings []hygienePodFinding
 	index    map[string]int
 	perNS    map[string]int
+	// reliability and now: the pod checks of hygiene_reliability.go; claims are the claims pods mount, as namespace/name
+	reliability bool
+	now         time.Time
+	claims      map[string]bool // and, as Kind/namespace/name, the ConfigMaps and Secrets the pods name (podUses)
 }
 
 func newHygienePodSummary(target int) *hygienePodSummary {
@@ -347,7 +400,17 @@ func (s *hygienePodSummary) add(p *corev1.Pod) {
 	s.perNS[p.Namespace]++
 	kind, name, apiVersion := podOwner(*p)
 	own := parseExemption(p.Annotations)
-	for _, f := range append(podHygieneFindings(*p), podUpgradeFindings(*p, s.target)...) {
+	found := append(podHygieneFindings(*p), podUpgradeFindings(*p, s.target)...)
+	if s.reliability {
+		found = append(found, podReliabilityFindings(*p, s.now)...)
+		if s.claims == nil {
+			s.claims = map[string]bool{}
+		}
+		for _, c := range podUses(p) {
+			s.claims[c] = true
+		}
+	}
+	for _, f := range found {
 		f.Kind, f.APIVersion, f.Namespace, f.Name = kind, apiVersion, p.Namespace, name
 		key := hygieneRowKey(f, []hygieneExemption{own})
 		if i, seen := s.index[key]; seen {
@@ -361,7 +424,16 @@ func (s *hygienePodSummary) add(p *corev1.Pod) {
 
 // hygienePodSummaryOf lists the pods podListChunk at a time and checks each page as it comes.
 func hygienePodSummaryOf(ctx context.Context, cs kubernetes.Interface, target int) (*hygienePodSummary, error) {
+	return hygienePodSummaryFor(ctx, cs, target, false, time.Time{})
+}
+
+// hygienePodSummaryFor is hygienePodSummaryOf with the pod checks of the reliability switch.
+func hygienePodSummaryFor(ctx context.Context, cs kubernetes.Interface, target int, reliability bool, now time.Time) (*hygienePodSummary, error) {
+	if now.IsZero() {
+		now = time.Now()
+	}
 	sum := newHygienePodSummary(target)
+	sum.reliability, sum.now = reliability, now
 	if err := eachPod(ctx, cs.CoreV1(), "", metav1.ListOptions{}, sum.add); err != nil {
 		return nil, err
 	}
@@ -407,7 +479,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 	for _, n := range in.Namespaces {
 		nsAnnotations[n.Name] = n.Annotations
 	}
-	b := &hygieneBuilder{index: map[string]int{}}
+	b := &hygieneBuilder{index: map[string]int{}, reliability: opts.Reliability}
 	target := hygieneTarget(opts, in.ServerVersion)
 
 	// the pods, folded as the collector read them (podSummary) or here from in.Pods — one path for both
@@ -416,6 +488,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 		sum := in.podSummary
 		if sum == nil || sum.target != target {
 			sum = newHygienePodSummary(target)
+			sum.reliability, sum.now = opts.Reliability, now
 			for i := range in.Pods {
 				sum.add(&in.Pods[i])
 			}
@@ -515,6 +588,20 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 	}
 
 	upgradeFindings(in, target, excluded, nsAnnotations, b)
+	if opts.Reliability {
+		var claims map[string]bool
+		if in.podSummary != nil && in.podSummary.target == target {
+			claims = in.podSummary.claims
+		} else {
+			claims = map[string]bool{}
+			for i := range in.Pods {
+				for _, c := range podUses(&in.Pods[i]) {
+					claims[c] = true
+				}
+			}
+		}
+		reliabilityFindings(in, now, excluded, nsAnnotations, claims, b)
+	}
 
 	rep := b.report(now, opts.ExcludeNamespaces, in.Collectors)
 	rep.ServerVersion = in.ServerVersion
@@ -1002,8 +1089,9 @@ func (e hygieneExemption) covers(check string) bool { return e.set && (e.all || 
 func mergeExemptions(own, ns hygieneExemption) []hygieneExemption { return []hygieneExemption{own, ns} }
 
 type hygieneBuilder struct {
-	findings []HygieneFinding
-	index    map[string]int
+	findings    []HygieneFinding
+	index       map[string]int
+	reliability bool
 }
 
 func (b *hygieneBuilder) add(f HygieneFinding, ex hygieneExemption) {
@@ -1029,7 +1117,7 @@ func (b *hygieneBuilder) addPod(f HygieneFinding, exs []hygieneExemption) {
 	if f.Severity == "" {
 		f.Severity = checkSeverity(f.Check)
 	}
-	if f.Kind != "Namespace" && f.Kind != "Secret" && f.Kind != "ClusterRoleBinding" && f.Kind != "RoleBinding" && f.Kind != "ClusterRole" && f.Kind != "Role" {
+	if f.Kind != "Namespace" && f.Kind != "Secret" && f.Kind != "ClusterRoleBinding" && f.Kind != "RoleBinding" && f.Kind != "ClusterRole" && f.Kind != "Role" && !workloadLevelCheck(f.Check) {
 		f.Pods = 1
 	}
 	for _, ex := range exs {
@@ -1050,7 +1138,8 @@ func (b *hygieneBuilder) addPod(f HygieneFinding, exs []hygieneExemption) {
 
 func (b *hygieneBuilder) report(now time.Time, excluded []string, collectors []HygieneCollector) HygieneReport {
 	order := map[string]int{}
-	for i, c := range HygieneChecks {
+	checks := hygieneCheckList(b.reliability)
+	for i, c := range checks {
 		order[c.ID] = i
 	}
 	rank := map[string]int{HygieneCritical: 0, HygieneWarning: 1, HygieneInfo: 2}
@@ -1080,7 +1169,7 @@ func (b *hygieneBuilder) report(now time.Time, excluded []string, collectors []H
 		Findings:           []HygieneFinding{},
 	}
 	per := map[string]*HygieneCheckSummary{}
-	for _, c := range HygieneChecks {
+	for _, c := range checks {
 		s := HygieneCheckSummary{HygieneCheck: c}
 		rep.Checks = append(rep.Checks, s)
 	}
@@ -1118,7 +1207,7 @@ func (b *hygieneBuilder) report(now time.Time, excluded []string, collectors []H
 }
 
 func checkSeverity(id string) string {
-	for _, c := range HygieneChecks {
+	for _, c := range hygieneCheckList(true) {
 		if c.ID == id {
 			return c.Severity
 		}

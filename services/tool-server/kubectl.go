@@ -192,6 +192,9 @@ func kubectlCommand(ctx context.Context, args []string) ([]string, func(), error
 		if kubectlProxyRefusal != nil {
 			return nil, nil, kubectlProxyRefusal
 		}
+		if kubectlProxyOff && computedOutput(ctx) {
+			return nil, nil, errMaskedNeedsProxy
+		}
 		if err := directKubectlRefusal(ctx, args); err != nil {
 			return nil, nil, err
 		}
@@ -207,7 +210,16 @@ func kubectlCommand(ctx context.Context, args []string) ([]string, func(), error
 	if rec == nil {
 		rec = &accesstrail.Recorder{}
 	}
-	path, done, err := kubectlProxy.prepare(clusterIDFromCtx(ctx), kubeconfigForCtx(ctx), imp, rec, protectedRequestCheck(ctx))
+	var opts []func(*proxyRun)
+	if computedOutput(ctx) {
+		opts = append(opts, func(run *proxyRun) {
+			run.mask = func(body []byte) ([]byte, bool) {
+				masked, ok := maskRead(ctx, string(body))
+				return []byte(masked), ok
+			}
+		})
+	}
+	path, done, err := kubectlProxy.prepare(clusterIDFromCtx(ctx), kubeconfigForCtx(ctx), imp, rec, protectedRequestCheck(ctx), opts...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("kubectl proxy: %w", err)
 	}

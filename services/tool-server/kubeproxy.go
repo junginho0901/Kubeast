@@ -11,6 +11,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -19,6 +20,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -28,6 +30,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,7 +65,24 @@ type proxyRun struct {
 	recorder *accesstrail.Recorder
 	// check holds each request to the guarded namespaces (protected_namespaces.go); nil lets all through.
 	check func(*http.Request) error
+	// mask masks an answer before kubectl computes its output from it (masked_reads.go); nil passes answers on as
+	// they come.
+	mask func(body []byte) ([]byte, bool)
+	// masking counts the requests that may still mask: the run's end waits for them, so nothing writes the call's
+	// number table or its counts once the call reads them.
+	masking sync.WaitGroup
 }
+
+// computedBodyMax is the largest answer masked for a computed output: kubectl asks a computed list computedChunk
+// objects at a time, a sorted one and a describe's reads in kubectl's own sizes.
+var computedBodyMax = 16 << 20
+
+// errMaskedNeedsProxy refuses a computed output with the proxy turned off: nothing could mask what kubectl reads.
+var errMaskedNeedsProxy = wrapBadRequest("a custom-columns, jsonpath or go-template output is off while tool-server's kubectl proxy is turned off " +
+	"(TOOL_SERVER_KUBECTL_PROXY=false), since the values could not be masked first. Use k8s_jq_query instead")
+
+// kubectlProxyOff: the operator turned the proxy off (TOOL_SERVER_KUBECTL_PROXY=false).
+var kubectlProxyOff bool
 
 // kubectlProxy is started once at boot; nil keeps kubectl talking to the
 // cluster directly (with --as), without a request list.
@@ -120,7 +140,7 @@ func loopbackCertificate() (tls.Certificate, []byte, error) {
 // prepare writes a kubeconfig for one kubectl run against cluster, through the
 // proxy, as the user in cfg (its Impersonate set or not), recording into rec.
 // The returned cleanup removes the file and the token.
-func (p *kubeProxy) prepare(cluster, realKubeconfig string, impersonate rest.ImpersonationConfig, rec *accesstrail.Recorder, check func(*http.Request) error) (string, func(), error) {
+func (p *kubeProxy) prepare(cluster, realKubeconfig string, impersonate rest.ImpersonationConfig, rec *accesstrail.Recorder, check func(*http.Request) error, opts ...func(*proxyRun)) (string, func(), error) {
 	var cfg *rest.Config
 	var err error
 	if realKubeconfig == "" {
@@ -137,6 +157,9 @@ func (p *kubeProxy) prepare(cluster, realKubeconfig string, impersonate rest.Imp
 		return "", nil, err
 	}
 	run.check = check
+	for _, opt := range opts {
+		opt(run)
+	}
 	var b [32]byte
 	if _, err := io.ReadFull(rand.Reader, b[:]); err != nil {
 		return "", nil, err
@@ -161,6 +184,7 @@ func (p *kubeProxy) prepare(cluster, realKubeconfig string, impersonate rest.Imp
 		p.mu.Lock()
 		delete(p.calls, token)
 		p.mu.Unlock()
+		run.masking.Wait()
 		_ = os.Remove(f.Name())
 	}, nil
 }
@@ -226,6 +250,10 @@ func (p *kubeProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	token, hasToken := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p.mu.Lock()
 	run := p.calls[token]
+	if run != nil && run.mask != nil {
+		run.masking.Add(1) // under the lock: the run's end has not begun to wait
+		defer run.masking.Done()
+	}
 	p.mu.Unlock()
 	if !ok || !hasToken || run == nil || url.PathEscape(run.cluster) != cluster {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -260,7 +288,11 @@ func (p *kubeProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.UseLocationHost = true
 	sw := &statusWriter{ResponseWriter: w}
 	start := time.Now()
-	h.ServeHTTP(sw, r)
+	if run.mask != nil && entry.Resource != "" && !httpstream.IsUpgradeRequest(r) {
+		serveMasked(sw, r, h, run.mask)
+	} else {
+		h.ServeHTTP(sw, r)
+	}
 	entry.Ms = time.Since(start).Milliseconds()
 	switch {
 	case sw.status != 0:
@@ -273,6 +305,69 @@ func (p *kubeProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if entry.Resource != "" {
 		run.recorder.Add(entry)
 	}
+}
+
+// maskOne: one answer is masked at a time. Each run holds the answer it has received while it waits.
+var maskOne sync.Mutex
+
+// serveMasked asks the API server for JSON, holds the whole answer and passes it on masked. An answer past
+// computedBodyMax, or one that is not JSON and no failure, is not passed on.
+func serveMasked(w http.ResponseWriter, r *http.Request, h http.Handler, mask func([]byte) ([]byte, bool)) {
+	r.Header.Set("Accept", "application/json")
+	r.Header.Del("Accept-Encoding") // the transport asks for and undoes its own
+	held := &heldAnswer{header: http.Header{}}
+	h.ServeHTTP(held, r)
+	if held.status == 0 {
+		held.status = http.StatusOK
+	}
+	maskOne.Lock()
+	defer maskOne.Unlock()
+	if held.past {
+		http.Error(w, "kubeast proxy: the answer is too large to mask; narrow it with a namespace or a selector, or leave out sort_by", http.StatusBadGateway)
+		return
+	}
+	body, ok := mask(held.body.Bytes())
+	if !ok {
+		if held.status < http.StatusBadRequest {
+			http.Error(w, "kubeast proxy: the answer could not be masked, since it is not JSON", http.StatusBadGateway)
+			return
+		}
+		body = []byte(http.StatusText(held.status))
+	}
+	body = encodeBinaryMasks(body)
+	for k, v := range held.header {
+		w.Header()[k] = v
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(held.status)
+	_, _ = w.Write(body)
+}
+
+// heldAnswer keeps an answer up to computedBodyMax; past it the rest is dropped and past is set.
+type heldAnswer struct {
+	header http.Header
+	body   bytes.Buffer
+	status int
+	past   bool
+}
+
+func (a *heldAnswer) Header() http.Header { return a.header }
+
+func (a *heldAnswer) WriteHeader(code int) {
+	if a.status == 0 {
+		a.status = code
+	}
+}
+
+func (a *heldAnswer) Write(b []byte) (int, error) {
+	if a.body.Len()+len(b) > computedBodyMax {
+		a.past = true
+		a.body.Reset()
+	}
+	if !a.past {
+		a.body.Write(b)
+	}
+	return len(b), nil
 }
 
 type proxyResponder struct{}
@@ -317,3 +412,42 @@ func (s *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 }
 
 func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+// encodeBinaryMasks writes the mask of a binaryData value in base64, as the field is read: kubectl decodes it.
+func encodeBinaryMasks(body []byte) []byte {
+	if !bytes.Contains(body, []byte(`"binaryData"`)) || !bytes.Contains(body, []byte("<REDACTED")) {
+		return body
+	}
+	var doc any
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	if dec.Decode(&doc) != nil {
+		return body
+	}
+	var walk func(any)
+	walk = func(v any) {
+		switch t := v.(type) {
+		case []any:
+			for _, e := range t {
+				walk(e)
+			}
+		case map[string]any:
+			if data, ok := t["binaryData"].(map[string]any); ok {
+				for k, value := range data {
+					if s, ok := value.(string); ok && strings.HasPrefix(s, "<REDACTED") {
+						data[k] = base64.StdEncoding.EncodeToString([]byte(s))
+					}
+				}
+			}
+			for _, e := range t {
+				walk(e)
+			}
+		}
+	}
+	walk(doc)
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return body
+	}
+	return out
+}

@@ -5,7 +5,7 @@ import type { ComponentType, LazyExoticComponent } from 'react'
 
 // The switches of the console the menus follow, worked out by the layout from /cluster/features, the configs and the
 // person's access.
-export type MenuSwitch = 'ai' | 'alerts' | 'cost' | 'policyReports' | 'investigations' | 'hygiene' | 'accessRequests' | 'accessReview'
+export type MenuSwitch = 'ai' | 'alerts' | 'cost' | 'policyReports' | 'investigations' | 'hygiene' | 'accessRequests' | 'accessReview' | 'networkPath'
 
 export type MenuItem = {
   // the catalog key of the name, and the English text when the catalog may not hold it

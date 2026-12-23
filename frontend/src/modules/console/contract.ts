@@ -20,6 +20,7 @@ import {
   MemoryStick,
   MessageSquare,
   Microchip,
+  Route,
   ScrollText,
   Search,
   ShieldAlert,
@@ -56,6 +57,7 @@ const AlertInbox = lazy(() => import('@/pages/alerts/AlertInbox'))
 const Cost = lazy(() => import('@/pages/Cost'))
 const AIChat = lazy(() => import('@/pages/AIChat'))
 const ResourceGraph = lazy(() => import('@/pages/ResourceGraph'))
+const NetworkPath = lazy(() => import('@/pages/NetworkPath'))
 const Timeline = lazy(() => import('@/pages/Timeline'))
 const AdvancedSearch = lazy(() => import('@/pages/AdvancedSearch'))
 const Namespaces = lazy(() => import('@/pages/Namespaces'))
@@ -145,6 +147,7 @@ export const consoleModule: ModuleContract = {
         { label: 'nav.cost', href: '/cost', icon: Coins, when: 'cost' },
         { label: 'nav.aiChat', href: '/ai-chat', icon: MessageSquare, when: 'ai' },
         { label: 'nav.resourceGraph', href: '/cluster/resource-graph', icon: Waypoints },
+        { label: 'nav.networkPath', defaultLabel: 'Network Path', href: '/cluster/network-path', icon: Route, when: 'networkPath' },
         { label: 'nav.timeline', href: '/timeline', icon: History },
         { label: 'nav.advancedSearch', href: '/cluster/search', icon: Search, beta: true },
       ]),
@@ -316,6 +319,7 @@ export const consoleModule: ModuleContract = {
     { path: 'cost', page: Cost },
     { path: 'ai-chat', page: AIChat, ai: true },
     { path: 'cluster/resource-graph', page: ResourceGraph },
+    { path: 'cluster/network-path', page: NetworkPath },
     { path: 'timeline', page: Timeline },
     { path: 'cluster/search', page: AdvancedSearch },
     { path: 'cluster/namespaces', page: Namespaces },

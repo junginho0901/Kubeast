@@ -7,6 +7,12 @@ import { MessageBubble } from '@/pages/ai-chat/MessageBubble'
 import type { Message } from '@/pages/ai-chat/types'
 import { ChatStreamManager } from '@/services/chatStreamManager'
 
+// the selected cluster: an object link opens only in an answer whose calls ran on it
+vi.mock('@/contexts/ClusterContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/contexts/ClusterContext')>()),
+  useCluster: () => ({ currentCluster: 'alpha' }),
+}))
+
 // What a chat answer may draw, in AI Chat and the floating chat, saved and while it comes: the elements an answer uses
 // stay, and nothing it writes can restyle the page, cover what is next to it or move it elsewhere.
 
@@ -417,7 +423,8 @@ describe.each(SURFACES)('%s: what an answer keeps', (_name, render) => {
   })
 
   it('a link to a resource opens its drawer, and a malformed one is plain text', () => {
-    const link = anchor(render('[nginx](kubest://pod?ns=default&name=nginx-abc)'), 'kubest://pod?ns=default&amp;name=nginx-abc')
+    const onSelected = [{ function: 'k8s_get_resources', access: { cluster: 'alpha' } }]
+    const link = anchor(render('[nginx](kubest://pod?ns=default&name=nginx-abc)', onSelected), 'kubest://pod?ns=default&amp;name=nginx-abc')
     expect(link).toContain('class="text-primary-400 underline decoration-dotted hover:text-primary-300"')
     expect(link).not.toContain('target=')
     const bad = render('[bad](kubest://pod?ns=../etc&name=x)')

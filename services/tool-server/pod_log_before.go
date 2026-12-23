@@ -58,6 +58,7 @@ type beforeRun struct {
 	head      *stackHead     // the line the next stack lines go to, nil after one that is none
 	cut       string         // why the read ended before the run's end
 	failed    string         // why nothing was read
+	keys      logKeys        // the private key blocks open in the run before (masked_reads.go)
 }
 
 // runNowWhole: the call reads the run now of one container and asks for no part of it.
@@ -76,7 +77,7 @@ func (r *wholeLogRead) wantsBefore() bool {
 
 // readBefore reads the last lines of the run before.
 func (r *wholeLogRead) readBefore(ctx context.Context) {
-	b := &beforeRun{shapes: map[string]*wholeLogShape{}}
+	b := &beforeRun{shapes: map[string]*wholeLogShape{}, keys: logKeys{}}
 	r.before = b
 	args := []string{"logs", r.ask.pod, "-n", r.ask.namespace, "-c", r.readContainer, "--previous", "--tail", fmt.Sprint(wholeLogBeforeLines), "--timestamps"}
 	readCtx, cancel := context.WithTimeout(ctx, wholeLogBeforeWait)
@@ -112,6 +113,13 @@ func (b *beforeRun) take(r *wholeLogRead, line []byte) {
 		return
 	}
 	b.lines++
+	if b.keys == nil {
+		b.keys = logKeys{}
+	}
+	raw, began := b.keys.line("", raw)
+	if began {
+		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
+	}
 	text := string(raw)
 	shape := podLineShape(text[:min(len(text), wholeLogShapeBytes)], true)
 	out := r.lineOut(b.lines, at, "", text, false) // a long line is masked whole before it is cut

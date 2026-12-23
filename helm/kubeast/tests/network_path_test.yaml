@@ -1,0 +1,28 @@
+suite: Network Path switch — features.networkPath
+templates:
+  - configmap.yaml
+tests:
+  - it: is off by default
+    asserts:
+      - equal:
+          path: data.NETWORK_PATH_ENABLED
+          value: "false"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: takes the switch from features.networkPath
+    set:
+      features.networkPath.enabled: true
+    asserts:
+      - equal:
+          path: data.NETWORK_PATH_ENABLED
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: renders this chart's default off from a chart without networkPath (helm upgrade --reuse-values)
+    set:
+      features.networkPath: null
+    asserts:
+      - equal:
+          path: data.NETWORK_PATH_ENABLED
+          value: "false"
+        documentSelector: {path: metadata.name, value: kubeast-config}

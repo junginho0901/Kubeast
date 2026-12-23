@@ -37,6 +37,7 @@ type sessionStore interface {
 	GetMessages(ctx context.Context, sessionID string, limit int) ([]model.Message, error)
 	GetMessagesBefore(ctx context.Context, sessionID string, beforeID, limit int) ([]model.Message, error)
 	AddMessage(ctx context.Context, sessionID, role, content string, toolCalls, usage *json.RawMessage) (*model.Message, error)
+	AddAnswer(ctx context.Context, sessionID, question, role, content string, toolCalls, usage *json.RawMessage) (bool, error)
 	GetMessageCount(ctx context.Context, sessionID string) (int, error)
 }
 
@@ -376,17 +377,16 @@ func (h *SessionHandler) SaveMessages(w http.ResponseWriter, r *http.Request) {
 	saved := 0
 	for _, msg := range req.Messages {
 		if msg.Answers != nil {
-			asked, err := h.stillAsked(r, sessionID, *msg.Answers)
+			added, err := h.repo.AddAnswer(r.Context(), sessionID, *msg.Answers, msg.Role, msg.Content, msg.ToolCalls, MarkerUsage(msg))
 			if err != nil {
-				slog.Error("get messages failed", "error", err)
+				slog.Error("add answer failed", "error", err)
 				response.InternalError(w, r, err)
 				return
 			}
-			if !asked {
+			if !added {
 				continue
 			}
-		}
-		if _, err := h.repo.AddMessage(r.Context(), sessionID, msg.Role, msg.Content, msg.ToolCalls, MarkerUsage(msg)); err != nil {
+		} else if _, err := h.repo.AddMessage(r.Context(), sessionID, msg.Role, msg.Content, msg.ToolCalls, MarkerUsage(msg)); err != nil {
 			slog.Error("add message failed", "error", err)
 			response.InternalError(w, r, err)
 			return
@@ -399,17 +399,6 @@ func (h *SessionHandler) SaveMessages(w http.ResponseWriter, r *http.Request) {
 		"message": "Messages saved successfully",
 		"saved":   saved,
 	})
-}
-
-// stillAsked says whether the conversation's newest message is this question, so an answer to it may follow. A stream
-// that lost only its end had its answer saved by ai-service before the end was sent, and the page's copy would be a
-// second one.
-func (h *SessionHandler) stillAsked(r *http.Request, sessionID, question string) (bool, error) {
-	newest, err := h.repo.GetMessages(r.Context(), sessionID, 1)
-	if err != nil {
-		return false, err
-	}
-	return len(newest) == 1 && newest[0].Role == "user" && newest[0].Content == question, nil
 }
 
 // DeleteSession handles DELETE /sessions/{session_id}

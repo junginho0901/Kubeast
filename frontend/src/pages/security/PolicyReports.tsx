@@ -14,6 +14,7 @@ import { useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
+import { failureText } from '@/utils/failureText'
 import { policyResultTarget } from '@/utils/detailTargets'
 import { formatTime, utcTitle } from '@/utils/time'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -62,7 +63,11 @@ export default function PolicyReports() {
     retry: false,
   })
   const installed = status.data?.installed === true
-  const notInstalled = status.isError || (status.isSuccess && !installed)
+  // Three different things: the cluster answered that no policy engine writes reports; the status read was refused (403)
+  // or did not answer (the cluster out of reach, a 5xx). A later read that fails after a good answer leaves it on screen.
+  const notInstalled = !!status.data && !installed
+  const statusFailed = status.isError && !status.data
+  const statusRefused = statusFailed && !!classifyReadFailure(status.error).refused
   const summaryQuery = useQuery({
     queryKey: ['cluster', 'policyreports', 'summary', namespace],
     queryFn: () => api.getPolicyReportSummary(namespace),
@@ -197,7 +202,15 @@ export default function PolicyReports() {
   const resultsUnread = tab === 'results' && !results
   const resultsError = resultsUnread && resultsQuery.isError ? resultsQuery.error : null
   const aiSnapshot = useMemo(() => {
-    if (!summary) return null
+    if (notInstalled) return { source: 'base' as const, summary: 'Policy reports · no policy engine writes reports on this cluster', data: { notice: 'not_installed' } }
+    if (statusFailed) {
+      return { source: 'base' as const, summary: `Policy reports · the status ${statusRefused ? 'was refused' : 'could not be read'}`, data: failureFields('status', status.error) }
+    }
+    if (!summary) {
+      return summaryQuery.isError
+        ? { source: 'base' as const, summary: `Policy reports · the summary ${classifyReadFailure(summaryQuery.error).refused ? 'was refused' : 'could not be read'}`, data: failureFields('summary', summaryQuery.error) }
+        : null
+    }
     const list = tab === 'policies' ? pagedPolicies : tab === 'namespaces' ? pagedNamespaces : pagedResults
     const unread = resultsError ? (classifyReadFailure(resultsError).refused ? '; the results were refused' : '; the results could not be read') : ''
     return {
@@ -207,6 +220,8 @@ export default function PolicyReports() {
         filters: { tab, namespace: namespace || undefined, policy: policy || undefined, policySource: policySource || undefined, result: resultFilter, severity: severity || undefined, search: searchQuery || undefined, scoped: summary.scoped },
         stats: { ...summary.totals, reports: summary.reports, truncated: summary.truncated, cluster_reports_error: clusterReportsError },
         ...(resultsError ? failureFields('results', resultsError) : {}),
+        // the screen draws a failure row when a list was read and a later read failed: the chat says it beside the numbers
+        ...(!resultsError && (tab === 'results' ? resultsQuery.isError : summaryQuery.isError) ? failureFields(tab === 'results' ? 'results' : 'summary', tab === 'results' ? resultsQuery.error : summaryQuery.error) : {}),
         ...(resultsUnread ? {} : summarizeList(list as unknown as Record<string, unknown>[], {
           total: rowCount,
           currentPage,
@@ -218,7 +233,7 @@ export default function PolicyReports() {
         })),
       },
     }
-  }, [summary, clusterReportsError, tab, pagedPolicies, pagedNamespaces, pagedResults, resultsUnread, resultsError, rowCount, currentPage, rowsPerPage, namespace, policy, policySource, resultFilter, severity, searchQuery])
+  }, [notInstalled, statusFailed, statusRefused, status.error, summaryQuery.isError, summaryQuery.error, resultsQuery.isError, resultsQuery.error, summary, clusterReportsError, tab, pagedPolicies, pagedNamespaces, pagedResults, resultsUnread, resultsError, rowCount, currentPage, rowsPerPage, namespace, policy, policySource, resultFilter, severity, searchQuery])
   useAIContext(aiSnapshot, [aiSnapshot])
 
   // Force refresh: past the server's one-minute cache, so a fix shows up as soon as the engine reports it.
@@ -317,6 +332,12 @@ export default function PolicyReports() {
           <p className="text-slate-200">
             {tr('policyReports.notInstalled', 'PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.')}
           </p>
+        </div>
+      ) : statusFailed ? (
+        <div className="card p-5 break-words text-slate-200" role="alert" data-testid={statusRefused ? 'policy-reports-status-refused' : 'policy-reports-status-failed'}>
+          {statusRefused
+            ? tr('policyReports.statusRefused', 'You may not check policy reports on this cluster: {{reason}}', { reason: failureText(status.error) })
+            : tr('policyReports.statusFailed', 'Could not check policy reports on this cluster: {{reason}}', { reason: failureText(status.error) })}
         </div>
       ) : status.isLoading ? (
         <div className="card p-5 text-slate-400">

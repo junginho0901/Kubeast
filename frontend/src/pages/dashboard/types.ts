@@ -32,6 +32,7 @@ export interface IssueItem {
   failed?: number
   events?: number
   apiVersion?: string
+  topic?: string
 }
 
 export interface OptimizationUsage {

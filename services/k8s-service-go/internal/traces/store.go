@@ -382,7 +382,7 @@ type Sample struct {
 }
 
 // CompareResult sums up how long the matched spans took over a sample of
-// matching traces (the newest, as Tempo returns them), with the fastest,
+// matching traces (Tempo's first matches in the order it gives them, Jaeger's newest among those Kubeast read; neither promises the newest), with the fastest,
 // the slowest and the ones around the median.
 type CompareResult struct {
 	Traces         int      `json:"traces"`

@@ -5,8 +5,8 @@ import "testing"
 func TestDetectTrackingAnnotation(t *testing.T) {
 	cfg := Config{Enabled: true, Mode: ModeWarn, TrackingAnnotation: DefaultTrackingAnnotation}
 	web := Object{Group: "apps", Kind: "Deployment", Namespace: "service-alpha", Name: "web",
-		Annotations: map[string]string{DefaultTrackingAnnotation: "alpha-jobplanet:apps/Deployment:service-alpha/web"}}
-	if r := cfg.Detect(web); !r.Managed || r.App != "alpha-jobplanet" || r.Method != "annotation" {
+		Annotations: map[string]string{DefaultTrackingAnnotation: "alpha-shop:apps/Deployment:service-alpha/web"}}
+	if r := cfg.Detect(web); !r.Managed || r.App != "alpha-shop" || r.Method != "annotation" {
 		t.Fatalf("self-referencing annotation: %+v", r)
 	}
 	// A core-group object: the group is empty in the tracking id.
@@ -17,7 +17,7 @@ func TestDetectTrackingAnnotation(t *testing.T) {
 	}
 	// The annotation names another object (copied from a template): not managed.
 	pod := Object{Kind: "Pod", Namespace: "service-alpha", Name: "web-abc",
-		Annotations: map[string]string{DefaultTrackingAnnotation: "alpha-jobplanet:apps/Deployment:service-alpha/web"}}
+		Annotations: map[string]string{DefaultTrackingAnnotation: "alpha-shop:apps/Deployment:service-alpha/web"}}
 	if r := cfg.Detect(pod); r.Managed {
 		t.Fatalf("copied annotation must not claim the pod: %+v", r)
 	}

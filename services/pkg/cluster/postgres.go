@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -453,10 +454,10 @@ func (r *PostgresRegistry) GetMeta(ctx context.Context, id ID) (*Meta, error) {
 
 // AddExternal registers an external cluster: it stores the kubeconfig through
 // writer (a Secret in helm mode, a file in docker mode) and inserts the
-// clusters row. The ID is slugify(displayName) and is immutable. On INSERT
-// failure the just-written secret is rolled back so a failed registration
-// leaves no orphan. No rollout is triggered — k8s-service reads the secret
-// lazily on the first ?cluster={id} request (00-COMMON §2-4).
+// clusters row. The ID is slugify(displayName) and is immutable; one that is
+// taken, also by a registration still under way, is ErrAlreadyExists and its
+// kubeconfig is not touched. No rollout is triggered — k8s-service reads the
+// secret lazily on the first ?cluster={id} request (00-COMMON §2-4).
 func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubeconfig, apiServerURL, clusterUID, createdBy string, writer SecretWriter) (*Meta, error) {
 	id := ID(Slugify(displayName))
 	if id == "" {
@@ -473,22 +474,53 @@ func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubecon
 		return nil, ErrAlreadyExists
 	}
 
-	secretName, err := writer.WriteKubeconfig(ctx, id, kubeconfig)
+	// The row is inserted first and committed after the kubeconfig is stored: a second registration of this id waits on
+	// the row and is refused before it writes.
+	secretName := KubeconfigName(writer, id)
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("store kubeconfig: %w", err)
+		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
-	_, err = r.pool.Exec(ctx, `
+	defer func() {
+		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackTimeout)
+		defer cancel()
+		_ = tx.Rollback(undo) // nothing to do after a commit
+	}()
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, api_server_url, cluster_uid, is_self_cluster, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6, false, $7)`,
-		id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy)
-	if err != nil {
-		// Roll back the secret so a failed registration leaves nothing behind.
-		if delErr := writer.DeleteKubeconfig(ctx, secretName); delErr != nil {
-			slog.Warn("cluster: kubeconfig rollback after failed insert failed", "id", id, "err", delErr)
+		id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy); err != nil {
+		if idTaken(err) {
+			return nil, ErrAlreadyExists
 		}
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
+	storeCtx, cancel := context.WithTimeout(ctx, r.storeWithin())
+	defer cancel()
+	if _, err := writer.WriteKubeconfig(storeCtx, id, kubeconfig); err != nil {
+		slog.Warn("cluster: not registered, its kubeconfig may have been stored", "id", id, "secret", secretName, "err", err)
+		return nil, fmt.Errorf("store kubeconfig: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		// The row may be saved all the same, so its Secret stays; registering the name again writes over it.
+		slog.Warn("cluster: registration not confirmed, its kubeconfig stays stored", "id", id, "secret", secretName, "err", err)
+		return nil, fmt.Errorf("insert cluster: %w", err)
+	}
 	return r.GetMeta(ctx, id)
+}
+
+// idTaken reports whether an INSERT into clusters was refused because its id is registered.
+func idTaken(err error) bool {
+	var refused *pgconn.PgError
+	return errors.As(err, &refused) && refused.ConstraintName == "clusters_pkey"
+}
+
+// storeWithin is how long one store of a kubeconfig or another Secret may take while its row is held.
+func (r *PostgresRegistry) storeWithin() time.Duration {
+	if r.storeLimit > 0 {
+		return r.storeLimit
+	}
+	return storeTimeout
 }
 
 // ClusterIDByUID returns the id of a registered cluster whose stored fingerprint
@@ -552,6 +584,9 @@ func (r *PostgresRegistry) AddSelf(ctx context.Context, displayName, createdBy s
 		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, cluster_uid, is_self_cluster, created_by)
 		VALUES ($1, $2, $3, NULL, $4, true, $5)`,
 		id, displayName, string(ModeInCluster), nullIfEmpty(uid), createdBy)
+	if idTaken(err) {
+		return nil, ErrAlreadyExists
+	}
 	if err != nil {
 		return nil, fmt.Errorf("insert self cluster: %w", err)
 	}
@@ -579,27 +614,59 @@ func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWrite
 		DELETE FROM clusters WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("delete cluster: %w", err)
 	}
-	if secretName != nil && *secretName != "" && writer != nil {
-		if err := writer.DeleteKubeconfig(ctx, *secretName); err != nil {
-			slog.Warn("cluster: best-effort kubeconfig secret delete failed", "id", id, "secret", *secretName, "err", err)
-		}
+	if writer == nil {
+		return nil
 	}
-	if promSecret != nil && *promSecret != "" && writer != nil {
-		if err := writer.DeleteSecret(ctx, *promSecret); err != nil {
-			slog.Warn("cluster: best-effort prometheus secret delete failed", "id", id, "secret", *promSecret, "err", err)
+	// The row goes first, so no row is ever left without its Secret; the Secrets are named after the id, which another
+	// registration may take from here on.
+	r.whileIDFree(ctx, id, func(ctx context.Context) {
+		if secretName != nil && *secretName != "" {
+			if err := writer.DeleteKubeconfig(ctx, *secretName); err != nil {
+				slog.Warn("cluster: best-effort kubeconfig secret delete failed", "id", id, "secret", *secretName, "err", err)
+			}
 		}
-	}
-	if lsSecret != nil && *lsSecret != "" && writer != nil {
-		if err := writer.DeleteSecret(ctx, *lsSecret); err != nil {
-			slog.Warn("cluster: best-effort log search secret delete failed", "id", id, "secret", *lsSecret, "err", err)
+		if promSecret != nil && *promSecret != "" {
+			if err := writer.DeleteSecret(ctx, *promSecret); err != nil {
+				slog.Warn("cluster: best-effort prometheus secret delete failed", "id", id, "secret", *promSecret, "err", err)
+			}
 		}
-	}
-	if trSecret != nil && *trSecret != "" && writer != nil {
-		if err := writer.DeleteSecret(ctx, *trSecret); err != nil {
-			slog.Warn("cluster: best-effort trace store secret delete failed", "id", id, "secret", *trSecret, "err", err)
+		if lsSecret != nil && *lsSecret != "" {
+			if err := writer.DeleteSecret(ctx, *lsSecret); err != nil {
+				slog.Warn("cluster: best-effort log search secret delete failed", "id", id, "secret", *lsSecret, "err", err)
+			}
 		}
-	}
+		if trSecret != nil && *trSecret != "" {
+			if err := writer.DeleteSecret(ctx, *trSecret); err != nil {
+				slog.Warn("cluster: best-effort trace store secret delete failed", "id", id, "secret", *trSecret, "err", err)
+			}
+		}
+	})
 	return nil
+}
+
+// whileIDFree runs drop, which deletes Secrets named after cluster id, while it holds the id as a registration does,
+// with a row it never commits: a registration of the id waits until drop is done, and when the id is taken the Secrets
+// under it are that cluster's and stay. When the id cannot be held they stay too.
+func (r *PostgresRegistry) whileIDFree(ctx context.Context, id ID, drop func(context.Context)) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.storeWithin())
+	defer cancel()
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		slog.Warn("cluster: Secrets named after the cluster stay", "id", id, "err", err)
+		return
+	}
+	defer func() {
+		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackTimeout)
+		defer cancel()
+		_ = tx.Rollback(undo)
+	}()
+	tag, err := tx.Exec(ctx, `INSERT INTO clusters (id, display_name, mode) VALUES ($1, $1, $2) ON CONFLICT (id) DO NOTHING`,
+		id, string(ModeExternal))
+	if err != nil || tag.RowsAffected() == 0 {
+		slog.Warn("cluster: Secrets named after the cluster stay, its id is not free", "id", id, "err", err)
+		return
+	}
+	drop(ctx)
 }
 
 // MetaPatch is what UpdateMeta changes: nil leaves a field as it is; for the
@@ -796,11 +863,7 @@ func (r *PostgresRegistry) changeRow(ctx context.Context, id ID, sql string, arg
 	if w.Store == nil {
 		return tx.Commit(ctx)
 	}
-	limit := r.storeLimit
-	if limit <= 0 {
-		limit = storeTimeout
-	}
-	storeCtx, cancel := context.WithTimeout(ctx, limit)
+	storeCtx, cancel := context.WithTimeout(ctx, r.storeWithin())
 	err = w.Store(storeCtx)
 	cancel()
 	if err != nil {

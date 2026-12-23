@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/junginho0901/kubeast/services/pkg/config"
 )
 
 const (
@@ -19,6 +21,9 @@ const (
 	silencesCap       = 200
 	alertsAlternative = "No alert store is configured for this cluster. Use prometheus_rules for the alerts the cluster's Prometheus rules fire; say silences are not visible here."
 )
+
+// silenceScopeAll is AI_SILENCE_SCOPE_ALL (chart ai.silenceScopeAll, off by default) by the one switch rule, read at each call.
+func silenceScopeAll() bool { return config.EnvSwitch("AI_SILENCE_SCOPE_ALL") }
 
 // handleSilencesList answers the Alerts page's Silences tab, whose silences may match no alert now, with its counts by scope.
 func handleSilencesList(ctx context.Context, headers http.Header) (string, error) {
@@ -32,11 +37,19 @@ func handleSilencesList(ctx context.Context, headers http.Header) (string, error
 	}
 	silences, _ := reply["silences"].([]interface{})
 	own := 0
+	scopeAll := silenceScopeAll()
 	for _, s := range silences {
 		row, _ := s.(map[string]interface{})
-		// As the tab reads a silence that names no scope.
-		if scope, _ := row["scope"].(string); scope == "" || scope == "cluster" {
+		// As the tab reads a silence that names no scope; with AI_SILENCE_SCOPE_ALL a silence of scope all, which names no cluster,
+		// and one of scope pattern, which k8s-service lists only when this cluster's label value meets it, mute this one's alerts
+		// too, so they are this cluster's as well and each row says it applies here.
+		scope, _ := row["scope"].(string)
+		here := scope == "" || scope == "cluster" || (scopeAll && (scope == "all" || scope == "pattern"))
+		if here {
 			own++
+		}
+		if scopeAll && row != nil {
+			row["applies_here"] = here
 		}
 	}
 	result := map[string]interface{}{"total": len(silences), "this_cluster": own, "other_scopes": len(silences) - own}

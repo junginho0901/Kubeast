@@ -29,6 +29,7 @@ from app import shared_secrets
 from app.request_body_limit import RequestBodyLimit
 from app.shutdown_cut import ShutdownCut
 from app.services.ai import attachments as attachments_mod
+from app.services.ai import streaming
 from app.services.ai import tool_replay
 import uvicorn
 
@@ -92,12 +93,12 @@ def stop_on_shutdown_signal(stop: asyncio.Event):
 async def lifespan(_app: FastAPI):
     # Alert investigation (features.alertInvestigation): one worker, only while on. From the stop signal on it takes no
     # new run; one still running when the lifespan ends is cut and put back in the queue.
-    stop, worker_task, restore_signals = None, None, None
+    stop, worker_task = asyncio.Event(), None
+    restore_signals = stop_on_shutdown_signal(stop)
+    streaming.stopping = stop  # a cut turn's save then waits for no save of the page's
     if investigation_settings.load().enabled:
         from app.services.investigation.runner import worker
 
-        stop = asyncio.Event()
-        restore_signals = stop_on_shutdown_signal(stop)
         worker_task = asyncio.create_task(worker(stop))
     try:
         if _mcp is None:
@@ -108,9 +109,11 @@ async def lifespan(_app: FastAPI):
     finally:
         # A cut approved run ends itself in a task of its own; the event loop would cancel it once the lifespan returns.
         runs_settled = asyncio.ensure_future(approval_runs.settle(WORKER_STOP_SECONDS))
+        # The turns uvicorn has just cancelled, and the saves they hand to the loop, in the same WORKER_STOP_SECONDS.
+        restore_signals()
+        stop.set()
+        saves_settled = asyncio.ensure_future(streaming.settle_saves(WORKER_STOP_SECONDS))
         if worker_task is not None:
-            restore_signals()
-            stop.set()
             worker_task.cancel()
             # The worker puts a run it held back in the queue (runner.requeue_on_stop) before the process goes.
             try:
@@ -118,6 +121,8 @@ async def lifespan(_app: FastAPI):
             except (asyncio.CancelledError, Exception):
                 pass
         await runs_settled
+        await saves_settled
+        streaming.stopping = None
 
 
 app = FastAPI(

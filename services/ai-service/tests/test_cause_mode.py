@@ -154,27 +154,42 @@ def test_what_a_tool_can_read_holds_what_its_calls_read():
 def test_at_most_the_limit_of_tools_is_offered_and_no_write():
     picked = cause_mode.pick_tools(ALL_TOOLS)
     names = [cause_mode.tool_name(t) for t in picked]
-    assert len(names) == cause_mode.TOOL_LIMIT == 20
+    assert len(names) == cause_mode.TOOL_LIMIT == 24
+    # the alerts, the rules, the trace metrics and the inbox are offered where the store is on (AI fix 1, P-2)
+    assert {"alerts_list", "prometheus_rules", "traces_metrics"} <= set(names)
     assert names == [n for n in (t["function"]["name"] for t in ALL_TOOLS) if n in names]  # the catalogue's order
     assert not set(names) & {t["function"]["name"] for t in catalog.module_tools("writes", "previews", "actions")}
     assert {"issues", "k8s_get_pod_logs", "timeline", "network_policy_check", "k8s_check_service_connectivity"} <= set(names)
+
+
+def test_the_four_alert_and_trace_metric_tools_come_after_traces_compare_and_the_next_tool_fills_a_missing_one():
+    order = cause_mode.TOOL_ORDER
+    at = order.index("traces_compare")
+    assert order[at + 1:at + 5] == ("alerts_list", "prometheus_rules", "traces_metrics", "alerts_inbox")
+    names = {cause_mode.tool_name(t) for t in cause_mode.pick_tools(ALL_TOOLS)}
+    assert {"alerts_list", "prometheus_rules", "traces_metrics"} <= names
+    # a store that is off leaves its tools out of what is offered: the next tool in the order takes the place
+    without = [t for t in ALL_TOOLS if cause_mode.tool_name(t) not in ("alerts_list", "alerts_inbox", "traces_metrics")]
+    got = {cause_mode.tool_name(t) for t in cause_mode.pick_tools(without)}
+    assert len(got) == cause_mode.TOOL_LIMIT and "prometheus_rules" in got and not got & {"alerts_list", "traces_metrics"}
 
 
 def test_fewer_tools_are_all_offered_and_first_comes_first():
     few = [t for t in ALL_TOOLS if t["function"]["name"] in ("k8s_get_resources", "prometheus_rules", "hygiene")]
     assert [cause_mode.tool_name(t) for t in cause_mode.pick_tools(few)] == ["k8s_get_resources", "prometheus_rules"]
     many = cause_mode.pick_tools(ALL_TOOLS, first=("prometheus_rules",))
-    assert "prometheus_rules" in {cause_mode.tool_name(t) for t in many} and len(many) == 20
+    assert "prometheus_rules" in {cause_mode.tool_name(t) for t in many} and len(many) == 24
 
 
 # TOOL_ORDER before traces_search and traces_get moved up.
 ORDER_BEFORE = (
     "issues", "anomaly_rank", "k8s_describe_resource", "k8s_get_pod_logs", "k8s_get_events", "k8s_get_resources", "timeline",
     "k8s_get_resource_yaml", "k8s_find_resource", "k8s_check_service_connectivity", "network_policy_check", "resource_graph",
-    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_compare", "helm_read", "k8s_jq_query",
-    "loki_query", "traces_get", "network_policy_effective", "prometheus_rules", "gitops_status", "prometheus_metrics",
+    "get_pod_metrics", "get_node_metrics", "prometheus_query", "logsearch", "traces_compare", "alerts_list", "prometheus_rules",
+    "traces_metrics", "alerts_inbox", "helm_read", "k8s_jq_query",
+    "loki_query", "traces_get", "network_policy_effective", "gitops_status", "prometheus_metrics",
     "loki_patterns", "traces_search", "network_drops", "network_flows", "policy_reports", "nodes_stats_summary", "nodes_log",
-    "k8s_count", "storage_summary", "alerts_list", "prometheus_labels", "loki_labels", "traces_tags", "traces_metrics",
+    "k8s_count", "storage_summary", "prometheus_labels", "loki_labels", "traces_tags",
     "logfiles", "k8s_tabular_query", "limit_range_violations", "k8s_explain", "get_cluster_overview", "network_top_flows",
     "pod_rbac", "can_i", "k8s_get_cluster_configuration", "k8s_get_available_api_resources",
 )
@@ -182,7 +197,7 @@ ORDER_BEFORE = (
 
 def test_the_trace_search_and_read_are_offered_where_there_are_trace_tools(monkeypatch):
     names = {cause_mode.tool_name(t) for t in cause_mode.pick_tools(ALL_TOOLS)}
-    assert {"traces_search", "traces_get"} <= names and len(names) == 20
+    assert {"traces_search", "traces_get"} <= names and len(names) == 24
 
     without = [t for t in ALL_TOOLS if not t["function"]["name"].startswith("traces_")]
     offers = [
@@ -550,7 +565,7 @@ async def test_an_investigation_runs_in_the_mode(monkeypatch):
     install_loop(monkeypatch, service, [])
     out = await runner.investigate(cfg(max_steps=6, cause_mode=True, ledger=True), row())
     first = service.completions.calls[0]
-    assert len(first["tools"]) <= 20 and first["tools"][0]["function"]["name"] in cause_mode.TOOL_ORDER
+    assert len(first["tools"]) <= cause_mode.TOOL_LIMIT and first["tools"][0]["function"]["name"] in cause_mode.TOOL_ORDER
     assert cause_mode.INVESTIGATION_RULES in first["messages"][0]["content"]
     notes = [m for m in service.completions.calls[3]["messages"] if m["role"] == "user" and "Before you answer:" in m["content"]]
     assert len(notes) == 1

@@ -13,6 +13,10 @@ import { api } from '@/services/api'
 import { useConfirm } from '@/services/confirm'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
+import { failureText } from '@/utils/failureText'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { failureOf } from '@/hooks/useRefresh'
 import { formatTime, utcTitle } from '@/utils/time'
 
 // The active and pending silences that mute this cluster's alerts in its alert store: its own, and the store's
@@ -29,7 +33,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   const confirm = useConfirm()
   const { currentCluster } = useCluster()
   // per cluster: another cluster's list is never shown while this one loads
-  const { data, isLoading, error } = useQuery({ queryKey: ['alert-inbox', 'silences', currentCluster], queryFn: api.listAlertSilences, retry: false })
+  const { data, isLoading, error, errorUpdatedAt } = useQuery({ queryKey: ['alert-inbox', 'silences', currentCluster], queryFn: api.listAlertSilences, retry: false })
   const expire = useMutation({
     onMutate: () => clearDone(),
     mutationFn: (id: string) => api.expireAlertSilence(id),
@@ -45,7 +49,12 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${isLoading}:${silences.length}` })
   const shown = pageOf(silences, page, rowsPerPage)
 
-  useAIContext(data ? {
+  // The screen says the failure when it has no row to show and an error; the chat is told the same, not a count of none.
+  useAIContext(error && silences.length === 0 ? {
+    source: 'SilenceList',
+    summary: `silences on this cluster's alerts: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
+    data: failureFields('silences', error),
+  } : data ? {
     source: 'SilenceList',
     summary: `silences on this cluster's alerts: ${silences.length} (this cluster's ${own}, other scopes ${silences.length - own})`,
     data: {
@@ -53,11 +62,13 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
         state: s.state, scope: scopeOf(s), matchers: s.matchers, created_by: s.createdBy || undefined, comment: s.comment || undefined,
         ends_at: s.endsAt,
       })),
+      ...(error ? failureFields('silences', error) : {}),
     },
-  } : null, [data])
+  } : null, [data, error])
 
   return (
     <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col" data-testid="silence-list">
+      {error && silences.length > 0 && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} className="px-4 pt-2" />}
       <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
       <table className="w-full text-sm">
         <thead ref={theadRef} className="text-slate-400">
@@ -116,8 +127,8 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
             <tr><td colSpan={COLUMNS} className="py-10 px-4 text-center text-slate-400"><Loader2 className="inline w-4 h-4 animate-spin" /></td></tr>
           )}
           {!isLoading && silences.length === 0 && (
-            <tr><td colSpan={COLUMNS} className="py-6 px-4 text-center text-slate-400">
-              {error ? tr('alertInbox.silence.listFailed', 'The alert store did not answer.') : tr('common.listEmpty', 'No items.')}
+            <tr><td colSpan={COLUMNS} className="py-6 px-4 text-center text-slate-400" data-testid={error ? 'silence-list-failed' : undefined}>
+              {error ? (classifyReadFailure(error).refused ? failureText(error) : tr('alertInbox.silence.listFailed', 'The alert store did not answer.')) : tr('common.listEmpty', 'No items.')}
             </td></tr>
           )}
         </tbody>

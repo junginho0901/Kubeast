@@ -18,6 +18,9 @@ spec:
         app: auth-service
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
+        {{- with omit (default dict .Values.podAnnotations.authService) "checksum/config" }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: auth-service
       {{- include "kubeast.terminationGrace" . | nindent 6 }}

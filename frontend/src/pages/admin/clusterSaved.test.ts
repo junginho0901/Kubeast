@@ -98,4 +98,21 @@ describe('Clusters list: badges', () => {
     expect(out).not.toMatch(/<td class="[^"]*truncate/)
     expect(out).toContain('max-w-[320px]')
   })
+  it('draw no empty line when a cluster has none, so the address sits level with the other columns', () => {
+    const c: ClusterMeta = { id: 'c2', display_name: 'c2', mode: 'external', api_server_url: 'https://api.example:6443', is_self_cluster: false, health_status: 'healthy', created_by: 'x', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, enabled: false } } })
+    qc.setQueryData(['clusters-all'], [c])
+    qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
+    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(AdminClusters)))
+    expect(out).toContain('title="https://api.example:6443"')
+    expect(out).not.toContain('cluster-badges-c2')
+  })
+  it('keep the line\'s height once there is a badge, so a wrapped line does not shift the row below', () => {
+    const c: ClusterMeta = { id: 'c3', display_name: 'c3', mode: 'external', api_server_url: 'https://api.example:6443', is_self_cluster: false, health_status: 'healthy', created_by: 'x', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', log_search_service: 'logs/loki:3100' }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, enabled: false } } })
+    qc.setQueryData(['clusters-all'], [c])
+    qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
+    const out = html(createElement(QueryClientProvider, { client: qc }, createElement(AdminClusters)))
+    expect(out).toMatch(/class="mt-1 flex min-h-5 flex-wrap gap-1" data-testid="cluster-badges-c3"/)
+  })
 })

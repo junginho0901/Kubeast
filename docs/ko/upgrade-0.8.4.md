@@ -2,7 +2,7 @@
 
 # 0.8.3에서 0.8.4로 업그레이드
 
-**바꿔야 하는 차트 값: 없음.** 공유 실시간 목록의 첫 행은 새 값이고 기본 끔이라 실시간 목록은 0.8.3처럼 열립니다. 켜는 법과 켜면 바뀌는 것은 [2](#2-첫-행-켜기)에 있습니다. 사용자 지정 역할은 확인하세요. 파드가 0.8.4로 바뀌는 즉시 역할 편집 화면의 Restart 키를 가진 역할은 `resource.<kind>.edit` 없이도 Deployment, StatefulSet, DaemonSet을 재시작합니다([1.1](#11-restart-키)). Claude 구독에서는 답변 길이가 들어 있는 모델 설정이 이제 Claude Code 실행마다 그 길이로 출력을 제한합니다([1.2](#12-claude-구독-실행)). 차트에 든 PostgreSQL은 고정한 이미지로 한 번 다시 뜹니다. 노드가 미러나 허용 목록으로 이미지를 받는다면 업그레이드 전에 그곳에 `postgres:18.7-alpine3.24`를 더하세요([1.6](#16-차트에-든-postgresql-이미지)). Kubeast API를 부르는 스크립트가 쓰기 경로가 읽지 않는 필드를 보내면 이제 그 필드를 적은 400을 받습니다. API가 문서에 적은 필드만 보내세요([1.7](#17-쓰기-요청이-읽지-않는-필드)). `secrets.existingSecret`을 쓰면 그 Secret에 서비스가 이제 이름으로 읽는 키가 모두 있는지, `KUBEAST_AI_KEY_*`를 포함한 모델 키가 모두 `ai.apiKeysSecret`에 있는지 확인하세요(주 Secret의 `KUBEAST_AI_KEY_*`는 ai-service 환경에서 빠집니다). 읽지 않는 키는 그 서비스의 환경 변수에 더 이상 없습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
+**바꿔야 하는 차트 값: 없음. 다만 AI 동작이 저절로 바뀝니다.** `ai.*` 값 여럿이 기본 켬입니다([1.16](#116-ai-값-기본-켬)의 목록). 0.8.3 값을 그대로 이어 받으면 AI의 원인 질문 모드, 더 자세한 도구 답, 추가 읽기가 켜집니다. 0.8.3의 AI를 지키려면 그 목록의 값을 모두 `false`로 둡니다. 공유 실시간 목록의 첫 행은 새 값이고 기본 끔이라 실시간 목록은 0.8.3처럼 열립니다. 켜는 법과 켜면 바뀌는 것은 [2](#2-첫-행-켜기)에 있습니다. 사용자 지정 역할은 확인하세요. 파드가 0.8.4로 바뀌는 즉시 역할 편집 화면의 Restart 키를 가진 역할은 `resource.<kind>.edit` 없이도 Deployment, StatefulSet, DaemonSet을 재시작합니다([1.1](#11-restart-키)). Claude 구독에서는 답변 길이가 들어 있는 모델 설정이 이제 Claude Code 실행마다 그 길이로 출력을 제한합니다([1.2](#12-claude-구독-실행)). 차트에 든 PostgreSQL은 고정한 이미지로 한 번 다시 뜹니다. 노드가 미러나 허용 목록으로 이미지를 받는다면 업그레이드 전에 그곳에 `postgres:18.7-alpine3.24`를 더하세요([1.6](#16-차트에-든-postgresql-이미지)). Kubeast API를 부르는 스크립트가 쓰기 경로가 읽지 않는 필드를 보내면 이제 그 필드를 적은 400을 받습니다. API가 문서에 적은 필드만 보내세요([1.7](#17-쓰기-요청이-읽지-않는-필드)). 감사 sink의 웹훅은 이제 리다이렉트를 따라가지 않으니 최종 주소를 넣으세요([1.19](#119-리다이렉트하는-감사-sink-웹훅)). `secrets.existingSecret`을 쓰면 그 Secret에 서비스가 이제 이름으로 읽는 키가 모두 있는지, `KUBEAST_AI_KEY_*`를 포함한 모델 키가 모두 `ai.apiKeysSecret`에 있는지 확인하세요(주 Secret의 `KUBEAST_AI_KEY_*`는 ai-service 환경에서 빠집니다). 읽지 않는 키는 그 서비스의 환경 변수에 더 이상 없습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
 
 이 쪽은 0.8.3 설치를 위한 것입니다. 저절로 바뀌는 것, 새 값, 첫 행을 켜고 끄는 법, 파드가 바뀌는 동안 일어나는 일, 되돌리는 법을 적습니다.
 업그레이드 명령은 [설치와 첫 설정](getting-started.md#업그레이드)의 명령에 이번 릴리스의 `--version`을 쓴 것입니다.
@@ -11,20 +11,26 @@
 
 ## 요약
 
+- `nodeShell.images`를 비워 둔 설치(`[]`, null, 빈 문자열)는 이제 허용하는 이미지가 없어 노드 셸이 모두 거절됩니다. 비워 둔 설치는 업그레이드 뒤에 쓰는 이미지를 적습니다.
 - `features.sharedWatch.firstRows` · `features.sharedWatch.firstRowsCheck`는 새 값이고 0.8.3에서 가져온 값(`--reset-then-reuse-values`)에서도 꺼져 있습니다. 끄면 차트는 이 둘에 대해 0.8.3과 같게 렌더합니다. k8s-service에 새 변수가 없고, `GET /api/v1/cluster/features`에 `sharedWatch` 키가 없으며, 실시간 목록의 모든 프레임이 전과 같은 바이트입니다([1](#1-저절로-바뀌는-것)).
 - k8s-service의 `/metrics`에 첫 행을 끈 동안 0인 counter 두 무리가 새로 생깁니다: `kubeast_shared_first_rows_total` · `kubeast_shared_first_rows_check_total`([메트릭](metrics.md)). counter `kubeast_k8s_access_answers_dropped_total`과 gauge `kubeast_grant_watch_up`도 새로 생깁니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - `PUT /api/v1/sharedwatch/off`의 끄기 목록이 `firstRows` · `checkFirstRows`를 받습니다([운영](operations.md)).
-- 데이터베이스 스키마가 37에서 42로 올라갑니다. 이주 `00038_cluster_trace_store.sql`이 `clusters`에 빈 칸 다섯 개를 더하고, 그 뒤 클러스터별 트레이스 저장소를 Admin → Clusters → 편집에서 고를 수 있습니다([1.14](#114-클러스터마다-트레이스-저장소)). 이주 39~42는 빈 테이블과 칸만 더합니다(`ai_answer_feedback`, `alert_inbox`의 칸 둘과 `alert_incidents`, `model_configs.context_tokens`와 `model_fallbacks`, `oauth_*` 테이블 넷). 행을 쓰지 않고, 이를 쓰는 기능을 켜기 전에는 읽는 화면도 없습니다.
+- 데이터베이스 스키마가 37에서 43으로 올라갑니다. 이주 `00038_cluster_trace_store.sql`이 `clusters`에 빈 칸 다섯 개를 더하고, 그 뒤 클러스터별 트레이스 저장소를 Admin → Clusters → 편집에서 고를 수 있습니다([1.14](#114-클러스터마다-트레이스-저장소)). 이주 39~43은 빈 테이블과 칸만 더합니다(`ai_answer_feedback`, `alert_inbox`의 칸 둘과 `alert_incidents`, `model_configs.context_tokens`와 `model_fallbacks`, `oauth_*` 테이블 넷, 기본 꺼짐인 [그룹에서 팀 만들기](oidc.md#그룹에서-팀-만들기)용 `auth_user_teams`와 `organizations.external_id`). 이를 쓰는 기능을 쓰기 전에는 행을 쓰지 않습니다. 둘은 스위치 없이 쓰입니다. 로그인한 사람이 답을 평가하면 `ai_answer_feedback`에 행이 생기고, 저장된 모델 설정을 고를 때마다 `model_fallbacks`를 읽습니다([1.17](#117-스위치-없이-동작하는-것)).
+- `images.gateway`가 `nginx/nginx-unprivileged:1.31.11-alpine3.24`(nginx 1.31.10에서 1.31.11)라서 게이트웨이 파드가 업그레이드 중 차례로 바뀝니다. 노드가 미러나 허용 목록으로 이미지를 받는 설치는 업그레이드 전에 이 이미지를 더합니다. 그러지 않으면 새 게이트웨이 파드가 시작하지 못합니다. `images.gateway`를 따로 정한 설치는 그 이미지를 그대로 씁니다.
 - `images.postgres`가 `postgres:18.7-alpine3.24`라서 차트에 든 PostgreSQL 파드가 업그레이드 중 한 번 다시 뜹니다([1.6](#16-차트에-든-postgresql-이미지)).
 - 기본 설치가 이제 각 클러스터의 RBAC 객체를 watch하고, 관리자가 지운 바인딩이나 롤이 덮던 권한이 최대 1분 뒤가 아니라 즉시 멈춥니다([1.8](#18-rbac-변경-때-지우는-권한-확인-답)).
 - 대상 클러스터에 새로 필요한 것은 v0.7.4의 RBAC 파일 말고는 없습니다. 더 오래된 파일을 넣은 클러스터는 다시 넣어야 하고, 그 전까지는 답이 시간으로 끝납니다([대상 클러스터 요구 사항](cluster-requirements.md)).
-- `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며 `ai.causeMode`를 켠 때만 동작합니다. 올릴 때 할 일은 없습니다([1.11](#111-새-ai-값-둘-끔)).
+- **0.8.3 값을 그대로 두면 AI 기능이 켜집니다.** `ai.causeMode`와 [1.16](#116-ai-값-기본-켬) 목록의 다른 `ai.*` 값이 0.8.4 기본 켬이고, 0.8.3 값을 이어 받아도(`--reset-then-reuse-values`) 같습니다. AI Chat의 "왜" 질문과 모든 알림 조사가 더 읽고 토큰을 더 씁니다. 0.8.3처럼 두려면 그 목록의 값을 모두 `false`로 끕니다.
+- `ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 `ai.causeMode`를 켠 때만 동작합니다. `ai.causeBriefPath`는 기본 켬이고 `ai.causeCounterCheck`는 끔입니다([1.11](#111-새-ai-값-둘), [1.16](#116-ai-값-기본-켬)).
 - `ai.causePathObjects`, `ai.causeReadScope`, `features.traceStore.backend: jaeger`는 새 alpha 값이고 모두 기본은 끔입니다. 올릴 때 할 일은 없습니다([1.12](#112-새-스위치-셋-끔)).
+- `features.prometheus.namespaceScopedReads`, `features.timelineDiff.enabled`, `features.networkPath.enabled`, `features.issuesWider`, `features.hygiene.reliabilityChecks`는 새 값이고 기본 끔입니다. 올릴 때 할 일은 없습니다([설정](configuration.md)).
 - `mcp.oauth.enabled` · `mcp.oauth.issuer`는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다(`false`와 빈 값). 끄면 차트는 0.8.3이 이 값에 대해 그리던 것과 같게 그립니다: 경로 · 메타데이터 · 화면이 없고, 올릴 때 할 일은 없습니다.
+- `auth.oidc.teamSync.enabled`(와 `prefix` · `mapping` · `maxGroups`)는 새 값이고 0.8.3에서 가져온 값에서도 꺼져 있습니다. 끄면 차트는 팀 변수를 그리지 않고 Teams 화면은 0.8.3이 보이던 것을 그대로 보입니다. 올릴 때 할 일은 없습니다.
 - 역할 편집 화면의 Restart 키(`resource.workload.restart`)로 이제 워크로드를 재시작할 수 있습니다. 재시작 단추와 AI 모두 해당합니다([1.1](#11-restart-키)).
 - Claude 구독에서: 모델 설정의 답변 길이를 쓰고, 길이에서 잘린 답을 한 답으로 읽고, 실패한 실행도 토큰을 세며, Claude Code가 파드 디스크에 세션 기록을 남기지 않습니다([1.2](#12-claude-구독-실행)).
 - 아무것도 오지 않는 실시간 목록 소켓은 60초가 아니라 30초 뒤에 놓고, 20초 안에 열리지 않은 소켓도 놓습니다. 파드가 바뀌는 동안 릴리스가 다른 콘솔과 k8s-service는 60초를 그대로 씁니다([1.3](#13-실시간-목록-소켓), [3](#3-파드가-바뀌는-동안)).
 - 쓰기 요청의 JSON 본문에 경로가 읽지 않는 필드가 있으면, 그 필드 없이 실행하던 것을 이제 그 필드를 적은 400으로 거절합니다([1.7](#17-쓰기-요청이-읽지-않는-필드)).
+- 감사 sink의 웹훅이 이제 리다이렉트를 따라가지 않습니다. 리다이렉트로 답하는 주소를 쓰는 sink에는 최종 주소를 넣어야 합니다([1.19](#119-리다이렉트하는-감사-sink-웹훅)).
 - ai-service · auth-service · session-service · tool-server · ModelConfig 컨트롤러 · 이주 Job은 주 Secret을 통째로 받던 것을 쓰는 키만 이름으로 읽습니다. ai-service는 `ai.apiKeysSecret`이 있으면 모델 키를 거기서만 읽습니다([1.10](#110-서비스마다-주-secret에서-읽는-것)).
 - AI는 이제 트레이스 스팬에 담긴, 모델에게 묻고 모델이 답한 글(GenAI 프롬프트 · 답 · 메시지 · 도구 인자와 결과)을 읽지 않습니다. 트레이스 도구는 그 자리에 `[redacted: gen_ai content]`를 보여 줍니다. 항상 켜져 있고 값은 없으며, 그런 속성이 없는 트레이스는 0.8.3과 같게 답합니다([1.15](#115-ai-트레이스-답의-genai-내용)).
 
@@ -66,6 +72,8 @@
 - 원인 답변의 제외한 가설 머리는 질문 언어와 상관없이 콘솔 언어로 표시됩니다.
 - Cluster View의 파드 메뉴는 아무 스크롤에나 닫히지 않고, 페이지나 그 파드 카드를 담은 상자의 스크롤에 닫힙니다.
 - Access review에서 상자보다 넓은 역할 표가 더는 페이지를 넓히지 않습니다.
+- Helm values: `resource.secret.reveal` 권한이 없으면 Alertmanager 설정의 자격 증명 칸이 `<REDACTED:alertmanager_secret>`로 보입니다. 보인 자리에 그대로 둔 값은 저장해도 원래 값이 남습니다. 값이 여러 개인 헤더 `secrets` 목록에서 하나만 바꾸거나 빼면 어느 값인지 알 수 없어 저장이 거부되므로, 그 목록의 값을 모두 새로 쓰세요.
+- Account → Color mode에 네 번째 선택지 고대비가 생겼습니다. 흰 바탕에 거의 검은 글자(7:1)입니다. 다른 모드처럼 브라우저에 저장되며 시스템의 대비 설정이 켜지 않습니다. 고대비를 고른 브라우저는 0.8.3으로 되돌리면 기본 색으로 보입니다.
 
 ### 1.5 메트릭과 끄기 목록
 
@@ -116,14 +124,14 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 - Redis 사용자: 사용자별 키가 주 Secret에 있어도(`redis.acl.existingSecretHasKeys: true`) 어떤 백엔드도 남의 비밀번호를 갖지 않게 되어, 설치 안내의 그 경고는 없어졌습니다.
 - 파드는 스펙이 바뀌어 어차피 다시 뜹니다. 파드가 가진 변수 이름은 `kubectl -n kubeast get deploy auth-service -o jsonpath='{.spec.template.spec.containers[0].env[*].name}'`으로 봅니다(값은 나오지 않습니다).
 
-### 1.11 새 AI 값 둘, 끔
+### 1.11 새 AI 값 둘
 
-`ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고 기본은 끔이며, 0.8.3 값을 그대로 이어 받아도(`--reset-then-reuse-values`) 끔입니다. 끄면 이 두 값으로 더해지는 프롬프트·호출·답 동작은 없고, 올릴 때 할 일은 없습니다.
+`ai.causeCounterCheck`와 `ai.causeBriefPath`는 새 alpha 값이고, 0.8.3 값을 그대로 이어 받아도(`--reset-then-reuse-values`) 같습니다. `ai.causeBriefPath`는 기본 켬이라 [1.16](#116-ai-값-기본-켬) 목록에 있고, `ai.causeCounterCheck`는 끔입니다. 기본값은 [설정](configuration.md)에 있습니다.
 
 - 둘 다 `ai.causeMode`를 켠 때만 동작합니다. 그것을 끄면 값을 켜도 달라지는 것이 없습니다.
 - `ai.causeCounterCheck`: AI Chat에서 가설이 주 원인을 대는데 다른 가설이 열려 있거나 확인이 무언가 찾은 답은 남기기 전에 모델 호출을 하나 더 받습니다. 도구도 답의 글도 없습니다. 주 원인이 반증됐거나 안 읽은 대상을 읽어야 한다고 하면 알림 하나와 한 턴을 더 돌며 두 번의 알림 안에 듭니다. 답마다 한 번, API 키와 구독이 같습니다.
 - `ai.causeBriefPath`: AI Chat에서 사건 요약에 질문한 워크로드의 요청 길 절(앞 Service, 부르는 Service의 준비 파드·NetworkPolicy·Warning 이벤트·바뀐 것. 읽기 2개 더, 도구 결과 길이 안, 기본 12,000자)이 들어가고 가설 규칙이 그 길 위 Service 가설 하나를 요구합니다. 읽기를 강제하지 않고 알림도 더하지 않습니다.
-- 써 보려면 `--set ai.causeMode=true --set ai.causeCounterCheck=true --set ai.causeBriefPath=true`. 둘 다 [설정](configuration.md)에 있습니다.
+- 꺼진 쪽을 써 보려면 `--set ai.causeMode=true --set ai.causeCounterCheck=true`. 둘 다 [설정](configuration.md)에 있습니다.
 
 ### 1.12 새 스위치 셋, 끔
 
@@ -139,7 +147,7 @@ auth-service, k8s-service, session-service, tool-server의 쓰기 경로(`POST`,
 
 ### 1.13 VictoriaLogs를 로그 저장소로, 끔
 
-`features.logSearch.backend`는 새 값이고 기본은 `loki`이며, 0.8.3에서 이어 온 값에도 그렇습니다. Loki를 읽는 설치는 할 일이 없습니다. 화면 · 요청 · 답 · 테넌트 검사가 0.8.3과 같습니다.
+`features.logSearch.backend`는 이제 `victorialogs`도 받으며 기본은 `loki`이고, 0.8.3에서 이어 온 값에도 그렇습니다. Loki를 읽는 설치는 할 일이 없습니다. 화면 · 요청 · 답 · 테넌트 검사가 0.8.3과 같습니다.
 
 VictoriaLogs(v1.55.0 이상, alpha)를 대신 읽으려면 값 셋을 함께 바꿉니다. 이 값들은 설치의 종류를 정하고, 자체 저장소 값에 앞머리가 없는 모든 클러스터가 그 종류를 읽습니다(클러스터가 자기 종류를 적을 수도 있습니다. 아래).
 
@@ -171,6 +179,59 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 - 그런 속성이 없는 답은 클러스터 전용 트레이스 저장소를 써도 0.8.3과 같은 바이트입니다([1.14](#114-클러스터마다-트레이스-저장소)).
 - 이 속성에 거는 TraceQL 조건은 그대로 맞고, 그때 AI는 글이 아니라 트레이스가 맞았다는 사실만 봅니다.
 - 업그레이드 전에 저장된 대화는 저장된 도구 결과를 그대로 갖습니다.
+
+### 1.16 AI 값 기본 켬
+
+**0.8.3 값을 그대로 두면 올린 뒤 AI 기능이 켜집니다.** 0.8.3에서 꺼 있었거나 없던 아래 `ai.*` 값은 0.8.4에서 기본이 `true`이고, `--reset-then-reuse-values`로 올리면 직접 정하지 않은 값은 모두 새 기본을 받습니다.
+
+`refuseRepeatedReads`, `toolResultDetails`, `findNamespaces`, `pastHints`, `logReadWhole`, `yamlSpecFirst`, `timelineChanges`, `timelineChangesMore`, `quietChanges`, `faultOnset`, `causeBriefPath`, `causeDiscovery`, `causeMode`, `causeLeanNote`, `causeOneNote`, `causeMetricsFallback`, `causeReverted`, `causeShortTail`, `causeNoteKeepsForm`, `causeNoteDraftAtLimit`, `windowValues`, `windowValuesScoped`, `causeNoteTargetOnly`, `causeNoteKeepDraft`, `causeToolDiscovery`, `causeNoteTurns`, `causeTimeMatch`, `windowValuesGaugeAverage`, `causeDefectNamed`, `alertWhyOrder`, `issuesEndedByObject`, `silenceScopeAll`, `alertWhyTiming`, `endedAcrossTools`, `changeLimitEffect`, `metricsAbsentPrometheus`, `metricNameParts`, `causeNoNote`, `causeClosingObject`, `causeEvidenceVerbatim`, `causeClosingJson`, `causeJsonQuotes`, `causeJsonFirst`, `causeClosingLabel`, `anomalyWorkloadPeaks`, `causeAnswerShort`, `alertRouting`, `causeCurrentStateFirst`, `emptyResultWhy`, `storeWarnings`, `emptyResultWhyRead`, `emptyResultKube`, `traceInsights`.
+
+- 보이는 것: 왜 실패하는지 묻는 AI Chat 질문과 모든 알림 조사가 원인 질문 모드(`ai.causeMode`)로 돕니다. 도구를 더 부르고 답 앞에 모델 호출이 한 번 더 있어 토큰이 늘고 답이 늦어집니다. 도구 답이 빈 까닭과 잘린 몫을 말하고, 파드 로그는 전체를 읽고, 타임라인의 변경 보기가 모델에게 열립니다. 값마다의 설명은 [설정](configuration.md)에 있습니다.
+- 클러스터에서 값 목록 밖의 것을 새로 읽지는 않습니다. AI가 답하려면 여전히 모델과 키(또는 Claude 구독)가 필요하고, `ai.enabled: false`면 이 중 아무것도 돌지 않습니다.
+- 0.8.3 동작을 지키려면 목록의 값을 모두 values에서 `false`로 둡니다. `--set ai.causeMode=false`만으로는 모자랍니다. 목록의 다른 값은 `ai.causeMode`를 보지 않고 자기 스위치만 보므로, 도구 답의 꼴, 로그 읽기 범위, 추가 읽기가 그대로 바뀝니다. 예:
+
+  ```yaml
+  ai:
+    causeMode: false
+    logReadWhole: false
+    toolResultDetails: false
+    findNamespaces: false
+    pastHints: false
+    yamlSpecFirst: false
+    quietChanges: false
+    emptyResultWhy: false
+    emptyResultKube: false
+    refuseRepeatedReads: false
+    timelineChanges: false
+    traceInsights: false
+    alertRouting: false
+    windowValues: false
+  ```
+
+  목록의 나머지 이름도 같게 둡니다.
+- 0.8.3의 값 파일을 통째로 복사해 쓰면(`chartVersion`과 이미지 태그는 뺀 채), 0.8.3에 있던 값은 파일에 적힌 `false`가 그대로 남고 파일에 없는 값만 새 기본을 받습니다. 목록의 일부는 꺼진 채, 나머지는 켜집니다. 목록의 값을 직접 모두 정하세요.
+- Docker Compose는 차트와 다릅니다. Compose 파일은 `AI_CAUSE_MODE`와 `AI_LOG_READ_WHOLE`만 이름으로 두고(직접 정하지 않으면 둘 다 `false`) 이 목록의 다른 스위치는 두지 않으므로, Compose 설치에서는 꺼진 채입니다. 목록을 켜는 쪽은 차트뿐입니다.
+- 계속 기본 끔: `ai.causeNaming`, `ai.edgeGap`, `ai.askOnceMore`, `ai.causeQuestions`, `ai.causeReadScope`, `ai.causeNoiseGuard`, `ai.decisiveLines`, `ai.causePathObjects`, `ai.causeTraceFirst`, `ai.traceSpanTable`, `ai.latencySourceFind`, `ai.causeEndedNote`, `ai.causeEndedFirst`, `ai.causeEndedSaid`, `ai.causeQuestionWider`, `ai.causeCounterCheck`, `ai.causeValueLight`, `ai.toolResultsCompact`. 기본값 전체 표는 [설정](configuration.md)에 있습니다.
+
+### 1.17 스위치 없이 동작하는 것
+
+0.8.4의 몇 가지는 끄는 값이 없어, 파드가 0.8.4로 돌면 바로 동작합니다.
+
+- 답 평가(AI Chat의 좋음·나쁨 단추): 로그인한 사람의 평가가 바로 `ai_answer_feedback`에 저장되고, auth-service의 AI Usage가 이를 읽습니다([기능](features.md)).
+- 다음 모델 목록: 저장된 모델 설정을 고를 때마다 `model_fallbacks`를 읽습니다.
+- 알림 받은편지함의 **Incidents** 탭은 고정 규칙으로 알림을 묶으며 모델을 부르지 않습니다([AI 알림](ai-alerts.md)).
+
+### 1.18 /health 답
+
+- k8s-service `/health`의 `audit` 블록에서 `last_error`가 없어집니다. `writer`·`fail_closed`·`ready`·`write_failures`·`last_error_at`는 그대로이고, 감사 쓰기 실패의 오류 글은 로그에 있습니다.
+- auth-service와 session-service의 `/health`는 `database`를 `connected` 또는 `error`로만 답합니다. 이전에는 `error: `에 드라이버 메시지 앞부분이 붙었습니다.
+- `last_error`나 `error: ` 뒤의 글을 읽는 감시 대본은 `last_error_at`이나 로그를 읽도록 바꾸세요.
+
+### 1.19 리다이렉트하는 감사 sink 웹훅
+
+- 감사 sink의 웹훅이 리다이렉트를 따라가지 않습니다. 301 · 302 · 303으로 답하는 주소는 감사 행을 받은 적이 없는데도, 넘어간 주소가 2xx로 답하면 보낸 것으로 셌습니다. 그 행은 다시 보내지 않습니다. 307 · 308로 답하는 주소는 행을 넘겨 주었지만 0.8.4부터는 넘기지 않습니다.
+- 올리기 전에 웹훅 sink마다 주소를 확인하고, 리다이렉트하는 주소면 최종 주소로 바꾸세요(예: `http://`가 `https://`로 넘어가는 경우). 주소는 sink의 Secret이나 `webhook.url`에 있습니다.
+- 바꾸기 전까지는 보내기가 실패해 다시 시도하고, sink의 `last_error`에 리다이렉트라고 나옵니다. 행은 감사 로그에서 기다렸다가 주소를 바꾸면 나갑니다. auth-service는 sink의 Secret을 시작할 때 읽으므로 Secret만 바꿨다면 다시 시작하세요: `kubectl -n kubeast rollout restart deployment/auth-service`. `webhook.url`을 `helm upgrade`로 바꾸면 저절로 다시 뜹니다.
 
 ## 2. 첫 행 켜기
 
@@ -206,6 +267,14 @@ GenAI · OpenInference · OpenLLMetry 속성 규약에서 모델에게 묻고 �
 - **차트에 든 PostgreSQL**: 새 이미지로 파드가 한 번 바뀌고, 새 파드가 시작하는 동안 데이터베이스가 필요한 요청은 실패합니다([1.6](#16-차트에-든-postgresql-이미지)).
 - **쓰기 요청이 읽지 않는 필드**: 0.8.4 파드가 그런 필드로 거절하는 요청을 0.8.3 파드는 실행합니다. 그래서 그런 필드를 보내는 스크립트는 모든 파드가 0.8.4가 될 때까지 어떤 호출은 400을, 어떤 호출은 아닌 답을 받습니다([1.7](#17-쓰기-요청이-읽지-않는-필드)).
 
+### 3.1 Deployment가 교체되는 동안의 로그인
+
+권한이 로그인 쿠키에 브라우저가 담아 주는 3,800바이트에 들어가지 않는 사람은 권한을 하나도 담지 않은 토큰(claim `gl`)을 받고, 모든 서비스가 권한을 auth-service에서 읽습니다. 이 claim을 아직 모르는 서비스(업그레이드로 아직 교체되지 않은 파드)는 그 토큰을 권한이 없는 토큰으로 보고 403으로 답합니다.
+
+- **누가.** 0.8.4 방식으로 쓴 권한이 차트의 4096비트 서명 키로 3,800바이트를 넘는 사람입니다. 몇 개 클러스터에 Write와 Read가 섞인 경우, 또는 ID가 UUID인 클러스터 네 개의 Read가 그렇습니다(ID가 짧으면 더 많은 클러스터에서). 이런 사람은 0.8.3에서 로그인이 되지 않았습니다. 토큰은 로그인하거나 갱신할 때 만들어지며 몇 분마다입니다. API 키를 교환해 받는 토큰과 OAuth(MCP) grant의 액세스 토큰도 같습니다. 같은 규칙(권한이 들어가지 않을 때)으로 표시가 붙으므로, 업그레이드 중에 만든 토큰은 아직 교체되지 않은 서비스에서 403을 받습니다. 업그레이드 전에 만든 토큰은 권한을 모두 담고 있어 그대로 동작합니다.
+- **언제까지.** 릴리스의 모든 Deployment(auth-service 포함) 교체가 끝날 때까지입니다. Deployment마다 따로 교체되므로 그 서비스, 또는 권한을 물어보는 auth-service에 옛 파드가 남아 있는 동안 그 서비스가 403으로 답합니다. 다시 로그인해도 같습니다. 아직 교체되지 않은 auth-service 파드에 닿은 로그인은 토큰을 받지 못하고 0.8.3처럼 500 "Sign-in token too large"로 답합니다.
+- **할 일.** 교체가 끝나기를 기다립니다(각 Deployment의 `kubectl rollout status`). 그 밖에 할 일은 없고, 끝난 뒤 다시 로그인할 필요도 없습니다.
+
 ## 4. 끄기
 
 - 서버가 도는 중: `PUT /api/v1/sharedwatch/off`에 `{"off": {"firstRows": true}, "reason": "…"}`. k8s-service마다 약 6초 안에 읽고, 그때부터 목록마다 다음 차례는 `ROWS_NONE`을 받고 화면이 목록을 직접 읽습니다. 목록 읽기와 watch 공유는 그대로입니다([운영](operations.md)).
@@ -218,7 +287,8 @@ helm history kubeast -n kubeast                        # 0.8.3의 revision
 helm rollback kubeast <revision> -n kubeast
 ```
 
-- **데이터베이스**: 되돌릴 것이 없습니다. 이주 38의 다섯 칸은 `clusters`에 남고, 이주 39~42의 테이블과 칸도 남으며, 스키마는 42 그대로입니다. 0.8.3은 요구하는 판(37)보다 DB가 앞서 있으면 아무것도 적용하지 않고 떠오르며, `clusters`를 칸 이름으로 읽으므로 새 칸을 무시합니다. 클러스터 목록과 표시 이름 고침은 0.8.3에서도 되고, 저장해 둔 트레이스 저장소 값은 칸에 그대로 남습니다. 다시 올리면 그 클러스터가 자기 저장소를 다시 읽습니다.
+- **로그인**: 권한이 3,800바이트를 넘는 사람은 0.8.4에서 권한 대신 `gl: 1` 표시가 있는 토큰으로 로그인합니다([3.1](#31-deployment가-교체되는-동안의-로그인)). 0.8.3은 이 표시를 모르고 토큰의 빈 권한을 그대로 읽으므로, 되돌린 뒤 이 사람은 403을 받고 다시 로그인해도 0.8.3의 쿠키 한도 때문에 소용이 없습니다. 되돌리기 전에 이런 사람의 역할을 줄여 권한이 3,800바이트 안에 들게 하세요.
+- **데이터베이스**: 되돌릴 것이 없습니다. 이주 38의 다섯 칸은 `clusters`에 남고, 이주 39~43의 테이블과 칸도 남으며, 스키마는 43 그대로입니다. 0.8.3은 요구하는 판(37)보다 DB가 앞서 있으면 아무것도 적용하지 않고 시작하며, `clusters`를 칸 이름으로 읽으므로 새 칸을 무시합니다. 클러스터 목록과 표시 이름 고침은 0.8.3에서도 되고, 저장해 둔 트레이스 저장소 값은 칸에 그대로 남습니다. 다시 올리면 그 클러스터가 자기 저장소를 다시 읽습니다.
 - **트레이스 저장소 인증 Secret**: 0.8.3이 도는 동안 지운 클러스터는 `cluster-tracestore-<id>` Secret을 남깁니다(0.8.3은 그 이름을 모릅니다). 손으로 지우세요(`kubectl -n kubeast delete secret cluster-tracestore-<id>`). 0.8.4에서 자기 트레이스 저장소를 받은 클러스터는 0.8.3에서 설치의 `features.traceStore`를 다시 읽고, 설치에 없으면 트레이스 조회가 없습니다.
 - **차트에 든 PostgreSQL**은 `postgres:18-alpine`으로 돌아가므로 파드가 한 번 더 다시 뜹니다. 데이터는 볼륨에 그대로 있습니다.
 - **공유 실시간 목록**: 0.8.3은 화면이 보내는 `rows` 칸을 없는 것으로 읽고, `firstRows`나 `checkFirstRows`가 든 끄기 목록은 그 칸 없이 읽습니다. 파드가 바뀌고 나면 화면은 0.8.3처럼 목록을 읽습니다([3](#3-파드가-바뀌는-동안)).

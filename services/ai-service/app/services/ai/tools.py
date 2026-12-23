@@ -818,7 +818,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
         "function": {
             "name": "traces_search",
             "description": (
-                "TraceQL search on the cluster's trace store (Tempo): the newest matching traces (limit, max 20) with the spans that matched. "
+                "TraceQL search on the cluster's trace store (Tempo): matching traces (limit, max 20; not always the newest) with the spans that matched. "
                 "TraceQL: spanset filters { … } joined by && || and structural operators (>> descendant, > child, ~ sibling), conditions on "
                 "resource.<attr> (resource.service.name, resource.k8s.namespace.name, resource.k8s.pod.name), span.<attr> (span.http.route, "
                 "span.http.response.status_code, span.db.system) and intrinsics (name, status = error, kind = server, duration > 500ms), "
@@ -917,7 +917,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
         "function": {
             "name": "traces_compare",
             "description": (
-                "How long matching requests take: over the newest matching traces (limit, default 50), the p50 / p90 / min / max of each "
+                "How long matching requests take: over a sample of the matching traces (limit, default 50), the p50 / p90 / min / max of each "
                 "trace's slowest matched span and the fastest, typical and slowest samples with their trace IDs — the baseline to set a "
                 "\"slow\" threshold and the traces to open with traces_get. traceql picks the spans, e.g. { resource.service.name = "
                 "\"cart\" && kind = server }. Same scope rules as traces_search. Only offered where the cluster has a trace store."
@@ -2211,6 +2211,68 @@ def offer_quiet_changes(tools: List[Dict]) -> List[Dict]:
         return t
 
     return [offered(t) for t in tools]
+
+
+def issues_ended_by_object_on() -> bool:
+    """AI_ISSUES_ENDED_BY_OBJECT (chart ai.issuesEndedByObject, default off): a row only an event made, about an object that is
+    gone or replaced, says ended_because and is not failing now."""
+    return switch.env_on("AI_ISSUES_ENDED_BY_OBJECT")
+
+
+def silence_scope_all_on() -> bool:
+    """AI_SILENCE_SCOPE_ALL (chart ai.silenceScopeAll, default off): tool-server counts a silence of scope all as this cluster's."""
+    return switch.env_on("AI_SILENCE_SCOPE_ALL")
+
+
+ALERTS_SILENCE_SCOPE_WORDS = " (a silence scoped all or pattern applies to this cluster too)"
+ALERTS_SILENCE_SCOPE_ANCHOR = "other_scopes counts"
+ISSUES_ENDED_WORDS = " still=no with ended_because means the object is gone, replaced or scaled to zero, so what it shows is an earlier event."
+
+
+def anomaly_workload_peaks_on() -> bool:
+    """AI_ANOMALY_WORKLOAD_PEAKS (chart ai.anomalyWorkloadPeaks, default off): anomaly_rank compares the metric checks by workload and
+    puts the highest values of the checks that found nothing, and the limits that changed, in its answer (tool-server asks with_peaks)."""
+    return switch.env_on("AI_ANOMALY_WORKLOAD_PEAKS")
+
+
+ANOMALY_PEAKS_WORDS = " A check under normal also carries its highest values (highest), and limit_changes names a workload whose CPU or memory limit changed. A pod is worse when its own value grew, even if the check it grew in is under normal."
+
+
+def ended_across_tools_on() -> bool:
+    """AI_ENDED_ACROSS_TOOLS (chart ai.endedAcrossTools, default off): anomaly_rank's findings and the timeline's event rows say
+    ended_because as issues does; it means something only with AI_ISSUES_ENDED_BY_OBJECT and AI_CAUSE_DISCOVERY on too."""
+    return switch.env_on("AI_ENDED_ACROSS_TOOLS")
+
+
+ENDED_ACROSS_WORDS = " ended_because on a row or finding means its object is gone, replaced or scaled to zero; what it shows is an earlier event."
+
+
+def _described_with(tools: List[Dict], name: str, words: str, after: str = "") -> List[Dict]:
+    """tools with `words` added to the description of `name`: right after `after` where the description has it, else at its end."""
+    out = []
+    for t in tools:
+        fn = (t or {}).get("function") or {}
+        described = fn.get("description")
+        if fn.get("name") == name and isinstance(described, str):
+            described = described.replace(after, after + words, 1) if after and after in described else described + words
+            t = {**t, "function": {**fn, "description": described}}
+        out.append(t)
+    return out
+
+
+def offer_ended_and_silence_scope(tools: List[Dict]) -> List[Dict]:
+    """tools as the model is offered them: with AI_ISSUES_ENDED_BY_OBJECT on, issues says what ended_because means; with
+    AI_SILENCE_SCOPE_ALL on, alerts_list says a silence of scope all or pattern applies here; otherwise as they are. issues
+    says it only where the timing it speaks of is asked for too (AI_CAUSE_DISCOVERY)."""
+    if issues_ended_by_object_on() and cause_discovery_on():
+        tools = _described_with(tools, "issues", ISSUES_ENDED_WORDS)
+        if ended_across_tools_on():
+            tools = _described_with(_described_with(tools, "anomaly_rank", ENDED_ACROSS_WORDS), "timeline", ENDED_ACROSS_WORDS)
+    if silence_scope_all_on():
+        tools = _described_with(tools, "alerts_list", ALERTS_SILENCE_SCOPE_WORDS, ALERTS_SILENCE_SCOPE_ANCHOR)
+    if anomaly_workload_peaks_on():
+        tools = _described_with(tools, "anomaly_rank", ANOMALY_PEAKS_WORDS)
+    return tools
 
 
 _RESULT_DETAILS = {"k8s_find_resource": (FIND_ONCE, FIND_ONCE_DETAILS), "issues": (ISSUES_EMPTY, ISSUES_EMPTY_DETAILS)}

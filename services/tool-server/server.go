@@ -160,6 +160,7 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 	rec := &accesstrail.Recorder{}
 	ctx = accesstrail.NewContext(ctx, rec)
 	ctx, masked := withReadMasks(ctx)
+	ctx = withNumbers(ctx, req.Masks)
 
 	output, err := tool.Handler(ctx, req.Arguments, r.Header)
 	if err != nil {
@@ -260,6 +261,8 @@ func maskToolOutput(output string, masks *redact.Numbers) (string, *redact.Stats
 	content, stats, isJSON := redact.JSONNumbered(output, redactOpts, masks)
 	if !isJSON {
 		content, stats = redact.TextNumbered(output, redactOpts, masks)
+	} else {
+		content = readablePlaceholders(content)
 	}
 	if stats.Count == 0 {
 		return content, nil

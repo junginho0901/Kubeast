@@ -107,12 +107,12 @@ func authServiceReadUpTo(ctx context.Context, headers http.Header, path string, 
 	}
 	resp, err := featureHTTP.Do(req)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("auth-service %s: %w", path, err)
+		return 0, nil, nil, peerUnreached("auth-service", path, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, bodyCap))
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("auth-service %s: %w", path, err)
+		return 0, nil, nil, peerReplyBroke("auth-service", path, err)
 	}
 	return resp.StatusCode, body, resp.Header, nil
 }

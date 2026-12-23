@@ -140,10 +140,12 @@ GET /api/v1/namespaces/{namespace}/cronjobs/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/daemonsets path
 GET /api/v1/namespaces/{namespace}/daemonsets/{name}/describe path
 GET /api/v1/namespaces/{namespace}/daemonsets/{name}/revisions path
+GET /api/v1/namespaces/{namespace}/daemonsets/{name}/revisions/diff path
 GET /api/v1/namespaces/{namespace}/daemonsets/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/deployments path
 GET /api/v1/namespaces/{namespace}/deployments/{name}/describe path
 GET /api/v1/namespaces/{namespace}/deployments/{name}/revisions path
+GET /api/v1/namespaces/{namespace}/deployments/{name}/revisions/diff path
 GET /api/v1/namespaces/{namespace}/deployments/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/describe path
 GET /api/v1/namespaces/{namespace}/endpoints path
@@ -242,6 +244,7 @@ GET /api/v1/namespaces/{namespace}/services/{service_name}/connectivity path
 GET /api/v1/namespaces/{namespace}/statefulsets path
 GET /api/v1/namespaces/{namespace}/statefulsets/{name}/describe path
 GET /api/v1/namespaces/{namespace}/statefulsets/{name}/revisions path
+GET /api/v1/namespaces/{namespace}/statefulsets/{name}/revisions/diff path
 GET /api/v1/namespaces/{namespace}/statefulsets/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/timeline path
 GET /api/v1/namespaces/{namespace}/timeline/changes path
@@ -257,6 +260,7 @@ GET /api/v1/namespaces/{namespace}/vpas/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/yaml path
 GET /api/v1/networkpolicies/all narrowed
 GET /api/v1/networkpolicies/check self-checked
+GET /api/v1/networkpath self-checked
 GET /api/v1/networktraffic self-checked
 GET /api/v1/nodes cluster-object
 GET /api/v1/nodes/{name}/debug-shell/ws whole-cluster

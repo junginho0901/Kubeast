@@ -13,9 +13,10 @@ import {
 } from '@xyflow/react'
 import i18next from 'i18next'
 import type { ResourceGraphNode, ResourceGraphEdge, TrafficEnd, TrafficLine } from '@/services/api'
-import { edgeLabel, edgeStyles, isIssueNode, kindIcon, nodeColor, pointsUp, type GroupBy } from './constants'
+import type { ColorMode } from '@/utils/colorMode'
+import { edgeLabel, edgeStroke, edgeStyles, isIssueNode, kindIcon, nodeColor, pointsUp, type GroupBy } from './constants'
 import { applyElkLayout } from './elkLayout'
-import { boxHeight, buildTraffic, byPort, endText, lineColor, lineText, portText, BOX_HEIGHT, ROW_HEIGHT, ROWS_PADDING, type GraphView, type PortEdge, type PortRow, type TrafficEdge } from './traffic'
+import { boxHeight, buildTraffic, byPort, endText, lineColorFor, lineText, portText, BOX_HEIGHT, ROW_HEIGHT, ROWS_PADDING, type GraphView, type PortEdge, type PortRow, type TrafficEdge } from './traffic'
 
 export interface ResourceGraphLayoutInput {
   graphData: { nodes: ResourceGraphNode[]; edges: ResourceGraphEdge[] } | undefined
@@ -27,6 +28,8 @@ export interface ResourceGraphLayoutInput {
   view?: GraphView
   // the traffic lines, once read (undefined in the structure view or while loading)
   traffic?: TrafficLine[]
+  // the colour mode: the lines and box borders are hex, so a change of mode builds them again
+  colorMode?: ColorMode
 }
 
 // count writes a line's number short: 1234 → 1.2k.
@@ -45,8 +48,8 @@ function peerKindText(e: TrafficEnd): string {
 
 // trafficEdge draws a line, or (Traffic view) its share to one port, which ends at that port's row of the box
 // and so carries only its counts; elsewhere the port starts the line's number.
-function trafficEdge(t: TrafficEdge | PortEdge): Edge {
-  const color = lineColor[t.state]
+function trafficEdge(t: TrafficEdge | PortEdge, mode: ColorMode): Edge {
+  const color = lineColorFor(t.state, mode)
   const share = 'lineId' in t ? t : undefined
   const [allowed, dropped] = share ? [share.allowed, share.dropped] : [t.line.allowed, t.line.dropped]
   const counts = t.state === 'allowed' ? count(allowed) : t.state === 'dropped' ? `✕ ${count(dropped)}` : `${count(allowed)} · ✕ ${count(dropped)}`
@@ -93,7 +96,7 @@ const GROUP_DOTS = 50
 
 // groupLabel: the box of a group — what it holds, how many, a dot per member (up to GROUP_DOTS, then the rest as a
 // number), the members a search found and the pods that restarted.
-function groupLabel(n: ResourceGraphNode, icon: string, memberHits: number) {
+function groupLabel(n: ResourceGraphNode, icon: string, memberHits: number, mode: ColorMode) {
   const count = n.count ?? 0
   const kindText = n.kind === 'Pod'
     ? i18next.t('resourceGraph.group.pods', { defaultValue: 'Pod group · {{owner}}', owner: n.ownerKind ?? '' })
@@ -110,7 +113,7 @@ function groupLabel(n: ResourceGraphNode, icon: string, memberHits: number) {
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-px" aria-hidden="true">
           {Array.from({ length: Math.min(count, GROUP_DOTS) }, (_, i) => (
-            <span key={i} className="block h-[3px] w-[5px] rounded-[1px]" style={{ background: nodeColor(n) }} />
+            <span key={i} className="block h-[3px] w-[5px] rounded-[1px]" style={{ background: nodeColor(n, mode) }} />
           ))}
           {count > GROUP_DOTS && <span className="ml-0.5 text-[9px] leading-none text-slate-400">+{count - GROUP_DOTS}</span>}
         </div>
@@ -139,6 +142,7 @@ export function useResourceGraphLayout({
   groupBy,
   view = 'structure',
   traffic,
+  colorMode = 'default',
 }: ResourceGraphLayoutInput) {
   const [layoutReady, setLayoutReady] = useState(false)
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
@@ -198,7 +202,7 @@ export function useResourceGraphLayout({
     const q = searchQuery.toLowerCase()
     const rfNodes: Node[] = gNodes.map(n => {
       const icon = kindIcon[n.kind] || '📄'
-      const borderColor = nodeColor(n)
+      const borderColor = nodeColor(n, colorMode)
       // a group is found by its members' names too
       const memberHits = q && n.group ? (n.members ?? []).filter(m => m.toLowerCase().includes(q)).length : 0
       const isHighlighted = searchQuery && (n.name.toLowerCase().includes(q) || memberHits > 0)
@@ -206,7 +210,7 @@ export function useResourceGraphLayout({
         id: n.id,
         data: {
           label: withRows(
-            n.group ? groupLabel(n, icon, memberHits) : (
+            n.group ? groupLabel(n, icon, memberHits, colorMode) : (
             <div className="flex items-center gap-1.5 px-2 py-1 min-w-0">
               <span className="text-base shrink-0">{icon}</span>
               <div className="min-w-0 flex-1">
@@ -243,14 +247,15 @@ export function useResourceGraphLayout({
       .map((e, i) => {
         const style = edgeStyles[e.type] || edgeStyles.owns
         const word = edgeLabel(edgeStyles[e.type] ? e.type : 'owns', (key, fallback) => i18next.t(key, fallback))
-        const arrow = { type: MarkerType.ArrowClosed, color: style.stroke }
+        const stroke = edgeStroke(e.type, colorMode)
+        const arrow = { type: MarkerType.ArrowClosed, color: stroke }
         const up = pointsUp(kindOf.get(e.source) ?? '', kindOf.get(e.target) ?? '')
         return {
           id: `e-${i}`,
           source: up ? e.target : e.source,
           target: up ? e.source : e.target,
           animated: e.type === 'selects',
-          style: { stroke: style.stroke, strokeDasharray: style.strokeDasharray, strokeWidth: 1.5 },
+          style: { stroke, strokeDasharray: style.strokeDasharray, strokeWidth: 1.5 },
           ...(up ? { markerStart: arrow } : { markerEnd: arrow }),
           label: e.count && e.count > 1 ? `${word} · ${e.count}` : word,
           // React Flow's own name is "Edge from <id> to <id>" in English
@@ -264,12 +269,12 @@ export function useResourceGraphLayout({
       })
 
     // with traffic on, every line is laid out and routed around the boxes
-    const lines = (split?.edges ?? placed.edges).map(trafficEdge)
+    const lines = (split?.edges ?? placed.edges).map(t => trafficEdge(t, colorMode))
     const data = placed.peers.length > 0 ? { nodes: [...graphData.nodes, ...placed.peers], edges: graphData.edges } : graphData
     // the boxes and relationship lines drawn (the search only dims; stand-ins and traffic lines are counted apart)
     const shown = { nodes: rfNodes.length, edges: rfEdges.length }
     return { filteredNodes: [...rfNodes, ...peerNodes], filteredEdges: [...rfEdges, ...lines], routed: withTraffic, layoutData: data, selfLoops: placed.selfLoops, shown }
-  }, [graphData, kindFilters, edgeTypeFilters, searchQuery, statusFilter, view, traffic])
+  }, [graphData, kindFilters, edgeTypeFilters, searchQuery, statusFilter, view, traffic, colorMode])
 
   useEffect(() => {
     if (filteredNodes.length === 0 || !layoutData?.nodes) {

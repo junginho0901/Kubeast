@@ -84,6 +84,27 @@ def _fetch_token_version(token: str, user_id: str) -> Tuple[int, FrozenSet[int]]
     signed-out sign-ins (none when an older auth-service leaves the list out).
     The endpoint only answers for the token's own subject, so the token is the
     credential."""
+    current, signed_out, _ = _fetch_session(token, user_id)
+    return current, signed_out
+
+
+def _grants_of(body: Mapping) -> Optional[dict]:
+    """The "grants" of the answer ({"permissions", "roles", "ns"}) as the matrix, roles and namespaces a token holds
+    them; None when the answer has none."""
+    grants = body.get("grants")
+    if not isinstance(grants, dict):
+        return None
+    return {
+        "matrix": _parse_permission_matrix(grants.get("permissions") or {}) or {},
+        "roles": {k: v for k, v in (grants.get("roles") or {}).items() if isinstance(k, str) and isinstance(v, str) and v}
+        if isinstance(grants.get("roles"), dict) else {},
+        "namespaces": _parse_namespaces(grants.get("ns")),
+    }
+
+
+def _fetch_session(token: str, user_id: str) -> Tuple[int, FrozenSet[int], Optional[dict]]:
+    """_fetch_token_version with the answer's grants, which auth-service sends for a token marked "gl" (pkg/auth
+    GrantsByLookupClaim) and for no other."""
     req = urllib.request.Request(
         f"{AUTH_TOKEN_VERSION_URL}/{user_id}", headers={"Authorization": f"Bearer {token}"}
     )
@@ -96,11 +117,11 @@ def _fetch_token_version(token: str, user_id: str) -> Tuple[int, FrozenSet[int]]
         if e.code == 404:
             raise UnmarkedNotFoundError("auth-service 404 without " + SUBJECT_GONE_CODE) from e
         raise
-    return int(body["tv"]), frozenset(int(t) for t in body.get("signed_out") or ())
+    return int(body["tv"]), frozenset(int(t) for t in body.get("signed_out") or ()), _grants_of(body)
 
 
-# user_id[|akid] -> (version, monotonic seconds fetched, signed-out sign-ins)
-_tv_cache: Dict[str, Tuple[int, float, FrozenSet[int]]] = {}
+# user_id[|akid] -> (version, monotonic seconds fetched, signed-out sign-ins, grants of the answer or None)
+_tv_cache: Dict[str, tuple] = {}
 # user_id[|akid] -> monotonic seconds until which a failed lookup is not made again
 _tv_paused: Dict[str, float] = {}
 _tv_lock = threading.Lock()
@@ -119,39 +140,61 @@ def sign_in_of(payload: Mapping) -> int:
     return 0
 
 
+GRANTS_BY_LOOKUP_CLAIM = "gl"
+
+
+def grants_by_lookup(payload: Mapping) -> bool:
+    """A token marked "gl": 1 (pkg/auth GrantsByLookup) holds none of its grants: a sign-in token or the token of an API
+    key or an OAuth grant. A token of a system principal never is, whatever it says."""
+    if payload.get("sys"):
+        return False
+    value = payload.get(GRANTS_BY_LOOKUP_CLAIM)
+    return value is True or (isinstance(value, (int, float)) and not isinstance(value, bool) and value == 1)
+
+
 def _compare_token_version(claimed: int, current: int, sign_in: int = 0, signed_out: FrozenSet[int] = frozenset()) -> None:
     if claimed != current or (sign_in and sign_in in signed_out):
         raise HTTPException(status_code=401, detail="Token revoked")
 
 
-def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", sign_in: int = 0) -> None:
+def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", sign_in: int = 0, need_grants: bool = False) -> Optional[dict]:
     """Versions only grow, so a token claiming more than the cached version was
     issued after the cache entry (sign-in right after a role change): that
     refreshes the cache instead of waiting for it to expire. A token an API key
     was exchanged for (akid) is cached apart: auth-service answers "revoked" for
     it once the key is deleted or expired, and the user's sign-in token must not
     keep a shared entry fresh for it (pkg/auth checkTokenVersion). sign_in is the
-    token's sign-in (sign_in_of): one answer per user serves all of them."""
+    token's sign-in (sign_in_of): one answer per user serves all of them.
+
+    need_grants is for a token marked "gl" (pkg/auth GrantsByLookupClaim), which holds none of its grants: the answer's
+    grants come back ({"matrix", "roles", "namespaces"}), only an answer that carried them serves it (an entry made for
+    a token with no mark is read again and cannot bridge an outage), and None means the answer held none. Every other
+    token gets None and nothing changes for it."""
     if not AUTH_TOKEN_VERSION_URL:
-        return
+        return None
     now = time.monotonic()
     key = f"{user_id}|{akid}" if akid else user_id
     with _tv_lock:
         cached = _tv_cache.get(key)
         paused_until = _tv_paused.get(key, 0.0)
+    if need_grants and not (cached and len(cached) > 3 and cached[3] is not None):
+        cached = None
+    grants = cached[3] if cached and len(cached) > 3 else None
     # A token made for an OAuth grant is never answered from the cache: a grant ended by a reused refresh token or by
     # its person stops its access token at the next request (one lookup per request of such a token).
     if cached and not akid.startswith(OAUTH_GRANT_AKID_PREFIX) and now - cached[1] < TOKEN_VERSION_CACHE_SECONDS and claimed <= cached[0]:
         _compare_token_version(claimed, cached[0], sign_in, cached[2])
-        return
+        return grants
     # A token made for an OAuth grant is not bridged over an outage: with no answer from auth-service it is refused (503).
     bridgeable = None if akid.startswith(OAUTH_GRANT_AKID_PREFIX) else cached
     if now < paused_until:
         # auth-service could not read this user's version a moment ago: answered as that failure, not asked again yet.
-        _outage_verdict(claimed, sign_in, bridgeable, now)
-        return
+        return _outage_grants(claimed, sign_in, bridgeable, now, need_grants)
     try:
-        current, signed_out = _fetch_token_version(token, user_id)
+        if need_grants:
+            current, signed_out, fresh = _fetch_session(token, user_id)
+        else:
+            (current, signed_out), fresh = _fetch_token_version(token, user_id), None
     except TokenRevokedError:
         with _tv_lock:
             _tv_cache.pop(key, None)
@@ -161,15 +204,31 @@ def check_token_version(token: str, user_id: str, claimed: int, akid: str = "", 
         # Neither a verdict nor bridged: an auth-service before 0.7.8 answers a user that is gone and a read that failed
         # alike, so the token is refused as unreadable, not passed on the version read before.
         _outage_verdict(claimed, sign_in, None, now)
-        return
+        return None
     except Exception:
         _pause_after_failure(key)
-        _outage_verdict(claimed, sign_in, bridgeable, now)
-        return
+        return _outage_grants(claimed, sign_in, bridgeable, now, need_grants)
     with _tv_lock:
-        _tv_cache[key] = (current, now, signed_out)
+        # an entry past the stale window can bridge nothing, and a token of an OAuth grant is never answered from one
+        # or bridged by one: neither is kept, so the cache holds the people and keys connected lately
+        for k in [k for k, e in _tv_cache.items() if now - e[1] >= TOKEN_VERSION_STALE_SECONDS]:
+            del _tv_cache[k]
+        if not akid.startswith(OAUTH_GRANT_AKID_PREFIX):
+            _tv_cache[key] = (current, now, signed_out, fresh)
         _tv_paused.pop(key, None)
     _compare_token_version(claimed, current, sign_in, signed_out)
+    return fresh
+
+
+def _outage_grants(claimed: int, sign_in: int, cached: Optional[tuple], now: float, need_grants: bool) -> Optional[dict]:
+    """_outage_verdict for a token that may hold none of its grants, and the grants it is then bridged with. Such a
+    token is bridged only by an answer of its own version: a newer token can carry a narrower grant than an older answer
+    in the cache (a permission taken away raised the version), and would otherwise take the older one's; it is refused
+    as unreadable (503) as with no answer at all, where a token behind the version stays revoked."""
+    _outage_verdict(claimed, sign_in, cached, now)
+    if need_grants and cached and claimed != cached[0]:
+        _outage_verdict(claimed, sign_in, None, now)
+    return cached[3] if cached and len(cached) > 3 else None
 
 
 def _outage_verdict(claimed: int, sign_in: int, cached: Optional[Tuple[int, float, FrozenSet[int]]], now: float) -> None:
@@ -335,7 +394,14 @@ def decode_access_token(token: str) -> TokenPayload:
         matrix = _parse_permission_matrix(payload.get("permissions"))
         if matrix is None:
             raise HTTPException(status_code=401, detail="Invalid token: permissions claim must be a per-cluster map")
-        check_token_version(token, user_id, int(payload.get("tv") or 0), str(payload.get("akid") or ""), sign_in_of(payload))
+        namespaces = _parse_namespaces(payload.get("ns"))
+        by_lookup = grants_by_lookup(payload)
+        if by_lookup:
+            # the token holds none of its grants: only what the lookup answers counts, none of it joined with the token's
+            matrix, namespaces = {}, {}
+        grants = check_token_version(token, user_id, int(payload.get("tv") or 0), str(payload.get("akid") or ""), sign_in_of(payload), by_lookup)
+        if by_lookup and grants is not None:
+            matrix, namespaces = grants["matrix"], grants["namespaces"]
         return TokenPayload(
             user_id=user_id,
             role=role or "read",
@@ -343,7 +409,7 @@ def decode_access_token(token: str) -> TokenPayload:
             permissions=matrix.get("*", ()),
             matrix=matrix,
             api_key_id=str(payload.get("akid") or "").strip(),
-            namespaces=_parse_namespaces(payload.get("ns")),
+            namespaces=namespaces,
         )
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")

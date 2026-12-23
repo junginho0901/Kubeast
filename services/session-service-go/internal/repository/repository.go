@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -325,6 +326,44 @@ func (r *Repository) AddMessage(ctx context.Context, sessionID, role, content st
 	}
 
 	return &m, nil
+}
+
+// AddAnswer adds an answer to question only while that question is the conversation's newest message, and says whether it
+// did: a stream that lost only its end had its answer saved by ai-service already. The session's row is locked for the
+// look and the insert, as ai-service's add_answer locks it, so the two cannot both save. NO KEY: an insert of another
+// message is not held up by its foreign key's lock.
+func (r *Repository) AddAnswer(ctx context.Context, sessionID, question, role, content string, toolCalls, usage *json.RawMessage) (bool, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM sessions WHERE id = $1 FOR NO KEY UPDATE`, sessionID); err != nil {
+		return false, err
+	}
+	var newestRole, newest string
+	err = tx.QueryRow(ctx,
+		`SELECT role, content FROM messages WHERE session_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`, sessionID,
+	).Scan(&newestRole, &newest)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil || newestRole != "user" || newest != question {
+		return false, err
+	}
+
+	now := time.Now().UTC()
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO messages (session_id, role, content, tool_calls, usage, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+		sessionID, role, content, toolCalls, usage, now,
+	); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE sessions SET updated_at = $1 WHERE id = $2`, now, sessionID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit(ctx)
 }
 
 // GetMessageCount returns the number of messages in a session.
