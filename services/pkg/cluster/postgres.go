@@ -490,22 +490,37 @@ func (r *PostgresRegistry) AddExternal(ctx context.Context, displayName, kubecon
 		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, api_server_url, cluster_uid, is_self_cluster, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6, false, $7)`,
 		id, displayName, string(ModeExternal), secretName, nullIfEmpty(apiServerURL), nullIfEmpty(clusterUID), createdBy); err != nil {
-		var refused *pgconn.PgError
-		if errors.As(err, &refused) && refused.ConstraintName == "clusters_pkey" {
+		if idTaken(err) {
 			return nil, ErrAlreadyExists
 		}
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
-	storeCtx, cancel := context.WithTimeout(ctx, storeTimeout)
+	storeCtx, cancel := context.WithTimeout(ctx, r.storeWithin())
 	defer cancel()
 	if _, err := writer.WriteKubeconfig(storeCtx, id, kubeconfig); err != nil {
+		slog.Warn("cluster: not registered, its kubeconfig may have been stored", "id", id, "secret", secretName, "err", err)
 		return nil, fmt.Errorf("store kubeconfig: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		// the row may be saved all the same: its Secret stays, and registering the name again writes over it
+		// The row may be saved all the same, so its Secret stays; registering the name again writes over it.
+		slog.Warn("cluster: registration not confirmed, its kubeconfig stays stored", "id", id, "secret", secretName, "err", err)
 		return nil, fmt.Errorf("insert cluster: %w", err)
 	}
 	return r.GetMeta(ctx, id)
+}
+
+// idTaken reports whether an INSERT into clusters was refused because its id is registered.
+func idTaken(err error) bool {
+	var refused *pgconn.PgError
+	return errors.As(err, &refused) && refused.ConstraintName == "clusters_pkey"
+}
+
+// storeWithin is how long one store of a kubeconfig or another Secret may take while its row is held.
+func (r *PostgresRegistry) storeWithin() time.Duration {
+	if r.storeLimit > 0 {
+		return r.storeLimit
+	}
+	return storeTimeout
 }
 
 // ClusterIDByUID returns the id of a registered cluster whose stored fingerprint
@@ -569,6 +584,9 @@ func (r *PostgresRegistry) AddSelf(ctx context.Context, displayName, createdBy s
 		INSERT INTO clusters (id, display_name, mode, kubeconfig_secret_name, cluster_uid, is_self_cluster, created_by)
 		VALUES ($1, $2, $3, NULL, $4, true, $5)`,
 		id, displayName, string(ModeInCluster), nullIfEmpty(uid), createdBy)
+	if idTaken(err) {
+		return nil, ErrAlreadyExists
+	}
 	if err != nil {
 		return nil, fmt.Errorf("insert self cluster: %w", err)
 	}
@@ -813,11 +831,7 @@ func (r *PostgresRegistry) changeRow(ctx context.Context, id ID, sql string, arg
 	if w.Store == nil {
 		return tx.Commit(ctx)
 	}
-	limit := r.storeLimit
-	if limit <= 0 {
-		limit = storeTimeout
-	}
-	storeCtx, cancel := context.WithTimeout(ctx, limit)
+	storeCtx, cancel := context.WithTimeout(ctx, r.storeWithin())
 	err = w.Store(storeCtx)
 	cancel()
 	if err != nil {
