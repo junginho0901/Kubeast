@@ -614,27 +614,59 @@ func (r *PostgresRegistry) Remove(ctx context.Context, id ID, writer SecretWrite
 		DELETE FROM clusters WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("delete cluster: %w", err)
 	}
-	if secretName != nil && *secretName != "" && writer != nil {
-		if err := writer.DeleteKubeconfig(ctx, *secretName); err != nil {
-			slog.Warn("cluster: best-effort kubeconfig secret delete failed", "id", id, "secret", *secretName, "err", err)
-		}
+	if writer == nil {
+		return nil
 	}
-	if promSecret != nil && *promSecret != "" && writer != nil {
-		if err := writer.DeleteSecret(ctx, *promSecret); err != nil {
-			slog.Warn("cluster: best-effort prometheus secret delete failed", "id", id, "secret", *promSecret, "err", err)
+	// The row goes first, so no row is ever left without its Secret; the Secrets are named after the id, which another
+	// registration may take from here on.
+	r.whileIDFree(ctx, id, func(ctx context.Context) {
+		if secretName != nil && *secretName != "" {
+			if err := writer.DeleteKubeconfig(ctx, *secretName); err != nil {
+				slog.Warn("cluster: best-effort kubeconfig secret delete failed", "id", id, "secret", *secretName, "err", err)
+			}
 		}
-	}
-	if lsSecret != nil && *lsSecret != "" && writer != nil {
-		if err := writer.DeleteSecret(ctx, *lsSecret); err != nil {
-			slog.Warn("cluster: best-effort log search secret delete failed", "id", id, "secret", *lsSecret, "err", err)
+		if promSecret != nil && *promSecret != "" {
+			if err := writer.DeleteSecret(ctx, *promSecret); err != nil {
+				slog.Warn("cluster: best-effort prometheus secret delete failed", "id", id, "secret", *promSecret, "err", err)
+			}
 		}
-	}
-	if trSecret != nil && *trSecret != "" && writer != nil {
-		if err := writer.DeleteSecret(ctx, *trSecret); err != nil {
-			slog.Warn("cluster: best-effort trace store secret delete failed", "id", id, "secret", *trSecret, "err", err)
+		if lsSecret != nil && *lsSecret != "" {
+			if err := writer.DeleteSecret(ctx, *lsSecret); err != nil {
+				slog.Warn("cluster: best-effort log search secret delete failed", "id", id, "secret", *lsSecret, "err", err)
+			}
 		}
-	}
+		if trSecret != nil && *trSecret != "" {
+			if err := writer.DeleteSecret(ctx, *trSecret); err != nil {
+				slog.Warn("cluster: best-effort trace store secret delete failed", "id", id, "secret", *trSecret, "err", err)
+			}
+		}
+	})
 	return nil
+}
+
+// whileIDFree runs drop, which deletes Secrets named after cluster id, while it holds the id as a registration does,
+// with a row it never commits: a registration of the id waits until drop is done, and when the id is taken the Secrets
+// under it are that cluster's and stay. When the id cannot be held they stay too.
+func (r *PostgresRegistry) whileIDFree(ctx context.Context, id ID, drop func(context.Context)) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.storeWithin())
+	defer cancel()
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		slog.Warn("cluster: Secrets named after the cluster stay", "id", id, "err", err)
+		return
+	}
+	defer func() {
+		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackTimeout)
+		defer cancel()
+		_ = tx.Rollback(undo)
+	}()
+	tag, err := tx.Exec(ctx, `INSERT INTO clusters (id, display_name, mode) VALUES ($1, $1, $2) ON CONFLICT (id) DO NOTHING`,
+		id, string(ModeExternal))
+	if err != nil || tag.RowsAffected() == 0 {
+		slog.Warn("cluster: Secrets named after the cluster stay, its id is not free", "id", id, "err", err)
+		return
+	}
+	drop(ctx)
 }
 
 // MetaPatch is what UpdateMeta changes: nil leaves a field as it is; for the
