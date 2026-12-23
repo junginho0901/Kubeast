@@ -4,7 +4,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
-## [0.8.4] - TBD
+## [0.8.4] - 2026-12-23
 
 Log search and the AI's log tools can read VictoriaLogs (alpha, off by default), and each cluster can name its own log store kind and its own trace store (Tempo, Jaeger or VictoriaTraces). A live list can get its first rows over the WebSocket it already has open (`features.sharedWatch.firstRows`, alpha, off by default). Kubeast now watches RoleBindings and Roles, so a removed binding takes effect at once instead of after up to a minute; this changes the default install. The role editor's Restart key opens workload restarts. On a Claude subscription, runs write no session transcript and failed runs count their tokens. Write routes answer 400 for a field they do not read. The bundled PostgreSQL image is fixed at `postgres:18.7-alpine3.24` and restarts once on upgrade. Migration 00038 adds five columns to `clusters`. You can keep your chart values, but most of the new AI values are on by default, so the AI's cause questions and alert investigations read more and use more tokens; read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first.
 

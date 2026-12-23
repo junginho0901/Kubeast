@@ -70,7 +70,7 @@ Kubeast에 포함된 구성 요소에 공지(advisory)와 수정 버전이 모�
 ## 이미지 검증 (Verifying an image)
 
 ```bash
-IMG=ghcr.io/junginho0901/kubeast-auth-service:v0.8.3
+IMG=ghcr.io/junginho0901/kubeast-auth-service:v0.8.4
 
 # 출처 증명과 SBOM attestation (GitHub CLI 2.49+)
 gh attestation verify oci://$IMG -R junginho0901/Kubeast
@@ -93,7 +93,7 @@ gh attestation verify oci://$IMG -R junginho0901/Kubeast --predicate-type https:
 ## 차트 검증 (Verifying the chart)
 
 ```bash
-CHART=ghcr.io/junginho0901/charts/kubeast:0.8.3
+CHART=ghcr.io/junginho0901/charts/kubeast:0.8.4
 
 gh attestation verify oci://$CHART -R junginho0901/Kubeast
 cosign verify \
