@@ -156,6 +156,7 @@ Read [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) first. No value has 
 
 - A store reached by its own address gets a query whose encoded request path is longer than 4096 characters as a POST form (`/api/v1/query`, `/api/v1/query_range`). Grafana 12.3.1's data source proxy passes these two paths as POST. If a gateway in front of the store or in front of Grafana refuses POST, the check that sent it gets that error; through the API server's service proxy every query stays a GET.
 - The memory near the limit check of `anomaly_rank` counts a pod that was gone before the window's end with the last memory limit it had in that window, as the check with `ai.anomalyWorkloadPeaks` does; a limit read only at the window's end left such a pod out.
+- When a person's permissions change during a conversation, a tool call repeated in it reads the cluster again; the answer kept for five minutes is given only under the permissions it was read with.
 
 ### Security
 
