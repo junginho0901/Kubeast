@@ -14,7 +14,7 @@ Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the
 Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # Set the chart version
-bash install.sh --version 0.8.4
+bash install.sh --version 0.8.5
 ```
 
 > Prerequisites: `kubectl`, `helm`, and a reachable Kubernetes cluster.
@@ -40,19 +40,19 @@ bash install.sh --version 0.8.4
 ### Option 2. Using Helm directly
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # optional: can also be registered in the UI later
 
 # Lightest: console, management and audit only, without AI or cache (6 pods, docs/architecture.md "Resource usage")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.4/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
 ```
 
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
-git clone --branch v0.8.4 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.8.5 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -78,11 +78,11 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ### Upgrade
 
-Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
+Choose the guide for your upgrade. Each one covers what to check beforehand, what will change and how to roll back. [Upgrading from 0.8.4 to 0.8.5](upgrade-0.8.5.md), [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), [Upgrading from 0.8.2 to 0.8.3](upgrade-0.8.3.md), [Upgrading from 0.8.1 to 0.8.2](upgrade-0.8.2.md), [Upgrading from 0.8.0 to 0.8.1](upgrade-0.8.1.md), [Upgrading from 0.7.9 to 0.8.0](upgrade-0.8.0.md), [Upgrading from 0.7.8 to 0.7.9](upgrade-0.7.9.md) or [Upgrading from 0.7.7 to 0.7.8](upgrade-0.7.8.md).
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   -n kubeast --reset-then-reuse-values
 ```
 

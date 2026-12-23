@@ -150,3 +150,56 @@ def test_a_stored_disallowed_name_is_not_logged(caplog):
     assert model_config_service._key_variables(_config(api_key_env=BARE)) == []
     assert caplog.records
     _assert_absent(caplog.text, BARE)
+
+
+@pytest.mark.parametrize("secret", [PREFIXED, BARE], ids=["prefixed", "bare"])
+async def test_an_update_that_is_stored_records_neither_value(written, monkeypatch, secret):
+    from datetime import datetime
+
+    from app import api
+
+    async def stored(_self, _id, data):
+        return _config(**{**data, "created_at": datetime(2026, 1, 1), "updated_at": datetime(2026, 1, 1)})
+
+    monkeypatch.setattr(written.db, "update_model_config", stored)
+    monkeypatch.setattr(api, "_invalidate_caches", lambda: None)
+    await _update({"api_key_secret_name": secret})
+    assert written.rows[-1]["result"] == "success"
+    assert written.rows[-1]["after"]["after"]["api_key_secret_name"] == model_config_audit.SECRET_NAME_SET
+    _assert_absent(written.text(), secret)
+
+
+@pytest.mark.parametrize("path", ["/model-configs", "/model-configs/test", "/model-configs/models"])
+@pytest.mark.parametrize("send", [{"content": '{"api_key_env": "%s"}' % BARE}, {"json": [{"api_key_env": BARE}]}], ids=["no-type", "list"])
+async def test_a_body_that_is_not_an_object_is_refused_without_repeating_it(path, send):
+    import httpx
+
+    import main
+    from app.security import require_admin, require_auth
+
+    monkeyed = {require_auth: lambda: ADMIN, require_admin: lambda: ADMIN}
+    main.app.dependency_overrides.update(monkeyed)
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://t") as c:
+            r = await c.post("/api/v1/ai" + path, **send)
+    finally:
+        for d in monkeyed:
+            main.app.dependency_overrides.pop(d, None)
+    assert r.status_code == 422 and r.json()["detail"][0]["msg"]
+    _assert_absent(r.text, BARE)
+
+
+async def test_a_failed_statement_names_no_value_it_held(tmp_path):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    from app.database import DatabaseService
+
+    db = DatabaseService(f"sqlite+aiosqlite:///{tmp_path}/t.db")
+    try:
+        async with db.engine.connect() as conn:
+            with pytest.raises(DBAPIError) as e:
+                await conn.execute(text("INSERT INTO nowhere (a) VALUES (:a)"), {"a": BARE})
+    finally:
+        await db.engine.dispose()
+    _assert_absent(str(e.value), BARE)

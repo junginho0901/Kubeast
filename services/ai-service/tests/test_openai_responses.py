@@ -58,6 +58,7 @@ def adapter(model=MODEL, **kw):
     ("openai", "", "gpt-6-astra", True), ("openai", "https://api.openai.com/v1", "gpt-6.1-sol", True),
     ("openai", "https://eu.api.openai.com/v1", "gpt-6.2-astra", True), ("openai", "", "gpt-6.3-astra-2026-12-01", True),
     ("openai", "", "gpt-6-sol", False), ("openai", "", "gpt-6.1-terra", False), ("openai", "", "gpt-6-astral", False),
+    ("openai", "", "gpt-6.1-astra", False),
     ("openai", "https://litellm.internal/v1", "gpt-6-astra", False),
     ("openai", "https://api.openai.com.evil.test/v1", "gpt-6-astra", False),
     ("azure", "https://res.openai.azure.com/openai/v1/", "gpt-6-astra", False), ("custom", "", "gpt-6-astra", False),
@@ -196,6 +197,16 @@ async def test_a_stream_that_does_not_end_well_is_an_error(monkeypatch, answer):
     serve(monkeypatch, answer)
     with pytest.raises(openai.APIError, match="it broke|closed before"):
         await read(adapter(), MSG)
+
+
+@pytest.mark.asyncio
+async def test_a_server_error_in_an_answer_counts_as_the_model_not_answering(monkeypatch):
+    from app.services.ai import model_errors
+
+    serve(monkeypatch, response([], "failed", error={"code": "server_error", "message": "it broke"}))
+    with pytest.raises(openai.APIError) as e:
+        await adapter().chat.completions.create(model=MODEL, messages=MSG)
+    assert model_errors.classify(e.value).kind == model_errors.UNAVAILABLE
 
 
 @pytest.mark.asyncio

@@ -146,7 +146,7 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
     models: [
       // Google's own model codes, none it has shut down or sends on to another model (aistudio.google.com/docs/models and
       // /docs/deprecations, read 2026-12-23)
-      { name: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (preview)', functionCalling: true },
+      { name: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview', functionCalling: true },
       { name: 'gemini-helium', label: 'Gemini Helium', functionCalling: true },
       { name: 'gemini-4-carbon', label: 'Gemini 4 Carbon', functionCalling: true },
       { name: 'gemini-4-neon', label: 'Gemini 4 Neon', functionCalling: true },
@@ -154,7 +154,7 @@ export const PROVIDER_CATALOG: ProviderDef[] = [
       { name: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', functionCalling: true },
       { name: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', functionCalling: true },
       { name: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', functionCalling: true },
-      { name: 'gemini-3-flash-preview', label: 'Gemini 3 Flash (preview)', functionCalling: true },
+      { name: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', functionCalling: true },
       { name: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite', note: 'deprecated', functionCalling: true },
     ],
   },

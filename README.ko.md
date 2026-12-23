@@ -24,7 +24,7 @@ Kubeast에서는 여러 Kubernetes 클러스터를 웹 콘솔 하나로 관리�
 ## 빠른 시작
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
   --namespace kubeast --create-namespace
 ```
 
@@ -37,6 +37,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.4 \
 | 문서 | 내용 |
 | --- | --- |
 | [설치와 첫 설정](docs/ko/getting-started.md) | 설치 방법 3가지 · 제거 · 첫 접속 · 클러스터 연결 · AI 켜기 |
+| [0.8.4에서 0.8.5로 업그레이드](docs/ko/upgrade-0.8.5.md) | 바꿀 값과 데이터베이스 변경 없음, AI Models 목록의 모델 이름, 롤백 방법 |
 | [0.8.3에서 0.8.4로 업그레이드](docs/ko/upgrade-0.8.4.md) | 저절로 바뀌는 것(Restart 키, Claude 구독 실행, 실시간 목록 소켓), 새 값, 공유 실시간 목록의 첫 행 켜기, 롤백 방법 |
 | [0.8.2에서 0.8.3으로 업그레이드](docs/ko/upgrade-0.8.3.md) | 업그레이드 전 확인 사항, 변경할 설정, 업그레이드 때 한 번만 실행하는 작업, 롤백 방법 |
 | [0.8.1에서 0.8.2로 업그레이드](docs/ko/upgrade-0.8.2.md) | 업그레이드 전 확인 사항 · 바꿔야 할 설정값 · 업그레이드 때 한 번만 실행되는 작업 · 이전 버전으로 되돌리기 |

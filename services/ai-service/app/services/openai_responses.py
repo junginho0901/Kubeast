@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 # The models whose 400 for tools in Chat Completions names no effort that would do, since they refuse "none" (each asked on
 # 2026-12-23; developers.openai.com/api/docs/guides/reasoning).
-_ONLY_HERE = re.compile(r"gpt-6(?:\.[123])?-astra|gpt-6\.[12]-sol")
+_ONLY_HERE = re.compile(r"gpt-6(?:\.[23])?-astra|gpt-6\.[12]-sol")
 _DATED = r"(?:-\d{4}-\d{2}-\d{2})?"
 _OPENAI_HOST = "api.openai.com"
 # Reasoning counts toward max_output_tokens; a caller's limit is sized for the answer (as anthropic_messages).
