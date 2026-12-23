@@ -143,6 +143,12 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: the values have no ai.ruleCards
+  - it: stops values without the cause brief path switch
+    set:
+      ai.causeBriefPath: null
+    asserts:
+      - failedTemplate:
+          errorPattern: the values have no ai.causeBriefPath
   - it: stops values without streams (the stream server), as v0.7.7's are
     set:
       streams: null
@@ -227,3 +233,9 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: the values have no podStartup.quickReady
+  - it: stops values without podAnnotations, which 0.8.4 added, as v0.8.3's published defaults are
+    set:
+      podAnnotations: null
+    asserts:
+      - failedTemplate:
+          errorPattern: the values have no podAnnotations

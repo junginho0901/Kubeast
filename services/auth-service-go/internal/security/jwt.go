@@ -145,8 +145,19 @@ func (m *JWTManager) CreateToken(userID, email, roleName string, permissions aut
 // user last proved their identity. A refresh passes the previous token's
 // value through so the "auth_time" claim stays fixed and the session's
 // absolute lifetime can be enforced. A zero authTime means "now".
+//
+// The claims are written in full while the token fits MaxTokenBytes, so a person whose grants fit is issued what they
+// always were. When they do not, the token holds none of them ("permissions": {}, no "roles", no "ns") and the claim
+// auth.GrantsByLookupClaim says so: every service then reads the grants from its token-version lookup, which auth-service
+// answers from the database (the size of the token no longer depends on how many clusters the person has).
 func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, authTime time.Time) (string, error) {
-	return m.sign(m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, authTime))
+	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, authTime)
+	token, err := m.sign(claims)
+	if !errors.Is(err, ErrTokenTooLarge) {
+		return token, err
+	}
+	markWithoutGrants(claims)
+	return m.sign(claims)
 }
 
 // CreateAPIKeyToken signs the token an API key is exchanged for: the same
@@ -155,10 +166,26 @@ func (m *JWTManager) CreateTokenAt(userID, email, roleName string, permissions a
 func (m *JWTManager) CreateAPIKeyToken(userID, email, roleName string, permissions auth.PermissionMatrix, clusterRoles map[string]string, namespaces map[string][]string, tokenVersion int, apiKeyID string) (string, error) {
 	claims := m.claims(userID, email, roleName, permissions, clusterRoles, namespaces, tokenVersion, time.Time{})
 	claims["akid"] = apiKeyID
+	var header map[string]any
 	if strings.HasPrefix(apiKeyID, "oauth:") {
-		return m.signWith(claims, map[string]any{OAuthTokenHeader: OAuthTokenHeaderValue})
+		header = map[string]any{OAuthTokenHeader: OAuthTokenHeaderValue}
 	}
-	return m.sign(claims)
+	token, err := m.signWith(claims, header)
+	if !errors.Is(err, ErrTokenTooLarge) {
+		return token, err
+	}
+	// as CreateTokenAt: past the size the token holds none of its grants and the services read the key's or the grant's
+	// from the token-version answer
+	markWithoutGrants(claims)
+	return m.signWith(claims, header)
+}
+
+// markWithoutGrants takes the grants out of a token's claims and says so (auth.GrantsByLookupClaim).
+func markWithoutGrants(claims jwt.MapClaims) {
+	delete(claims, "roles")
+	delete(claims, "ns")
+	claims["permissions"] = map[string]any{}
+	claims[auth.GrantsByLookupClaim] = 1
 }
 
 // An access token made for an OAuth grant carries this header field, the first key of its JWT header (it sorts before

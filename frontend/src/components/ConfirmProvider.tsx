@@ -1,6 +1,8 @@
-import { ReactNode, useCallback, useId, useState } from 'react'
+import { ReactNode, useCallback, useId, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from '@/services/confirm'
+import { useCluster } from '@/contexts/ClusterContext'
+import { getCurrentClusterID } from '@/services/clusterRef'
 import { useAIContext } from '@/hooks/useAIContext'
 import { ModalFrame } from './ModalFrame'
 import { modalButton } from './modalStyles'
@@ -8,12 +10,21 @@ import { TypeToConfirm, WarningBox } from './TypeToConfirm'
 
 interface Request {
   options: ConfirmOptions
+  cluster: string
   resolve: (ok: boolean) => void
 }
 
+// The window asks about an object of the cluster it opened on, and the write after it goes to the cluster selected when
+// it is sent: a switch while it is open (Back, a link) closes it as Cancel does.
 export default function ConfirmProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<Request | null>(null)
-  const confirm = useCallback<ConfirmFn>((options) => new Promise((resolve) => setRequest({ options, resolve })), [])
+  const confirm = useCallback<ConfirmFn>((options) => new Promise((resolve) => setRequest({ options, cluster: getCurrentClusterID(), resolve })), [])
+  const { currentCluster } = useCluster()
+  useLayoutEffect(() => {
+    if (!request || request.cluster === currentCluster) return
+    request.resolve(false)
+    setRequest(null)
+  }, [request, currentCluster])
   const done = (ok: boolean) => {
     request?.resolve(ok)
     setRequest(null)

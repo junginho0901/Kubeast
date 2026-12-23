@@ -73,12 +73,12 @@ func k8sServiceWithBody(ctx context.Context, headers http.Header, method, path s
 	}
 	resp, err := doTraced(featureHTTP, req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("k8s-service %s: %w", path, err)
+		return 0, nil, serviceUnreached(path, err)
 	}
 	defer resp.Body.Close()
 	out, err := io.ReadAll(io.LimitReader(resp.Body, featureBodyCap))
 	if err != nil {
-		return 0, nil, fmt.Errorf("k8s-service %s: %w", path, err)
+		return 0, nil, serviceReplyBroke(path, err)
 	}
 	return resp.StatusCode, out, nil
 }

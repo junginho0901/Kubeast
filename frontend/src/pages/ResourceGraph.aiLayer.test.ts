@@ -60,3 +60,27 @@ describe('ResourceGraph floating chat layer', () => {
     expect(layer.summary).not.toContain('권한')
   })
 })
+
+// A first read that was refused or did not answer is told as that, with its reason, not as a graph with nothing in it.
+function openFailed(status: number, detail: string): { html: string; layer: Layer } {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+  client.setQueryData(['namespaces'], [{ name: 'default' }])
+  const q = client.getQueryCache().build(client, { queryKey: ['resource-graph', ['default'], true, 'none', []] })
+  q.setState({ ...q.state, status: 'error', error: Object.assign(new Error(detail), { response: { status, data: { detail } } }) as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client },
+    createElement(MemoryRouter, null, createElement(ResourceGraph)))))
+  return { html, layer: layers[layers.length - 1] }
+}
+
+describe('ResourceGraph without a graph, told to the floating chat', () => {
+  it('says a read that did not answer failed, with its reason', () => {
+    const { html, layer } = openFailed(502, 'the cluster did not answer')
+    expect(html).toContain('data-testid="resource-graph-error"')
+    expect(layer?.data?.graph_failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
+  })
+  it('says a refused read was refused', () => {
+    const { html, layer } = openFailed(403, 'forbidden')
+    expect(html).toContain('data-testid="resource-graph-refused"')
+    expect(layer?.data?.graph_refused).toBe('forbidden')
+  })
+})

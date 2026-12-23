@@ -176,6 +176,25 @@ type OIDCConfig struct {
 	DisplayName         string
 	GoogleGroups        GoogleGroupsConfig
 	EntraGroups         EntraGroupsConfig
+	// TeamSync turns the groups a sign-in brings into Teams (docs/oidc.md, "Teams from groups").
+	TeamSync TeamSyncConfig
+}
+
+// TeamSyncConfig says which of a person's sign-in groups are teams. With Prefix and Mapping both empty (the default)
+// every group is, except the role mapping's groups and the cluster grants' (ClusterGroupPrefix, ClusterGroupMapping),
+// and the team is named by the group's value. With either set, only a group that starts with Prefix (the team is the
+// rest of the value) or is named in Mapping, "<group value>=<team name>" (a Google group email, an Entra group ID), is
+// a team. MaxGroups bounds the groups one sign-in brings as teams: past it no team is made and no membership added for
+// that sign-in, and the memberships of groups the provider no longer sends are still removed. Off by default; a team
+// only records who belongs together.
+type TeamSyncConfig struct {
+	Enabled   bool
+	Prefix    string
+	Mapping   map[string]string
+	MaxGroups int
+	// BadMapping is the entries of the mapping setting that are not "<group>=<name>": parseRoleMapping drops them, which
+	// would widen a mapping meant to narrow the sync (DisableUnusableTeamSync turns the sync off for them).
+	BadMapping []string
 }
 
 // EntraGroupsConfig reads the groups of a person whose ID token leaves them out (Microsoft Entra ID's groups overage,
@@ -279,25 +298,36 @@ type OAuthConfig struct {
 
 // parseRoleMapping reads "group=Role,group2=Role".
 func parseRoleMapping(s string) map[string]string {
-	out := map[string]string{}
+	out, _ := parseMappingChecked(s)
+	return out
+}
+
+// parseMappingChecked is parseRoleMapping that also gives the entries it dropped (no "=", or no group or no value).
+func parseMappingChecked(s string) (out map[string]string, bad []string) {
+	out = map[string]string{}
 	for _, pair := range strings.Split(s, ",") {
 		pair = strings.TrimSpace(pair)
 		if pair == "" {
 			continue
 		}
 		k, v, ok := strings.Cut(pair, "=")
-		if !ok {
+		if k, v = strings.TrimSpace(k), strings.TrimSpace(v); !ok || k == "" || v == "" {
+			bad = append(bad, pair)
 			continue
 		}
-		if k, v = strings.TrimSpace(k), strings.TrimSpace(v); k != "" && v != "" {
-			out[k] = v
-		}
+		out[k] = v
 	}
-	return out
+	return out, bad
+}
+
+// teamGroupMapping reads OIDC_TEAM_GROUP_MAPPING.
+func teamGroupMapping() (map[string]string, []string) {
+	return parseMappingChecked(pkgconfig.GetEnv("OIDC_TEAM_GROUP_MAPPING", ""))
 }
 
 func Load() Config {
 	debug := pkgconfig.GetEnvBool("DEBUG", false)
+	teamMapping, teamMappingBad := teamGroupMapping()
 	return Config{
 		PasswordLogin:    pkgconfig.GetEnv("PASSWORD_LOGIN", "on"),
 		LogSearchBackend: pkgconfig.GetEnv("LOG_SEARCH_BACKEND", "loki"),
@@ -327,6 +357,13 @@ func Load() Config {
 				Enabled:            pkgconfig.GetEnvBool("OIDC_ENTRA_GROUPS_ENABLED", false),
 				GraphURL:           pkgconfig.GetEnv("OIDC_ENTRA_GRAPH_URL", "https://graph.microsoft.com"),
 				SecurityGroupsOnly: pkgconfig.GetEnvBool("OIDC_ENTRA_SECURITY_GROUPS_ONLY", true),
+			},
+			TeamSync: TeamSyncConfig{
+				Enabled:    pkgconfig.GetEnvBool("OIDC_TEAM_SYNC_ENABLED", false),
+				Prefix:     pkgconfig.GetEnv("OIDC_TEAM_GROUP_PREFIX", ""),
+				Mapping:    teamMapping,
+				MaxGroups:  pkgconfig.GetEnvInt("OIDC_TEAM_MAX_GROUPS", 200),
+				BadMapping: teamMappingBad,
 			},
 		},
 		AccessRequests: AccessRequestsConfig{

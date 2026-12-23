@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/signins"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 	"github.com/junginho0901/kubeast/services/pkg/dbsession"
@@ -75,6 +77,9 @@ func main() {
 	if err := cfg.Validate(); err != nil {
 		slog.Error("invalid configuration", "error", err)
 		os.Exit(1)
+	}
+	if problem := cfg.DisableUnusableTeamSync(); problem != "" {
+		slog.Error("teams from sign-in groups are off: "+problem, "setting", "auth.oidc.teamSync")
 	}
 
 	// The signing key comes before the database, so a start it stops has changed nothing there and its reason is in the
@@ -269,8 +274,14 @@ func main() {
 	}
 
 	// Auth middleware (validates tokens using local public key, no JWKS fetch needed)
-	authMiddleware := security.AuthMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName)
-	clusterListAuth := security.InvestigatorReadMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, cfg.AlertInvestigationEnabled)
+	// A sign-in token that holds none of its grants (auth.GrantsByLookupClaim) is granted what the handler reads for it;
+	// the handler is made below.
+	var handlerGrants security.GrantsLookup
+	signInGrants := security.CachedGrants(func(ctx context.Context, userID, akid string, tv int) (auth.TokenGrants, error) {
+		return handlerGrants(ctx, userID, akid, tv)
+	}, security.GrantsCacheTTL)
+	authMiddleware := security.AuthMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, signInGrants)
+	clusterListAuth := security.InvestigatorReadMiddleware(jwtMgr, repo.SessionStateFor, cfg.AuthCookieName, cfg.AlertInvestigationEnabled, signInGrants)
 
 	// Cluster registry: per-cluster kubeconfigs are stored as Secrets (k8s) or
 	// files (docker) and read at request time, so registering a cluster never
@@ -292,6 +303,9 @@ func main() {
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(repo, jwtMgr, cfg, auditStore)
+	handlerGrants = func(ctx context.Context, userID, akid string, _ int) (auth.TokenGrants, error) {
+		return authHandler.TokenGrants(ctx, userID, akid)
+	}
 	if cfg.OAuth.Enabled {
 		authHandler.SetOAuth(handler.OAuthServiceFor(repo, cfg.OAuth.Issuer, cfg.OAuth.WriteTools))
 		go authHandler.RunOAuthSweep(ctx)
@@ -417,6 +431,15 @@ func main() {
 // preStop wait, with room for the pool to close after it.
 const serverShutdownWait = 20 * time.Second
 
+// bootstrapNameError refuses a start-up account whose address cannot be a Kubernetes user name; it names the setting
+// that holds it (name is "admin", "read" or "write"). An account that exists keeps its name and is not asked.
+func bootstrapNameError(name, email string) error {
+	if err := handler.CheckAccountName(email); err != nil {
+		return fmt.Errorf("DEFAULT_%s_EMAIL: %w", strings.ToUpper(name), err)
+	}
+	return nil
+}
+
 func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config.Config) {
 	if cfg.DefaultAdminPassword == "change-me-do-not-use-in-prod" {
 		// Outside DEBUG the service does not start with a guessable admin
@@ -450,6 +473,10 @@ func bootstrapUsers(ctx context.Context, repo *repository.Repository, cfg config
 		}
 		if existing != nil {
 			continue
+		}
+		if err := bootstrapNameError(u.name, u.email); err != nil {
+			slog.Error("refusing to start: "+err.Error(), "email", u.email)
+			os.Exit(1)
 		}
 
 		role, err := repo.GetRoleByName(ctx, u.roleName)

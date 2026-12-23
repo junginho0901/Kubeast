@@ -133,6 +133,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/traces/tags":                        scopeSelfChecked,
 	"GET /api/v1/traces/trace/{traceID}":             scopeSelfChecked,
 	"GET /api/v1/networkpolicies/check":              scopeSelfChecked,
+	"GET /api/v1/networkpath":                        scopeSelfChecked,
 
 	// The WebSocket multiplexer checks each subscription's path
 	"GET /api/v1/ws":            scopeSelfChecked,

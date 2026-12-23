@@ -103,3 +103,79 @@ func TestTraceExceptions_OffGroupIsIgnored(t *testing.T) {
 		t.Fatalf("%v %s", err, out)
 	}
 }
+
+func TestTraceExceptions_GroupsCarryEarliestAndLatestSpanAndSampleTheLatest(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	failing := func(id, start string) string {
+		return `{"total":1,"hidden":0,"errors":1,"spans":[{"spanId":"` + id + `","parentSpanId":"","service":"db","name":"SELECT","kind":"SERVER","status":"ERROR","durationMs":5,"start":"` + start + `","attributes":{"error.type":"Timeout"}}]}`
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/traces/search"):
+			// the later trace is listed second: a sample taken from the list's first would be the earlier one
+			return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightBase + `"},{"traceId":"` + insightSlow + `"}]}`
+		case strings.HasSuffix(r.URL.Path, insightSlow):
+			return 200, failing("a1", "2026-12-10T05:00:00Z")
+		}
+		return 200, failing("b1", "2026-12-10T01:00:00Z")
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	g := m["by_count"].([]interface{})[0].(map[string]interface{})
+	if g["earliest_span"] != "2026-12-10T01:00:00Z" || g["latest_span"] != "2026-12-10T05:00:00Z" || g["sample_trace_id"] != insightSlow {
+		t.Fatalf("group: %s", out)
+	}
+	note := m["note"].(string)
+	for _, want := range []string{"2 of the traces the filter found, which may not be the newest", "not when the failure began or ended; the sample is the trace of latest_span"} {
+		if !strings.Contains(note, want) {
+			t.Fatalf("note lacks %q: %s", want, note)
+		}
+	}
+}
+
+func TestTraceExceptions_ASpanWithoutAStartTimeGivesNoTimes(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	failing := func(start string) string {
+		return `{"total":1,"hidden":0,"errors":1,"spans":[{"spanId":"a","parentSpanId":"","service":"db","name":"SELECT","kind":"SERVER","status":"ERROR","durationMs":5,"start":"` + start + `","attributes":{"error.type":"Timeout"}}]}`
+	}
+	for _, c := range []struct{ a, b, earliest string }{
+		{"1970-01-01T00:00:00Z", "2026-12-10T05:00:00Z", "2026-12-10T05:00:00Z"},
+		{"1970-01-01T00:00:00Z", "1970-01-01T00:00:00Z", ""},
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/traces/search"):
+				return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightSlow + `"},{"traceId":"` + insightBase + `"}]}`
+			case strings.HasSuffix(r.URL.Path, insightSlow):
+				return 200, failing(c.a)
+			}
+			return 200, failing(c.b)
+		})
+		out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := decode(t, out)["by_count"].([]interface{})[0].(map[string]interface{})
+		got, has := g["earliest_span"]
+		if c.earliest == "" && has || c.earliest != "" && got != c.earliest || strings.Contains(out, "1970") {
+			t.Fatalf("%+v: %s", c, out)
+		}
+	}
+}
+
+func TestTraceExceptions_NoTraceReadSaysNothingOfFailedSpansInThem(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/traces/search") {
+			return 200, `{"effectiveQuery":"q","traces":[{"traceId":"` + insightSlow + `"}]}`
+		}
+		return 404, `{"error":"gone"}`
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{ status = error }", "group": "exceptions"}, bearer())
+	if err != nil || strings.Contains(out, "None of the traces read") || decode(t, out)["traces_unread"] != float64(1) {
+		t.Fatalf("%v %s", err, out)
+	}
+}

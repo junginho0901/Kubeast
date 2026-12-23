@@ -26,8 +26,10 @@ export function alertRange(startsAt: string, resolvedAt: string | null, now: num
   return { from: start - LEAD_MS, to }
 }
 
-export function metricsHref(range?: { from: number; to: number } | null, namespace?: string): string {
+// `cluster` is for a link from something that names its own cluster; the page opens on it.
+export function metricsHref(range?: { from: number; to: number } | null, namespace?: string, cluster?: string): string {
   const q = new URLSearchParams()
+  if (cluster) q.set('cluster', cluster)
   if (range) {
     q.set('from', String(range.from))
     q.set('to', String(range.to))

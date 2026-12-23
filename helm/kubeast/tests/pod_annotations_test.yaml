@@ -1,0 +1,149 @@
+suite: podAnnotations — each service's pods take the annotations set for that service only
+templates:
+  - deployment-ai-service.yaml
+  - deployment-auth-service.yaml
+  - deployment-k8s-service.yaml
+  - deployment-frontend.yaml
+  - gateway.yaml
+  - postgres.yaml
+  - redis.yaml
+  - configmap.yaml
+  - secret.yaml
+tests:
+  - it: a Deployment that has chart annotations keeps them first and the set ones after
+    template: deployment-ai-service.yaml
+    set:
+      podAnnotations.aiService:
+        karpenter.sh/do-not-disrupt: "true"
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["karpenter.sh/do-not-disrupt"]
+          value: "true"
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]
+  - it: another service does not get them
+    template: deployment-auth-service.yaml
+    set:
+      podAnnotations.aiService:
+        karpenter.sh/do-not-disrupt: "true"
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["karpenter.sh/do-not-disrupt"]
+  - it: a frontend with none set has no annotations block, and with one set has it
+    template: deployment-frontend.yaml
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations
+  - it: the frontend takes its own
+    template: deployment-frontend.yaml
+    set:
+      podAnnotations.frontend:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["cluster-autoscaler.kubernetes.io/safe-to-evict"]
+          value: "true"
+  - it: the gateway, PostgreSQL and Redis take theirs
+    set:
+      podAnnotations.gateway: {a: "1"}
+      podAnnotations.postgres: {b: "2"}
+      podAnnotations.redis: {c: "3"}
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations.a
+          value: "1"
+        template: gateway.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.metadata.annotations.b
+          value: "2"
+        template: postgres.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.annotations.c
+          value: "3"
+        template: redis.yaml
+        documentIndex: 0
+  - it: k8s-service and its stream server each take their own
+    template: deployment-k8s-service.yaml
+    set:
+      streams.enabled: true
+      podAnnotations.k8sService: {api: "1"}
+      podAnnotations.k8sServiceStream: {stream: "1"}
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations.api
+          value: "1"
+        documentIndex: 0
+      - notExists:
+          path: spec.template.metadata.annotations.stream
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.annotations.stream
+          value: "1"
+        documentIndex: 1
+      - notExists:
+          path: spec.template.metadata.annotations.api
+        documentIndex: 1
+  - it: a key the chart sets itself keeps the chart's value and is written once
+    set:
+      podAnnotations.aiService: {checksum/config: mine, keep: "1"}
+      podAnnotations.gateway: {checksum/nginx-config: mine}
+      podAnnotations.redis: {checksum/redis-users: mine, keep: "2"}
+    asserts:
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: mine
+        template: deployment-ai-service.yaml
+      - equal:
+          path: spec.template.metadata.annotations.keep
+          value: "1"
+        template: deployment-ai-service.yaml
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/nginx-config"]
+          value: mine
+        template: gateway.yaml
+        documentIndex: 1
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/redis-users"]
+          value: mine
+        template: redis.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.annotations.keep
+          value: "2"
+        template: redis.yaml
+        documentIndex: 0
+  - it: a map holding only the chart's own key adds nothing and renders
+    template: deployment-auth-service.yaml
+    set:
+      podAnnotations.authService: {checksum/config: mine}
+    asserts:
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: mine
+  - it: a map set to null reads as an empty one
+    set:
+      podAnnotations.aiService: null
+      podAnnotations.gateway: null
+      podAnnotations.redis: null
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]
+        template: deployment-ai-service.yaml
+      - exists:
+          path: spec.template.metadata.annotations["checksum/nginx-config"]
+        template: gateway.yaml
+        documentIndex: 1
+      - exists:
+          path: spec.template.metadata.annotations["checksum/redis-users"]
+        template: redis.yaml
+        documentIndex: 0
+  - it: stops an unquoted true, which the API server refuses as an annotation
+    template: deployment-ai-service.yaml
+    set:
+      podAnnotations.aiService:
+        karpenter.sh/do-not-disrupt: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "/podAnnotations/aiService"

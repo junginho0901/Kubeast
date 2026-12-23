@@ -91,3 +91,81 @@ describe('Policy Reports Results tab, told to the floating chat', () => {
     expect((layer.data?.visible_items ?? []).map((r: { name: string }) => r.name)).toEqual(['a', 'b'])
   })
 })
+
+// The status read decides what the page is: not installed (answered), refused, or not answered. Each is told to the chat.
+describe('Policy Reports status, told to the floating chat', () => {
+  const STATUS = ['cluster', 'policyreports', 'status']
+  const openStatus = (set: (qc: QueryClient) => void) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    set(qc)
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(PolicyReports)))))
+    return { html, layer: layers[layers.length - 1] }
+  }
+  const errorOf = (status: number | undefined, detail: string) => (qc: QueryClient, data?: unknown) => {
+    const q = qc.getQueryCache().build(qc, { queryKey: STATUS })
+    q.setState({ ...q.state, data, status: 'error', error: { response: status ? { status, data: { detail } } : undefined, message: detail } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+  }
+  it('says no engine writes reports when the cluster answered so', () => {
+    const { html, layer } = openStatus((qc) => qc.setQueryData(STATUS, { enabled: true, installed: false }))
+    expect(html).toContain('data-testid="policy-reports-not-installed"')
+    expect(layer.data?.notice).toBe('not_installed')
+  })
+  it('says a status read that did not answer failed, not that nothing is installed', () => {
+    const { html, layer } = openStatus((qc) => errorOf(502, 'the cluster did not answer')(qc))
+    expect(html).toContain('data-testid="policy-reports-status-failed"')
+    expect(html).not.toContain('policy-reports-not-installed')
+    expect(layer.data?.status_failed).toEqual({ status: 502, reason: 'the cluster did not answer' })
+  })
+  it('says a refused status read was refused', () => {
+    const { html, layer } = openStatus((qc) => errorOf(403, 'forbidden')(qc))
+    expect(html).toContain('data-testid="policy-reports-status-refused"')
+    expect(layer.data?.status_refused).toBe('forbidden')
+  })
+  it('keeps the page when a later status read fails after a good one', () => {
+    const { html } = openStatus((qc) => {
+      qc.setQueryData(['cluster', 'policyreports', 'summary', ''], summary)
+      qc.setQueryData(['namespaces'], [])
+      errorOf(502, 'the cluster did not answer')(qc, { enabled: true, installed: true })
+    })
+    expect(html).not.toContain('policy-reports-status-failed')
+    expect(html).not.toContain('policy-reports-not-installed')
+  })
+})
+
+describe('Policy Reports summary, told to the floating chat', () => {
+  const SUMMARY_KEY = ['cluster', 'policyreports', 'summary', '']
+  const openSummary = (set: (qc: QueryClient) => void) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    qc.setQueryData(['cluster', 'policyreports', 'status'], { enabled: true, installed: true })
+    qc.setQueryData(['namespaces'], [])
+    set(qc)
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(PolicyReports)))))
+    return { html, layer: layers[layers.length - 1] }
+  }
+  const failSummary = (status: number, detail: string, held?: unknown) => (qc: QueryClient) => {
+    const q = qc.getQueryCache().build(qc, { queryKey: SUMMARY_KEY })
+    q.setState({ ...q.state, data: held, status: 'error', error: { response: { status, data: { detail } }, message: detail } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+  }
+  it('says a summary that did not answer failed, with its reason', () => {
+    const { layer } = openSummary(failSummary(502, 'the engine did not answer'))
+    expect(layer.data?.summary_failed).toEqual({ status: 502, reason: 'the engine did not answer' })
+  })
+  it('says a refused summary was refused, in the words of its data', () => {
+    const { layer } = openSummary(failSummary(403, 'forbidden'))
+    expect(layer.data?.summary_refused).toBe('forbidden')
+    expect(layer.summary).toContain('refused')
+  })
+  it('keeps the numbers in the chat when a later summary read fails', () => {
+    const { layer } = openSummary(failSummary(502, 'the engine did not answer', summary))
+    expect(layer.summary).toContain('2 fail')
+  })
+  it('says the results failed to be read again, beside the rows held (the screen draws the failure row)', () => {
+    const { layer } = open((qc) => {
+      const q = qc.getQueryCache().build(qc, { queryKey: resultsKey })
+      const held = { generated_at: summary.generated_at, truncated: false, scoped: false, total: 1, rows: [row('a')] }
+      q.setState({ ...q.state, data: held, status: 'error', error: { response: { status: 502, data: { detail: 'the engine did not answer' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    })
+    expect(layer.data?.pagination?.total_count).toBe(1)
+    expect(layer.data?.results_failed).toEqual({ status: 502, reason: 'the engine did not answer' })
+  })
+})

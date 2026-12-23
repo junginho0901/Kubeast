@@ -50,6 +50,7 @@ func RegisterNetwork(r chi.Router, h *handler.Handler) {
 	// NetworkPolicies
 	r.Get("/api/v1/networkpolicies/all", h.GetAllNetworkPolicies)
 	r.Get("/api/v1/networkpolicies/check", h.CheckNetworkPolicy)
+	r.Get("/api/v1/networkpath", h.NetworkPath)
 	r.Get("/api/v1/namespaces/{namespace}/networkpolicies", h.GetNetworkPolicies)
 	r.Get("/api/v1/namespaces/{namespace}/networkpolicies/effective", h.EffectiveNetworkPolicies)
 	r.Get("/api/v1/namespaces/{namespace}/networkpolicies/{name}/describe", h.DescribeNetworkPolicy)

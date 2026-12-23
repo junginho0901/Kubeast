@@ -34,18 +34,18 @@ func fakeDirectory(t *testing.T, pages map[string]any, status int) (*Client, *[]
 
 func TestGroupsNamesTheDomainAndFollowsPages(t *testing.T) {
 	c, seen := fakeDirectory(t, map[string]any{
-		"":   map[string]any{"groups": []map[string]string{{"email": "Kubeast-Test1@jobplanet.com"}}, "nextPageToken": "p2"},
-		"p2": map[string]any{"groups": []map[string]string{{"email": "all@jobplanet.com"}}},
+		"":   map[string]any{"groups": []map[string]string{{"email": "Kubeast-Test1@example.com"}}, "nextPageToken": "p2"},
+		"p2": map[string]any{"groups": []map[string]string{{"email": "all@example.com"}}},
 	}, http.StatusOK)
-	got, err := c.Groups(context.Background(), "inho-admin@jobplanet.com")
+	got, err := c.Groups(context.Background(), "admin-user@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"kubeast-test1@jobplanet.com", "all@jobplanet.com"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"kubeast-test1@example.com", "all@example.com"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("groups %v, want %v", got, want)
 	}
 	// without delegation the domain must be named: here it comes from the email
-	if len(*seen) != 2 || !strings.Contains((*seen)[0], "domain=jobplanet.com") || !strings.Contains((*seen)[0], "userKey=inho-admin%40jobplanet.com") || !strings.Contains((*seen)[1], "pageToken=p2") {
+	if len(*seen) != 2 || !strings.Contains((*seen)[0], "domain=example.com") || !strings.Contains((*seen)[0], "userKey=admin-user%40example.com") || !strings.Contains((*seen)[1], "pageToken=p2") {
 		t.Fatalf("queries %v", *seen)
 	}
 }
@@ -81,7 +81,7 @@ func TestNewTakesOnlyServiceAccountAndExternalAccountFiles(t *testing.T) {
 		t.Fatal("missing file accepted")
 	}
 	ext := write("wif.json", `{"type":"external_account","audience":"//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/k","subject_token_type":"urn:ietf:params:oauth:token-type:jwt","token_url":"https://sts.googleapis.com/v1/token","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@p.iam.gserviceaccount.com:generateAccessToken","credential_source":{"file":"/var/run/secrets/google/token","format":{"type":"text"}}}`)
-	if c, err := New(ext, "jobplanet.com"); err != nil || c.domain != "jobplanet.com" {
+	if c, err := New(ext, "example.com"); err != nil || c.domain != "example.com" {
 		t.Fatalf("external_account: %v", err)
 	}
 }

@@ -38,3 +38,25 @@ def test_all_namespaces_stays_inside_the_grant():
             assert namespace_scope_error(scoped, "c", tool, {"namespace": "web", "all_namespaces": flag}) is None, (tool, flag)
     assert namespace_scope_error(scoped, "other", "k8s_get_resources", {"all_namespaces": True}) is None
     assert namespace_scope_error(whole, "c", "k8s_get_resources", {"namespace": "web", "all_namespaces": True}) is None
+
+
+def test_prometheus_reads_pass_a_namespace_grant_only_with_the_switch(monkeypatch):
+    scoped = TokenPayload(user_id="u", role="member", matrix={"c": ("ai.tool.*",)}, namespaces={"c": ("api", "web")})
+    whole = TokenPayload(user_id="u", role="member", matrix={"c": ("ai.tool.*",)})
+    narrowed = ("prometheus_query", "prometheus_metrics", "prometheus_labels")
+    still_wide = ("prometheus_rules", "prometheus_targets", "alerts_list", "get_node_metrics")
+
+    monkeypatch.delenv("PROMETHEUS_NAMESPACE_SCOPED_READS", raising=False)
+    for tool in narrowed + still_wide:
+        assert "spans the cluster" in namespace_scope_error(scoped, "c", tool, {}), tool
+
+    monkeypatch.setenv("PROMETHEUS_NAMESPACE_SCOPED_READS", "true")
+    for tool in narrowed:
+        assert namespace_scope_error(scoped, "c", tool, {"promql": "up"}) is None, tool
+        assert namespace_scope_error(scoped, "c", tool, {"namespace": "web"}) is None, tool
+        assert "outside your grant" in namespace_scope_error(scoped, "c", tool, {"namespace": "db"}), tool
+        assert "spans the cluster" in namespace_scope_error(scoped, "c", tool, {"all_namespaces": True}), tool
+        assert namespace_scope_error(scoped, "other", tool, {}) is None, tool
+        assert namespace_scope_error(whole, "c", tool, {}) is None, tool
+    for tool in still_wide:
+        assert "spans the cluster" in namespace_scope_error(scoped, "c", tool, {"namespace": "web"}), tool

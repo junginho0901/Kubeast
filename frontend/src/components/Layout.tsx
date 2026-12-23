@@ -158,6 +158,8 @@ export default function Layout() {
   const aiOn = aiEnabled(clusterFeatures)
   const costOn = costEnabled(clusterFeatures)
   const policyReportsOn = policyReportsEnabled(clusterFeatures)
+  // Chart features.networkPath.enabled: named in /cluster/features only while on; off hides the Network Path entry.
+  const networkPathOn = clusterFeatures?.networkPath?.enabled === true
   const investigationsOn = aiOn && alertInvestigationEnabled(clusterFeatures)
   // Alerts cover the whole cluster: the inbox, and the alert store's silences without it, are for whoever reads the selected cluster without a namespace limit.
   const alertsOn = (investigationsOn || alertStoreEnabledFor(clusterFeatures, currentCluster)) && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
@@ -222,6 +224,7 @@ export default function Layout() {
     hygiene: hygieneOn,
     accessRequests: accessRequestsOn,
     accessReview: accessReviewOn,
+    networkPath: networkPathOn,
   }, enabledModules(MODULES, modulesOn)).map((group) => ({
     id: group.id,
     label: t(group.label),
@@ -240,7 +243,7 @@ export default function Layout() {
       ownKey: item.ownKey,
       permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
     })),
-  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn])
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn])
 
   // What a group lists for this user: its menu key opens it, an entry with a key of its own shows without that.
   const groupItems = useCallback((group: NavGroup) => {
@@ -333,12 +336,13 @@ export default function Layout() {
             {navGroups
               .filter((group) => groupItems(group).length > 0)
               .map((group) => (
-                <div key={group.label} className="space-y-0.5">
+                <div key={group.label} className="space-y-0.5 border-t border-hairline pt-2 first:border-t-0 first:pt-0">
+                  {/* a group's name: smaller, spaced and dimmer than its entries, which sit indented under it */}
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className={`w-full flex items-center rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400 ${
-                      openGroups[group.id] ? 'text-slate-200' : 'text-slate-500 hover:text-slate-300'
+                    className={`w-full flex items-center rounded-lg px-4 py-1.5 text-[11px] font-semibold tracking-wider transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400 ${
+                      openGroups[group.id] ? 'text-slate-400' : 'text-slate-500 hover:text-slate-300'
                     }`}
                   >
                     <span>{group.label}</span>
@@ -366,7 +370,7 @@ export default function Layout() {
                             title={item.name}
                             aria-current={isActive ? 'page' : undefined}
                             className={`
-                              relative flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400
+                              relative flex items-center gap-3 pl-6 pr-4 py-2.5 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400
                               ${isActive ? 'bg-slate-700 text-ink sidebar-selected' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'}
                             `}
                           >

@@ -19,8 +19,9 @@ type readMasksKey struct{}
 
 // readMasks is what a call's read masked by kind before its answer was written.
 type readMasks struct {
-	mu    sync.Mutex
-	stats redact.Stats
+	mu     sync.Mutex
+	stats  redact.Stats
+	places maskedPlaces
 }
 
 // withReadMasks counts what a read takes out before the answer is written, which the answer's masking cannot see any more

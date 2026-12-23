@@ -244,7 +244,7 @@ export default function Account() {
                   colorMode === mode ? 'bg-primary-600 text-white' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'
                 }`}
               >
-                {tr(`account.colorMode.${mode}`, { default: 'Default', dark: 'Dark', light: 'Light' }[mode])}
+                {tr(`account.colorMode.${mode}`, { default: 'Default', dark: 'Dark', light: 'Light', contrast: 'High contrast' }[mode])}
               </button>
             ))}
           </div>

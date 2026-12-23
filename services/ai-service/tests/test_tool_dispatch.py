@@ -278,11 +278,28 @@ async def test_a_cached_result_is_not_served_outside_the_namespaces_the_caller_h
 
     service.token = grant("shop", "web")
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"pods": "shop"}'
-    # a grant that still covers the namespace keeps the cache
-    service.token = grant("shop")
+    # the same grant keeps the cache
+    service.token = grant("web", "shop")
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"pods": "shop"}'
     assert service._call_tool_server.await_count == 1
-    # a grant that no longer does goes the normal way, where the refusal is made
+    # a grant that no longer covers the namespace goes the normal way, where the refusal is made
     service.token = grant("web")
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"status": "forbidden"}'
     assert service._call_tool_server.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role, namespaces", [("member", ("shop",)), ("read", ("shop", "pay"))], ids=["namespaces", "role"])
+async def test_a_cached_answer_is_not_given_after_the_grant_shrinks(role, namespaces):
+    from app.security import TokenPayload
+
+    service = _make_service()
+    service.cluster_name = "cluster-a"
+    service._call_tool_server = AsyncMock(side_effect=['{"of": "before"}', '{"of": "after"}'])
+    ctx = _make_context()
+    grant = lambda role, names: TokenPayload(user_id="u", role=role, matrix={"cluster-a": ("ai.tool.*",)}, namespaces={"cluster-a": names})
+
+    service.token = grant("member", ("shop", "pay"))
+    assert await execute_function_with_context(service, "issues", {}, ctx) == '{"of": "before"}'
+    service.token = grant(role, namespaces)
+    assert await execute_function_with_context(service, "issues", {}, ctx) == '{"of": "after"}'

@@ -40,6 +40,7 @@ type podPageReply struct {
 		Ready        string `json:"ready"`
 		RestartCount int    `json:"restart_count"`
 		NodeName     string `json:"node_name"`
+		CreatedAt    string `json:"created_at"`
 	} `json:"items"`
 	Total int `json:"total"`
 	Stats struct {

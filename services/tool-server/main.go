@@ -71,6 +71,8 @@ func main() {
 		} else {
 			kubectlProxy = p
 		}
+	} else {
+		kubectlProxyOff = true
 	}
 
 	// Console metrics (services/pkg/metrics): the four fixed paths by name.
@@ -280,7 +282,7 @@ func buildToolRegistry() map[string]ToolDefinition {
 	})
 	register(ToolDefinition{
 		Name:        "traces_search",
-		Description: "TraceQL search on the cluster's trace store (Tempo): the newest matching traces and the spans that matched",
+		Description: "TraceQL search on the cluster's trace store (Tempo): matching traces, up to the limit, and the spans that matched",
 		Handler:     handleTracesSearch,
 	})
 	register(ToolDefinition{

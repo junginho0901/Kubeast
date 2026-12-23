@@ -50,6 +50,7 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `audit_anchors` | core | auth-service | — |
 | `audit_sink_cursors` | core | auth-service | — |
 | `auth_audit_logs` | core | every service, through `services/pkg/audit` | auth-service (`retention.auditDays`) |
+| `auth_user_teams` | core | auth-service (the teams a sign-in brings, `source = 'oidc'`) | — |
 | `auth_users` | core | auth-service | — |
 | `cluster_setup` | core | auth-service | — |
 | `clusters` | core | auth-service writes the registry (`services/pkg/cluster`). k8s-service writes `health_status` and the self cluster's UID. | — |
@@ -58,7 +59,7 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `oauth_codes` | core | auth-service | — |
 | `oauth_grants` | core | auth-service | — |
 | `oauth_refresh_tokens` | core | auth-service | — |
-| `organizations` | core | auth-service | — |
+| `organizations` | core | auth-service (teams, `type = 'team'` or `'oidc_team'`) | — |
 | `role_permissions` | core | auth-service | — |
 | `roles` | core | auth-service | — |
 | `user_cluster_roles` | core | auth-service | — |

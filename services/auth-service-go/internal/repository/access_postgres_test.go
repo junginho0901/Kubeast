@@ -400,3 +400,80 @@ func TestPostgresRoleEditEndsTheTokensItNames(t *testing.T) {
 		}
 	}
 }
+
+// A second approval on a cluster where the person holds a temporary grant that replaced nothing goes back to nothing:
+// the first grant is not made permanent by being "restored" when the second ends.
+func TestPostgresApprovingOverATemporaryGrantThatReplacedNothingKeepsItTemporary(t *testing.T) {
+	pool := migratedDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	write := roleID(t, pool, "ar-write", "resource.*.write")
+	admin := roleID(t, pool, "ar-admin", "resource.*.*")
+	member := roleID(t, pool, "ar-member")
+	exec(t, pool, `INSERT INTO clusters (id, display_name, mode) VALUES ('c1','1','external')`)
+	exec(t, pool, `INSERT INTO auth_users (id, name, email, password_hash, role_id) VALUES ('u1','u1','u1@example.com','x',$1),('boss','boss','boss@example.com','x',$1)`, member)
+	now := time.Now()
+	for i, role := range []int{write, admin} {
+		id := fmt.Sprintf("r%d", i)
+		if err := repo.CreateAccessRequest(ctx, id, "u1", "c1", role, 60, "need", nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.ApproveAccessRequest(ctx, id, "boss", "", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expired, err := repo.ExpireGrants(ctx, now.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expired) != 1 {
+		t.Fatalf("expired %+v", expired)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM user_cluster_roles WHERE user_id = 'u1' AND cluster_id = 'c1'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("grants left after both ended: %d (%v), want none", n, err)
+	}
+}
+
+// Two temporary grants with different namespaces approved one after the other over a permanent Read limited to "api":
+// the second keeps what the first would have restored, and the row ends as the permanent Read on "api".
+func TestPostgresTwoTemporaryGrantsOverAPermanentScopedGrantReturnToIt(t *testing.T) {
+	pool := migratedDatabase(t)
+	ctx := context.Background()
+	repo := repository.New(pool)
+	read := roleID(t, pool, "ar2-read", "resource.*.read")
+	write := roleID(t, pool, "ar2-write", "resource.*.write")
+	admin := roleID(t, pool, "ar2-admin", "resource.*.*")
+	member := roleID(t, pool, "ar2-member")
+	exec(t, pool, `INSERT INTO clusters (id, display_name, mode) VALUES ('c1','1','external')`)
+	exec(t, pool, `INSERT INTO auth_users (id, name, email, password_hash, role_id) VALUES ('u1','u1','u1@example.com','x',$1),('boss','boss','boss@example.com','x',$1)`, member)
+	exec(t, pool, `INSERT INTO user_cluster_roles (user_id, cluster_id, role_id, namespaces) VALUES ('u1','c1',$1,ARRAY['api'])`, read)
+	now := time.Now()
+	for i, c := range []struct {
+		role int
+		ns   []string
+	}{{write, []string{"web"}}, {admin, []string{"db"}}} {
+		id := fmt.Sprintf("r%d", i)
+		if err := repo.CreateAccessRequest(ctx, id, "u1", "c1", c.role, 60, "need", c.ns); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.ApproveAccessRequest(ctx, id, "boss", "", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var role int
+	var ns []string
+	if err := pool.QueryRow(ctx, `SELECT role_id, namespaces FROM user_cluster_roles WHERE user_id='u1' AND cluster_id='c1'`).Scan(&role, &ns); err != nil || role != admin || len(ns) != 1 || ns[0] != "db" {
+		t.Fatalf("while the second stands: role %d ns %v (%v)", role, ns, err)
+	}
+	if _, err := repo.ExpireGrants(ctx, now.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var until *time.Time
+	if err := pool.QueryRow(ctx, `SELECT role_id, namespaces, expires_at FROM user_cluster_roles WHERE user_id='u1' AND cluster_id='c1'`).Scan(&role, &ns, &until); err != nil {
+		t.Fatal(err)
+	}
+	if role != read || len(ns) != 1 || ns[0] != "api" || until != nil {
+		t.Fatalf("after both ended: role %d ns %v expires %v, want the permanent Read on api", role, ns, until)
+	}
+}

@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Kubeast console
-description: An operations console in three colour modes — deep navy (default), neutral grey (dark), off-white (light) — with one sky accent and colour only where it means something.
+description: An operations console in four colour modes — deep navy (default), neutral grey (dark), off-white (light) and high contrast (near-black on white) — with one sky accent and colour only where it means something.
 colors:
   primary: "#027ac0"
   primary-hover: "#0369a1"
@@ -117,7 +117,7 @@ components:
 
 Kubeast is where an operator keeps a cluster open all day, so the console stays quiet: calm surfaces, readable text, and colour only where it carries a meaning — the thing to press, the selected place, the AI, and the state of a resource. Nothing on the console is there to decorate.
 
-The sign-in page and the project site (`site/`) are the brand surfaces: the navy ground with its glow and the particle logo stay as they are. The console's default colour mode continues that navy, so the two read as one product; the dark and light modes are there for the operator who wants them.
+The sign-in page and the project site (`site/`) are the brand surfaces: the navy ground with its glow and the particle logo stay as they are. The console's default colour mode continues that navy, so the two read as one product; the dark, light and high contrast modes are there for the operator who wants them, high contrast for an operator with low vision.
 
 The shapes follow Linear's design (getdesign.md, MIT): 12px cards, 8px controls, page titles at 28px and weight 500 with tight tracking.
 
@@ -125,35 +125,36 @@ Colour, type and shape tokens live in `frontend/src/index.css` (`@theme`, and th
 
 ## Colour modes
 
-Chosen on the Account page (Settings → Color mode) and kept in the browser (`utils/colorMode.ts`, key `kubeast.colorMode`); `public/color-mode.js` puts it on `<html data-color-mode>` before the first paint, and the app puts it there when it starts should that file not have run. The modes swap the neutral ladders `slate-*` and `gray-*` (the same ladder), `ink` and, in light, the hue shades; the class names stay the same.
+Chosen on the Account page (Settings → Color mode) and kept in the browser (`utils/colorMode.ts`, key `kubeast.colorMode`); `public/color-mode.js` puts it on `<html data-color-mode>` before the first paint, and the app puts it there when it starts should that file not have run. The modes swap the neutral ladders `slate-*` and `gray-*` (the same ladder), `ink` and, in light and high contrast, the hue shades; the class names stay the same.
 
-| Step | Use | Default (deep navy) | Dark (neutral grey) | Light (off-white) |
-|---|---|---|---|---|
-| `slate-900` | page | #0d1119 | #141414 | #f5f7f8 |
-| `slate-800` | cards, sidebar | #151b25 | #1c1c1c | #ffffff |
-| `slate-700` | hover, selected surface | #202936 | #2a2a2a | #edf1f4 |
-| `hairline` | decorative divider | #303a49 | #363636 | #d8e0e7 |
-| `control` | control boundary | #718096 | #7b7b7b | #788593 |
-| `slate-100`·`ink` | text | #eef2f7 · #ffffff | #f3f3f3 · #ffffff | #1f2328 · #1f2328 |
-| `slate-400` | muted text | #a8b4c4 | #a3a3a3 | #454c54 |
-| `slate-500` | faint text | #9aa7b8 | #858585 | #59636e |
+| Step | Use | Default (deep navy) | Dark (neutral grey) | Light (off-white) | High contrast (near-black on white) |
+|---|---|---|---|---|---|
+| `slate-900` | page | #0d1119 | #141414 | #f5f7f8 | #ffffff |
+| `slate-800` | cards, sidebar | #151b25 | #1c1c1c | #ffffff | #ffffff |
+| `slate-700` | hover, selected surface | #202936 | #2a2a2a | #edf1f4 | #e6eaef |
+| `hairline` | decorative divider | #303a49 | #363636 | #d8e0e7 | #6e7781 |
+| `control` | control boundary | #718096 | #7b7b7b | #788593 | #454c54 |
+| `slate-100`·`ink` | text | #eef2f7 · #ffffff | #f3f3f3 · #ffffff | #1f2328 · #1f2328 | #010409 · #010409 |
+| `slate-400` | muted text | #a8b4c4 | #a3a3a3 | #454c54 | #393f46 |
+| `slate-500` | faint text | #9aa7b8 | #858585 | #59636e | #393f46 |
 
 - **Default:** a low-saturation navy console with a brighter muted text step. Local default scopes on the sign-in pages retain their original brand palette.
 - **Dark:** a neutral grey ladder.
 - **Light:** an off-white page with white cards; text and line greys from GitHub Primer's light neutral scale (primitives 11.10). The hues turn over around their fills: the text shades made for a dark ground (200-400) take the same hue's 950-800 and the dark tints (800-950) its 200-50, so state text keeps 4.5:1 on its tint; 500-700, the fills, stay. The YAML editor uses Monaco's light theme; terminals stay dark.
-- **Sign-in pages** (sign-in, first setup, waiting for approval) carry `data-color-mode="default"` and keep it in every mode.
-- Changes to these values require axe-core's color-contrast rule over every sidebar screen in all three modes. The redesign branch has not run that check yet.
+- **High contrast:** light with stronger values, for an operator with low vision (WCAG 2.2 SC 1.4.6): white page and cards, text #010409, muted and faint text #393f46, which keep 7:1 on every surface, the hover step #d1d9e0 too; control boundaries #454c54 and dividers #6e7781 keep 3:1. The greys follow GitHub Primer's light high contrast scale (primitives 11.10), muted text one step darker. The hue text shades 200-400 take the hue's 950-900, so state text keeps 7:1 on its tint; the fills under white text take darker steps (primary-500 and 600 #075985, red, green, emerald, amber 700 and blue 600 their 800 or 900), so white keeps 7:1 on them and they keep 3:1 on white. The chart series take Tailwind's 700 of the same hues, the Resource Graph its own darker set, the YAML editors Monaco's `hc-light`; terminals stay dark, with xterm's minimum contrast at 7:1. It is chosen on the Account page only: the system's `prefers-contrast` does not turn it on, and under `forced-colors: active` the system's colours win, as in every mode.
+- **Sign-in pages** (sign-in, first setup, waiting for approval) carry `data-color-mode="default"` and keep it in every mode, high contrast too.
+- Changes to these values require axe-core's color-contrast rule over every sidebar screen in all four modes, and its color-contrast-enhanced rule (7:1, 4.5:1 for large text) in high contrast.
 
 ## Colors
 
 - **Ink and white:** text on a surface is `ink` (`text-ink`: white in default and dark, near-black in light); `text-white` is only for text on a filled colour (a sky action button or a red delete button). Inside a filled sky, red or green element `ink` is white again in light, so a child's text stays readable.
 - **Neutral ladder (`slate-*`):** canvas `slate-900` for the page, surface `slate-800` for cards and the sidebar, raised `slate-700` for hover and selected surfaces, `hairline` for decorative dividers, `control` for control boundaries; text `slate-100`, muted `slate-400`, faint `slate-500` — values per mode above.
-- **Sky accent (`primary-*`):** the one accent, the same in every mode. Primary actions and filled switches use `primary-600` (#027ac0 — the brightest sky that keeps white text at 4.5:1, here 4.6:1) with `primary-700` on hover; text and focus use `primary-400` (#38bdf8; #075985 in light); bars, chart series and highlight rings use `primary-bright` (#38bdf8; #0284c7 on white). It marks what can be pressed (the page's main button, links), what is selected — the sidebar item, a tab or segment, the open chat in the history, the drawer's Info/YAML, a filter that is on, a switch that is on, the check on a dropdown's chosen entry — focus, and the way into the AI (the floating chat button). A check that reports a state (Ready, no issues) stays green.
+- **Sky accent (`primary-*`):** the one accent, the same in default, dark and light (high contrast darkens it). Primary actions and filled switches use `primary-600` (#027ac0 — the brightest sky that keeps white text at 4.5:1, here 4.6:1; #075985 in high contrast, 7.5:1) with `primary-700` on hover; text and focus use `primary-400` (#38bdf8; #075985 in light; #082f49 in high contrast); bars, chart series and highlight rings use `primary-bright` (#38bdf8; #0284c7 on white; #0369a1 in high contrast). It marks what can be pressed (the page's main button, links), what is selected — the sidebar item, a tab or segment, the open chat in the history, the drawer's Info/YAML, a filter that is on, a switch that is on, the check on a dropdown's chosen entry — focus, and the way into the AI (the floating chat button). A check that reports a state (Ready, no issues) stays green.
 - **Selection:** the sidebar and chat history use a neutral selected surface with a narrow sky marker. Drawer tabs use a sky outline. The floating chat uses a neutral surface and a sky icon. The original AI particle animation, its size, colour and speed stay unchanged.
-- **State:** green (healthy), yellow/amber (needs a look), red (failed) — only for the state of something. A count that is not a state (Total, Exposed, Total rules) stays grey. A dot that shows a state beside its word (a cluster's health, the connection and its check, a live list's refresh) is `mark-healthy` or `mark-warning`: Tailwind's 500 in default and dark, its 700 in light, so the dot keeps 3:1 on white. A usage bar past its warning level is `mark-warning` too, which keeps 3:1 on the light track.
+- **State:** green (healthy), yellow/amber (needs a look), red (failed) — only for the state of something. A count that is not a state (Total, Exposed, Total rules) stays grey. A dot that shows a state beside its word (a cluster's health, the connection and its check, a live list's refresh) is `mark-healthy` or `mark-warning`: Tailwind's 500 in default and dark, its 700 in light and high contrast, so the dot keeps 3:1 on white. A usage bar past its warning level is `mark-warning` too, which keeps 3:1 on the light track.
 - **Not used on the console:** cyan, indigo, purple, pink as decoration, gradients, glows. Charts with one series use the sky accent; charts by state use the state colours. Where many series or kinds must be told apart — the chat's charts (`utils/chatChart.ts`), the Resource Graph's relation lines — a categorical palette is data, not decoration, and stays.
-- **Data colours:** a chart's lines take `series-1` to `series-10` in that order (#38bdf8, #a78bfa, #34d399, #fbbf24, #f87171, #f472b6, #22d3ee, #a3e635, #fb923c, #c084fc, the same in every mode); a value's state on a chart takes `state-ok` (`mark-healthy`), `state-warn` (`mark-warning`), `state-crit` (red-500) or `state-info` (`primary-bright`), and a colour that says nothing `neutral` (`slate-400`). The chat's charts read the series tokens, and a dashboard panel names these fifteen.
-- **Literals:** a library that takes a colour value instead of a class (the xterm terminal theme, the three.js particles) uses the token's hex; SVG attributes and inline styles use the variable (`var(--color-slate-700)`).
+- **Data colours:** a chart's lines take `series-1` to `series-10` in that order (#38bdf8, #a78bfa, #34d399, #fbbf24, #f87171, #f472b6, #22d3ee, #a3e635, #fb923c, #c084fc, the same in default, dark and light; high contrast takes Tailwind's 700 of the same hues, #0369a1 to #7e22ce, at 4.9:1 or more on white); a value's state on a chart takes `state-ok` (`mark-healthy`), `state-warn` (`mark-warning`), `state-crit` (red-500) or `state-info` (`primary-bright`), and a colour that says nothing `neutral` (`slate-400`). The chat's charts read the series tokens, and a dashboard panel names these fifteen.
+- **Literals:** a library that takes a colour value instead of a class (the xterm terminal theme, the three.js particles) uses the token's hex; SVG attributes and inline styles use the variable (`var(--color-slate-700)`). The Resource Graph's lines and boxes are hex too (marker colours and SVG attributes do not read a variable): default and dark draw Tailwind's 500 steps, light and high contrast each have a darker set (`resource-graph/constants.ts`, `traffic.ts`), at 3:1 or more on white and on the page in light and 4:1 or more in high contrast.
 - **Brand ground (#020617):** the navy of the pages before the console — sign-in, first setup, waiting for approval — pinned there (`bg-[#020617]`, `data-color-mode="default"`) so it does not follow the colour mode.
 
 ## Typography
@@ -204,8 +205,8 @@ Cards 12px (`.card` is `rounded-xl`). Buttons, inputs, list rows, dropdowns and 
 ## Do's and Don'ts
 
 - Do use `slate-*`, `primary-*` and `ink` classes; don't write a hex colour in a component.
-- Do use `text-ink` for text on a surface and `text-white` only on a filled colour; check new screens in all three colour modes.
-- Do keep text at 4.5:1 against its background (WCAG 2.2 1.4.3) and controls at 3:1 (1.4.11).
+- Do use `text-ink` for text on a surface and `text-white` only on a filled colour; check new screens in all four colour modes.
+- Do keep text at 4.5:1 against its background (WCAG 2.2 1.4.3), at 7:1 in high contrast (1.4.6), and controls at 3:1 (1.4.11).
 - Do colour a count only when it is a state; don't tint tiles for decoration.
 - Don't add a second accent (cyan, indigo, purple, pink), gradients, glows, perspective floors or walls on charts, or rainbow icon chips.
 - Don't use all-caps or tracked labels.

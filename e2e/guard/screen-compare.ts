@@ -88,3 +88,45 @@ export function intendedWithin(rules: IntendedRule[]): (screen: string) => strin
   const compiled = compiledIntended(rules)
   return (screen) => compiled.flatMap((c) => (c.rule.within !== undefined && c.screen.test(screen) ? [c.rule.within] : []))
 }
+
+// A covered element is covered where either build has it
+// (the box of the old one and the new one joined), so a change in its size is not read as a change of the screen. The
+// boxes of the two builds' elements are joined by their order in the list the selector found, which is right only when
+// both builds found the same elements: with a different count the order says nothing about which is which, so every
+// box of both builds is kept as it is (and drawn on both pages). A box of null is an element that is not drawn.
+export function mergeBoxes(old: (Box | null)[], fresh: (Box | null)[]): Box[] {
+  const whole = (one: Box): Box => {
+    const [left, top] = [Math.floor(one.x), Math.floor(one.y)]
+    return { x: left, y: top, width: Math.ceil(one.x + one.width) - left, height: Math.ceil(one.y + one.height) - top }
+  }
+  if (old.length !== fresh.length) return [...old, ...fresh].filter((b): b is Box => b !== null).map(whole)
+  const out: Box[] = []
+  for (let i = 0; i < old.length; i++) {
+    const [a, b] = [old[i], fresh[i]]
+    if (a && b) {
+      const left = Math.floor(Math.min(a.x, b.x)), top = Math.floor(Math.min(a.y, b.y))
+      const right = Math.ceil(Math.max(a.x + a.width, b.x + b.width)), bottom = Math.ceil(Math.max(a.y + a.height, b.y + b.height))
+      out.push({ x: left, y: top, width: right - left, height: bottom - top })
+    } else if (a || b) {
+      out.push(whole((a ?? b)!))
+    }
+  }
+  return out
+}
+
+// Whether a screen's text says it is still reading: a line with "Loading", "Reading" or "Switching to" and its dots.
+// A picture of such a screen is no picture of what it shows, so the page is waited for and not compared before.
+export function saysLoading(text: string): boolean {
+  return /\b(Loading|Reading|Switching to)\b[^\n]{0,60}(\.\.\.|\u2026)/.test(text)
+}
+
+// The boxes of every element a selector finds, taken in one step at that moment. A box asked of each element on its own
+// (locator.all() then boundingBox()) waits for one that a redraw removed in between, until the timeout. null is an
+// element with no box (not displayed); an element that is not there at that moment is not in the list.
+export function boxesOf(page: Page, selector: string): Promise<(Box | null)[]> {
+  return page.locator(selector).evaluateAll((els) => els.map((e) => {
+    if ((e as HTMLElement).getClientRects().length === 0) return null
+    const r = e.getBoundingClientRect()
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
+  }))
+}

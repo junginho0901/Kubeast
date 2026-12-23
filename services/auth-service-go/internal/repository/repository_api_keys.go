@@ -74,6 +74,12 @@ func (r *Repository) GetAPIKeyByHash(ctx context.Context, keyHash string) (*APIK
 	return scanAPIKey(r.pool.QueryRow(ctx, `SELECT `+apiKeyColumns+` FROM api_keys WHERE key_hash = $1`, keyHash))
 }
 
+// GetAPIKeyOf is the key id of userID (ErrAPIKeyNotFound for another owner's or none), for the grants the token-version
+// answer gives a token an exchange of that key made.
+func (r *Repository) GetAPIKeyOf(ctx context.Context, id, userID string) (*APIKey, error) {
+	return scanAPIKey(r.pool.QueryRow(ctx, `SELECT `+apiKeyColumns+` FROM api_keys WHERE id = $1 AND user_id = $2`, id, userID))
+}
+
 // DeleteAPIKey removes key id and returns what it was (for the audit row).
 // With userID set only that owner's key matches; empty userID is the admin
 // path.

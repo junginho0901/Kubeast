@@ -158,6 +158,11 @@ func (k *keptValues) walk(place, shownPlace string, sent, shown, real interface{
 	case []interface{}:
 		shownList, _ := shown.([]interface{})
 		realList, _ := real.([]interface{})
+		// masking keeps a list's length; were one shown shorter, saving it would drop values without a word
+		if len(shownList) != len(realList) && holdsMask(v) {
+			k.refused = append(k.refused, place)
+			return v
+		}
 		from := matchItems(v, shownList)
 		out := make([]interface{}, len(v))
 		for i, item := range v {

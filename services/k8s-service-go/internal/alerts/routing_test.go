@@ -142,6 +142,42 @@ func TestRouting_ExplainFollowsAlertmanagersMatching(t *testing.T) {
 	}
 }
 
+// A route that names no group_by takes its parent's, as Alertmanager does; one that names its own keeps it.
+func TestRouting_ExplainInheritsGroupByFromTheParent(t *testing.T) {
+	s := fakeStatus(t, routingConfig)
+	res, err := s.Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.Explain.Matches[0]
+	if m.Receiver != "pager" || strings.Join(m.GroupBy, ",") != "alertname,cluster" {
+		t.Fatalf("pager inherits the root's group_by: %+v", m)
+	}
+	res, err = s.Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"team": "db", "namespace": "prod-shop"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Explain.Matches[0]; m.Receiver != "dba-prod" || strings.Join(m.GroupBy, ",") != "alertname,cluster" {
+		t.Fatalf("a route two levels down inherits the root's group_by: %+v", m)
+	}
+	all := strings.Replace(routingConfig, "group_by: [alertname, cluster]", "group_by: ['...']", 1)
+	res, err = fakeStatus(t, all).Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Explain.Matches[0]; strings.Join(m.GroupBy, ",") != "..." {
+		t.Fatalf("the all-labels group_by is inherited as written: %+v", m)
+	}
+	own := strings.Replace(routingConfig, "      receiver: pager\n", "      receiver: pager\n      group_by: [namespace]\n", 1)
+	res, err = fakeStatus(t, own).Routing(context.Background(), "alpha", Query{AlertName: "X", Labels: map[string]string{"severity": "critical"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Explain.Matches[0]; strings.Join(m.GroupBy, ",") != "namespace" {
+		t.Fatalf("a route's own group_by stays: %+v", m)
+	}
+}
+
 func TestRoutingServed(t *testing.T) {
 	if !fakeStatus(t, routingConfig).RoutingServed() {
 		t.Fatal("a store with a status configuration serves routing")

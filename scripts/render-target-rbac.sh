@@ -26,7 +26,10 @@ fi
 err=$(mktemp)
 trap 'rm -f "$err"' EXIT
 for t in "${TEMPLATES[@]}"; do
-  if out=$(helm template kubeast "$CHART" --show-only "templates/$t.yaml" "$@" 2>"$err"); then
+  extra=()
+  # the install release may leave the bindings out; a target cluster always gets them
+  [ "$t" = logfiles-rbac ] && extra=(--set features.logFiles.bindings=true)
+  if out=$(helm template kubeast "$CHART" --show-only "templates/$t.yaml" "$@" ${extra[@]+"${extra[@]}"} 2>"$err"); then
     # from the first document: Helm 4.2.1 to 4.2.x print an OCI chart's Pulled and Digest lines on stdout before it
     printf '%s\n' "$out" | sed -n '/^---/,$p'
   elif grep -q "could not find template templates/$t.yaml" "$err"; then

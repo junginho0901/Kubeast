@@ -19,6 +19,9 @@ spec:
         app: session-service
       annotations:
         checksum/config: {{ include "kubeast.configChecksum" . }}
+        {{- with omit (default dict .Values.podAnnotations.sessionService) "checksum/config" }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- include "kubeast.terminationGrace" . | nindent 6 }}

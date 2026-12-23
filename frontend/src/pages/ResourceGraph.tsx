@@ -22,11 +22,14 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
 import { buildResourceLink } from '@/utils/resourceLink'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { useColorMode } from '@/utils/colorMode'
 import {
   ALL_EDGE_TYPES,
   DEFAULT_KINDS,
   edgeLabel,
+  edgeStroke,
   edgeStyles,
   isIssueNode,
   nodeColor,
@@ -45,7 +48,7 @@ import { TrafficPanel } from './resource-graph/TrafficPanel'
 import { FlowFilterBar } from './resource-graph/FlowFilterBar'
 import { filterLines, flowFilterContext, parseChips } from './resource-graph/flowFilter'
 import { RoutedEdge } from './resource-graph/RoutedEdge'
-import { isPeer, lineColor, metricsFailure, openableEnd, pickedLine, trafficParams, trafficSources, type GraphView, type LineCheck, type TrafficSource } from './resource-graph/traffic'
+import { isPeer, lineColorFor, metricsFailure, openableEnd, pickedLine, trafficParams, trafficSources, type GraphView, type LineCheck, type TrafficSource } from './resource-graph/traffic'
 
 const edgeTypes = { routed: RoutedEdge }
 
@@ -78,6 +81,7 @@ function focusLines(nodes: Node[], edges: Edge[], focus: { edge?: string; node?:
 
 export default function ResourceGraph() {
   const { t } = useTranslation()
+  const colorMode = useColorMode()
   const { open: openDetail, target: drawerTarget } = useResourceDetail()
   // React Flow's control buttons and mini map name themselves in English unless given these
   const flowLabels = useMemo(() => ({
@@ -213,6 +217,8 @@ export default function ResourceGraph() {
   const graphErrorDetail = (graphError as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   const graphErrorReason = typeof graphErrorDetail === 'string' && graphErrorDetail.trim() ? graphErrorDetail.trim() : ''
   const forbiddenKinds = graphData?.forbidden_kinds ?? []
+  // a first read that was refused (403) or did not answer; a graph held from an earlier read stays on screen
+  const graphRefused = !!graphError && !graphData && !!classifyReadFailure(graphError).refused
 
   // Read once when switched on, and on refresh: a Relay read is recorded in the audit log.
   const trafficQuery = useQuery({
@@ -243,6 +249,7 @@ export default function ResourceGraph() {
     groupBy,
     view,
     traffic: lines,
+    colorMode,
   })
   // the header and the floating chat count the same: the boxes and lines drawn of the graph's (graphTotals)
   const totals = useMemo(() => graphTotals(graphData), [graphData])
@@ -250,7 +257,11 @@ export default function ResourceGraph() {
   // visible_items: 화면에 그려진 노드 중 (1) 검색·필터 통과 + (2) 문제 있는 것 우선,
   // 토큰 한도 안에서 30 개 cap. 사용자가 그래프에 보이는 박스에 대해 묻기 위함.
   const aiSnapshot = useMemo(() => {
-    if (!graphData) return null
+    if (!graphData) {
+      return graphError
+        ? { source: 'base' as const, summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · the read ${graphRefused ? 'was refused' : 'could not be made'}`, data: failureFields('graph', graphError) }
+        : null
+    }
     const totalNodes = totals.nodes
     const totalEdges = totals.edges
     const byKind: Record<string, number> = {}
@@ -321,7 +332,7 @@ export default function ResourceGraph() {
         prometheus_not_answering: metricsDown ?? undefined,
       },
     }
-  }, [graphData, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
+  }, [graphData, graphError, graphRefused, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
 
   useAIContext(aiSnapshot, [aiSnapshot])
   // the box whose drawer is open keeps its lines lit (a stand-in by the end it stands for)
@@ -524,10 +535,12 @@ export default function ResourceGraph() {
             </div>
           </div>
         ) : graphError && !graphData ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid="resource-graph-error">
+          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid={graphRefused ? 'resource-graph-refused' : 'resource-graph-error'}>
             <Info className="w-12 h-12 mb-3" />
             <p className="text-sm">
-              {graphErrorCode && graphErrorReason
+              {graphRefused
+                ? t('common.forbiddenEmpty', { resource: 'Resource Graph', defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
+                : graphErrorCode && graphErrorReason
                 ? t('common.loadErrorEmptyReason', { resource: 'Resource Graph', code: graphErrorCode, reason: graphErrorReason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
                 : graphErrorCode
                 ? t('common.loadErrorEmpty', { resource: 'Resource Graph', code: graphErrorCode, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
@@ -597,7 +610,7 @@ export default function ResourceGraph() {
               <MiniMap
                 nodeColor={node => {
                   const raw = node.data?.raw as ResourceGraphNode | undefined
-                  return raw ? nodeColor(raw) : 'var(--color-slate-500)'
+                  return raw ? nodeColor(raw, colorMode) :'var(--color-slate-500)'
                 }}
                 maskColor="color-mix(in srgb, var(--color-slate-900) 70%, transparent)"
                 style={{ background: 'var(--color-slate-800)', border: '1px solid var(--color-hairline)', borderRadius: '8px' }}
@@ -663,11 +676,12 @@ export default function ResourceGraph() {
           </button>
           {legendOpen && view !== 'traffic' && ALL_EDGE_TYPES.filter(type => edgeTypeFilters.has(type)).slice(0, 7).map(type => {
             const style = edgeStyles[type]
+            const stroke = edgeStroke(type, colorMode)
             return (
               <div key={type} className="flex items-center gap-2">
                 <svg width="24" height="8" className="shrink-0">
-                  <line x1="0" y1="4" x2="20" y2="4" stroke={style.stroke} strokeWidth="2" strokeDasharray={style.strokeDasharray || ''} />
-                  <polygon points="20,1 24,4 20,7" fill={style.stroke} />
+                  <line x1="0" y1="4" x2="20" y2="4" stroke={stroke} strokeWidth="2" strokeDasharray={style.strokeDasharray || ''} />
+                  <polygon points="20,1 24,4 20,7" fill={stroke} />
                 </svg>
                 <span className="text-slate-400">{edgeLabel(type, (k, f) => t(k, f))}</span>
               </div>
@@ -678,8 +692,8 @@ export default function ResourceGraph() {
             {(['allowed', 'mixed', 'dropped'] as const).map((st) => (
               <div key={st} className="flex items-center gap-2">
                 <svg width="24" height="8" className="shrink-0">
-                  <line x1="0" y1="4" x2="20" y2="4" stroke={lineColor[st]} strokeWidth="2.5" strokeDasharray={st === 'dropped' ? '6 4' : ''} />
-                  <polygon points="20,1 24,4 20,7" fill={lineColor[st]} />
+                  <line x1="0" y1="4" x2="20" y2="4" stroke={lineColorFor(st, colorMode)} strokeWidth="2.5" strokeDasharray={st === 'dropped' ? '6 4' : ''} />
+                  <polygon points="20,1 24,4 20,7" fill={lineColorFor(st, colorMode)} />
                 </svg>
                 <span className="text-slate-400">{t(`resourceGraph.traffic.legend.${st}`, legendText[st])}</span>
               </div>
