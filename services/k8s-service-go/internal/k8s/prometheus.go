@@ -38,6 +38,10 @@ type PrometheusQueryResult struct {
 	Points []PrometheusRangePoint
 	// the text of a string expression, nil for every other
 	Text *string
+	// a native histogram sample (the API's "histogram"), nil for every other
+	Histogram *PrometheusHistogramSample
+	// the native histogram samples of a range-vector expression (the API's "histograms")
+	Histograms []PrometheusHistogramSample
 }
 
 // prometheusResponse represents the JSON response from Prometheus query API.
@@ -46,10 +50,18 @@ type prometheusResponse struct {
 	Data   struct {
 		ResultType string                   `json:"resultType"`
 		Result     []map[string]interface{} `json:"result"`
+		// Stats: what a store that was asked with stats=all says it read (Prometheus; others may leave it out).
+		Stats *struct {
+			Samples struct {
+				TotalQueryableSamples *int64 `json:"totalQueryableSamples"`
+			} `json:"samples"`
+		} `json:"stats"`
 	} `json:"data"`
 	// Warnings: what a store that answered with part of the data says it left out (Thanos with partial_response on,
 	// its default, when a store did not answer).
 	Warnings []string `json:"warnings"`
+	// IsPartial: VictoriaMetrics' cluster mark of the same (promPartialWarning).
+	IsPartial bool `json:"isPartial"`
 }
 
 // promServiceInfo holds the discovered Prometheus service location; Path is
@@ -60,6 +72,10 @@ type promServiceInfo struct {
 	Name      string
 	Port      int32
 	Path      string
+	// valueNotApplied: the registration names a cluster value or a tenant for this Service, which a query through the
+	// API server's proxy does not carry: a grant of the whole cluster reads it with a warning, one limited to
+	// namespaces is refused (ErrPrometheusServiceValue).
+	valueNotApplied bool
 }
 
 // proxyBase is the API server proxy path to the store's API root.
@@ -177,7 +193,7 @@ func (s *Service) PrometheusStatus(ctx context.Context) map[string]interface{} {
 			"endpoint":      src.ext.baseURL,
 			"auth":          src.ext.authHeader != "",
 			"cluster_label": src.ext.labelValue,
-			"label_name":    PrometheusClusterLabelName(),
+			"label_name":    src.ext.clusterLabelName(),
 		}
 		if flavor := s.prometheusFlavor(ctx, src); ok && flavor != "" {
 			out["flavor"] = flavor
@@ -243,7 +259,7 @@ func (s *Service) PrometheusQuery(ctx context.Context, query string) ([]Promethe
 	if src == nil {
 		return nil, nil
 	}
-	query, err := src.scoped(query)
+	query, err := src.scoped(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -255,8 +271,16 @@ func (s *Service) PrometheusQuery(ctx context.Context, query string) ([]Promethe
 	results := make([]PrometheusQueryResult, 0, len(raw))
 	for _, r := range raw {
 		metric, _ := r["metric"].(map[string]interface{})
+		if h := instantHistogram(r); h != nil {
+			results = append(results, PrometheusQueryResult{Metric: metric, Histogram: h})
+			continue
+		}
 		if values, ok := r["values"].([]interface{}); ok {
-			results = append(results, PrometheusQueryResult{Metric: metric, Points: rangePoints(values)})
+			results = append(results, PrometheusQueryResult{Metric: metric, Points: rangePoints(values), Histograms: rangeHistograms(r)})
+			continue
+		}
+		if hs := rangeHistograms(r); hs != nil {
+			results = append(results, PrometheusQueryResult{Metric: metric, Points: []PrometheusRangePoint{}, Histograms: hs})
 			continue
 		}
 		if sample, ok := r["string"].([]interface{}); ok && len(sample) == 2 {
@@ -279,7 +303,7 @@ func (s *Service) PrometheusQueryAt(ctx context.Context, query string, at time.T
 	if src == nil {
 		return nil, nil
 	}
-	query, err := src.scoped(query)
+	query, err := src.scoped(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +319,83 @@ func (s *Service) PrometheusQueryAt(ctx context.Context, query string, at time.T
 	return results, nil
 }
 
+// PrometheusInstantSeries is a series of an instant query read at a time (PrometheusQueryAtMilli): an instant vector's
+// value, or the samples of an expression that is a range vector (x[5m]), which Prometheus answers as a matrix. An
+// expression that is a scalar (scalar(…), time(), a number) is one series without labels holding its value, and one
+// that is a string ("text") one series without labels holding its text.
+type PrometheusInstantSeries struct {
+	Metric map[string]interface{}
+	Value  float64
+	// the samples of a range vector, nil for an instant vector
+	Points []PrometheusRangePoint
+	// the text of a string expression, nil for every other
+	Text *string
+	// a native histogram sample (the API's "histogram"), nil for every other
+	Histogram *PrometheusHistogramSample
+	// the native histogram samples of a range vector (the API's "histograms")
+	Histograms []PrometheusHistogramSample
+}
+
+// PrometheusQueryAtMilli runs an instant query evaluated at at to the millisecond, the precision Prometheus evaluates
+// at: the time goes as Unix seconds with its milliseconds after the point when it has any ("1764140000.5"), a whole
+// second as PrometheusQueryAt writes it. Each series is an instant vector's value or a range vector's samples; a
+// scalar or a string answer is read too (promFetchAnyType), as one series without labels.
+// Returns (nil, nil) if Prometheus is unavailable.
+func (s *Service) PrometheusQueryAtMilli(ctx context.Context, query string, at time.Time) ([]PrometheusInstantSeries, error) {
+	if !PrometheusFeatureEnabled() {
+		return nil, nil
+	}
+	src := s.getPromSource(ctx)
+	if src == nil {
+		return nil, nil
+	}
+	query, err := src.scoped(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := s.promFetchAnyType(ctx, src, "/api/v1/query?query="+url.QueryEscape(query)+"&time="+milliSecondsText(at.UnixMilli()))
+	if err != nil {
+		return nil, err
+	}
+	results := make([]PrometheusInstantSeries, 0, len(raw))
+	for _, r := range raw {
+		metric, _ := r["metric"].(map[string]interface{})
+		if h := instantHistogram(r); h != nil {
+			results = append(results, PrometheusInstantSeries{Metric: metric, Histogram: h})
+			continue
+		}
+		if values, ok := r["values"].([]interface{}); ok {
+			results = append(results, PrometheusInstantSeries{Metric: metric, Points: rangePoints(values), Histograms: rangeHistograms(r)})
+			continue
+		}
+		if hs := rangeHistograms(r); hs != nil {
+			results = append(results, PrometheusInstantSeries{Metric: metric, Points: []PrometheusRangePoint{}, Histograms: hs})
+			continue
+		}
+		if sample, ok := r["string"].([]interface{}); ok && len(sample) == 2 {
+			text, _ := sample[1].(string)
+			results = append(results, PrometheusInstantSeries{Metric: metric, Text: &text})
+			continue
+		}
+		results = append(results, PrometheusInstantSeries{Metric: metric, Value: extractPrometheusValue(r)})
+	}
+	return results, nil
+}
+
+// milliSecondsText is ms milliseconds since 1970 as Unix seconds, the milliseconds after the point only when there are
+// any, without trailing zeros: 1764140000000 is "1764140000", 1764140000500 "1764140000.5", -1500 "-1.5".
+func milliSecondsText(ms int64) string {
+	sign, abs := "", ms
+	if ms < 0 {
+		sign, abs = "-", -ms
+	}
+	text := sign + strconv.FormatInt(abs/1000, 10)
+	if rest := abs % 1000; rest != 0 {
+		text += "." + strings.TrimRight(fmt.Sprintf("%03d", rest), "0")
+	}
+	return text
+}
+
 // PrometheusQueryRaw runs an instant query and returns raw Prometheus result maps.
 func (s *Service) PrometheusQueryRaw(ctx context.Context, query string) ([]map[string]interface{}, error) {
 	if !PrometheusFeatureEnabled() {
@@ -304,7 +405,7 @@ func (s *Service) PrometheusQueryRaw(ctx context.Context, query string) ([]map[s
 	if src == nil {
 		return nil, nil
 	}
-	query, err := src.scoped(query)
+	query, err := src.scoped(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -316,6 +417,8 @@ func (s *Service) PrometheusQueryRaw(ctx context.Context, query string) ([]map[s
 type PrometheusRangeSeries struct {
 	Metric map[string]interface{} `json:"metric"`
 	Points []PrometheusRangePoint `json:"points"`
+	// the native histogram samples of the series (the API's "histograms"), empty for a float series
+	Histograms []PrometheusHistogramSample `json:"-"`
 }
 
 // PrometheusRangePoint is a single (timestamp, value) sample.
@@ -330,16 +433,34 @@ type PrometheusRangePoint struct {
 //
 // step is the resolution in seconds (e.g. 300 = one sample every 5 minutes).
 func (s *Service) PrometheusQueryRange(ctx context.Context, query string, start, end time.Time, stepSeconds int) ([]PrometheusRangeSeries, error) {
+	series, _, err := s.queryRange(ctx, query, start, end, stepSeconds, false)
+	return series, err
+}
+
+// promStatsRow is the key of the one row readPromAnswer adds to an answer a store gave stats for: the samples it read.
+const promStatsRow = "__samples"
+
+// SamplesUnknown is PrometheusQueryRangeStats' samples when the store did not say how many it read.
+const SamplesUnknown int64 = -1
+
+// PrometheusQueryRangeStats is PrometheusQueryRange asking the store for stats=all, and the number of samples it says
+// it read (totalQueryableSamples), SamplesUnknown when it does not say. The stats are asked of the store in the same
+// read, so they are kept with the answer for everyone who shares it.
+func (s *Service) PrometheusQueryRangeStats(ctx context.Context, query string, start, end time.Time, stepSeconds int) ([]PrometheusRangeSeries, int64, error) {
+	return s.queryRange(ctx, query, start, end, stepSeconds, true)
+}
+
+func (s *Service) queryRange(ctx context.Context, query string, start, end time.Time, stepSeconds int, stats bool) ([]PrometheusRangeSeries, int64, error) {
 	if !PrometheusFeatureEnabled() {
-		return nil, nil
+		return nil, SamplesUnknown, nil
 	}
 	src := s.getPromSource(ctx)
 	if src == nil {
-		return nil, nil
+		return nil, SamplesUnknown, nil
 	}
-	query, err := src.scoped(query)
+	query, err := src.scoped(ctx, query)
 	if err != nil {
-		return nil, err
+		return nil, SamplesUnknown, err
 	}
 	if stepSeconds <= 0 {
 		stepSeconds = 60
@@ -349,19 +470,40 @@ func (s *Service) PrometheusQueryRange(ctx context.Context, query string, start,
 	params.Set("start", strconv.FormatInt(start.Unix(), 10))
 	params.Set("end", strconv.FormatInt(end.Unix(), 10))
 	params.Set("step", strconv.Itoa(stepSeconds))
-	raw, err := s.promFetch(ctx, src, "/api/v1/query_range?"+params.Encode())
+	if stats {
+		params.Set("stats", "all")
+	}
+	raw, ran, err := s.promFetchRan(ctx, src, "/api/v1/query_range?"+params.Encode(), false)
 	if err != nil {
-		return nil, err
+		return nil, SamplesUnknown, err
 	}
-	results := make([]PrometheusRangeSeries, 0, len(raw))
-	for _, r := range raw {
-		metric, _ := r["metric"].(map[string]interface{})
-		values, _ := r["values"].([]interface{})
-		results = append(results, PrometheusRangeSeries{Metric: metric, Points: rangePoints(values)})
-	}
-	return results, nil
+	results, samples := rangeAnswerOf(raw, ran)
+	return results, samples, nil
 }
 
+// rangeAnswerOf is the series of a store's range answer and its samples: the store's count when the store was read for
+// this caller, 0 for an answer from the cache or from another caller's read (the store read nothing for it, which is
+// not the store failing to say), SamplesUnknown when the answer holds no count.
+func rangeAnswerOf(raw []map[string]interface{}, ran bool) ([]PrometheusRangeSeries, int64) {
+	samples := SamplesUnknown
+	results := make([]PrometheusRangeSeries, 0, len(raw))
+	for _, r := range raw {
+		if n, ok := r[promStatsRow].(int64); ok {
+			if ran {
+				samples = n
+			} else {
+				samples = 0
+			}
+			continue
+		}
+		metric, _ := r["metric"].(map[string]interface{})
+		values, _ := r["values"].([]interface{})
+		results = append(results, PrometheusRangeSeries{Metric: metric, Points: rangePoints(values), Histograms: rangeHistograms(r)})
+	}
+	return results, samples
+}
+
+// rangePoints is the samples of a matrix series ("values": [[t, "v"], …]); a sample that is not a pair is left out.
 func rangePoints(values []interface{}) []PrometheusRangePoint {
 	points := make([]PrometheusRangePoint, 0, len(values))
 	for _, pt := range values {
@@ -625,9 +767,9 @@ func promProxyError(info *promServiceInfo, a proxyAnswer) error {
 	case a.storeOwnAuth():
 		return fmt.Errorf("%w: prometheus proxy request failed (status %d), answered by the Prometheus Service %s itself: %s", ErrPrometheusUpstream, a.code, info.ref(), a.bodyText())
 	case a.code >= http.StatusInternalServerError || apierrors.IsServiceUnavailable(a.err) || apierrors.IsTimeout(a.err) || apierrors.IsServerTimeout(a.err):
-		return fmt.Errorf("%w: prometheus proxy request failed (status %d): %v", ErrPrometheusUpstream, a.code, a.err)
+		return fmt.Errorf("%w: prometheus proxy request failed (status %d): %v", ErrPrometheusUpstream, a.code, a.storeErr())
 	}
-	return fmt.Errorf("prometheus proxy request failed (status %d): %w", a.code, a.err)
+	return fmt.Errorf("prometheus proxy request failed (status %d): %w", a.code, a.storeErr())
 }
 
 // extractPrometheusValue extracts the float64 value from a Prometheus instant query result.

@@ -79,11 +79,6 @@
       "count": 1
     }
   },
-  "src/hooks/resultFor.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/hooks/useCanCreate.test.ts": {
     "no-restricted-imports": {
       "count": 4

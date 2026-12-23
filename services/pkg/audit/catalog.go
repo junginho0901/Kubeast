@@ -10,7 +10,7 @@ type ActionDeclaration struct {
 
 // actionDeclarations are the functions that declare the catalog's actions, in the catalog's order. A module adds its
 // own.
-var actionDeclarations = []func() ActionDeclaration{coreActions, consoleActions}
+var actionDeclarations = []func() ActionDeclaration{coreActions, consoleActions, dashboardsActions}
 
 // Catalog is every declared action once, in the order of the declarations: the actions of every part.
 func Catalog() []string {
@@ -76,6 +76,11 @@ func coreActions() ActionDeclaration {
 		"admin.cluster.update",
 		"admin.cluster.delete",
 		"admin.cluster.test",
+		"admin.cluster.store.add",
+		"admin.cluster.store.update",
+		"admin.cluster.store.delete",
+		"admin.cluster.code.create",
+		"admin.cluster.code.use",
 		"user.cluster.switch",
 		"admin.audit.read",
 		"admin.audit.export",
@@ -115,6 +120,9 @@ func consoleActions() ActionDeclaration {
 		"k8s.node.shell",
 		"k8s.pod.logs.read",
 		"k8s.pod.logfile.read",
+		"k8s.pod.evict",
+		"k8s.pod.attach",
+		"k8s.pod.debug",
 		"k8s.session.end",
 		"k8s.livelist.share_join",
 		"k8s.livelist.share_cut",
@@ -125,6 +133,7 @@ func consoleActions() ActionDeclaration {
 		"k8s.pod.logs.search",
 		"k8s.pod.logs.logql",
 		"k8s.traces.query",
+		"k8s.profiles.query",
 		"k8s.networkflows.query",
 		"admin.session.read",
 		"k8s.secret.reveal",
@@ -155,6 +164,7 @@ func consoleActions() ActionDeclaration {
 		"ai.tool.approve",
 		"ai.tool.reject",
 		"ai.tool.interrupt",
+		"ai.screen_action",
 		"ai.mcp.call",
 		"ai.investigation.run",
 		"ai.investigation.request",
@@ -174,5 +184,33 @@ func consoleActions() ActionDeclaration {
 		"ai.model.fallback",
 		"ai.model_config.sync",
 		"admin.retention.purge",
+	}}
+}
+
+// dashboardsActions: dashboards-service's (the dashboards module).
+func dashboardsActions() ActionDeclaration {
+	return ActionDeclaration{Part: "dashboards", Actions: []string{
+		"dashboard.dashboard.create",
+		"dashboard.dashboard.update",
+		"dashboard.dashboard.delete",
+		"dashboard.dashboard.undelete",
+		"dashboard.dashboard.purge",
+		"dashboard.dashboard.restore",
+		"dashboard.dashboard.import",
+		"dashboard.dashboard.expire",
+		"dashboard.library_panel.create",
+		"dashboard.library_panel.update",
+		"dashboard.library_panel.delete",
+		"dashboard.library_panel.connect",
+		"dashboard.library_panel.disconnect",
+		"dashboard.annotation.create",
+		"dashboard.annotation.delete",
+		"dashboard.saved_view.create",
+		"dashboard.saved_view.update",
+		"dashboard.saved_view.delete",
+		"dashboard.playlist.create",
+		"dashboard.playlist.update",
+		"dashboard.playlist.delete",
+		"dashboard.ai_feedback.create",
 	}}
 }

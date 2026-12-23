@@ -1,0 +1,31 @@
+{{- if .Values.auth.impersonation.enabled }}
+{{- /*
+What a cluster Kubeast does not run in needs, as text auth-service answers to the Register cluster window
+(GET /api/v1/clusters/target-rbac). rbac.yaml is the six templates scripts/render-target-rbac.sh renders, in its order;
+scripts/check-target-rbac-list.sh holds the two to the same list and the same lines. Nothing here is applied to this cluster.
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubeast-target-rbac
+  labels:
+    {{- include "kubeast.labels" . | nindent 4 }}
+data:
+  chart_version: {{ .Chart.Version | quote }}
+  rbac.yaml: |
+    {{- /* features.logFiles.bindings is about this release only: a registered cluster always gets the RoleBindings. */}}
+    {{- $target := deepCopy .Values }}
+    {{- if $target.features.logFiles }}{{- $_ := set $target.features.logFiles "bindings" true }}{{- end }}
+    {{- $ctx := dict "Values" $target "Release" .Release "Chart" .Chart "Files" .Files "Capabilities" .Capabilities "Template" .Template }}
+    {{- range $t := list "impersonation-rbac" "impersonation-custom-roles" "impersonation-viewer-proxy" "logfiles-rbac" "impersonation-investigator" "flowschemas" }}
+    {{- $doc := include (print $.Template.BasePath "/" $t ".yaml") $ctx | trim }}
+    {{- if $doc }}
+    {{- if not (regexMatch "\\A(?:#[^\\n]*\\n|\\s)*---" $doc) }}
+    ---
+    {{- end }}
+    {{- $doc | nindent 4 }}
+    {{- end }}
+    {{- end }}
+  credential.yaml: |
+    {{- include "kubeast.targetCredential" . | nindent 4 }}
+{{- end }}

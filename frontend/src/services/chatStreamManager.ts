@@ -1,3 +1,4 @@
+import { announceApprovalsEnded } from '@/services/approvalEvents'
 import { getAuthHeaders, handleUnauthorized, onSessionChange } from '@/services/auth'
 import { closingFence } from '@/services/chatTextUtils'
 import { clusterHeaders } from '@/services/clusterRef'
@@ -144,6 +145,17 @@ export function resultTarget(toolCalls: any[], functionName: string, callId: unk
     if (byId !== -1) return byId
   }
   return toolCalls.findIndex((tc) => tc?.function === functionName && !tc.result)
+}
+
+// Index of the tool call an approval card goes on: the one with its call_id, else the first call of that tool with no
+// card and no result yet (the card comes before its call's result; an earlier call of the same tool that got no card
+// has its result already). -1 = none.
+export function cardTarget(toolCalls: any[], functionName: string, callId: unknown): number {
+  if (typeof callId === 'number') {
+    const byId = toolCalls.findIndex((tc) => tc?.call_id === callId)
+    if (byId !== -1) return byId
+  }
+  return toolCalls.findIndex((tc) => tc?.function === functionName && !tc.approval_id && !tc.result)
 }
 
 // The content with a tool block after it: the block starts on a line of its own below the text so far (markdown
@@ -598,19 +610,23 @@ export class ChatStreamManager {
               continue
             }
 
+            if (Array.isArray(data.approvals_superseded)) {
+              // A dashboards builder's new card replaced these waiting cards of the chat: they ended and can no longer be
+              // approved. A card on screen reads its approval again (ApprovalCard).
+              const ended = new Set<string>((data.approvals_superseded as unknown[]).map(String))
+              const toolCalls = this.state.toolCalls.map((tc) => (tc.approval_id && ended.has(String(tc.approval_id)) ? { ...tc, approval_status: 'expired' } : tc))
+              this.setState({ toolCalls })
+              announceApprovalsEnded([...ended])
+              continue
+            }
+
             if (data.approval_required) {
               // H2: the write tool was parked; attach the approval to the tool
               // call so the message renders an approve/reject card.
               const approvalId = String(data.approval_required)
-              const functionName = String(data.function || '')
-              let attached = false
-              const toolCalls = this.state.toolCalls.map((tc) => {
-                if (!attached && tc.function === functionName && !tc.approval_id) {
-                  attached = true
-                  return { ...tc, approval_id: approvalId, approval_status: 'pending', cluster: data.cluster, expires_at: data.expires_at }
-                }
-                return tc
-              })
+              const target = cardTarget(this.state.toolCalls, String(data.function || ''), data.call_id)
+              const toolCalls = this.state.toolCalls.map((tc, i) =>
+                i === target ? { ...tc, approval_id: approvalId, approval_status: 'pending', cluster: data.cluster, expires_at: data.expires_at } : tc)
               this.setState({ toolCalls, streamingPhase: 'tools' })
               continue
             }
@@ -657,7 +673,10 @@ export class ChatStreamManager {
                       is_yaml: isYaml,
                       ...(displayText ? { display: displayText, display_format: displayFormat } : {}),
                       ...(data.chart ? { chart: data.chart } : {}),
+                      // a dashboards builder's write: the plan its card, or the call when no card was made, shows
+                      ...(data.plan ? { plan: data.plan } : {}),
                       ...(data.access ? { access: data.access } : {}),
+                      ...(Array.isArray(data.explore_links) ? { explore_links: data.explore_links } : {}),
                       ...(data.requests ? { requests: data.requests } : {}),
                     }
                   : tc

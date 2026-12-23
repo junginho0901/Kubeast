@@ -1,0 +1,135 @@
+"""The dashboards module's version tools and its panel query tool (helm/kubeast/files/modules/dashboards.yaml): versions
+and one version are reads, a restore is a write the approval card is made for, and a panel query runs a panel's
+Prometheus queries through the gateway as the person and answers a summary of the series, for the chat's cluster only."""
+import json
+
+from app.services.ai import dashboard_panel_query, module_ai_tools
+from tests.module_tools_on import modules_off, modules_on  # noqa: F401
+from tests.test_module_ai_tools import D1, WRITER, _service, gateway  # noqa: F401
+
+DASHBOARD = {"apiVersion": "kubeast.io/dashboards/v1alpha1", "kind": "Dashboard",
+             "metadata": {"id": D1, "name": "web", "title": "Web", "version": 3, "scope": {"cluster": "c1"}},
+             "spec": {"time": {"from": "now-6h", "to": "now"},
+                      "variables": [{"name": "ns", "kind": "custom", "current": {"value": "shop"}}],
+                      "panels": {
+                          "rate": {"kind": "timeseries", "title": "Rate", "fieldDefaults": {"unit": "reqps"},
+                                   "queries": [{"refId": "A", "store": "prometheus", "expr": 'sum(rate(http_total{namespace="$ns"}[5m])) by (pod)'}]},
+                          "logs": {"kind": "logs", "title": "Lines", "queries": [{"refId": "A", "store": "loki", "expr": '{namespace="$ns"}'}]}},
+                      "layout": {"items": [{"panel": "rate", "x": 0, "y": 0, "w": 12, "h": 8},
+                                           {"panel": "logs", "x": 12, "y": 0, "w": 12, "h": 8}]}}}
+RANGE = {"available": True, "more": 1, "results": [
+    {"metric": {"pod": "a"}, "points": [{"t": 1, "v": 1.0}, {"t": 2, "v": 3.0}, {"t": 3, "v": "NaN"}]},
+    {"metric": {"pod": "b"}, "points": []}]}
+RANGE_PATH = "/api/v1/obs/prometheus/query_range"
+
+
+def _get(name):
+    return module_ai_tools.get(name)
+
+
+def _over(kind, value, unit):
+    return {"matcher": {"kind": kind, "value": value}, "set": {"unit": unit}}
+
+
+async def test_a_panel_query_says_each_querys_own_unit_and_none_it_cannot_tell(modules_on, gateway):
+    memory = {"kind": "timeseries", "title": "Use", "fieldDefaults": {"unit": "percent"},
+              "queries": [{"refId": "A", "store": "prometheus", "expr": "cpu"}, {"refId": "B", "store": "prometheus", "expr": "mem"}]}
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+
+    async def units(**panel):
+        doc = json.loads(json.dumps(DASHBOARD))
+        doc["spec"]["panels"]["rate"] = memory | panel
+        gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": doc})
+        out = json.loads(await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"}))
+        return out["unit"], [q.get("unit") for q in out["queries"]]
+
+    assert await units() == ("percent", [None, None])
+    assert await units(overrides=[_over("byRefId", "B", "bytes")]) == ("", ["percent", "bytes"])
+    assert await units(overrides=[_over("byType", "number", "bytes")]) == ("bytes", [None, None])
+    # which query a series' name picks is not known here
+    assert await units(overrides=[_over("byName", "mem", "bytes")]) == ("", [None, None])
+    assert await units(overrides=[_over("byName", "mem", "")]) == ("", [None, None])
+    assert await units(fieldDefaults={"unit": "none"}) == ("", [None, None])
+    # the read numbers are those before a transformation, whatever unit is written for what comes out of it
+    assert await units(transforms=[{"id": "calculate"}], overrides=[_over("byRefId", "B", "decgbytes")]) == ("", [None, None])
+    assert await units(transforms=[{"id": "calculate", "disabled": True}]) == ("percent", [None, None])
+
+
+async def test_a_panel_query_answers_a_summary_of_the_series(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    answer = json.loads(await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate", "from": "now-1h"}))
+    read, run = gateway.seen
+    assert read.url.path == f"/api/v1/dashboards/{D1}"
+    assert run.url.path == RANGE_PATH and run.url.params["cluster"] == "c1"
+    assert run.url.params["query"] == 'sum(rate(http_total{namespace="shop"}[5m])) by (pod)'
+    assert run.headers["authorization"] == "Bearer the-persons-token"
+    assert int(run.url.params["end"]) - int(run.url.params["start"]) == 3600
+    assert answer["status"] == "ok" and answer["unit"] == "reqps" and answer["window_seconds"] == 3600
+    query = answer["queries"][0]
+    assert query["series_total"] == 3 and len(query["series"]) == 2
+    assert query["series"][0] == {"labels": {"pod": "a"}, "points": 2, "last": 3.0, "min": 1.0, "max": 3.0, "mean": 2.0}
+    assert query["series"][1] == {"labels": {"pod": "b"}, "points": 0}
+
+
+async def test_vars_replace_the_current_values_and_a_bad_one_runs_nothing(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    service = _service(WRITER)
+    await service._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate", "vars": {"ns": "pay"}})
+    assert 'namespace="pay"' in gateway.seen[-1].url.params["query"]
+    before = len(gateway.seen)
+    for bad in ({"nope": "x"}, {"ns": 'a"b'}):
+        answer = json.loads(await service._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate", "vars": bad}))
+        assert answer["status"] == "invalid"
+    assert [r.url.path for r in gateway.seen[before:]] == [f"/api/v1/dashboards/{D1}"] * 2
+
+
+async def test_a_log_panel_a_missing_panel_and_another_cluster_run_no_query(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    service = _service(WRITER)
+    logs = json.loads(await service._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "logs"}))
+    assert "not_run" in logs["queries"][0]
+    assert json.loads(await service._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "zzz"}))["status"] == "not_found"
+    elsewhere = json.loads(await _service(WRITER, cluster="c2")._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"}))
+    assert elsewhere["status"] == "forbidden"
+    assert [r.url.path for r in gateway.seen if r.url.path == RANGE_PATH] == []
+
+
+async def test_a_refused_dashboard_read_is_the_modules_answer(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (403, {"detail": "You do not hold resource.dashboard.read on c1"})
+    answer = json.loads(await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"}))
+    assert answer["status"] == "forbidden" and len(gateway.seen) == 1
+
+
+async def test_the_version_tools_go_to_their_routes(modules_on, gateway):
+    service = _service(WRITER)
+    await service._call_tool_server("dashboards_versions", {"id": D1})
+    await service._call_tool_server("dashboards_version_get", {"id": D1, "version": 2})
+    await service._call_tool_server("dashboards_restore", {"id": D1, "version": 2, "message": "back"}, approval_id="a1")
+    versions, version, restore = gateway.seen
+    assert (versions.method, versions.url.path) == ("GET", f"/api/v1/dashboards/{D1}/versions")
+    assert (version.method, version.url.path) == ("GET", f"/api/v1/dashboards/{D1}/versions/2")
+    assert (restore.method, restore.url.path) == ("POST", f"/api/v1/dashboards/{D1}/versions/2/restore")
+    assert json.loads(restore.content) == {"message": "back"}
+    assert [_get(n).writes for n in ("dashboards_versions", "dashboards_version_get", "dashboards_restore", "dashboards_panel_query")] \
+        == [False, False, True, False]
+
+
+async def test_a_restores_card_names_the_dashboards_cluster(modules_on, gateway):
+    assert module_ai_tools.read_of(_get("dashboards_restore")).name == "dashboards_get"
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    named, answer, _doc = await module_ai_tools.changed_document(
+        _get("dashboards_restore"), {"id": D1, "version": 1}, authorization="Bearer t", cluster="c9")
+    assert (named, answer) == ("c1", None)
+
+
+async def test_a_summary_read_sends_its_view_and_panels(modules_on, gateway):
+    await _service(WRITER)._call_tool_server("dashboards_get", {"id": D1, "view": "summary", "panels": ["a", "b"]})
+    request = gateway.seen[0]
+    assert request.url.params["view"] == "summary" and request.url.params.get_list("panels") == ["a", "b"]
+
+
+def test_the_tools_are_not_there_while_the_module_is_off(modules_off):
+    assert [_get(n) for n in ("dashboards_versions", "dashboards_version_get", "dashboards_restore", "dashboards_panel_query")] == [None] * 4
+    assert dashboard_panel_query.TOOL == "dashboards_panel_query"

@@ -171,7 +171,7 @@ export function GRPCRouteTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedGRPCRoutesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gateway/grpcroutes" currentPage={currentPage} totalPages={totalPages} total={sortedGRPCRoutesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

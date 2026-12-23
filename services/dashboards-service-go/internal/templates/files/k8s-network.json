@@ -1,0 +1,132 @@
+{
+  "id": "k8s-network",
+  "title": "Kubernetes pod network",
+  "description": "Traffic, errors and drops of the pods' network interfaces, by namespace.",
+  "tags": [
+    "template",
+    "kubernetes"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "k8s-network",
+      "title": "Kubernetes pod network",
+      "description": "Traffic, errors and drops of the pods' network interfaces, by namespace.",
+      "tags": [
+        "template:k8s-network"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        }
+      ],
+      "panels": {
+        "rx": {
+          "title": "Received by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (rate(container_network_receive_bytes_total[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "Bps"
+          }
+        },
+        "tx": {
+          "title": "Sent by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (rate(container_network_transmit_bytes_total[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "Bps"
+          }
+        },
+        "err": {
+          "title": "Errors by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (rate(container_network_receive_errors_total[$__rate_interval]) + rate(container_network_transmit_errors_total[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "drop": {
+          "title": "Dropped packets by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (rate(container_network_receive_packets_dropped_total[$__rate_interval]) + rate(container_network_transmit_packets_dropped_total[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "rx",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "tx",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "err",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "drop",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

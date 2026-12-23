@@ -36,7 +36,7 @@ func bridgeDrained(t *testing.T, fake *fakeExecutor, lang string, d *drain.Drain
 		defer conn.Close()
 		held, leave := d.HoldTerminal(context.Background())
 		defer leave()
-		done <- streamShell(held, conn, readFrames(held, conn), &rest.Config{}, &url.URL{Path: "/x"}, nil, lang)
+		done <- streamShell(held, conn, readFrames(held, conn), &rest.Config{}, &url.URL{Path: "/x"}, nil, lang, shellFull)
 	}))
 	t.Cleanup(srv.Close)
 	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)

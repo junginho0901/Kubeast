@@ -11,7 +11,8 @@ const blocked = { start: 'service/shop/web', from: 'deployment/ingress/controlle
 const open = { start: 'service/shop/web', from: 'deployment/ingress/controller', notes: [], legs: [{ match: '*', result: 'reachable', first_issue: -1, hops: [hop('ok')] }] }
 
 async function trace(page: Page) {
-  await page.getByTestId('path-kind').selectOption('service')
+  await page.getByTestId('path-kind').click()
+  await page.getByRole('option', { name: 'Service', exact: true }).click()
   await page.getByTestId('path-namespace').fill('shop')
   await page.getByTestId('path-name').fill('web')
   await page.getByTestId('path-from').fill('deployment/ingress/controller')

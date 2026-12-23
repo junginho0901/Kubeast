@@ -12,6 +12,8 @@ interface Params {
   rowsPerPage: number
   searchQuery: string
   metricsMap: Map<string, NodeMetric>
+  /** the usage read was refused or failed with none held: no high-usage count is known */
+  metricsNotRead?: boolean
 }
 
 const parsePercent = (v?: string | null): number | null => {
@@ -28,6 +30,7 @@ export function useClusterNodesAISnapshot({
   rowsPerPage,
   searchQuery,
   metricsMap,
+  metricsNotRead = false,
 }: Params) {
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(nodes)) return null
@@ -71,8 +74,9 @@ export function useClusterNodesAISnapshot({
           total: nodes.length,
           ready: readyCount,
           not_ready: notReadyCount,
-          high_cpu_count: highCpu.length,
-          high_memory_count: highMem.length,
+          // usage that was not read is no count of 0 (the usage layer says why)
+          high_cpu_count: metricsNotRead ? undefined : highCpu.length,
+          high_memory_count: metricsNotRead ? undefined : highMem.length,
         },
         ...summarizeList(nodesWithMetric as unknown as Record<string, unknown>[], {
           total: sortedNodesCount,
@@ -101,7 +105,7 @@ export function useClusterNodesAISnapshot({
         }),
       },
     }
-  }, [nodes, pagedNodes, sortedNodesCount, currentPage, rowsPerPage, searchQuery, metricsMap])
+  }, [nodes, pagedNodes, sortedNodesCount, currentPage, rowsPerPage, searchQuery, metricsMap, metricsNotRead])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 }

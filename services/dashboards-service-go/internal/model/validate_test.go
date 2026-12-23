@@ -73,6 +73,9 @@ func TestValidate_FindsEachProblem(t *testing.T) {
 		{"bad namespace", func(d *Dashboard) { d.Metadata.Scope.Namespaces = []string{"Web_NS"} }, "metadata.scope.namespaces[0]", "namespace"},
 		{"refresh too short", func(d *Dashboard) { d.Spec.Refresh = "5s" }, "spec.refresh", "at least 10s"},
 		{"refresh not a duration", func(d *Dashboard) { d.Spec.Refresh = "fast" }, "spec.refresh", "duration"},
+		{"week start", func(d *Dashboard) { d.Spec.WeekStart = "friday" }, "spec.weekStart", "saturday, sunday or monday"},
+		{"fiscal year month", func(d *Dashboard) { d.Spec.FiscalYearStartMonth = 12 }, "spec.fiscalYearStartMonth", "0 (January)"},
+		{"now delay", func(d *Dashboard) { d.Spec.NowDelay = "soon" }, "spec.nowDelay", "duration"},
 		{"cursor sync", func(d *Dashboard) { d.Spec.CursorSync = "2" }, "spec.cursorSync", "none, shared"},
 		{"duplicate variable", func(d *Dashboard) { d.Spec.Variables[1].Name = "cluster" }, "spec.variables[1].name", "another variable"},
 		{"query variable without store", func(d *Dashboard) { d.Spec.Variables[1].Store = "" }, "spec.variables[1].store", "needs a store"},
@@ -124,6 +127,9 @@ func TestValidate_FindsEachProblem(t *testing.T) {
 		}, "spec.panels.note", "placed 2 times"},
 		{"annotation hex colour", func(d *Dashboard) { d.Spec.Annotations[0].Color = "#00ff00" }, "spec.annotations[0].color", "theme token"},
 		{"unknown source kind", func(d *Dashboard) { d.Source = &Source{Kind: "grafana-v9"} }, "source.kind", "must be"},
+		{"source uid too long", func(d *Dashboard) {
+			d.Source = &Source{Kind: SourceGrafanaV1, UID: strings.Repeat("u", MaxSourceUID+1)}
+		}, "source.uid", "at most 128"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -137,6 +143,18 @@ func TestValidate_FindsEachProblem(t *testing.T) {
 			}
 			t.Fatalf("want a problem at %s containing %q, got %v", tc.wantPath, tc.wantMsg, probs)
 		})
+	}
+}
+
+func TestValidate_AcceptsAutoRefreshAndTheTimePickerSettings(t *testing.T) {
+	d := valid()
+	d.Spec.Refresh = RefreshAuto
+	d.Spec.WeekStart = "monday"
+	d.Spec.FiscalYearStartMonth = 3
+	d.Spec.NowDelay = "1m"
+	d.Spec.HideTimePicker = true
+	if errs := Validate(d); len(errs) != 0 {
+		t.Fatalf("auto refresh and the picker settings should pass: %v", errs)
 	}
 }
 

@@ -1,0 +1,87 @@
+suite: whole numbers of a million or more are printed in full
+# A number of a values file is a float64 to Helm, printed as 1e+06 from a million on. Every whole-number value is
+# rendered this way by scripts/chart-large-integers.py; these are the places each of the ways of printing one.
+# The Deployments include configmap.yaml and secret.yaml for their checksum annotation.
+templates:
+  - configmap.yaml
+  - secret.yaml
+  - deployment-*.yaml
+  - gateway.yaml
+capabilities:
+  majorVersion: 1
+  minorVersion: 31
+set:
+  secrets.existingSecret: kubeast-secrets
+  auth.signingKey.existingSecret: kubeast-auth-keys
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: writes them in full in the ConfigMap, quoted
+    template: templates/configmap.yaml
+    set:
+      ai.chat.budget.userDailyTokens: 1000000
+      ai.chat.budget.sessionTokens: 12345678
+      ai.attachments.enabled: true
+      ai.attachments.maxTextChars: 12345678
+      retention.auditDays: 1000000
+    asserts:
+      - equal:
+          path: data.AI_CHAT_BUDGET_USER_DAILY_TOKENS
+          value: "1000000"
+      - equal:
+          path: data.AI_CHAT_BUDGET_SESSION_TOKENS
+          value: "12345678"
+      - equal:
+          path: data.AI_ATTACHMENTS_MAX_TEXT_CHARS
+          value: "12345678"
+      - equal:
+          path: data.RETENTION_AUDIT_DAYS
+          value: "1000000"
+  - it: writes them in full in an environment value, a replica count and a node port
+    set:
+      multicluster.maxClusters: 1000000
+      multicluster.wsMaxSubscriptions: 12345678
+      replicas.gateway: 1000000
+      gateway.service.type: NodePort
+      gateway.service.nodePort: 12345678
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_MAX_CLUSTERS
+            value: "1000000"
+        template: templates/deployment-k8s-service.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: WS_MAX_SUBSCRIPTIONS
+            value: "12345678"
+        template: templates/deployment-k8s-service.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.replicas
+          value: 1000000
+        template: templates/gateway.yaml
+        documentSelector:
+          path: kind
+          value: Deployment
+      - equal:
+          path: spec.ports[0].nodePort
+          value: 12345678
+        template: templates/gateway.yaml
+        documentSelector:
+          path: kind
+          value: Service
+  - it: keeps an unset value empty and a quoted one as written
+    template: templates/configmap.yaml
+    set:
+      ai.chat.budget.userDailyTokens: null
+      ai.chat.budget.sessionTokens: "1000000"
+    asserts:
+      - equal:
+          path: data.AI_CHAT_BUDGET_SESSION_TOKENS
+          value: "1000000"
+      - isNullOrEmpty:
+          path: data.AI_CHAT_BUDGET_USER_DAILY_TOKENS

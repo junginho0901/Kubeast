@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Recording is one row of session_recordings as the console lists it.
@@ -49,6 +51,11 @@ func scanRecording(row pgx.Row) (*Recording, error) {
 			return nil, ErrNotFound
 		}
 		return nil, err
+	}
+	if r.LastError != nil {
+		// What a store's failure left in the row names the store's address; the raw text is in the log of the upload.
+		shown := response.Hidden(*r.LastError)
+		r.LastError = &shown
 	}
 	return &r, nil
 }

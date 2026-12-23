@@ -22,13 +22,74 @@ var ErrInvalidTraceQL = errors.New("invalid TraceQL")
 const MaxTraceQLLength = 4096
 
 // Matcher is one scope condition: a resource attribute (resource.k8s.cluster.name)
-// and the value every matched span must carry.
+// and the value every matched span must carry, or with Any (Value empty) one of
+// those values: (a = "x" || a = "y"), the namespaces of a grant limited to them.
 type Matcher struct {
 	Attribute string
 	Value     string
+	Any       []string
+}
+
+// cond is the matcher as a TraceQL condition, each value a quoted literal.
+func (m Matcher) cond() string {
+	if len(m.Any) == 0 {
+		return m.Attribute + " = " + strconv.Quote(m.Value)
+	}
+	if len(m.Any) == 1 {
+		return m.Attribute + " = " + strconv.Quote(m.Any[0])
+	}
+	parts := make([]string, len(m.Any))
+	for i, v := range m.Any {
+		parts[i] = m.Attribute + " = " + strconv.Quote(v)
+	}
+	return "(" + strings.Join(parts, " || ") + ")"
 }
 
 var scopeAttribute = regexp.MustCompile(`^resource\.[A-Za-z0-9_][A-Za-z0-9_.\-]*$`)
+
+// attributeSampleQuery is the one search that reads which of the resource attributes names a store's spans carry: the
+// spans that hold value under any of clusterAttrs, each returning the clusterAttrs and names it has
+// ({ resource.a = "v" || resource.b = "v" } | select(resource.a, resource.b, resource.n)). Names are bare resource
+// attribute names from fixed tables, checked as the scope's are; value is quoted.
+func attributeSampleQuery(clusterAttrs []string, value string, names []string) (string, error) {
+	if value == "" {
+		return "", fmt.Errorf("%w: no cluster value", ErrInvalidTraceQL)
+	}
+	if len(clusterAttrs) == 0 {
+		return "", fmt.Errorf("%w: no cluster attribute", ErrInvalidTraceQL)
+	}
+	conds := make([]string, 0, len(clusterAttrs))
+	var selected []string
+	add := func(name string) error {
+		attr := "resource." + name
+		if !scopeAttribute.MatchString(attr) {
+			return fmt.Errorf("%w: attribute %q", ErrInvalidTraceQL, attr)
+		}
+		for _, s := range selected {
+			if s == attr {
+				return nil
+			}
+		}
+		selected = append(selected, attr)
+		return nil
+	}
+	for _, c := range clusterAttrs {
+		if err := add(c); err != nil {
+			return "", err
+		}
+		conds = append(conds, "resource."+c+" = "+strconv.Quote(value))
+	}
+	for _, n := range names {
+		if err := add(n); err != nil {
+			return "", err
+		}
+	}
+	q := "{ " + strings.Join(conds, " || ") + " } | select(" + strings.Join(selected, ", ") + ")"
+	if len(q) > MaxTraceQLLength {
+		return "", fmt.Errorf("%w: longer than %d bytes", ErrInvalidTraceQL, MaxTraceQLLength)
+	}
+	return q, nil
+}
 
 // Token kinds of the Tempo TraceQL lexer (pkg/traceql/lexer.go, v3.1.1) that
 // the injector needs to tell apart; everything else is "other".
@@ -300,7 +361,10 @@ func InjectScope(query string, scope []Matcher) (string, error) {
 		if !scopeAttribute.MatchString(m.Attribute) {
 			return "", fmt.Errorf("%w: scope attribute %q", ErrInvalidTraceQL, m.Attribute)
 		}
-		conds = append(conds, m.Attribute+" = "+strconv.Quote(m.Value))
+		if m.Value == "" && len(m.Any) == 0 {
+			return "", fmt.Errorf("%w: scope attribute %q has no value", ErrInvalidTraceQL, m.Attribute)
+		}
+		conds = append(conds, m.cond())
 	}
 	cond := strings.Join(conds, " && ")
 

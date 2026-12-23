@@ -135,7 +135,7 @@ export function LeaseTable({
           <AdaptiveTableFillerRows count={rowsPerPage - pagedLeases.length} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedLeasesLength} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
+      <ListPager columnsId="cluster/leases" currentPage={currentPage} totalPages={totalPages} total={sortedLeasesLength} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
     </div>
   )
 }

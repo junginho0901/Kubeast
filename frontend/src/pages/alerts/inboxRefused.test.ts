@@ -85,13 +85,26 @@ describe('a refused read of the Alerts inbox', () => {
 })
 
 describe('a read of the Alerts inbox that is not refused', () => {
-  it('failing with no answer before it, leaves the page\'s layer out and the empty row tells the failure', () => {
+  it('failing with no answer before it, tells the failure and the store notices the page shows beside it', () => {
     const qc = client()
     failedRead(qc, listKey(), failure(500, 'store down'))
     const { html, page, layers } = draw(qc)
     expect(html).not.toContain('data-testid="alert-inbox-forbidden"')
-    expect(page).toBeNull()
+    expect(page).toMatchObject({ data: { cluster: 'self', failed: { status: 500, reason: 'store down' } } })
+    expect((page as { data: Record<string, unknown> }).data.refused).toBeUndefined()
     expect(layers).toContainEqual(expect.objectContaining({ source: 'TableEmptyRow', data: expect.objectContaining({ notice: 'list_failed', reason: 'store down' }) }))
+  })
+
+  it('refused or failed, carries the store read that failed as the page shows it', () => {
+    for (const [status, field] of [[403, 'refused'], [500, 'failed']] as const) {
+      const qc = client()
+      failedRead(qc, listKey(), failure(status, 'no'))
+      const storeKey = read.keys.find((k) => k[0] === 'alert-inbox' && k[1] === 'store')
+      if (storeKey) failedRead(qc, storeKey, failure(502, 'alertmanager down'))
+      const data = (draw(qc).page as { data: Record<string, unknown> }).data
+      expect(Object.keys(data)).toContain(field)
+      if (storeKey) expect(data.alert_store_failed).toMatchObject({ reason: 'alertmanager down' })
+    }
   })
 
   it('answered, says no refusal', () => {

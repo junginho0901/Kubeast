@@ -171,7 +171,7 @@ export function NetworkPolicyTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPoliciesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="network/networkpolicies" currentPage={currentPage} totalPages={totalPages} total={sortedPoliciesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

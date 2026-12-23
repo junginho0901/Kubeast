@@ -670,9 +670,63 @@ true
 {{- end }}
 
 {{/*
+The name of the upstream of a module's api entry with routes: mod-<service>-<port>.
+*/}}
+{{- define "kubeast.moduleUpstreamName" -}}
+mod-{{ .service }}-{{ .port }}
+{{- end }}
+
+{{/*
+The one api prefix of a module whose route locations the gateway compresses (gzip on): the dashboards' reads, JSON that
+compresses well; auth, session and ai answers are never compressed (BREACH).
+*/}}
+{{- define "kubeast.compressedModulePrefix" -}}/api/v1/obs/{{- end -}}
+
+{{/*
+The longest timeout, in seconds, the query pool may send the metrics store: the clients of the store wait 15 s and it has
+to stop a query and say so first (k8s-service StoreTimeoutCeiling, held equal by TestTheChartsStoreTimeoutCeilingIsTheOneThisPackageComputes).
+Its default, its refusal and the Deployment's fallback all read this.
+*/}}
+{{- define "kubeast.queryPoolStoreTimeoutCeiling" -}}13{{- end -}}
+
+{{/*
+The upstreams of the turned-on modules' api entries that have routes (the read paths a crowd asks at once), one per
+Service and port, each with keepalive so the gateway reuses its connections to the service instead of opening one a
+request. nginx 1.29.7 and later (the gateway image is 1.31.10) default to `keepalive 32 local` (nginx.org
+ngx_http_upstream_module, keepalive): 32 cached connections for each worker, each reused by its own location only. The line
+is `keepalive 32` without `local`: this upstream has one location for each route of the module, all sending the same headers
+to the same Service, so a cached connection may serve any of them, which keeps the gateway's connections to the pool fewer
+than one set for each route, and an older image gets the same 32. keepalive_timeout, keepalive_requests and keepalive_time are
+left at their defaults. Empty while there is none; gateway.yaml mounts it as conf.d/kubeast/module-upstreams.conf, which nginx.conf
+includes in the http block (an upstream is http-level, the locations are in the server block).
+*/}}
+{{- define "kubeast.moduleUpstreams" -}}
+{{- $seen := dict -}}
+{{- range $path, $_ := .Files.Glob "files/modules/*.yaml" -}}
+{{- $contract := $.Files.Get $path | fromYaml -}}
+{{- $name := base $path | trimSuffix ".yaml" -}}
+{{- if eq (toString (dig $name "enabled" false ($.Values.modules | default dict))) "true" -}}
+{{- range $contract.api -}}
+{{- if .routes -}}
+{{- $up := include "kubeast.moduleUpstreamName" (dict "service" (toString .service) "port" (toString .port)) -}}
+{{- if not (hasKey $seen $up) -}}
+{{- $_ := set $seen $up true }}
+upstream {{ $up }} {
+    server {{ .service }}:{{ .port }};
+    keepalive 32;
+}
+{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 The gateway's locations of the turned-on modules (modules.<name>.enabled), made from the api of each module's contract,
 files/modules/<name>.yaml: one location per entry, its prefix to http://<service>:<port>, with ^~ so no regex location
-of files/nginx.conf takes its requests. Empty while no turned-on module has an api, as now; console's locations are
+of files/nginx.conf takes its requests; an entry with a path (both ending in /) sends the request with the path in place of
+the prefix, as nginx's proxy_pass with a URI does. Empty while no turned-on module has an api (dashboards has one); console's locations are
 files/nginx.conf's own, which docker-compose mounts too. kubeast.gatewayNginxConf adds the server block's include when it
 is not empty, and gateway.yaml mounts it as conf.d/kubeast/server/module-locations.conf. scripts/chart-module-locations.sh
 renders a contract with an api.
@@ -697,11 +751,33 @@ renders a contract with an api.
 {{- end -}}
 {{- if not (and (regexMatch `^[1-9][0-9]{0,4}$` $port) (le (atoi $port) 65535)) -}}
 {{- fail (printf "%s: api port %q is not a port number" $path $port) -}}
+{{- end -}}
+{{- if and (hasKey . "maxBody") (or (hasKey . "routes") (not (regexMatch `^[1-9][0-9]*[km]$` (toString .maxBody)))) -}}
+{{- fail (printf "%s: api maxBody %q is not a size such as 1m or 512k, and an entry with routes takes none" $path (toString .maxBody)) -}}
+{{- end -}}
+{{- $uri := "" -}}
+{{- if hasKey . "path" -}}
+{{- $uri = toString .path -}}
+{{- if not (and (regexMatch `^(/[a-z0-9_-]+)+/$` $uri) (hasSuffix "/" $prefix)) -}}
+{{- fail (printf "%s: api path %q in place of prefix %q: both are lowercase path segments ending in /, such as /api/v1/" $path $uri $prefix) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey . "routes" -}}
+{{- if not (and (hasSuffix "/" $prefix) $uri .routes (kindIs "slice" .routes)) -}}
+{{- fail (printf "%s: api routes of prefix %q need a path and a prefix ending in /, and at least one route" $path $prefix) -}}
 {{- end }}
-        # The {{ $name }} module ({{ $path }}).
-        location ^~ {{ $prefix }} {
-            proxy_pass http://{{ $service }}:{{ $port }};
+        # The {{ $name }} module ({{ $path }}): these paths under {{ $prefix }} only; any other is /api/'s JSON 404.
+{{- range .routes }}
+{{- if not (regexMatch `^[a-z0-9_-]+(/[a-z0-9_-]+)*$` (toString .)) -}}
+{{- fail (printf "%s: api route %q is not lowercase path segments without a leading or trailing /" $path (toString .)) -}}
+{{- end }}
+        location = {{ $prefix }}{{ . }} {
+            proxy_pass http://{{ include "kubeast.moduleUpstreamName" (dict "service" $service "port" $port) }}{{ $uri }}{{ . }};
+{{- if eq $prefix (include "kubeast.compressedModulePrefix" .) }}
+            gzip on;
+{{- end }}
             proxy_http_version 1.1;
+            proxy_set_header Connection "";
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -710,8 +786,105 @@ renders a contract with an api.
             proxy_set_header X-Internal-Token "";
 {{- end }}
         }
+{{- end }}
+{{ else }}
+        # The {{ $name }} module ({{ $path }}).
+        location ^~ {{ $prefix }} {
+            proxy_pass http://{{ $service }}:{{ $port }}{{ $uri }};
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+{{- if eq (include "kubeast.mcpOAuth" $) "true" }}
+            proxy_set_header X-Internal-Token "";
+{{- end }}
+{{- with .maxBody }}
+            client_max_body_size {{ . }};
+{{- end }}
+        }
 {{ end -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The AI tools of the turned-on modules (modules.<name>.enabled), from the aiTools of each module's contract,
+files/modules/<name>.yaml, as JSON {"<module>": [its tools as the contract writes them]}: the ConfigMap's
+MODULE_AI_TOOLS, which ai-service offers in the chat (app/services/ai/module_ai_tools.py). Empty with ai.enabled off or
+while no turned-on module has tools, so nothing of it renders. A tool's name starts with its module's, its route is under
+one of the module's api prefixes, and a write is not a GET.
+*/}}
+{{- define "kubeast.moduleAITools" -}}
+{{- $out := dict -}}
+{{- if .Values.ai.enabled -}}
+{{- range $path, $_ := .Files.Glob "files/modules/*.yaml" -}}
+{{- $contract := $.Files.Get $path | fromYaml -}}
+{{- $name := base $path | trimSuffix ".yaml" -}}
+{{- if and $contract.aiTools (eq (toString (dig $name "enabled" false ($.Values.modules | default dict))) "true") -}}
+{{- $prefixes := list -}}
+{{- range $contract.api }}{{ $prefixes = append $prefixes (toString .prefix | trimSuffix "/") }}{{ end -}}
+{{- range $contract.aiTools -}}
+{{- $tool := toString .name -}}
+{{- if not (regexMatch (printf "^%s_[a-z][a-z0-9_]{0,55}$" $name) $tool) -}}
+{{- fail (printf "%s: aiTools name %q is not %s_ and lowercase letters, digits and underscores" $path $tool $name) -}}
+{{- end -}}
+{{- if not (and (kindIs "string" .description) .description) -}}
+{{- fail (printf "%s: aiTools %s has no description" $path $tool) -}}
+{{- end -}}
+{{- if not (and (kindIs "map" .input) (eq (toString .input.type) "object")) -}}
+{{- fail (printf "%s: aiTools %s: input is not a JSON Schema of an object" $path $tool) -}}
+{{- end -}}
+{{- $route := .route | default dict -}}
+{{- $method := toString $route.method -}}
+{{- $routePath := toString $route.path -}}
+{{- if not (has $method (list "GET" "POST" "PUT" "PATCH" "DELETE")) -}}
+{{- fail (printf "%s: aiTools %s: route method %q is not GET, POST, PUT, PATCH or DELETE" $path $tool $method) -}}
+{{- end -}}
+{{- $under := false -}}
+{{- range $prefixes }}{{ if or (eq $routePath .) (hasPrefix (printf "%s/" .) $routePath) }}{{ $under = true }}{{ end }}{{ end -}}
+{{- if not $under -}}
+{{- fail (printf "%s: aiTools %s: route path %q is under none of the contract's api prefixes" $path $tool $routePath) -}}
+{{- end -}}
+{{- if not (regexMatch `^[a-z]+(\.[a-z0-9_]+)+$` (toString .permission)) -}}
+{{- fail (printf "%s: aiTools %s: permission %q is not a permission key" $path $tool (toString .permission)) -}}
+{{- end -}}
+{{- if not (kindIs "bool" .writes) -}}
+{{- fail (printf "%s: aiTools %s: writes is true or false" $path $tool) -}}
+{{- end -}}
+{{- if and .writes (eq $method "GET") -}}
+{{- fail (printf "%s: aiTools %s writes, so its route is not a GET" $path $tool) -}}
+{{- end -}}
+{{- if and .cluster (has $method (list "GET" "DELETE")) (not (regexMatch `^\?[a-z][A-Za-z0-9_]*$` (toString .cluster))) -}}
+{{- fail (printf "%s: aiTools %s: cluster %q of a GET or a DELETE is not ?<the query parameter>" $path $tool (toString .cluster)) -}}
+{{- end -}}
+{{- if and .cluster (not (has $method (list "GET" "DELETE"))) (not (hasPrefix "/" (toString .cluster))) -}}
+{{- fail (printf "%s: aiTools %s: cluster %q is not a JSON Pointer into a body" $path $tool (toString .cluster)) -}}
+{{- end -}}
+{{- if not (kindIs "slice" (.omit | default list)) -}}
+{{- fail (printf "%s: aiTools %s: omit is not a list of JSON Pointers" $path $tool) -}}
+{{- end -}}
+{{- range (.omit | default list) -}}
+{{- if not (hasPrefix "/" (toString .)) -}}
+{{- fail (printf "%s: aiTools %s: omit %q is not a JSON Pointer" $path $tool (toString .)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq $name "dashboards") (eq (toString (dig "grafanaCom" "enabled" false (dig "dashboards" (dict) ($.Values.modules | default dict)))) "true") -}}
+{{- range $contract.aiTools -}}
+{{- if eq (toString .name) "dashboards_import_grafana" -}}
+{{- $_ := set .input.properties "gnet_id" (dict "type" "integer" "minimum" 1 "description" "A dashboard's number on grafana.com, read from there once when the user approves, in place of grafana (send one of the two; the service answers 400 for neither).") -}}
+{{- $_ := unset .input "required" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $out $name $contract.aiTools -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $out -}}
+{{- toJson $out -}}
 {{- end -}}
 {{- end -}}
 
@@ -764,7 +937,7 @@ AI_ATTACHMENTS_* and the gateway's chat location (kubeast.gatewayNginxConf) read
 
 {{/*
 The gateway's nginx.conf: files/nginx.conf as written, or with streams.enabled the terminals' and followed logs'
-locations (the ones holding exec/ws, logs/stream, logfiles/stream and debug-shell/ws, each with its 3600 s timeouts)
+locations (the ones holding exec/ws, attach/ws, debug/ws, logs/stream, a workload's logs/stream, logfiles/stream and debug-shell/ws, each with its 3600 s timeouts)
 sent to k8s-service-stream, plus a location for a node shell as API clients open it. The upstream is in
 conf.d/kubeast/streams.conf. tests/streams_test.yaml counts the locations that changed, so an edit of the file that
 this no longer matches fails there. gateway.servedByHeader adds X-Kubeast-Gateway: $hostname (the pod's name) after
@@ -773,7 +946,7 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- define "kubeast.gatewayNginxConf" -}}
 {{- $conf := .Files.Get "files/nginx.conf" -}}
 {{- if .Values.streams.enabled -}}
-{{- $conf = regexReplaceAll `(location ~ \^/api/v1/[^\n]*(?:\(exec/ws\|logs/stream\|logfiles/stream\)|debug-shell/ws)\$ \{\n(?:[ \t]*rewrite [^\n]*\n)?[ \t]*proxy_pass http://)k8s-service;` $conf "${1}k8s-service-stream;" -}}
+{{- $conf = regexReplaceAll `(location ~ \^/api/v1/[^\n]*(?:\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)|/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream|debug-shell/ws)\$ \{\n(?:[ \t]*rewrite [^\n]*\n)?[ \t]*proxy_pass http://)k8s-service;` $conf "${1}k8s-service-stream;" -}}
 {{- $nodeShell := `        # A node shell as API clients open it (streams.enabled): to the stream server, kept open while quiet.
         location ~ ^/api/v1/nodes/[^/]+/debug-shell/ws$ {
             proxy_pass http://k8s-service-stream;
@@ -946,14 +1119,55 @@ A Deployment's replicas: replicas.<key>, left out while autoscaling.<key>.enable
 {{- define "kubeast.replicas" -}}
 {{- $hpa := index (.root.Values.autoscaling | default dict) .key | default dict -}}
 {{- if not $hpa.enabled -}}
-replicas: {{ index .root.Values.replicas .key }}
+replicas: {{ include "kubeast.number" (index .root.Values.replicas .key) }}
 {{- end -}}
+{{- end -}}
+
+{{/* A value as the templates print it, but a whole number in full: Helm reads a number of a values file as a float64 and
+prints one of a million or more as 1e+06, which no service reads. Anything else (a string, empty, unset, a fraction)
+prints as it did. kubeast.quoteNumber is the same through `quote`, which writes nothing for an unset value. */}}
+{{- define "kubeast.number" -}}
+{{- if and (kindIs "float64" .) (include "kubeast.wholeNumber" .) -}}{{ int64 . }}{{- else -}}{{ . }}{{- end -}}
+{{- end -}}
+
+{{- define "kubeast.quoteNumber" -}}
+{{- if and (kindIs "float64" .) (include "kubeast.wholeNumber" .) -}}{{ int64 . | quote }}{{- else -}}{{ . | quote }}{{- end -}}
 {{- end -}}
 
 {{/* "true" for a whole number: an integer from --set, or a number with no fraction from a values file. */}}
 {{- define "kubeast.wholeNumber" -}}
 {{- if or (kindIs "int" .) (kindIs "int64" .) (and (kindIs "float64" .) (eq (float64 .) (float64 (int .)))) -}}
 true
+{{- end -}}
+{{- end -}}
+
+{{/*
+The longest, in seconds, that the server may hold a dashboards log, trace or profile read: twice (the wait for a place and the
+read), once for the run an identical read waits behind and once for its own. A read of a dashboard's scope before it takes
+up to 2 s more (dashboardReadWait), so the server's worst is 52 s. The dashboards screen waits 55 s (frontend api.ts
+STORE_QUERY_TIMEOUT_MS) and the gateway's obs locations 60 s, so the store's own limit comes first.
+*/}}
+{{- define "kubeast.storeReadsLongestSeconds" -}}50{{- end -}}
+
+{{/* The wait for a place that features.logSearch.proxy.queueSeconds 0 means (logsearch.DefaultProxyQueue, frontend api.ts STORE_PLACE_WAIT_MS). */}}
+{{- define "kubeast.logSearchDefaultQueueSeconds" -}}10{{- end -}}
+
+{{/*
+Stops a render whose store read wait would pass kubeast.storeReadsLongestSeconds while the dashboards module is on: 2 x (the
+wait for a place + the read's timeout). Takes root, path (the values path, for the message), timeout (a duration written in
+whole hours, minutes and seconds) and queue (seconds waited for a place, 0 where there is none).
+*/}}
+{{- define "kubeast.checkStoreReadWait" -}}
+{{- if eq (toString (dig "dashboards" "enabled" false (.root.Values.modules | default dict))) "true" -}}
+{{- $text := toString .timeout -}}
+{{- if not (and $text (regexMatch "^([0-9]+h)?([0-9]+m)?([0-9]+s)?$" $text)) -}}
+{{- fail (printf "%s.timeout must be written in whole hours, minutes and seconds, such as 15s or 1m30s (got %v)" .path .timeout) -}}
+{{- end -}}
+{{- $seconds := add (mul 3600 (int (regexFind "^[0-9]+" (regexFind "[0-9]+h" $text)))) (add (mul 60 (int (regexFind "^[0-9]+" (regexFind "[0-9]+m" $text)))) (int (regexFind "^[0-9]+" (regexFind "[0-9]+s" $text)))) -}}
+{{- $longest := int (include "kubeast.storeReadsLongestSeconds" .root) -}}
+{{- if gt (mul 2 (add (int $seconds) (int .queue))) $longest -}}
+{{- fail (printf "%s: 2 x (the wait for a place, %v s, + timeout %v, %d s) must be %d s or less while the dashboards module is on, or its screens give up on a log, trace or profile read before the store does" .path .queue .timeout (int $seconds) $longest) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -999,5 +1213,231 @@ plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connect
 {{- if dig "enabled" false $streams -}}
 {{- $total = add $total (mul (add (int (dig "replicas" 1 $streams)) 1) (int (dig "k8sService" "maxConns" 0 $pool))) -}}
 {{- end -}}
+{{- /* dashboards-service (templates/modules/dashboards.yaml): its pods (modules.dashboards.replicas) and one while a rollout surges. */ -}}
+{{- if eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true" -}}
+{{- $dashPods := int (dig "dashboards" "replicas" 1 (.Values.modules | default dict)) -}}
+{{- $dashHpa := dig "dashboards" "autoscaling" (dict) (.Values.modules | default dict) | default dict -}}
+{{- if eq (toString (dig "enabled" false $dashHpa)) "true" -}}
+{{- $dashPods = int (dig "maxReplicas" 3 $dashHpa) -}}
+{{- end -}}
+{{- $total = add $total (mul (add $dashPods 1) (int (dig "dashboardsService" "maxConns" 5 $pool))) -}}
+{{- /* with modules.dashboards.temporary.enabled each pod's sweep takes its advisory lock on a connection of its own outside the pool (services/pkg/turnlock), one a pod and one while a rollout surges */ -}}
+{{- if eq (toString (dig "enabled" false (dig "dashboards" "temporary" (dict) (.Values.modules | default dict)))) "true" -}}
+{{- $total = add $total (add $dashPods 1) -}}
+{{- end -}}
+{{- /* its query pool (kubeast.queryPool): its pods, autoscaling's maxReplicas where it is on, and one while a rollout
+       surges, at postgresql.pool.k8sServiceQuery; no lock connection, as a query server holds none */ -}}
+{{- with include "kubeast.queryPool" . | fromYaml -}}
+{{- $total = add $total (mul (add (int .pods) 1) (int (dig "k8sServiceQuery" "maxConns" 3 $pool))) -}}
+{{- end -}}
+{{- end -}}
 {{- $total -}}
+{{- end -}}
+
+{{/*
+The dashboards module's query pool (modules.dashboards.queryPool), as YAML, while the module and the pool are on: its
+replicas, the most pods it runs (autoscaling's maxReplicas where it is on), its autoscaling, resources and
+perPersonPerMinute; empty otherwise. Each value is read with dig, so the values of an earlier release (--reuse-values)
+render as this chart's defaults, and a value that is not a whole number in its range stops the render.
+deployment-k8s-service.yaml (role query), templates/modules/dashboards-query.yaml and kubeast.dbConnections read it.
+*/}}
+{{- define "kubeast.queryPool" -}}
+{{- $modules := .Values.modules | default dict -}}
+{{- $q := dig "dashboards" "queryPool" (dict) $modules | default dict -}}
+{{- if and (eq (toString (dig "dashboards" "enabled" false $modules)) "true") (eq (toString (dig "enabled" true $q)) "true") -}}
+{{- $replicas := dig "replicas" 1 $q -}}
+{{- if not (and (include "kubeast.wholeNumber" $replicas) (ge (int $replicas) 1)) -}}
+{{- fail (printf "modules.dashboards.queryPool.replicas must be a whole number, 1 or more (got %v)" $replicas) -}}
+{{- end -}}
+{{- $perMinute := dig "perPersonPerMinute" 240 $q -}}
+{{- if not (and (include "kubeast.wholeNumber" $perMinute) (ge (int $perMinute) 1)) -}}
+{{- fail (printf "modules.dashboards.queryPool.perPersonPerMinute must be a whole number, 1 or more (got %v)" $perMinute) -}}
+{{- end -}}
+{{- $resources := dig "resources" (dict "requests" (dict "cpu" "100m" "memory" "128Mi") "limits" (dict "memory" "512Mi")) $q | default dict -}}
+{{- $hpa := dig "autoscaling" (dict) $q | default dict -}}
+{{- $pods := int $replicas -}}
+{{- if eq (toString (dig "enabled" false $hpa)) "true" -}}
+{{- $min := dig "minReplicas" 2 $hpa -}}
+{{- $max := dig "maxReplicas" 3 $hpa -}}
+{{- if not (and (include "kubeast.wholeNumber" $min) (include "kubeast.wholeNumber" $max) (ge (int $min) 1) (ge (int $max) (int $min))) -}}
+{{- fail (printf "modules.dashboards.queryPool.autoscaling: minReplicas and maxReplicas must be whole numbers with 1 <= minReplicas <= maxReplicas (got %v and %v)" $min $max) -}}
+{{- end -}}
+{{- $target := dig "targetCPUUtilizationPercentage" 80 $hpa -}}
+{{- if not (and (include "kubeast.wholeNumber" $target) (ge (int $target) 1)) -}}
+{{- fail (printf "modules.dashboards.queryPool.autoscaling.targetCPUUtilizationPercentage must be a whole number of percent, 1 or more (got %v)" $target) -}}
+{{- end -}}
+{{- if not (dig "requests" "cpu" "" $resources) -}}
+{{- fail "modules.dashboards.queryPool.autoscaling scales on CPU as a share of modules.dashboards.queryPool.resources.requests.cpu, which is not set: without a request the HPA reads no utilisation and does nothing. Set it." -}}
+{{- end -}}
+{{- $pods = int $max -}}
+{{- $hpa = dict "enabled" true "minReplicas" (int $min) "maxReplicas" (int $max) "targetCPUUtilizationPercentage" (int $target) "behavior" (dig "behavior" (dict) $hpa) -}}
+{{- else -}}
+{{- $hpa = dict "enabled" false -}}
+{{- end -}}
+{{- $scope := dig "namespaceScope" false $q -}}
+{{- if not (has (toString $scope) (list "true" "false")) -}}
+{{- fail (printf "modules.dashboards.queryPool.namespaceScope must be true or false (got %v)" $scope) -}}
+{{- end -}}
+{{- $logs := dig "logReadsPerMinute" 60 $q -}}
+{{- if not (and (include "kubeast.wholeNumber" $logs) (ge (int $logs) 0)) -}}
+{{- fail (printf "modules.dashboards.queryPool.logReadsPerMinute must be a whole number, 0 or more (got %v)" $logs) -}}
+{{- end -}}
+{{- $window := dig "logAuditWindowMinutes" 5 $q -}}
+{{- if not (and (include "kubeast.wholeNumber" $window) (ge (int $window) 0) (le (int $window) 60)) -}}
+{{- fail (printf "modules.dashboards.queryPool.logAuditWindowMinutes must be a whole number from 0 to 60 (got %v)" $window) -}}
+{{- end -}}
+{{- $ceiling := int (include "kubeast.queryPoolStoreTimeoutCeiling" .) -}}
+{{- range $key, $default := dict "storeTimeoutSeconds" $ceiling "maxRangeSteps" 11000 "slowReadSeconds" 5 -}}
+{{- $v := dig $key $default $q -}}
+{{- if not (and (include "kubeast.wholeNumber" $v) (ge (int $v) 1)) -}}
+{{- fail (printf "modules.dashboards.queryPool.%s must be a whole number, 1 or more (got %v)" $key $v) -}}
+{{- end -}}
+{{- end -}}
+{{- if gt (int (dig "storeTimeoutSeconds" $ceiling $q)) $ceiling -}}
+{{- fail (printf "modules.dashboards.queryPool.storeTimeoutSeconds must be %d or less: the pool's store clients wait 15 s, and the store must stop a query and say so before they give up (got %v)" $ceiling (dig "storeTimeoutSeconds" $ceiling $q)) -}}
+{{- end -}}
+{{- $exported := toString (dig "prometheus" "exportedNamespaceLabel" "" (.Values.features | default dict)) -}}
+{{- if and $exported (not (regexMatch "^[a-zA-Z_][a-zA-Z0-9_]*$" $exported)) -}}
+{{- fail (printf "features.prometheus.exportedNamespaceLabel must be a label name or empty (got %v)" $exported) -}}
+{{- end -}}
+{{- if and $exported (eq $exported (toString (dig "prometheus" "namespaceLabel" "namespace" (.Values.features | default dict)))) -}}
+{{- fail (printf "features.prometheus.exportedNamespaceLabel names the namespace label itself (%v): it is the label a collector moved the object's namespace to, such as exported_namespace" $exported) -}}
+{{- end -}}
+{{- toYaml (dict "replicas" (int $replicas) "pods" $pods "perPersonPerMinute" (int $perMinute) "storeTimeoutSeconds" (int (dig "storeTimeoutSeconds" $ceiling $q)) "maxRangeSteps" (int (dig "maxRangeSteps" 11000 $q)) "slowReadSeconds" (int (dig "slowReadSeconds" 5 $q)) "resources" $resources "autoscaling" $hpa "namespaceScope" (eq (toString $scope) "true") "exportedNamespaceLabel" $exported "logReadsPerMinute" (int $logs) "logAuditWindowMinutes" (int $window) "signalLinks" (include "kubeast.signalLinks" . | fromYaml)) -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* named as the values path, which Helm prints with the error of a pattern that does not compile */ -}}
+{{- define "modules.dashboards.signalLinks.manual.traceIdPattern" -}}
+{{- $_ := mustRegexMatch . "" -}}
+{{- end -}}
+
+{{- /* kubeast.signalLinks: modules.dashboards.signalLinks checked (a mode off, manual or auto, written quoted, for every
+       cluster and each of clusters; kinds of the seven only, true or false; the manual rules' label names and address,
+       and their logs and metrics: tags, shifts, filters, written queries and titles), as YAML — {} when every mode is
+       off, so the pool gets no SIGNAL_LINKS and has no links. The server holds them to the same rules
+       (internal/signallinks). */}}
+{{- define "kubeast.signalLinks" -}}
+{{- $l := dig "dashboards" "signalLinks" (dict) (.Values.modules | default dict) | default dict -}}
+{{- $modes := list "off" "manual" "auto" -}}
+{{- $mode := dig "mode" "off" $l -}}
+{{- $on := false -}}
+{{- if not (and (kindIs "string" $mode) (has $mode $modes)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.mode must be \"off\", \"manual\" or \"auto\", written quoted (got %v)" $mode) -}}
+{{- end -}}
+{{- if ne $mode "off" -}}{{- $on = true -}}{{- end -}}
+{{- range $id, $m := (dig "clusters" (dict) $l | default dict) -}}
+{{- if not (and (kindIs "string" $m) (has $m $modes)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.clusters.%s must be \"off\", \"manual\" or \"auto\", written quoted (got %v)" $id $m) -}}
+{{- end -}}
+{{- if ne $m "off" -}}{{- $on = true -}}{{- end -}}
+{{- end -}}
+{{- $kinds := list "logToTrace" "logToPod" "spanToLogs" "spanToMetrics" "spanToPod" "podToTraces" "exemplarToTrace" "spanToAddress" -}}
+{{- range $k, $v := (dig "kinds" (dict) $l | default dict) -}}
+{{- if not (and (has $k $kinds) (kindIs "bool" $v)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.kinds takes %s, true or false (got %s: %v)" (join ", " $kinds) $k $v) -}}
+{{- end -}}
+{{- end -}}
+{{- $manual := dig "manual" (dict) $l | default dict -}}
+{{- range $label := concat (dig "traceIdLabels" (list) $manual | default list) (list (dig "namespaceLabel" "" $manual) (dig "podLabel" "" $manual)) -}}
+{{- if and $label (not (regexMatch "^[a-zA-Z_][a-zA-Z0-9_]*$" (toString $label))) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual: %v is not a label name" $label) -}}
+{{- end -}}
+{{- end -}}
+{{- with (dig "traceIdPattern" "" $manual) -}}
+{{- $_ := include "modules.dashboards.signalLinks.manual.traceIdPattern" (toString .) -}}
+{{- if not (regexMatch `\(([^?]|\?P?<)` (regexReplaceAll `\\.|\[\^?\]?(\[:\^?[a-z]+:\]|\\.|[^\]\\])*\]` (toString .) "x")) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.traceIdPattern needs a capture group for the trace ID (got %v)" .) -}}
+{{- end -}}
+{{- end -}}
+{{- with (dig "traceUrl" "" $manual) -}}
+{{- if not (regexMatch "^https?://" (toString .)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.traceUrl must be an http(s) URL (got %v)" .) -}}
+{{- end -}}
+{{- if not (regexMatch "^https?://[^/?#{}]+[/?#].*[{][{]traceId[}][}]" (toString .)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.traceUrl must hold {{traceId}} after its host, in the path, the query or the fragment, as features.tracing.traceUrl does (got %v)" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $placeholder := `[$][{]__(tags|trace[.]traceId|span[.]traceId|span[.]spanId|span[.]name|span[.]duration|span[.]tags[.][A-Za-z0-9_][A-Za-z0-9_.-]*|span[.]tags\["[A-Za-z0-9_][A-Za-z0-9_.-]*"\])[}]|[$]__tags` -}}
+{{- range $part := list "logs" "metrics" -}}
+{{- $p := dig $part (dict) $manual | default dict -}}
+{{- $at := printf "modules.dashboards.signalLinks.manual.%s" $part -}}
+{{- range (dig "tags" (list) $p | default list) -}}
+{{- if not (and (kindIs "map" .) (regexMatch `^[A-Za-z0-9_][A-Za-z0-9_.\-]*$` (toString (dig "key" "" .)))) -}}
+{{- fail (printf "%s.tags: each tag is {key: a span attribute, value: a label} (got %v)" $at .) -}}
+{{- end -}}
+{{- with (dig "value" "" .) -}}
+{{- if not (regexMatch "^[a-zA-Z_][a-zA-Z0-9_]*$" (toString .)) -}}
+{{- fail (printf "%s.tags: %v is not a label name" $at .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $shift := list "spanStartTimeShift" "spanEndTimeShift" -}}
+{{- with (dig $shift "" $p) -}}
+{{- if not (regexMatch `^[-+]?([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$` (toString .)) -}}
+{{- fail (printf "%s.%s must be a Go duration such as -2s (got %v)" $at $shift .) -}}
+{{- end -}}
+{{- $zero := toDate "2006-01-02" "2000-01-01" -}}
+{{- $moved := sub (mustDateModify (toString .) $zero).UnixNano $zero.UnixNano -}}
+{{- if or (gt $moved 3600000000000) (lt $moved -3600000000000) -}}
+{{- fail (printf "%s.%s moves the window more than 1h (got %v)" $at $shift .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if gt (len (splitList "" (toString (dig "title" "" $p)))) 100 -}}
+{{- fail (printf "%s.title is longer than 100 characters" $at) -}}
+{{- end -}}
+{{- end -}}
+{{- $logs := dig "logs" (dict) $manual | default dict -}}
+{{- range $f := list "filterByTraceId" "filterBySpanId" -}}
+{{- if and (hasKey $logs $f) (not (kindIs "invalid" (get $logs $f))) (not (kindIs "bool" (get $logs $f))) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.logs.%s is true or false (got %v)" $f (get $logs $f)) -}}
+{{- end -}}
+{{- end -}}
+{{- with (dig "spanIdLabel" "" $logs) -}}
+{{- if not (regexMatch "^[a-zA-Z_][a-zA-Z0-9_]*$" (toString .)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.logs.spanIdLabel: %v is not a label name" .) -}}
+{{- end -}}
+{{- end -}}
+{{- with (dig "query" "" $logs) -}}
+{{- if not (regexMatch `[$][{]__(tags|trace[.]traceId|span[.]traceId|span[.]spanId)[}]|[$]__tags` (toString .)) -}}
+{{- fail "modules.dashboards.signalLinks.manual.logs.query must hold ${__tags}, ${__trace.traceId} or ${__span.spanId}, so it reads one span's lines" -}}
+{{- end -}}
+{{- if regexMatch "[$][{]" (regexReplaceAll $placeholder (toString .) "") -}}
+{{- fail "modules.dashboards.signalLinks.manual.logs.query holds a ${…} that is no placeholder of a span (${__tags}, ${__trace.traceId}, ${__span.traceId}, ${__span.spanId}, ${__span.name}, ${__span.duration}, ${__span.tags.<attribute>})" -}}
+{{- end -}}
+{{- end -}}
+{{- $queries := dig "queries" (list) (dig "metrics" (dict) $manual | default dict) | default list -}}
+{{- if gt (len $queries) 10 -}}
+{{- fail "modules.dashboards.signalLinks.manual.metrics.queries takes at most 10 queries" -}}
+{{- end -}}
+{{- range $queries -}}
+{{- if not (and (kindIs "map" .) (dig "name" "" .) (dig "query" "" .)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.metrics.queries: each is {name, query} (got %v)" .) -}}
+{{- end -}}
+{{- if not (regexMatch `[$]__tags|[$][{]__(tags|span[.])` (toString .query)) -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.metrics.queries %s must hold $__tags or a ${__span.…} placeholder, so it reads one span's series" (toString .name)) -}}
+{{- end -}}
+{{- if regexMatch "[$][{]" (regexReplaceAll $placeholder (toString .query) "") -}}
+{{- fail (printf "modules.dashboards.signalLinks.manual.metrics.queries %s holds a ${…} that is no placeholder of a span" (toString .name)) -}}
+{{- end -}}
+{{- end -}}
+{{- $valueLinks := dig "valueLinks" (list) $manual | default list -}}
+{{- if gt (len $valueLinks) 20 -}}
+{{- fail "modules.dashboards.signalLinks.manual.valueLinks takes at most 20 links" -}}
+{{- end -}}
+{{- range $valueLinks -}}
+{{- $at := printf "modules.dashboards.signalLinks.manual.valueLinks (%v)" . -}}
+{{- if not (and (kindIs "map" .) (regexMatch `^[A-Za-z0-9_][A-Za-z0-9_.\-]*$` (toString (dig "attribute" "" .))) (dig "title" "" .) (le (len (splitList "" (toString .title))) 100)) -}}
+{{- fail (printf "%s: each is {attribute: a span attribute, title: up to 100 characters, url: an address}" $at) -}}
+{{- end -}}
+{{- if not (and (regexMatch `^https?://[^/?#{}@[:space:]]+[/?#][^[:space:]]*[{][{]value[}][}]` (toString .url)) (eq (len (splitList "{{value}}" (toString .url))) 2)) -}}
+{{- fail (printf "%s: url must be an http(s) address with {{value}} once, after its host, in the path, the query or the fragment, and no user information" $at) -}}
+{{- end -}}
+{{- end -}}
+{{- if $on -}}
+{{- toYaml $l -}}
+{{- else -}}
+{{- toYaml (dict) -}}
+{{- end -}}
 {{- end -}}

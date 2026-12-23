@@ -1,0 +1,12 @@
+{
+  "task": "write_query",
+  "text": "memory used by each pod in kube-system",
+  "panel": {
+    "kind": "timeseries", "title": "", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "" }],
+    "error": ""
+  },
+  "metrics": ["container_memory_working_set_bytes", "container_memory_usage_bytes", "container_cpu_usage_seconds_total", "kube_pod_info"],
+  "expect": { "actions": [{ "id": "set_query", "ref_id": "A", "expr_contains": ["container_memory_working_set_bytes", "kube-system", "pod"], "expr_balanced": true }], "only_listed_metrics": true },
+  "reference": { "say": "Working set memory, summed per pod.", "actions": [{ "id": "set_query", "args": { "ref_id": "A", "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"kube-system\", container!=\"\"})" } }, { "id": "set_unit", "args": { "unit": "bytes" } }], "ask": [] }
+}

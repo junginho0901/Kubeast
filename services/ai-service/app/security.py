@@ -305,6 +305,8 @@ class TokenPayload:
     # The "ns" claim: cluster id → namespaces the grant there is limited to. A
     # cluster with no entry is unrestricted.
     namespaces: Mapping[str, tuple] = field(default_factory=dict)
+    # The "roles" claim: cluster id → the role's name there, which the cluster requests' role group is made of.
+    roles: Mapping[str, str] = field(default_factory=dict)
 
     def has_permission(self, perm: str) -> bool:
         """Global check: the all-cluster ("*") entry only."""
@@ -395,13 +397,14 @@ def decode_access_token(token: str) -> TokenPayload:
         if matrix is None:
             raise HTTPException(status_code=401, detail="Invalid token: permissions claim must be a per-cluster map")
         namespaces = _parse_namespaces(payload.get("ns"))
+        roles = {k: v for k, v in payload["roles"].items() if isinstance(v, str)} if isinstance(payload.get("roles"), dict) else {}
         by_lookup = grants_by_lookup(payload)
         if by_lookup:
             # the token holds none of its grants: only what the lookup answers counts, none of it joined with the token's
-            matrix, namespaces = {}, {}
+            matrix, namespaces, roles = {}, {}, {}
         grants = check_token_version(token, user_id, int(payload.get("tv") or 0), str(payload.get("akid") or ""), sign_in_of(payload), by_lookup)
         if by_lookup and grants is not None:
-            matrix, namespaces = grants["matrix"], grants["namespaces"]
+            matrix, namespaces, roles = grants["matrix"], grants["namespaces"], grants["roles"]
         return TokenPayload(
             user_id=user_id,
             role=role or "read",
@@ -410,6 +413,7 @@ def decode_access_token(token: str) -> TokenPayload:
             matrix=matrix,
             api_key_id=str(payload.get("akid") or "").strip(),
             namespaces=namespaces,
+            roles=roles,
         )
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")

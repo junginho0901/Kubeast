@@ -360,6 +360,7 @@ const KINDS: Kind[] = [
               pagers,
             }),
           } : {}),
+          Logs: section({ notes: ['Press Load logs to read the log.'] }), // read only once asked
           Selector: section({ tags: tagsOf(o.spec.selector.matchLabels) }),
           Containers: section({ cards: o.spec.template.spec.containers.map(container) }),
           ...((st.conditions ?? []).length ? {

@@ -22,7 +22,7 @@ vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => tru
 vi.mock('@/services/useHelmWatchList', () => ({ useHelmWatchList: () => {} }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 const chat: { current: { summary?: string; data?: Record<string, any> } | null } = { current: null }
-vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { summary?: string; data?: Record<string, any> } | null) => { chat.current = input } }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { source?: string; summary?: string; data?: Record<string, any> } | null) => { if (input && (input.source ?? 'base') === 'base') chat.current = input } }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {

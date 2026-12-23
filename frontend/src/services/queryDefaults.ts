@@ -50,6 +50,52 @@ export const REFUSED_ON_RETURN_MS = 60_000
 export const askRefusedOnReturn = (query: { state: { error: unknown; errorUpdatedAt: number } }): boolean =>
   isForbiddenError(query.state.error) && Date.now() - query.state.errorUpdatedAt >= REFUSED_ON_RETURN_MS
 
+/** A polled read older than this when the tab is shown again is read once more (its timer paused while the tab was hidden). */
+export const MISSED_ON_RETURN_MS = 30_000
+
+/** The timed reads of tabs that come back together start over this long after the return (`readTimedOnReturn`). */
+export const RETURN_SPREAD_MS = 5_000
+
+type TimedRead = {
+  observers: ReadonlyArray<{ options: { refetchInterval?: unknown } }>
+  state: { error: unknown; dataUpdatedAt: number }
+}
+
+/** True while a read's timer is on: a number, or a function that now answers one (false: no timer, as a watch that answers). */
+const timerIsOn = (query: TimedRead): boolean =>
+  query.observers.some((o) => {
+    const every = o.options.refetchInterval
+    return !!(typeof every === 'function' ? (every as (q: unknown) => unknown)(query) : every)
+  })
+
+/** A read whose timer is on, not refused, with data MISSED_ON_RETURN_MS old or more (and stale, which the refetch filter asks). */
+export const missedOnReturn = (query: TimedRead): boolean =>
+  timerIsOn(query) && !isForbiddenError(query.state.error) && Date.now() - query.state.dataUpdatedAt >= MISSED_ON_RETURN_MS
+
+/**
+ * The tab shown again reads each timed read it missed once, RETURN_SPREAD_MS at most after the return (a random time per
+ * tab, so people who come back together do not send their reads in one second). Nothing else waits: the focus signal of
+ * TanStack Query, the watch lists' resync and the drawers' reads go at once. Hidden again, or hidden before its turn,
+ * cancels it; shown several times it reads once. Called once, from main.tsx; returns what undoes it.
+ */
+export function readTimedOnReturn(
+  queryClient: Pick<QueryClient, 'refetchQueries'>,
+  focus: { subscribe: (listener: (focused: boolean) => void) => () => void },
+): () => void {
+  let pending: ReturnType<typeof setTimeout> | undefined
+  const stop = focus.subscribe((focused) => {
+    clearTimeout(pending)
+    if (!focused) return
+    pending = setTimeout(() => {
+      void queryClient.refetchQueries({ type: 'active', stale: true, predicate: (q) => missedOnReturn(q as unknown as TimedRead) }, { cancelRefetch: false })
+    }, Math.random() * RETURN_SPREAD_MS)
+  })
+  return () => {
+    clearTimeout(pending)
+    stop()
+  }
+}
+
 /** The app's query defaults (main.tsx). */
 export const queryDefaults = {
   refetchOnWindowFocus: askRefusedOnReturn,

@@ -23,7 +23,10 @@ import (
 const aiRouteCoverageFile = "../ai-service/tests/fixtures/ai_route_coverage.json"
 
 type aiRouteCoverage struct {
-	Tool     string                 `json:"tool"`
+	Tool string `json:"tool"`
+	// Module names a module's tool, which ai-service runs through the gateway (docs/core-and-modules.md, rule 5): not
+	// one of these, so this file's tests leave its row to ai-service's and the module's.
+	Module   string                 `json:"module"`
 	Args     map[string]interface{} `json:"args"`
 	Via      string                 `json:"via"`
 	Note     string                 `json:"note"`
@@ -49,7 +52,7 @@ func coveredRoutes(t *testing.T) map[string]aiRouteCoverage {
 	all := map[string]aiRouteCoverage{}
 	for service, rows := range loadRouteCoverage(t) {
 		for route, row := range rows {
-			if row.Tool != "" {
+			if row.Tool != "" && row.Module == "" {
 				all[service+" "+route] = row
 			}
 		}

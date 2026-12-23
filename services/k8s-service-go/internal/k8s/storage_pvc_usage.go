@@ -2,9 +2,12 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
 // PVCUsage is the kubelet's view of a mounted volume, read from Prometheus
@@ -26,7 +29,7 @@ func (s *Service) GetAllPVCsWithUsage(ctx context.Context) ([]map[string]interfa
 	if err != nil {
 		return nil, err
 	}
-	attachPVCUsage(items, s.pvcUsage(ctx))
+	s.addPVCUsage(ctx, items)
 	return items, nil
 }
 
@@ -36,28 +39,29 @@ func (s *Service) GetPVCsWithUsage(ctx context.Context, namespace string) ([]map
 	if err != nil {
 		return nil, err
 	}
-	attachPVCUsage(items, s.pvcUsage(ctx))
+	s.addPVCUsage(ctx, items)
 	return items, nil
 }
 
 // pvcUsage returns the usage of every claim Prometheus knows, keyed
 // "namespace/name"; nil when Prometheus is off, unreachable or has no stats.
-func (s *Service) pvcUsage(ctx context.Context) map[string]PVCUsage {
+// blocked: the store is not read for this person (cluster.ErrSharedStoreNoValue), which the screen says.
+func (s *Service) pvcUsage(ctx context.Context) (usage map[string]PVCUsage, blocked bool) {
 	if !s.PrometheusAvailable(ctx) {
-		return nil
+		return nil, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	used, err := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)`)
 	if err != nil || len(used) == 0 {
-		return nil
+		return nil, errors.Is(err, cluster.ErrSharedStoreNoValue)
 	}
 	capacity, err := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)`)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	trend, _ := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_available_bytes[6h]))`)
-	return pvcUsageFromSeries(used, capacity, trend)
+	return pvcUsageFromSeries(used, capacity, trend), false
 }
 
 func pvcUsageFromSeries(used, capacity, trend []PrometheusQueryResult) map[string]PVCUsage {
@@ -92,6 +96,17 @@ func pvcUsageFromSeries(used, capacity, trend []PrometheusQueryResult) map[strin
 		}
 	}
 	return out
+}
+
+// addPVCUsage puts "usage" on every claim, and "usage_blocked" where the store is not read for this person.
+func (s *Service) addPVCUsage(ctx context.Context, items []map[string]interface{}) {
+	usage, blocked := s.pvcUsage(ctx)
+	attachPVCUsage(items, usage)
+	if blocked {
+		for _, it := range items {
+			it["usage_blocked"] = true
+		}
+	}
 }
 
 func attachPVCUsage(items []map[string]interface{}, usage map[string]PVCUsage) {

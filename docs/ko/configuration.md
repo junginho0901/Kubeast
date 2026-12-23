@@ -97,6 +97,18 @@ auth:
   accessHelp:
     text: ""
     url: ""
+  # 노트북에서 클러스터를 등록하는 일회용 코드입니다. Register cluster → CLI가 코드를 만들고 명령 한 줄을 보여 줍니다.
+  # kubeast-cluster-add.sh(/downloads/로 나감)가 대상 RBAC(Register cluster가 보여 주는 것과 같은 글)를 적용하고,
+  # 서비스 계정 토큰을 만들고, 그것으로 만든 kubeconfig를 코드와 함께 Kubeast에 넘긴 뒤 창이 등록할 때까지 기다립니다.
+  # 스크립트가 부르는 세 경로는 로그인 없이 헤더 X-Kubeast-Register-Code의 코드만 받으므로 켜지 않으면 꺼 둡니다.
+  # 꺼져 있으면 그 경로와 CLI 탭은 404입니다. 코드는 무작위 256비트이고 해시로만 저장하며 한 번만 쓰이고
+  # ttlMinutes(1~120) 뒤에 만료됩니다. 코드와 함께 보낸 kubeconfig는 등록이 쓰고 나면, 또는 코드가 만료되면 지웁니다.
+  # 설치 글을 주려면 auth.impersonation.enabled가 필요합니다. 이 경로들은 출처 주소마다 분당 30회로 셉니다.
+  # Ingress나 로드 밸런서 뒤라면 gateway.trustedProxies를 채우세요. 비워 두면 모든 호출자가 한 출처입니다.
+  # Register cluster는 이 값과 auth.impersonation.enabled가 모두 켜져 있을 때만 CLI 탭을 보여 줍니다(GET /system/deployment-mode).
+  clusterRegisterCodes:
+    enabled: false
+    ttlMinutes: 15
 
 # EKS: k8s-service와 tool-server 파드가 aws-iam-authenticator를 실행할 때 쓰는 IRSA 롤 + STS 리전
 aws:
@@ -143,6 +155,8 @@ metrics:
 # 노드 셸(특권 디버그 파드) — 기본으로 꺼져 있습니다.
 # 켜면 전용 네임스페이스와 이미지 허용 목록(첫 항목이 기본)을 씁니다.
 # 이미지는 IfNotPresent로 받으므로 버전을 고정하세요(또는 사내 미러 주소). 이미 받은 노드는 레지스트리에 가지 않습니다.
+# 빈 목록(images: [])은 어떤 이미지도 허용하지 않아 노드 셸을 모두 거절합니다(목록이 비었다고 알립니다). 끄려면 enabled: false로 두세요.
+# 끄면 화면은 노드의 Debug 단추와 Account 페이지의 Node Shell 칸을 그리지 않습니다.
 # 셸이 끝나면 그 파드를 지웁니다. 연 k8s-service가 죽으면(메모리 부족, 노드 잃음) 1~2분 뒤에 다른 k8s-service가
 # 지우고(표 node_shells), 늦어도 nodeShell.timeoutSeconds(3600)에 끝나며 행은 그 150초 뒤에 지웁니다.
 # 45초 동안 데이터베이스에 노드 셸을 적지 못한 k8s-service는 그 셸을 스스로 닫고(데이터베이스 전체가
@@ -152,6 +166,19 @@ nodeShell:
   # 빈 목록(`[]`)은 이미지를 하나도 허용하지 않아 모든 노드 셸을 거절합니다.
   images:
     - docker.io/library/busybox:1.38.0
+
+# Pod 디버그 컨테이너(임시 컨테이너) — 기본으로 꺼져 있습니다.
+# 켜면 Pod의 Debug 단추가 그 사람 자격으로 Pod에 컨테이너를 더합니다. 이미지는 이 허용 목록(첫 항목이 기본)에서만 고르고,
+# 목록 밖의 이미지는 거절하고, 빈 목록이면 모든 이미지를 거절합니다(끄려면 enabled: false). 쿠버네티스는 임시 컨테이너를 지울 수 없어 Pod가 바뀔 때까지 목록에 남습니다.
+# 컨테이너는 root 없이, 더한 capability 없이, RuntimeDefault seccomp로 돌며, 대상 프로그램과 같은 사용자로 돌아 그 프로그램의 환경 변수와 파일(Secret 포함)을 읽고
+# 프로그램을 끝낼 수 있습니다. 셸은 열린 뒤 podDebug.timeoutSeconds(3600)에 끝나고, 열리기 전에 창이 떠난 셸은 컨테이너가 뜨면 끝냅니다(그 전에 이 서버가 다시 시작하거나, 이미지를 받는 데 시작 제한보다 오래 걸리거나, 안의 프로그램이 Ctrl-C와 Ctrl-D를 무시하면(편집기 등) 남습니다). 사용자는 Pod가 대상 프로그램에 적어 둔 번호이고, 적어 둔 것이 없으면 65532입니다.
+# 키 resource.pod.debug(기본 역할 중 Admin만 가짐)와 클러스터 역할의 pods/ephemeralcontainers patch와 pods/attach create가 필요합니다(docs/ko/cluster-requirements.md).
+# 이미지는 IfNotPresent로 받으므로 버전을 고정하세요.
+podDebug:
+  enabled: false
+  images:
+    - docker.io/library/busybox:1.38.0
+  timeoutSeconds: 3600
 
 # 파드 보안(기본 Pod Security Standards restricted).
 # 사용자 네임스페이스를 지원하지 않는 클러스터(커널 6.3 미만)에서는 hostUsers: true로 두세요.
@@ -187,7 +214,7 @@ podShutdown:
   preStopSeconds: 5
 podStartup:
   quickReady: true
-podAnnotations:          # (alpha) 서비스별 파드에 붙이는 annotation(차트 자체 annotation 뒤에 붙음). 키: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis. 값은 문자열(--set 대신 --set-string)
+podAnnotations:          # (alpha) 서비스별 파드에 붙이는 annotation(차트 자체 annotation 뒤에 붙음). 키: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, dashboardsService, gateway, postgres, redis. 값은 문자열(--set 대신 --set-string)
   aiService: {}          # 예: {karpenter.sh/do-not-disrupt: "true"} 또는 {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: 채팅 스트림을 쥔 파드를 노드 오토스케일러가 통합(consolidation)하며 옮기지 않게 함(스팟 회수·노드 만료로는 옮겨질 수 있음)
   authService: {}
   k8sService: {}
@@ -206,11 +233,46 @@ resources:               # 컨테이너별 requests / memory limit(전체 목록
   k8sServiceStream:      # streams.enabled일 때만. 아직 재지 않아 0.8.1의 k8sService 값으로 시작
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
+  dashboardsService:     # modules.dashboards.enabled일 때만. 256Mi에서 잰 값: 52개 클라이언트가 1 MiB까지의 대시보드를 쉬지 않고 보낼 때 155Mi. 값 100,000 한도에 가까운 대시보드를 동시에 읽고 내보내고 패치하면 한도에 닿음(OOM kill은 없었음)
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
 
 # Kubeast의 부분(core-and-modules.md)마다 스위치 하나. console은 이 차트가 돌리는 것이라 늘 켜 둡니다. false면 렌더가 멈춥니다.
 modules:
   console: { enabled: true }
-  dashboards: { enabled: false }   # (alpha) 켜면 화면에 알립니다(MODULES_ON). 게이트웨이 location과 화면은 아직 없습니다
+  dashboards:                      # (alpha) 켜면 게이트웨이 /api/v1/dashboards 뒤에서 dashboards-service(images.dashboardsService)가 돌고, 화면에 Observability > Dashboards와 Explore가 보입니다(dashboards.md)
+    enabled: false
+    replicas: 1                    # dashboards-service의 파드 수(1 이상). 2 이상이면 pdb.enabled일 때 PodDisruptionBudget이 붙습니다
+    autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 3, targetCPUUtilizationPercentage: 80, behavior: {} }  # replicas 대신 CPU 기준 HPA
+    trash: { keepDays: 30 }  # 삭제한 대시보드가 "최근 삭제"에 머무는 일수(1 이상). 이후 서비스가 완전히 지웁니다
+    aiFeedback: { keepDays: 90 }  # AI 도움의 답에 남긴 평가(정해진 값만, 글 없음)를 이 일수만큼 둡니다(1 이상)
+    versions: { keep: 50, maxAgeDays: 30 }  # 대시보드마다 최근 50개 버전과 30일이 안 된 나머지를 두고(0이면 나머지는 두지 않음), 다음 저장 때 지웁니다
+    temporary: { enabled: false, maxHours: 168 }  # (alpha) 켜면 새 대시보드를 임시로 만들 수 있고(1~maxHours시간 뒤 끝남), dashboards-service가 끝난 것을 삭제 표시합니다(파드 하나만, 하나마다 감사 행)
+    queryPool:                     # (alpha) 모듈과 함께: k8s-service 이미지를 SERVER_ROLE query로 돌리는 k8s-service-query가 게이트웨이 /api/v1/obs/ 뒤에서 돕니다. false면 /api/v1/obs/를 k8s-service로 보냅니다. 업그레이드에서 켜면 Service가 새 pod을 바로 고르므로 pod이 준비될 때까지 /api/v1/obs/는 502입니다(pod이 뜨지 못하면 계속되며 false로 되돌리면 풀립니다)
+      enabled: true
+      replicas: 1                  # 아래 autoscaling이 켜지면 그쪽이 정합니다. 2 이상(또는 minReplicas 2 이상)이면 pdb.enabled일 때 PodDisruptionBudget이 붙습니다
+      resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+      autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 3, targetCPUUtilizationPercentage: 80, behavior: {} }
+      perPersonPerMinute: 240      # 한 사람이 파드 하나에서 1분에 할 수 있는 Prometheus 읽기 수(넘으면 429)
+      storeTimeoutSeconds: 13      # Prometheus로 보내는 즉시·범위 읽기마다 붙이는 timeout으로, 너무 무거운 질의를 Prometheus가 거기서 멈춥니다(Prometheus 자체 query.timeout은 2분). 풀의 저장소 클라이언트가 15초 기다리므로 13 이하이고, 그 전에 저장소가 답해야 합니다
+      maxRangeSteps: 11000         # 범위 읽기가 요청할 수 있는 최대 단계 수(범위 ÷ step)로, 넘으면 Prometheus에 묻기 전에 거절합니다(Prometheus 자체 한도는 11,000)
+      slowReadSeconds: 5           # 저장소 읽기가 이만큼 느리면 로그 한 줄을 남깁니다(경로·범위·샘플 수·질의 해시, 사람 없음)
+      namespaceScope: false        # true면 네임스페이스로 한정된 권한이 풀에서 자기 네임스페이스의 시리즈와 로그 스트림을 읽습니다. 모든 셀렉터에 네임스페이스 매처가 질의의 매처와 나란히 들어갑니다. false면 콘솔의 Prometheus 경로처럼 거절합니다
+      logReadsPerMinute: 60        # 그 사람이 읽을 수 있는 대시보드를 위한 로그 읽기를 한 사람이 파드 하나에서 1분에 할 수 있는 수. features.logSearch.perUserPerMinute 대신 씁니다(넘으면 429와 Retry-After). 0이면 그 한도를 씁니다. 풀의 다른 로그 읽기는 콘솔의 한도를 씁니다
+      logAuditWindowMinutes: 5     # 한 사람의 대시보드를 위한 같은 로그 읽기와 같은 결과는 이 분마다 k8s.pod.logs.logql 행 하나이고, 창이 끝날 때 묶인 읽기 수를 세는 행 하나를 더 씁니다(0이면 읽기마다 한 행). 풀의 다른 로그 읽기는 읽기마다 한 행입니다
+    signalLinks:                   # (alpha) 질의 풀의 신호 연결: 로그 패널 줄 → 트레이스·Pod, 스팬 → 로그·지표·Pod, Pod 서랍의 Traces → 그 서비스의 트레이스(docs/ko/dashboards.md "신호 연결")
+      mode: "off"                  # clusters에 없는 클러스터의 모드: "off", "manual", "auto"(콘솔의 트레이스 링크, 로그 라벨, 트레이스 저장소 속성에 manual 규칙을 덮음). off는 따옴표로
+      clusters: {}                 # 클러스터 하나의 모드: { <클러스터 id>: "auto" }
+      kinds: {}                    # logToTrace, logToPod, spanToLogs, spanToMetrics, spanToPod, podToTraces, exemplarToTrace, spanToAddress를 false로 두면 모든 클러스터에서 그 연결을 끕니다
+      manual:                      # manual의 규칙. traceIdPattern은 캡처 그룹 하나, traceUrl은 호스트 뒤의 {{traceId}}(features.tracing.traceUrl과 같음)
+        traceIdLabels: []
+        traceIdPattern: ""
+        traceUrl: ""
+        namespaceLabel: ""
+        podLabel: ""
+        logs: { tags: [], spanStartTimeShift: "", spanEndTimeShift: "", spanIdLabel: "", query: "", title: "" }  # Grafana의 trace to logs: tags [{key, value}], 앞뒤 여유(-2s, 2s), filterByTraceId, filterBySpanId, ${__tags}나 ID 자리 표시가 있는 질의(설치의 로그 저장소 언어: Loki는 LogQL, VictoriaLogs는 LogsQL. 로그 저장소가 다른 종류인 클러스터는 링크가 없고 까닭을 보임)
+        metrics: { tags: [], spanStartTimeShift: "", spanEndTimeShift: "", queries: [], title: "" }  # Grafana의 trace to metrics: tags, 앞뒤 여유(-2m, 2m), $__tags나 ${__span.…} 자리 표시가 있는 queries [{name, query}]
+        valueLinks: []             # 스팬 속성 값을 링크로: [{attribute, title, url}] 최대 20개. url은 http(s)이고 호스트 뒤에 {{value}}가 한 번, user@ 없음. 누르면 그 값이 그 주소로 나갑니다
   deploy: { enabled: false }       # (alpha) 켜면 화면에 알립니다(MODULES_ON). 게이트웨이 location과 화면은 아직 없습니다
   ci: { enabled: false }           # (alpha) 켜면 화면에 알립니다(MODULES_ON). 게이트웨이 location과 화면은 아직 없습니다
 
@@ -388,7 +450,8 @@ ai:
                            # 끄면 전과 같습니다
   alertRouting: true      # (alpha) features.alertStore와 함께: alerts_list가 routing=true를 받아 저장소가 알림을 어디로 보내는지 읽습니다(라우팅 트리,
                            # 리시버의 이름과 종류. 주소·URL·토큰은 읽지 않음. 알림 이름과 레이블을 주면 그 알림이 타는 라우트).
-                           # 저장소 상태를 한 번 읽고 알림 조회 한도 안에 듭니다. 끄면 도구와 요청은 전과 같습니다
+                           # 설정의 구조는 30초 동안 두고, 알림 이름이나 레이블을 주면 이 클러스터의 알림과 무음을 호출마다 읽습니다.
+                           # 알림 조회 한도는 한 번으로 셉니다. 끄면 도구와 요청은 전과 같습니다
   causeDiscovery: true    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
                            # 대상 포트, 마지막으로 적용한 것과 다른 셀렉터. Services 목록 한 번)과 행마다 timing, 네임스페이스를 준
                            # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
@@ -469,7 +532,7 @@ postgresql:
   password: ""          # 비우면 설치 때 생성하고 업그레이드해도 유지합니다(secret에서 확인). 외부 DB(enabled: false)면 필수입니다
   database: kubeast
   sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # 각 서비스가 연결한 뒤 SET으로 거는 PostgreSQL statement_timeout, lock_timeout, idle_in_transaction_session_timeout입니다(마이그레이션은 역할(role)에 걸려 있어도 앞의 둘 없이 돕니다). 0이면 걸지 않습니다. RDS Proxy 뒤에서는 SET이 세션을 고정(pinning)하니 0으로 두고 프록시의 초기화 쿼리나 데이터베이스 역할(role)에 거세요. PgBouncer는 session 풀링으로만 쓰세요. transaction 풀링은 트랜잭션 사이에 서버 연결을 다른 클라이언트에게 넘기므로 SET이나 세션 advisory lock(마이그레이션, 감사 디스패처, 보존 기간 정리, k8s-service 상태 확인 잠금)이 그것을 건 클라이언트에 남지 않습니다
-  pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 } }  # 파드 하나의 연결 수입니다. 차트의 PostgreSQL이면 파드들(롤아웃 때 하나 더, 오토스케일링의 maxReplicas 포함)이 maxConnections보다 많이 열 수 있을 때 설치가 멈추고, 외부 데이터베이스면 NOTES가 그 합을 보여 주니 그쪽 max_connections와 비교하세요
+  pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 }, dashboardsService: { maxConns: 5 }, k8sServiceQuery: { maxConns: 3 } }  # 파드 하나의 연결 수입니다. 차트의 PostgreSQL이면 파드들(롤아웃 때 하나 더, 오토스케일링의 maxReplicas 포함)이 maxConnections보다 많이 열 수 있을 때 설치가 멈추고, 외부 데이터베이스면 NOTES가 그 합을 보여 주니 그쪽 max_connections와 비교하세요. dashboardsService는 modules.dashboards.enabled일 때만, k8sServiceQuery는 그 queryPool까지 켜졌을 때만 셉니다(서비스마다 3대에 모듈을 켜면 306이니 maxConnections를 올리세요)
   maxConnections: 300   # 차트 PostgreSQL의 max_connections
 # 데이터베이스가 행을 보관하는 날 수. 서비스가 시작할 때 한 번, 그 뒤 날마다 지난 행을 지웁니다. 채팅은 session-service가, 나머지는 auth-service가 지웁니다. 0이면 계속 보관합니다(database-backup-restore.md "보존 기간")
 retention:
@@ -590,6 +653,11 @@ features:
                              # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
     namespaceScopedReads: false  # (alpha) true면 네임스페이스로 한정된 권한이 그 네임스페이스로 좁혀진 클러스터 Prometheus(질의·메트릭 이름·라벨 값,
                              # AI의 prometheus_query·prometheus_metrics·prometheus_labels)를 읽습니다. 규칙·타깃·알림은 계속 거절합니다. 끄면 전처럼 모두 거절합니다
+    namespaceLabel: namespace  # (alpha) 시리즈가 네임스페이스를 담는 라벨(OpenTelemetry collector는 k8s_namespace_name으로 쓰기도 합니다).
+                             # 대시보드 질의 풀이 modules.dashboards.queryPool.namespaceScope일 때만 읽습니다
+    exportedNamespaceLabel: ""  # (alpha) honor_labels: false로 긁는 수집기가 객체의 네임스페이스를 옮겨 담는 라벨(exported_namespace).
+                             # 정하면 네임스페이스로 한정된 읽기는 그 라벨이 권한의 네임스페이스이거나 없는 시리즈만 읽습니다
+                             # (cluster-requirements.md §3). "": 없음. namespaceScope일 때만
   logFiles:
     bindings: true           # false면 릴리스가 로그 파일 보기의 pods/exec ClusterRole은 만들지만 features.logFiles.namespaces에 RoleBinding은 만들지 않습니다.
                              # 그 Namespace가 다른 클러스터에 있을 때 씁니다. scripts/render-target-rbac.sh는 늘 만듭니다(cluster-requirements.md §1). true면 전과 같습니다
@@ -599,10 +667,36 @@ features:
                              # queryMaxBytes는 0(cluster-requirements.md §14). loki면 전과 같습니다
     queryMaxBytes: 0         # (alpha) 바이트 수를 정하면 AI의 loki_query가 먼저 저장소 색인에 양을 묻고, 넘으면 좁히는 법과 함께
                              # 거절합니다(operations.md). 0이면 묻지 않고 전처럼 질의합니다
+    maxRangeSelector: ""     # LogQL 지표 질의의 range selector가 가질 수 있는 가장 긴 길이([30d]는 점마다 그만큼 읽습니다). Loki의
+                             # max_query_range와 같고, 넘으면 이 값의 이름을 말하는 400입니다. ""나 0이면 제한 없음(요청의 시작과 끝은 maxRange)
     labels:
       podInMetadata: false   # (alpha) true면 Pod 라벨(labels.pod)이 스트림 라벨이 아니라 structured metadata에 있다고 보고(Grafana
                              # k8s-monitoring 차트의 기본값), Pod·워크로드 검색이 셀렉터 뒤에서 맞춥니다 — {…} | pod="…"
                              # (cluster-requirements.md §14). 끄면 전처럼 셀렉터 안에서 맞춥니다
+  clusterStores:
+    maxPerSignal: 5          # 1~10: 클러스터 하나가 지표·로그·트레이스·프로파일 저장소를 각각 몇 개까지 가질 수 있는지(Admin → Clusters → Stores).
+                             # 이미 더 많은 클러스터는 그대로 두고 더 추가하지 못합니다. 범위 밖 숫자는 5로 읽습니다
+  profileStore:
+    enabled: false           # (alpha) true: Pyroscope(HTTP API)가 clusters에 적은 클러스터의 프로파일 저장소이며, 클러스터가 자기 저장소를 지정할 수도 있습니다.
+                             # modules.dashboards.enabled가 켜져 있을 때만 읽습니다(Profiles 화면, AI 도구 dashboards_profiles). false: 프로파일을 읽지 않습니다
+    url: ""                  # 저장소의 http:// 또는 https:// 주소. clusters와 함께 쓰거나 둘 다 비웁니다(클러스터마다
+                             # Admin → Clusters → Stores에서 지정). 둘 중 하나만 있으면 렌더가 멈춥니다
+    auth:
+      existingSecret: ""     # 키 "authorization"(k8s-service가 보내는 헤더 값 전체)를 가진 Secret. 비우면 보내지 않습니다
+    tenant: ""               # X-Scope-OrgID로 보냅니다. 비우면 헤더를 보내지 않습니다
+    labels:
+      cluster: cluster       # Kubeast 클러스터의 값(아래 clusters)을 담은 프로파일 레이블. k8s-service가 모든 셀렉터에 넣습니다
+      namespace: namespace   # 한정 권한이 묶이는 레이블. 호출자의 조건이 범위 레이블을 지정하면 400입니다
+      service: service_name
+    clusters: {}             # Kubeast 클러스터 ID: 그 클러스터의 프로파일이 labels.cluster에 담는 값
+    defaultRange: 1h         # 화면이나 도구가 구간을 지정하지 않을 때 읽는 구간
+    maxRange: 24h            # 더 긴 구간은 거절합니다
+    maxNodes: 2048           # 플레임 그래프에 남기는 노드 수. 나머지는 잘리고 답이 그렇게 말합니다
+    timeout: 15s             # 저장소 한 번 읽기. 대시보드 모듈이 켜져 있으면 2 x (자리 대기 + timeout, 자리 대기에는 Service 접근 확인이 들어 있습니다)가 50초 이하여야 합니다(앞의 범위 조회 2초를 더하면 서버 최악은 52초이고, 화면은 55초 기다립니다).
+                             # 그래서 traceStore · profileStore의 timeout은 25초 이하이고, logSearch는 기본 자리 대기라면 15초 이하입니다
+                             # (proxy.queueSeconds를 함께 세며 0은 기본 10초로 셉니다). 넘으면 렌더가 멈춥니다
+    perUserPerMinute: 20     # 한 사람이 1분에 읽을 수 있는 횟수
+    egressCIDRs: []          # NetworkPolicy용, 443·6443 밖의 {cidr, port}. 이 클러스터의 Service라면 EKS VPC CNI에서 그 ClusterIP
   callGraph:
     enabled: false           # (alpha) true면 AI 도구 resource_graph가 include calls를 받습니다 — 트레이스 서비스 그래프 지표와 Hubble로 본
                              # 호출 관계(cluster-requirements.md). 끄면 include calls는 아무것도 읽지 않고 AI에 주지 않습니다
@@ -643,8 +737,7 @@ features:
                              # 모두를 위해 kubeast:cache로 한 번 읽습니다. 사람마다 먼저 그 사람으로 그곳에서 그 종류를 list해도 되는지
                              # 묻고(답은 1분까지 기억), 묻기 전에 시작한 읽기는 그 사람에게 답하지 않습니다. 셀렉터나 cluster ·
                              # force_refresh 밖의 매개변수가 붙은 읽기, 네임스페이스 한정 계정의 모든 네임스페이스 · 네임스페이스 없는
-                             # 종류 목록, 기록되는 AI 도구 호출, dynamic client로 읽는 종류(Gateway API 종류, DRA 종류, VPA)는 전처럼
-                             # 그 사람으로 읽습니다. pods · events · namespaces는 따로 나눠 읽는 길이 있습니다. kubeast:cache가 거절되거나
+                             # 종류 목록, 기록되는 AI 도구 호출은 전처럼 그 사람으로 읽습니다. pods · events · namespaces는 따로 나눠 읽는 길이 있습니다. kubeast:cache가 거절되거나
                              # 실패한 읽기는 사람마다 자기 신원으로 다시 읽습니다. 종류의 watch를 사람마다로 되돌리는 것(excludeKinds,
                              # excludeClusters, 끄기 목록)은 그 읽기도 되돌리고, 끄기 목록의 listReads는 서버가 도는 중 이 읽기만 끕니다
                              # (operations.md). 클러스터의 RoleBinding, ClusterRoleBinding, Role, ClusterRole이 권한을 빼면 보관한
@@ -655,8 +748,7 @@ features:
                              # WebSocket으로 받습니다. 사람마다 먼저 공유 목록 읽기와 같은 확인을 거치고(그 사람의 Kubeast 권한이
                              # 목록 전체에 닿는지, 그 사람으로 물어 클러스터가 그곳에서 그 종류를 list · watch해도 된다고 답하는지),
                              # 그 사람의 차례를 연 RESYNC 뒤에 시작한 읽기만 그 사람에게 갑니다. 셀렉터나 watch 밖의 매개변수가 붙은
-                             # 목록, 자기 watch로 도는 목록, 공유 목록 읽기가 없는 종류(pods, events, namespaces, nodes, dynamic
-                             # client로 읽는 종류), 통과하지 못한 확인, 실패한 읽기, 2 MiB보다 긴 목록은 모두 ROWS_NONE을 받고
+                             # 목록, 자기 watch로 도는 목록, 공유 목록 읽기가 없는 종류(pods, events, namespaces, nodes), 통과하지 못한 확인, 실패한 읽기, 2 MiB보다 긴 목록은 모두 ROWS_NONE을 받고
                              # 화면은 전처럼 목록을 읽습니다. 화면이 15초 안에 아무것도 못 받거나(열린 뒤 ALIVE도 아무 프레임도
                              # 없는 소켓이면 5초) 첫 행이 시작된 뒤 20초 안에 끝을 못 받아도 같습니다. watch가 거절된 목록(한도,
                              # 권한)은 서버가 그 watch에 달리 답할 때까지 읽을 때마다 바로 읽습니다.
@@ -758,8 +850,9 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `auth` 설정의 `customRoles` 옆 `sharedReadChecks.enabled`, `sharedReadChecks.excludeClusters` | false, [] | alpha | 돌려 봄: kind 개발 환경에서 기능을 켜고 전체 e2e를 두 번 실행했습니다. 실패는 없었고 100명이 동시에 화면을 열었을 때도 오류가 없었습니다. |
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | 실제 Entra ID 테넌트에서 그룹이 200개 넘는 사용자의 로그인. 단위 시험에서는 대역 공급자와 대역 Graph로 로그인을 확인했습니다. |
 | `auth.oidc.teamSync.enabled`, `auth.oidc.teamSync.prefix`, `auth.oidc.teamSync.mapping`, `auth.oidc.teamSync.maxGroups` | false, "", [], 200 | alpha | 실제 공급자(Keycloak, Entra, Google 그룹)에서 로그인해 SSO 팀이 만들어지고, 이름이 바뀌고, 빠지는지. 단위 시험에서는 대역 공급자로 로그인을, PostgreSQL로 동기화를, Teams 화면을 확인했습니다. |
+| `features.profileStore.enabled`, `.url`, `.auth.existingSecret`, `.tenant`, `.labels.cluster`, `.labels.namespace`, `.labels.service`, `.clusters`, `.defaultRange`, `.maxRange`, `.maxNodes`, `.timeout`, `.perUserPerMinute`, `.egressCIDRs`(모두 `features.profileStore` 아래) | 꺼짐, "", "", "", cluster, namespace, service_name, {}, 1h, 24h, 2048, 15s, 20, [] | alpha | 설치에서도, 실행 중인 Pyroscope로도 아직 돌려 보지 않았습니다. 읽기 코드는 Pyroscope HTTP API 문서를 보고 썼고 답의 모양(플레임 그래프의 네 칸 묶음, 종류·레이블의 Connect JSON)은 실제 답과 대조하지 않은 가정입니다. 시험함: 클러스터·네임스페이스 레이블 셀렉터, 256 KiB 자르기, 상위 함수 목록(Go 단위 시험), 차트 렌더 |
 | `podStartup.quickReady` | true | beta | kind 개발 환경에서 서버별 파드를 직접 삭제하거나 노드를 드레인할 때의 동작, ModelConfig 컨트롤러 rollout 소요 시간, 별다른 활동이 없는 하루 동안의 확인 요청 수와 로그 줄 수 |
-| `podAnnotations.<service>` | {} | alpha | Helm 렌더와 단위 시험만 했습니다. 아직 안 한 것: Karpenter나 클러스터 오토스케일러가 있는 클러스터에서 annotation을 건 채 노드 드레인 |
+| `podAnnotations.<service>`, `podAnnotations.dashboardsService` | {} | alpha | Helm 렌더와 단위 시험만 했습니다. 아직 안 한 것: Karpenter나 클러스터 오토스케일러가 있는 클러스터에서 annotation을 건 채 노드 드레인 |
 | `ai.chat.maxSteps` | 20 | beta | kind 개발 환경에서 API 키와 Claude 구독 각각으로 한도에 도달하는 채팅 질문 실행 |
 | `ai.refuseRepeatedReads` | true | alpha | AI 평가(`scripts/ai-eval.py`)에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `ai.toolResultDetails` | true | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
@@ -833,7 +926,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `ai.toolResultsCompact` | false | alpha | 시험함: 끈 채로는 도구 결과가 전처럼 들여쓴 글로 모델에 가고 기록에 새 칸이 없으며, 켜면 JSON 결과가 키 순서 그대로 한 줄로 가고, 로그 답의 자름은 더 짧은 글로 재며, 화면과 저장된 메시지는 들여쓴 글을 지키고, 원인 기록에 도구별 보낸 글자 · 들여쓴 글이었다면 글자 · 잘린 수, 첫 요청의 몫, 답의 콘솔 링크 수가 남습니다(단위 시험, AI Chat · Claude 구독 턴 · 경보 조사가 같은 함수). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가, 아낀 몫이 입력 토큰에서 차지하는 비율 |
 | `ai.emptyResultKube` | true | alpha | 시험함: 끈 채로, 또는 `ai.emptyResultWhy` 없이는 답과 읽기가 전과 같고, 켜면 없는 파드는 같은 워크로드의 지금 파드와 만든 시각과 함께, API 서버가 NotFound로 답한 네임스페이스는 읽을 수 있는 비슷한 이름과 함께 말하며, 선택자가 namespace라고 썼는데 저장소가 k8s_namespace_name으로 달면 그렇게 알리고, 역할에 객체를 읽는 권한이 없는 사람에게는 질의가 댄 네임스페이스를 확인하지 못했다고 알리며, 그 사람이 읽기를 거절당한 네임스페이스는 이름을 말하지 않으며 그 파드도 읽지 않고, 읽기가 실패하면 아무 말도 안 합니다. 빈 답 하나에 읽기는 최대 두 번입니다(단위 시험, 클러스터와 저장소 흉내). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.emptyResultWhyRead` | true | alpha | 시험함: 끈 채로, 또는 `ai.emptyResultWhy` 없이는 줄과 읽기가 전과 같고, 켜면 저장소에 없는 지표 이름은 후보 이름 최대 셋을, 시리즈가 없는 선택자는 그 선택자와 지표가 가진 라벨(최대 8)을 말하며, 확정 문장은 순간 질의에서 선택자 하나나 둘이 모두 맞고 뒤에 비교나 조인이 있을 때만 쓰고(선택자가 0인 것이 있거나 셋이거나 범위 질의이거나 `bool`·`or`면 확정하지 않음), 로그 선택자만으로 창의 마지막 한 시간을 세고(로그 저장소가 VictoriaLogs이면 세지 않습니다. 그 답에는 셀 시리즈가 없습니다), logsearch는 글 필터를 뺀 같은 검색을 다시 하며, traces_search와 traces_metrics는 창의 속성 목록을 읽고, 읽기가 실패하거나 2초를 넘으면 그렇다는 한 줄만 붙입니다. 빈 답 하나에 더 읽기는 최대 두 번입니다(단위 시험, 저장소 흉내). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
-| `ai.storeWarnings` | true | alpha | 시험함: 끈 채로, 또는 켜고 저장소가 경고를 안 보낸 답은 전과 같은 바이트이고, 켜면 저장소의 경고(k8s-service가 외부 저장소와 API 서버 프록시 길의 답에서 두 줄·줄당 200자를 둠)가 "일부 자료일 수 있음" 한 문장과 함께 `store_warnings`로 모델에 갑니다(단위 시험: 외부 저장소 흉내, 잘라 읽는 답, 순간·범위 읽기의 도구 결과). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
+| `ai.storeWarnings` | true | alpha | 시험함: 끈 채로, 또는 켜고 저장소가 경고를 안 보낸 답은 전과 같은 바이트이고, 켜면 저장소의 경고(k8s-service가 외부 저장소와 API 서버 프록시 길의 답에서 두 줄·줄당 200자를 둠)가 "일부 자료일 수 있음" 한 문장과 함께 `store_warnings`로 모델에 갑니다. Service 저장소에 적용되지 않는 클러스터 값·테넌트를 알리는 줄은 일부 답으로 치지 않고 `store_notice`로 전문이 갑니다(단위 시험: 외부 저장소 흉내, 잘라 읽는 답, 순간·범위 읽기의 도구 결과). 아직 안 함: 켠 결과와 끈 결과를 비교하는 AI 평가 |
 | `ai.traceInsights` | true | alpha | traces_search와 traces_compare의 설명에 535자를 더하고 트레이스 질문의 호출이 늘 수 있어 그런 질문의 시간과 비용을 지켜봅니다. 아직 안 함: 트레이스 저장소가 있는 채팅과 알림 조사 AI 평가에서 기능을 켰을 때와 껐을 때 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서의 동작 |
 | `ai.alertRouting` | true | alpha | `features.alertStore`와 함께 채팅 AI 평가에서 기능을 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제와 kind 개발 환경에서 기능을 켠 실행 |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | 시험함: Jaeger 1.57(`jaegertracing/all-in-one:1.57`)에서 받아 둔 답으로 Go 읽기 코드. Jaeger 저장소를 쓴 AI 평가(`ai.traceSpanTable`을 켠 경우와 끈 경우 비교)는 합격선을 넘지 못해 `ai.traceSpanTable`은 끈 채로 두며 Jaeger와 함께 쓰기를 권하지 않습니다. 아직: kind 개발 환경, Jaeger 2.x. `victoriatraces`: v0.13.0에서만 시험했고 VictoriaTraces의 실험 기능인 Tempo API로 읽음. Tempo · Jaeger · VictoriaTraces를 한 설치에 두는 kind 실행(`scripts/kind-tracestore-mix.sh`)은 아직 안 함 |
@@ -854,7 +947,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `features.prometheus.namespaceScopedReads` | false | alpha | 아직 돌리지 않음: kind 개발 설치에서 네임스페이스 둘로 한정된 사용자가 두 네임스페이스와 셋째 네임스페이스의 시리즈를 콘솔 API와 AI 도구로 읽는 시험(끈 때와 켠 때) |
 | `features.logSearch.backend` (`victorialogs`) | loki | alpha | kind 개발 환경의 VictoriaLogs v1.55.0(`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`)에서 같은 씨앗 줄을 Loki와 VictoriaLogs로 읽어 견줌. 이때 `queryMaxBytes`는 0. 클러스터 자체 저장소의 `loki+` · `victorialogs+` 앞머리는 `smoke.sh mix`로 같은 방식으로 돌림(Loki 설치에 VictoriaLogs 클러스터 하나, 그 반대) |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | 값을 지정한 kind 개발 환경에서 `loki_query` 실행 |
-| `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 수집한 Loki에서 기능을 켜고 Pod·워크로드 검색, Pod를 스트림 라벨로 수집한 Loki에서 기능을 끄고 검색 |
+| `features.logSearch.labels.podInMetadata` | false | alpha | Grafana k8s-monitoring 차트 기본값(Pod가 structured metadata)으로 수집한 Loki에서 기능을 켜고 Pod·워크로드 검색, Pod를 스트림 라벨로 수집한 Loki에서 기능을 끄고 검색. `features.logSearch.labels`의 라벨 이름, `features.traceStore.attributes`의 스팬 속성 이름, `features.profileStore.labels`의 라벨 이름, `features.prometheus.clusterLabel`의 클러스터 레이블은 설치 값이며, 수집기가 다른 이름을 쓰는 클러스터는 Admin → Clusters → Edit → Label names에서 자기 이름을 씁니다(values 경로가 아닙니다) |
 | `features.callGraph.enabled` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교. 돌려 봄: kind에서 전체 e2e의 `ai-call-graph.spec.ts`를 실행했습니다(2026-11-25). |
 | `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서는 아직 켜 보지 않았습니다. `features.callGraph.enabled`를 켜고 AI 평가의 `07_one_segment_slow`를 이 기능의 설정별로 비교하는 시험과, 기능을 켜고 입력에 지시를 심는 시험도 남아 있습니다. |
 | `features.helmReleases.maxHistory` | 10 | beta | kind 개발 환경에서 버전이 10개 넘는 릴리스를 화면에서 업그레이드 · 롤백 |
@@ -865,10 +958,21 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `features.sharedWatch.namespaced` | false | alpha | 0.8.2 코드로 모의 노드 1,000개 클러스터에서 기능을 켜고, 네임스페이스 범위로 제한된 계정을 포함해 100명과 700명이 각각 목록을 동시에 열었습니다. 대상은 모든 네임스페이스 · 한 네임스페이스의 Deployment, PVC, ConfigMap 목록과 네임스페이스 파드 표였습니다. 두 시험 모두 API 서버의 429 응답은 없었고 다른 네임스페이스의 행도 표시되지 않았습니다. API 서버 watch는 공유 목록마다 하나로 줄었고 서버가 초당 보내는 이벤트 수도 줄었습니다. 700명일 때 최고 메모리 사용량의 중앙값은 기능을 껐을 때 353 MiB에서 켰을 때 295 MiB로 낮아졌습니다. OOM 종료나 재시작은 없었습니다. 100명일 때는 5 MiB 낮아져 반복 시험 사이의 편차와 비슷했습니다. 네임스페이스 셋에서 Deployment 권한을 비교하니 각 계정에는 `kubectl auth can-i`가 허용한 데이터만 표시됐습니다. 두 네임스페이스의 목록을 연 상태에서 한쪽 RoleBinding을 삭제하자 해당 네임스페이스의 데이터 수신은 17초 안에 멈췄고 다른 쪽은 계속 갱신됐습니다. 700명이 이 목록을 열어 둔 상태에서 k8s-service를 재시작하는 시험은 아직 기능을 켜고 실행하지 않았습니다. |
 | `gateway.servedByHeader` | false | alpha | 기능을 켠 상태에서 미검증 |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 기능을 켠 kind 개발 환경에서 100명이 동시에 화면을 여는 부하 시험(API 서버 대기와 거부를 FlowSchema별로 집계), EKS 클러스터에서 같은 부하로 시험 |
-| `features.logSearch.service`(대상 클러스터의 API 서버로 읽을 Loki Service를 `namespace/[https:]service:port[/path]`로 지정합니다. 클러스터별 설정 위치는 Admin → Clusters입니다), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 클러스터별 저장소 Service에 보낼 수 있는 동시 요청 수와 대기 시간입니다. 시간 안에 자리가 나지 않으면 busy 503을 반환합니다) | "", 8, 10 | alpha | kind 개발 환경에서 미검증. 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터의 로그를 읽을 때 해당 클러스터의 kubectl p95가 1 000 ms 이내인지도 확인해야 합니다. |
+| `features.logSearch.service`(대상 클러스터의 API 서버로 읽을 Loki Service를 `namespace/[https:]service:port[/path]`로 지정합니다. 클러스터별 설정 위치는 Admin → Clusters입니다), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds`(k8s-service 하나가 클러스터별 저장소 Service에 보낼 수 있는 동시 요청 수와 대기 시간입니다. Service 접근 확인과 자리 대기를 합쳐 이 시간 안에 끝나지 않으면 busy 503을 반환합니다) | "", 8, 10 | alpha | kind 개발 환경에서 미검증. 100명이 검색하는 동안 AI 조사 20개가 같은 클러스터의 로그를 읽을 때 해당 클러스터의 kubectl p95가 1 000 ms 이내인지도 확인해야 합니다. |
 | `features.logSearch.urlConcurrency`(k8s-service 하나가 저장소 주소 하나에 보낼 수 있는 동시 요청 수입니다. 차트 주소와 클러스터별 주소 모두에 적용합니다. 초과한 요청은 `features.logSearch.proxy.queueSeconds` 동안 대기한 뒤 busy를 반환합니다. 0이면 이전과 같이 한도가 없습니다) | 0 | alpha | 값을 지정한 상태에서 미검증 |
 | `modules.console.enabled`(false면 렌더가 멈춤) | true | beta | 돌려 봄: 렌더 스냅샷에서 기본값으로 렌더한 결과가 이 값을 추가하기 전과 같았습니다. |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | 계약에 게이트웨이 location이 아직 없습니다. 모듈을 하나씩 켜면 해당 이름을 담은 ConfigMap의 `MODULES_ON`과 해당 ConfigMap의 checksum만 기본값 렌더와 다르고(렌더 스냅샷), 셋을 모두 켜도 게이트웨이 location은 생기지 않습니다(`tests/gateway_test.yaml`). 이때 `/api/v1/cluster/features`의 `modules.enabled`에 그 모듈이 표시됩니다. 프론트엔드에는 아직 이 모듈들의 계약이 없어 콘솔 화면은 그대로입니다. |
+| `modules.dashboards.enabled`, `modules.dashboards.replicas`, `modules.dashboards.versions.keep`, `modules.dashboards.versions.maxAgeDays`, `images.dashboardsService`, `resources.dashboardsService`, `postgresql.pool.dashboardsService.maxConns` | false, 1, 50, 30, `ghcr.io/junginho0901/kubeast-dashboards-service`, 요청 50m · 64Mi와 한도 256Mi, 5 | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 차트가 dashboards-service(파드 `replicas`개, 기본 1개, 2 이상이면 PodDisruptionBudget 추가)와 그 Service, NetworkPolicy를 더하고(`tests/module_dashboards_test.yaml`), 게이트웨이가 `/api/v1/dashboards`를 그리로 보내며(`tests/gateway_test.yaml`), ConfigMap의 `MODULES_ON`에 이름이 들어갑니다. 데이터베이스 연결 검사는 그 풀을 파드 하나와 롤아웃 때 하나 더로 셉니다(`tests/db_connections_test.yaml`). 서비스는 대시보드와 그 버전을 다루고(`resource.dashboard.read`·`.write`, 감사 액션 `dashboard.dashboard.*`), 화면은 이 모듈을 Observability 아래(Dashboards와 Explore)에 보이며 켜져 있을 때만 그 조각을 받습니다([대시보드](dashboards.md)). 끄면 차트는 이 모듈의 것을 렌더링하지 않습니다. 모듈의 표 둘(이주 00038)은 모든 설치에 생깁니다. |
+| `modules.dashboards.grafanaCom.enabled` | false | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 dashboards-service가 사람이 대시보드를 번호로 가져올 때(가져오기 화면의 입력과 AI 도구의 `gnet_id`) 고정된 호스트 `grafana.com` 한 곳을 한 번 읽습니다. 리다이렉트·사설 주소 없음, 1 MiB, 10초. `networkPolicy.enabled`이면 grafana.com 주소를 담은 `modules.dashboards.grafanaCom.egressCIDRs`가 필요합니다(모델 공급자용 `networkPolicy.allowExternalEgressCIDRs`는 쓰지 않습니다)(`tests/module_dashboards_grafana_com_test.yaml`). 끄면 라우트·입력·인자가 없습니다([대시보드](dashboards.md)) |
+
+| `modules.dashboards.enabled`, `modules.dashboards.replicas`, `modules.dashboards.versions.keep`, `modules.dashboards.versions.maxAgeDays`, `modules.dashboards.aiFeedback.keepDays`(90일), `images.dashboardsService`, `resources.dashboardsService`, `postgresql.pool.dashboardsService.maxConns` | false, 1, 50, 30, 90, `ghcr.io/junginho0901/kubeast-dashboards-service`, 요청 50m · 64Mi와 한도 256Mi, 5 | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 차트가 dashboards-service(파드 `replicas`개, 기본 1개, 2 이상이면 PodDisruptionBudget 추가)와 그 Service, NetworkPolicy를 더하고(`tests/module_dashboards_test.yaml`), 게이트웨이가 `/api/v1/dashboards`를 그리로 보내며(`tests/gateway_test.yaml`), ConfigMap의 `MODULES_ON`에 이름이 들어갑니다. 데이터베이스 연결 검사는 그 풀을 파드 하나와 롤아웃 때 하나 더로 셉니다(`tests/db_connections_test.yaml`). 서비스는 대시보드와 그 버전을 다루고(`resource.dashboard.read`·`.write`, 감사 액션 `dashboard.dashboard.*`), 화면은 이 모듈을 Observability 아래(Dashboards와 Explore)에 보이며 켜져 있을 때만 그 조각을 받습니다([대시보드](dashboards.md)). 끄면 차트는 이 모듈의 것을 렌더링하지 않습니다. 모듈의 표 둘(이주 00038)은 모든 설치에 생깁니다. |
+| `modules.dashboards.autoscaling.enabled`, `modules.dashboards.autoscaling.minReplicas`, `modules.dashboards.autoscaling.maxReplicas`, `modules.dashboards.autoscaling.targetCPUUtilizationPercentage`, `modules.dashboards.autoscaling.behavior` | 끔, 2, 3, 80, 없음 | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 다른 Deployment처럼 dashboards-service에 CPU 기준 HorizontalPodAutoscaler를 만들고 Deployment에서 `replicas`를 뺍니다. `minReplicas`가 2 이상이면 PodDisruptionBudget도 만들고, 데이터베이스 연결 검사는 `maxReplicas`개와 롤아웃 중 하나 더를 셉니다. `minReplicas`·`maxReplicas`가 1 <= `minReplicas` <= `maxReplicas`인 정수가 아니거나 `targetCPUUtilizationPercentage`가 1 미만이거나 `resources.dashboardsService.requests.cpu`가 없으면 렌더가 멈춥니다(`tests/module_dashboards_test.yaml`, `tests/db_connections_test.yaml`). 실행 중인 릴리스에서 켜거나 끄면 [고가용성](high-availability.md)("HPA에 대수 맡기기")의 `spec.replicas` 충돌이 있습니다. 끄면 대수는 `modules.dashboards.replicas`입니다. 끄면 렌더는 값이 생기기 전과 같습니다 |
+| `modules.dashboards.trash.keepDays` | 30 | alpha | 삭제한 대시보드가 "최근 삭제"에 머무는 일수이며, 이후 dashboards-service가 완전히 지웁니다. 바꿀 수 있는 사람은 그때까지 되살릴 수 있습니다. 1 이상의 정수이고 다른 값이면 렌더가 멈춥니다(`DASHBOARD_TRASH_KEEP_DAYS`, [대시보드](dashboards.md)) |
+| `modules.dashboards.temporary.enabled`, `modules.dashboards.temporary.maxHours` | false, 168 | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 서비스가 `DASHBOARD_TEMPORARY_ENABLED`와 `DASHBOARD_TEMPORARY_MAX_HOURS`를 받고(`tests/module_dashboards_test.yaml`), 만들 때 `expires_in_hours`를 보낼 수 있으며, `GET /api/v1/dashboards/temporary`가 가장 긴 시간을 답하고, 서비스가 끝난 임시 대시보드를 5분마다 파드 하나만 삭제 표시하며 `dashboard.dashboard.expire` 감사 행을 남깁니다([대시보드](dashboards.md#임시-대시보드)). 끄면 차트는 env를 더하지 않고 서비스는 전과 같습니다. 끝나는 시각을 담는 칸(이주 00054)은 모든 설치에 만들어지고 비어 있습니다. |
+| `modules.dashboards.queryPool.enabled`, `.replicas`, `.resources`, `.autoscaling`, `.perPersonPerMinute`, `.storeTimeoutSeconds`, `.maxRangeSteps`, `.slowReadSeconds`, `postgresql.pool.k8sServiceQuery.maxConns` | true(모듈과 함께), 1, 요청 100m · 128Mi와 한도 512Mi, 끔, 240, 13, 11000, 5, 3 | alpha | 아직 설치에서 돌려 보지 않았습니다. 모듈을 켜면 차트가 k8s-service-query(k8s-service 이미지, `SERVER_ROLE=query`)와 그 Service, NetworkPolicy를 더하고, 다른 Deployment처럼 PodDisruptionBudget이나 HPA를 붙입니다(`tests/module_dashboards_query_test.yaml`). 게이트웨이는 `/api/v1/obs/` 아래 풀의 경로 스무 개만 그 부분을 뺀 경로로 그리로 보내고 그 밖의 경로는 게이트웨이의 JSON 404입니다(`tests/gateway_test.yaml`). 데이터베이스 연결 검사는 그 풀을 셉니다(`tests/db_connections_test.yaml`). 서버는 metrics · 로그 · 트레이스 · 프로파일 저장소 읽기만 받습니다(k8s-service 단위 시험). API 서버 프록시 뒤의 Prometheus는 그 사람으로 읽고, 외부 지표 저장소와 로그 저장소는 그 사람의 확인 뒤 Kubeast 자격으로 읽습니다(위협 모델의 질의 풀 페이지, `threat-model/README.md`). `INTERNAL_API_TOKEN`은 받지 않습니다. 대시보드의 패널과 변수, Explore는 이 경로로 읽습니다. 대시보드의 logs 패널은 그 대시보드를 `dashboard`로 밝히고, instant 질의는 `prometheus/query`에 패널 범위 끝 시각(`time`, Prometheus가 받는 꼴인 Unix 초나 RFC 3339)으로 묻습니다. 풀을 끄면 답하는 k8s-service 자체 경로도 그 시각을 같은 규칙으로 읽습니다. 식이 범위 벡터(`x[5m]`)이면 그 표본들로 답하고, scalar이면 라벨 없는 시리즈 하나와 그 값으로, string이면 라벨 없는 시리즈 하나와 그 `text`로 답합니다(`time` 없는 요청은 전처럼 둘 다 읽지 않습니다). 끄면 Service가 k8s-service의 파드를 고르고, 같은 경로 스무 개만 그리 닿습니다 |
+| `modules.dashboards.queryPool.namespaceScope`, `features.prometheus.namespaceLabel`, `features.prometheus.exportedNamespaceLabel` | false, namespace, "" | alpha | 아직 설치에서 돌려 보지 않았습니다. 켜면 풀이 네임스페이스로 한정된 권한에 자기 네임스페이스의 시리즈와 로그 스트림을 읽어 줍니다(화면의 `namespaces` 인자로 더 좁히고, 로그는 클러스터가 Pod 로그 읽기를 허락한 네임스페이스만). 모든 셀렉터와 `match[]`에 네임스페이스 매처가 질의의 매처와 나란히 들어가고, `exportedNamespaceLabel`을 정하면 그 라벨이 권한의 네임스페이스이거나 없는 매처가 하나 더 들어갑니다. 시리즈가 없는 답은 네임스페이스 라벨이 없는 지표를 `outOfScope`로 알립니다(지표 이름 하나로만 저장소에 묻고 5분 둡니다). k8s-service 단위 시험이 권한 밖을 읽으려는 질의와 무작위 질의를 Prometheus 엔진으로 돌렸고(모듈 `internal/promscope/oracle`), 실제 저장소나 화면에서는 아직 돌리지 않았습니다. 콘솔의 Prometheus 경로는 어느 쪽이든 그런 권한을 거절합니다. 범위는 네임스페이스 라벨이 객체의 것일 때만 지켜집니다. 자기 라벨을 쓰는 수집기는 `cluster-requirements.md` §3을 보세요 |
+| `modules.dashboards.queryPool.logReadsPerMinute`, `.logAuditWindowMinutes` | 60, 5 | alpha | 아직 설치에서 돌려 보지 않았습니다. `dashboard` 인자가 dashboards-service가 그 사람에게 주는 대시보드를 가리키는 풀의 로그 읽기는 `features.logSearch.perUserPerMinute` 대신 자기 1분 한도를 씁니다(넘으면 429와 Retry-After). 한 사람의 같은 읽기와 같은 결과는 창마다 `k8s.pod.logs.logql` 행 하나를 쓰고, 창이 끝날 때 묶은 것을 말하는 행 하나를 씁니다. 풀의 다른 로그 읽기는 콘솔의 한도와 읽기마다 한 행입니다(k8s-service 단위 시험, `audit-log-plan.md` §5-2). 0이면 풀이 전과 같습니다 |
+| `modules.dashboards.signalLinks` | mode "off" | alpha | 아직 설치에서 돌려 보지 않았습니다. off가 아닌 모드가 있으면 풀의 `/api/v1/logsearch/status`가 그 클러스터의 링크(로그 줄 → 트레이스, → Pod)를 `signalLinks`로 알립니다. 트레이스 링크의 주소는 `{{traceId}}` 자리에 ID를 받고, 무엇이 ID인지 규칙도 함께 알리며, logs 패널이 이 연결을 그립니다. `?link=`를 주면 누를 때 스팬이나 Pod의 연결 하나를 답합니다(`spanToLogs`, `spanToMetrics`, `spanToPod`, `podToTraces`). 트레이스 화면의 스팬 칸, Pod 서랍의 Traces, AI의 `dashboards_signal_links`가 이것을 묻습니다. 쓸 수 없는 모드, 종류, 라벨, 주소, 태그, 여유, 적은 질의는 차트가 거절합니다(`tests/module_dashboards_pool_options_test.yaml`) |
+| `modules.deploy.enabled`, `modules.ci.enabled` | false, false | alpha | 계약에 게이트웨이 location이 아직 없습니다. 하나씩 켜면 ConfigMap에 그 모듈을 적은 `MODULES_ON`과 그 ConfigMap의 checksum만 기본값 렌더와 다르고(렌더 스냅샷), 둘을 모두 켜도 게이트웨이 location은 생기지 않습니다(`tests/gateway_test.yaml`). 이때 `/api/v1/cluster/features`의 `modules.enabled`에 그 모듈이 나옵니다. 화면에는 아직 이 모듈들의 계약이 없어 콘솔에 보이는 것은 같습니다. |
 
 ## 값 스키마
 

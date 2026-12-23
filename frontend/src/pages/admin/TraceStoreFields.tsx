@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import CustomDropdown from '@/components/CustomDropdown'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { urlProblem } from '@/utils/urlField'
 import type { TraceStoreForm, TraceStoreKind } from './traceStoreService'
@@ -37,12 +38,21 @@ export default function TraceStoreFields({ form }: { form: TraceStoreForm }) {
         {tr('cluster.edit.traceStore.hint', "Leave everything empty to read the deployment's trace store (features.traceStore). Pick a kind and enter an address when this cluster's traces live in another Tempo, Jaeger or VictoriaTraces — it is used for this cluster only.")}
       </p>
       <label className={`${labelClass} mt-3`}>{tr('cluster.edit.traceStore.kind', 'Trace store kind')}</label>
-      <select data-testid="edit-tracestore-kind" value={form.kind} onChange={(e) => form.setKind(e.target.value as TraceStoreKind)} className={inputClass}>
-        <option value="">{tr('cluster.edit.traceStore.kindNone', "Deployment's store")}</option>
-        <option value="tempo">{tr('cluster.edit.traceStore.kindTempo', 'Tempo')}</option>
-        <option value="jaeger">{tr('cluster.edit.traceStore.kindJaeger', 'Jaeger')}</option>
-        <option value="victoriatraces">{tr('cluster.edit.traceStore.kindVt', 'VictoriaTraces')}</option>
-      </select>
+      <CustomDropdown
+        className="mt-1"
+        wrap
+        placement="auto"
+        testId="edit-tracestore-kind"
+        ariaLabel={tr('cluster.edit.traceStore.kind', 'Trace store kind')}
+        value={form.kind}
+        onChange={(v) => form.setKind(v as TraceStoreKind)}
+        options={[
+          { value: '', label: tr('cluster.edit.traceStore.kindNone', "Deployment's store") },
+          { value: 'tempo', label: tr('cluster.edit.traceStore.kindTempo', 'Tempo') },
+          { value: 'jaeger', label: tr('cluster.edit.traceStore.kindJaeger', 'Jaeger') },
+          { value: 'victoriatraces', label: tr('cluster.edit.traceStore.kindVt', 'VictoriaTraces') },
+        ]}
+      />
       <label className={`${labelClass} mt-3`}>{tr('cluster.edit.traceStore.url', 'URL')}</label>
       <input data-testid="edit-tracestore-url" value={form.url} onChange={(e) => form.setUrl(e.target.value)} placeholder={urlPlaceholder} className={inputClass} />
       <UrlFieldProblem problem={urlWrong} testId="edit-tracestore-url-problem" />
@@ -64,12 +74,21 @@ export default function TraceStoreFields({ form }: { form: TraceStoreForm }) {
         {form.problem === 'value' ? problemText.value : tr('cluster.edit.traceStore.valueHint', 'The value of the cluster attribute (k8s.cluster.name) this cluster\'s spans carry in that store — every read is limited to it.')}
       </p>
       <label className={`${labelClass} mt-3`}>{tr('cluster.edit.traceStore.auth', 'Authentication')}</label>
-      <select data-testid="edit-tracestore-auth" value={form.authType} onChange={(e) => form.setAuthType(e.target.value as TraceStoreForm['authType'])} className={inputClass}>
-        {form.stored.auth && <option value="keep">{tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed')}</option>}
-        <option value="none">{form.stored.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None')}</option>
-        <option value="bearer">{tr('cluster.edit.prometheus.authBearer', 'Bearer token')}</option>
-        <option value="basic">{tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)')}</option>
-      </select>
+      <CustomDropdown
+        className="mt-1"
+        wrap
+        placement="auto"
+        testId="edit-tracestore-auth"
+        ariaLabel={tr('cluster.edit.traceStore.auth', 'Authentication')}
+        value={form.authType}
+        onChange={(v) => form.setAuthType(v as TraceStoreForm['authType'])}
+        options={[
+          ...(form.stored.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed') }] : []),
+          { value: 'none', label: form.stored.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
+          { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
+          { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
+        ]}
+      />
       {form.authType === 'bearer' && (
         <>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.token', 'Token')}</label>

@@ -1,0 +1,119 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHooks'
+
+vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
+vi.mock('react-i18next', () => ({
+  Trans: () => null,
+  useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key} ${JSON.stringify(o)}` : key) }),
+}))
+
+import PromQueryBuilder from './PromQueryBuilder'
+import SearchPicker from '../SearchPicker'
+import { filterPickerItems, pickerMove } from '../pickerList'
+import { useDebounced } from '../useDebounced'
+import type { BuilderSource } from './source'
+import type { CompletionSource } from '../../explore/source'
+
+// The builder as it first draws: the mode it is in, the note for a query it cannot hold, and the form or the code box
+// it shows. (Parts below it draw when React runs them; their data comes from source.test.ts and promql.test.ts.)
+
+afterEach(() => fakeUnmount())
+
+const source: BuilderSource = {
+  metrics: async () => ({ items: [], truncated: false }),
+  labelNames: async () => ({ items: [], truncated: false }),
+  labelValues: async () => ({ items: [], truncated: false }),
+  reads: () => 0,
+}
+const completion: CompletionSource = { suggest: async () => ({ items: [] }) }
+
+const draw = (value: string, extra: Record<string, unknown> = {}) =>
+  fakeRender(() => PromQueryBuilder({ value, onChange: () => {}, onRun: () => {}, source, completion, ...extra }))
+const byId = (tree: unknown, id: string) => elementsOf(tree, (p) => p['data-testid'] === id || p.testId === id)
+
+describe('the query builder as it opens', () => {
+  it('shows the form for a query it holds, with the mode switch on Builder', () => {
+    const tree = draw('sum(rate(x_total[5m]))')
+    expect(byId(tree, 'prom-builder-form')).toHaveLength(1)
+    expect(byId(tree, 'prom-builder-code')).toHaveLength(0)
+    expect(byId(tree, 'prom-builder-unsupported')).toHaveLength(0)
+    expect(byId(tree, 'prom-builder-mode-builder')[0].props['aria-pressed']).toBe(true)
+    expect(textsOf(byId(tree, 'prom-builder-query')[0])).toEqual(['sum(rate(x_total[5m]))'])
+  })
+
+  it('shows an empty form for no query at all', () => {
+    const tree = draw('')
+    expect(byId(tree, 'prom-builder-form')).toHaveLength(1)
+    expect(textsOf(byId(tree, 'prom-builder-query')[0])).toEqual(['—'])
+  })
+
+  it('keeps a query it cannot hold as code and says why, the switch to Builder disabled', () => {
+    const tree = draw('rate(x[5m:1m])')
+    expect(byId(tree, 'prom-builder-form')).toHaveLength(0)
+    expect(byId(tree, 'prom-builder-code')).toHaveLength(1)
+    const note = byId(tree, 'prom-builder-unsupported')[0]
+    expect(note.props['data-code']).toBe('subquery')
+    expect(byId(tree, 'prom-builder-mode-builder')[0].props.disabled).toBe(true)
+    expect(byId(tree, 'prom-builder-mode-code')[0].props['aria-pressed']).toBe(true)
+  })
+
+  it('shows the code box when the mode asked is code, whatever the query', () => {
+    const tree = draw('up', { mode: 'code' })
+    expect(byId(tree, 'prom-builder-code')).toHaveLength(1)
+    expect(byId(tree, 'prom-builder-unsupported')).toHaveLength(0)
+  })
+
+  it('tells the editor which mode was asked for', () => {
+    const asked: string[] = []
+    const tree = draw('up', { mode: 'builder', onModeChange: (m: string) => asked.push(m) })
+    ;(byId(tree, 'prom-builder-mode-code')[0].props.onClick as () => void)()
+    expect(asked).toEqual(['code'])
+  })
+
+  it('offers the explanation switch where a query is held', () => {
+    expect(byId(draw('up'), 'prom-builder-explain-toggle')).toHaveLength(1)
+    expect(byId(draw('rate(x[5m:1m])'), 'prom-builder-explain-toggle')).toHaveLength(0)
+  })
+})
+
+describe('the search list', () => {
+  const items = [
+    { value: 'node_cpu_seconds_total', label: 'node_cpu_seconds_total', hint: 'counter' },
+    { value: 'node_memory_free_bytes', label: 'node_memory_free_bytes', hint: 'gauge' },
+    { value: 'http_cpu_wait', label: 'http_cpu_wait' },
+  ]
+
+  it('finds by every word in the name or the hint, a name that begins with the word first', () => {
+    expect(filterPickerItems(items, 'cpu').map((i) => i.value)).toEqual(['node_cpu_seconds_total', 'http_cpu_wait'])
+    expect(filterPickerItems(items, 'http').map((i) => i.value)).toEqual(['http_cpu_wait'])
+    expect(filterPickerItems(items, 'node gauge').map((i) => i.value)).toEqual(['node_memory_free_bytes'])
+    expect(filterPickerItems(items, 'NODE_CPU').map((i) => i.value)).toEqual(['node_cpu_seconds_total'])
+    expect(filterPickerItems(items, '')).toBe(items)
+    expect(filterPickerItems(items, 'zzz')).toEqual([])
+  })
+
+  it('moves the highlight round the list', () => {
+    expect([pickerMove(0, 3, 'ArrowDown'), pickerMove(2, 3, 'ArrowDown'), pickerMove(0, 3, 'ArrowUp'), pickerMove(1, 3, 'Home'), pickerMove(0, 3, 'End'), pickerMove(1, 3, 'x'), pickerMove(0, 0, 'ArrowDown')]).toEqual([1, 0, 2, 0, 2, 1, 0])
+  })
+
+  it('draws closed with its placeholder, then the picked item', () => {
+    const closed = (value: string) => fakeRender(() => SearchPicker({ items, value, onPick: () => {}, placeholder: 'Pick', searchPlaceholder: 's', ariaLabel: 'Metric', emptyText: 'none', testId: 'p' }))
+    expect(textsOf(byId(closed(''), 'p')[0])).toEqual(['Pick'])
+    expect(textsOf(byId(closed('http_cpu_wait'), 'p')[0])).toEqual(['http_cpu_wait'])
+    expect(byId(closed(''), 'p')[0].props['aria-expanded']).toBe(false)
+  })
+})
+
+describe('a read that waits for the typing to stop', () => {
+  it('takes a value only after it stayed the same for the time given', async () => {
+    let word = 'a'
+    const run = () => fakeRender(() => useDebounced(word, 20))
+    expect(run()).toBe('a')
+    word = 'ab'
+    expect(run()).toBe('a')
+    word = 'abc'
+    expect(run()).toBe('a')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(run()).toBe('abc')
+  })
+})

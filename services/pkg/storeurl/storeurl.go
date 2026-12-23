@@ -30,6 +30,10 @@ import (
 	"time"
 )
 
+// ServiceValueWarning is what an answer of a metrics store that is a Service registered with a cluster value or a tenant
+// says (k8s-service, among its "warnings"). It is about the registration, not about data the store left out.
+const ServiceValueWarning = "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
+
 // AllowedHostsEnv lists exact hosts and ".suffix" entries (the host and every subdomain), comma-separated, as
 // AI_BASE_URL_ALLOWED_HOSTS does for model URLs. Read on every call.
 const AllowedHostsEnv = "CLUSTER_STORE_ALLOWED_HOSTS"
@@ -252,10 +256,15 @@ func stayOnHost(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+// IdleConnsPerHost is the idle connections a client keeps per store host: Go's default of 2 closes and redials most of
+// the connections of a crowd reading one store at once.
+const IdleConnsPerHost = 32
+
 // Client is an HTTP client for registered stores. It keeps the default transport's proxy (see the package comment), TLS
 // and pool settings.
 func Client(timeout time.Duration) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = IdleConnsPerHost
 	transport.DialContext = dial
 	return &http.Client{Timeout: timeout, Transport: checkedTransport{transport}, CheckRedirect: stayOnHost}
 }

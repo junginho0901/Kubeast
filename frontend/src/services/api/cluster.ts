@@ -5,8 +5,8 @@
 
 import axios from 'axios'
 
-import { client } from './client'
-import type { DrainStatusAnswer, YamlApplied, YamlOpened } from './types'
+import { client, CLUSTER_PROBE_TIMEOUT_MS, OF_WINDOW } from './client'
+import type { DrainStatusAnswer, YamlApplied, YamlOpened, YamlPreviewAnswer } from './types'
 import type {
   ClusterIssuesResponse,
   ClusterOverview,
@@ -59,13 +59,14 @@ export const clusterApi = {
   },
 
   describeNamespace: async (namespace: string): Promise<NamespaceDescribe> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/describe`, OF_WINDOW)
     return data
   },
 
   getNamespaceYaml: async (name: string, forceRefresh: boolean = false): Promise<{ yaml: string }> => {
     const { data } = await client.get(`/cluster/namespaces/${name}/yaml`, {
       params: { force_refresh: forceRefresh },
+      ...OF_WINDOW,
     })
     return data
   },
@@ -76,17 +77,17 @@ export const clusterApi = {
   },
 
   getNamespaceResourceQuotas: async (namespace: string): Promise<NamespaceResourceQuota[]> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/resource-quotas`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/resource-quotas`, OF_WINDOW)
     return data
   },
 
   getNamespaceLimitRanges: async (namespace: string): Promise<NamespaceLimitRange[]> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/limit-ranges`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/limit-ranges`, OF_WINDOW)
     return data
   },
 
   getNamespacePods: async (namespace: string): Promise<NamespacePod[]> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/owned-pods`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/owned-pods`, OF_WINDOW)
     return data
   },
 
@@ -105,6 +106,7 @@ export const clusterApi = {
   // because the URL surface is /cluster/resources/*.
   getResourceYaml: async (resourceType: string, name: string, namespace?: string): Promise<{ yaml: string }> => {
     const { data } = await client.get('/cluster/resources/yaml', {
+      ...OF_WINDOW,
       params: {
         resource_type: resourceType,
         resource_name: name,
@@ -117,6 +119,7 @@ export const clusterApi = {
   // the fallback drawer's read: the object's fields and the events about it
   describeGenericResource: async (resourceType: string, name: string, namespace?: string): Promise<{ events?: unknown[]; events_error?: string }> => {
     const { data } = await client.get('/cluster/resources/describe', {
+      ...OF_WINDOW,
       params: {
         resource_type: resourceType,
         resource_name: name,
@@ -128,6 +131,7 @@ export const clusterApi = {
 
   getResourceJson: async (resourceType: string, name: string, namespace?: string): Promise<Record<string, unknown>> => {
     const { data } = await client.get('/cluster/resources/json', {
+      ...OF_WINDOW,
       params: {
         resource_type: resourceType,
         resource_name: name,
@@ -139,6 +143,18 @@ export const clusterApi = {
 
   applyResourceYaml: async (resourceType: string, name: string, yaml: string, namespace?: string, opened?: YamlOpened): Promise<YamlApplied & { kept_masked?: string[] }> => {
     const { data } = await client.post('/cluster/resources/yaml/apply', {
+      resource_type: resourceType,
+      resource_name: name,
+      namespace: namespace && namespace !== '-' ? namespace : undefined,
+      yaml,
+      opened,
+    })
+    return data
+  },
+
+  // what applyResourceYaml would change, worked out by the cluster without saving anything
+  previewResourceYaml: async (resourceType: string, name: string, yaml: string, namespace?: string, opened?: YamlOpened): Promise<YamlPreviewAnswer> => {
+    const { data } = await client.post('/cluster/resources/yaml/preview', {
       resource_type: resourceType,
       resource_name: name,
       namespace: namespace && namespace !== '-' ? namespace : undefined,
@@ -170,7 +186,7 @@ export const clusterApi = {
 
   describeNode: async (name: string): Promise<any> => {
     // the drawer lists the events by itself (getNodeEvents), and this read comes again as the node's pods change
-    const { data } = await client.get(`/cluster/nodes/${name}/describe`, { params: { events: 0 } })
+    const { data } = await client.get(`/cluster/nodes/${name}/describe`, { params: { events: 0 }, ...OF_WINDOW })
     return data
   },
 
@@ -179,19 +195,21 @@ export const clusterApi = {
     return data
   },
 
+  // the Node window's own read of the pods on the node: its refusal and failure are the window's to say, not the Nodes list's
   getNodePods: async (name: string): Promise<PodInfo[]> => {
-    const { data } = await client.get(`/cluster/nodes/${name}/pods`)
+    const { data } = await client.get(`/cluster/nodes/${name}/pods`, OF_WINDOW)
     return data
   },
 
   getNodeEvents: async (name: string): Promise<any[]> => {
-    const { data } = await client.get(`/cluster/nodes/${name}/events`)
+    const { data } = await client.get(`/cluster/nodes/${name}/events`, OF_WINDOW)
     return data
   },
 
   getNodeYaml: async (name: string, forceRefresh: boolean = false): Promise<{ yaml: string }> => {
     const { data } = await client.get(`/cluster/nodes/${name}/yaml`, {
       params: { force_refresh: forceRefresh },
+      ...OF_WINDOW,
     })
     return data
   },
@@ -225,6 +243,7 @@ export const clusterApi = {
     drainId: string,
   ): Promise<DrainStatusAnswer> => {
     const { data } = await client.get(`/cluster/nodes/${name}/drain/status`, {
+      ...OF_WINDOW,
       params: { drain_id: drainId },
     })
     return data
@@ -248,7 +267,7 @@ export const clusterApi = {
   },
 
   submitSetup: async (payload: { mode: 'in_cluster' | 'external'; kubeconfig?: string }) => {
-    const { data } = await client.post('/auth/setup', payload)
+    const { data } = await client.post('/auth/setup', payload, { timeout: CLUSTER_PROBE_TIMEOUT_MS })
     return data
   },
 

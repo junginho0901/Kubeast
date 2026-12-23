@@ -2,6 +2,7 @@ import { InfoSection, Th, Tx } from '../DetailCommon'
 import { fmtPodAge } from '../detailFormat'
 import { useDetailLabel } from '../useDetailLabel'
 import { ResourceLink } from '../ResourceLink'
+import { PodsReadNote } from '../PodsReadNote'
 
 interface NodePodsListProps {
   podFilter: string
@@ -11,6 +12,9 @@ interface NodePodsListProps {
   podPage: number
   setPodPage: (updater: (p: number) => number) => void
   pageSize: number
+  // the pods were not read (on the way, failed or refused): no rows, no "None", the reason
+  unread: boolean
+  error: unknown
   totalPages: number
   tr: (key: string, fallback: string, opts?: Record<string, any>) => string
 }
@@ -23,6 +27,8 @@ export default function NodePodsList({
   podPage,
   setPodPage,
   pageSize,
+  unread,
+  error,
   totalPages,
   tr,
 }: NodePodsListProps) {
@@ -40,6 +46,8 @@ export default function NodePodsList({
         />
       }
     >
+      <PodsReadNote pods={{ unread, error }} list="Pods" />
+      {unread ? null : (<>
       <div className="overflow-x-auto">
         <table className="w-full text-xs min-w-[640px] table-fixed">
           <thead className="text-slate-400">
@@ -76,6 +84,7 @@ export default function NodePodsList({
           <button onClick={() => setPodPage(p => Math.min(totalPages, p + 1))} disabled={podPage >= totalPages} className="px-2 py-1 rounded-lg border border-control disabled:opacity-40"><Tx>Next</Tx></button>
         </div>
       </div>
+      </>)}
     </InfoSection>
   )
 }

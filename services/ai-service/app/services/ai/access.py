@@ -49,6 +49,7 @@ def merge(a: Optional[Dict[str, Any]], b: Optional[Dict[str, Any]]) -> Optional[
 
 def reset(service) -> None:
     """Forget what the previous tool reported, so a tool that reaches no cluster shows nothing of another's."""
+    service.answered_from_cache = False
     for client in (getattr(service, "tool_server", None), getattr(service, "k8s_service", None)):
         if client is not None:
             client.last_access = None
@@ -59,10 +60,10 @@ def reset(service) -> None:
 
 def with_mode(access: Optional[Dict[str, Any]], function_name: str) -> Optional[Dict[str, Any]]:
     """access with whether the tool writes; None stays None."""
-    from app.services.tool_whitelists import WRITE_TOOL_NAMES
+    from app.services.tool_whitelists import is_write_tool
     if not isinstance(access, dict):
         return None
-    return {**access, "mode": "write" if function_name in WRITE_TOOL_NAMES else "read"}
+    return {**access, "mode": "write" if is_write_tool(function_name) else "read"}
 
 
 def of_call(service, function_name: str) -> Optional[Dict[str, Any]]:

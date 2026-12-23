@@ -47,14 +47,11 @@ export const pointsUp = (sourceKind: string, targetKind: string) =>
 export type NodeState = 'ok' | 'warn' | 'error' | 'other'
 
 const STATE_COLOR: Record<NodeState, string> = { ok: '#22c55e', warn: '#eab308', error: '#ef4444', other: '#64748b' }
-// High contrast: the same states on white, 4:1 or more on the page's grounds (hex, not var(): marker colours and the
-// legend's SVG attributes do not read a variable)
-const STATE_COLOR_CONTRAST: Record<NodeState, string> = { ok: '#15803d', warn: '#a16207', error: '#b91c1c', other: '#475569' }
 // Light: the page and the cards are white, where the default values read 1.9:1 to 3.8:1 (3:1 is WCAG 2.2 SC 1.4.11)
 const STATE_COLOR_LIGHT: Record<NodeState, string> = { ok: '#15803d', warn: '#a16207', error: '#dc2626', other: '#64748b' }
 
 const stateColors = (mode: ColorMode): Record<NodeState, string> =>
-  mode === 'contrast' ? STATE_COLOR_CONTRAST : mode === 'light' ? STATE_COLOR_LIGHT : STATE_COLOR
+  mode === 'light' ? STATE_COLOR_LIGHT : STATE_COLOR
 
 // Status → state
 function statusState(status: string): NodeState {
@@ -96,12 +93,6 @@ export const edgeStyles: Record<string, { stroke: string; strokeDasharray?: stri
   sa_used_by:     { stroke: '#f97316', strokeDasharray: '4 4', label: 'uses SA' },
 }
 
-// High contrast lines: Tailwind's 700 (600 for gray) of the same hues, 3:1 or more on white and on #e6eaef
-const EDGE_STROKE_CONTRAST: Record<string, string> = {
-  owns: '#475569', selects: '#1d4ed8', mounts: '#7e22ce', routes: '#15803d', binds: '#c2410c', bound_to: '#a21caf',
-  provisions: '#4b5563', hpa_targets: '#a16207', network_policy: '#b91c1c', endpoint_of: '#0e7490', sa_used_by: '#c2410c',
-}
-
 // Light lines: the same hues one or two steps darker, 3:1 or more on white and on the page (#f5f7f8)
 const EDGE_STROKE_LIGHT: Record<string, string> = {
   owns: '#64748b', selects: '#2563eb', mounts: '#9333ea', routes: '#15803d', binds: '#ea580c', bound_to: '#c026d3',
@@ -109,7 +100,7 @@ const EDGE_STROKE_LIGHT: Record<string, string> = {
 }
 
 export const edgeStroke = (type: string, mode: ColorMode = 'default'): string => {
-  const own = mode === 'contrast' ? EDGE_STROKE_CONTRAST : mode === 'light' ? EDGE_STROKE_LIGHT : undefined
+  const own = mode === 'light' ? EDGE_STROKE_LIGHT : undefined
   // a kind this build does not know is drawn like owns, so it takes owns' colour of the mode
   return own?.[edgeStyles[type] ? type : 'owns'] ??(edgeStyles[type] || edgeStyles.owns).stroke
 }

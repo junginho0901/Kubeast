@@ -55,6 +55,8 @@ vi.mock('@tanstack/react-query', () => ({
 const answer = vi.hoisted(() => ({ resolve: () => {}, reject: (_e: unknown) => {} }))
 const api = vi.hoisted(() => ({
   deleteConfigMap: vi.fn(() => new Promise<void>((resolve, reject) => { answer.resolve = resolve; answer.reject = reject })),
+  deletePod: vi.fn(() => new Promise<void>((resolve, reject) => { answer.resolve = resolve; answer.reject = reject })),
+  evictPod: vi.fn(() => new Promise<void>((resolve, reject) => { answer.resolve = resolve; answer.reject = reject })),
 }))
 vi.mock('@/services/api', () => ({ api }))
 const announced = vi.hoisted(() => [] as unknown[])
@@ -78,6 +80,8 @@ beforeEach(() => {
   announced.length = 0
   close.mockClear()
   api.deleteConfigMap.mockClear()
+  api.deletePod.mockClear()
+  api.evictPod.mockClear()
   mutation.pending = false
   mutation.variables = undefined
 })
@@ -124,8 +128,76 @@ describe('a delete that answers while the drawer still shows its object', () => 
   })
 
   it('is what the drawer\'s Delete window presses and waits on', () => {
-    expect(drawerSource).toContain('onClick={deleteObject}')
+    expect(drawerSource).toContain('onClick={() => deleteObject(podMode, podCreated)}')
     expect(drawerSource).toContain('busy={deletePending}')
     expect(drawerSource).not.toContain('deleteMutation')
+  })
+})
+
+// A pod is removed the way the window chose. A PodDisruptionBudget's refusal of an Evict stays in the window with the
+// server's reason and goes on to nothing: no delete, no force; a refusal of the caller shuts Evict alone.
+describe('a pod removed from the drawer', () => {
+  const pod = { kind: 'Pod', namespace: 'shop', name: 'web-1' }
+  const opened = () => { const h = render(pod as never); h.setDeleteDialogOpen(true); return render(pod as never) }
+  const budget = { response: { status: 409, data: { detail: 'The disruption budget web-pdb needs 2 healthy pods and has 2 currently', code: 'pdb_blocked', pdb: 'web-pdb' } } }
+
+  it('Evict asks for an eviction, Delete for a delete, Force delete for a delete with no grace', () => {
+    opened().deleteObject('evict', 1797674400)
+    expect(api.evictPod).toHaveBeenCalledWith('shop', 'web-1', 1797674400)
+    expect(api.deletePod).not.toHaveBeenCalled()
+    opened().deleteObject('force', 1797674400)
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, 1797674400)
+    opened().deleteObject('delete', 1797674400)
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, 1797674400)
+  })
+
+  it('a pod replaced by another of the same name says so and nothing else is asked', async () => {
+    opened().deleteObject('delete', 1797674400)
+    answer.reject({ response: { status: 409, data: { detail: 'This pod was replaced after you chose it' } } })
+    await settle()
+    expect(render(pod as never).deleteError).toContain('not the pod you were looking at')
+    expect(api.deletePod).toHaveBeenCalledTimes(1)
+  })
+
+  it('a budget that refuses is shown with its reason, and nothing is deleted after it', async () => {
+    opened().deleteObject('evict')
+    answer.reject(budget)
+    await settle()
+    const shown = render(pod as never)
+    expect(shown.pdb).toEqual({ message: 'The disruption budget web-pdb needs 2 healthy pods and has 2 currently', pdb: 'web-pdb' })
+    expect(shown.deleteError).toBeNull()
+    expect(api.deletePod).not.toHaveBeenCalled()
+    expect(close).not.toHaveBeenCalled()
+    expect(announced).toEqual([])
+  })
+
+  it('a refusal of the caller shuts Evict with the cluster\'s words and leaves Delete', async () => {
+    opened().deleteObject('evict')
+    answer.reject({ response: { status: 403, data: { detail: 'pods "web-1" is forbidden: cannot create resource "pods/eviction"' } } })
+    await settle()
+    const shown = render(pod as never)
+    expect(shown.evictRefusal).toBe('pods "web-1" is forbidden: cannot create resource "pods/eviction"')
+    expect(shown.pdb).toBeNull()
+    expect(shown.deleteError).toBeNull()
+    expect(api.deletePod).not.toHaveBeenCalled()
+  })
+
+  it('any other failure of an Evict is an error of the window, and a 409 of a Delete is not a budget', async () => {
+    opened().deleteObject('evict')
+    answer.reject({ response: { status: 500, data: { detail: 'This pod has more than one PodDisruptionBudget' } } })
+    await settle()
+    expect(render(pod as never).deleteError).toBe('This pod has more than one PodDisruptionBudget')
+    opened().deleteObject('delete')
+    answer.reject(budget)
+    await settle()
+    expect(render(pod as never).pdb).toBeNull()
+  })
+
+  it('an evicted pod reads the Pods lists again, both of them', async () => {
+    opened().deleteObject('evict')
+    answer.resolve()
+    await settle()
+    expect(invalidated).toContainEqual(['workloads', 'pods'])
+    expect(invalidated).toContainEqual(['workloads', 'pods-page'])
   })
 })

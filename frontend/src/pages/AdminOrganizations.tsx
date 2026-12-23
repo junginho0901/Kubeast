@@ -110,7 +110,7 @@ export default function AdminOrganizations() {
     inputValue: string,
     setInputValue: (v: string) => void,
   ) => (
-    <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-700 bg-slate-800 p-5">
+    <div ref={containerRef} data-list-tall-head="" className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-700 bg-slate-800 p-5">
       <h2 className="text-lg font-semibold text-ink shrink-0">{title}</h2>
       <p className="mt-1 text-sm text-slate-400 shrink-0">{subtitle}</p>
 
@@ -145,7 +145,7 @@ export default function AdminOrganizations() {
             }}
             aria-invalid={nameProblem ? true : undefined}
             aria-describedby={nameProblem ? nameProblemId : undefined}
-            className="min-w-0 flex-1 h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+            className="min-w-0 flex-1 h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
             placeholder={tr('adminOrg.inputPlaceholder', 'Enter name...')}
           />
           <button
@@ -176,7 +176,7 @@ export default function AdminOrganizations() {
           placeholder={tr('adminOrg.searchPlaceholder', 'Search teams by name...')}
           aria-label={tr('adminOrg.searchPlaceholder', 'Search teams by name...')}
           data-testid="teams-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 
@@ -247,7 +247,7 @@ export default function AdminOrganizations() {
                   const ok = await confirm({
                     title: tr('adminOrg.deleteDialogTitle', 'Delete team'),
                     message: sso
-                      ? tr('adminOrg.deleteSsoConfirm', 'Delete the SSO team "{{name}}"? A member who signs in again gets a new team of the same name.', { name: item.name })
+                      ? tr('adminOrg.deleteSsoConfirm', 'Delete the SSO team "{{name}}"? The dashboards shared with it lose that share. A member who signs in again gets a new team of the same name, and the old shares do not come back.', { name: item.name })
                       : tr('adminOrg.deleteConfirm', 'Delete team "{{name}}"?', { name: item.name }),
                     confirmLabel: tr('adminOrg.deleteTitle', 'Delete'),
                     danger: true,
@@ -277,12 +277,12 @@ export default function AdminOrganizations() {
           <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={TEAM_COLUMNS} cellClassName="py-2.5" />
         </table>
       </div>
-      <ListPager currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="teams-pager" />
+      <ListPager columnsId="admin/organizations" currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="teams-pager" />
     </div>
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="shrink-0">
         <h1 className="text-[28px] leading-9 font-medium text-ink">{tr('adminOrg.title', 'Team management')}</h1>
         <p className="mt-2 text-slate-400">

@@ -27,6 +27,7 @@ import (
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/googlegroups"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/auth-service-go/internal/registercode"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/repository"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/retention"
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/security"
@@ -63,6 +64,36 @@ func waitForSchema(ctx context.Context, pool *pgxpool.Pool, wait time.Duration) 
 	ctx, cancel := context.WithTimeout(ctx, wait+5*time.Second)
 	defer cancel()
 	return dbmigrate.WaitFor(ctx, pool, dbmigrate.Required, wait)
+}
+
+// storesReconcileAgain is how long after the start the default stores follow the old columns once more: until the
+// rollout ends a 0.8.4 pod may still answer a cluster edit, which writes the old columns alone.
+var storesReconcileAgain = 5 * time.Minute
+
+// startClusterStores sets how many stores one signal of a cluster may have and lets each cluster's default stores follow
+// the old columns, at the start and once more later: a 0.8.4 pod still running in the rollout writes the old columns
+// after the migration.
+func startClusterStores(ctx context.Context, registry *cluster.PostgresRegistry, maxPerSignal int) {
+	registry.SetMaxStoresPerSignal(maxPerSignal)
+	reconcileClusterStores(ctx, registry)
+	go runAfter(ctx, storesReconcileAgain, func() { reconcileClusterStores(ctx, registry) })
+}
+
+// runAfter calls run once wait has passed, and not at all when ctx ends first.
+func runAfter(ctx context.Context, wait time.Duration, run func()) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(wait):
+		run()
+	}
+}
+
+func reconcileClusterStores(ctx context.Context, registry *cluster.PostgresRegistry) {
+	if n, err := registry.ReconcileAllStores(ctx); err != nil {
+		slog.Warn("cluster: reconciling the default stores with the old columns failed", "error", err)
+	} else if n > 0 {
+		slog.Info("cluster: default stores reconciled with the old columns", "clusters", n)
+	}
 }
 
 func main() {
@@ -300,6 +331,7 @@ func main() {
 		slog.Warn("cluster: not in-cluster, kubeconfig secret store disabled (registration unavailable)", "err", scErr)
 	}
 	registry := cluster.NewPostgresRegistry(pool, secretStore)
+	startClusterStores(ctx, registry, cfg.ClusterStoresMaxPerSignal)
 
 	// Handlers
 	authHandler := handler.NewAuthHandler(repo, jwtMgr, cfg, auditStore)
@@ -324,6 +356,22 @@ func main() {
 	roleHandler := handler.NewRoleHandler(repo, auditStore, cfg.ImpersonationCustomRoles)
 	setupHandler := handler.NewSetupHandler(cfg, registry, secretStore, auditStore)
 	clustersHandler := handler.NewClustersHandler(registry, secretStore, auditStore, cfg)
+	setupHandler.SetRegisterCodesReady(clustersHandler.RegisterCodesReady)
+	if err := cfg.ClusterRegisterCodes.Validate(); err != nil {
+		slog.Error("invalid configuration", "error", err)
+		os.Exit(1)
+	}
+	clustersHandler.Stopping = ctx
+	// The codes of the command-line registration (auth.clusterRegisterCodes). The sweep of the kubeconfig secrets of
+	// expired codes runs whatever the switch says, so a switch turned off leaves none behind; it takes no lock.
+	codeStore := registercode.PG{DB: pool}
+	if cfg.ClusterRegisterCodes.Enabled {
+		clustersHandler.SetRegisterCodes(codeStore)
+		slog.Info("cluster register codes on", "ttl_minutes", cfg.ClusterRegisterCodes.TTLMinutes)
+	}
+	if secretStore != nil {
+		go retention.RunRegisterCodes(ctx, retention.RegisterCodeSweep{Store: codeStore, Secrets: secretStore}, retention.RegisterCodeEvery)
+	}
 	if cfg.BootstrapDemoUsers {
 		clustersHandler.OnRegistered = func(ctx context.Context, id string) { grantDemoClusterRoles(ctx, repo, cfg, []string{id}) }
 	}

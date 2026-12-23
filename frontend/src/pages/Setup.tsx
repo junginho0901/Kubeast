@@ -25,11 +25,12 @@ export default function Setup() {
     queryFn: api.getSetupStatusFull,
   })
   // A Docker install runs in no cluster, so "Use this cluster" cannot work there (the Register window closes it too).
-  const { data: deploymentMode, isLoading: isLoadingDeployment } = useQuery({
+  const { data: deployment, isLoading: isLoadingDeployment } = useQuery({
     queryKey: ['deployment-mode'],
     queryFn: () => clustersApi.getDeploymentMode(),
     staleTime: 5 * 60_000,
   })
+  const deploymentMode = deployment?.mode
   const inClusterOff = deploymentMode === 'docker'
   useEffect(() => {
     if (inClusterOff && mode === 'in_cluster') setMode('external')

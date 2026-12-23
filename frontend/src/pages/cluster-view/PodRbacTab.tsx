@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { useWatchChanges } from '@/services/useWatchChanges'
 import {
   buildRbacPermissionSummary,
@@ -208,7 +209,20 @@ export function PodRbacTab({ pod, tr }: Props) {
     read: [['pod-rbac', pod.namespace, pod.name, includeAuthenticatedGroup]],
   })
 
-  useAIContext(rbacData ? podRbacAIContext(rbacData, pod) : null, [rbacData, pod.name, pod.namespace])
+  // the tab's failure notice is told with the reason: in place of the bindings when none were read, beside them when a read again failed
+  const rbacLayer = (() => {
+    if (rbacData) {
+      const base = podRbacAIContext(rbacData, pod)
+      return rbacError ? { ...base, data: { ...base.data, ...failureFields('refresh', rbacError) } } : base
+    }
+    if (!rbacError) return null
+    return {
+      source: 'PodRbacTab', part: true,
+      summary: `Pod ${pod.name} (${pod.namespace}) RBAC: ${tr('clusterView.rbac.loadError', 'Failed to load RBAC data. (This may be due to permissions or API errors.)')}`,
+      data: { kind: 'Pod', name: pod.name, namespace: pod.namespace, ...failureFields('', rbacError) },
+    }
+  })()
+  useAIContext(rbacLayer, [rbacData, rbacError, pod.name, pod.namespace])
 
   const formatMatchReason = (reason: string) => {
     switch (reason) {

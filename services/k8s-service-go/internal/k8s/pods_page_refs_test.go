@@ -328,12 +328,12 @@ func TestGetPodPage_SaysWhichDrawerConditionsItApplied(t *testing.T) {
 	for _, c := range cases {
 		c.q.Limit = 10
 		first, err := s.GetPodPage(ctx, c.q)
-		if err != nil || first.Filters != c.want {
+		if err != nil || !reflect.DeepEqual(first.Filters, c.want) {
 			t.Fatalf("%+v: filters %+v, want %+v (%v)", c.q, first.Filters, c.want, err)
 		}
 		c.q.Revision = first.Revision
 		again, err := s.GetPodPage(ctx, c.q)
-		if err != nil || !again.Unchanged || again.Filters != c.want {
+		if err != nil || !again.Unchanged || !reflect.DeepEqual(again.Filters, c.want) {
 			t.Fatalf("%+v unchanged: %+v, want filters %+v (%v)", c.q, again, c.want, err)
 		}
 	}

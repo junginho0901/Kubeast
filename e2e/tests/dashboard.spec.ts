@@ -27,11 +27,15 @@ test.describe('Dashboard', () => {
       animations: 'disabled',
       maxDiffPixels: 500,
       mask: [
+        // the menu lists a group more with a module on (Observability): the page is the picture, not the menu's entries
+        page.getByTestId('sidebar-nav'),
         page.locator('[data-testid^="stat-value-"]'),
         page.locator('.card').filter({ hasText: /^Pod (status|상태)/i }),
         page.locator('.card').filter({ hasText: /top.*pod|top.*파드/i }),
         page.locator('.card').filter({ hasText: /top.*node|top.*노드/i }),
         page.locator('.card').filter({ hasText: /Cluster resource utilization|클러스터 리소스/i }),
+        // the node row's address: kind gives each node the next 172.18.0.x of its docker network, so it differs per cluster
+        page.locator('text=/^IP: \\d+\\.\\d+\\.\\d+\\.\\d+$/'),
       ],
     })
   })

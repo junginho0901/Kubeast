@@ -20,10 +20,13 @@ import {
 import { applyCronJobWatchEvent } from './cronjobs/cronJobWatchNormalize'
 import { CronJobFilters } from './cronjobs/CronJobFilters'
 import { CronJobTable } from './cronjobs/CronJobTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { StatCards } from '@/components/StatCards'
+import { useStateParam } from '@/hooks/useStateParam'
+import { CRONJOB_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
 
 export default function CronJobs() {
   const queryClient = useQueryClient()
@@ -33,7 +36,8 @@ export default function CronJobs() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
+  const [stateFilter, setStateFilter] = useStateParam(stateIds(CRONJOB_STATES))
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -46,6 +50,7 @@ export default function CronJobs() {
   })
 
   const { data: cronjobs, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'cronjobs', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -84,25 +89,17 @@ export default function CronJobs() {
     })
   }, [cronjobs, searchQuery])
 
+  // the cards count the searched rows before a state is applied (a CronJob can be in more than one card); the filter a pressed card makes is the same function
   const summary = useMemo(() => {
-    const total = filteredCronJobs.length
-    let active = 0
-    let suspended = 0
-    let scheduled = 0
-
-    for (const cronjob of filteredCronJobs) {
-      if ((cronjob.active || 0) > 0) active += 1
-      if (cronjob.suspend) suspended += 1
-      if (cronjob.last_schedule_time) scheduled += 1
-    }
-
-    return { total, active, suspended, scheduled }
+    const counts = stateCounts(filteredCronJobs, CRONJOB_STATES)
+    return { total: filteredCronJobs.length, active: counts.active, suspended: counts.suspended, scheduled: counts.scheduled }
   }, [filteredCronJobs])
   const cards = countsOf(cronjobs, summary)
+  const stateCronJobs = useMemo(() => rowsInState(filteredCronJobs, CRONJOB_STATES, stateFilter), [filteredCronJobs, stateFilter])
 
   const sortedCronJobs = useMemo(() => {
-    if (!sortKey) return filteredCronJobs
-    const list = [...filteredCronJobs]
+    if (!sortKey) return stateCronJobs
+    const list = [...stateCronJobs]
 
     const getValue = (cronjob: CronJobInfo): string | number => {
       switch (sortKey) {
@@ -139,7 +136,7 @@ export default function CronJobs() {
     })
 
     return list
-  }, [filteredCronJobs, sortDir, sortKey])
+  }, [stateCronJobs, sortDir, sortKey])
 
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
     recalculationKey: sortedCronJobs.length,
@@ -148,7 +145,7 @@ export default function CronJobs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -164,7 +161,7 @@ export default function CronJobs() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(cronjobs)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = cronjobs.length
     const suspended = cronjobs.filter((c) => c.suspend).length
     const active = cronjobs.filter((c) => c.active > 0).length
@@ -172,7 +169,7 @@ export default function CronJobs() {
       source: 'base' as const,
       summary: `${nsLabel} CronJob: ${total} (running ${active}, suspended ${suspended})`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
         stats: { total, active, suspended },
         ...summarizeList(pagedCronJobs as unknown as Record<string, unknown>[], {
           total: sortedCronJobs.length,
@@ -187,7 +184,7 @@ export default function CronJobs() {
         }),
       },
     }
-  }, [cronjobs, pagedCronJobs, sortedCronJobs.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [cronjobs, pagedCronJobs, sortedCronJobs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -223,7 +220,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('cronjobs.title', 'CronJobs')}</h1>
@@ -260,30 +257,25 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('cronjobs.searchPlaceholder', 'Search cronjobs by name, namespace, schedule, concurrency policy, container or image...')}
         allNamespacesLabel={tr('cronjobs.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('cronjobs.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-emerald-300">{tr('cronjobs.stats.active', 'Active')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.active}</p>
-        </div>
-        {/* yellow as a suspended CronJob's badge-warning and the Jobs list's Suspended card */}
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-yellow-300">{tr('cronjobs.stats.suspended', 'Suspended')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.suspended}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('cronjobs.stats.scheduled', 'Scheduled')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.scheduled}</p>
-        </div>
-      </div>
+      <StatCards
+        cards={[
+          { state: null, label: tr('cronjobs.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
+          { state: 'active', label: tr('cronjobs.stats.active', 'Active'), value: cards.active, labelClass: 'text-emerald-300' },
+          // yellow as a suspended CronJob's badge-warning and the Jobs list's Suspended card
+          { state: 'suspended', label: tr('cronjobs.stats.suspended', 'Suspended'), value: cards.suspended, labelClass: 'text-yellow-300' },
+          { state: 'scheduled', label: tr('cronjobs.stats.scheduled', 'Scheduled'), value: cards.scheduled, labelClass: 'text-slate-400' },
+        ]}
+        active={stateFilter}
+        onPick={setStateFilter}
+        className="grid grid-cols-2 lg:grid-cols-4 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        testId="cronjobs-stat-cards"
+      />
 
       {searchQuery && (
         <p className="text-sm text-slate-400 shrink-0">

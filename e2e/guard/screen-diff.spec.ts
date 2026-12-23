@@ -7,7 +7,7 @@ import { comparePictures, compileIntended, intendedWithin, boxesOf, mergeBoxes, 
 import { CLUSTER, DRAWER, DRAWER_KINDS, DRAWERS, BASE, ROLES, SIDEBAR, applyFixtures, drawerTargets, openCluster, quiet, removeFixtures, track, type Tracker } from './shared'
 
 // Safety net (b), the screen comparison: the build under test against the build it replaces, picture by picture. Every
-// sidebar screen, /account and a drawer of every kind on self in each colour mode, and the sidebar on default and
+// sidebar screen, /account and a drawer of every kind on self in each of the three colour modes both builds have (High contrast is left out: the build it replaces has no such mode, so every picture of it would differ), and the sidebar on default and
 // test2, opened on both builds at the same moment with the clock fixed. Two pictures that differ are looked at again
 // (old, new, old: old differing from itself is noise) and, a minute later when each build's cache has expired, once
 // more; what still differs fails unless screen-diff-intended.json names it with a reason and a PR. A rule there that
@@ -29,7 +29,7 @@ const INTENDED = read<{ rules: IntendedRule[] }>('screen-diff-intended.json').ru
 const intended = compileIntended(INTENDED)
 const within = intendedWithin(INTENDED)
 const MASKS = read<{ rules: { screen: string; selector: string; why: string }[] }>('screen-diff-masks.json').rules.map((r) => ({ ...r, screen: new RegExp(r.screen) }))
-const MODES = ['default', 'dark', 'light', 'contrast'] as const
+const MODES = ['default', 'dark', 'light', 'hc'] as const
 const OTHER_CLUSTERS = ['default', 'test2']
 const VIEWPORT = { width: 1440, height: 1600 }
 const PAIRS_AT_ONCE = 3
@@ -184,10 +184,10 @@ async function look(context: BrowserContext, compare: Page, job: Job): Promise<R
     // a build that does not put the mode on <html> reads it as default (0.8.3 knows no contrast): its picture would be
     // the default colours, so the mode is skipped with its reason and not compared
     const modeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
-    if (job.mode === 'contrast') {
+    if (job.mode === 'hc') {
       // the new build must have it: one that cannot set contrast would compare default colours and read as the same
-      if ((await modeOf(fresh)) !== 'contrast') throw new Error('the new build does not put contrast on <html data-color-mode>')
-      if ((await modeOf(old)) !== 'contrast') {
+      if ((await modeOf(fresh)) !== 'hc') throw new Error('the new build does not put contrast on <html data-color-mode>')
+      if ((await modeOf(old)) !== 'hc') {
         const why = 'skipped: the old build does not put contrast on <html data-color-mode>'
         console.log(`${job.id}: ${why}`)
         return { id: job.id, verdict: 'skipped', pixels: 0, box: null, size: '', why }
@@ -288,7 +288,7 @@ test.describe('screen comparison — the new build looks as the old one, but for
 
   test.afterAll(() => removeFixtures(node))
 
-  test('every screen and drawer in every colour mode', async ({ browser }: { browser: Browser }) => {
+  test('every screen and drawer in each of the three colour modes both builds have', async ({ browser }: { browser: Browser }) => {
     test.skip(ready !== '', ready)
     test.setTimeout(3_600_000)
     const state = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '.auth', 'user.json'), 'utf8')) as {

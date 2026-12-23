@@ -572,3 +572,65 @@ async def test_an_investigation_runs_in_the_mode(monkeypatch):
     assert "second" in out["report"] and "first" not in out["report"]
     axes = out["result"]["cause_axes"]
     assert axes["noted"] and {"workload_state", "changes"} <= set(axes["read"])
+
+
+@pytest.mark.parametrize("question, alerts", [
+    ("why didn't the alert reach anyone?", True), ("why was the alert silenced?", True), ("why is Alertmanager muting it?", True),
+    ("is the alert inhibited, and why?", True), ("알림이 안 와요 왜?", True), ("왜 알람이 안 울려?", True), ("경보가 왜 사라졌어?", True),
+    ("무음이 왜 걸려 있어?", True), ("왜 억제됐어?", True),
+    # an alert asked about without the word: it fires, or it rang or did not
+    ("HighErrorRate is firing, why did nothing reach Slack?", True), ("why did HighErrorRate not fire?", True),
+    ("HighErrorRate가 firing인데 왜 슬랙으로 안 왔어?", True), ("HighErrorRate가 왜 안 울렸어?", True), ("왜 HighErrorRate가 안 울려?", True),
+    ("서울리전 파드가 왜 죽어?", False), ("두 설정이 왜 안 어울려?", False), ("둘이 왜 안 어울릴까?", False),
+    ("HighErrorRate가 왜 안 울립니까?", True), ("이 룰은 왜 안 울릴까?", True), ("노티가 왜 안 와?", True), ("얼러트가 왜 안 와?", True),
+    ("why does the firewall pod crash?", False),
+    ("why does the api pod crash?", False), ("왜 HTTPRoute가 404를 내?", False), ("why is the otel receiver failing?", False),
+    ("왜 web 파드가 재시작해?", False),
+    # known and kept: a name that holds the word matches (the two tools take the place of two others, the mode stays), and a
+    # question about being paged, with none of the words, does not
+    ("alert-service keeps crashing, why?", True), ("why was nothing paged when api went down?", False),
+])
+def test_alert_topic_words(question, alerts):
+    assert cause_mode.asks_about_alerts(question) is alerts
+
+
+def test_an_alert_question_takes_the_two_alert_tools_before_the_others(monkeypatch):
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_ALERT_ROUTING", "true")
+    monkeypatch.setattr(cause_mode, "TOOL_LIMIT", 2)  # the limit leaves room for the first two picked
+    tools = catalog.offer_alert_routing(catalog.module_tools())
+
+    def offered(question):
+        return {cause_mode.tool_name(t) for t in cause_mode.chat_turn(question, tools).tools}
+
+    assert {"prometheus_rules", "alerts_list"} <= offered("why didn't the alert reach anyone?")
+    assert not {"prometheus_rules", "alerts_list"} & offered("why does the api pod crash?")
+
+
+def test_an_alert_config_cause_raises_no_object_check(monkeypatch):
+    reading = {"explain": {"matches": [{"path": ["(root)"], "receiver": "none"}], "inhibit": [{"name": "rule-1"}]}}
+    cs = [cause_mode.cause_verify.Call(1, "alerts_list", {"routing": True, "alertname": "X"}, True, json.dumps(reading))]
+    text = "## Root cause\nAn inhibit rule hides the alert; no object fails.\n\n```rca\n" + json.dumps(
+        {"no_fault": False, "causes": [{"resource": "AlertmanagerConfig/monitoring/main", "kind": "config", "started_at": None,
+                                        "evidence": [1]}], "path": ["AlertmanagerConfig/monitoring/main"], "ruled_out": []}) + "\n```"
+    # the tools the chat is really offered for an alert question: twenty, with the log tools whose checks run
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.setenv("AI_ALERT_ROUTING", "true")
+    turn = cause_mode.chat_turn("why didn't the alert reach anyone?", catalog.offer_alert_routing(catalog.module_tools()))
+    offered = [cause_mode.tool_name(t) for t in turn.tools]
+    assert len(offered) == cause_mode.TOOL_LIMIT and {"alerts_list", "prometheus_rules"} <= set(offered)
+    assert cause_mode.cause_verify.check(text, cs, offered=offered) == []
+    assert cause_mode.cause_verify.check("The alert is inhibited by rule-1.", cs, offered=offered) == []
+
+
+def test_the_investigation_turn_is_the_same_with_routing(monkeypatch):
+    def names():
+        return [cause_mode.tool_name(t) for t in cause_mode.investigation_turn(catalog.module_tools()).tools]
+
+    monkeypatch.setenv("AI_CAUSE_MODE", "true")
+    monkeypatch.delenv("AI_CAUSE_TRACE_FIRST", raising=False)  # the shell's value would change the two sides alike or not
+    monkeypatch.delenv("AI_ALERT_ROUTING", raising=False)
+    off = names()
+    monkeypatch.setenv("AI_ALERT_ROUTING", "true")
+    on = [cause_mode.tool_name(t) for t in cause_mode.investigation_turn(catalog.offer_alert_routing(catalog.module_tools())).tools]
+    assert on == off

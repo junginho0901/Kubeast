@@ -1,0 +1,171 @@
+{
+  "id": "k8s-workloads",
+  "title": "Kubernetes workloads",
+  "description": "What each namespace's containers use against what they asked for, and which ones restart.",
+  "tags": [
+    "template",
+    "kubernetes"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "k8s-workloads",
+      "title": "Kubernetes workloads",
+      "description": "What each namespace's containers use against what they asked for, and which ones restart.",
+      "tags": [
+        "template:k8s-workloads"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "namespace",
+          "label": "Namespace",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "kube_pod_info",
+            "label": "namespace"
+          },
+          "refresh": "timeRange"
+        }
+      ],
+      "panels": {
+        "cpu-use": {
+          "title": "CPU used by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval]))",
+              "legend": "{{namespace}}/{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "mem-use": {
+          "title": "Memory in use by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"})",
+              "legend": "{{namespace}}/{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "cpu-req": {
+          "title": "CPU used against requests, by namespace",
+          "kind": "bargauge",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval])) / sum by (namespace) (kube_pod_container_resource_requests{resource=\"cpu\"})",
+              "legend": "{{namespace}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "mem-lim": {
+          "title": "Memory used against limits, by namespace",
+          "kind": "bargauge",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\"}) / sum by (namespace) (kube_pod_container_resource_limits{resource=\"memory\"})",
+              "legend": "{{namespace}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "restarts-top": {
+          "title": "Most restarts in the range",
+          "kind": "table",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "topk(10, sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\"}[$__range])))",
+              "legend": "{{namespace}}/{{pod}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "cpu-use",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "mem-use",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "cpu-req",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "mem-lim",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "restarts-top",
+            "x": 0,
+            "y": 16,
+            "w": 24,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

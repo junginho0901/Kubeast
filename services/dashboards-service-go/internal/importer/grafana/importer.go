@@ -9,6 +9,7 @@ package grafana
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +28,9 @@ const MinSchemaVersion = 16
 // resourceGroup prefixes the apiVersion of a dashboard Grafana serves as a resource.
 const resourceGroup = "dashboard.grafana.app/"
 
+// MaxTitleRunes is the longest title a dashboard of this service has (internal/api maxTitle holds the two equal).
+const MaxTitleRunes = 100
+
 var (
 	ErrNotJSON      = errors.New("not a JSON object")
 	ErrNoPanels     = errors.New("not a Grafana dashboard: no panels")
@@ -43,7 +47,11 @@ type Report struct {
 	Adjusted    []Finding `json:"adjusted"`    // values changed to fit the model
 	Unsupported []Finding `json:"unsupported"` // kept, but the console will not draw or run them
 
+	// Inputs are the constants the file asked for, as ImportWith filled them in.
+	Inputs []Input `json:"-"`
+
 	accounted map[string]string // every object key read: "mapped", "preserved" or "dropped"
+	untitled  bool              // the title gives no name (Untitled)
 	// A schema v2 import accounts through the classic dashboard it was turned into.
 	alias   []pathAlias
 	classic map[string]string
@@ -53,6 +61,11 @@ type Finding struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
 }
+
+// Untitled says the dashboard's title has no ASCII letter or digit, or there is none, so its name is not made from
+// it but is the same for every such dashboard ("imported", "imported-dashboard"): a caller that stores it gives it
+// a name of its own.
+func (r *Report) Untitled() bool { return r.untitled }
 
 // Accounted reports how one source key path was handled ("" if it was not read).
 func (r *Report) Accounted(path string) string {
@@ -72,6 +85,33 @@ type obj = map[string]json.RawMessage
 // or an API envelope {"dashboard": {...}, "meta": {...}}), or a resource Grafana
 // 12+ serves (v1 with the classic spec, or schema v2 — see v2.go).
 func Import(raw []byte) (*model.Dashboard, *Report, error) {
+	return ImportContext(context.Background(), raw)
+}
+
+// ImportContext is Import that stops, with ctx's error, once ctx is done: a request that was cancelled or ran out of
+// time does not keep converting. Both stop with a *TooLargeError at a panel past which the library panels or schema v2
+// elements written out for each reference would make the dashboard larger than a stored one may be.
+func ImportContext(ctx context.Context, raw []byte) (*model.Dashboard, *Report, error) {
+	return ImportWith(ctx, raw, nil)
+}
+
+// ImportWith is ImportContext that first puts a value in place of each ${NAME} of the file's constant inputs (inputs.go):
+// the one sent under NAME, else the file's own default. A value sent for a name the file does not ask for is an
+// *UnknownInputError. The report's Inputs say what was asked and put in.
+func ImportWith(ctx context.Context, raw []byte, values map[string]string) (*model.Dashboard, *Report, error) {
+	raw, inputs, err := fillInputs(raw, values)
+	if err != nil {
+		return nil, nil, err
+	}
+	d, rep, err := importFilled(ctx, raw)
+	if rep != nil {
+		rep.Inputs = inputs
+		rep.noteInputs()
+	}
+	return d, rep, err
+}
+
+func importFilled(ctx context.Context, raw []byte) (*model.Dashboard, *Report, error) {
 	var root obj
 	if err := json.Unmarshal(raw, &root); err != nil || root == nil {
 		return nil, nil, ErrNotJSON
@@ -90,7 +130,7 @@ func Import(raw []byte) (*model.Dashboard, *Report, error) {
 	if av := strOf(root["apiVersion"]); strings.HasPrefix(av, resourceGroup) {
 		switch version := strings.TrimPrefix(av, resourceGroup); {
 		case version == "v2" || version == "v2beta1":
-			return importV2(root, raw, version == "v2beta1")
+			return importV2(ctx, root, raw, version == "v2beta1")
 		case strings.HasPrefix(version, "v2"):
 			return nil, nil, ErrV2Alpha1
 		}
@@ -114,8 +154,12 @@ func Import(raw []byte) (*model.Dashboard, *Report, error) {
 		return nil, nil, ErrNoPanels
 	}
 
-	im := &importer{rep: &Report{accounted: map[string]string{}}, dsVars: map[string]string{}, names: map[string]bool{}, library: libraryDefinitions(root["__elements"])}
+	im := newImporter(ctx)
+	im.library = libraryDefinitions(root["__elements"])
 	d := im.dashboard(root)
+	if im.err != nil {
+		return nil, nil, im.err
+	}
 	uid := strOf(root["uid"])
 	if envelope != nil {
 		// The envelope is the Grafana instance's record of the dashboard (its
@@ -148,19 +192,81 @@ type importer struct {
 	rep     *Report
 	dsVars  map[string]string // data source variable name → store
 	names   map[string]bool   // panel names taken
+	next    map[string]int    // a panel name's base → the number its last panel took (0: the base itself)
 	library map[string]obj    // library panel uid → its definition, from __elements
+	ctx     context.Context
+	err     error                  // why the import stopped: ctx's error, or a *TooLargeError
+	written int                    // the bytes of the library panel definitions written out, once per reference
+	read    []readQuery            // the panels' and query variables' queries, for textboxRegexUses
+	hints   map[string]*layoutHint // what rows and panels also were in a v2 file, by classic path (nil for a classic file)
+}
+
+// TooLargeError is an import whose library panels (or schema v2 elements), written out once for each panel that
+// places them, would hold more than Max bytes, what a stored dashboard may hold (model.MaxStoredBytes): the import
+// stopped once they had come to Bytes. With Inputs it is the strings a file's constants are written into (inputs.go).
+type TooLargeError struct {
+	Bytes, Max int
+	Inputs     bool
+	// Paths: the report's paths of a schema v2 layout would hold more than Max bytes (v2.go).
+	Paths bool
+}
+
+func (e *TooLargeError) Error() string {
+	if e.Paths {
+		return fmt.Sprintf("its layout nests so that the paths naming its items come to more than %d bytes", e.Max)
+	}
+	if e.Inputs {
+		return fmt.Sprintf("its constant inputs, filled in at every ${NAME}, come to more than %d bytes", e.Max)
+	}
+	return fmt.Sprintf("its library panels or elements, written out once for each panel that places them, come to more than %d bytes", e.Max)
+}
+
+// objSize is about the length of o as JSON: its keys and its raw values.
+func objSize(o obj) int {
+	n := 2
+	for k, v := range o {
+		n += len(k) + len(v) + 4
+	}
+	return n
+}
+
+// wrote counts a definition written out once more; past model.MaxStoredBytes the import stops with a *TooLargeError.
+func (im *importer) wrote(n int) {
+	im.written += n
+	if im.err == nil && im.written > model.MaxStoredBytes {
+		im.err = &TooLargeError{Bytes: im.written, Max: model.MaxStoredBytes}
+	}
+}
+
+func newImporter(ctx context.Context) *importer {
+	return &importer{rep: &Report{accounted: map[string]string{}}, dsVars: map[string]string{}, names: map[string]bool{},
+		next: map[string]int{}, ctx: ctx}
+}
+
+// stopped says whether the import is to stop, its context being done; the reason is kept in err.
+func (im *importer) stopped() bool {
+	if im.err == nil && im.ctx != nil {
+		im.err = im.ctx.Err()
+	}
+	return im.err != nil
 }
 
 var dashboardKeys = keys("uid", "id", "title", "tags", "description", "timezone", "graphTooltip", "time", "refresh",
-	"templating", "annotations", "links", "panels", "schemaVersion")
+	"templating", "annotations", "links", "panels", "schemaVersion", "weekStart", "fiscalYearStartMonth", carryAuto, carryQuestions)
 
 func (im *importer) dashboard(root obj) *model.Dashboard {
 	d := &model.Dashboard{APIVersion: model.APIVersion, Kind: model.Kind}
 	// id and version are the database id and save counter of the Grafana it came from.
 	d.Spec.Ext = im.split(root, dashboardKeys, "", map[string]bool{"id": true, "version": true})
 	d.Metadata.Title = strOf(root["title"])
+	im.rep.untitled = nonSlug.ReplaceAllString(strings.ToLower(d.Metadata.Title), "") == ""
 	if d.Metadata.Title == "" {
 		d.Metadata.Title = "Imported dashboard"
+	}
+	// a title is at most 100 characters here (the API's maxTitle); Grafana's is longer: cut at a letter, never inside one, and say so
+	if r := []rune(d.Metadata.Title); len(r) > MaxTitleRunes {
+		d.Metadata.Title = string(r[:MaxTitleRunes])
+		im.adjusted("title", fmt.Sprintf("is longer than %d characters, so it is cut to its first %d", MaxTitleRunes, MaxTitleRunes))
 	}
 	d.Metadata.Name = slug(d.Metadata.Title)
 	d.Metadata.Description = strOf(root["description"])
@@ -189,6 +295,7 @@ func (im *importer) dashboard(root obj) *model.Dashboard {
 		}
 	}
 	d.Spec.Refresh = im.refresh(strOf(root["refresh"]), d.Spec.Ext)
+	im.timePicker(root, d)
 
 	if tpl, ok := asObj(root["templating"]); ok {
 		im.mark("templating.list", "mapped")
@@ -213,10 +320,17 @@ func (im *importer) dashboard(root obj) *model.Dashboard {
 		}
 	}
 
+	d.Spec.Questions = carriedQuestions(root[carryQuestions])
 	d.Spec.Panels = map[string]model.Panel{}
 	var panels []json.RawMessage
 	_ = json.Unmarshal(root["panels"], &panels)
 	im.panels(panels, d)
+	if len(d.Spec.Layout.Items) > 0 {
+		d.Spec.Layout.Auto = carriedAuto(root[carryAuto])
+		if h := im.hints[rootHint]; h != nil {
+			d.Spec.Layout.Auto = h.auto
+		}
+	}
 
 	if ann, ok := asObj(root["annotations"]); ok {
 		var list []json.RawMessage
@@ -245,28 +359,92 @@ func (im *importer) dashboard(root obj) *model.Dashboard {
 		if !ok {
 			continue
 		}
-		if strOf(l["type"]) == "dashboards" {
-			// A link to dashboards by tag: kept whole until the dashboard list exists (v1).
-			d.Spec.Ext[path] = raw
-			im.markAll(l, path, "preserved")
-			im.unsupported(path, "links to dashboards by tag are kept but not shown yet")
+		if strOf(l["type"]) == model.LinkDashboards {
+			// A link to the dashboards that carry its tags: the console lists them from its own dashboard list.
+			ext := im.split(l, keys("title", "type", "tags", "asDropdown", "targetBlank", "keepTime", "includeVars"), path, keys("oneClick"))
+			for k, v := range ext {
+				d.Spec.Ext[path+"."+k] = v
+			}
+			var tags []string
+			_ = json.Unmarshal(l["tags"], &tags)
+			d.Spec.Links = append(d.Spec.Links, model.Link{Title: strOf(l["title"]), Type: model.LinkDashboards, Tags: tags, AsDropdown: boolOf(l["asDropdown"]),
+				NewTab: boolOf(l["targetBlank"]), KeepTime: boolOf(l["keepTime"]), IncludeVars: boolOf(l["includeVars"])})
 			continue
 		}
-		ext := im.split(l, keys("title", "url", "targetBlank", "type"), path, nil)
+		// a dashboard link has no One click in Grafana (v13.3): the key is dropped and reported, not kept in silence
+		ext := im.split(l, keys("title", "url", "targetBlank", "type", "keepTime", "includeVars"), path, keys("oneClick"))
 		for k, v := range ext {
 			d.Spec.Ext[path+"."+k] = v
 		}
-		d.Spec.Links = append(d.Spec.Links, model.Link{Title: strOf(l["title"]), URL: strOf(l["url"]), NewTab: boolOf(l["targetBlank"])})
+		d.Spec.Links = append(d.Spec.Links, model.Link{Title: strOf(l["title"]), URL: strOf(l["url"]), NewTab: boolOf(l["targetBlank"]), KeepTime: boolOf(l["keepTime"]), IncludeVars: boolOf(l["includeVars"])})
 	}
 	if len(d.Spec.Ext) == 0 {
 		d.Spec.Ext = nil
 	}
+	im.textboxRegexUses(d.Spec.Variables)
 	return d
+}
+
+// timePicker reads the settings the model has fields for: the week start, the fiscal year's first month, the now
+// delay and the hidden picker. The rest of the time picker (its refresh intervals, quick ranges) stays in ext; a value
+// the model would refuse is kept there as it came and the field is left at its default.
+func (im *importer) timePicker(root obj, d *model.Dashboard) {
+	if ws := strings.ToLower(strOf(root["weekStart"])); ws != "" {
+		if ws == "saturday" || ws == "sunday" || ws == "monday" {
+			d.Spec.WeekStart = ws
+		} else {
+			d.Spec.Ext["weekStart"] = root["weekStart"]
+			im.adjusted("weekStart", fmt.Sprintf("%q is not saturday, sunday or monday; the week starts on the default (original kept)", ws))
+		}
+	}
+	if m := intOf(root["fiscalYearStartMonth"]); m >= 0 && m <= 11 {
+		d.Spec.FiscalYearStartMonth = m
+	} else {
+		d.Spec.Ext["fiscalYearStartMonth"] = root["fiscalYearStartMonth"]
+		im.adjusted("fiscalYearStartMonth", fmt.Sprintf("%d is not a month from 0 to 11; the fiscal year starts in January (original kept)", m))
+	}
+	tp, ok := asObj(root["timepicker"])
+	if !ok {
+		return
+	}
+	rest := obj{}
+	for k, v := range tp {
+		rest[k] = v
+	}
+	if boolOf(tp["hidden"]) {
+		d.Spec.HideTimePicker = true
+	}
+	delete(rest, "hidden")
+	if nd := strOf(tp["nowDelay"]); nd != "" {
+		if secs, ok := model.RefreshSeconds(nd); ok && secs <= 3600 {
+			d.Spec.NowDelay = nd
+			delete(rest, "nowDelay")
+		} else {
+			im.adjusted("timepicker.nowDelay", fmt.Sprintf("%q is not a delay of at most 1h; no delay is applied (original kept)", nd))
+		}
+	}
+	if len(rest) > 0 {
+		d.Spec.Ext["timepicker"] = mustJSON(rest)
+		return
+	}
+	// everything the time picker held is a field now: it is mapped, not kept
+	delete(d.Spec.Ext, "timepicker")
+	im.mark("timepicker", "mapped")
+	kept := im.rep.Preserved[:0]
+	for _, p := range im.rep.Preserved {
+		if p != "timepicker" {
+			kept = append(kept, p)
+		}
+	}
+	im.rep.Preserved = kept
 }
 
 func (im *importer) refresh(r string, ext obj) string {
 	if r == "" {
 		return ""
+	}
+	if r == model.RefreshAuto {
+		return r
 	}
 	secs, ok := model.RefreshSeconds(r)
 	if !ok {
@@ -277,6 +455,21 @@ func (im *importer) refresh(r string, ext obj) string {
 	if secs < model.MinRefreshSeconds {
 		ext["refresh"] = mustJSON(r)
 		im.adjusted("refresh", fmt.Sprintf("%s raised to %ds, the shortest refresh (original kept)", r, model.MinRefreshSeconds))
+	}
+	return refreshFrom(r)
+}
+
+// refreshFrom is the refresh the import reads of Grafana's: off for one that is not an interval, the shortest refresh
+// for a shorter one.
+func refreshFrom(r string) string {
+	if r == model.RefreshAuto {
+		return r
+	}
+	secs, ok := model.RefreshSeconds(r)
+	switch {
+	case r == "" || !ok:
+		return ""
+	case secs < model.MinRefreshSeconds:
 		return fmt.Sprintf("%ds", model.MinRefreshSeconds)
 	}
 	return r
@@ -287,6 +480,9 @@ func (im *importer) refresh(r string, ext obj) string {
 func (im *importer) panels(list []json.RawMessage, d *model.Dashboard) {
 	var row *model.LayoutRow // the open (expanded) row panels after it belong to
 	for i, raw := range list {
+		if im.stopped() {
+			return
+		}
 		path := fmt.Sprintf("panels[%d]", i)
 		p, ok := asObj(raw)
 		if !ok {
@@ -294,6 +490,7 @@ func (im *importer) panels(list []json.RawMessage, d *model.Dashboard) {
 		}
 		if strOf(p["type"]) == "row" {
 			r := im.row(p, path, d)
+			applyRowHint(&r, im.hints[path])
 			d.Spec.Layout.Rows = append(d.Spec.Layout.Rows, r)
 			row = &d.Spec.Layout.Rows[len(d.Spec.Layout.Rows)-1]
 			if r.Collapsed {
@@ -302,6 +499,9 @@ func (im *importer) panels(list []json.RawMessage, d *model.Dashboard) {
 			continue
 		}
 		name, panel, item := im.panel(p, path)
+		if h := im.hints[path]; h != nil {
+			panel.Show = h.show
+		}
 		d.Spec.Panels[name] = panel
 		if row != nil {
 			row.Items = append(row.Items, item)
@@ -311,10 +511,11 @@ func (im *importer) panels(list []json.RawMessage, d *model.Dashboard) {
 	}
 }
 
-var rowKeys = keys("type", "title", "collapsed", "gridPos", "panels", "repeat")
+var rowKeys = keys("type", "title", "collapsed", "gridPos", "panels", "repeat", carryTab, carryAuto, carryShow, carryVars, carryQuestions)
 
 func (im *importer) row(p obj, path string, d *model.Dashboard) model.LayoutRow {
-	r := model.LayoutRow{Title: strOf(p["title"]), Collapsed: boolOf(p["collapsed"]), Repeat: strOf(p["repeat"])}
+	r := model.LayoutRow{Title: strOf(p["title"]), Collapsed: boolOf(p["collapsed"]), Repeat: strOf(p["repeat"]),
+		Tab: boolOf(p[carryTab]), Auto: carriedAuto(p[carryAuto]), Show: carriedShow(p[carryShow]), Variables: carriedVars(p[carryVars]), Questions: carriedQuestions(p[carryQuestions])}
 	if ext := im.split(p, rowKeys, path, nil); len(ext) > 0 {
 		r.Ext = ext
 	}
@@ -324,8 +525,15 @@ func (im *importer) row(p obj, path string, d *model.Dashboard) model.LayoutRow 
 	var inner []json.RawMessage
 	_ = json.Unmarshal(p["panels"], &inner)
 	for j, raw := range inner {
+		if im.stopped() {
+			break
+		}
 		if ip, ok := asObj(raw); ok {
-			name, panel, item := im.panel(ip, fmt.Sprintf("%s.panels[%d]", path, j))
+			inner := fmt.Sprintf("%s.panels[%d]", path, j)
+			name, panel, item := im.panel(ip, inner)
+			if h := im.hints[inner]; h != nil {
+				panel.Show = h.show
+			}
 			d.Spec.Panels[name] = panel
 			r.Items = append(r.Items, item)
 		}
@@ -334,7 +542,7 @@ func (im *importer) row(p obj, path string, d *model.Dashboard) model.LayoutRow 
 }
 
 var panelKeys = keys("id", "type", "title", "description", "gridPos", "targets", "datasource", "fieldConfig", "options",
-	"transformations", "repeat", "repeatDirection", "maxPerRow", "libraryPanel")
+	"transformations", "repeat", "repeatDirection", "maxPerRow", "libraryPanel", carryShow)
 
 // legacyKinds are old Grafana panel types and the core panel Grafana itself
 // migrates them to when a dashboard loads.
@@ -350,6 +558,7 @@ func (im *importer) panel(p obj, path string) (string, model.Panel, model.Layout
 	var accounted map[string]string
 	var preserved int
 	if inline {
+		im.wrote(objSize(def))
 		p = inlined(stub, def)
 		accounted, preserved = im.rep.accounted, len(im.rep.Preserved)
 		im.rep.accounted = map[string]string{}
@@ -412,6 +621,8 @@ func (im *importer) panel(p obj, path string) (string, model.Panel, model.Layout
 	if v := strOf(p["repeat"]); v != "" {
 		out.Repeat = &model.Repeat{Variable: v, Direction: strOf(p["repeatDirection"]), MaxPerRow: intOf(p["maxPerRow"])}
 	}
+
+	out.Show = carriedShow(p[carryShow])
 
 	item := model.LayoutItem{W: 12, H: 8}
 	if g, ok := asObj(p["gridPos"]); ok {
@@ -525,27 +736,60 @@ func (im *importer) panelName(p obj, title string) string {
 	} else {
 		base = "panel"
 	}
+	// The first free of base, base-2, base-3 …: the names taken only grow, so every one up to the name a base's last
+	// panel took stays taken and its next panel starts there (two tries a panel, not one per panel before it).
+	if im.next == nil {
+		im.next = map[string]int{} // the exporter's namer (export.go) makes the importer bare
+	}
+	n := im.next[base] // 0: base itself
 	name := base
-	for n := 2; im.names[name]; n++ {
+	if n > 0 {
 		name = fmt.Sprintf("%s-%d", base, n)
 	}
+	for im.names[name] {
+		n = max(n+1, 2)
+		name = fmt.Sprintf("%s-%d", base, n)
+	}
+	im.next[base] = n
 	im.names[name] = true
 	return name
 }
 
-var targetKeys = keys("refId", "expr", "query", "legendFormat", "instant", "interval", "hide", "datasource")
+var (
+	targetKeys = keys("refId", "expr", "query", "legendFormat", "instant", "interval", "hide", "datasource")
+	// a Prometheus target's exemplar: true is the model's exemplar field, read from there and not kept in ext as well
+	exemplarTargetKeys = keys("refId", "expr", "query", "legendFormat", "instant", "interval", "hide", "datasource", "exemplar")
+)
 
 func (im *importer) query(t obj, path, panelStore string) model.Query {
-	q := model.Query{RefID: strOf(t["refId"]), Legend: strOf(t["legendFormat"]), Instant: boolOf(t["instant"]), MinStep: strOf(t["interval"]), Hide: boolOf(t["hide"])}
-	q.Ext = im.split(t, targetKeys, path, nil)
 	store := panelStore
-	if raw, ok := t["datasource"]; ok && string(raw) != "null" {
-		q.Ext["datasource"] = raw
-		if s, known := im.storeOf(raw, path+".datasource"); known {
+	ds, named := t["datasource"]
+	named = named && string(ds) != "null"
+	if named {
+		if s, known := im.storeOf(ds, path+".datasource"); known {
 			store = s
 		}
 	}
+	known := targetKeys
+	// exemplar: false, or on a target of another store, stays in ext as it came: the field holds an exemplar that is on
+	exemplar := store == model.StorePrometheus && string(bytes.TrimSpace(t["exemplar"])) == "true"
+	if exemplar {
+		known = exemplarTargetKeys
+	}
+	q := model.Query{RefID: strOf(t["refId"]), Legend: strOf(t["legendFormat"]), Instant: boolOf(t["instant"]), Exemplar: exemplar, MinStep: strOf(t["interval"]), Hide: boolOf(t["hide"])}
+	q.Ext = im.split(t, known, path, nil)
+	if named {
+		q.Ext["datasource"] = ds
+	}
 	q.Store = store
+	if store == model.StoreVictoriaLogs {
+		// the plugin's queryType (kept in ext) says the read: stats one time, statsRange a series, instant raw lines (the reverse of Loki)
+		qt := strOf(t["queryType"])
+		q.Instant = qt == "stats"
+		if qt == "hits" {
+			im.unsupported(path, "VictoriaLogs hits query is kept but not run")
+		}
+	}
 	switch store {
 	case model.StoreTempo:
 		q.Expr = strOf(t["query"]) // TraceQL
@@ -557,6 +801,7 @@ func (im *importer) query(t obj, path, panelStore string) model.Query {
 		if raw, ok := t["query"]; ok {
 			q.Ext["query"] = raw
 		}
+		im.read = append(im.read, readQuery{path: path + ".expr", expr: q.Expr, store: store})
 	}
 	if store == "" {
 		im.unsupported(path, "data source the console has no store for; the query is kept but not run")
@@ -581,6 +826,7 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 		}
 		f := &out.FieldDefaults
 		f.Unit, f.DisplayName, f.NoValue = strOf(def["unit"]), strOf(def["displayName"]), strOf(def["noValue"])
+		im.unit(f.Unit, dp+".unit")
 		f.Min, f.Max = floatPtr(def["min"]), floatPtr(def["max"])
 		if v := floatPtr(def["decimals"]); v != nil {
 			n := int(*v)
@@ -589,17 +835,24 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 		_ = json.Unmarshal(def["mappings"], &f.Mappings)
 		var links []obj
 		_ = json.Unmarshal(def["links"], &links)
-		for _, l := range links {
-			f.Links = append(f.Links, model.Link{Title: strOf(l["title"]), URL: strOf(l["url"]), NewTab: boolOf(l["targetBlank"])})
+		oneClick := -1
+		for i, l := range links {
+			one := boolOf(l["oneClick"])
+			if one && oneClick >= 0 {
+				// a panel has one One click link: the first stays on, the others are written off
+				one = false
+				im.adjusted(fmt.Sprintf("%s.links[%d].oneClick", dp, i), fmt.Sprintf("a panel has one One click link, and links[%d] is already one; this one is off", oneClick))
+			} else if one {
+				oneClick = i
+			}
+			f.Links = append(f.Links, model.Link{Title: strOf(l["title"]), URL: strOf(l["url"]), NewTab: boolOf(l["targetBlank"]), OneClick: one})
 		}
 		if c, ok := asObj(def["color"]); ok {
-			f.Color = &model.Color{Mode: strOf(c["mode"])}
+			f.Color = colorFrom(c)
 			if fixed := strOf(c["fixedColor"]); fixed != "" {
-				token, exact := Token(fixed)
-				f.Color.Token = token
-				if !exact {
+				if _, exact := Token(fixed); !exact {
 					out.Ext["fieldConfig.defaults.color"] = def["color"]
-					im.adjusted(dp+".color.fixedColor", fmt.Sprintf("%s drawn as the theme colour %s (original kept)", fixed, token))
+					im.adjusted(dp+".color.fixedColor", fmt.Sprintf("%s drawn as the theme colour %s (original kept)", fixed, f.Color.Token))
 				}
 			}
 			if !onlyKeys(c, "mode", "fixedColor") {
@@ -607,14 +860,11 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 			}
 		}
 		if th, ok := asObj(def["thresholds"]); ok {
-			t := &model.Thresholds{Mode: strOf(th["mode"])}
-			if t.Mode != "percentage" && t.Mode != "absolute" {
-				// Grafana draws every mode but percentage as absolute (thresholds.ts, v13.3.0).
-				if t.Mode != "" {
+			if mode := strOf(th["mode"]); mode != "percentage" && mode != "absolute" {
+				if mode != "" {
 					out.Ext["fieldConfig.defaults.thresholds.mode"] = th["mode"]
 				}
-				im.adjusted(dp+".thresholds.mode", fmt.Sprintf("mode %q read as absolute, as Grafana draws it", t.Mode))
-				t.Mode = "absolute"
+				im.adjusted(dp+".thresholds.mode", fmt.Sprintf("mode %q read as absolute, as Grafana draws it", mode))
 			}
 			var steps []obj
 			_ = json.Unmarshal(th["steps"], &steps)
@@ -622,12 +872,8 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 			whole := !onlyKeys(th, "mode", "steps")
 			for _, s := range steps {
 				whole = whole || !onlyKeys(s, "color", "value")
-				token, exact := Token(strOf(s["color"]))
-				if token == "" {
-					token = "neutral"
-				}
+				_, exact := Token(strOf(s["color"]))
 				changed = changed || !exact
-				t.Steps = append(t.Steps, model.ThresholdStep{Value: floatPtr(s["value"]), Color: token})
 			}
 			if changed {
 				out.Ext["fieldConfig.defaults.thresholds"] = def["thresholds"]
@@ -635,7 +881,7 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 			} else if whole {
 				out.Ext["fieldConfig.defaults.thresholds"] = def["thresholds"] // keys beyond mode, steps, color and value
 			}
-			f.Thresholds = t
+			f.Thresholds = thresholdsFrom(th)
 		}
 	}
 	var overrides []obj
@@ -645,7 +891,7 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 		im.markObj(o, op, keys("matcher", "properties"))
 		var m obj
 		_ = json.Unmarshal(o["matcher"], &m)
-		kind := map[string]string{"byName": model.MatchByName, "byRegexp": model.MatchByRegexp, "byType": model.MatchByType,
+		kind := map[string]string{"byName": model.MatchByName, "byNames": model.MatchByNames, "byRegexp": model.MatchByRegexp, "byType": model.MatchByType,
 			"byFrameRefID": model.MatchByRefID, "byValue": model.MatchByValue}[strOf(m["id"])]
 		if kind == "" {
 			out.Ext[fmt.Sprintf("fieldConfig.overrides[%d]", i)] = mustJSON(o)
@@ -658,16 +904,64 @@ func (im *importer) fieldConfig(fc obj, path string, out *model.Panel) {
 		for _, pr := range props {
 			if id := strOf(pr["id"]); id != "" {
 				ov.Set[id] = pr["value"]
+				if id == "unit" {
+					im.unit(strOf(pr["value"]), op+".unit")
+				}
 			}
 		}
 		out.Overrides = append(out.Overrides, ov)
 	}
 }
 
-// runTransforms are the transformations the console runs in v0 (Grafana's most
-// used); the rest are kept on the panel and reported.
-var runTransforms = keys("reduce", "organize", "merge", "joinByField", "filterFieldsByName", "filterByValue", "groupBy",
-	"calculateField", "renameByRegex", "sortBy", "labelsToFields")
+// drawnUnits are the units the console converts (frontend `format.ts` UNITS); another is written after the number.
+var drawnUnits = keys("", "none", "string", "short", "percent", "percentunit", "bytes", "decbytes", "bits", "decbits", "kbytes", "mbytes",
+	"gbytes", "tbytes", "deckbytes", "decmbytes", "decgbytes", "bps", "Bps", "binBps", "binbps", "reqps", "rps", "wps", "iops",
+	"ops", "cps", "pps", "eps", "locale", "s", "ms", "µs", "ns", "m", "h", "d", "hertz", "celsius", "bool", "bool_yes_no", "bool_on_off")
+
+func (im *importer) unit(u, path string) {
+	if drawnUnits[u] || strings.HasPrefix(u, "suffix:") || strings.HasPrefix(u, "prefix:") || strings.HasPrefix(u, "si:") || strings.HasPrefix(u, "count:") {
+		return
+	}
+	im.unsupported(path, fmt.Sprintf("unit %q is not converted: the number is shown with its name after it", u))
+}
+
+// colorFrom is the colour the import reads of a field's colour object: its mode and the theme colour of its fixed
+// colour, the nearest one when no theme colour is that colour.
+func colorFrom(c obj) *model.Color {
+	out := &model.Color{Mode: strOf(c["mode"])}
+	if fixed := strOf(c["fixedColor"]); fixed != "" {
+		out.Token, _ = Token(fixed)
+	}
+	return out
+}
+
+// thresholdsFrom is the thresholds the import reads of a field's thresholds object: every mode but percentage read as
+// absolute, as Grafana draws it (thresholds.ts, v13.3.0), and each step's colour the nearest theme colour (neutral for
+// none).
+func thresholdsFrom(th obj) *model.Thresholds {
+	t := &model.Thresholds{Mode: strOf(th["mode"])}
+	if t.Mode != "percentage" {
+		t.Mode = "absolute"
+	}
+	var steps []obj
+	_ = json.Unmarshal(th["steps"], &steps)
+	for _, s := range steps {
+		token, _ := Token(strOf(s["color"]))
+		if token == "" {
+			token = "neutral"
+		}
+		t.Steps = append(t.Steps, model.ThresholdStep{Value: floatPtr(s["value"]), Color: token})
+	}
+	return t
+}
+
+// runTransforms are the transformations the console runs in the browser (frontend
+// `transforms/index.ts` OPS holds the same ids); the rest are kept on the panel and reported.
+var runTransforms = keys("reduce", "organize", "merge", "joinByField", "seriesToColumns", "ensureColumns", "filterFieldsByName",
+	"filterByRefId", "filterByValue", "limit", "groupBy", "calculateField", "renameByRegex", "sortBy", "labelsToFields",
+	"seriesToRows", "concatenate", "convertFieldType", "extractFields", "histogram", "transpose", "partitionByValues",
+	"formatString", "noop", "order", "rename", "formatTime", "groupingToMatrix", "rowsToFields", "joinByLabels", "regression", "timeSeriesTable", "prepareTimeSeries",
+	"smoothing", "groupToNestedTable", "heatmap", "configFromData", "fieldLookup", "spatial")
 
 func (im *importer) transform(t obj, path string) model.Transform {
 	out := model.Transform{ID: strOf(t["id"]), Options: t["options"], Disabled: boolOf(t["disabled"])}
@@ -739,6 +1033,7 @@ func (im *importer) variable(v obj, path string) model.Variable {
 		}
 		out.Kind, out.Store = model.VarQuery, store
 		out.Query = variableQuery(queryText, store)
+		im.read = append(im.read, readQuery{path: path + ".query", expr: queryText, store: store})
 		if store == "" {
 			im.unsupported(path, "query variable on a data source the console has no store for")
 			out.Store = model.StorePrometheus // keeps the document valid; the original is in ext
@@ -762,6 +1057,8 @@ func (im *importer) variable(v obj, path string) model.Variable {
 		}
 	case "adhoc":
 		out.Kind = model.VarAdhoc
+	case "groupby":
+		out.Kind = model.VarGroupBy
 	default:
 		out.Kind = model.VarConstant
 		out.Ext["grafanaType"] = mustJSON(typ)
@@ -787,6 +1084,9 @@ func isClusterVar(name string) bool {
 func variableQuery(q, store string) *model.VariableQuery {
 	if store == model.StoreLoki {
 		return &model.VariableQuery{Fn: "logql", Expr: q}
+	}
+	if store == model.StoreVictoriaLogs {
+		return &model.VariableQuery{Fn: "logsql", Expr: q}
 	}
 	if m := reLabelValues.FindStringSubmatch(q); m != nil {
 		return &model.VariableQuery{Fn: "label_values", Expr: m[1], Label: m[2]}
@@ -851,6 +1151,8 @@ func storeOfType(t string) string {
 		return model.StoreTempo
 	case "alertmanager":
 		return model.StoreAlertmanager
+	case vlPluginID, "victorialogs":
+		return model.StoreVictoriaLogs
 	}
 	return ""
 }
@@ -894,7 +1196,7 @@ func (im *importer) storeOf(raw json.RawMessage, path string) (store string, kno
 		return "", false
 	}
 	lower := strings.ToLower(name)
-	for _, t := range []string{"prometheus", "loki", "tempo", "alertmanager"} {
+	for _, t := range []string{"victorialogs", "prometheus", "loki", "tempo", "alertmanager"} {
 		if strings.Contains(lower, t) {
 			im.adjusted(path, fmt.Sprintf("data source %q taken as %s from its name", name, t))
 			return storeOfType(t), true
@@ -956,17 +1258,17 @@ func (im *importer) nameQueries(qs []model.Query, paths []string) {
 	for _, q := range qs {
 		used[q.RefID] = true
 	}
+	// The names used only grow, so the first free one never comes before the last one given: n goes on from there.
+	n := 0
 	for i := range qs {
 		if qs[i].RefID != "" {
 			continue
 		}
-		for n := 0; ; n++ {
-			if id := refID(n); !used[id] {
-				qs[i].RefID, used[id] = id, true
-				im.adjusted(paths[i]+".refId", "no refId: named "+id+", as Grafana names it")
-				break
-			}
+		for ; used[refID(n)]; n++ {
 		}
+		id := refID(n)
+		qs[i].RefID, used[id] = id, true
+		im.adjusted(paths[i]+".refId", "no refId: named "+id+", as Grafana names it")
 	}
 }
 
@@ -1079,7 +1381,7 @@ func floatPtr(raw json.RawMessage) *float64 {
 }
 
 func mustJSON(v any) json.RawMessage {
-	b, _ := json.Marshal(v)
+	b, _ := marshalPlain(v)
 	return b
 }
 
@@ -1096,4 +1398,20 @@ func slug(title string) string {
 		return "imported"
 	}
 	return s
+}
+
+// noteInputs adds to Adjusted one line for the inputs that were filled in and one for each that had no value.
+func (r *Report) noteInputs() {
+	var filled []string
+	for _, in := range r.Inputs {
+		switch {
+		case in.Empty && in.Used:
+			r.Adjusted = append(r.Adjusted, Finding{Path: "__inputs." + in.Name, Reason: "has no value and no default, so ${" + in.Name + "} stays in the dashboard as text"})
+		case !in.Empty && in.Used:
+			filled = append(filled, in.Name)
+		}
+	}
+	if len(filled) > 0 {
+		r.Adjusted = append(r.Adjusted, Finding{Path: "__inputs", Reason: fmt.Sprintf("%d constant inputs were filled in (%s)", len(filled), strings.Join(filled, ", "))})
+	}
 }

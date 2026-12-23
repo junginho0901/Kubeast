@@ -1,6 +1,7 @@
 import Editor from '@/components/monaco/CodeEditor'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import HelmSectionFailure from './HelmSectionFailure'
 import { useTranslation } from 'react-i18next'
 import { api, type HelmSection } from '@/services/api'
 
@@ -33,6 +34,9 @@ export default function SectionTab({
       </div>
     )
   }
+
+  // a read that failed or was refused says so, never an empty "None"
+  if (q.isError && !q.data) return <HelmSectionFailure section={section} error={q.error} />
 
   const content = q.data?.content ?? ''
   // notes can be markdown-ish with special chars and rarely needs

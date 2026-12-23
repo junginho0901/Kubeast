@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { InfiniteData } from '@tanstack/react-query'
 import { api, Session } from '@/services/api'
@@ -25,6 +26,11 @@ export function useSessionMutations({
   selectedSessionId,
 }: Params) {
   const queryClient = useQueryClient()
+  const screen = useRef(true)
+  useEffect(() => {
+    screen.current = true
+    return () => { screen.current = false }
+  }, [])
 
   // 세션 생성 (첫 질문에서만 필요)
   const createSessionMutation = useMutation({
@@ -51,6 +57,8 @@ export function useSessionMutations({
       return { previousSessions, optimisticId }
     },
     onSuccess: (newSession, _vars, ctx) => {
+      // the screen went while it was made: no question is sent to it (it is back in the input), so the empty one goes
+      if (!screen.current) return api.deleteSession(newSession.id).catch(() => undefined)
       // optimistic session을 실제 session으로 교체 (세션 목록 깜빡임 방지)
       if (ctx?.optimisticId) {
         setPinnedSessions((prev) => {

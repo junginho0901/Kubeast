@@ -26,6 +26,8 @@ const (
 	AuditChainAnchor int64 = 7_432_119_028
 	// k8s-service's writer of clusters.health_status ("kubeast-health-status")
 	HealthStatus int64 = 0x6b62686c74687374
+	// dashboards-service's sweep of temporary dashboards that have ended (internal/temporary, "kbdashex")
+	DashboardsExpire int64 = 0x6b62646173686578
 )
 
 // releaseWait bounds the unlock and the close of the lock's connection at the end of a turn, which have a context of

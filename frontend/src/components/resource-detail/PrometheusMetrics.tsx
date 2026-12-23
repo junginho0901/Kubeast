@@ -1,6 +1,9 @@
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
+import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
+import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
 import { Tx } from './DetailCommon'
+import { useDetailLabel } from './useDetailLabel'
 
 /**
  * A horizontal metric bar with label, value text, and color-coded progress bar. A null value (Prometheus answered NaN
@@ -94,7 +97,11 @@ export function PrometheusSection({
   failure?: unknown
 }) {
   const features = useClusterFeatures()
-  if (features.data?.prometheus?.namespaceLimited) {
+  const dl = useDetailLabel()
+  const namespaceLimited = !!features.data?.prometheus?.namespaceLimited
+  const notAnswering = !namespaceLimited && !available && failure ? failureText(failure) : null
+  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(dl(title), dl('Prometheus did not answer: {{reason}}', { reason: notAnswering }), notAnswering) : null)
+  if (namespaceLimited) {
     return (
       <div className="mt-4 border-t border-hairline pt-4" data-testid="prometheus-namespace-limited">
         <h3 className="text-lg font-semibold text-ink mb-2"><Tx>{title}</Tx></h3>

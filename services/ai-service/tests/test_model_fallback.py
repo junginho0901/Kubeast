@@ -93,6 +93,14 @@ async def test_a_refusal_that_passes_with_another_provider_moves_to_the_next_con
         ("ai.model.fallback", "a", {"from": "a", "to": "b", "kind": kind})]
 
 
+async def test_the_row_of_a_move_keeps_no_name_holding_a_key(fresh):
+    key = "sk-" + "MadeUp0000000000000000"  # made up, put together so the file holds no key
+    a, b = FakeClient(refusal(429)), FakeClient("from b")
+    await chain(a, b, names=(key, f"b {key}")).chat.completions.create(model="m", messages=[])
+    assert [(r["target_id"], r["after"]) for r in fresh.audit] == [
+        ("(not recorded)", {"from": "(not recorded)", "to": "(not recorded)", "kind": "rate"})]
+
+
 async def test_the_busy_claude_code_slots_move_too(fresh):
     err = RuntimeError("busy")
     err.busy = True

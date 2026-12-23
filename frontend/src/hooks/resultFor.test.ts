@@ -8,7 +8,7 @@ import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHook
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 const fill = (text: string, values?: Record<string, unknown>) => text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values?.[name] ?? ''))
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, a?: unknown, b?: Record<string, unknown>) => (typeof a === 'string' ? fill(a, b) : (a as { defaultValue?: string } | undefined)?.defaultValue ?? key) }),
+  useTranslation: () => ({ t: (key: string, a?: unknown, b?: Record<string, unknown>) => (typeof a === 'string' ? fill(a, b) : fill((a as { defaultValue?: string } | undefined)?.defaultValue ?? key, a as Record<string, unknown> | undefined)) }),
 }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }) }))
@@ -25,7 +25,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 
 import { api } from '@/services/api'
 import { LogFilesView } from '@/components/LogFilesView'
-import { PodLogsTab } from '@/pages/cluster-view/PodLogsTab'
+import PodLogView from '@/components/logs/PodLogView'
 
 // the EventSources the views open, each firing what the test says
 class FakeEventSource {
@@ -95,15 +95,14 @@ describe('the log files box', () => {
 
 describe('a pod\'s Logs tab', () => {
   const pod = { name: 'web-0', namespace: 'shop', containers: [{ name: 'app' }, { name: 'sidecar' }] }
-  const tr = (_key: string, fallback: string, values?: Record<string, unknown>) => fill(fallback, values)
   const errorLine = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'pod-logs-download-error')
 
   async function failedDownload() {
     vi.spyOn(api, 'getPodLogs').mockRejectedValue(Object.assign(new Error('Request failed with status code 403'), { response: { status: 403, data: { detail: 'pods/log is forbidden' } } }))
-    const tab = { props: { pod, selectedContainer: 'app', onSelectContainer: () => {}, containerSearchQuery: '', onContainerSearchChange: () => {}, tr } }
-    const render = () => fakeRender(() => PodLogsTab(tab.props))
+    const tab = { props: { pod, selectedContainer: 'app' } }
+    const render = () => fakeRender(() => PodLogView({ namespace: pod.namespace, pod: pod.name, container: tab.props.selectedContainer, defaultMode: 'follow' }))
     const tree = render()
-    const download = elementsOf(tree, (p, type) => type === 'button' && textsOf(p.children).includes('Download'))
+    const download = elementsOf(tree, (p) => p['data-testid'] === 'log-download')
     expect(download, 'the Download button').toHaveLength(1)
     await (download[0].props.onClick as () => Promise<void>)()
     const after = render()

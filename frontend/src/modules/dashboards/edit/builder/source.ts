@@ -1,0 +1,158 @@
+// What the builder reads from the store: metric names with their type and help, a metric's label names, a label's
+// values. The same scoped routes and the same cache keys as Explore's suggestions (explore/source.ts), so a list Explore
+// has just read is not read again, and each is kept a minute by the caller's `read` (the query client's fetchQuery).
+// Nothing is sent but names the person picked, each checked against Prometheus's name rules; the one thing sent as a
+// selector is the metric with the `=` filters already chosen, written by selectorText with its values quoted.
+
+import type { TFunction } from 'i18next'
+import { queryApi, type MetricInfo } from '../../api'
+import { dashboardQueries } from '../../queries'
+import { LABEL_NAME, METRIC_NAME } from '../../explore/completion'
+import { METRIC_NAMES_MAX, type CachedRead } from '../../explore/source'
+import type { LabelFilter } from './model'
+import { selectorText } from './promql'
+
+export const BUILDER_CACHE_MS = 60_000
+// What one panel's builder may read from the store before it answers from what it has: the budget of the editor's
+// "a new panel reads at most 20 times" (S2). Names already read cost none.
+export const BUILDER_READ_BUDGET = 20
+
+export interface NamesAnswer {
+  items: string[]
+  truncated: boolean
+  // why the store's names could not be read; the answer is then what was known
+  failed?: string
+  // what the store warned about the read: the list may miss names
+  warnings?: string[]
+}
+
+export interface MetricsAnswer {
+  items: MetricInfo[]
+  truncated: boolean
+  failed?: string
+  warnings?: string[]
+}
+
+/** The line under a list of names: the store's warnings first, else that the list was cut or the budget is spent. */
+export function listNote(t: TFunction, answer: NamesAnswer | MetricsAnswer, cut = 'dashboards.builder.cut'): string | undefined {
+  if (answer.warnings?.length) return t('dashboards.panel.storeWarnings', { warnings: answer.warnings.join('; ') })
+  if (answer.truncated) return t(cut)
+  return answer.failed === 'budget' ? t('dashboards.builder.budget') : undefined
+}
+
+/** What one instant read of a step's query came to: how many series, and the first one's value. */
+export interface PreviewAnswer {
+  series: number
+  sample?: number | null
+  failed?: string
+}
+
+type Api = Pick<typeof queryApi, 'metrics' | 'labels'> & Partial<Pick<typeof queryApi, 'instant'>>
+
+export interface BuilderSourceOptions {
+  cluster: string
+  read: CachedRead
+  since?: string
+  maxReads?: number
+  api?: Api
+  // the registered name of the metrics store the names are read from (unset = the cluster's default store; a name sits last in each key)
+  store?: string
+}
+
+export interface BuilderSource {
+  metrics(search: string): Promise<MetricsAnswer>
+  labelNames(metric: string): Promise<NamesAnswer>
+  labelValues(label: string, metric: string, others?: LabelFilter[]): Promise<NamesAnswer>
+  /** One instant read of a query, only when asked for (the explain view's step button); it counts against the read budget. */
+  preview?(query: string): Promise<PreviewAnswer>
+  /** Reads that went to the store (not those a kept answer served). */
+  reads(): number
+}
+
+class OverBudget extends Error {}
+
+function reason(err: unknown): string {
+  if (err instanceof OverBudget) return 'budget'
+  const e = err as { response?: { data?: { detail?: unknown } }; message?: string }
+  const detail = e?.response?.data?.detail
+  return typeof detail === 'string' && detail.trim() ? detail.trim() : e?.message || String(err)
+}
+
+const nameOf = (m: MetricInfo | string): MetricInfo => (typeof m === 'string' ? { name: m } : m)
+
+export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_READ_BUDGET, api = queryApi, store }: BuilderSourceOptions): BuilderSource {
+  let count = 0
+  const named = store ? [store] : []
+  // one metric list per word, so a longer word is cut from a shorter word's whole answer
+  const known = new Map<string, { items: MetricInfo[]; truncated: boolean; warnings?: string[] }>()
+
+  const counted = <T>(key: unknown[], run: () => Promise<T>): Promise<T> =>
+    read(key, () => {
+      if (count >= maxReads) return Promise.reject(new OverBudget())
+      count += 1
+      return dashboardQueries.run(run)
+    })
+
+  async function metrics(search: string): Promise<MetricsAnswer> {
+    const pattern = search.trim().toLowerCase()
+    if (pattern && !/^[a-z0-9_:]+$/.test(pattern)) return { items: [], truncated: false }
+    for (let k = pattern.length; k >= 0; k--) {
+      const prior = known.get(pattern.slice(0, k))
+      if (prior && ((!prior.truncated && !prior.warnings) || k === pattern.length)) {
+        return { items: prior.items.filter((m) => m.name.toLowerCase().includes(pattern)), truncated: prior.truncated && k === pattern.length, warnings: prior.warnings }
+      }
+    }
+    try {
+      const answer = await counted(['dashboards', 'explore', 'metrics', cluster, pattern, ...named], () => api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store))
+      const items = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
+      const truncated = !!answer.truncated
+      known.set(pattern, { items, truncated, warnings: answer.warnings })
+      return { items, truncated, warnings: answer.warnings }
+    } catch (err) {
+      return { items: [], truncated: false, failed: reason(err) }
+    }
+  }
+
+  async function labelNames(metric: string): Promise<NamesAnswer> {
+    const selector = METRIC_NAME.test(metric) ? metric : undefined
+    try {
+      const answer = await counted(['dashboards', 'explore', 'labels', cluster, selector ?? '', `${since}`, ...named], () => api.labels(cluster, { selector, since, source: store }))
+      return { items: (answer.names ?? []).filter((n) => n !== '__name__'), truncated: !!answer.truncated, warnings: answer.warnings }
+    } catch (err) {
+      return { items: [], truncated: false, failed: reason(err) }
+    }
+  }
+
+  async function labelValues(label: string, metric: string, others: LabelFilter[] = []): Promise<NamesAnswer> {
+    if (!LABEL_NAME.test(label)) return { items: [], truncated: false }
+    const narrowing = others.filter((f) => f.op === '=' && f.value !== '' && f.label !== label && LABEL_NAME.test(f.label))
+    const selector = METRIC_NAME.test(metric) ? selectorText({ metric, labels: narrowing, operations: [] }) : undefined
+    try {
+      const answer = await counted(['dashboards', 'explore', 'labelValues', cluster, label, selector ?? '', since, ...named], () => api.labels(cluster, { label, selector, since, source: store }))
+      return { items: answer.values ?? [], truncated: !!answer.truncated, warnings: answer.warnings }
+    } catch (err) {
+      return { items: [], truncated: false, failed: reason(err) }
+    }
+  }
+
+  async function preview(query: string): Promise<PreviewAnswer> {
+    const instant = api.instant
+    if (!instant) return { series: 0, failed: 'unavailable' }
+    if (count >= maxReads) return { series: 0, failed: 'budget' }
+    count += 1
+    try {
+      const answer = await dashboardQueries.run(() => instant(cluster, query, Math.floor(Date.now() / 1000), undefined, undefined, store))
+      const results = answer.available === false ? [] : (answer.results ?? [])
+      return { series: results.length, sample: results[0]?.value }
+    } catch (err) {
+      return { series: 0, failed: reason(err) }
+    }
+  }
+
+  return { metrics, labelNames, labelValues, preview, reads: () => count }
+}
+
+/** A kept read for the builder: the query client's fetchQuery, a minute. */
+export function cachedRead(client: { fetchQuery: (o: { queryKey: unknown[]; queryFn: () => Promise<unknown>; staleTime: number }) => Promise<unknown> }): CachedRead {
+  return <T,>(key: unknown[], run: () => Promise<T>) => client.fetchQuery({ queryKey: key, queryFn: run, staleTime: BUILDER_CACHE_MS }) as Promise<T>
+}

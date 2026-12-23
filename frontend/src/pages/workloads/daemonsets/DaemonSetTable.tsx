@@ -19,6 +19,7 @@ import {
 import { workloadStatusLabel, workloadStatusTitle } from '@/utils/workloadStatus'
 import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
+import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 import { WorkloadRowMenu, WorkloadRowMenuHead } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
@@ -51,6 +52,8 @@ interface Props {
   firstRowRef: RefObject<HTMLTableRowElement | null>
   openDetail: (args: OpenDetailArgs) => void
   tr: (key: string, fallback: string, options?: Record<string, any>) => string
+  /** the check column of a bulk choice; none for a person who may do no bulk action */
+  bulk?: BulkColumn<DaemonSetInfo> | null
 }
 
 export function DaemonSetTable({
@@ -73,6 +76,7 @@ export function DaemonSetTable({
   firstRowRef,
   openDetail,
   tr,
+  bulk,
 }: Props) {
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
@@ -88,7 +92,7 @@ export function DaemonSetTable({
   }
 
   const rowActions = useWorkloadRowActions('DaemonSet')
-  const columnCount = 10 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0)
+  const columnCount = 10 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0) + (bulk ? 1 : 0)
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
   const renderSortIcon = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) return null
@@ -103,8 +107,9 @@ export function DaemonSetTable({
         <table className="w-full text-sm min-w-[1320px] table-fixed">
           <thead ref={theadRef} className="text-slate-400">
             <tr>
+              {bulk && <BulkHeadCell column={bulk} />}
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[140px]">{tr('daemonsets.table.namespace', 'Namespace')}</th>
+                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('daemonsets.table.namespace', 'Namespace')}</th>
               )}
               <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>
@@ -168,6 +173,7 @@ export function DaemonSetTable({
                   rawJson: daemonSetToWorkloadRawJson(daemonset),
                 }))}
               >
+                {bulk && <BulkCell column={bulk} row={daemonset} />}
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={daemonset.namespace}>{daemonset.namespace}</td>}
                 <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{daemonset.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{daemonset.ready}/{daemonset.desired}</td>
@@ -212,7 +218,7 @@ export function DaemonSetTable({
         </table>
         {rowActions.element}
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedDaemonSetsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/daemonsets" currentPage={currentPage} totalPages={totalPages} total={sortedDaemonSetsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

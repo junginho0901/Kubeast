@@ -38,7 +38,7 @@ export default function PolicyViolations({ kind, namespace, name, apiVersion }: 
   const selectorError = view.show === 'rows' ? view.selectorError : undefined
   const clusterReportsError = view.show === 'rows' ? view.clusterReportsError : undefined
   useAIContext(view.show === 'rows' ? {
-    source: 'PolicyViolations',
+    source: 'PolicyViolations', part: true,
     summary: `Policy violations of ${kind} ${name}: ${view.rows.length}`,
     data: {
       rows: view.rows.map((r) => ({ result: r.result, policy: r.policy, rule: r.rule, severity: r.severity, kind: r.kind, name: r.name, message: r.message })),

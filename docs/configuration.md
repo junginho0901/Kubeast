@@ -100,6 +100,18 @@ auth:
   accessHelp:
     text: ""
     url: ""
+  # One-time codes for registering a cluster from a laptop. Register cluster → CLI makes a code and shows one command:
+  # kubeast-cluster-add.sh (served at /downloads/) applies the target RBAC (the same text Register cluster shows), creates
+  # a service account token, hands the kubeconfig it made to Kubeast with the code and waits for the window to register.
+  # The three routes the script calls take no sign-in, only the code in the X-Kubeast-Register-Code header, so this is off
+  # unless you turn it on; off, they and the CLI tab answer 404. A code is 256 random bits, kept as a hash, works once,
+  # expires after ttlMinutes (1 to 120), and the kubeconfig sent with it is deleted once the registration used it or the
+  # code expired. Needs auth.impersonation.enabled for the install text. The routes count requests per source address
+  # (30 a minute); behind an Ingress or load balancer set gateway.trustedProxies, or every caller is one source.
+  # Register cluster shows its CLI tab only while this and auth.impersonation.enabled are on (GET /system/deployment-mode).
+  clusterRegisterCodes:
+    enabled: false
+    ttlMinutes: 15
 
 # EKS: the IRSA role the k8s-service and tool-server pods use to run aws-iam-authenticator, and the STS region
 aws:
@@ -146,6 +158,9 @@ metrics:
 # Node shell (privileged debug pod), off by default. When on, it uses a dedicated namespace and an image
 # allow list (the first entry is the default). Images are pulled with IfNotPresent, so pin the version
 # (or use an internal mirror address): nodes that already have the image do not go to the registry.
+# An empty list (images: []) allows no image: every node shell is refused, saying the list is empty.
+# Turn the shell off with enabled: false.
+# Off, the screens leave out the node's Debug button and the Account page's Node Shell card.
 # A shell's pod is deleted when the shell ends. When the k8s-service that opened it is killed (out of memory,
 # a node lost), another k8s-service deletes it one to two minutes later (table node_shells); at the latest
 # it ends at nodeShell.timeoutSeconds (3600), and its row goes 150 s after that. A k8s-service that cannot
@@ -157,6 +172,22 @@ nodeShell:
   # An empty list (`[]`) allows no image: every node shell is refused.
   images:
     - docker.io/library/busybox:1.38.0
+
+# Debug containers on a pod (an ephemeral container), off by default. When on, a pod's Debug button adds a
+# container to that pod as the person, with an image from this allow list (the first entry is the default;
+# an image outside it is refused, and an empty list refuses every image; enabled: false turns the feature off).
+# The cluster cannot remove an ephemeral container: it stays listed until
+# the pod is replaced. The container runs without root, with no added capabilities and the RuntimeDefault
+# seccomp profile, as the same user as the target program (so it can read that program's environment and files,
+# Secrets included, and stop it). Its shell ends at podDebug.timeoutSeconds (3600) after it opened; one whose window
+# left before it opened is ended once the container is up, unless this server restarts first, the image takes longer than the start limit, or the program in it ignores Ctrl-C and Ctrl-D (an editor, say). The user is the one the pod names for the target program; a pod that names none gets 65532. Needs the key resource.pod.debug,
+# which no built-in role but Admin holds, and the cluster role's patch on pods/ephemeralcontainers and create on pods/attach
+# (docs/cluster-requirements.md). Images are pulled with IfNotPresent: pin the version.
+podDebug:
+  enabled: false
+  images:
+    - docker.io/library/busybox:1.38.0
+  timeoutSeconds: 3600
 
 # Pod security (Pod Security Standards restricted by default). On clusters that do not support
 # user namespaces (kernel below 6.3), set hostUsers: true. enabled: false sets no securityContext, leaving
@@ -194,7 +225,7 @@ podShutdown:
   preStopSeconds: 5
 podStartup:
   quickReady: true
-podAnnotations:          # (alpha) annotations on each service's pods, after the chart's own; keys: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, gateway, postgres, redis; values are strings (with --set, use --set-string)
+podAnnotations:          # (alpha) annotations on each service's pods, after the chart's own; keys: authService, aiService, k8sService, k8sServiceStream, sessionService, frontend, toolServer, modelConfigController, dashboardsService, gateway, postgres, redis; values are strings (with --set, use --set-string)
   aiService: {}          # e.g. {karpenter.sh/do-not-disrupt: "true"} or {cluster-autoscaler.kubernetes.io/safe-to-evict: "false"}: a pod holding a chat stream is not moved by the node autoscaler's consolidation (spot reclaim and node expiry can still move it)
   authService: {}
   k8sService: {}
@@ -213,11 +244,46 @@ resources:               # per-container requests / memory limit (the full list 
   k8sServiceStream:      # streams.enabled only; 0.8.1's k8sService numbers for a start, not measured yet
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
+  dashboardsService:     # modules.dashboards.enabled only; measured at 256Mi: 155Mi with 52 clients sending dashboards of up to 1 MiB without a pause; dashboards near the 100,000-value cap read, exported and patched at once reach the limit (no OOM kill seen)
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
 
 # Kubeast's parts (core-and-modules.md), one switch each. console is what this chart runs and stays on: false stops the render.
 modules:
   console: { enabled: true }
-  dashboards: { enabled: false }   # (alpha) on names it to the screens (MODULES_ON); no gateway location or screen yet
+  dashboards:                      # (alpha) on runs dashboards-service (images.dashboardsService) behind the gateway's /api/v1/dashboards, and the screens show Observability > Dashboards and Explore (dashboards.md)
+    enabled: false
+    replicas: 1                    # dashboards-service's pods (1 or more); 2 or more gets a PodDisruptionBudget with pdb.enabled
+    autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 3, targetCPUUtilizationPercentage: 80, behavior: {} }  # an HPA on CPU in place of replicas
+    trash: { keepDays: 30 }  # days a deleted dashboard stays in Recently deleted (1 or more) before the service removes it for good
+    aiFeedback: { keepDays: 90 }  # marks on the AI help's answers (fixed values, no text) are kept this many days (1 or more)
+    versions: { keep: 50, maxAgeDays: 30 }  # each dashboard keeps its newest 50 versions and the others younger than 30 days (0: none of them), dropped at its next save
+    temporary: { enabled: false, maxHours: 168 }  # (alpha) on: a new dashboard may be made temporary, ending after 1 to maxHours hours, and dashboards-service marks each ended one deleted (one pod at a time, an audit row each)
+    queryPool:                     # (alpha) with the module: k8s-service-query, k8s-service's image as SERVER_ROLE query, behind the gateway's /api/v1/obs/; false sends /api/v1/obs/ to k8s-service. Turned on in an upgrade, the Service selects the new pods at once: /api/v1/obs/ answers 502 until one is ready (a pod that cannot start keeps it going; false ends it)
+      enabled: true
+      replicas: 1                  # autoscaling below replaces it; 2 or more (or minReplicas 2) gets a PodDisruptionBudget with pdb.enabled
+      resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+      autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 3, targetCPUUtilizationPercentage: 80, behavior: {} }
+      perPersonPerMinute: 240      # Prometheus reads a person may make a minute on each of its pods (429 past it)
+      storeTimeoutSeconds: 13      # the timeout sent to Prometheus with each instant and range read, which stops a query too heavy for it there (its own query.timeout is 2 minutes); 13 at most, since the pool's store clients wait 15 s and the store has to answer before they give up
+      maxRangeSteps: 11000         # the most steps (range / step) a range read may ask, refused before Prometheus is asked (its own limit is 11,000)
+      slowReadSeconds: 5           # a store read this slow leaves one log line (route, range, samples, a hash of the query; no person)
+      namespaceScope: false        # true: a grant limited to namespaces reads its namespaces' series and log streams on the pool, the namespace matcher in every selector beside the query's own; false refuses it, as the console's Prometheus routes do
+      logReadsPerMinute: 60        # log reads made for a dashboard the person may read, a minute on each of its pods, in place of features.logSearch.perUserPerMinute (429 with Retry-After past it); 0 keeps that limit. Any other log read on the pool keeps the console's limit
+      logAuditWindowMinutes: 5     # one k8s.pod.logs.logql row for a person's same log read for a dashboard and outcome in each window, and one at its end counting the reads it folded (0: a row a read). Any other log read on the pool writes a row each
+    signalLinks:                   # (alpha) the signal links on the query pool: a logs panel's line to its trace and pod, a span to its logs, metrics and pod, a pod drawer's Traces to its service's traces (docs/dashboards.md "Signal links")
+      mode: "off"                  # each cluster's but those in clusters: "off", "manual" or "auto" (the console's trace links, log labels and trace store attributes, manual's rules laid over them); quote off
+      clusters: {}                 # a cluster's own mode: { <cluster id>: "auto" }
+      kinds: {}                    # logToTrace, logToPod, spanToLogs, spanToMetrics, spanToPod, podToTraces, exemplarToTrace or spanToAddress false turns that link off for every cluster
+      manual:                      # the rules of manual; traceIdPattern holds one capture group, traceUrl {{traceId}} after its host, as features.tracing.traceUrl
+        traceIdLabels: []
+        traceIdPattern: ""
+        traceUrl: ""
+        namespaceLabel: ""
+        podLabel: ""
+        logs: { tags: [], spanStartTimeShift: "", spanEndTimeShift: "", spanIdLabel: "", query: "", title: "" }  # Grafana's trace to logs: tags [{key, value}], shifts (-2s, 2s), filterByTraceId, filterBySpanId, a query with ${__tags} or an ID placeholder, in the language of the installation's log store (LogQL for Loki, LogsQL for VictoriaLogs; a cluster whose log store is of the other kind gets no link and the reason)
+        metrics: { tags: [], spanStartTimeShift: "", spanEndTimeShift: "", queries: [], title: "" }  # Grafana's trace to metrics: tags, shifts (-2m, 2m), queries [{name, query}] holding $__tags or a ${__span.…} placeholder
+        valueLinks: []             # a span attribute's value as a link: [{attribute, title, url}], at most 20, url http(s) with {{value}} once after its host and no user@; a click sends that value to that address
   deploy: { enabled: false }       # (alpha) on names it to the screens (MODULES_ON); no gateway location or screen yet
   ci: { enabled: false }           # (alpha) on names it to the screens (MODULES_ON); no gateway location or screen yet
 
@@ -406,7 +472,8 @@ ai:
                            # nothing without a trace store; off: as before
   alertRouting: true      # (alpha) with features.alertStore: alerts_list takes routing=true, which reads where the store sends alerts (route tree,
                            # receivers by name and kind, never an address, URL or token; with an alert name and labels, the routes it takes);
-                           # one read of the store's status, within the alert read budget; off: the tool and its requests are as before
+                           # the configuration's structure is kept 30 s; with an alert name or labels the cluster's alerts and the silences are read
+                           # at each call; one read of the alert read budget; off: the tool and its requests are as before
   causeDiscovery: true    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
@@ -490,7 +557,7 @@ postgresql:
   password: ""          # when empty, generated at install and kept across upgrades (look it up in the secret). Required for an external DB (enabled: false)
   database: kubeast
   sessionLimits: { statementTimeoutMs: 30000, lockTimeoutMs: 15000, idleInTransactionTimeoutMs: 300000 }  # PostgreSQL statement_timeout, lock_timeout and idle_in_transaction_session_timeout each service SETs on its connections once connected (migrations always run without the first two, also when the role sets them); 0 sets nothing. Behind RDS Proxy a SET pins the session: set 0 and put them in the proxy's initialization query or on the database role. Through PgBouncer use session pooling only: transaction pooling hands a server connection to other clients between transactions, so a SET or a session advisory lock (the migrations', the audit dispatcher's, the retention purge's, k8s-service's health status lock) does not stay with its client
-  pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 } }  # connections per pod; with the chart's PostgreSQL the install stops when the pods (a rollout's extra pod and autoscaling's maxReplicas counted) could open more than maxConnections, for an external database NOTES prints the sum to compare with its max_connections
+  pool: { authService: { maxConns: 20 }, sessionService: { maxConns: 20 }, k8sService: { maxConns: 10 }, aiService: { maxConns: 15 }, modelConfigController: { maxConns: 4 }, dashboardsService: { maxConns: 5 }, k8sServiceQuery: { maxConns: 3 } }  # connections per pod; with the chart's PostgreSQL the install stops when the pods (a rollout's extra pod and autoscaling's maxReplicas counted) could open more than maxConnections, for an external database NOTES prints the sum to compare with its max_connections; dashboardsService counts only with modules.dashboards.enabled, k8sServiceQuery only with its queryPool too (3 pods of each service and the module come to 306: raise maxConnections)
   maxConnections: 300   # the chart's PostgreSQL max_connections
 # Days the database keeps rows; older ones are deleted once at the service's start and then daily, the chats by session-service and the others by auth-service. 0 keeps them (database-backup-restore.md "Retention")
 retention:
@@ -615,6 +682,11 @@ features:
     namespaceScopedReads: false  # (alpha) true: a grant limited to namespaces reads the cluster's Prometheus (queries, metric names, label values,
                              # the AI's prometheus_query, prometheus_metrics, prometheus_labels) narrowed to those namespaces; rules, targets and
                              # alerts stay refused; off: all refused to it, as before
+    namespaceLabel: namespace  # (alpha) the label a series keeps its namespace in (an OpenTelemetry collector may write k8s_namespace_name),
+                             # read by the dashboards' query pool with modules.dashboards.queryPool.namespaceScope only
+    exportedNamespaceLabel: ""  # (alpha) the label a collector scraped with honor_labels: false moves the object's namespace to
+                             # (exported_namespace); set, a read held to namespaces also keeps to series whose value of it is one of
+                             # the grant's or that have none (cluster-requirements.md §3); "": none. With namespaceScope only
   logFiles:
     bindings: true           # false: the release renders the pods/exec ClusterRole of the log files view but no RoleBinding in
                              # features.logFiles.namespaces, for namespaces that are on other clusters; scripts/render-target-rbac.sh always
@@ -625,10 +697,36 @@ features:
                              # OpenTelemetry names, queryMaxBytes stays 0 (cluster-requirements.md §14); loki: as before
     queryMaxBytes: 0         # (alpha) a number of bytes: the AI's loki_query asks the store's index first and is refused past it, with how
                              # to narrow it (operations.md); 0: not asked, the query runs as before
+    maxRangeSelector: ""     # the longest range selector a LogQL metric query may hold ([30d] reads that much for every point), as Loki's
+                             # max_query_range; a longer one is a 400 naming this value; "" or 0: no limit (maxRange bounds the request's start and end)
     labels:
       podInMetadata: false   # (alpha) true: the pod label (labels.pod) is structured metadata, not a stream label, as Grafana's k8s-monitoring
                              # chart writes it by default, so a pod or workload search matches it after the selector, {…} | pod="…"
                              # (cluster-requirements.md §14); off: in the selector, as before
+  clusterStores:
+    maxPerSignal: 5          # 1 to 10: how many metrics, log, trace or profile stores one cluster may have each (Admin → Clusters → Stores); a
+                             # cluster that already has more keeps them and can add none, another number is 5
+  profileStore:
+    enabled: false           # (alpha) true: a Pyroscope (its HTTP API) is the profile store of the clusters in clusters, and a cluster may name its own;
+                             # read only while modules.dashboards.enabled is on (the Profiles screen, the AI tool dashboards_profiles). Off: no profile read
+    url: ""                  # the store's http:// or https:// address; set with clusters, or both empty (each cluster names its own store in
+                             # Admin → Clusters → Stores); one of the two alone stops the render
+    auth:
+      existingSecret: ""     # a Secret with the key "authorization", the whole header value k8s-service sends; empty: none
+    tenant: ""               # sent as X-Scope-OrgID; empty: no header
+    labels:
+      cluster: cluster       # the profile label that holds the Kubeast cluster's value (clusters, below); k8s-service puts it in every selector
+      namespace: namespace   # the label a limited grant is held to; the caller's own matches may not name the scope labels (400)
+      service: service_name
+    clusters: {}             # Kubeast cluster ID: the value of labels.cluster its profiles carry
+    defaultRange: 1h         # the range a read takes when the screen or the tool names none
+    maxRange: 24h            # a longer range is refused
+    maxNodes: 2048           # the flame graph's nodes kept; the rest is cut and the answer says so
+    timeout: 15s             # one read of the store; with the dashboards module on, 2 x (the wait for a place, the Service access check included, + timeout) is at most 50 s (with the 2 s scope lookup before it the server's worst is 52 s, and the screen waits 55 s),
+                             # so the traceStore and profileStore timeouts are at most 25 s, and logSearch's at most 15 s with its default wait for a place
+                             # (proxy.queueSeconds is counted, 0 as the default 10 s), or the render stops
+    perUserPerMinute: 20     # reads a person may make a minute
+    egressCIDRs: []          # {cidr, port} past 443 and 6443 for the NetworkPolicy; a Service of this cluster: its ClusterIP on EKS VPC CNI
   callGraph:
     enabled: false           # (alpha) true: the AI tool resource_graph takes include calls, who calls whom from the traces' service graph
                              # metrics and Hubble (cluster-requirements.md); off: include calls reads nothing and the AI is not offered it
@@ -671,9 +769,8 @@ features:
                              # asked first as themselves whether they may list that kind there (the answer kept up to a minute), and a
                              # read started before they asked does not answer them. A read with a selector or any parameter but the
                              # cluster and force_refresh, a list of every namespace or of a kind of no namespace by a grant limited to
-                             # namespaces, a recorded AI tool call, and the kinds read through the dynamic client (the Gateway API
-                             # kinds, the DRA kinds, VPAs) read as the person as before; pods, events and namespaces have reads of their
-                             # own. A read kubeast:cache is refused, or that fails, leaves each person to read as themselves. Whatever
+                             # namespaces and a recorded AI tool call read as the person as before; pods, events and namespaces have
+                             # reads of their own. A read kubeast:cache is refused, or that fails, leaves each person to read as themselves. Whatever
                              # turns a kind's watch back to each person (excludeKinds, excludeClusters, the off list) turns its reads
                              # back too, and the off list's listReads turns them off alone while the servers run (operations.md).
                              # The kept answers are also dropped at once when the cluster's RoleBindings, ClusterRoleBindings, Roles
@@ -687,7 +784,7 @@ features:
                              # answers, asked as themselves, that they may list and watch the kind there), and only a read started
                              # after the RESYNC that opened their turn reaches them. A list with a selector or any parameter but
                              # watch, a list on a watch of its own, the kinds with no shared list read (pods, events, namespaces,
-                             # nodes, the kinds read through the dynamic client), a check that does not pass, a read that fails and a
+                             # nodes), a check that does not pass, a read that fails and a
                              # list longer than 2 MiB each get ROWS_NONE, and the screen reads the list as before; so does a screen
                              # that hears nothing within 15 s (5 s on a socket that has carried no frame, not even its ALIVE, since it
                              # opened), or no end of the rows within 20 s of their start. A list whose watch was refused (the limit,
@@ -784,8 +881,9 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `sharedReadChecks.enabled`, `sharedReadChecks.excludeClusters`, in the `auth` settings beside `customRoles` | false, [] | alpha | Tested: the whole e2e with it on, twice on the kind dev install with no failure, and 100 people opening the screens at once with no error |
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | A sign-in of a person in more than 200 groups against a real Entra ID tenant. Tested: sign-ins through a stand-in provider and Graph in the unit tests |
 | `auth.oidc.teamSync.enabled`, `auth.oidc.teamSync.prefix`, `auth.oidc.teamSync.mapping`, `auth.oidc.teamSync.maxGroups` | false, "", [], 200 | alpha | A sign-in against a real provider (Keycloak, Entra, Google groups) that makes, renames and drops SSO teams. Tested: sign-ins through a stand-in provider, the sync against PostgreSQL and the Teams screen in the unit tests |
+| `features.profileStore.enabled`, `.url`, `.auth.existingSecret`, `.tenant`, `.labels.cluster`, `.labels.namespace`, `.labels.service`, `.clusters`, `.defaultRange`, `.maxRange`, `.maxNodes`, `.timeout`, `.perUserPerMinute`, `.egressCIDRs` (all under `features.profileStore`) | off, "", "", "", cluster, namespace, service_name, {}, 1h, 24h, 2048, 15s, 20, [] | alpha | Not run yet on an install or against a running Pyroscope. The reader is written from Pyroscope's HTTP API documentation and its answer shapes (the flame graph's four-number bars, the Connect JSON of types and labels) are assumed, not compared with a real answer. Tested: the selector with the cluster and namespace labels, the 256 KiB cut and the top list in Go unit tests; the chart's render |
 | `podStartup.quickReady` | true | beta | A pod of each server deleted by hand and a node drain on the kind dev install, how long the ModelConfig controller's rollout takes, and the probes' requests and log lines over a quiet day |
-| `podAnnotations.<service>` | {} | alpha | Helm render and unit tests only. Not run yet: a node drain on a cluster with Karpenter or the cluster autoscaler and the annotation set |
+| `podAnnotations.<service>`, `podAnnotations.dashboardsService` | {} | alpha | Helm render and unit tests only. Not run yet: a node drain on a cluster with Karpenter or the cluster autoscaler and the annotation set |
 | `ai.chat.maxSteps` | 20 | beta | A chat question that reaches it, on the kind dev install, with an API key and on a Claude subscription |
 | `ai.refuseRepeatedReads` | true | alpha | The AI evaluation (`scripts/ai-eval.py`) with it off and on, and a run on the kind dev install with it on |
 | `ai.toolResultDetails` | true | alpha | The AI evaluation with it off and on, and a run on the kind dev install with it on |
@@ -859,7 +957,7 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `ai.toolResultsCompact` | false | alpha | Tested: off, a tool result goes to the model as it did (indented text) and the record has no new field; on, a JSON result goes on one line with its keys in the same order, a log answer's cut measures the shorter text, the screen and the saved message keep the indented text, and the cause record keeps per tool the characters sent, the characters the indented text would have sent and how many were cut, the first request's parts and the answer's console links (unit tests; AI Chat, a Claude subscription's turn and an alert investigation take the same function). Not yet: the AI evaluation with it off and on, and how the saving divides over the input tokens |
 | `ai.emptyResultKube` | true | alpha | Tested: off, or without `ai.emptyResultWhy`, the answers and the reads are as they were; on, a pod name that is not there is said with the pods of the same workload and when they were made, a namespace the cluster answers NotFound for is said with readable namespaces of a similar name, a log selector that writes namespace where the store labels k8s_namespace_name is told so, a person whose role may not read objects is told that the namespace the query names could not be checked, a namespace the person is refused is never named and its pods are not read, and a failed read says nothing; two reads at most for one empty answer (unit tests, the cluster and the store stood in). Not yet: the AI evaluation with it off and on |
 | `ai.emptyResultWhyRead` | true | alpha | Tested: off, or without `ai.emptyResultWhy`, the line and the reads are as they were; on, a metric name not in the store gets at most three candidate names, a selector with no series is named with the labels the metric has (at most 8), a confirmation is written only for one or two selectors that all matched with a comparison or join after them in an instant query (a selector at zero, three selectors, a range query, `bool` and `or` confirm nothing), a log selector alone is counted over the last hour of the window (not where the log store is VictoriaLogs, whose answer has no series to count), logsearch asks its search again without the text filter, traces_search and traces_metrics read the window's attribute list, and a read that fails or takes over 2 seconds adds only a line saying so; at most two further reads for one empty answer (unit tests, the store stood in). Not yet: the AI evaluation with it off and on |
-| `ai.storeWarnings` | true | alpha | Tested: off, or on with a store that sent no warning, the answer is the bytes it was; on, a store's warnings (k8s-service keeps two lines of 200 characters from an external store and from the API server proxy) come to the model as `store_warnings` with one sentence on partial data (unit tests: an external store stood in, the cut read's answer, the tool's result for an instant and a range read). Not yet: the AI evaluation with it off and on |
+| `ai.storeWarnings` | true | alpha | Tested: off, or on with a store that sent no warning, the answer is the bytes it was; on, a store's warnings (k8s-service keeps two lines of 200 characters from an external store and from the API server proxy) come to the model as `store_warnings` with one sentence on partial data; the line about a Service store's unapplied cluster value or tenant comes in full as `store_notice` and counts as no partial answer (unit tests: an external store stood in, the cut read's answer, the tool's result for an instant and a range read). Not yet: the AI evaluation with it off and on |
 | `ai.traceInsights` | true | alpha | It adds 535 characters to the descriptions of traces_search and traces_compare and may add calls to a trace question, so the time and cost of such questions are watched. Not run yet: the AI evaluation with it off and on where a trace store exists (chat and alert investigations), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `ai.alertRouting` | true | alpha | The AI evaluation with it off and on beside `features.alertStore` (chat), the planted instruction cases with it on, and a run on the kind dev install with it on |
 | `features.traceStore.backend`, `features.traceStore.jaeger.services` | tempo, [] | alpha | Tested: the Go reader against answers recorded from Jaeger 1.57 (`jaegertracing/all-in-one:1.57`). The AI evaluation with a Jaeger store, `ai.traceSpanTable` on against off, did not pass its line, so `ai.traceSpanTable` stays off and is not recommended with Jaeger. Not yet: a run on the kind dev install, Jaeger 2.x. `victoriatraces`: tested with v0.13.0 only, through its experimental Tempo API; the kind run with Tempo, Jaeger and VictoriaTraces in one installation (`scripts/kind-tracestore-mix.sh`) is not yet done |
@@ -880,7 +978,7 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `features.prometheus.namespaceScopedReads` | false | alpha | Not run yet: a user limited to two namespaces on the kind dev install, reading series of both and of a third through the console API and the AI tools with it off and on |
 | `features.logSearch.backend` (`victorialogs`) | loki | alpha | VictoriaLogs v1.55.0 on the kind dev install (`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`), the same seed lines read through Loki and through it; `queryMaxBytes` is 0 with it; a cluster's own `loki+` or `victorialogs+` store prefix is run the same way with `smoke.sh mix` (an installation on Loki with one cluster on VictoriaLogs, and the other way round) |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | A `loki_query` on the kind dev install with it set |
-| `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off |
+| `features.logSearch.labels.podInMetadata` | false | alpha | A pod and a workload search against Loki fed by Grafana's k8s-monitoring chart with its defaults (the pod in structured metadata) with it on, and against Loki fed with the pod as a stream label with it off. The label names of `features.logSearch.labels`, the span attribute names of `features.traceStore.attributes`, the label names of `features.profileStore.labels` and the cluster label of `features.prometheus.clusterLabel` are the installation's; a cluster whose collector writes others uses its own in Admin → Clusters → Edit → Label names (not a values path) |
 | `features.callGraph.enabled` | false | alpha | The AI evaluation with it off and on. Tested: the e2e `ai-call-graph.spec.ts` in whole e2e runs on kind (2026-11-25) |
 | `features.callGraph.clientLatency` | false | alpha | Any run with it on against a Prometheus that holds the client histogram, the AI evaluation's `07_one_segment_slow` with it off and on beside `features.callGraph.enabled`, and the planted instruction cases with it on |
 | `features.helmReleases.maxHistory` | 10 | beta | On the kind dev install, we upgraded and rolled back a release with more than 10 revisions through the console. |
@@ -891,10 +989,21 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `features.sharedWatch.namespaced` | false | alpha | We tested 0.8.2's code on a simulated 1,000-node cluster with sharing enabled. Groups of 100 and 700 users, including accounts limited to namespaces, opened namespaced lists at once (deployments across all namespaces and in one namespace, claims, ConfigMaps and one namespace's pods). The API server returned no 429 and opened one watch per shared list. No row came from another namespace, and upstream events per second fell. With 700 users, median peak memory fell from 353 MiB with sharing off to 295 MiB with it on. There were no OOM kills or restarts. With 100 users the peak fell by 5 MiB, about the variation between runs. On deployment lists in three namespaces, each account received what `kubectl auth can-i` allowed. With two namespace lists open, removing a RoleBinding in one stopped its data within 17 s while the other kept updating. A k8s-service restart with 700 users on these lists has yet to be tested. |
 | `gateway.servedByHeader` | false | alpha | Any run with it on |
 | `multicluster.flowSchemas.enabled`, `cachePriorityLevel`, `priorityLevel` | false, workload-low, global-default | alpha | 100 people opening the screens at once on the kind dev install with it on, the API server's waits and refusals counted per FlowSchema, and the same crowd on an EKS cluster |
-| `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long one waits for its turn before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
+| `features.logSearch.service` (a Loki Service in each cluster, `namespace/[https:]service:port[/path]`, read through that cluster's API server; a cluster names its own in Admin → Clusters), `features.logSearch.proxy.concurrency`, `features.logSearch.proxy.queueSeconds` (reads of one cluster's store Service at once from each k8s-service, and how long the access check on the Service and the wait for a turn may take together before a busy 503) | "", 8, 10 | alpha | Any run on the kind dev install, and the load test of 100 people searching while 20 AI investigations read the same cluster's logs (its kubectl p95 within 1 000 ms) |
 | `features.logSearch.urlConcurrency` (reads of one store URL, the chart's or a cluster's, at once from each k8s-service; one past them waits `features.logSearch.proxy.queueSeconds` and is then answered busy; 0 = no limit, as before) | 0 | alpha | Any run with a value set |
 | `modules.console.enabled` (false stops the render) | true | beta | Tested: the chart's render with the defaults, the same as before the value (the render snapshot) |
-| `modules.dashboards.enabled`, `modules.deploy.enabled`, `modules.ci.enabled` | false, false, false | alpha | These contracts have no gateway location yet. The render snapshot shows that enabling any one module changes only the ConfigMap's `MODULES_ON`, which lists the module, and its checksum. Enabling all three adds no gateway location (`tests/gateway_test.yaml`). The `/api/v1/cluster/features` response lists the enabled module in `modules.enabled`. The console looks the same because the screens have no contract for these modules yet. |
+| `modules.dashboards.enabled`, `modules.dashboards.replicas`, `modules.dashboards.versions.keep`, `modules.dashboards.versions.maxAgeDays`, `images.dashboardsService`, `resources.dashboardsService`, `postgresql.pool.dashboardsService.maxConns` | false, 1, 50, 30, `ghcr.io/junginho0901/kubeast-dashboards-service`, 50m and 64Mi requested with a 256Mi limit, 5 | alpha | Not run yet on an install. On, the chart adds dashboards-service (`replicas` pods, one by default; 2 or more adds a PodDisruptionBudget), its Service and its NetworkPolicies (`tests/module_dashboards_test.yaml`), the gateway sends `/api/v1/dashboards` to it (`tests/gateway_test.yaml`), the ConfigMap's `MODULES_ON` names it, and the database connection check counts its pool for its pod and one more while it rolls (`tests/db_connections_test.yaml`). The service serves the dashboards and their versions (`resource.dashboard.read` and `.write`, audit actions `dashboard.dashboard.*`), and the screens show the module under Observability (Dashboards and Explore), fetched only while it is on ([Dashboards](dashboards.md)). Off, the chart renders nothing of it; the module's two tables (migration 00038) are made on every install |
+| `modules.dashboards.grafanaCom.enabled` | false | alpha | Not run yet on an install. On, dashboards-service reads one fixed host, `grafana.com`, once when a person imports a dashboard by its number (the Import page's input and the AI tool's `gnet_id`); no redirect, no private address, 1 MiB, 10 s. With `networkPolicy.enabled` it needs `modules.dashboards.grafanaCom.egressCIDRs`, the addresses of grafana.com, not the model providers' `networkPolicy.allowExternalEgressCIDRs` (`tests/module_dashboards_grafana_com_test.yaml`). Off, the route, the input and the argument do not exist ([Dashboards](dashboards.md)) |
+
+| `modules.dashboards.enabled`, `modules.dashboards.replicas`, `modules.dashboards.versions.keep`, `modules.dashboards.versions.maxAgeDays`, `modules.dashboards.aiFeedback.keepDays` (90 days), `images.dashboardsService`, `resources.dashboardsService`, `postgresql.pool.dashboardsService.maxConns` | false, 1, 50, 30, 90, `ghcr.io/junginho0901/kubeast-dashboards-service`, 50m and 64Mi requested with a 256Mi limit, 5 | alpha | Not run yet on an install. On, the chart adds dashboards-service (`replicas` pods, one by default; 2 or more adds a PodDisruptionBudget), its Service and its NetworkPolicies (`tests/module_dashboards_test.yaml`), the gateway sends `/api/v1/dashboards` to it (`tests/gateway_test.yaml`), the ConfigMap's `MODULES_ON` names it, and the database connection check counts its pool for its pod and one more while it rolls (`tests/db_connections_test.yaml`). The service serves the dashboards and their versions (`resource.dashboard.read` and `.write`, audit actions `dashboard.dashboard.*`), and the screens show the module under Observability (Dashboards and Explore), fetched only while it is on ([Dashboards](dashboards.md)). Off, the chart renders nothing of it; the module's two tables (migration 00038) are made on every install |
+| `modules.dashboards.autoscaling.enabled`, `modules.dashboards.autoscaling.minReplicas`, `modules.dashboards.autoscaling.maxReplicas`, `modules.dashboards.autoscaling.targetCPUUtilizationPercentage`, `modules.dashboards.autoscaling.behavior` | off, 2, 3, 80, none | alpha | Not run yet on an install. On, the chart adds a HorizontalPodAutoscaler on CPU for dashboards-service, as for the other Deployments, and leaves `replicas` out of its Deployment; `minReplicas` 2 or more adds the PodDisruptionBudget, and the database connection check counts `maxReplicas` pods and one more while it rolls. The render stops on a `minReplicas` or `maxReplicas` that is not a whole number with 1 <= `minReplicas` <= `maxReplicas`, on a `targetCPUUtilizationPercentage` below 1 and on a missing `resources.dashboardsService.requests.cpu` (`tests/module_dashboards_test.yaml`, `tests/db_connections_test.yaml`). Turning it on or off in a running release has the `spec.replicas` conflict of [High availability](high-availability.md) ("Let an HPA set the count"); off, the count is `modules.dashboards.replicas`. Off, the render is the same as before the value |
+| `modules.dashboards.trash.keepDays` | 30 | alpha | Days a deleted dashboard stays in Recently deleted before dashboards-service removes it for good; a person who may change it brings it back until then. A whole number, 1 or more: the render stops on another value (`DASHBOARD_TRASH_KEEP_DAYS`; [Dashboards](dashboards.md)) |
+| `modules.dashboards.temporary.enabled`, `modules.dashboards.temporary.maxHours` | false, 168 | alpha | Not run yet on an install. On, the service takes `DASHBOARD_TEMPORARY_ENABLED` and `DASHBOARD_TEMPORARY_MAX_HOURS` (`tests/module_dashboards_test.yaml`), a create may name `expires_in_hours`, `GET /api/v1/dashboards/temporary` answers the longest time, and the service marks each ended temporary dashboard deleted every 5 minutes, one pod at a time, with a `dashboard.dashboard.expire` audit row ([Dashboards](dashboards.md#temporary-dashboards)). Off, the chart adds no env and the service is as before; the column that holds the end (migration 00054) is made on every install and stays empty. |
+| `modules.dashboards.queryPool.enabled`, `.replicas`, `.resources`, `.autoscaling`, `.perPersonPerMinute`, `.storeTimeoutSeconds`, `.maxRangeSteps`, `.slowReadSeconds`, `postgresql.pool.k8sServiceQuery.maxConns` | true (with the module), 1, 100m and 128Mi requested with a 512Mi limit, off, 240, 13, 11000, 5, 3 | alpha | Not run yet on an install. With the module on, the chart adds k8s-service-query (k8s-service's image, `SERVER_ROLE=query`), its Service and NetworkPolicies, and a PodDisruptionBudget or HPA as for the other Deployments (`tests/module_dashboards_query_test.yaml`); the gateway sends the pool's twenty paths under `/api/v1/obs/` to it without that part of the path, and any other path there is its JSON 404 (`tests/gateway_test.yaml`), and the database connection check counts its pool (`tests/db_connections_test.yaml`). The server serves only the metrics, log, trace and profile store reads (k8s-service's unit tests): a Prometheus behind the API server proxy is read as the person, and an external metrics store and the log store with Kubeast's credentials, after the person's checks (the threat model's query pool page, `threat-model/README.md`). It gets no `INTERNAL_API_TOKEN`. The dashboards' panels and variables and Explore read through these paths, a dashboard's logs panel naming its dashboard (`dashboard`), and an instant query asks `prometheus/query` at the end of the panel's range (`time`, in Prometheus's forms: Unix seconds or RFC 3339), which k8s-service's own route reads the same way with the pool off; an expression that is a range vector (`x[5m]`) answers its samples, a scalar one series with no labels and its value, and a string one series with no labels and its `text` (a request without `time` reads neither, as before). Off, the Service selects k8s-service's pods, which the same twenty paths reach |
+| `modules.dashboards.queryPool.namespaceScope`, `features.prometheus.namespaceLabel`, `features.prometheus.exportedNamespaceLabel` | false, namespace, "" | alpha | Not run yet on an install. On, the pool reads a grant limited to namespaces its namespaces' series and log streams (narrowed by the screen's `namespaces` parameter, a namespace's logs only where the cluster lets it read pod logs), the namespace matcher in every selector and `match[]` beside the query's own, and with `exportedNamespaceLabel` set a second matcher, that label one of the grant's namespaces or none; an answer of no series names the metrics that carry no namespace label (`outOfScope`, asked of the store by metric name alone, kept 5 minutes). k8s-service's unit tests run queries that try to read past the grant, and random ones, through Prometheus's own engine (the module `internal/promscope/oracle`); nothing has run against a store or a person's screen. The console's Prometheus routes refuse such a grant either way. The scope holds only where the namespace label is the object's: see `cluster-requirements.md` §3 for collectors that write their own |
+| `modules.dashboards.queryPool.logReadsPerMinute`, `.logAuditWindowMinutes` | 60, 5 | alpha | Not run yet on an install. A pool's log read whose `dashboard` parameter names a dashboard dashboards-service gives the person takes a minute of its own in place of `features.logSearch.perUserPerMinute` (429 with Retry-After past it), and a person's same read with the same outcome writes one `k8s.pod.logs.logql` row a window and one at its end saying what it folded; any other log read on the pool takes the console's minute and a row a read (k8s-service's unit tests; `audit-log-plan.md` §5-2). 0 is the pool as it was |
+| `modules.dashboards.signalLinks` | mode "off" | alpha | Not run yet on an install. With a mode other than off, the pool's `/api/v1/logsearch/status` says the cluster's links of a log line to its trace and to its pod (`signalLinks`), a trace link's address taking the ID at `{{traceId}}` and the rule of what an ID is, and the logs panels draw them; with `?link=` it answers one link of a span or a pod on a click (`spanToLogs`, `spanToMetrics`, `spanToPod`, `podToTraces`), which the trace view's span panel, the Pod drawer's Traces and the AI's `dashboards_signal_links` ask. The chart refuses a mode, a kind, a label, an address, a tag, a shift or a written query it cannot use (`tests/module_dashboards_pool_options_test.yaml`) |
+| `modules.deploy.enabled`, `modules.ci.enabled` | false, false | alpha | Their contracts have no gateway location yet: each on alone renders what the defaults render but for the ConfigMap's `MODULES_ON`, which names it, and the checksum of that ConfigMap (the render snapshot), and both on together add no gateway location (`tests/gateway_test.yaml`). `/api/v1/cluster/features` then names it in `modules.enabled`; the screens hold no contract of these modules yet, so the console shows the same |
 
 ## Values schema
 

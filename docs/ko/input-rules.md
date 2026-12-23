@@ -72,6 +72,8 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | `log_search_tenant` | 글자, 숫자, `! - _ . * ' ( )`로 1~150. `.`이나 `..`은 안 됩니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:21`, `:80-86`, `clusters.go:359` |
 | `prometheus_tenant` | `log_search_tenant`와 같은 테넌트 하나, 또는 그런 테넌트 여럿을 `\|`로 이은 것(Grafana Mimir는 테넌트 페더레이션을 켜면 함께 읽습니다) | `services/auth-service-go/internal/handler/clusters_prometheus.go:21`, `:90-97`, `clusters.go:384-389` |
 | `prometheus_cluster_label`, `log_search_cluster_label` | 글자, 숫자, `_ . : / -`로 1~128(값이 질의 안에 그대로 들어감) | `services/auth-service-go/internal/handler/clusters_prometheus.go:17`, `clusters.go:364`, `:380` |
+| 저장소(`POST /api/v1/clusters/{id}/stores`)의 `signal`, `name`, `kind` | `signal`은 `logs`, `traces`, `metrics`, `profiles` 중 하나입니다. `name`은 소문자·숫자·`-` 1~32자로 글자나 숫자로 시작하고 끝나며 `--`가 없고 `install`이 아니어야 하고, 만든 뒤 바꾸지 않습니다. `kind`는 로그면 `loki` 또는 `victorialogs`, 트레이스면 `tempo`·`jaeger`·`victoriatraces`, 지표면 `prometheus`, 프로파일이면 `pyroscope`입니다. 신호마다 최대 5개 | `services/auth-service-go/internal/handler/clusters_stores.go`, `services/pkg/cluster/stores.go` |
+| 저장소 `url`, `service`, `tenant`, `cluster_value`, `auth` | `url`과 `service` 중 정확히 하나이며 종류 접두어를 붙이지 않습니다(종류는 따로 있는 칸). 주소 · Service · 테넌트 · 클러스터 값 규칙은 `log_search_url` · `log_search_service` · `log_search_tenant` · `log_search_cluster_label`과 같습니다(트레이스 저장소의 테넌트는 종류에 따라, `cluster_value`는 필수). Service에는 `auth`를 붙일 수 없고, 지표 Service에는 `tenant`와 `cluster_value`도 둘 수 없습니다(URL 없는 `prometheus_service` 옆의 `prometheus_tenant`·`prometheus_cluster_label`도 같습니다) | `services/auth-service-go/internal/handler/clusters_stores.go` |
 | Cluster Hygiene 서명 메모 | 앞뒤 공백을 뺀 뒤 2000 글자까지(`hygieneNoteMax`) | `services/k8s-service-go/internal/handler/hygiene.go:46`, `:203-209` |
 
 kubeconfig 거절 조건
@@ -186,3 +188,21 @@ kubectl 명령 줄에 들어가는 값은 쿠버네티스가 정한 형식으로
 | `event_type` | `Normal`, `Warning` 중 하나 | — | `services/tool-server/argcheck.go:179` |
 | `sort` | `result`, `policy`, `namespace`, `name` 중 하나 | — | `services/tool-server/argcheck.go:182` |
 | `dir` | `asc`, `desc` 중 하나 | — | `services/tool-server/argcheck.go:183` |
+
+## 8. 대시보드 (dashboards-service)
+
+대시보드 모듈은 기본 꺼짐입니다(`modules.dashboards.enabled`). 켜면 dashboards-service가 모든 요청을 직접 검사하고, 게이트웨이는 `/api/v1/dashboards`를 넘기기만 합니다. 본문의 모르는 필드나 두 번째 JSON 값은 400이고, 삭제 요청 본문에 필드가 있어도 400입니다. 가져오기 안쪽의 `grafana` 객체만 예외로, 보낸 그대로 보관하며 모르는 필드를 검사하지 않습니다. 모듈의 다른 한도와 함께 보려면 [대시보드](dashboards.md#limits)를 보세요.
+
+| 입력 | 규칙 | 코드 |
+| --- | --- | --- |
+| 요청 본문, 가져오기 포함 (`MaxImportBytes`) | 1,048,576바이트(1 MiB)까지, 경로에서 한 번, 가져오기와 미리보기 경로에서 다시 검사합니다. 더 큰 본문은 413입니다(답은 한도를 알려 주고, 가져오기의 감사 행에 `limit_bytes`가 남습니다) | `services/dashboards-service-go/internal/api/transfer.go:22`, `services/pkg/limits/body.go:19` |
+| 사람이나 AI가 쓰는 대시보드 (`MaxSpecBytes`) | JSON으로 1,046,528바이트(1 MiB에서 2 KiB를 뺀 값)까지, 만들기·바꾸기와 JSON Patch가 만든 문서에 적용합니다. 더 크면 413입니다 | `services/dashboards-service-go/internal/model/size.go:22` |
+| 저장된 대시보드 (`MaxStoredBytes`) | 가져오기와 미리보기는 가져온 원본과 풀어 쓴 라이브러리 패널을 합친 대시보드를, 저장 뒤 보낼 꼴(id·version과 가져오기가 붙일 수 있는 가장 긴 이름 포함)로 쟀을 때 1,046,528바이트(`MaxSpecBytes`)를 넘으면 413입니다. 그런 대시보드는 다시 저장할 수 없기 때문입니다. 복원이 다시 저장하는 것은 JSON으로 4,194,304바이트(4 MiB)까지이고, 더 크면 413입니다 | `services/dashboards-service-go/internal/model/size.go:16`, `services/dashboards-service-go/internal/api/transfer.go:290` |
+| JSON Patch (`MaxOperations`) | 연산 100개까지 | `services/dashboards-service-go/internal/jsonpatch/jsonpatch.go:20` |
+| 제목 (`maxTitle`) | 100자까지 | `services/dashboards-service-go/internal/api/api.go:65` |
+| 폴더 (`maxFolder`) | 100자까지 | `services/dashboards-service-go/internal/api/api.go:66` |
+| 버전 메모 (`maxMessage`) | 255자까지 | `services/dashboards-service-go/internal/api/api.go:67` |
+| 문서의 중첩 깊이 (`MaxJSONDepth`) | 객체와 배열이 서로 안에 든 단계가 64단계까지이고, 문서 자신의 객체가 첫 단계입니다. 패널의 options, `ext`, 변수의 `current`, 원본 문서처럼 들어온 그대로 두는 값도 포함합니다. 더 깊으면 `document`에서 400입니다 | `services/dashboards-service-go/internal/model/validate.go:147` |
+| U+0000이 든 글, http·https·경로가 아닌 링크 | 그 글의 경로에서 400 | `services/dashboards-service-go/internal/model/validate.go` |
+
+이 절의 숫자와 상수가 다르면 `TestInputRulesPageHoldsTheDashboardsLimits`(dashboards-service)가 실패합니다.

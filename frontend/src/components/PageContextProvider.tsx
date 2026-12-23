@@ -10,7 +10,7 @@ import { useLocation } from 'react-router-dom'
 
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
 import { isPrivateScreen } from '@/utils/aiContext/privateScreens'
-import { PageContextCtx, overlaysInOrder, type PageContextSnapshot, type PageContextValue, type VisibleDataLayer } from './PageContext'
+import { EXTRA_BASE_SOURCE, NOTICE_SOURCES, PageContextCtx, baseLayersOf, overlaysInOrder, type PageContextSnapshot, type PageContextValue, type VisibleDataLayer } from './PageContext'
 
 export function PageContextProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
@@ -29,6 +29,7 @@ export function PageContextProvider({ children }: { children: ReactNode }) {
   // Map<layerId, VisibleDataLayer>
   const layersRef = useRef<Map<string, VisibleDataLayer>>(new Map())
   const contextChangedRef = useRef<boolean>(false)
+  const reportedRef = useRef<Set<string>>(new Set())
 
   // 경로 변경 시 contextChanged 플래그 set. 레이어는 각 화면이 언마운트 때 지운다 — 여기서 비우면
   // 같은 커밋에서 먼저 등록된 새 화면과 열려 있는 드로어의 레이어까지 사라진다.
@@ -36,19 +37,41 @@ export function PageContextProvider({ children }: { children: ReactNode }) {
     contextChangedRef.current = true
   }, [location.pathname])
 
-  const registerLayer = useCallback((id: string, layer: VisibleDataLayer) => {
+  const partsRef = useRef<Set<string>>(new Set())
+
+  const registerLayer = useCallback((id: string, layer: VisibleDataLayer, part?: boolean) => {
     layersRef.current.set(id, layer)
+    if (part) partsRef.current.add(id)
+    else partsRef.current.delete(id)
   }, [])
 
   const unregisterLayer = useCallback((id: string) => {
     layersRef.current.delete(id)
+    partsRef.current.delete(id)
   }, [])
 
   const getSnapshot = useCallback((): PageContextSnapshot => {
     // nothing from a private screen, whatever window on it registered a layer
-    const all = isPrivateScreen(meta.path) ? [] : Array.from(layersRef.current.values())
-    const base = all.find((l) => l.source === 'base')
-    const overlays = overlaysInOrder(all.filter((l) => l.source !== 'base'))
+    const entries = isPrivateScreen(meta.path) ? [] : Array.from(layersRef.current.entries())
+    const all = entries.map(([, l]) => l)
+    const bases = baseLayersOf(all)
+    const base = bases[0]
+    // the server reads one base: the others stay in the snapshot as parts of the page, told before the windows
+    const extra = bases.slice(1).map((l) => ({ ...l, source: EXTRA_BASE_SOURCE }))
+    if (extra.length > 0 && !import.meta.env.PROD) {
+      const said = bases.map((l) => l.summary).join(' | ')
+      if (!reportedRef.current.has(said)) {
+        reportedRef.current.add(said)
+        console.error(`[page-context] ${bases.length} base layers on ${meta.path}, the later ones are told as parts of the page: ${said}`)
+      }
+    }
+    const parts = new Set(entries.filter(([id]) => partsRef.current.has(id)).map(([, l]) => l))
+    const others = entries.map(([, l]) => l).filter((l) => l.source !== 'base')
+    const isPart = (l: VisibleDataLayer) => parts.has(l) || l.source === EXTRA_BASE_SOURCE
+    const overlays = overlaysInOrder([...others, ...extra], isPart).map((l): VisibleDataLayer => ({
+      ...l,
+      kind: NOTICE_SOURCES.has(l.source) ? 'notice' : isPart(l) ? 'part' : 'window',
+    }))
     return {
       ...meta,
       snapshotAt: new Date().toISOString(),

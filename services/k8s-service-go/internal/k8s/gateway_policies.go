@@ -13,6 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Gateway → Policies: one list of every policy object attached to Gateway API
@@ -138,7 +140,7 @@ func (s *Service) GetGatewayPolicies(ctx context.Context, namespace string, extr
 			case apierrors.IsForbidden(r.err):
 				row["error"] = "forbidden"
 			default:
-				row["error"] = r.err.Error()
+				row["error"] = response.Public(r.err)
 			}
 		}
 		kindRows = append(kindRows, row)

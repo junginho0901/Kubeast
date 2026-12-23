@@ -2,20 +2,23 @@
 // Pod exec / logs WS streams are not in this file (they go through
 // the dedicated WebSocket multiplexer in /api/v1/ws).
 
-import { client } from './client'
+import { client, OF_WINDOW } from './client'
 import type { LogFileContent, LogFileList, LogQLParams, LogSearchParams, LogSearchResult, LogSearchStatus, NodeBoxPod, PodInfo, PodNodeSummary, PodPage, PodPageParams, PodRbacResponse } from './types'
 
 export const podsApi = {
-  getPods: async (namespace: string, labelSelector?: string, forceRefresh = false): Promise<PodInfo[]> => {
+  // `ofWindow`: a drawer's own read of the pods that use its object — its refusal and failure are the drawer's to say
+  // (`ownsRefusal`, `listStatus: false`), not the Pods list's behind it.
+  getPods: async (namespace: string, labelSelector?: string, forceRefresh = false, ofWindow = false): Promise<PodInfo[]> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/pods`, {
       params: { label_selector: labelSelector, force_refresh: forceRefresh },
+      ...(ofWindow ? { ownsRefusal: true as const, listStatus: false as const } : {}),
     })
     return data
   },
 
   /** One page of the Pods list: the server filters, sorts and counts (k8s-service pods_page.go). */
-  getPodPage: async (params: PodPageParams): Promise<PodPage> => {
-    const { data } = await client.get('/cluster/pods/page', { params })
+  getPodPage: async (params: PodPageParams, ofWindow = false): Promise<PodPage> => {
+    const { data } = await client.get('/cluster/pods/page', { params, ...(ofWindow ? { ownsRefusal: true as const, listStatus: false as const } : {}) })
     return data
   },
 
@@ -41,11 +44,22 @@ export const podsApi = {
     podName: string,
     container?: string,
     tailLines: number = 100,
+    // the container before its last restart (the pod's logs route, previous=1)
+    previous = false,
+    // only the lines of the last `sinceSeconds` (1 to 604800); `timestamps` puts each line's time before it
+    options?: { sinceSeconds?: number; timestamps?: boolean },
   ): Promise<string> => {
     const { data } = await client.get(
       `/cluster/namespaces/${namespace}/pods/${podName}/logs`,
       {
-        params: { container, tail_lines: tailLines },
+        ...OF_WINDOW,
+        params: {
+          container,
+          tail_lines: tailLines,
+          ...(previous ? { previous: '1' } : {}),
+          ...(options?.sinceSeconds ? { since_seconds: options.sinceSeconds } : {}),
+          ...(options?.timestamps ? { timestamps: 'true' } : {}),
+        },
       },
     )
     return typeof data === 'string' ? data : (data.logs ?? data.data ?? '')
@@ -55,6 +69,7 @@ export const podsApi = {
   // configured patterns cover, and the last lines of one of them.
   listLogFiles: async (namespace: string, podName: string, container: string): Promise<LogFileList> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/pods/${podName}/logfiles`, {
+      ...OF_WINDOW,
       params: { container },
     })
     return data
@@ -68,14 +83,15 @@ export const podsApi = {
     lines: number,
   ): Promise<LogFileContent> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/pods/${podName}/logfiles/content`, {
+      ...OF_WINDOW,
       params: { container, path, lines },
     })
     return data
   },
 
   // Where a cluster's log search reads from (the admin page asks about one cluster explicitly).
-  getLogSearchStatus: async (cluster?: string): Promise<LogSearchStatus> => {
-    const { data } = await client.get('/cluster/logsearch/status', { params: cluster ? { cluster } : undefined })
+  getLogSearchStatus: async (cluster?: string, source?: string): Promise<LogSearchStatus> => {
+    const { data } = await client.get('/cluster/logsearch/status', { params: cluster || source ? { ...(cluster ? { cluster } : {}), ...(source ? { source } : {}) } : undefined })
     return data
   },
 
@@ -91,10 +107,17 @@ export const podsApi = {
     return data
   },
 
-  deletePod: async (namespace: string, podName: string, force: boolean = false): Promise<void> => {
+  // `created` (the pod's creation time, unix seconds): the server refuses with 409 when the pod of that name was replaced since
+  // `cluster` names the cluster the call goes to (a bulk window names the one it opened on; else the selected one at send time)
+  deletePod: async (namespace: string, podName: string, force: boolean = false, created?: number, cluster?: string): Promise<void> => {
     await client.delete(`/cluster/namespaces/${namespace}/pods/${podName}`, {
-      params: { force },
+      params: { force, ...(created ? { created } : {}), ...(cluster ? { cluster } : {}) },
     })
+  },
+
+  /** Removes a pod through the eviction API, which keeps to PodDisruptionBudgets: 409 `pdb_blocked` when one does not allow it now. */
+  evictPod: async (namespace: string, podName: string, created?: number): Promise<void> => {
+    await client.post(`/cluster/namespaces/${namespace}/pods/${podName}/evict`, null, created ? { params: { created } } : undefined)
   },
 
   getPodRbac: async (
@@ -102,7 +125,7 @@ export const podsApi = {
     podName: string,
     params?: { include_authenticated?: boolean },
   ): Promise<PodRbacResponse> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/pods/${podName}/rbac`, { params })
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/pods/${podName}/rbac`, { params, ...OF_WINDOW })
     return data
   },
 }

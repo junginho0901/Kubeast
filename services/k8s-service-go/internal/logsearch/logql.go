@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"github.com/prometheus/common/model"
 )
 
 // MaxLogQLLength caps a LogQL query written by hand or by the AI.
@@ -152,6 +155,53 @@ func injectMatchers(query string, matchers []Matcher, selector func(string)) (st
 		return "", fmt.Errorf("%w: no stream selector", ErrInvalidLogQL)
 	}
 	return string(out), nil
+}
+
+// checkRanges refuses a metric query whose range selector ("[30d]") reads further back than longest (Loki's
+// max_query_range): each point of it reads that much of the store whatever the request's own range. 0: no limit, the
+// query goes as it is. query is one InjectMatchers took, so its strings and comments are whole.
+func checkRanges(query string, longest time.Duration) error {
+	if longest == 0 {
+		return nil
+	}
+	for i := 0; i < len(query); i++ {
+		switch c := query[i]; {
+		case c == '"' || c == '\'' || c == '`':
+			n, err := literalLen(query[i:])
+			if err != nil {
+				return err
+			}
+			i += n - 1
+		case c == '#' || (c == '/' && i+1 < len(query) && query[i+1] == '/'):
+			if end := strings.IndexByte(query[i:], '\n'); end >= 0 {
+				i += end
+			} else {
+				i = len(query)
+			}
+		case c == '/' && i+1 < len(query) && query[i+1] == '*':
+			i += 2 + strings.Index(query[i+2:], "*/") + 1
+		case c == '[':
+			end := strings.IndexByte(query[i:], ']')
+			if end < 0 {
+				return fmt.Errorf("%w: unterminated range", ErrInvalidLogQL)
+			}
+			text := strings.TrimSpace(query[i+1 : i+end])
+			d, err := time.ParseDuration(text)
+			if err != nil {
+				var p model.Duration
+				p, err = model.ParseDuration(text)
+				d = time.Duration(p)
+			}
+			if err != nil {
+				return fmt.Errorf("%w: the range [%s] is not a duration", ErrInvalidLogQL, text)
+			}
+			if d > longest {
+				return fmt.Errorf("%w: the range [%s] is longer than %s, the most this installation lets a range selector read (features.logSearch.maxRangeSelector)", ErrInvalidLogQL, text, longest)
+			}
+			i += end
+		}
+	}
+	return nil
 }
 
 // literalLen is the length of the string, raw string or char literal that

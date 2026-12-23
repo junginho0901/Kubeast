@@ -72,9 +72,9 @@ class RepeatGuard:
 
     def changed(self, name: str) -> None:
         """A tool that ran: after a write, also one that failed part of the way, every answer held may be old."""
-        from app.services.tool_whitelists import WRITE_TOOL_NAMES
+        from app.services.tool_whitelists import is_write_tool
 
-        if name in WRITE_TOOL_NAMES:
+        if is_write_tool(name):
             self.writes += 1
             self._seen.clear()
 

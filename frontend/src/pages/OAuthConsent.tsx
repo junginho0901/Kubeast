@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, ShieldCheck } from 'lucide-react'
 
 import { ActionFailure } from '@/components/ActionFailure'
+import CustomDropdown from '@/components/CustomDropdown'
 import { api } from '@/services/api'
 import { failureText } from '@/utils/failureText'
 import NotFound from './NotFound'
@@ -114,13 +115,20 @@ export default function OAuthConsent() {
       </fieldset>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="block text-xs text-slate-400">
+        <div className="block text-xs text-slate-400">
           {tr('oauth.consent.ceiling', 'Most it may do')}
-          <select className="mt-1 w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" value={ceiling} onChange={(e) => setCeiling(e.target.value)} disabled={busy} data-testid="oauth-consent-ceiling">
-            <option value="Read">{tr('oauth.consent.read', 'Read only')}</option>
-            {canWrite && <option value="Write">{tr('oauth.consent.write', 'Read and change')}</option>}
-          </select>
-        </label>
+          <CustomDropdown
+            className="mt-1"
+            wrap
+            placement="auto"
+            testId="oauth-consent-ceiling"
+            ariaLabel={tr('oauth.consent.ceiling', 'Most it may do')}
+            value={ceiling}
+            onChange={setCeiling}
+            disabled={busy}
+            options={[{ value: 'Read', label: tr('oauth.consent.read', 'Read only') }, ...(canWrite ? [{ value: 'Write', label: tr('oauth.consent.write', 'Read and change') }] : [])]}
+          />
+        </div>
         <label className="block text-xs text-slate-400">
           {tr('oauth.consent.days', 'Allowed for (days, up to {{max}})', { max: maxDays })}
           <input className="mt-1 w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" inputMode="numeric" value={daysText} onChange={(e) => setDaysText(e.target.value)} disabled={busy} data-testid="oauth-consent-days" />

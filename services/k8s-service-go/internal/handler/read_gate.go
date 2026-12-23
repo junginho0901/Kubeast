@@ -31,6 +31,8 @@ var readsAskTheirOwn = map[string]string{
 	"/api/v1/alertstore/silences":         "resource.pod.read",
 	"/api/v1/alertstore/silences/preview": "resource.pod.read",
 
+	"/api/v1/connection-check": "admin.clusters.create",
+
 	"/api/v1/cost":        "resource.cost.read",
 	"/api/v1/cost/status": "resource.cost.read",
 
@@ -48,11 +50,13 @@ var readsAskTheirOwn = map[string]string{
 	"/api/v1/hygiene/snapshot/{id}": "resource.hygiene.scan",
 
 	"/api/v1/logsearch":                                 "resource.pod.read",
+	"/api/v1/logsearch/estimate":                        "resource.pod.read",
 	"/api/v1/logsearch/labels":                          "resource.pod.read",
 	"/api/v1/logsearch/logql":                           "resource.pod.read",
 	"/api/v1/logsearch/patterns":                        "resource.pod.read",
 	"/api/v1/logsearch/query":                           "resource.pod.read",
 	"/api/v1/namespaces/{namespace}/logsearch":          "resource.pod.read",
+	"/api/v1/namespaces/{namespace}/logsearch/estimate": "resource.pod.read",
 	"/api/v1/namespaces/{namespace}/logsearch/labels":   "resource.pod.read",
 	"/api/v1/namespaces/{namespace}/logsearch/logql":    "resource.pod.read",
 	"/api/v1/namespaces/{namespace}/logsearch/patterns": "resource.pod.read",
@@ -65,9 +69,13 @@ var readsAskTheirOwn = map[string]string{
 	"/api/v1/namespaces/{namespace}/pods/{name}/logfiles/content": "resource.pod.logfile",
 	"/api/v1/namespaces/{namespace}/pods/{name}/logfiles/stream":  "resource.pod.logfile",
 
-	"/api/v1/namespaces/{namespace}/pods/{name}/exec/ws": "resource.pod.exec",
-	"/api/v1/nodes/{name}/debug-shell/ws":                "resource.node.shell",
-	"/api/v1/nodes/{name}/drain/status":                  "resource.node.drain",
+	"/api/v1/namespaces/{namespace}/pods/{name}/exec/ws":   "resource.pod.exec",
+	"/api/v1/namespaces/{namespace}/pods/{name}/attach/ws": "resource.pod.exec",
+	"/api/v1/namespaces/{namespace}/pods/{name}/debug/ws":  "resource.pod.debug",
+
+	"/api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream": "resource.pod.read",
+	"/api/v1/nodes/{name}/debug-shell/ws":                                "resource.node.shell",
+	"/api/v1/nodes/{name}/drain/status":                                  "resource.node.drain",
 
 	"/api/v1/namespaces/{namespace}/networkdrops":    "resource.networkflow.read",
 	"/api/v1/namespaces/{namespace}/networkflows":    "resource.networkflow.read",

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"errors"
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -20,6 +19,7 @@ var globalKeyRoutes = []struct {
 	{path: "/api/v1/hygiene", prefix: true, perms: []string{"admin.hygiene.read", "admin.hygiene.export", "admin.hygiene.signoff"}},
 	{path: "/api/v1/prometheus/status", perms: []string{auth.PermClustersCreate, auth.PermClustersUpdate}},
 	{path: "/api/v1/logsearch/status", perms: []string{auth.PermClustersCreate, auth.PermClustersUpdate}},
+	{path: "/api/v1/connection-check", perms: []string{auth.PermClustersCreate, auth.PermClustersUpdate}},
 }
 
 // globalKeyOpens reports whether the caller's global keys open this route on a cluster it has no grant on.
@@ -50,14 +50,19 @@ func holdsClusterRegistration(p auth.TokenPayload) bool {
 }
 
 // storeStatusFor is a metrics or log store's status for this caller: whoever registers clusters reads its address and
-// why it failed in the cluster's edit window; anyone else who may ask reads whether it answers.
+// why it failed in the cluster's edit window (query strings cut and credentials removed, as in the log); anyone else
+// who may ask reads whether it answers.
 func storeStatusFor(p auth.TokenPayload, status map[string]interface{}) map[string]interface{} {
+	msg, hasMsg := status["message"].(string)
 	if holdsClusterRegistration(p) {
+		if hasMsg {
+			status["message"] = response.Logged(msg)
+		}
 		return status
 	}
 	delete(status, "endpoint")
-	if msg, ok := status["message"].(string); ok {
-		status["message"] = response.Public(errors.New(msg))
+	if hasMsg {
+		status["message"] = response.Answer(msg)
 	}
 	return status
 }

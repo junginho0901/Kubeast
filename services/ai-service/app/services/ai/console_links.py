@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+from datetime import datetime
 from typing import Any, Iterable, Optional
 from urllib.parse import urlencode
 
@@ -201,3 +203,300 @@ def add(function_name: str, args: Any, result: Any, cluster: str) -> Any:
     if data is None or isinstance(data.get("status"), str) or data.get("error"):
         return result
     return with_links(result, links_for(function_name, args, data, cluster))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# "Open in Explore" (dashboards module): the query a metric, log or trace read ran, as the address of Explore. It is
+# made here from the call's own arguments, never by the model, and goes beside the tool call (the stream's
+# function_result event and the saved call: `explore_links`), not into the result the model reads.
+# ---------------------------------------------------------------------------------------------------------------------
+
+MODULE = "dashboards"
+EXPLORE_PERMISSION = "resource.dashboard.read"  # what opens the module's screens (its menu's requiredPermission)
+POD_READ_PERMISSION = "resource.pod.read"  # what Explore's log and trace reads ask besides
+_NAMESPACE = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")  # a Kubernetes namespace name (a DNS label)
+EXPLORE_PAGE = "/explore"
+EXPLORE_EXPR_MAX = 4000
+INSTANT_WINDOW_MS = 300_000
+MAX_WINDOW_MS = 168 * 3_600_000  # the most any of the read tools looks back (prometheus_query's 168h)
+
+# tool → (argument holding the query, store, the tool answers a metrics query (series), not a search)
+EXPLORE_TOOLS = {
+    "prometheus_query": ("promql", "prometheus", False),
+    "loki_query": ("logql", "log", False),
+    "traces_search": ("traceql", "tempo", False),
+    "traces_metrics": ("traceql", "tempo", True),
+    "traces_compare": ("traceql", "tempo", False),
+    "traces_get": ("trace_id", "tempo", False),
+}
+
+_FORM_SAFE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._")
+_DURATION = re.compile(r"^(\d{1,6})([smhdw])$")
+_UNIT_MS = {"s": 1000, "m": 60_000, "h": 3_600_000, "d": 86_400_000, "w": 604_800_000}
+_TRACE_ID = re.compile(r"^[0-9a-fA-F]{1,32}$")
+
+
+def _form(value: str) -> str:
+    """application/x-www-form-urlencoded as the browser's URLSearchParams writes it (the frontend's exploreHref)."""
+    out = []
+    for ch in value:
+        if ch in _FORM_SAFE:
+            out.append(ch)
+        elif ch == " ":
+            out.append("+")
+        else:
+            out.extend(f"%{b:02X}" for b in ch.encode("utf-8"))
+    return "".join(out)
+
+
+def explore_path(store: str, expr: str, kind: str, from_ms: Any, to_ms: Any, cluster: str = "", namespace: str = "", source: str = "") -> str:
+    """Explore's address of one query: the same string as frontend utils/signalLinks.ts exploreHref
+    (exploreHref.cases.json, which both run)."""
+    pairs = [("store", store), ("expr", expr), ("kind", kind), ("from", str(from_ms)), ("to", str(to_ms))]
+    if cluster:
+        pairs.append(("cluster", cluster))
+    if namespace:
+        pairs.append(("namespace", namespace))
+    if source:
+        pairs.append(("source", source))
+    return f"{EXPLORE_PAGE}?" + "&".join(f"{_form(k)}={_form(v)}" for k, v in pairs)
+
+
+def _moment(value: Any, now_ms: int) -> Optional[int]:
+    """A time the model wrote: a duration back from now (2d, 24h) or an RFC3339 time; None when it is neither."""
+    text = _text(value)
+    m = _DURATION.match(text)
+    if m:
+        return now_ms - int(m.group(1)) * _UNIT_MS[m.group(2)]
+    try:
+        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        return None
+    return int(when.timestamp() * 1000)
+
+
+def _asks_for_range(args: dict) -> bool:
+    """prometheus_query answers a series, not one value, with range, chart or a fixed window (tools.py)."""
+    return (any(str(args.get(k)).strip().lower() in ("true", "1") for k in ("range", "chart"))
+            or any(_text(args.get(k)) for k in ("since_time", "until_time")))
+
+
+def _rfc3339_ms(value: Any) -> Optional[int]:
+    """An RFC3339 time with its zone as milliseconds (tool-server's until_time and the start and end of its answers); None otherwise."""
+    try:
+        when = datetime.fromisoformat(_text(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return int(when.timestamp() * 1000) if when.tzinfo is not None else None
+
+
+def _answered_window(data: dict) -> Optional[tuple[int, int]]:
+    """The window tool-server says it read (`start` and `end` of its range answers), which is what the read was, whatever
+    the arguments were worth; None when the answer holds none."""
+    start, end = _rfc3339_ms(data.get("start")), _rfc3339_ms(data.get("end"))
+    return (start, end) if start is not None and end is not None and start < end else None
+
+
+def _window(args: dict, now_ms: int, instant: bool = False) -> Optional[tuple[int, int]]:
+    """The window the call read, as milliseconds: since_time to until_time (default now), else since (default 1h) back
+    from the call; None when it cannot be read exactly. An instant query read one value at the call, so its window is
+    the minutes around the call, not `since`, which that read ignored."""
+    if instant:
+        return now_ms - INSTANT_WINDOW_MS, now_ms
+    # as tool-server's promWindow: until_time (RFC3339) is the end, else now; since_time counts back from that end,
+    # else since (default 1h) does
+    end = _rfc3339_ms(args.get("until_time")) if _text(args.get("until_time")) else now_ms
+    if end is None:
+        return None
+    if _text(args.get("since_time")):
+        start = _moment(args.get("since_time"), end)
+    else:
+        back = _text(args.get("since")) or "1h"
+        m = _DURATION.match(back)
+        start = end - int(m.group(1)) * _UNIT_MS[m.group(2)] if m else None
+    if start is None or end is None or start >= end:
+        return None
+    return start, end
+
+
+def _registered(features: dict, store: str, cluster: str) -> bool:
+    """The cluster has this store registered (what the tool itself is offered by, features.GATES) — and names it."""
+    if not cluster:
+        return False
+    if store == "prometheus":
+        return bool((features.get("prometheus") or {}).get("enabled"))
+    section = features.get("logSearch" if store == "log" else "traceStore") or {}
+    return bool(section.get("enabled")) and cluster in (section.get("clusters") or [])
+
+
+def _limited_to_namespaces(token: Any, cluster: str) -> bool:
+    """The grant on the cluster is limited to namespaces. Explore's query pool refuses such a grant its reads unless
+    `queryPool.namespaceScope` is on, and the link cannot carry the namespaces, so it would only be refused."""
+    return bool((getattr(token, "namespaces", None) or {}).get(cluster))
+
+
+def may_open_explore(token: Any, cluster: str, store: str = "prometheus", namespace: str = "") -> bool:
+    """The person may open this link on the cluster: the grant that opens the module's screens, `resource.pod.read` too
+    for a log or trace link (Explore's reads of those ask it), and for a grant limited to namespaces only a log or trace
+    link that names a namespace of the grant (Explore then reads through that namespace's console route, which the
+    server holds to the grant; a metrics link cannot carry a namespace)."""
+    if token is None or not _CLUSTER.match(cluster or ""):
+        return False
+    if not token.has_permission_for_cluster(EXPLORE_PERMISSION, cluster):
+        return False
+    if store != "prometheus" and not token.has_permission_for_cluster(POD_READ_PERMISSION, cluster):
+        return False
+    if _limited_to_namespaces(token, cluster):
+        return store != "prometheus" and namespace in (token.namespaces or {}).get(cluster, ())
+    return True
+
+
+def _module_on(features: Any) -> bool:
+    enabled = (features.get("modules") or {}).get("enabled") if isinstance(features, dict) else None
+    return isinstance(enabled, list) and MODULE in enabled
+
+
+def links_of_viewer(links: Any, token: Any, cluster: str, modules_on: Iterable[str]) -> list[dict]:
+    """A stored call's links as one person may have them now: none unless the module is on and the person may open
+    Explore on the cluster (an investigation's links are made with no person in mind and kept for whoever opens it)."""
+    if not isinstance(links, list) or MODULE not in set(modules_on):
+        return []
+    return [link for link in links if isinstance(link, dict)
+            and may_open_explore(token, cluster, _text(link.get("store")) or "prometheus", _text(link.get("namespace")))]
+
+
+def explore_links_of(features: Any, token: Any, cluster: str, function_name: str, args: Any, result: Any, now_ms: int, *, viewer: bool = True) -> list[dict]:
+    """The link of one finished read: [] unless the module is on, the person may open Explore (viewer; an alert
+    investigation's links are made for no one in particular and checked when a person opens the report), the cluster
+    has the store, the read named no namespace, the call read something (a status or an error names nothing) and its
+    query and window are plain."""
+    if function_name not in EXPLORE_TOOLS or not isinstance(args, dict) or not isinstance(features, dict):
+        return []
+    if not _CLUSTER.match(cluster or "") or not _module_on(features):
+        return []
+    arg, store, series = EXPLORE_TOOLS[function_name]
+    # a read of one namespace: a log or trace link carries it (Explore reads through that namespace's route); a metrics
+    # query cannot, so it has no link
+    namespace = _text(args.get("namespace"))
+    if namespace and (store == "prometheus" or not _NAMESPACE.match(namespace)):
+        return []
+    if not _registered(features, store, cluster):
+        return []
+    data = _parsed(result) if isinstance(result, str) else None
+    if data is None or isinstance(data.get("status"), str) or data.get("error"):
+        return []
+    expr = _text(args.get(arg))
+    if not expr or len(expr) > EXPLORE_EXPR_MAX:
+        return []
+    instant = function_name == "prometheus_query" and not _asks_for_range(args)
+    # a range read: the window its answer names, else the one its arguments give
+    window = (None if instant or function_name == "traces_get" else _answered_window(data)) or _window(args, now_ms, instant=instant)
+    if window is not None and window[1] - window[0] > MAX_WINDOW_MS:
+        window = None
+    if window is None:
+        return []
+    if store == "prometheus":
+        kind = "timeseries"
+    elif store == "log":
+        store = "victorialogs" if (features.get("logSearch") or {}).get("backend") == "victorialogs" else "loki"
+        kind = "logs"
+    else:
+        if function_name == "traces_get":
+            if not _TRACE_ID.match(expr):
+                return []
+            expr = expr.lower()
+        kind = "timeseries" if series else "traces"
+    # the person who asks may open this very link (an investigation's are checked when a report is opened)
+    if viewer and not may_open_explore(token, cluster, store, namespace):
+        return []
+    try:
+        path = explore_path(store, expr, kind, window[0], window[1], cluster, namespace)
+    except UnicodeEncodeError:
+        return []
+    return [{"store": store, "query": expr, "path": path, **({"namespace": namespace} if namespace else {})}]
+
+
+# The stored panels that read the same metric as a metrics link's query (dashboards-service `GET /dashboards/panels`):
+# one read of that route per answer and at most three panels, the answer kept a minute per person, cluster and query.
+# No dashboard is opened and no query run here; the module's route lists what the person may list on the cluster.
+PANEL_STORE = "dashboard"
+PANEL_LINKS_MAX = 3
+PANEL_CACHE_SECONDS = 60
+PANEL_CACHE_MAX = 256
+PANEL_READ_TIMEOUT = 5.0
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_PANEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
+_panel_cache: dict[tuple, tuple[float, list]] = {}
+
+
+async def _read_panels(authorization: str, cluster: str, expr: str) -> list:
+    """The route's answer as the person (the gateway checks the module and the grant), or [] when it does not give one."""
+    from app.services.ai.module_ai_tools import GATEWAY_URL
+    from app.services.http_shared import ScopedClient
+
+    client = ScopedClient(GATEWAY_URL, timeout=PANEL_READ_TIMEOUT, headers={"Authorization": authorization.strip()})
+    try:
+        response = await client.request("GET", "/api/v1/dashboards/panels", params={"cluster": cluster, "expr": expr})
+        items = response.json().get("items") if response.status_code == 200 else None
+    except Exception:  # the module did not answer: no panel link, never a failed turn
+        return []
+    return items if isinstance(items, list) else []
+
+
+def _panel_link(item: Any, expr: str, cluster: str) -> Optional[dict]:
+    if not isinstance(item, dict):
+        return None
+    dashboard, panel = _text(item.get("dashboard_id")), _text(item.get("panel"))
+    if not _UUID.match(dashboard) or not _PANEL_NAME.match(panel):
+        return None
+    title = " / ".join(t for t in (_text(item.get("dashboard_title"))[:100], _text(item.get("panel_title"))[:100]) if t)
+    return {"store": PANEL_STORE, "query": expr, "cluster": cluster, "title": title,
+            "path": f"/dashboards/{dashboard.lower()}?{urlencode({'viewPanel': panel})}"}
+
+
+async def panel_links(service: Any, expr: str, cluster: str, now: Optional[float] = None) -> list[dict]:
+    """The panel links of one metrics link's query: the stored panels reading the same metric names, at most three for
+    the whole answer (`service` is one answer's) and one read of the route for it; a query read in the last minute for
+    the same person is not read again."""
+    left = getattr(service, "_panel_links_left", PANEL_LINKS_MAX)
+    token, authorization = getattr(service, "token", None), getattr(service, "_authorization", None)
+    if left <= 0 or token is None or not isinstance(authorization, str) or not authorization.strip():
+        return []
+    now = time.monotonic() if now is None else now
+    key = (_text(getattr(token, "user_id", "")), cluster, expr)
+    kept = _panel_cache.get(key)
+    if kept is not None and kept[0] > now:
+        items = kept[1]
+    else:
+        if getattr(service, "_panel_reads", 0) >= 1:
+            return []
+        service._panel_reads = 1
+        items = await _read_panels(authorization, cluster, expr)
+        if len(_panel_cache) >= PANEL_CACHE_MAX:
+            for stale in [k for k, v in _panel_cache.items() if v[0] <= now] or list(_panel_cache)[:PANEL_CACHE_MAX // 2]:
+                _panel_cache.pop(stale, None)
+        _panel_cache[key] = (now + PANEL_CACHE_SECONDS, items)
+    links = [link for link in (_panel_link(i, expr, cluster) for i in items) if link][:left]
+    service._panel_links_left = left - len(links)
+    return links
+
+
+async def explore_links(service: Any, function_name: str, args: Any, result: Any, *, viewer: bool = True) -> list[dict]:
+    """explore_links_of for the service's cluster and token, with the cluster's features (cached a minute)."""
+    if function_name not in EXPLORE_TOOLS:
+        return []
+    from app.services.ai import features as features_mod  # features imports the tool tables, which import this module
+
+    cluster = _text(getattr(service, "cluster_name", None))
+    k8s = getattr(service, "k8s_service", None)
+    if not cluster or k8s is None:
+        return []
+    found = await features_mod.fetch_features(k8s, cluster)
+    links = explore_links_of(found, getattr(service, "token", None), cluster, function_name, args, result, int(time.time() * 1000), viewer=viewer)
+    # a metrics link that stands (module on, the person may open it, the read answered) also names the stored panels
+    # that read the same metric; an investigation's links are made for no person, so they get none
+    if viewer and links and links[0]["store"] == "prometheus":
+        links = links + await panel_links(service, links[0]["query"], cluster)
+    return links

@@ -119,7 +119,7 @@ export function UserDetailModal({
                   value={detailDraft.name}
                   maxLength={USER_NAME_MAX}
                   onChange={(e) => setDetailDraft((p) => ({ ...p, name: e.target.value }))}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-400"
                 />
               ) : (
                 <div className="py-2 text-sm text-slate-200 break-all">{u.name}</div>
@@ -242,7 +242,7 @@ export function UserDetailModal({
                   }
                   updateUserMutation.mutate({ userId: u.id, payload })
                 }}
-                className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-500 disabled:opacity-50"
+                className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover-shade disabled:opacity-50"
               >
                 {updateUserMutation.isPending
                   ? tr('adminUsers.detail.saving', 'Saving...')

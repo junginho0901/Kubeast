@@ -25,6 +25,27 @@ func (s *Service) NetflowsWorkloads(ctx context.Context, namespace string) (map[
 	return netflowsWorkloadsOf(set.rows), nil
 }
 
+// NetflowsPodNodes lists a namespace's pods the signed-in user may see, each with the node it runs on (none for a pod not
+// scheduled yet), from the same pod rows as NetflowsWorkloads.
+func (s *Service) NetflowsPodNodes(ctx context.Context, namespace string) (map[string]string, error) {
+	set, err := s.callerPodRows(ctx, namespace, "", false)
+	if err != nil {
+		return nil, err
+	}
+	defer set.done()
+	return netflowsPodNodesOf(set.rows), nil
+}
+
+func netflowsPodNodesOf(rows []*podRow) map[string]string {
+	out := map[string]string{}
+	for _, r := range rows {
+		if n := r.node; n != "" {
+			out[r.name] = n
+		}
+	}
+	return out
+}
+
 // netflowsWorkloads lists the namespace's pods as the client's identity, 500 at a time, into the same map.
 func netflowsWorkloads(ctx context.Context, cs kubernetes.Interface, namespace string) (map[string]netflows.Workload, error) {
 	rows, err := listPodRows(ctx, cs.CoreV1(), []string{namespace})

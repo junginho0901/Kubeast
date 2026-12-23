@@ -176,3 +176,90 @@ func TestGitopsStatus_SingleAppScopeAndMissingCRD(t *testing.T) {
 		t.Errorf("project flag refused: %v", err)
 	}
 }
+
+const fluxKustomizations = `{"apiVersion":"v1","kind":"List","items":[
+ {"apiVersion":"kustomize.toolkit.fluxcd.io/v1","kind":"Kustomization","metadata":{"name":"apps","namespace":"flux-system"},"spec":{"sourceRef":{"kind":"GitRepository","name":"flux-system"}},
+  "status":{"lastAppliedRevision":"main@sha1:0123456789abcdef","conditions":[{"type":"Ready","status":"True","reason":"ReconciliationSucceeded"}]}},
+ {"apiVersion":"kustomize.toolkit.fluxcd.io/v1","kind":"Kustomization","metadata":{"name":"infra","namespace":"flux-system"},"spec":{"sourceRef":{"kind":"GitRepository","name":"flux-system"}},
+  "status":{"conditions":[{"type":"Ready","status":"False","reason":"BuildFailed","message":"kustomize build failed"}]}}
+]}`
+
+const fluxGitRepos = `{"apiVersion":"v1","kind":"List","items":[
+ {"apiVersion":"source.toolkit.fluxcd.io/v1","kind":"GitRepository","metadata":{"name":"flux-system","namespace":"flux-system"},"spec":{"url":"https://user:TOKEN@git.example/org/repo.git"},
+  "status":{"conditions":[{"type":"Ready","status":"True"}]}}
+]}`
+
+func TestGitopsStatus_FluxReadsEachKindProblemsFirstAndLeavesAddressesOut(t *testing.T) {
+	calls := fakeKubectl(t, func(args []string) (string, error) {
+		switch {
+		case has(args, "kustomizations.kustomize.toolkit.fluxcd.io"):
+			return fluxKustomizations, nil
+		case has(args, "gitrepositories.source.toolkit.fluxcd.io"):
+			return fluxGitRepos, nil
+		}
+		return kubectlErr(`error: the server doesn't have a resource type "x"`)
+	})
+	out, err := handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "flux"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, typ := range gitopsKindTypes["flux"] {
+		found := false
+		for _, c := range *calls {
+			found = found || has(c, typ)
+		}
+		if !found {
+			t.Fatalf("no read of %s", typ)
+		}
+	}
+	if strings.Contains(out, "TOKEN") || strings.Contains(out, "git.example") {
+		t.Fatalf("a repository address reached the answer: %s", out)
+	}
+	m := decode(t, out)
+	items := m["items"].([]interface{})
+	if m["total"] != float64(3) || items[0].(map[string]interface{})["name"] != "infra" || items[0].(map[string]interface{})["stage"] != "critical" {
+		t.Fatalf("problems first: %s", out)
+	}
+	if m["counts"].(map[string]interface{})["stage"].(map[string]interface{})["ok"] != float64(2) || len(m["kinds_read"].([]interface{})) != 2 {
+		t.Fatalf("counts: %s", out)
+	}
+	out, _ = handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "flux", "only_problems": true}, bearer())
+	if m := decode(t, out); m["matched"] != float64(1) || m["total"] != float64(3) {
+		t.Fatalf("only_problems keeps the totals: %s", out)
+	}
+}
+
+func TestGitopsStatus_FluxAndRolloutsSayMissingAndRefusedApart(t *testing.T) {
+	fakeKubectl(t, func(args []string) (string, error) {
+		return kubectlErr(`error: the server doesn't have a resource type "x"`)
+	})
+	out, _ := handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "rollouts"}, bearer())
+	if m := decode(t, out); m["status"] != "unavailable" || !strings.Contains(m["reason"].(string), "Argo Rollouts") {
+		t.Fatalf("not installed: %s", out)
+	}
+	fakeKubectl(t, func(args []string) (string, error) {
+		return kubectlErr(`Error from server (Forbidden): rollouts.argoproj.io is forbidden: User "r@x" cannot list resource "rollouts" in API group "argoproj.io" at the cluster scope`)
+	})
+	out, _ = handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "rollouts"}, bearer())
+	if m := decode(t, out); m["status"] != "forbidden" {
+		t.Fatalf("refused is not none: %s", out)
+	}
+	// One kind refused while another answers: the answer names the refused one.
+	fakeKubectl(t, func(args []string) (string, error) {
+		if has(args, "kustomizations.kustomize.toolkit.fluxcd.io") {
+			return fluxKustomizations, nil
+		}
+		return kubectlErr(`Error from server (Forbidden): x is forbidden: User "r@x" cannot list resource "x" in API group "g" at the cluster scope`)
+	})
+	out, _ = handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "flux"}, bearer())
+	m := decode(t, out)
+	if notes, _ := m["notes"].([]interface{}); len(notes) != 5 || m["total"] != float64(2) {
+		t.Fatalf("partial read names what it did not read: %s", out)
+	}
+	if _, err := handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "other"}, bearer()); !errors.Is(err, errBadRequest) {
+		t.Fatalf("unknown tool: %v", err)
+	}
+	if _, err := handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"tool": "flux", "name": "x", "namespace": "n"}, bearer()); !errors.Is(err, errBadRequest) {
+		t.Fatalf("name is for argocd: %v", err)
+	}
+}

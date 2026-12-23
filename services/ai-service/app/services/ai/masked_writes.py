@@ -9,7 +9,7 @@ import re
 from typing import Any, List, Optional
 
 from app.services.redact import numbered_on
-from app.services.tool_whitelists import WRITE_TOOL_NAMES
+from app.services.tool_whitelists import WRITE_TOOL_NAMES, is_write_tool
 
 _SHOWN = 5
 # A masked value (its name may hold spaces: a key's name, k8s_diff's "new value") and a personal-data address (REDACTION_PII).
@@ -82,11 +82,16 @@ def _placeholders(args: dict) -> List[str]:
 
 def masked_write_refusal(tool: str, args: Any) -> Optional[str]:
     """Why this write cannot run, for the model to say; None for a call holding no placeholder."""
-    if tool not in WRITE_TOOL_NAMES or not isinstance(args, dict):
+    if not is_write_tool(tool) or not isinstance(args, dict):
         return None
     found = _placeholders(args)
     if not found:
         return None
+    if tool not in WRITE_TOOL_NAMES:
+        # A module's write (module_ai_tools): no kubectl, so only what the placeholder means.
+        return (f"This write holds {', '.join(found[:_SHOWN])}: a placeholder the assistant reads in place of a value it is never given. "
+                "Saving it would put those letters where the real value is. Nothing was changed. "
+                "Leave that value out of the write, or ask the user for it, in this chat or on the screen.")
     return (f"This write holds {', '.join(found[:_SHOWN])}: a placeholder the assistant reads in place of a value it is never given. "
             "Saving it would put those letters where the real value is. Nothing was changed. "
             "To change other fields, call k8s_patch_resource with those fields only, which leaves the rest as it is "

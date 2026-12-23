@@ -3,7 +3,7 @@ import timelineSrc from './Timeline.tsx?raw'
 import searchSrc from './AdvancedSearch.tsx?raw'
 import hygieneSrc from './admin/ClusterHygiene.tsx?raw'
 import modelUsesSrc from './admin-ai-models/ModelUses.tsx?raw'
-import podInfoSrc from '@/components/resource-detail/PodInfo.tsx?raw'
+import podInfoSrc from '@/components/logs/PodLogView.tsx?raw'
 
 // A pseudo-locale run (words about 40% longer) cut five chosen labels that English and Korean fit: "All namespaces" on
 // Change History and Advanced Search, "All severities" on Cluster Hygiene, "100 lines" in the Pod drawer's logs and "Same

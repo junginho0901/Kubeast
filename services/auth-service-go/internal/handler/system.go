@@ -14,5 +14,8 @@ func (h *SetupHandler) DeploymentMode(w http.ResponseWriter, r *http.Request) {
 	if mode == "" {
 		mode = "k8s"
 	}
-	response.JSON(w, http.StatusOK, map[string]string{"mode": mode})
+	// cluster_register_codes: whether Register cluster offers its CLI tab (the registration code switch is on and the
+	// RBAC text the tool reads is mounted). The window reads it here so it asks no write route to find out.
+	codes := h.registerCodesReady != nil && h.registerCodesReady()
+	response.JSON(w, http.StatusOK, map[string]any{"mode": mode, "cluster_register_codes": codes})
 }

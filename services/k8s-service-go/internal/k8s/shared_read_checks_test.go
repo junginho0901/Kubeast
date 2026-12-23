@@ -453,10 +453,10 @@ func TestOnlyTheChecksOfScreensServedFromKubeastCacheAreShared(t *testing.T) {
 	want := map[string]map[string]int{
 		"mayDoShown":          {"mayGetNamespace": 1, "mayListShown": 1},
 		"mayListShown":        {"cachedNamespaces": 1, "cachedNodes": 1, "mayListAll": 1, "mayListPods": 1, "overviewIdentityAllowed": 1},
-		"mayListAll":          {"keepListable": 1, "keepListableIn": 1, "podListAccess": 1},
-		"mayListPods":         {"podListAccess": 1},
+		"mayListAll":          {"keepListable": 1, "keepListableIn": 1, "podListAccess": 1, "podListAccessIn": 1},
+		"mayListPods":         {"podListAccess": 1, "podListAccessIn": 1},
 		"mayGetNamespace":     {"cachedScopedNamespaces": 1},
-		"podListAccess":       {"GetPodsOnNodeJSON": 1, "callerPodRows": 1, "podsOnNodeOf": 1},
+		"podListAccess":       {"GetPodsOnNodeJSON": 1, "callerPodRowsIn": 1, "podsOnNodeOf": 1},
 		"askAsGroups":         {"mayDoShown": 1},
 		"groupCheckCtx":       {"askAsGroups": 1, "groupCheckTransport.RoundTrip": 1},
 		"groupCheckTransport": {"wrapPerson": 1},

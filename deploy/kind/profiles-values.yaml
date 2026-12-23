@@ -1,0 +1,16 @@
+# Kubeast values for the profile store kind test, on top of the dashboards module's values: the installation reads the
+# Pyroscope of deploy/kind/profiles-pyroscope.yaml for the cluster `default` (kubeast-b), whose profiles carry
+# cluster=kubeast-b. The cluster `self` has none, so its profile routes answer 404 and its AI has no dashboards_profiles.
+modules:
+  dashboards:
+    enabled: true
+features:
+  clusterStoreAllowedHosts:
+    - kubeast-b-control-plane
+  profileStore:
+    enabled: true
+    url: http://kubeast-b-control-plane:31400
+    clusters:
+      default: kubeast-b
+    egressCIDRs:
+      - {cidr: 172.18.0.0/16, port: 31400}

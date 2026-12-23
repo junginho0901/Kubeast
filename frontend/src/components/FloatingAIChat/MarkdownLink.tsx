@@ -27,7 +27,7 @@ interface MarkdownLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
 export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownLinkProps) {
   const { open } = useResourceDetail()
   const { t } = useTranslation()
-  // the cluster of the answer the link stands in (null: not known) and the one the drawer reads
+  // the cluster of the answer or report the link stands in (null: not known) and the one the drawer reads
   const writtenOn = useChatAnswerCluster()
   const { currentCluster } = useCluster()
   const clusters = useKnownClusters()
@@ -55,9 +55,11 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
         <>
           <span>{children}</span>
           <span className="text-xs text-slate-400" data-testid="link-other-cluster">
-            {writtenOn
-              ? ` (${t('common.linkOtherCluster', { cluster: clusterLabel(clusters, writtenOn), defaultValue: 'on cluster {{cluster}}: select it to open' })})`
-              : ` (${t('common.linkClusterUnknown', { defaultValue: 'cluster not known: open it from its list' })})`}
+            {!writtenOn
+              ? ` (${t('common.linkClusterUnknown', { defaultValue: 'cluster not known: open it from its list' })})`
+              : clusters && !clusters.some((c) => c.id === writtenOn)
+                ? ` (${t('common.linkGoneCluster', { cluster: writtenOn, defaultValue: 'on cluster {{cluster}}, which is not among your clusters' })})`
+                : ` (${t('common.linkOtherCluster', { cluster: clusterLabel(clusters, writtenOn), defaultValue: 'on cluster {{cluster}}: select it to open' })})`}
           </span>
         </>
       )

@@ -10,11 +10,11 @@ import { ListPager } from '@/components/ListPager'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import CustomDropdown from '@/components/CustomDropdown'
 import { useAIContext } from '@/hooks/useAIContext'
-import { useRefresh } from '@/hooks/useRefresh'
+import { refreshAll, refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
-import { failureText } from '@/utils/failureText'
 import { policyResultTarget } from '@/utils/detailTargets'
 import { formatTime, utcTitle } from '@/utils/time'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -56,27 +56,29 @@ export default function PolicyReports() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
 
-  const status = useQuery({
+  const statusQuery = useQuery({
     queryKey: ['cluster', 'policyreports', 'status'],
     queryFn: () => api.getPolicyReportStatus(),
     staleTime: 60_000,
     retry: false,
   })
+  // a read again that the cluster now refuses takes its answer down and says refused; another failure keeps the answer with a failure line (heldRead)
+  const statusRead = useHeldRead(statusQuery)
+  const status = { data: statusRead.data, isError: statusQuery.isError, error: statusQuery.error, isLoading: statusQuery.isLoading }
   const installed = status.data?.installed === true
-  // Three different things: the cluster answered that no policy engine writes reports; the status read was refused (403)
-  // or did not answer (the cluster out of reach, a 5xx). A later read that fails after a good answer leaves it on screen.
+  // a status read that did not answer is told as that, never as the CRD being absent; one that fails while the last answer is held keeps the table and the failure line under the header says it
+  const statusFailure = useMemo(() => (status.isError && !status.data ? classifyReadFailure(status.error) : null), [status.isError, status.data, status.error])
   const notInstalled = !!status.data && !installed
-  const statusFailed = status.isError && !status.data
-  const statusRefused = statusFailed && !!classifyReadFailure(status.error).refused
   const summaryQuery = useQuery({
     queryKey: ['cluster', 'policyreports', 'summary', namespace],
     queryFn: () => api.getPolicyReportSummary(namespace),
     enabled: installed,
     retry: false,
   })
+  const summaryRead = useHeldRead(summaryQuery, namespace)
   const summary = useMemo<PolicyReportSummary | null>(
-    () => (summaryQuery.data && !Array.isArray(summaryQuery.data) ? (summaryQuery.data as PolicyReportSummary) : null),
-    [summaryQuery.data],
+    () => (summaryRead.data && !Array.isArray(summaryRead.data) ? (summaryRead.data as PolicyReportSummary) : null),
+    [summaryRead.data],
   )
   const { data: namespaceList } = useQuery({
     queryKey: ['namespaces'],
@@ -173,9 +175,10 @@ export default function PolicyReports() {
     placeholderData: keepSameRead(resultsKey, ['offset', 'limit', 'sort', 'dir']),
     retry: false,
   })
+  const resultsRead = useHeldRead(resultsQuery, resultsKey)
   const results = useMemo<PolicyReportResults | null>(
-    () => (resultsQuery.data && !Array.isArray(resultsQuery.data) ? (resultsQuery.data as PolicyReportResults) : null),
-    [resultsQuery.data],
+    () => (resultsRead.data && !Array.isArray(resultsRead.data) ? (resultsRead.data as PolicyReportResults) : null),
+    [resultsRead.data],
   )
   // with Fit the first page is one block cut at the rows that fit (utils/fitServerPage)
   const pagedResults = useMemo<PolicyReportResult[]>(() => (results?.rows ?? []).slice(0, rowsPerPage), [results, rowsPerPage])
@@ -202,14 +205,29 @@ export default function PolicyReports() {
   const resultsUnread = tab === 'results' && !results
   const resultsError = resultsUnread && resultsQuery.isError ? resultsQuery.error : null
   const aiSnapshot = useMemo(() => {
-    if (notInstalled) return { source: 'base' as const, summary: 'Policy reports · no policy engine writes reports on this cluster', data: { notice: 'not_installed' } }
-    if (statusFailed) {
-      return { source: 'base' as const, summary: `Policy reports · the status ${statusRefused ? 'was refused' : 'could not be read'}`, data: failureFields('status', status.error) }
+    if (statusFailure) {
+      return { source: 'base' as const, summary: `Policy reports — ${statusFailure.refused ? 'the check for PolicyReports was refused' : 'could not check for PolicyReports'}: ${statusFailure.reason}`, data: failureFields('status', status.error) }
+    }
+    if (notInstalled) {
+      return { source: 'base' as const, summary: 'Policy reports — PolicyReport (wgpolicyk8s.io) is not installed on this cluster', data: { not_installed: 'policyreports' } }
     }
     if (!summary) {
-      return summaryQuery.isError
-        ? { source: 'base' as const, summary: `Policy reports · the summary ${classifyReadFailure(summaryQuery.error).refused ? 'was refused' : 'could not be read'}`, data: failureFields('summary', summaryQuery.error) }
-        : null
+      // the totals did not come: the screen says why (a tab's own table, or the line over the Results rows), so does the layer
+      if (!summaryQuery.isError) return null
+      const failure = classifyReadFailure(summaryQuery.error)
+      return {
+        source: 'base' as const,
+        summary: `Policy reports — ${failure.refused ? 'the summary was refused' : 'could not read the summary'}: ${failure.reason}`,
+        data: {
+          filters: { tab, namespace: namespace || undefined, policy: policy || undefined, policySource: policySource || undefined, result: resultFilter, severity: severity || undefined, search: searchQuery || undefined },
+          ...failureFields('summary', summaryQuery.error),
+          ...(resultsError ? failureFields('results', resultsError) : {}),
+          ...(tab === 'results' && !resultsUnread ? summarizeList(pagedResults as unknown as Record<string, unknown>[], {
+            total: rowCount, currentPage, pageSize: rowsPerPage, topN: rowsPerPage,
+            pickFields: ['result', 'severity', 'policy', 'rule', 'kind', 'api_version', 'name', 'selector', 'namespace', 'message'],
+          }) : {}),
+        },
+      }
     }
     const list = tab === 'policies' ? pagedPolicies : tab === 'namespaces' ? pagedNamespaces : pagedResults
     const unread = resultsError ? (classifyReadFailure(resultsError).refused ? '; the results were refused' : '; the results could not be read') : ''
@@ -220,7 +238,7 @@ export default function PolicyReports() {
         filters: { tab, namespace: namespace || undefined, policy: policy || undefined, policySource: policySource || undefined, result: resultFilter, severity: severity || undefined, search: searchQuery || undefined, scoped: summary.scoped },
         stats: { ...summary.totals, reports: summary.reports, truncated: summary.truncated, cluster_reports_error: clusterReportsError },
         ...(resultsError ? failureFields('results', resultsError) : {}),
-        // the screen draws a failure row when a list was read and a later read failed: the chat says it beside the numbers
+        // the table draws a failure row when a list was read and a later read failed: the chat says it beside the numbers
         ...(!resultsError && (tab === 'results' ? resultsQuery.isError : summaryQuery.isError) ? failureFields(tab === 'results' ? 'results' : 'summary', tab === 'results' ? resultsQuery.error : summaryQuery.error) : {}),
         ...(resultsUnread ? {} : summarizeList(list as unknown as Record<string, unknown>[], {
           total: rowCount,
@@ -233,7 +251,7 @@ export default function PolicyReports() {
         })),
       },
     }
-  }, [notInstalled, statusFailed, statusRefused, status.error, summaryQuery.isError, summaryQuery.error, resultsQuery.isError, resultsQuery.error, summary, clusterReportsError, tab, pagedPolicies, pagedNamespaces, pagedResults, resultsUnread, resultsError, rowCount, currentPage, rowsPerPage, namespace, policy, policySource, resultFilter, severity, searchQuery])
+  }, [statusFailure, status.error, notInstalled, summary, summaryQuery.isError, summaryQuery.error, resultsQuery.isError, resultsQuery.error, clusterReportsError, tab, pagedPolicies, pagedNamespaces, pagedResults, resultsUnread, resultsError, rowCount, currentPage, rowsPerPage, namespace, policy, policySource, resultFilter, severity, searchQuery])
   useAIContext(aiSnapshot, [aiSnapshot])
 
   // Force refresh: past the server's one-minute cache, so a fix shows up as soon as the engine reports it.
@@ -241,8 +259,11 @@ export default function PolicyReports() {
     await queryClient.invalidateQueries({ queryKey: ['cluster', 'policyreports', 'status'] }, { throwOnError: true })
     // as the status just read it, not as it was when the button was drawn
     if ((queryClient.getQueryData(['cluster', 'policyreports', 'status']) as { installed?: boolean } | undefined)?.installed === true) {
-      queryClient.setQueryData(['cluster', 'policyreports', 'summary', namespace], await api.getPolicyReportSummary(namespace, true))
-      if (tab === 'results') queryClient.setQueryData(resultsKey, await api.getPolicyReportResults(resultsParams, true))
+      // both are read whatever the other answers: a refused summary does not leave the results tab's rows unread; the first failure is the Refresh's
+      await refreshAll([
+        refreshList(queryClient, ['cluster', 'policyreports', 'summary', namespace], () => api.getPolicyReportSummary(namespace, true)),
+        ...(tab === 'results' ? [refreshList(queryClient, resultsKey, () => api.getPolicyReportResults(resultsParams, true))] : []),
+      ])
     }
   })
 
@@ -265,6 +286,7 @@ export default function PolicyReports() {
   const resultLabel = (v: string) => tr(`policyReports.result.${v}`, v)
   const columnCount = tab === 'policies' ? 10 : tab === 'namespaces' ? 7 : 8
   const isLoading = tab === 'results' ? resultsQuery.isLoading : summaryQuery.isLoading
+  const summaryReadFailure = summaryQuery.isError ? classifyReadFailure(summaryQuery.error) : null
   const isError = tab === 'results' ? resultsQuery.isError : summaryQuery.isError
   const errorDetail = ((tab === 'results' ? resultsQuery.error : summaryQuery.error) as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail
   const sortHeader = (key: NonNullable<SortKey>, label: string, extra = '', align = 'text-left') => (
@@ -298,14 +320,14 @@ export default function PolicyReports() {
     <>
       {sortHeader('fail', tr('policyReports.table.fail', 'Fail'), 'w-[72px]', 'text-right')}
       {sortHeader('warn', tr('policyReports.table.warn', 'Warn'), 'w-[72px]', 'text-right')}
-      <th className="col-optional text-right py-3 px-4 w-[72px]">{tr('policyReports.table.error', 'Error')}</th>
+      <th data-col="error" className="col-optional text-right py-3 px-4 w-[72px]">{tr('policyReports.table.error', 'Error')}</th>
       {sortHeader('pass', tr('policyReports.table.pass', 'Pass'), 'w-[72px]', 'text-right')}
-      <th className="col-optional text-right py-3 px-4 w-[72px]">{tr('policyReports.table.skip', 'Skip')}</th>
+      <th data-col="skip" className="col-optional text-right py-3 px-4 w-[72px]">{tr('policyReports.table.skip', 'Skip')}</th>
     </>
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('policyReports.title', 'Policy Reports')}</h1>
@@ -325,19 +347,17 @@ export default function PolicyReports() {
         </button>
       </div>
 
-      <RefreshFailure failure={refreshFailure} />
+      <RefreshFailure failure={refreshFailure ?? statusRead.failure} />
 
-      {notInstalled ? (
+      {statusFailure ? (
+        <div className="card p-5" data-testid={statusFailure.refused ? 'policy-reports-status-refused' : 'policy-reports-status-failed'}>
+          <p className="text-slate-200">{tr(statusFailure.refused ? 'policyReports.statusRefused' : 'policyReports.statusFailed', statusFailure.refused ? 'You may not check for policy reports in this cluster: {{reason}}' : 'Could not check for policy reports in this cluster: {{reason}}', { reason: statusFailure.reason })}</p>
+        </div>
+      ) : notInstalled ? (
         <div className="card p-5" data-testid="policy-reports-not-installed">
           <p className="text-slate-200">
             {tr('policyReports.notInstalled', 'PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.')}
           </p>
-        </div>
-      ) : statusFailed ? (
-        <div className="card p-5 break-words text-slate-200" role="alert" data-testid={statusRefused ? 'policy-reports-status-refused' : 'policy-reports-status-failed'}>
-          {statusRefused
-            ? tr('policyReports.statusRefused', 'You may not check policy reports on this cluster: {{reason}}', { reason: failureText(status.error) })
-            : tr('policyReports.statusFailed', 'Could not check policy reports on this cluster: {{reason}}', { reason: failureText(status.error) })}
         </div>
       ) : status.isLoading ? (
         <div className="card p-5 text-slate-400">
@@ -409,7 +429,7 @@ export default function PolicyReports() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 data-testid="policy-reports-search"
-                className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
             </div>
           </div>
@@ -429,6 +449,11 @@ export default function PolicyReports() {
             ))}
           </div>
 
+          {tab === 'results' && !summary && summaryQuery.isError && (
+            <p className="text-sm text-amber-300 shrink-0" data-testid={summaryReadFailure?.refused ? 'policy-reports-summary-refused' : 'policy-reports-summary-failed'}>
+              {tr(summaryReadFailure?.refused ? 'policyReports.summaryRefused' : 'policyReports.summaryFailed', summaryReadFailure?.refused ? 'You may not read the totals: {{reason}}' : 'Could not read the totals: {{reason}}', { reason: summaryReadFailure?.reason })}
+            </p>
+          )}
           {summary?.scoped && (
             <p className="text-sm text-amber-300 shrink-0" data-testid="policy-reports-scoped">
               {tr('policyReports.scoped', 'Only the namespaces of your grant are counted.')}
@@ -452,17 +477,17 @@ export default function PolicyReports() {
                   {tab === 'policies' && (
                     <tr>
                       {sortHeader('policy', tr('policyReports.table.policy', 'Policy'), 'w-[200px]')}
-                      <th className="col-optional text-left py-3 px-4 w-[130px]">{tr('policyReports.table.category', 'Category')}</th>
-                      <th className="text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
-                      <th className="col-optional text-left py-3 px-4 w-[170px]">{tr('policyReports.table.source', 'Source')}</th>
+                      <th data-col="category" className="col-optional text-left py-3 px-4 w-[130px]">{tr('policyReports.table.category', 'Category')}</th>
+                      <th data-col="severity" className="text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
+                      <th data-col="source" className="col-optional text-left py-3 px-4 w-[170px]">{tr('policyReports.table.source', 'Source')}</th>
                       {countHeaders()}
-                      <th className="col-low text-right py-3 px-4 w-[110px]">{tr('policyReports.table.namespaces', 'Namespaces')}</th>
+                      <th data-col="namespaces" className="col-low text-right py-3 px-4 w-[110px]">{tr('policyReports.table.namespaces', 'Namespaces')}</th>
                     </tr>
                   )}
                   {tab === 'namespaces' && (
                     <tr>
                       {sortHeader('namespace', tr('policyReports.table.namespace', 'Namespace'), 'w-[260px]')}
-                      <th className="text-right py-3 px-4 w-[100px]">{tr('policyReports.table.policies', 'Policies')}</th>
+                      <th data-col="policies" className="text-right py-3 px-4 w-[100px]">{tr('policyReports.table.policies', 'Policies')}</th>
                       {countHeaders()}
                     </tr>
                   )}
@@ -472,10 +497,10 @@ export default function PolicyReports() {
                       {sortHeader('policy', tr('policyReports.table.policy', 'Policy'), 'w-[180px]')}
                       {sortHeader('name', tr('policyReports.table.resource', 'Resource'), 'w-[240px]')}
                       {sortHeader('namespace', tr('policyReports.table.namespace', 'Namespace'), 'col-low w-[140px]')}
-                      <th className="text-left py-3 px-4 w-[250px]">{tr('policyReports.table.message', 'Message')}</th>
-                      <th className="col-optional text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
-                      <th className="col-optional text-left py-3 px-4 w-[140px]">{tr('policyReports.table.rule', 'Rule')}</th>
-                      <th className="col-low text-left py-3 px-4 w-[180px]">{tr('policyReports.table.time', 'Time')}</th>
+                      <th data-col="message" className="text-left py-3 px-4 w-[250px]">{tr('policyReports.table.message', 'Message')}</th>
+                      <th data-col="severity" className="col-optional text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
+                      <th data-col="rule" className="col-optional text-left py-3 px-4 w-[140px]">{tr('policyReports.table.rule', 'Rule')}</th>
+                      <th data-col="time" className="col-low text-left py-3 px-4 w-[180px]">{tr('policyReports.table.time', 'Time')}</th>
                     </tr>
                   )}
                 </thead>
@@ -540,7 +565,7 @@ export default function PolicyReports() {
                 <AdaptiveTableFillerRows count={rowsPerPage - Math.min(rowCount - (currentPage - 1) * rowsPerPage, rowsPerPage)} columnCount={columnCount} />
               </table>
             </div>
-            <ListPager currentPage={currentPage} totalPages={totalPages} total={rowCount} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+            <ListPager columnsId={`security/policy-reports/${tab}`} currentPage={currentPage} totalPages={totalPages} total={rowCount} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
           </div>
         </>
       )}

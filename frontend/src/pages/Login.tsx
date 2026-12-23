@@ -114,7 +114,7 @@ export default function Login() {
       queryClient.clear()
       queryClient.setQueryData(['me'], me)
       const needsSetup = setupStatus && !setupStatus.configured && !isFetchingSetup
-      navigate(needsSetup ? '/setup' : redirectTo, { replace: needsSetup })
+      navigate(needsSetup ? '/setup' : redirectTo, { replace: true })
     },
   })
 

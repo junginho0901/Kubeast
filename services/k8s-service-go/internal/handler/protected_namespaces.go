@@ -8,13 +8,13 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/protectedns"
 )
 
-// routeAct is what a route does in the namespace it names, for the rule in services/pkg/protectedns. Log files count as
-// a terminal because they are read through pods/exec. TestRoutesSayWhatTheyDo holds the routes to this.
+// routeAct is what a route does in the namespace it names, for the rule in services/pkg/protectedns. Attach and a debug
+// container count as terminals, and so do log files, which are read through pods/exec. TestRoutesSayWhatTheyDo holds the routes to this.
 func routeAct(method, pattern string) protectedns.Act {
 	switch {
 	case method != http.MethodGet:
 		return protectedns.ActWrite
-	case strings.HasSuffix(pattern, "/exec/ws"), strings.Contains(pattern, "/logfiles"):
+	case strings.HasSuffix(pattern, "/exec/ws"), strings.HasSuffix(pattern, "/attach/ws"), strings.HasSuffix(pattern, "/debug/ws"), strings.Contains(pattern, "/logfiles"):
 		return protectedns.ActExec
 	case strings.Contains(pattern, "/secrets"), strings.HasPrefix(pattern, "/api/v1/helm/releases"):
 		return protectedns.ActSecretRead

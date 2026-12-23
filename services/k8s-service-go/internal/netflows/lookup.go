@@ -58,7 +58,7 @@ func fill(ctx context.Context, l Lookup, flows []Flow) {
 		}
 		ips, _ := l.ServiceIPs(ctx, ns)
 		for ip, name := range ips {
-			serviceIPs[ip] = name
+			serviceIPs[ip] = ns + "/" + name
 		}
 	}
 	if len(serviceIPs) == 0 {
@@ -68,7 +68,42 @@ func fill(ctx context.Context, l Lookup, flows []Flow) {
 		for _, e := range []*End{&flows[i].Source, &flows[i].Destination} {
 			if e.Pod == "" && serviceIPs[e.IP] != "" {
 				e.ServiceAddress = true
+				if e.Service == "" {
+					e.Service = serviceIPs[e.IP]
+				}
 			}
+		}
+	}
+}
+
+// NodeLookup is a Lookup that also says which node each pod of a namespace runs on, as the reader.
+type NodeLookup interface {
+	PodNodes(ctx context.Context, namespace string) (map[string]string, error)
+}
+
+// fillNodes puts the node of each pod end of flows (namespaces looked up up to MaxLookupNamespaces; a namespace the reader
+// cannot read, a pod not found and an end already hidden by the scope get none). It runs after the scope has hidden what the
+// reader may not see, so no node of a hidden peer is asked for or kept.
+func fillNodes(ctx context.Context, l Lookup, flows []Flow) {
+	nl, ok := l.(NodeLookup)
+	if !ok || nl == nil {
+		return
+	}
+	nodes := map[string]map[string]string{}
+	for i := range flows {
+		for _, e := range []*End{&flows[i].Source, &flows[i].Destination} {
+			if e.Namespace == "" || e.Pod == "" || e.Node != "" {
+				continue
+			}
+			m, seen := nodes[e.Namespace]
+			if !seen {
+				if len(nodes) >= MaxLookupNamespaces {
+					continue
+				}
+				m, _ = nl.PodNodes(ctx, e.Namespace)
+				nodes[e.Namespace] = m
+			}
+			e.Node = m[e.Pod]
 		}
 	}
 }

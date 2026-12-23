@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"sort"
@@ -19,6 +20,8 @@ import (
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
+	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
@@ -37,7 +40,10 @@ var (
 	ErrBadQuery = errors.New("query is not PromQL")
 )
 
-const exploreWindow = time.Hour
+const (
+	exploreWindow = time.Hour
+	exploreSlot   = 30 * time.Second
+)
 
 // unsupportedPath is VictoriaMetrics's answer for an API it does not have (400
 // "unsupported path requested", e.g. vmselect's /api/v1/targets) — not served,
@@ -92,15 +98,72 @@ func (s *Service) prometheusFlavor(ctx context.Context, src *promSource) string 
 	return ""
 }
 
-// promGetData calls one Prometheus API path on the cluster's source and
-// returns the "data" member of the reply.
+// promGetData calls one Prometheus API path on the cluster's source and returns the "data" member of the reply.
 func (s *Service) promGetData(ctx context.Context, src *promSource, promPath string) (json.RawMessage, error) {
+	if !sharedPromData(promPath) {
+		return s.promReadData(ctx, src, promPath)
+	}
+	data, err := s.promSharedData(ctx, src, promPath)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(data), nil
+}
+
+// promSharedData is promGetData for a read of names (label names and values, metadata), without a copy of the answer:
+// shared as promFetch's, one under way and the answer of the last MC_QUERY_CACHE_TTL_SEC for everyone with the same key
+// (promCacheKey), after the caller's own permission check. The caller's room holds it while the store is read only.
+func (s *Service) promSharedData(ctx context.Context, src *promSource, promPath string) (string, error) {
+	if err := promExternalRead(ctx, src); err != nil {
+		return "", err
+	}
+	rows, err := s.promQ.doCtx(withPromKind(ctx, src), promCacheKey(ctx, src, promPath)+"|data", func(ctx context.Context) ([]map[string]interface{}, error) {
+		if room := ReadRoomOf(ctx); room != nil {
+			defer room.During()()
+		}
+		// the store's "part of the data" is kept with the answer, for each one it is given to
+		noted, warnings := WithPartialNote(ctx)
+		data, err := s.promReadData(noted, src, promPath)
+		if err != nil {
+			return nil, lateForRoom(ctx, err)
+		}
+		return []map[string]interface{}{{"data": string(data), "partial": len(warnings()) > 0}}, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if partial, _ := rows[0]["partial"].(bool); partial {
+		notePromPartial(ctx)
+	}
+	data, _ := rows[0]["data"].(string)
+	return data, nil
+}
+
+func sharedPromData(promPath string) bool {
+	return strings.HasPrefix(promPath, "/api/v1/labels?") || strings.HasPrefix(promPath, "/api/v1/label/") || strings.HasPrefix(promPath, "/api/v1/metadata?")
+}
+
+func (s *Service) promReadData(ctx context.Context, src *promSource, promPath string) (json.RawMessage, error) {
 	if err := promExternalRead(ctx, src); err != nil {
 		return nil, err
 	}
 	var body []byte
+	// a caller that holds room for the answer is told of it as it arrives
+	counted := ReadRoomOf(ctx) != nil
 	if src.ext != nil {
-		b, code, err := src.ext.do(ctx, promPath)
+		var (
+			b    []byte
+			code int
+			err  error
+		)
+		if counted {
+			b, code, err = src.ext.doCounted(ctx, promPath)
+		} else {
+			b, code, err = src.ext.do(ctx, promPath)
+		}
+		if errors.Is(err, ErrReadRoom) {
+			return nil, err
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrPrometheusUpstream, err)
 		}
@@ -108,7 +171,7 @@ func (s *Service) promGetData(ctx context.Context, src *promSource, promPath str
 			return nil, fmt.Errorf("%w: %s", ErrPrometheusNotServed, strings.SplitN(promPath, "?", 2)[0])
 		}
 		if code != http.StatusOK {
-			return nil, fmt.Errorf("%w (status %d): %s", ErrPrometheusUpstream, code, strings.TrimSpace(string(b[:min(len(b), 200)])))
+			return nil, fmt.Errorf("%w (status %d): %s", ErrPrometheusUpstream, code, storeBody(b, 200))
 		}
 		body = b
 	} else {
@@ -124,7 +187,19 @@ func (s *Service) promGetData(ctx context.Context, src *promSource, promPath str
 				req = req.Param(k, v)
 			}
 		}
-		a := proxyGet(ctx, req)
+		var a proxyAnswer
+		if counted {
+			var stream io.ReadCloser
+			if stream, a = proxyStream(ctx, rc, req); a.err == nil {
+				defer stream.Close()
+				a.body, a.err = io.ReadAll(readroom.Body(ctx, stream))
+				if errors.Is(a.err, ErrReadRoom) {
+					return nil, a.err
+				}
+			}
+		} else {
+			a = proxyGet(ctx, req)
+		}
 		if a.err != nil {
 			switch {
 			case a.clusterRefusal():
@@ -143,12 +218,17 @@ func (s *Service) promGetData(ctx context.Context, src *promSource, promPath str
 		Status string          `json:"status"`
 		Data   json.RawMessage `json:"data"`
 		Error  string          `json:"error"`
+		// VictoriaMetrics' cluster version answers from the nodes it reached
+		IsPartial bool `json:"isPartial"`
 	}
 	if err := json.Unmarshal(body, &env); err != nil {
 		return nil, fmt.Errorf("%w: unreadable reply: %v", ErrPrometheusUpstream, err)
 	}
 	if env.Status != "success" {
 		return nil, fmt.Errorf("%w: %s", ErrPrometheusUpstream, env.Error)
+	}
+	if env.IsPartial {
+		notePromPartial(ctx)
 	}
 	return env.Data, nil
 }
@@ -170,32 +250,46 @@ func ValidSeriesSelector(sel string) error {
 }
 
 // matchParam is the match[] value for a find call: the caller's selector with
-// the cluster matcher of a shared store, or that matcher alone; "" = none.
-func (src *promSource) matchParam(sel string) (string, error) {
+// the cluster matcher of a shared store and the namespace matcher of ctx's
+// scope (WithPromNamespaces), or those matchers alone; "" = none. A read in a
+// namespace scope always has one, so the store never lists names or values
+// of every series.
+func (src *promSource) matchParam(ctx context.Context, sel string) (string, error) {
 	sel = strings.TrimSpace(sel)
 	if err := ValidSeriesSelector(sel); err != nil {
 		return "", err
 	}
 	scopedStore := src.ext != nil && src.ext.labelValue != ""
+	ns, nsScoped := promNamespacesOf(ctx)
 	if sel == "" {
-		if !scopedStore && len(src.namespaces) == 0 {
-			return "", nil
+		if !nsScoped {
+			if !scopedStore {
+				return "", nil
+			}
+			return fmt.Sprintf(`{%s=%q}`, src.ext.clusterLabelName(), src.ext.labelValue), nil
 		}
-		sel = "{" + promNamespaceLabel + `=~".+"}`
+		ms, err := ns.matchers()
+		if err != nil {
+			return "", err
+		}
 		if scopedStore {
-			sel = fmt.Sprintf(`{%s=%q}`, PrometheusClusterLabelName(), src.ext.labelValue)
+			ms = append([]*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, src.ext.clusterLabelName(), src.ext.labelValue)}, ms...)
 		}
+		return (&parser.VectorSelector{LabelMatchers: ms}).String(), nil
 	}
-	return src.scoped(sel)
+	return src.scoped(ctx, sel)
 }
 
 func windowParams(match string, since time.Duration, limit int) url.Values {
 	if since <= 0 {
 		since = exploreWindow
 	}
-	end := time.Now()
+	end := exploreEnd(time.Now())
 	return windowParamsBetween(match, end.Add(-since), end, limit)
 }
+
+// exploreEnd is the end of the slot now is in, so reads of one slot ask the same path and share its answer.
+func exploreEnd(now time.Time) time.Time { return now.Truncate(exploreSlot).Add(exploreSlot) }
 
 func windowParamsBetween(match string, start, end time.Time, limit int) url.Values {
 	q := url.Values{}
@@ -248,51 +342,67 @@ func (s *Service) PrometheusMetricNamesFor(ctx context.Context, pattern string, 
 	if src == nil {
 		return nil, 0, nil, nil
 	}
-	match, err := src.matchParam("")
+	match, err := src.matchParam(ctx, "")
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	data, err := s.promGetData(ctx, src, "/api/v1/label/__name__/values?"+windowParams(match, 0, 0).Encode())
+	data, err := s.promSharedData(ctx, src, "/api/v1/label/__name__/values?"+windowParams(match, 0, 0).Encode())
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	var names []string
-	if err := json.Unmarshal(data, &names); err != nil {
+	// the answer is read one name at a time (pickNames), so the words of the names left out are counted on the way
+	p := strings.ToLower(strings.TrimSpace(pattern))
+	words := map[string]int{}
+	pick := func(keep func(string) bool) ([]string, int, error) {
+		return pickNames(data, func(n string) bool {
+			if !keep(n) {
+				return false
+			}
+			if startsMax > 0 {
+				words[nameWord(n)]++
+			}
+			return true
+		}, limit)
+	}
+	asWritten := func(n string) bool { return p == "" || strings.Contains(strings.ToLower(n), p) }
+	picked, total, err := pick(asWritten)
+	if err != nil {
 		return nil, 0, nil, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
 	}
-	p := strings.ToLower(strings.TrimSpace(pattern))
-	picked := names[:0]
-	var byParts []string
-	for _, n := range names {
-		switch {
-		case p == "" || strings.Contains(strings.ToLower(n), p):
-			picked = append(picked, n)
-		case len(parts) > 1 && holdsPartsInOrder(n, parts):
-			byParts = append(byParts, n)
+	if len(parts) > 1 {
+		byParts, n, err := pick(func(n string) bool { return !asWritten(n) && holdsPartsInOrder(n, parts) })
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("%w: metric names: %v", ErrPrometheusUpstream, err)
+		}
+		picked, total = append(picked, byParts...), total+n
+		if limit > 0 && len(picked) > limit {
+			picked = picked[:limit]
 		}
 	}
-	sort.Strings(picked)
-	sort.Strings(byParts)
-	picked = append(picked, byParts...)
-	total := len(picked)
 	var starts *PromNameStarts
-	if limit > 0 && len(picked) > limit {
-		if startsMax > 0 {
-			starts = nameStarts(picked[limit:], startsMax)
+	if startsMax > 0 && total > len(picked) {
+		for _, n := range picked {
+			word := nameWord(n)
+			if words[word]--; words[word] == 0 {
+				delete(words, word)
+			}
 		}
-		picked = picked[:limit]
+		starts = nameStarts(words, total-len(picked), startsMax)
 	}
-	// Metadata is optional (a remote-written store may have none): names alone then.
-	meta := map[string][]struct{ Type, Help, Unit string }{}
-	if raw, err := s.promGetData(ctx, src, "/api/v1/metadata?limit_per_metric=1"); err == nil {
-		_ = json.Unmarshal(raw, &meta)
+	// Metadata is optional (a remote-written store may have none): names alone then. The store keeps it for a metric,
+	// not for a series, so no namespace matcher narrows it: a read held to namespaces gets the names of its series
+	// and none of it (docs/threat-model/v0.9.0.md row 42).
+	var meta map[string]PromMetricInfo
+	if _, nsScoped := promNamespacesOf(ctx); !nsScoped {
+		// refused room for it too: names alone, not a refusal of the names
+		if raw, err := s.promSharedData(ctx, src, "/api/v1/metadata?limit_per_metric=1"); err == nil {
+			meta = pickMetadata(raw, picked)
+		}
 	}
 	out := make([]PromMetricInfo, 0, len(picked))
 	for _, n := range picked {
-		info := PromMetricInfo{Name: n}
-		if m := meta[n]; len(m) > 0 {
-			info.Type, info.Help, info.Unit = m[0].Type, m[0].Help, m[0].Unit
-		}
+		info := meta[n]
+		info.Name = n
 		out = append(out, info)
 	}
 	return out, total, starts, nil
@@ -312,16 +422,16 @@ func holdsPartsInOrder(name string, parts []string) bool {
 	return true
 }
 
-// nameStarts counts names by the text before their first underscore or colon, the max largest groups first.
-func nameStarts(names []string, most int) *PromNameStarts {
-	count := map[string]int{}
-	for _, n := range names {
-		word := n
-		if i := strings.IndexAny(n, "_:"); i > 0 {
-			word = n[:i]
-		}
-		count[word]++
+// nameWord is the text before a name's first underscore or colon.
+func nameWord(n string) string {
+	if i := strings.IndexAny(n, "_:"); i > 0 {
+		return n[:i]
 	}
+	return n
+}
+
+// nameStarts is the count of the names left out by their word (count), the max largest groups first.
+func nameStarts(count map[string]int, names, most int) *PromNameStarts {
 	groups := make([]PromNameStart, 0, len(count))
 	for w, c := range count {
 		groups = append(groups, PromNameStart{Prefix: w, Count: c})
@@ -332,7 +442,7 @@ func nameStarts(names []string, most int) *PromNameStarts {
 		}
 		return groups[i].Prefix < groups[j].Prefix
 	})
-	out := &PromNameStarts{Count: len(names)}
+	out := &PromNameStarts{Count: names}
 	if len(groups) > most {
 		out.Other = len(groups) - most
 		groups = groups[:most]
@@ -358,7 +468,7 @@ func (s *Service) prometheusLabels(ctx context.Context, label, selector string, 
 	if src == nil {
 		return nil, nil
 	}
-	match, err := src.matchParam(selector)
+	match, err := src.matchParam(ctx, selector)
 	if err != nil {
 		return nil, err
 	}
@@ -366,15 +476,17 @@ func (s *Service) prometheusLabels(ctx context.Context, label, selector string, 
 	if label != "" {
 		path = "/api/v1/label/" + url.PathEscape(label) + "/values"
 	}
-	data, err := s.promGetData(ctx, src, path+"?"+params(match).Encode())
+	asked := params(match)
+	data, err := s.promSharedData(ctx, src, path+"?"+asked.Encode())
 	if err != nil {
 		return nil, err
 	}
-	var vals []string
-	if err := json.Unmarshal(data, &vals); err != nil {
+	// a store that takes no limit answers every name: only the ones asked for are kept
+	limit, _ := strconv.Atoi(asked.Get("limit"))
+	vals, _, err := pickNames(data, func(string) bool { return true }, limit)
+	if err != nil {
 		return nil, fmt.Errorf("%w: labels: %v", ErrPrometheusUpstream, err)
 	}
-	sort.Strings(vals)
 	return vals, nil
 }
 
@@ -449,7 +561,10 @@ func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) ([
 		return nil, false, fmt.Errorf("%w: /api/v1/rules (VictoriaMetrics without -vmalert.proxyURL)", ErrPrometheusNotServed)
 	}
 	shared := src.ext != nil && src.ext.labelValue != ""
-	labelName := PrometheusClusterLabelName()
+	labelName := ""
+	if shared {
+		labelName = src.ext.clusterLabelName()
+	}
 	n := strings.ToLower(strings.TrimSpace(name))
 	var out []PromRule
 	for _, g := range reply.Groups {
@@ -533,7 +648,7 @@ func (s *Service) PrometheusTargets(ctx context.Context) ([]PromTarget, string, 
 			return nil, "", err
 		}
 	}
-	query, err := src.scoped("up")
+	query, err := src.scoped(ctx, "up")
 	if err != nil {
 		return nil, "", err
 	}

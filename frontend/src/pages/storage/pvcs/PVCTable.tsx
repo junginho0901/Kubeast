@@ -179,7 +179,7 @@ export function PVCTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPVCsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="storage/pvcs" currentPage={currentPage} totalPages={totalPages} total={sortedPVCsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

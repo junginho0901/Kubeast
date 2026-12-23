@@ -77,7 +77,7 @@ func (s *Service) defaultGetter(ctx context.Context, namespace string) (genericc
 	if err != nil {
 		return nil, err
 	}
-	return &restConfigGetter{cfg: cfg, namespace: namespace}, nil
+	return &restConfigGetter{cfg: sayVersionRefusal(cfg), namespace: namespace}, nil
 }
 
 // actionConfig builds a fresh *action.Configuration for the given namespace.

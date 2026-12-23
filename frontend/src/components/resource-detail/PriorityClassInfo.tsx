@@ -7,7 +7,8 @@ import { InfoSection, InfoRow, InfoGrid, SummaryBadge, SummaryText, StatusBadge,
 import { fmtRel } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
-import { useServerPods } from './useServerPods'
+import { podsCount, useServerPods } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { preemptionPolicy } from './clusterDetail'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
@@ -38,7 +39,8 @@ export default function PriorityClassInfo({ name }: Props) {
 
   // Cluster-wide Pod scan for spec.priorityClassName matches. max 50 cap since
   // a system PriorityClass can be referenced by hundreds of pods.
-  const { items: pagedPods, total: usingTotal, nav: podsNav } = useServerPods(name ? { priority_class: name } : null)
+  const usingPods = useServerPods(name ? { priority_class: name } : null)
+  const { items: pagedPods, total: usingTotal, nav: podsNav } = usingPods
 
   // globalDefault 충돌 검출용: cluster-wide PriorityClass list 를 가져옴
   const { data: allPriorityClasses } = useQuery({
@@ -122,8 +124,9 @@ export default function PriorityClassInfo({ name }: Props) {
         </InfoSection>
       )}
 
-      <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingTotal }}>
-        {usingTotal === 0 ? (
+      <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount({ unread: usingPods.unread, total: usingTotal }) }}>
+        <PodsReadNote pods={usingPods} />
+        {usingPods.unread ? null : usingTotal === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No pod in the cluster uses this PriorityClass.</Tx></p>
         ) : (
           <div className="overflow-x-auto">

@@ -7,6 +7,9 @@ templates:
   - gateway.yaml
   - postgres.yaml
   - redis.yaml
+  - modules/dashboards.yaml
+  - checks/upgrade-values.yaml
+  - networkpolicy.yaml
   - configmap.yaml
   - secret.yaml
 tests:
@@ -147,3 +150,15 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "/podAnnotations/aiService"
+  - it: dashboards-service takes its own
+    template: modules/dashboards.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      modules.dashboards.enabled: true
+      podAnnotations.dashboardsService: {a: "1"}
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations.a
+          value: "1"

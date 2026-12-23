@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 )
@@ -43,7 +45,9 @@ type costServer struct {
 	gate       chan struct{} // while set, keeps every Service list waiting, as an API server slow to list
 	mu         sync.Mutex
 	lists      int
+	listCode   int // a Service list answered with this status instead of its items
 	allocs     int
+	allocGone  bool // the allocation read answers 404
 	query      url.Values
 	srv        *httptest.Server
 }
@@ -84,6 +88,7 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 			cs.mu.Lock()
 			cs.lists++
 			gate := cs.gate
+			listCode := cs.listCode
 			cs.mu.Unlock()
 			if gate != nil {
 				select {
@@ -91,6 +96,12 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 				case <-r.Context().Done():
 					return
 				}
+			}
+			if listCode != 0 {
+				w.WriteHeader(listCode)
+				reason := map[int]string{http.StatusForbidden: "Forbidden", http.StatusInternalServerError: "InternalError"}[listCode]
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"services is ` + strings.ToLower(reason) + `","reason":"` + reason + `","code":` + strconv.Itoa(listCode) + `}`))
+				return
 			}
 			if cs.found && p == "/api/v1/namespaces/opencost/services" {
 				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"opencost-ui","namespace":"opencost"},"spec":{"ports":[{"port":9090}]}},{"metadata":{"name":"opencost","namespace":"opencost"},"spec":{"ports":[{"name":"api","port":9003}]}}]}`))
@@ -108,7 +119,13 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 			cs.mu.Lock()
 			cs.allocs++
 			cs.query = r.URL.Query()
+			gone := cs.allocGone
 			cs.mu.Unlock()
+			if gone {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`))
+				return
+			}
 			if r.URL.Query().Get("aggregate") == "namespace,controller" {
 				_, _ = w.Write([]byte(costControllerSet))
 				return
@@ -499,5 +516,105 @@ func TestCostAllocationNow_ReadsOpenCostAgain(t *testing.T) {
 	}
 	if _, allocs := srv.counts(); allocs != 2 || after.GeneratedAt != now.GeneratedAt {
 		t.Fatalf("the read after Refresh = calls %d, generated %s; want 2 and the Refresh's %s", allocs, after.GeneratedAt, now.GeneratedAt)
+	}
+}
+
+// A search that could not look is not a cluster without OpenCost: the status and the allocation say it did not
+// check, and a refusal says it was refused; both are asked again soon, not remembered for the miss time.
+func TestCostSearchThatCouldNotLookIsNotAbsence(t *testing.T) {
+	for name, c := range map[string]struct {
+		code    int
+		refused bool
+		status  int
+	}{
+		"list fails":   {http.StatusInternalServerError, false, http.StatusBadGateway},
+		"list refused": {http.StatusForbidden, true, http.StatusForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, srv := newCostServer(t, true)
+			srv.listCode = c.code
+			ctx := context.Background()
+			st := s.CostStatus(ctx)
+			if st["available"] != false || st["check_failed"] != true || st["refused"] != c.refused || st["reason"] == "" || !strings.Contains(st["message"].(string), "Could not check") {
+				t.Fatalf("status = %v", st)
+			}
+			_, err := s.CostAllocation(ctx, "24h", CostAggregateNamespace)
+			if err == nil || errors.Is(err, ErrCostNotFound) || !errors.Is(err, ErrCostUpstream) || apierrors.IsForbidden(err) || statusOfCostErr(err) != c.status {
+				t.Fatalf("allocation err = %v, want a failed check (refused %v), not ErrCostNotFound", err, c.refused)
+			}
+			c2 := s.defaultBundle.Load().cost
+			if c2.fresh() != true {
+				t.Fatal("the failed search is not remembered at all")
+			}
+			// it is asked again once the short time is over, and the answer then holds
+			c2.mu.Lock()
+			c2.probedAt = time.Now().Add(-costUncheckedTTL - time.Second)
+			c2.mu.Unlock()
+			srv.mu.Lock()
+			srv.listCode = 0
+			srv.mu.Unlock()
+			if st := s.CostStatus(ctx); st["available"] != true || st["check_failed"] != nil {
+				t.Fatalf("status after the cluster answers = %v", st)
+			}
+		})
+	}
+}
+
+// A call whose search did not run (its context was over before it could) has not looked: it says so, not "not found".
+func TestCostCallThatDidNotSearchIsNotAbsence(t *testing.T) {
+	s, srv := newCostServer(t, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	st := s.CostStatus(ctx)
+	if st["available"] != false || st["check_failed"] != true || !strings.Contains(st["reason"].(string), "did not run") {
+		t.Fatalf("status = %v", st)
+	}
+	if _, err := s.CostAllocation(ctx, "24h", CostAggregateNamespace); err == nil || errors.Is(err, ErrCostNotFound) || !errors.Is(err, ErrCostUpstream) {
+		t.Fatalf("allocation err = %v, want a failed check, not ErrCostNotFound", err)
+	}
+	if lists, _ := srv.counts(); lists != 0 {
+		t.Fatalf("a search ran: %d lists", lists)
+	}
+}
+
+func statusOfCostErr(err error) int {
+	var ce *CostCheckError
+	if errors.As(err, &ce) {
+		return ce.Status
+	}
+	return 0
+}
+
+// A search that ended before the caller's time did but never finished leaves nothing remembered: "did not finish",
+// not "looked and none".
+func TestCostSearchCutShortBeforeItFinishedIsNotAbsence(t *testing.T) {
+	s, srv := newCostServer(t, false)
+	srv.hold(true)
+	defer srv.hold(false)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	st := s.CostStatus(ctx)
+	if st["check_failed"] != true || !strings.Contains(st["reason"].(string), "did not finish") {
+		t.Fatalf("status = %v", st)
+	}
+}
+
+// OpenCost deleted while it is remembered as found: the allocation read answers 404, and the next read searches again
+// instead of asking the same Service for the rest of the minutes it is remembered.
+func TestCostAllocation_A404ForgetsTheServiceFound(t *testing.T) {
+	s, srv := newCostServer(t, true)
+	ctx := context.Background()
+	if _, err := s.CostAllocation(ctx, "1h", CostAggregateNamespace); err != nil {
+		t.Fatal(err)
+	}
+	srv.mu.Lock()
+	srv.allocGone = true
+	srv.mu.Unlock()
+	srv.found = false
+	if _, err := s.CostAllocationNow(ctx, "1h", CostAggregateNamespace); err == nil || !strings.Contains(err.Error(), "opencost allocation request failed") {
+		t.Fatalf("the read of a deleted OpenCost = %v, want the allocation request failed", err)
+	}
+	if _, err := s.CostAllocationNow(ctx, "1h", CostAggregateNamespace); !errors.Is(err, ErrCostNotFound) {
+		t.Fatalf("the read after the 404 = %v, want a new search that finds none (ErrCostNotFound)", err)
 	}
 }

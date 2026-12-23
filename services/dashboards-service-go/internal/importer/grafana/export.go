@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
 )
@@ -31,11 +32,24 @@ type ExportReport struct {
 	Adjusted []Finding `json:"adjusted,omitempty"` // values written differently than the model holds them
 }
 
-var storePlugins = map[string]struct{ input, name string }{
-	model.StorePrometheus:   {"DS_PROMETHEUS", "Prometheus"},
-	model.StoreLoki:         {"DS_LOKI", "Loki"},
-	model.StoreTempo:        {"DS_TEMPO", "Tempo"},
-	model.StoreAlertmanager: {"DS_ALERTMANAGER", "Alertmanager"},
+// storePlugins: the ${DS_…} input, the name shown, and the Grafana plugin id ("" = the store's own name).
+var storePlugins = map[string]struct{ input, name, plugin string }{
+	model.StorePrometheus:   {"DS_PROMETHEUS", "Prometheus", ""},
+	model.StoreLoki:         {"DS_LOKI", "Loki", ""},
+	model.StoreTempo:        {"DS_TEMPO", "Tempo", ""},
+	model.StoreAlertmanager: {"DS_ALERTMANAGER", "Alertmanager", ""},
+	model.StoreVictoriaLogs: {"DS_VICTORIALOGS", "VictoriaLogs", vlPluginID},
+}
+
+// vlPluginID is the type of Grafana's VictoriaLogs data source plugin.
+const vlPluginID = "victoriametrics-logs-datasource"
+
+// pluginOf is the Grafana plugin id a store is written as.
+func pluginOf(store string) string {
+	if p := storePlugins[store].plugin; p != "" {
+		return p
+	}
+	return store
 }
 
 type exporter struct {
@@ -50,8 +64,9 @@ type exporter struct {
 	rowIDs   map[int]int // row index → the id the import kept for it
 	nextID   int
 
-	importedPanels map[string]model.Panel // the source file's panels, read when a library panel needs them
-	inlineLibrary  bool                   // library panels with their definition go out as plain panels
+	importedDash  *model.Dashboard // the source file as the import read it, read when a kept value is compared with it
+	importedRead  bool
+	inlineLibrary bool // library panels with their definition go out as plain panels
 }
 
 // Export writes d; see the comment above.
@@ -69,7 +84,7 @@ func exportClassic(d *model.Dashboard, inlineLibrary bool) ([]byte, *ExportRepor
 	ex.src = sourceClassic(d)
 	ex.srcVars = sourceVariables(ex.src)
 	root := ex.dashboard()
-	out, err := json.MarshalIndent(root, "", "  ")
+	out, err := marshalIndentPlain(root)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -140,10 +155,28 @@ func (ex *exporter) dashboard() obj {
 	t := nested["time"]
 	t["from"], t["to"] = mustJSON(d.Spec.Time.From), mustJSON(d.Spec.Time.To)
 	root["time"] = mustJSON(t)
-	if orig, ok := d.Spec.Ext["refresh"]; ok {
-		root["refresh"] = orig
+	if orig, ok := d.Spec.Ext["refresh"]; ok && refreshFrom(strOf(orig)) == d.Spec.Refresh {
+		root["refresh"] = orig // as Grafana wrote it, while the dashboard holds what the import read of it
 	} else {
 		root["refresh"] = mustJSON(d.Spec.Refresh)
+	}
+	root["weekStart"] = mustJSON(d.Spec.WeekStart)
+	root["fiscalYearStartMonth"] = mustJSON(d.Spec.FiscalYearStartMonth)
+	if d.Spec.HideTimePicker || d.Spec.NowDelay != "" {
+		picker := obj{}
+		var kept obj
+		if json.Unmarshal(root["timepicker"], &kept) == nil {
+			for k, v := range kept {
+				picker[k] = v
+			}
+		}
+		if d.Spec.HideTimePicker {
+			picker["hidden"] = mustJSON(true)
+		}
+		if d.Spec.NowDelay != "" {
+			picker["nowDelay"] = mustJSON(d.Spec.NowDelay)
+		}
+		root["timepicker"] = mustJSON(picker)
 	}
 	sv := LatestSchemaVersion
 	if d.Source != nil && d.Source.Kind == model.SourceGrafanaV1 && d.Source.SchemaVersion > 0 {
@@ -190,13 +223,19 @@ func (ex *exporter) dashboard() obj {
 
 	root["links"] = mustJSON(nonNil(ex.links(links, linkExt)))
 	root["panels"] = mustJSON(nonNil(ex.panels()))
+	if d.Spec.Layout.Auto != nil {
+		root[carryAuto] = mustJSON(d.Spec.Layout.Auto)
+	}
+	if len(d.Spec.Questions) > 0 {
+		root[carryQuestions] = mustJSON(d.Spec.Questions)
+	}
 
 	if len(ex.inputs) > 0 {
 		var inputs, requires []map[string]any
 		for _, store := range sortedKeys(ex.inputs) {
 			p := storePlugins[store]
-			inputs = append(inputs, map[string]any{"name": p.input, "label": p.name, "description": "", "type": "datasource", "pluginId": store, "pluginName": p.name})
-			requires = append(requires, map[string]any{"type": "datasource", "id": store, "name": p.name, "version": "1.0.0"})
+			inputs = append(inputs, map[string]any{"name": p.input, "label": p.name, "description": "", "type": "datasource", "pluginId": pluginOf(store), "pluginName": p.name})
+			requires = append(requires, map[string]any{"type": "datasource", "id": pluginOf(store), "name": p.name, "version": "1.0.0"})
 			ex.rep.Inputs = append(ex.rep.Inputs, p.input)
 		}
 		root["__inputs"] = mustJSON(inputs)
@@ -228,10 +267,23 @@ func (ex *exporter) links(whole map[int]json.RawMessage, extra map[int]obj) []js
 		}
 		o["type"] = mustJSON("link")
 		o["title"] = mustJSON(l.Title)
-		o["url"] = mustJSON(l.URL)
-		if l.NewTab {
-			o["targetBlank"] = mustJSON(true)
+		if l.Type == model.LinkDashboards {
+			o["type"] = mustJSON(model.LinkDashboards)
+			tags := l.Tags
+			if tags == nil {
+				tags = []string{}
+			}
+			o["tags"] = mustJSON(tags)
+			o["asDropdown"] = mustJSON(l.AsDropdown)
+		} else {
+			o["url"] = mustJSON(l.URL)
 		}
+		if l.NewTab || l.Type == model.LinkDashboards {
+			o["targetBlank"] = mustJSON(l.NewTab)
+		}
+		// Grafana writes both flags on every link
+		o["keepTime"] = mustJSON(l.KeepTime)
+		o["includeVars"] = mustJSON(l.IncludeVars)
 		out = append(out, mustJSON(o))
 	}
 	return out
@@ -400,7 +452,12 @@ func sourceClassic(d *model.Dashboard) obj {
 		return nil
 	}
 	if v := strings.TrimPrefix(av, resourceGroup); v == "v2" || v == "v2beta1" {
-		b, err := json.Marshal(newV2conv(v == "v2beta1").dashboard(spec))
+		c := newV2conv(v == "v2beta1")
+		classic := c.dashboard(spec)
+		if c.err != nil {
+			return nil // a source past what a stored dashboard holds once its elements are written out
+		}
+		b, err := marshalPlain(classic)
 		if err != nil {
 			return nil
 		}
@@ -489,6 +546,21 @@ func (ex *exporter) row(i int, inner []json.RawMessage) json.RawMessage {
 	if r.Repeat != "" {
 		o["repeat"] = mustJSON(r.Repeat)
 	}
+	if r.Tab {
+		o[carryTab] = mustJSON(true)
+	}
+	if r.Auto != nil {
+		o[carryAuto] = mustJSON(r.Auto)
+	}
+	if r.Show != nil {
+		o[carryShow] = mustJSON(r.Show)
+	}
+	if len(r.Variables) > 0 {
+		o[carryVars] = mustJSON(r.Variables)
+	}
+	if len(r.Questions) > 0 {
+		o[carryQuestions] = mustJSON(r.Questions)
+	}
 	return mustJSON(o)
 }
 
@@ -525,10 +597,11 @@ func (ex *exporter) panel(it model.LayoutItem) json.RawMessage {
 		}
 	}
 	o["id"] = mustJSON(ex.id(it.Panel))
+	// the type Grafana wrote while the panel is still of the kind the import read it as
 	switch {
-	case p.Ext["legacyType"] != nil:
+	case p.Ext["legacyType"] != nil && legacyKinds[strOf(p.Ext["legacyType"])] == p.Kind:
 		o["type"] = p.Ext["legacyType"]
-	case p.Ext["pluginType"] != nil:
+	case p.Ext["pluginType"] != nil && p.Kind == model.Unsupported:
 		o["type"] = p.Ext["pluginType"]
 	case p.Kind == model.Unsupported:
 		// a library panel that was not inlined has no type of its own
@@ -562,7 +635,7 @@ func (ex *exporter) panel(it model.LayoutItem) json.RawMessage {
 	}
 	var targets []json.RawMessage
 	for _, q := range p.Queries {
-		targets = append(targets, mustJSON(ex.query(q, single == "")))
+		targets = append(targets, mustJSON(ex.query(q, single == "", p.Kind)))
 	}
 	if len(targets) > 0 || p.Kind != model.Unsupported {
 		o["targets"] = mustJSON(nonNil(targets))
@@ -576,6 +649,9 @@ func (ex *exporter) panel(it model.LayoutItem) json.RawMessage {
 	}
 	if len(p.Options) > 0 {
 		o["options"] = p.Options
+		if p.Kind == "xychart" {
+			o["options"] = xyAllYOptions(p.Options)
+		}
 	}
 	var ts []json.RawMessage
 	for _, t := range p.Transforms {
@@ -592,6 +668,14 @@ func (ex *exporter) panel(it model.LayoutItem) json.RawMessage {
 		}
 		ts = append(ts, mustJSON(to))
 	}
+	// Grafana's manual XY mapping finds the x and y fields inside one frame (xychart utils.ts, v13.4.0), while Kubeast pairs
+	// the series of its queries by time: a panel with no transformation of its own is joined by time, so the frame the
+	// series matchers name holds them all. It is joined whatever the number of queries, since one query can answer
+	// several series, each a frame of Grafana's (measured on Grafana 13.4.0: unjoined, such a panel is empty; with one
+	// frame the join changes nothing).
+	if p.Kind == "xychart" && len(p.Transforms) == 0 {
+		ts = append(ts, mustJSON(obj{"id": mustJSON("joinByField"), "options": mustJSON(obj{"byField": mustJSON("Time"), "mode": mustJSON("outer")})}))
+	}
 	if len(ts) > 0 {
 		o["transformations"] = mustJSON(ts)
 	}
@@ -604,6 +688,34 @@ func (ex *exporter) panel(it model.LayoutItem) json.RawMessage {
 			o["maxPerRow"] = mustJSON(r.MaxPerRow)
 		}
 	}
+	if p.Show != nil {
+		o[carryShow] = mustJSON(p.Show)
+	}
+	return mustJSON(o)
+}
+
+// xyAllYOptions keeps an XY chart's every y series in Grafana. Grafana's manual mapping makes one series of each
+// series configuration (xychart utils.ts, v13.4.0), so the editor's x with the first frame and every number field
+// as y shows one series there while Kubeast draws all of them; written as the auto mapping with the same x, Grafana
+// takes every other number field as y, as Kubeast does. Any other series configuration is written as it is.
+func xyAllYOptions(options json.RawMessage) json.RawMessage {
+	var o map[string]json.RawMessage
+	if json.Unmarshal(options, &o) != nil {
+		return options
+	}
+	var mapping string
+	var series []map[string]json.RawMessage
+	if json.Unmarshal(o["mapping"], &mapping) != nil || mapping != "manual" || json.Unmarshal(o["series"], &series) != nil || len(series) != 1 {
+		return options
+	}
+	first := series[0]
+	if first["x"] == nil || !sameJSON(first["frame"], json.RawMessage(`{"matcher":{"id":"byIndex","options":0}}`)) || !sameJSON(first["y"], json.RawMessage(`{"matcher":{"id":"byType","options":"number"}}`)) {
+		return options
+	}
+	delete(first, "frame")
+	delete(first, "y")
+	o["mapping"] = mustJSON("auto")
+	o["series"] = mustJSON([]map[string]json.RawMessage{first})
 	return mustJSON(o)
 }
 
@@ -622,9 +734,8 @@ func (ex *exporter) libraryReference(it model.LayoutItem, p model.Panel, raw jso
 	orig, found := ex.imported()[it.Panel]
 	now, then := p, orig
 	now.Title, then.Title = "", ""
-	a, errA := json.Marshal(now) // as sameModel: kept values compare as JSON, not as the bytes they came in
-	b, errB := json.Marshal(then)
-	if !found || errA != nil || errB != nil || string(a) != string(b) {
+	// kept values compare by content, not by the bytes they came in (a stored panel's keys come back in the database's order)
+	if !found || !sameJSON(now, then) {
 		name, uid := libraryName(raw)
 		ex.rep.Adjusted = append(ex.rep.Adjusted, Finding{Path: "panels." + it.Panel, Reason: fmt.Sprintf(
 			"changed since the import: written as a plain panel, unlinked from library panel %q (%s), so that the importing Grafana shows the change", name, uid)})
@@ -645,23 +756,53 @@ func libraryName(ref json.RawMessage) (name, uid string) {
 	return strOf(lp["name"]), strOf(lp["uid"])
 }
 
-// imported is the panels of the file the dashboard was imported from, as the
-// import read them.
-func (ex *exporter) imported() map[string]model.Panel {
-	if ex.importedPanels == nil {
-		ex.importedPanels = map[string]model.Panel{}
+// importedModel is the file the dashboard was imported from as the import read
+// it, or nil (a dashboard made in Kubeast, or a file that no longer imports).
+func (ex *exporter) importedModel() *model.Dashboard {
+	if !ex.importedRead {
+		ex.importedRead = true
 		if ex.d.Source != nil {
 			if d, _, err := Import(ex.d.Source.Raw); err == nil {
-				ex.importedPanels = d.Spec.Panels
+				ex.importedDash = d
 			}
 		}
 	}
-	return ex.importedPanels
+	return ex.importedDash
+}
+
+// imported is the panels of the file the dashboard was imported from, as the
+// import read them.
+func (ex *exporter) imported() map[string]model.Panel {
+	if d := ex.importedModel(); d != nil {
+		return d.Spec.Panels
+	}
+	return map[string]model.Panel{}
+}
+
+// importedVariable is the variable of that name as the import read it from
+// the source file.
+func (ex *exporter) importedVariable(name string) (model.Variable, bool) {
+	if d := ex.importedModel(); d != nil {
+		for _, v := range d.Spec.Variables {
+			if v.Name == name {
+				return v, true
+			}
+		}
+	}
+	return model.Variable{}, false
+}
+
+// keptStands says whether the value v keeps under key as Grafana wrote it
+// still stands: the import kept that value and read what same compares as v
+// holds it now. A variable renamed or added since the import has no such value.
+func (ex *exporter) keptStands(v model.Variable, key string, same func(imported model.Variable) bool) bool {
+	iv, ok := ex.importedVariable(v.Name)
+	return ok && iv.Kind == v.Kind && sameJSON(iv.Ext[key], v.Ext[key]) && same(iv)
 }
 
 // query writes one target; own says whether it names its data source (a
 // panel of several stores).
-func (ex *exporter) query(q model.Query, own bool) obj {
+func (ex *exporter) query(q model.Query, own bool, kind string) obj {
 	t := obj{}
 	for k, v := range q.Ext {
 		t[k] = v
@@ -677,8 +818,23 @@ func (ex *exporter) query(q model.Query, own bool) obj {
 	if q.Legend != "" {
 		t["legendFormat"] = mustJSON(q.Legend)
 	}
-	if q.Instant {
+	if q.Store == model.StoreVictoriaLogs {
+		// the plugin has no instant key: queryType says it, and its instant means raw log lines
+		if _, kept := t["queryType"]; !kept {
+			switch {
+			case kind == "logs":
+				t["queryType"] = mustJSON("instant")
+			case q.Instant:
+				t["queryType"] = mustJSON("stats")
+			default:
+				t["queryType"] = mustJSON("statsRange")
+			}
+		}
+	} else if q.Instant {
 		t["instant"] = mustJSON(true)
+	}
+	if q.Exemplar {
+		t["exemplar"] = mustJSON(true) // over an exemplar: false the import kept in ext
 	}
 	if q.MinStep != "" {
 		t["interval"] = mustJSON(q.MinStep)
@@ -696,13 +852,13 @@ func (ex *exporter) query(q model.Query, own bool) obj {
 // else a ${DS_…} input.
 func (ex *exporter) dsRef(store string) json.RawMessage {
 	if v := ex.dsVar[store]; v != "" {
-		return mustJSON(map[string]string{"type": store, "uid": "${" + v + "}"})
+		return mustJSON(map[string]string{"type": pluginOf(store), "uid": "${" + v + "}"})
 	}
 	if _, ok := storePlugins[store]; !ok {
 		return mustJSON(map[string]string{"type": store})
 	}
 	ex.inputs[store] = true
-	return mustJSON(map[string]string{"type": store, "uid": "${" + storePlugins[store].input + "}"})
+	return mustJSON(map[string]string{"type": pluginOf(store), "uid": "${" + storePlugins[store].input + "}"})
 }
 
 func (ex *exporter) fieldDefaults(p model.Panel, defs obj, panel string) {
@@ -727,6 +883,9 @@ func (ex *exporter) fieldDefaults(p model.Panel, defs obj, panel string) {
 	}
 	if f.Mappings != nil {
 		defs["mappings"] = mustJSON(f.Mappings)
+	} else if orig, ok := ex.imported()[panel]; ok && orig.FieldDefaults.Mappings != nil && len(orig.FieldDefaults.Mappings) == 0 {
+		// The source's empty list: the model's JSON writes neither it nor none, so a stored dashboard holds nil.
+		defs["mappings"] = mustJSON([]json.RawMessage{})
 	}
 	if len(f.Links) > 0 {
 		var ls []map[string]any
@@ -735,23 +894,38 @@ func (ex *exporter) fieldDefaults(p model.Panel, defs obj, panel string) {
 			if l.NewTab {
 				m["targetBlank"] = true
 			}
+			if l.OneClick {
+				m["oneClick"] = true
+			}
 			ls = append(ls, m)
 		}
 		defs["links"] = mustJSON(ls)
 	}
-	// An original colour the import kept (a fixed colour it drew as a token)
-	// is already in defs; otherwise the token's Grafana colour.
+	// A colour or thresholds the import kept as Grafana wrote them (a fixed
+	// colour it drew as a token, keys the model has no field for) are already
+	// in defs, and go out so while the panel holds what the import read of them.
+	// Changed since, they go out as the panel holds them, with the kept keys
+	// the model has no field for (D-12).
+	color, thresholds := obj{}, obj{}
+	if orig, ok := asObj(defs["color"]); ok && !sameJSON(f.Color, colorFrom(orig)) {
+		delete(defs, "color")
+		color = withoutKeys(orig, "mode", "fixedColor")
+	}
+	if orig, ok := asObj(defs["thresholds"]); ok && !sameJSON(f.Thresholds, thresholdsFrom(orig)) {
+		delete(defs, "thresholds")
+		thresholds = withoutKeys(orig, "mode", "steps")
+	}
 	if c := f.Color; c != nil && defs["color"] == nil {
-		m := map[string]string{"mode": c.Mode}
+		color["mode"] = mustJSON(c.Mode)
 		if c.Token != "" {
-			m["fixedColor"] = ex.color(c.Token, "panels."+panel+".fieldDefaults.color.token")
+			color["fixedColor"] = mustJSON(ex.color(c.Token, "panels."+panel+".fieldDefaults.color.token"))
 		}
-		defs["color"] = mustJSON(m)
+		defs["color"] = mustJSON(color)
 	}
 	if th := f.Thresholds; th != nil && defs["thresholds"] == nil {
-		mode := mustJSON(th.Mode)
-		if orig, ok := defs["thresholds.mode"]; ok {
-			mode = orig // a mode Grafana draws as absolute, as it was written
+		thresholds["mode"] = mustJSON(th.Mode)
+		if orig, ok := defs["thresholds.mode"]; ok && th.Mode == "absolute" {
+			thresholds["mode"] = orig // a mode Grafana draws as absolute, as it was written
 		}
 		steps := []map[string]any{}
 		for i, s := range th.Steps {
@@ -763,9 +937,21 @@ func (ex *exporter) fieldDefaults(p model.Panel, defs obj, panel string) {
 			}
 			steps = append(steps, step)
 		}
-		defs["thresholds"] = mustJSON(map[string]any{"mode": mode, "steps": steps})
+		thresholds["steps"] = mustJSON(steps)
+		defs["thresholds"] = mustJSON(thresholds)
 	}
 	delete(defs, "thresholds.mode")
+}
+
+// withoutKeys is o without these keys.
+func withoutKeys(o obj, ks ...string) obj {
+	drop, out := keys(ks...), obj{}
+	for k, v := range o {
+		if !drop[k] {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func (ex *exporter) color(token, path string) string {
@@ -779,8 +965,31 @@ func (ex *exporter) color(token, path string) string {
 	return "text"
 }
 
-var matcherIDs = map[string]string{model.MatchByName: "byName", model.MatchByRegexp: "byRegexp", model.MatchByType: "byType",
+var matcherIDs = map[string]string{model.MatchByName: "byName", model.MatchByNames: "byNames", model.MatchByRegexp: "byRegexp", model.MatchByType: "byType",
 	model.MatchByRefID: "byFrameRefID", model.MatchByValue: "byValue"}
+
+// overrideValue is an override property's value as Grafana reads it: a fixed colour the editor wrote as a theme token
+// (state-crit) goes out as the Grafana colour of that token (red), since Grafana has no colour of the token's name; any
+// other value, and a colour Grafana wrote, stands as it is.
+func overrideValue(id string, raw json.RawMessage) json.RawMessage {
+	if id != "color" {
+		return raw
+	}
+	var c obj
+	if json.Unmarshal(raw, &c) != nil {
+		return raw
+	}
+	var fixed string
+	if json.Unmarshal(c["fixedColor"], &fixed) != nil {
+		return raw
+	}
+	g := ColorOf(fixed)
+	if g == "" {
+		return raw
+	}
+	c["fixedColor"] = mustJSON(g)
+	return mustJSON(c)
+}
 
 // overrides puts an override the import kept whole back at its index and the
 // model's overrides in order between them, each property sorted by id.
@@ -804,7 +1013,7 @@ func overrides(list []model.Override, whole map[int]json.RawMessage) []json.RawM
 		}
 		props := []map[string]any{}
 		for _, id := range sortedKeys(ov.Set) {
-			props = append(props, map[string]any{"id": id, "value": ov.Set[id]})
+			props = append(props, map[string]any{"id": id, "value": overrideValue(id, ov.Set[id])})
 		}
 		out = append(out, mustJSON(map[string]any{"matcher": m, "properties": props}))
 	}
@@ -821,6 +1030,10 @@ func (ex *exporter) variable(v model.Variable) obj {
 			o[k] = val // datasource and the keys the model has no field for
 		}
 	}
+	if v.Kind == model.VarDate {
+		delete(o, "format")
+		delete(o, "timezone")
+	}
 	o["name"] = mustJSON(v.Name)
 	if v.Label != "" {
 		o["label"] = mustJSON(v.Label)
@@ -829,6 +1042,7 @@ func (ex *exporter) variable(v model.Variable) obj {
 		o["definition"] = def
 	}
 	typ, query := v.Kind, json.RawMessage(nil)
+	optionsEdited := false
 	switch v.Kind {
 	case model.VarCluster:
 		switch {
@@ -844,8 +1058,15 @@ func (ex *exporter) variable(v model.Variable) obj {
 		}
 	case model.VarQuery:
 		query = v.Ext["query"]
+		edited := !ex.keptStands(v, "query", func(iv model.Variable) bool { return iv.Store == v.Store && sameJSON(iv.Query, v.Query) })
+		if edited && !ex.native {
+			query = nil // changed since the import: the query as the dashboard holds it, which Grafana also shows as its definition
+		}
 		if query == nil && v.Query != nil {
 			query = mustJSON(variableQueryText(v.Query))
+			if _, ok := o["definition"]; ok && edited && !ex.native {
+				o["definition"] = query
+			}
 		}
 		if ex.native && o["datasource"] == nil && v.Store != "" {
 			o["datasource"] = ex.dsRef(v.Store)
@@ -857,14 +1078,19 @@ func (ex *exporter) variable(v model.Variable) obj {
 		query = v.Ext["query"]
 	case model.VarAdhoc:
 		query = v.Ext["query"]
+	case model.VarDate:
+		// Grafana has no date variable: a textbox holding the day picked (or none: typed by hand)
+		text := dateVariableText(v.Ext, v.Current, exportNow())
+		typ, query = "textbox", mustJSON(text)
+		ex.rep.Adjusted = append(ex.rep.Adjusted, Finding{Path: "variables." + v.Name, Reason: fmt.Sprintf("a date variable has no Grafana kind: written as a textbox holding %q, the text the queries got on the day of the export (its format and time zone are not kept; type the day by hand in that form)", text)})
 	default: // custom, interval, textbox, switch
 		query = v.Ext["query"]
-		if query == nil && v.Kind == model.VarCustom && len(v.Options) > 0 && v.Options[0].Value != "" {
-			var vals []string
-			for _, op := range v.Options {
-				vals = append(vals, op.Value)
-			}
-			query = mustJSON(strings.Join(vals, ","))
+		switch choices := v.Kind == model.VarCustom || v.Kind == model.VarInterval; {
+		case choices && query != nil && !ex.native && !ex.keptStands(v, "query", func(iv model.Variable) bool { return sameJSON(iv.Options, v.Options) }):
+			// changed since the import (D-12): Grafana reads the options from the query, so it is written from them
+			query, optionsEdited = optionsQuery(v), true
+		case query == nil && v.Kind == model.VarCustom:
+			query = optionsQuery(v)
 		}
 	}
 	o["type"] = mustJSON(typ)
@@ -881,7 +1107,7 @@ func (ex *exporter) variable(v model.Variable) obj {
 		o["refresh"] = mustJSON(r)
 	}
 	derived := false // options the import read from the query of a variable that had none
-	if orig, ok := ex.srcVars[v.Name]; ok && (v.Kind == model.VarCustom || v.Kind == model.VarInterval) {
+	if orig, ok := ex.srcVars[v.Name]; ok && !optionsEdited && (v.Kind == model.VarCustom || v.Kind == model.VarInterval) {
 		var opts []json.RawMessage
 		_ = json.Unmarshal(orig["options"], &opts)
 		derived = len(opts) == 0
@@ -911,6 +1137,46 @@ func (ex *exporter) variable(v model.Variable) obj {
 		o["hide"] = mustJSON(v.Hide)
 	}
 	return o
+}
+
+// optionsQuery is the query Grafana reads a custom or interval variable's
+// options from, or nil for none. Custom: the options separated by commas, a
+// comma inside one escaped (\,), "text : value" for one with a text of its own
+// (CustomVariable, v13.3.0). Interval: the intervals, its auto option left to
+// the variable's auto keys.
+func optionsQuery(v model.Variable) json.RawMessage {
+	esc := strings.NewReplacer(",", `\,`)
+	var parts []string
+	for _, op := range v.Options {
+		switch {
+		case v.Kind == model.VarInterval:
+			if op.Value != "" && op.Value != "auto" && !strings.HasPrefix(op.Value, "$__auto") {
+				parts = append(parts, op.Value)
+			}
+		case op.Value == "":
+		case op.Text == op.Value || op.Text == "":
+			parts = append(parts, esc.Replace(op.Value))
+		default:
+			parts = append(parts, esc.Replace(op.Text)+" : "+esc.Replace(op.Value))
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return mustJSON(strings.Join(parts, ","))
+}
+
+// exportNow is the clock the export reads; a test sets it.
+var exportNow = time.Now
+
+// currentDay is the day a date variable's current value holds, or "".
+func currentDay(current json.RawMessage) string {
+	for v := range currentValues(current) {
+		if len(v) == 10 {
+			return v
+		}
+	}
+	return ""
 }
 
 // currentValues are the values a variable's current selection holds.

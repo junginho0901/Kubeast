@@ -1,6 +1,8 @@
 import { useState, useEffect, useDeferredValue, useCallback, useMemo, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router-dom'
+import { searchSeed } from '@/components/goto/searchSeed'
 import { Search, RefreshCw, AlertCircle, Database, AlertTriangle, Loader2 } from 'lucide-react'
 import { BetaTag } from '@/components/BetaTag'
 import CustomDropdown from '@/components/CustomDropdown'
@@ -15,6 +17,9 @@ import SearchSettings from '@/components/search/SearchSettings'
 import SavedSearches from '@/components/search/SavedSearches'
 import type { SavedSearch } from '@/components/search/savedSearchStore'
 import { rememberPrinterStatus, searchWithExpression, toSearchResult, SearchResult } from '@/components/search/searchEngine'
+import { earlierItems, mergeStoppedList } from '@/components/search/searchReadGaps'
+import { useCluster } from '@/contexts/ClusterContext'
+import { usePermission } from '@/hooks/usePermission'
 import { searchLayer, searchShown, type Searched } from '@/components/search/searchShown'
 import { useAIContext } from '@/hooks/useAIContext'
 import { failureText } from '@/utils/failureText'
@@ -25,6 +30,10 @@ const NO_RESULTS: SearchResult[] = []
 
 export default function AdvancedSearch() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const { currentCluster } = useCluster()
+  // a grant limited to namespaces lists them in the order it names them (mergeStoppedList)
+  const { clusterNamespaces } = usePermission()
 
   const [selectedResources, setSelectedResources] = useState<Set<string>>(() => {
     try {
@@ -49,6 +58,20 @@ export default function AdvancedSearch() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_RESOURCES, JSON.stringify([...selectedResources]))
   }, [selectedResources])
+
+  // An address from the Go to window (?q=, ?types=, ?namespace=) fills the page once each time it changes.
+  const { search: addressSearch } = useLocation()
+  // It fills when q, types or namespace of the address change, not when the drawer's `detail` is added or removed: a
+  // search the person has edited since stays as edited.
+  const seed = searchSeed(addressSearch)
+  const seedKey = seed ? JSON.stringify([seed.q ?? null, seed.types ?? null, seed.namespace ?? null]) : ''
+  useEffect(() => {
+    const s = seedKey ? (JSON.parse(seedKey) as [string | null, string[] | null, string | null]) : null
+    if (!s) return
+    if (s[1]) setSelectedResources(new Set(s[1]))
+    if (s[2] !== null) setNamespace(s[2])
+    if (s[0] !== null) setRawQuery(s[0])
+  }, [seedKey])
 
   // Fetch namespace list
   const { data: namespaces } = useQuery({
@@ -78,14 +101,18 @@ export default function AdvancedSearch() {
   }, [])
 
   // Fetch resources
+  const searchKey = ['search-resources', currentCluster, resourceTypes.sort().join(','), namespace, maxItemsPerResource]
   const {
     data: fetchResult,
     isLoading: isLoadingResources,
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['search-resources', resourceTypes.sort().join(','), namespace, maxItemsPerResource],
+    queryKey: searchKey,
     queryFn: async ({ signal }) => {
+      // the earlier read of this same search (cluster, namespace, types and limit), whose objects of a type stay when this read of the type fails
+      const earlier = queryClient.getQueryData<{ byType?: Record<string, unknown[]> }>(searchKey)
+      const byType: Record<string, unknown[]> = {}
       abortRef.current?.abort()
       const controller = new AbortController()
       abortRef.current = controller
@@ -94,7 +121,7 @@ export default function AdvancedSearch() {
 
       const items: Record<string, unknown>[] = []
       // loaded: the objects the list gave before it failed on a later page
-      const errors: { type: string; error: string; loaded?: number }[] = []
+      const errors: { type: string; error: string; loaded?: number; kept?: number }[] = []
       const cut: { type: string; limit: number; remaining?: number }[] = []
 
       // every selected type on every read, so a type that failed once is tried and reported again
@@ -124,13 +151,35 @@ export default function AdvancedSearch() {
               return []
             }
             const got = extractItems(resp)
-            items.push(...got)
             // the server ends a list that fails on a later page with truncated and error: a failure, not the limit
-            if (resp?.error) errors.push({ type, error: String(resp.error), loaded: got.length })
-            else if (resp?.truncated) cut.push({ type, limit: resp.limit, remaining: resp.remaining })
+            if (resp?.error) {
+              const was = earlierItems(earlier, type, String(resp.error))
+              if (was) {
+                // the pages just read stay, and so do the earlier objects of the type they did not repeat
+                const merged = mergeStoppedList(got as Record<string, unknown>[], was as Record<string, unknown>[], clusterNamespaces)
+                items.push(...merged.items)
+                byType[type] = merged.items
+                errors.push({ type, error: String(resp.error), loaded: got.length, kept: merged.kept })
+              } else {
+                items.push(...got)
+                if (got.length > 0) byType[type] = got
+                errors.push({ type, error: String(resp.error), loaded: got.length })
+              }
+            } else {
+              items.push(...got)
+              byType[type] = got
+              if (resp?.truncated) cut.push({ type, limit: resp.limit, remaining: resp.remaining })
+            }
           } catch (err: any) {
             if (err?.name === 'CanceledError' || err?.name === 'AbortError') return
-            errors.push({ type, error: failureText(err) })
+            const kept = earlierItems(earlier, type, err)
+            if (kept) {
+              items.push(...(kept as Record<string, unknown>[]))
+              byType[type] = kept
+              errors.push({ type, error: failureText(err), kept: kept.length })
+            } else {
+              errors.push({ type, error: failureText(err) })
+            }
           }
         })
         await Promise.all(fetches)
@@ -140,7 +189,7 @@ export default function AdvancedSearch() {
       // notices list the types in the order chosen, not in the order the answers came
       const order = (a: { type: string }, b: { type: string }) => resourceTypes.indexOf(a.type) - resourceTypes.indexOf(b.type)
       // what the read listed goes with it, so a search over it says which namespace and types its results come from
-      return { items, errors: errors.sort(order), cut: cut.sort(order), namespace, types: [...resourceTypes] }
+      return { items, byType, errors: errors.sort(order), cut: cut.sort(order), namespace, types: [...resourceTypes] }
     },
     enabled: resourceTypes.length > 0,
     staleTime: 30_000,
@@ -213,7 +262,7 @@ export default function AdvancedSearch() {
   const showExamples = !deferredQuery.trim()
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4 p-6 max-w-[1200px] mx-auto">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4 p-6 max-w-[1200px] mx-auto">
       {/* Header */}
       <div className="page-head items-center">
         <div>
@@ -304,6 +353,14 @@ export default function AdvancedSearch() {
               {t('advancedSearch.someErrors', '{{count}} failed', { count: fetchErrors.length })}
             </span>
           )}
+          {fetchErrors.some(e => e.kept !== undefined) && (
+            <span className="flex items-center gap-1 text-amber-400" data-testid="search-stale">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              {t('advancedSearch.stale', '{{types}}: not read again, showing the objects of the earlier read', {
+                types: fetchErrors.filter(e => e.kept !== undefined).map(e => `${e.type} (${e.kept})`).join(', '),
+              })}
+            </span>
+          )}
         </div>
       </div>
 
@@ -334,7 +391,7 @@ export default function AdvancedSearch() {
 
       {/* Results or Examples */}
       {!isLoadingResources && showResults && (
-        <SearchResultTable results={shownResults} />
+        <SearchResultTable results={shownResults} cut={cutTypes} failed={fetchErrors.map((e) => e.type)} />
       )}
 
       {!isLoadingResources && showExamples && (

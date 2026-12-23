@@ -354,6 +354,12 @@ function skipUnless(step: TestStepInfo, ok: boolean, reason: string) {
   step.skip(true, reason)
 }
 
+// What the chart always sets (the preStop wait, the /readyz readiness path, the gateway's worker_shutdown_timeout): an install
+// without it is a defect of the product or its values, so the step fails with the reason instead of being left out.
+function chartAlways(ok: boolean, reason: string) {
+  if (!ok) throw new Error(`the chart always sets this, but ${reason}`)
+}
+
 type Step = {
   deploy: Deploy
   oldPods: string[]
@@ -417,8 +423,9 @@ test.describe('rolling the install\'s services while it is in use', () => {
       await expect(logs.getByRole('heading', { name: /클러스터 뷰|Cluster view/i })).toBeVisible({ timeout: 15_000 })
       await logs.getByPlaceholder(/Search pod name|Pod 이름/i).fill(POD)
       await logs.getByTestId('cluster-view-node').locator('button').filter({ hasText: POD }).first().click()
-      const area = logs.locator('pre.whitespace-pre-wrap').first()
+      const area = logs.getByTestId('pod-log-box')
       await expect(area).toContainText('rollout-line-1', { timeout: 20_000 })
+      await expect(logs.getByTestId('log-timestamps')).toHaveAttribute('aria-pressed', 'true')
 
       // the terminal
       const term = await page.context().newPage()
@@ -487,9 +494,9 @@ test.describe('rolling the install\'s services while it is in use', () => {
         contentType: 'application/json',
       })
 
-      await test.step('every read answered 2xx within SLOW_MS through the three rollouts', async (step) => {
+      await test.step('every read answered 2xx within SLOW_MS through the three rollouts', async () => {
         const without = DEPLOYS.filter((d) => facts[d].preStopSeconds <= 0)
-        skipUnless(step, without.length === 0, `no preStop wait on ${without.join(', ')} (podShutdown.preStopSeconds): a leaving pod still takes requests while its endpoint goes`)
+        chartAlways(without.length === 0, `no preStop wait on ${without.join(', ')} (podShutdown.preStopSeconds): a leaving pod still takes requests while its endpoint goes`)
         const seconds = (readsTo - readsFrom) / 1000
         const failed = reads.filter(failedRead).map((r) => ({ ...r, during: during(r.at) }))
         const slow = reads.filter((r) => r.ms > SLOW_MS).map((r) => ({ ...r, during: during(r.at) }))
@@ -510,8 +517,8 @@ test.describe('rolling the install\'s services while it is in use', () => {
         }
       })
 
-      await test.step('the list socket of the leaving k8s-service closes with the server\'s reason', async (step) => {
-        skipUnless(step, facts['k8s-service'].readinessPath === '/readyz', `k8s-service's readiness asks ${facts['k8s-service'].readinessPath || 'nothing'}, not /readyz: this build does not close its sockets with ${SHUTDOWN_CLOSE.code} ${SHUTDOWN_CLOSE.reason} as it leaves`)
+      await test.step('the list socket of the leaving k8s-service closes with the server\'s reason', async () => {
+        chartAlways(facts['k8s-service'].readinessPath === '/readyz', `k8s-service's readiness asks ${facts['k8s-service'].readinessPath || 'nothing'}, not /readyz: this build does not close its sockets with ${SHUTDOWN_CLOSE.code} ${SHUTDOWN_CLOSE.reason} as it leaves`)
         expect.soft(closes.filter((c) => c.during === 'k8s-service').map(({ code, reason }) => ({ code, reason }))).toEqual([SHUTDOWN_CLOSE])
       })
 
@@ -526,7 +533,7 @@ test.describe('rolling the install\'s services while it is in use', () => {
 
       await test.step('the terminal of the leaving k8s-service shows the server\'s line, closes with its reason and leaves a k8s.session.end row', async (step) => {
         skipUnless(step, !streamServer, 'terminals run on k8s-service-stream (streams.enabled): the k8s-service rollout does not hold them')
-        skipUnless(step, facts['k8s-service'].readinessPath === '/readyz', `k8s-service's readiness asks ${facts['k8s-service'].readinessPath || 'nothing'}, not /readyz: this build does not tell a terminal it leaves`)
+        chartAlways(facts['k8s-service'].readinessPath === '/readyz', `k8s-service's readiness asks ${facts['k8s-service'].readinessPath || 'nothing'}, not /readyz: this build does not tell a terminal it leaves`)
         const k8s = steps.find((s) => s.deploy === 'k8s-service')!.terminal
         expect.soft(k8s.closed ? { code: k8s.closed.code, reason: k8s.closed.reason } : null).toEqual(SHUTDOWN_CLOSE)
         expect.soft(k8s.text, 'what the terminal showed last').toMatch(LEAVING_NOTICE)
@@ -541,10 +548,10 @@ test.describe('rolling the install\'s services while it is in use', () => {
       })
 
       for (const s of steps) {
-        await test.step(`the old ${s.deploy} pods are gone within preStop and their shutdown time, none killed`, async (step) => {
+        await test.step(`the old ${s.deploy} pods are gone within preStop and their shutdown time, none killed`, async () => {
           const { preStopSeconds, graceSeconds } = facts[s.deploy]
           if (s.deploy === 'gateway') {
-            skipUnless(step, nginxShutdown !== null && nginxShutdown < graceSeconds - preStopSeconds, `the gateway's nginx.conf has no worker_shutdown_timeout below its ${graceSeconds - preStopSeconds} s of shutdown: nginx holds an open WebSocket until the grace period kills it`)
+            chartAlways(nginxShutdown !== null && nginxShutdown < graceSeconds - preStopSeconds, `the gateway's nginx.conf has no worker_shutdown_timeout below its ${graceSeconds - preStopSeconds} s of shutdown: nginx holds an open WebSocket until the grace period kills it`)
           }
           // the grace period is the preStop wait and the 30 s the shutdown fits in; a container killed at its end exits 137
           const left = s.oldPods.map((name) => {

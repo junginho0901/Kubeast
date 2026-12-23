@@ -8,3 +8,4 @@ session-service
 frontend
 tool-server
 model-config-controller-go
+dashboards-service

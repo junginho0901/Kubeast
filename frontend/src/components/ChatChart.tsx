@@ -1,16 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ModalFrame } from '@/components/ModalFrame'
 import { modalButton } from '@/components/modalStyles'
 import { useHoverTip } from '@/hooks/useHoverTip'
+import { useChatChartActions } from '@/contexts/ChatChartActionsContext'
+import type { ChatCaptured } from '@/modules/contract'
+import { capturedTime, storedValuesOf, type StoredValues } from '@/utils/chatCall'
+import { usePermission } from '@/hooks/usePermission'
+import { useModulesOn } from '@/modules/useModulesOn'
+import { exploreLinksOf, exploreLinksShown } from '@/utils/exploreLinks'
+import { useChatSessionCluster } from '@/contexts/ChatSessionClusterContext'
 import {
-  SERIES_COLORS, chartsOf, extent, formatTimeTick, formatValue, nearest, niceTicks, type ChatChartData,
+  chartCallsOf, chartQueryOf, colourNameOf, extent, formatTimeTick, formatValue, nearest, niceTicks, seriesColorsByName, type ChatChartData,
+  type ChatChartQuery, callQueryOf,
 } from '@/utils/chatChart'
 
 // The graphs the AI asked to show under its answer (AI Chat and the floating chat draw the same thing). Size follows
 // the box the answer sits in: a narrow one (the floating chat) gets a low graph and a short legend, and every graph
-// opens larger in a window.
+// opens larger in a window. A graph whose query is known (chartQueryOf) carries the actions of the modules on after
+// its own button; any other graph carries none.
 
 const NARROW = 520
 
@@ -44,13 +53,14 @@ export function Plot({ chart, width, height }: PlotProps) {
   const w = Math.max(10, width - m.left - m.right)
   const h = Math.max(10, height - m.top - m.bottom)
   const { t0, t1, v0, v1 } = useMemo(() => extent(chart.series), [chart.series])
+  const colors = useMemo(() => seriesColorsByName(chart.series.map(colourNameOf)), [chart.series])
   const x = (t: number) => m.left + ((t - t0) / (t1 - t0)) * w
   const y = (v: number) => m.top + h - ((v - v0) / (v1 - v0)) * h
   const vTicks = niceTicks(v0, v1, narrow ? 3 : 4)
   const tTicks = niceTicks(t0, t1, Math.max(2, Math.floor(w / 90)))
   const at = tip.shown === 'pointer' ? hoverT : tip.shown === 'focus' ? hoverT ?? t1 : null
   const hover = at === null ? null : chart.series
-    .map((s, i) => ({ label: s.label, color: SERIES_COLORS[i % SERIES_COLORS.length], p: nearest(s.points, at) }))
+    .map((s, i) => ({ label: s.label, color: colors[i], p: nearest(s.points, at) }))
     .filter((s) => s.p !== null)
     .sort((a, b) => (b.p![1] - a.p![1]))
   const hoverX = hover && hover[0] ? x(hover[0].p![0]) : 0
@@ -90,7 +100,7 @@ export function Plot({ chart, width, height }: PlotProps) {
           <polyline
             key={s.label + i}
             fill="none"
-            stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
+            stroke={colors[i]}
             strokeWidth={1.5}
             strokeLinejoin="round"
             points={s.points.filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v)).map(([t, v]) => `${x(t)},${y(v)}`).join(' ')}
@@ -122,13 +132,14 @@ export function Plot({ chart, width, height }: PlotProps) {
 function Legend({ chart, max }: { chart: ChatChartData; max: number }) {
   const { t } = useTranslation()
   const shown = chart.series.slice(0, max)
+  const colors = seriesColorsByName(chart.series.map(colourNameOf))
   const more = chart.series.length - shown.length + (chart.hidden_series ?? 0)
   if (chart.series.length === 1 && more === 0) return null
   return (
     <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-300" data-testid="chat-chart-legend">
       {shown.map((s, i) => (
         <span key={s.label + i} className="flex min-w-0 max-w-full items-center gap-1" title={s.label}>
-          <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }} />
+          <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: colors[i] }} />
           <span className="truncate">{s.label}</span>
         </span>
       ))}
@@ -137,7 +148,33 @@ function Legend({ chart, max }: { chart: ChatChartData; max: number }) {
   )
 }
 
-export function ChatChart({ chart }: { chart: ChatChartData }) {
+// The modules' actions for a graph of a known query, each loaded on its first use; nothing while no module on has one.
+// Each gets the cluster the chat's conversation was started on, which the chat gives (null while not known).
+function ChartActions({ query, captured }: { query: ChatChartQuery; captured?: ChatCaptured }) {
+  const actions = useChatChartActions()
+  const sessionCluster = useChatSessionCluster()
+  return (
+    <>
+      {actions.map(({ id, action: Action }) => (
+        <Suspense key={id} fallback={null}>
+          <Action query={query} sessionCluster={sessionCluster} captured={captured} />
+        </Suspense>
+      ))}
+    </>
+  )
+}
+
+// "captured <time> · stored value" under a saved answer's values: they are what the tool answered when the question was
+// asked, not what the store holds now. Drawn only while a module has actions (the module is on) and for a saved message.
+function CapturedMark({ at }: { at?: string }) {
+  const { t } = useTranslation()
+  const actions = useChatChartActions()
+  const time = capturedTime(at)
+  if (actions.length === 0 || !time) return null
+  return <p className="mt-1 text-[11px] text-slate-400" data-testid="chat-captured">{t('aiChat.chart.captured', { time })}</p>
+}
+
+export function ChatChart({ chart, query = null, capturedAt }: { chart: ChatChartData; query?: ChatChartQuery | null; capturedAt?: string }) {
   const { t } = useTranslation()
   const { ref, width } = useWidth<HTMLDivElement>()
   const [large, setLarge] = useState(false)
@@ -162,9 +199,11 @@ export function ChatChart({ chart }: { chart: ChatChartData }) {
           <Maximize2 className="h-3 w-3" />
           {t('aiChat.chart.viewLarger')}
         </button>
+        {query && <ChartActions query={query} captured={capturedAt ? { at: capturedAt } : undefined} />}
       </div>
       {width > 0 && <Plot chart={chart} width={width - 20} height={narrow ? 140 : 220} />}
       <Legend chart={chart} max={narrow ? 3 : 10} />
+      <CapturedMark at={capturedAt} />
       {large && (
         <ModalFrame
           title={chart.title}
@@ -193,13 +232,74 @@ function LargePlot({ chart }: { chart: ChatChartData }) {
   )
 }
 
-// Every graph of a message's tool calls, in call order.
-export function ChatCharts({ toolCalls }: { toolCalls?: unknown[] }) {
-  const charts = chartsOf(toolCalls)
+// Every graph of a message's tool calls, in call order, each with its query when the call ran a known one.
+export function ChatCharts({ toolCalls, capturedAt }: { toolCalls?: unknown[]; capturedAt?: string }) {
+  const charts = chartCallsOf(toolCalls)
   if (charts.length === 0) return null
   return (
     <div data-testid="chat-charts">
-      {charts.map((c, i) => <ChatChart key={`${c.promql}-${i}`} chart={c} />)}
+      {charts.map(({ chart, call }, i) => <ChatChart key={`${chart.promql}-${i}`} chart={chart} query={chartQueryOf(call)} capturedAt={capturedAt} />)}
+    </div>
+  )
+}
+
+export function StoredTable({ values }: { values: StoredValues }) {
+  const { t } = useTranslation()
+  return (
+    <div className="mt-1 max-h-60 overflow-auto text-[11px] text-slate-200" data-testid="chat-call-values" data-kind={values.kind}>
+      {values.kind === 'table' && (
+        <table className="w-full">
+          <thead><tr>{values.head.map((h) => <th key={h} className="px-1 text-left text-slate-400">{t(`aiChat.call.head.${h}`, h)}</th>)}</tr></thead>
+          <tbody>{values.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-1 font-mono break-all">{c}</td>)}</tr>)}</tbody>
+        </table>
+      )}
+      {values.kind === 'logs' && values.lines.map((l, i) => <div key={i} className="font-mono break-all"><span className="text-slate-400">{l.time} </span>{l.line}</div>)}
+      {values.kind === 'traces' && (
+        <table className="w-full">
+          <thead><tr><th className="px-1 text-left text-slate-400">{t('aiChat.call.head.trace')}</th><th className="px-1 text-left text-slate-400">{t('aiChat.call.head.spans')}</th><th className="px-1 text-left text-slate-400">ms</th></tr></thead>
+          <tbody>{values.traces.map((r) => <tr key={r.id}><td className="px-1 font-mono">{r.id}</td><td className="px-1">{r.spans}</td><td className="px-1">{r.ms}</td></tr>)}</tbody>
+        </table>
+      )}
+      {values.more > 0 && <p className="text-slate-400">{t('aiChat.call.more', { count: values.more })}</p>}
+    </div>
+  )
+}
+
+function CallCard({ call, query, capturedAt }: { call: unknown; query: ChatChartQuery; capturedAt?: string }) {
+  const { t } = useTranslation()
+  const modules = useModulesOn()
+  const { has, namespacesOn } = usePermission()
+  // the call's own Explore link must still be one this person may open here, as ChatExploreLinks asks
+  if (exploreLinksShown(exploreLinksOf(call), modules, has, namespacesOn).length === 0) return null
+  const values = storedValuesOf(call, query)
+  if (!values) return null
+  const title = query.title || query.expr
+  return (
+    <div className="not-prose mt-3 rounded-lg border border-slate-600/70 bg-slate-900/40 p-2.5" data-testid="chat-call">
+      <div className="mb-1 flex items-center gap-2">
+        <span className="min-w-0 truncate text-xs font-semibold text-slate-200" title={query.expr}>{title}</span>
+        <ChartActions query={query} captured={capturedAt ? { at: capturedAt } : undefined} />
+      </div>
+      <StoredTable values={values} />
+      <CapturedMark at={capturedAt} />
+      <span className="sr-only">{t('aiChat.call.storedValue')}</span>
+    </div>
+  )
+}
+
+// Every read of an answer that is no graph (a table of values, log lines, a trace search), drawn from its saved result,
+// each with the module actions. Nothing while no module on has an action: the answer is drawn as it was before them.
+export function ChatCalls({ toolCalls, capturedAt }: { toolCalls?: unknown[]; capturedAt?: string }) {
+  const actions = useChatChartActions()
+  if (actions.length === 0 || !toolCalls?.length) return null
+  const cards = toolCalls
+    .filter((c) => !(c as { chart?: unknown } | null)?.chart)
+    .map((call) => ({ call, query: callQueryOf(call) }))
+    .filter((c): c is { call: unknown; query: ChatChartQuery } => c.query !== null && c.query.kind !== 'timeseries' && c.query.kind !== 'traces')
+  if (cards.length === 0) return null
+  return (
+    <div data-testid="chat-calls">
+      {cards.map(({ call, query }, i) => <CallCard key={`${query.expr}-${i}`} call={call} query={query} capturedAt={capturedAt} />)}
     </div>
   )
 }

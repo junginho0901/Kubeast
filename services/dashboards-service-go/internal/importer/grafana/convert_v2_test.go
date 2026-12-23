@@ -245,7 +245,8 @@ func TestConvertV2_ExportAsGrafana(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: %v", c.key, err)
 			}
-			if raw, _, err = Export(d); err != nil {
+			// as Grafana converts a v2 file to classic and back: cells and rows only (TestV2_NativeLayoutExportsAsV2 holds the rest)
+			if raw, _, err = Export(flat(d)); err != nil {
 				t.Fatalf("%s: %v", c.key, err)
 			}
 		}

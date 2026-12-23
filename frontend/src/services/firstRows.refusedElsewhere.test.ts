@@ -189,7 +189,7 @@ describe('first rows and a refusal of the same kind in the namespace the page le
     b.stop()
   })
 
-  it('a refusal of the namespace the page shows stays, as after a read of that namespace', async () => {
+  it('the refusal of the address that answers goes, even with no rows in the answer', async () => {
     showNamespace('b')
     refuse(urlOf('b'))
     refuse(urlOf('a'))
@@ -197,9 +197,21 @@ describe('first rows and a refusal of the same kind in the namespace the page le
     await vi.advanceTimersByTimeAsync(0)
     b.answer(1, [])
     await vi.advanceTimersByTimeAsync(0)
-    // forgetRefusedElsewhere leaves the refusal of the namespace read
-    expect(isListForbidden('deployments')).toBe(true)
+    // the first rows of b answer the list of b: its refusal goes with the one of a, which the page left
+    expect(isListForbidden('deployments')).toBe(false)
     expect(told).toEqual([{ url: urlOf('b'), state: 'ok', cluster: 'self' }])
+    b.stop()
+  })
+
+  it('a refusal of a description of the same kind in that namespace stays when its list answers', async () => {
+    showNamespace('b')
+    refuse(urlOf('b'))
+    refuse(`${urlOf('b')}/web/describe`)
+    const b = open('b', answeredRead('b'), true)
+    await vi.advanceTimersByTimeAsync(0)
+    b.answer(1, [row('web', 'b')])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(isListForbidden('deployments')).toBe(true)
     b.stop()
   })
 

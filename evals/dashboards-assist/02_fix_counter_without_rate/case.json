@@ -1,0 +1,12 @@
+{
+  "task": "fix_query",
+  "text": "The line only goes up.",
+  "panel": {
+    "kind": "timeseries", "title": "Restarts", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "node_network_receive_bytes_total{device=\"eth0\"}" }],
+    "error": ""
+  },
+  "metrics": ["node_network_receive_bytes_total", "node_network_transmit_bytes_total"],
+  "expect": { "actions": [{ "id": "set_query", "ref_id": "A", "expr_contains": ["node_network_receive_bytes_total"], "expr_any": ["rate(", "irate(", "increase("], "expr_balanced": true }] },
+  "reference": { "say": "A counter only goes up; read it as a rate.", "actions": [{ "id": "set_query", "args": { "ref_id": "A", "expr": "rate(node_network_receive_bytes_total{device=\"eth0\"}[5m])" } }, { "id": "set_unit", "args": { "unit": "Bps" } }], "ask": [] }
+}

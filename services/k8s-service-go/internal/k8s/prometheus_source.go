@@ -9,17 +9,18 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/prometheus/prometheus/model/labels"
-	"github.com/prometheus/prometheus/promql/parser"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/promscope"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
@@ -37,8 +38,19 @@ type promExternal struct {
 	// prometheus_tenant), else the deployment-wide store's PROMETHEUS_TENANT.
 	tenant     string
 	labelValue string
+	// labelName is the cluster label of this cluster's series in the store when it is not the install's
+	// (PROMETHEUS_CLUSTER_LABEL): the cluster's own label_names.metrics.cluster, "" = the install's.
+	labelName string
 	// registered: the URL came from a cluster's registration, not the chart.
 	registered bool
+}
+
+// clusterLabelName is the label the store's series carry this cluster's value in: the cluster's own, else the install's.
+func (e *promExternal) clusterLabelName() string {
+	if e.labelName != "" {
+		return e.labelName
+	}
+	return PrometheusClusterLabelName()
 }
 
 // promSource is where one cluster's metrics come from: an external store, or
@@ -48,9 +60,94 @@ type promSource struct {
 	ext        *promExternal
 	proxy      *promServiceInfo
 	configured bool
-	// namespaces: the caller's grant on this cluster is limited to these, and every series read is narrowed to them
-	// (PrometheusNamespaceScopedOn); empty = no narrowing.
-	namespaces []string
+	// refused is why no query goes to ext: the store is shared with other clusters and this cluster has no cluster
+	// value in it (storeshare.go).
+	refused error
+	// unapplied: proxy is read although its registration names a cluster value or a tenant, which answers say
+	unapplied bool
+}
+
+// promServiceValueWarning is what an answer of a Service registered with a cluster value or a tenant says.
+const promServiceValueWarning = storeurl.ServiceValueWarning
+
+// warned is warnings with what src's registration leaves out, first so a cut list keeps it.
+func (src *promSource) warned(warnings []string) []string {
+	if src == nil || !src.unapplied {
+		return warnings
+	}
+	return append([]string{promServiceValueWarning}, warnings...)
+}
+
+// limitedToNamespaces says the reader of ctx is held to namespaces on the cluster read.
+func (s *Service) limitedToNamespaces(ctx context.Context) bool {
+	if _, ok := promNamespacesOf(ctx); ok {
+		return true
+	}
+	payload, ok := auth.FromContext(ctx)
+	if !ok {
+		return false
+	}
+	id, _ := cluster.FromContext(ctx)
+	if id == "" {
+		if b := s.bundleForCtx(ctx); b != nil {
+			id = b.id
+		}
+	}
+	return len(payload.Namespaces[string(id)]) > 0
+}
+
+// PrometheusValueUnapplied says the cluster's metrics store is a Service whose registration's cluster value or tenant
+// is not applied, whether this person is warned about it or refused.
+func (s *Service) PrometheusValueUnapplied(ctx context.Context) bool {
+	src := s.getPromSource(ctx)
+	return src != nil && src.proxy != nil && src.proxy.valueNotApplied
+}
+
+// PrometheusSharedWarning is what an answer of the cluster's metrics store says about its registration, "" for nothing.
+func (s *Service) PrometheusSharedWarning(ctx context.Context) string {
+	if src := s.getPromSource(ctx); src != nil && src.unapplied {
+		return promServiceValueWarning
+	}
+	return ""
+}
+
+// PrometheusStoreNames are the names of the cluster's registered metrics stores.
+func (s *Service) PrometheusStoreNames(ctx context.Context) []string {
+	b := s.bundleForCtx(ctx)
+	if b == nil {
+		return nil
+	}
+	names := make([]string, len(b.promStores))
+	for i, n := range b.promStores {
+		names[i] = n.Name
+	}
+	return names
+}
+
+// PrometheusStoreNotes is what the registrations of the cluster's default metrics store and of its named stores say
+// for this caller, one line each. No store is read.
+func (s *Service) PrometheusStoreNotes(ctx context.Context) []string {
+	var notes []string
+	if why := s.PrometheusSharedWarning(ctx); why != "" {
+		notes = append(notes, why)
+	}
+	for _, name := range s.PrometheusStoreNames(ctx) {
+		named := WithPromSource(ctx, name)
+		if why := s.PrometheusSharedProblem(named); why != "" {
+			notes = append(notes, "store "+name+": "+why)
+		} else if why := s.PrometheusSharedWarning(named); why != "" && !slices.Contains(notes, why) {
+			notes = append(notes, "store "+name+": "+why)
+		}
+	}
+	return notes
+}
+
+// address is where src reads: the external store's address and tenant, else the Service's proxy path.
+func (src *promSource) address() string {
+	if src.ext != nil {
+		return src.ext.baseURL + "|" + src.ext.tenant
+	}
+	return src.proxy.proxyBase()
 }
 
 // externalFromInfo resolves the cluster's external source: its own URL (with
@@ -71,7 +168,76 @@ func externalFromInfo(info cluster.Info) *promExternal {
 	if base == "" {
 		return nil
 	}
-	return &promExternal{baseURL: base, authHeader: auth, tenant: tenant, labelValue: strings.TrimSpace(info.PrometheusClusterLabel), registered: registered}
+	ext := &promExternal{baseURL: base, authHeader: auth, tenant: tenant, labelValue: strings.TrimSpace(info.PrometheusClusterLabel), registered: registered}
+	ext.labelName = metricsLabelNameOf(labelNamesOf(info, false))
+	return ext
+}
+
+// metricsLabelNameOf is the cluster's own cluster label for the metrics store, "" when it has none, when it is the
+// install's, or when it is the namespace label the scope is written with (two matchers on one label would replace each
+// other).
+func metricsLabelNameOf(names *cluster.LabelNames) string {
+	if names == nil || names.Metrics == nil {
+		return ""
+	}
+	n := names.Metrics.Cluster
+	if n == PrometheusClusterLabelName() || n == PrometheusNamespaceLabelName() || n == PrometheusExportedNamespaceLabelName() {
+		return ""
+	}
+	return n
+}
+
+// metricsNameNotUsed says why the saved cluster label name for the metrics store is not used ("" when it is, or none is
+// saved): it is a label the scope's namespace matcher is written with.
+func metricsNameNotUsed(names *cluster.LabelNames) string {
+	if names == nil || names.Metrics == nil {
+		return ""
+	}
+	if n := names.Metrics.Cluster; n != "" && (n == PrometheusNamespaceLabelName() || n == PrometheusExportedNamespaceLabelName()) {
+		return "it is the label the namespace scope of a read is written with"
+	}
+	return ""
+}
+
+// MetricsNameNotUsed says why the metrics label name saved for cluster id is not used, "" when it is or none is saved.
+func (s *Service) MetricsNameNotUsed(ctx context.Context, id string) string {
+	if b, err := s.For(ctx, cluster.ID(id)); err == nil {
+		return metricsNameNotUsed(b.labelNames)
+	}
+	return ""
+}
+
+// labelNamesOf is the label names cluster info holds, the signals that pass the rules; with warn, each that does
+// not is logged once (the bundle's build) and left out, so that signal reads the install's names.
+func labelNamesOf(info cluster.Info, warn bool) *cluster.LabelNames {
+	if info.LabelNames == "" {
+		return nil
+	}
+	names, problems := cluster.ParseLabelNames([]byte(info.LabelNames))
+	if warn {
+		for _, p := range problems {
+			slog.Warn("cluster label names ignored", "cluster", string(info.ID), "signal", p.Signal, "reason", p.Err.Error())
+		}
+		if why := metricsNameNotUsed(names); why != "" {
+			slog.Warn("cluster label names ignored", "cluster", string(info.ID), "signal", "metrics", "reason", why)
+		}
+	}
+	return names
+}
+
+// PrometheusSharedLabel is the label a shared metrics store narrows this cluster's queries by and the cluster's value of
+// it; ok is false for a source that holds this cluster alone.
+func (s *Service) PrometheusSharedLabel(ctx context.Context) (name, value string, ok bool) {
+	src := s.getPromSource(ctx)
+	if src == nil || src.ext == nil || src.ext.labelValue == "" {
+		return "", "", false
+	}
+	return src.ext.clusterLabelName(), src.ext.labelValue, true
+}
+
+// promValued says the registration names a cluster value or a tenant for its metrics.
+func promValued(info cluster.Info) bool {
+	return strings.TrimSpace(info.PrometheusClusterLabel) != "" || strings.TrimSpace(info.PrometheusTenant) != ""
 }
 
 // promSourceFromInfo resolves a cluster's configured source, most specific
@@ -81,13 +247,20 @@ func promSourceFromInfo(info cluster.Info) (*promExternal, *promServiceInfo) {
 	if strings.TrimSpace(info.PrometheusURL) != "" {
 		return externalFromInfo(info), nil
 	}
+	// a Service is read through the API server's proxy, which carries neither a cluster value nor a tenant
+	valued := promValued(info)
 	if svc := parsePromService(info.PrometheusService, "cluster "+string(info.ID)); svc != nil {
+		svc.valueNotApplied = valued
 		return nil, svc
 	}
 	if ext := externalFromInfo(info); ext != nil {
 		return ext, nil
 	}
-	return nil, parsePromService(os.Getenv("PROMETHEUS_SERVICE"), "PROMETHEUS_SERVICE")
+	svc := parsePromService(os.Getenv("PROMETHEUS_SERVICE"), "PROMETHEUS_SERVICE")
+	if svc != nil {
+		svc.valueNotApplied = valued
+	}
+	return nil, svc
 }
 
 // parsePromService reads "namespace/service:port"; a malformed value is logged
@@ -126,25 +299,31 @@ func PrometheusClusterLabelName() string {
 }
 
 // scoped narrows query to this cluster's series when the source is a shared
-// store with a cluster label; otherwise the query is returned as it is.
-func (src *promSource) scoped(query string) (string, error) {
-	if src == nil {
-		return query, nil
-	}
-	if src.ext != nil && src.ext.labelValue != "" {
-		var err error
-		if query, err = injectMatcher(query, PrometheusClusterLabelName(), src.ext.labelValue); err != nil {
+// store with a cluster label, and to the namespaces of ctx's scope when it has
+// one (WithPromNamespaces); otherwise the query is returned as it is.
+func (src *promSource) scoped(ctx context.Context, query string) (string, error) {
+	var add []promscope.Matcher
+	if src != nil && src.ext != nil && src.ext.labelValue != "" {
+		m, err := labels.NewMatcher(labels.MatchEqual, src.ext.clusterLabelName(), src.ext.labelValue)
+		if err != nil {
 			return query, err
 		}
+		add = append(add, promscope.Matcher{M: m})
 	}
-	if len(src.namespaces) > 0 {
-		return injectNamespaces(query, src.namespaces)
+	if ns, ok := promNamespacesOf(ctx); ok {
+		ms, err := ns.matchers()
+		if err != nil {
+			return query, err
+		}
+		for _, m := range ms {
+			add = append(add, promscope.Matcher{M: m, Keep: true})
+		}
 	}
-	return query, nil
+	if len(add) == 0 {
+		return query, nil
+	}
+	return injectMatchers(query, add)
 }
-
-// promNamespaceLabel is the label cAdvisor, kube-state-metrics and most exporters give a series of a namespaced object.
-const promNamespaceLabel = "namespace"
 
 // PrometheusNamespaceScopedOn is the switch (PROMETHEUS_NAMESPACE_SCOPED_READS, chart features.prometheus.namespaceScopedReads):
 // a caller whose grant is limited to namespaces reads series of those namespaces from the cluster's Prometheus. Off, such
@@ -163,79 +342,49 @@ func promGrantNamespaces(ctx context.Context) []string {
 	if !ok {
 		return nil
 	}
-	return p.Namespaces[string(ctxClusterID(ctx))]
+	// by name, as WithPromNamespaces holds them: one grant writes one selector whatever order its names are listed in
+	return slices.Sorted(slices.Values(p.Namespaces[string(ctxClusterID(ctx))]))
 }
 
-// injectNamespaces adds namespace=~"a|b" to every vector selector of query, beside the matchers it has: a selector
-// that names a namespace of its own still has to be inside the grant, and a series without a namespace label
-// matches none. Done on the parsed expression, so functions, binary expressions, subqueries, offsets
-// and @ keep their shape and there is no selector left that this does not reach.
-func injectNamespaces(query string, namespaces []string) (string, error) {
-	expr, err := promParser.ParseExpr(query)
-	if err != nil {
-		return query, fmt.Errorf("%w: the query must be PromQL to be narrowed to your namespaces (%v)", ErrBadQuery, err)
-	}
-	m, err := namespaceMatcher(namespaces)
-	if err != nil {
-		return query, err
-	}
-	parser.Inspect(expr, func(node parser.Node, _ []parser.Node) error {
-		if vs, ok := node.(*parser.VectorSelector); ok {
-			vs.LabelMatchers = append(vs.LabelMatchers, m)
-		}
-		return nil
-	})
-	return expr.String(), nil
-}
-
-func namespaceMatcher(namespaces []string) (*labels.Matcher, error) {
-	if len(namespaces) == 1 {
-		return labels.NewMatcher(labels.MatchEqual, promNamespaceLabel, namespaces[0])
-	}
-	quoted := make([]string, len(namespaces))
-	for i, ns := range namespaces {
-		quoted[i] = regexp.QuoteMeta(ns)
-	}
-	return labels.NewMatcher(labels.MatchRegexp, promNamespaceLabel, strings.Join(quoted, "|"))
-}
+// promParser is the parser a query is read with (promscope.Parser).
+var promParser = promscope.Parser
 
 // injectMatcher adds name="value" to every vector selector of query (an
 // existing matcher on name is replaced) — the prom-label-proxy approach, done
 // on the parsed expression so functions, binary expressions and subqueries
 // keep their shape. Invalid PromQL is returned unchanged with the parse error.
-var promParser = parser.NewParser(parser.Options{})
-
 func injectMatcher(query, name, value string) (string, error) {
-	expr, err := promParser.ParseExpr(query)
-	if err != nil {
-		return query, fmt.Errorf("%w: the query must be PromQL to be scoped to this cluster (%v)", ErrBadQuery, err)
-	}
 	m, err := labels.NewMatcher(labels.MatchEqual, name, value)
 	if err != nil {
 		return query, err
 	}
-	parser.Inspect(expr, func(node parser.Node, _ []parser.Node) error {
-		vs, ok := node.(*parser.VectorSelector)
-		if !ok {
-			return nil
-		}
-		kept := vs.LabelMatchers[:0]
-		for _, lm := range vs.LabelMatchers {
-			if lm.Name != name {
-				kept = append(kept, lm)
-			}
-		}
-		vs.LabelMatchers = append(kept, m)
-		return nil
-	})
-	return expr.String(), nil
+	return injectMatchers(query, []promscope.Matcher{{M: m}})
+}
+
+// injectMatchers is promscope.Inject with its refusal said as this package's ErrBadQuery: a selector inside a function,
+// an aggregation, either side of a binary operator (or, unless, and, on, ignoring), a range, a subquery, an offset or
+// an @ gets each matcher, and the store reads no series a selector of the rewritten query would not match. Invalid
+// PromQL is returned unchanged with the parse error.
+func injectMatchers(query string, add []promscope.Matcher) (string, error) {
+	out, err := promscope.Inject(query, add)
+	if err != nil {
+		return query, fmt.Errorf("%w: the query must be PromQL to be scoped to this cluster (%v)", ErrBadQuery, err)
+	}
+	return out, nil
 }
 
 var (
-	promHTTP = &http.Client{Timeout: 15 * time.Second}
+	promHTTP = &http.Client{Timeout: PromReadLimit, Transport: promTransport()}
 	// registeredPromHTTP is for a URL someone with cluster settings typed: storeurl's address rule applies.
-	registeredPromHTTP = storeurl.Client(15 * time.Second)
+	registeredPromHTTP = storeurl.Client(PromReadLimit)
 )
+
+// promTransport is the default transport (proxy, TLS, pool) with storeurl's idle connections per host.
+func promTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxIdleConnsPerHost = storeurl.IdleConnsPerHost
+	return t
+}
 
 // send sends one GET to the store and gives its answer with the body unread (the caller closes it).
 func (e *promExternal) send(ctx context.Context, promPath string) (*http.Response, error) {
@@ -281,12 +430,21 @@ func promRequestShape(promPath string) (method, path, form string) {
 
 // do performs one GET against the store; the body is capped at 32 MiB.
 func (e *promExternal) do(ctx context.Context, promPath string) ([]byte, int, error) {
+	return e.read(ctx, promPath, func(r io.Reader) io.Reader { return r })
+}
+
+// doCounted is do telling the room of ctx what arrives.
+func (e *promExternal) doCounted(ctx context.Context, promPath string) ([]byte, int, error) {
+	return e.read(ctx, promPath, func(r io.Reader) io.Reader { return readroom.Body(ctx, r) })
+}
+
+func (e *promExternal) read(ctx context.Context, promPath string, wrap func(io.Reader) io.Reader) ([]byte, int, error) {
 	resp, err := e.send(ctx, promPath)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	body, err := io.ReadAll(wrap(io.LimitReader(resp.Body, 32<<20)))
 	if err != nil {
 		return nil, resp.StatusCode, err
 	}
@@ -312,7 +470,7 @@ func (e *promExternal) healthy(ctx context.Context) (bool, string) {
 			return false, fmt.Sprintf("status %d", code2)
 		}
 	}
-	return false, fmt.Sprintf("status %d: %s", code, strings.TrimSpace(string(body[:min(len(body), 200)])))
+	return false, fmt.Sprintf("status %d: %s", code, storeBody(body, 200))
 }
 
 // prometheusExternal runs one API call against the external store and
@@ -328,7 +486,7 @@ func (s *Service) prometheusExternalRead(ctx context.Context, e *promExternal, p
 		return nil, fmt.Errorf("%w: prometheus request failed: %v", ErrPrometheusUpstream, err)
 	}
 	if code != http.StatusOK {
-		return nil, fmt.Errorf("%w: prometheus request failed (status %d): %s", ErrPrometheusUpstream, code, strings.TrimSpace(string(body[:min(len(body), 200)])))
+		return nil, fmt.Errorf("%w: prometheus request failed (status %d): %s", ErrPrometheusUpstream, code, storeBody(body, 200))
 	}
 	rows, warnings, err := readPromAnswer(body, anyType)
 	if err != nil {
@@ -347,7 +505,8 @@ type prometheusAnyResponse struct {
 		ResultType string          `json:"resultType"`
 		Result     json.RawMessage `json:"result"`
 	} `json:"data"`
-	Warnings []string `json:"warnings"`
+	Warnings  []string `json:"warnings"`
+	IsPartial bool     `json:"isPartial"`
 }
 
 // readPromAnswer reads a query API answer's series and warnings. Without anyType it takes a vector or a matrix only,
@@ -356,7 +515,7 @@ type prometheusAnyResponse struct {
 // string answer one series without labels holding the text under "string" ([t, "text"]).
 func readPromAnswer(body []byte, anyType bool) ([]map[string]interface{}, []string, error) {
 	parseError := func(err error) error {
-		return fmt.Errorf("parse prometheus response: %w (body: %s)", err, string(body[:min(len(body), 200)]))
+		return fmt.Errorf("parse prometheus response: %w (body: %s)", err, storeBody(body, 200))
 	}
 	if !anyType {
 		var resp prometheusResponse
@@ -366,7 +525,15 @@ func readPromAnswer(body []byte, anyType bool) ([]map[string]interface{}, []stri
 		if resp.Status != "success" {
 			return nil, nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
 		}
-		return resp.Data.Result, resp.Warnings, nil
+		rows := resp.Data.Result
+		if s := resp.Data.Stats; s != nil && s.Samples.TotalQueryableSamples != nil {
+			// Only a read that asked for stats=all gets this row, and only PrometheusQueryRangeStats reads it back out.
+			rows = append(rows[:len(rows):len(rows)], map[string]interface{}{promStatsRow: *s.Samples.TotalQueryableSamples})
+		}
+		if resp.IsPartial {
+			resp.Warnings = append(resp.Warnings, promPartialWarning)
+		}
+		return rows, resp.Warnings, nil
 	}
 	var resp prometheusAnyResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
@@ -374,6 +541,9 @@ func readPromAnswer(body []byte, anyType bool) ([]map[string]interface{}, []stri
 	}
 	if resp.Status != "success" {
 		return nil, nil, fmt.Errorf("prometheus query returned status: %s", resp.Status)
+	}
+	if resp.IsPartial {
+		resp.Warnings = append(resp.Warnings, promPartialWarning)
 	}
 	switch resp.Data.ResultType {
 	case "scalar", "string":
@@ -424,51 +594,61 @@ func logStoreWarnings(id cluster.ID, promPath string, warnings []string, now tim
 	slog.Warn("metrics store answered with part of the data", "cluster", id, "path", path, "warnings", len(warnings), "first", first)
 }
 
-// storeWarningLines and storeWarningChars bound what a store's warnings add to an answer: two lines of 200 characters.
-const (
-	storeWarningLines = 2
-	storeWarningChars = 200
-)
-
-// trimStoreWarnings is the warnings of a store's answer as an answer may carry them: the first two non-empty lines,
-// each cut to 200 characters. Nil when there are none, so an answer without warnings stays as it was.
-func trimStoreWarnings(warnings []string) []string {
-	var out []string
-	for _, w := range warnings {
-		w = strings.TrimSpace(w)
-		if w == "" {
-			continue
-		}
-		if r := []rune(w); len(r) > storeWarningChars {
-			w = string(r[:storeWarningChars]) + "…"
-		}
-		out = append(out, w)
-		if len(out) == storeWarningLines {
-			break
-		}
-	}
-	return out
-}
-
 // getPromSource is the per-request entry point: the bundle's external source
 // if one is registered, else the Prometheus Service discovered in the cluster
 // (when discovery is on). nil = no metrics for this cluster.
 func (s *Service) getPromSource(ctx context.Context) *promSource {
+	src := s.pickPromSource(ctx)
+	if src != nil && src.proxy != nil && src.proxy.valueNotApplied {
+		// read as it was before the registration was refused when saved, with a warning; a person held to namespaces
+		// is refused, since a namespace of the same name in another cluster's series would pass for theirs
+		if s.limitedToNamespaces(ctx) {
+			src.refused = ErrPrometheusServiceValue
+		} else {
+			src.unapplied = true
+		}
+	}
+	if src == nil || src.ext == nil {
+		return src
+	}
+	b := s.bundleForCtx(ctx)
+	if b == nil {
+		return src
+	}
+	src.refused = s.sharedStoreRefusal(ctx, b.id, cluster.SignalMetrics, "", src.ext.baseURL, src.ext.tenant, src.ext.labelValue != "")
+	return src
+}
+
+// pickPromSource is getPromSource before the check of a store shared with clusters that name themselves in it.
+func (s *Service) pickPromSource(ctx context.Context) *promSource {
 	b := s.bundleForCtx(ctx)
 	if b == nil {
 		return nil
 	}
+	if name := promSourceOf(ctx); name != "" && name != cluster.InstallStoreName {
+		// a read that names a store reads that one or none (PromSourceProblem says why none); the others read the default
+		n, ok := b.promStoreNamed(name)
+		if !ok {
+			return nil
+		}
+		return n.source()
+	}
 	if b.promExt != nil {
-		return &promSource{ext: b.promExt, namespaces: promGrantNamespaces(ctx)}
+		return &promSource{ext: b.promExt}
 	}
 	if b.promSvc != nil {
-		return &promSource{proxy: b.promSvc, configured: true, namespaces: promGrantNamespaces(ctx)}
+		return &promSource{proxy: b.promSvc, configured: true}
 	}
 	if !PrometheusDiscoverEnabled() {
 		return nil
 	}
 	if svc := s.getPromService(ctx); svc != nil {
-		return &promSource{proxy: svc, namespaces: promGrantNamespaces(ctx)}
+		if b.promValued {
+			marked := *svc
+			marked.valueNotApplied = true
+			svc = &marked
+		}
+		return &promSource{proxy: svc}
 	}
 	return nil
 }
@@ -494,14 +674,22 @@ func (s *Service) promFetchAnyType(ctx context.Context, src *promSource, promPat
 const promAnyTypeKey = "|any-type"
 
 func (s *Service) promFetchRead(ctx context.Context, src *promSource, promPath string, anyType bool) ([]map[string]interface{}, error) {
+	rows, _, err := s.promFetchRan(ctx, src, promPath, anyType)
+	return rows, err
+}
+
+// promFetchRan is promFetchRead saying whether the store was read for this caller, not served from the cache or from
+// another caller's read (promQueryCache.doCtxRan).
+func (s *Service) promFetchRan(ctx context.Context, src *promSource, promPath string, anyType bool) ([]map[string]interface{}, bool, error) {
 	if err := promExternalRead(ctx, src); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	key := promCacheKey(ctx, src, promPath)
 	if anyType {
 		key += promAnyTypeKey
 	}
-	return s.promQ.do(key, func() ([]map[string]interface{}, error) {
+	ctx = withPromKind(ctx, src)
+	return s.promQ.doCtxRan(ctx, key, func(ctx context.Context) ([]map[string]interface{}, error) {
 		if src.ext != nil {
 			return s.prometheusExternalRead(ctx, src.ext, promPath, anyType)
 		}
@@ -513,6 +701,9 @@ func (s *Service) promFetchRead(ctx context.Context, src *promSource, promPath s
 // store asks for too: its labels name pods and namespaces, Kubeast's own credentials read it, and so the cluster's RBAC
 // never gets to say no. A read with no signed-in caller is Kubeast's own.
 func promExternalRead(ctx context.Context, src *promSource) error {
+	if src.refused != nil {
+		return src.refused
+	}
 	if src.ext == nil {
 		return nil
 	}
@@ -523,11 +714,29 @@ func promExternalRead(ctx context.Context, src *promSource) error {
 	return apierrors.NewForbidden(schema.GroupResource{Resource: "prometheus"}, "", errors.New("reading this cluster's external metrics store needs resource.pod.read"))
 }
 
+type promSourceCtxKey struct{}
+
+// WithPromSource names the metrics store a read is for (empty: the cluster's default store). Only the query pool sets
+// it (handler.PromSourceFromQuery): the console's reads never do, so they read the cluster's default store whatever
+// the request says.
+func WithPromSource(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, promSourceCtxKey{}, name)
+}
+
+// PromSourceName is the metrics store name WithPromSource gave ctx, "" for none.
+func PromSourceName(ctx context.Context) string { return promSourceOf(ctx) }
+
+func promSourceOf(ctx context.Context) string {
+	name, _ := ctx.Value(promSourceCtxKey{}).(string)
+	return name
+}
+
 // promCacheKey is promFetch's cache and singleflight key: the cluster and the path, and on the proxy path the
 // identity the request reaches the cluster as (none for Kubeast's own, without a signed-in caller).
 func promCacheKey(ctx context.Context, src *promSource, promPath string) string {
 	id := string(ctxClusterID(ctx))
-	key := id + "|" + promPath
+	// the store's name (empty: the cluster's default store), so two stores of one cluster never trade an answer
+	key := id + "|src:" + promSourceOf(ctx) + "|" + promPath
 	if src.ext != nil {
 		return key
 	}

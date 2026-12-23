@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.security import TokenPayload
 from app.services.ai import limits
 from app.services.ai.tool_dispatch import execute_function_with_context
 from tests.test_cause_mode import _tool_chunk, chat, hypotheses
@@ -15,7 +16,8 @@ from tests.test_chat_turn_edges import text_chunk
 
 
 def service(options=None, cause=None):
-    s = SimpleNamespace(user_role="admin", options=options or {}, _is_tool_allowed=MagicMock(return_value=True),
+    s = SimpleNamespace(user_role="admin", token=TokenPayload(user_id="u", role="admin", permissions=("*",)),
+                        options=options or {}, _is_tool_allowed=MagicMock(return_value=True),
                         _call_tool_server=AsyncMock(return_value='{"summary": {}}'), k8s_service=MagicMock())
     if cause is not None:
         limits.mark_cause(s, cause)
@@ -49,7 +51,7 @@ async def test_issues_in_a_cause_call_is_told_the_length_and_kept_apart(options,
     await execute_function_with_context(s, "issues", {"namespace": "shop", "result_chars": 1}, ctx)
     (name, sent), _ = s._call_tool_server.await_args
     assert name == "issues" and sent == {"namespace": "shop", "result_chars": chars}
-    assert list(ctx.cache) == [f'default|issues_{{"namespace": "shop", "result_chars": 1}}|result_chars={chars}']
+    assert [key.split("|grant=")[0] for key in ctx.cache] == [f'default|issues_{{"namespace": "shop", "result_chars": 1}}|result_chars={chars}']
     # the same call outside a cause call is another answer: not given from the cache
     plain = service(options)
     await execute_function_with_context(plain, "issues", {"namespace": "shop", "result_chars": 1}, ctx)

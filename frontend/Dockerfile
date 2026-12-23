@@ -6,8 +6,13 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# The release tag, so the console links the docs of its own release (empty: main).
+ARG VITE_KUBEAST_VERSION=
+ENV VITE_KUBEAST_VERSION=$VITE_KUBEAST_VERSION
 # Bundling monaco-editor exceeds Node's default heap.
 RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+# The notices go with the image: public/licenses is in dist already, the npm packages' own are collected here.
+RUN node scripts/collect-licenses.mjs
 
 # ---- serve stage ----
 # nginx-unprivileged: uid 101, pid/temp under /tmp, non-privileged port.

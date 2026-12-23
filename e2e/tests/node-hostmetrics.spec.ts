@@ -57,10 +57,10 @@ test.describe('node values from OpenTelemetry hostmetrics', () => {
     test.skip(kubectlSelf('get svc -A --no-headers').split('\n').some((l) => /\bnode-exporter\b/.test(l)), `cluster ${SELF} runs node-exporter`)
     node = kubectlSelf(`get nodes -o jsonpath='{.items[0].metadata.name}'`)
     secondNode = kubectlSecond(`get nodes -o jsonpath='{.items[0].metadata.name}'`)
-    const nodeIP = kubectlSecond(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
+    const nodeName = kubectlSecond(`get node -o 'jsonpath={.items[0].metadata.name}'`)
     const res = await request.patch(`/api/v1/clusters/${SELF}`, {
       headers: bearer(admin),
-      data: { prometheus_url: `http://${nodeIP}:30090`, prometheus_cluster_label: 'kubeast', prometheus_auth: { type: 'none' } },
+      data: { prometheus_url: `http://${nodeName}:30090`, prometheus_cluster_label: 'kubeast', prometheus_auth: { type: 'none' } },
     })
     expect(res.status(), await res.text()).toBe(200)
   })

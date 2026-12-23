@@ -21,7 +21,7 @@ vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { chi
 vi.mock('./PolicyViolations', () => ({ default: () => null }))
 // the window open, as a press on the drawer's Delete leaves it
 vi.mock('./useResourceDelete', () => ({
-  useResourceDelete: () => ({ deleteDialogOpen: true, setDeleteDialogOpen: () => {}, deleteError: null, setDeleteError: () => {}, deleteObject: () => {}, deletePending: false }),
+  useResourceDelete: () => ({ deleteDialogOpen: true, setDeleteDialogOpen: () => {}, deleteError: null, setDeleteError: () => {}, deleteObject: () => {}, deletePending: false, pdb: null, evictRefusal: null }),
 }))
 
 const i18n = i18next.createInstance()

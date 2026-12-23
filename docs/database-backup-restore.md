@@ -75,7 +75,8 @@ POD=$(kubectl -n $NS get pod -l app=postgres -o name | head -1)
 # 1. the backup is there and reads (this changes nothing); do not go on if it fails
 kubectl -n $NS exec -i $POD -c postgres -- pg_restore --list < kubeast-<stamp>.dump > /dev/null && echo "the backup reads"
 # 2. stop everything that writes (the migration Job, if any, has already run);
-#    with streams.enabled, k8s-service-stream too: add it to the list here and in 4
+#    with streams.enabled, k8s-service-stream too, and with modules.dashboards.enabled, dashboards-service:
+#    add them to the list here and in 4
 for d in auth-service session-service k8s-service ai-service model-config-controller-go; do
   kubectl -n $NS scale deploy/$d --replicas=0
 done

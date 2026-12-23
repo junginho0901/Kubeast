@@ -113,8 +113,10 @@ test.describe('API keys', () => {
       const token = (await ex.json()).access_token as string
       const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
       expect(claims.akid).toBe(readKey.id)
-      expect(Object.keys(claims.permissions)).toEqual([CLUSTER])
-      expect(claims.roles).toEqual({ [CLUSTER]: 'Read' })
+      // what the token grants, as the server reads it (the claim's own shape is the server's to change)
+      const me = await (await request.get('/api/v1/auth/me', { headers: bearer(token) })).json()
+      expect(Object.keys(me.permissions_matrix)).toEqual([CLUSTER])
+      expect(me.cluster_roles).toEqual({ [CLUSTER]: 'Read' })
 
       expect((await request.get(`/api/v1/cluster/overview?cluster=${CLUSTER}`, { headers: onCluster(token, CLUSTER) })).status(), 'read in scope').toBe(200)
       expect((await request.get(`/api/v1/cluster/overview?cluster=${OTHER_CLUSTER}`, { headers: onCluster(token, OTHER_CLUSTER), failOnStatusCode: false })).status(), 'outside the scope').toBe(403)

@@ -9,7 +9,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 	"io"
 	"net/http"
 	"net/url"
@@ -227,11 +229,16 @@ func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 	}
 	for k, keys := range map[string][]string{"cluster": {"Cluster", "cluster"}, "namespace": {"Namespace", "namespace"}, "error": {"Error", "error"}, "request_ip": {"RequestIP", "request_ip"}, "path": {"Path", "path"}} {
 		if v := pick(keys...); v != nil {
+			// The stored row keeps the error as it was; what the AI reads of a failed call has no server address in it.
+			if text, ok := v.(string); ok && k == "error" {
+				v = response.Public(errors.New(text))
+			}
 			e[k] = v
 		}
 	}
 	for k, keys := range map[string][]string{"before": {"Before", "before"}, "after": {"After", "after"}} {
 		if v := pick(keys...); v != nil {
+			v = failureTextsHidden(v)
 			raw, _ := json.Marshal(v)
 			s := string(raw)
 			if s == "null" || s == `""` {
@@ -636,4 +643,67 @@ func handleNodesLog(ctx context.Context, args map[string]interface{}, headers ht
 		result["hint"] = "No lines matched. Check the service name (kubelet, containerd, crio) or a file path under /var/log, or widen from/pattern."
 	}
 	return marshalJSON(result)
+}
+
+// failureKey is a field name whose text is the words of a failure (a drain's message, a rollout's reason, a step's error);
+// a field of anything else (an address a person typed into a cluster's settings) is the record of what was asked for.
+var failureKey = regexp.MustCompile(`(?i)error|fail|reason|message|detail|warning|cause`)
+
+// failureTextsHidden is a stored before or after (a JSON text or its decoded value) with the failed calls inside the
+// failure fields of it worded as response.Public words them, as the row's own error is. The values a person set stay as
+// they were. A value with nothing to change is returned as it came.
+func failureTextsHidden(v interface{}) interface{} {
+	if text, ok := v.(string); ok {
+		var decoded interface{}
+		dec := json.NewDecoder(strings.NewReader(text))
+		dec.UseNumber()
+		if dec.Decode(&decoded) != nil {
+			return v
+		}
+		switch decoded.(type) {
+		case map[string]interface{}, []interface{}:
+			changed, did := hideFailureTexts(decoded, false)
+			if !did {
+				return v
+			}
+			out, err := json.Marshal(changed)
+			if err != nil {
+				return v
+			}
+			return string(out)
+		}
+		return v
+	}
+	changed, _ := hideFailureTexts(v, false)
+	return changed
+}
+
+// hideFailureTexts walks v; under is true inside a failure field, where every text is worded.
+func hideFailureTexts(v interface{}, under bool) (interface{}, bool) {
+	switch x := v.(type) {
+	case string:
+		if !under {
+			return v, false
+		}
+		if shown := response.Public(errors.New(x)); shown != x {
+			return shown, true
+		}
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(x))
+		any := false
+		for k, item := range x {
+			n, did := hideFailureTexts(item, under || failureKey.MatchString(k))
+			out[k], any = n, any || did
+		}
+		return out, any
+	case []interface{}:
+		out := make([]interface{}, len(x))
+		any := false
+		for i, item := range x {
+			n, did := hideFailureTexts(item, under)
+			out[i], any = n, any || did
+		}
+		return out, any
+	}
+	return v, false
 }

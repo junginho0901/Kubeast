@@ -20,6 +20,8 @@ import { secretDescribeForAI } from './secretDescribeForAI'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useNamespacePodTable } from './useNamespacePodTable'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
 
 interface Props {
@@ -44,7 +46,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
     keeps: (p) => (Array.isArray(p?.secret_refs) ? p.secret_refs : []).includes(name),
   })
 
-  const { data: nsSAs } = useQuery({
+  const { data: nsSAs, error: nsSAsError } = useQuery({
     queryKey: ['secret-used-by-sas', namespace, name],
     queryFn: () => api.getServiceAccounts(namespace),
     enabled,
@@ -305,11 +307,10 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {enabled && (
-        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usingPods.total }}>
+        <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount(usingPods) }}>
           {usingPods.note}
-          {usingPods.loading ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : usingPods.total === 0 ? (
+          <PodsReadNote pods={usingPods} />
+          {usingPods.unread ? null : usingPods.total === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pod in this namespace directly references this Secret.</Tx></p>
           ) : (
             <div className="overflow-x-auto">
@@ -346,8 +347,9 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {enabled && (
-        <InfoSection title="Used by ServiceAccounts ({{n}})" titleValues={{ n: usingSAs.length }}>
-          {usingSAs.length === 0 ? (
+        <InfoSection title="Used by ServiceAccounts ({{n}})" titleValues={{ n: podsCount({ unread: nsSAs === undefined, total: usingSAs.length }) }}>
+          <PodsReadNote pods={{ unread: nsSAs === undefined, error: nsSAsError }} list="Used by ServiceAccounts" />
+          {nsSAs === undefined ? null : usingSAs.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No ServiceAccount in this namespace references this Secret.</Tx></p>
           ) : (
             <div className="space-y-1 text-xs text-slate-200">

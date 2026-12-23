@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // Turn tokens under an answer: ai-service keeps the turn's sums on the assistant message (messages.usage, the same
 // numbers as the turn's ai.chat.complete audit row) and the AI chat page shows them under the answer, also after
@@ -16,6 +17,7 @@ async function adminHeaders(request: APIRequestContext) {
 }
 
 test.describe('AI chat turn tokens', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test.setTimeout(300_000)
 
   test('an answer shows its turn tokens — the session API and the audit row agree, also after a reload', async ({ page, request }) => {

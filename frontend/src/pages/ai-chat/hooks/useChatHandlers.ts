@@ -5,7 +5,7 @@ import { failureText, responseFailure } from '@/utils/failureText'
 import type { TFunction } from 'i18next'
 import type { Session } from '@/services/api'
 import { chatStreamManager, ChatStreamState } from '@/services/chatStreamManager'
-import { getAuthHeaders, handleUnauthorized } from '@/services/auth'
+import { getAuthHeaders, handleUnauthorized, onSessionChange } from '@/services/auth'
 import type { Message } from '../types'
 import { markStoppedAnswer } from './useStreamEndSync'
 import { useConfirm } from '@/services/confirm'
@@ -28,6 +28,11 @@ interface Refused {
   files: PendingAttachment[]
   why: Pick<ChatStreamState, 'error' | 'errorKey' | 'errorArgs'>
 }
+
+// A first question whose conversation was still being made when the screen went (a switch of cluster draws it again,
+// and react-query then runs nothing that was to send it): the next screen puts it back in its input.
+let unsent: { question: string; files: PendingAttachment[] } | null = null
+onSessionChange(() => { unsent = null })
 
 interface Params {
   input: string
@@ -94,11 +99,18 @@ export function useChatHandlers({
 
   // The input is one for every conversation: the question goes back unless something was typed there meanwhile, and its
   // files unless the input holds or reads others.
-  const putBack = (back: Refused) => {
+  const putBack = (back: Pick<Refused, 'question' | 'files'>) => {
     setInput((now) => now || back.question)
     const state = attachments?.state
     if (state && back.files.length > 0 && state.latest().length === 0 && !state.busy()) state.setItems(back.files)
   }
+
+  useEffect(() => {
+    if (!unsent) return
+    putBack(unsent)
+    unsent = null
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the screen is drawn
+  }, [])
 
   const handleStop = async () => {
     const snapshot = chatStreamManager.getState()
@@ -256,15 +268,18 @@ export function useChatHandlers({
 
     // 중요: 여기서 await 하면 React 18 batching 때문에 "대화방/말풍선 표시"가
     // 네트워크 응답까지 지연될 수 있어 mutate + callback 으로 분리한다.
+    unsent = { question: userMessage, files }
     createSessionMutation.mutate(
       { title: initialTitle, optimisticId },
       {
         onSuccess: (newSession) => {
+          unsent = null
           startStream(newSession.id)
           setSelectedSessionId((current: string | null) => (current === optimisticId ? newSession.id : current))
           setViewSessionId((current: string | null) => (current === optimisticId ? newSession.id : current))
         },
         onError: (error) => {
+          unsent = null
           console.error('[ERROR] Failed to create session:', error)
           setSelectedSessionId((current: string | null) => (current === optimisticId ? null : current))
           setViewSessionId((current: string | null) => (current === optimisticId ? null : current))

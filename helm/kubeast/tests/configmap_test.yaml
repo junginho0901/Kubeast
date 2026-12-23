@@ -881,6 +881,18 @@ tests:
       - equal:
           path: data.CLUSTER_STORE_ALLOWED_HOSTS
           value: prom.monitoring.svc,.corp.example.com
+  - it: allows 5 stores of a signal a cluster by default and takes the number from features.clusterStores.maxPerSignal
+    asserts:
+      - equal:
+          path: data.CLUSTER_STORES_MAX_PER_SIGNAL
+          value: "5"
+  - it: passes features.clusterStores.maxPerSignal as it is set
+    set:
+      features.clusterStores.maxPerSignal: 8
+    asserts:
+      - equal:
+          path: data.CLUSTER_STORES_MAX_PER_SIGNAL
+          value: "8"
   - it: keeps the call graph off by default and takes it from features.callGraph
     asserts:
       - equal:
@@ -2321,6 +2333,22 @@ tests:
           path: data.MODULES_ON
           value: ci,dashboards
 
+  - it: names the dashboards' temporary switch only while it and the module are on
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.temporary.enabled: true
+    asserts:
+      - equal:
+          path: data.MODULES_ON
+          value: dashboards,dashboards-temporary
+
+  - it: names no temporary switch while the module is off
+    set:
+      modules.dashboards.temporary.enabled: true
+    asserts:
+      - notExists:
+          path: data.MODULES_ON
+
   - it: names one module turned on alone, and no module the chart has no contract for
     set:
       modules.deploy.enabled: true
@@ -2364,6 +2392,39 @@ tests:
       - equal:
           path: data.AI_QUIET_CHANGES
           value: "true"
+
+  - it: gives ai-service no module AI tools with the defaults or a module without them
+    set:
+      modules.deploy.enabled: true
+      modules.ci.enabled: true
+    asserts:
+      - notExists:
+          path: data.MODULE_AI_TOOLS
+
+  - it: gives ai-service the AI tools of the dashboards module's contract while it is on
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: '^\{"dashboards":\[\{.*\}\]\}$'
+      - matchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: '"name":"dashboards_search".*"name":"dashboards_get".*"name":"dashboards_create".*"name":"dashboards_patch".*"name":"dashboards_import_grafana".*"name":"dashboards_signal_links"'
+      - matchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: '"cluster":"\?cluster","description":"Follow a signal link of the cluster this chat runs on.*"route":\{"method":"GET","path":"/api/v1/obs/logsearch/status"\},"writes":false'
+      - matchRegex:
+          path: data.MODULE_AI_TOOLS
+          pattern: '"permission":"resource.dashboard.write","route":\{"method":"PATCH","path":"/api/v1/dashboards/\{id\}"\},"writes":true'
+
+  - it: gives ai-service no module AI tools with ai.enabled false
+    set:
+      modules.dashboards.enabled: true
+      ai.enabled: false
+    asserts:
+      - notExists:
+          path: data.MODULE_AI_TOOLS
 
   - it: turns the trace insights on from ai.traceInsights
     set:

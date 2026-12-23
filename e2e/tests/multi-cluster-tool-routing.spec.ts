@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 
 // Multi-cluster AI tool routing (step 14).
 //
@@ -66,6 +67,7 @@ async function chatUntilListsOurPods(page: Page, cluster: string, made: string[]
 }
 
 test.describe('multi-cluster AI chat — tool routing (step 14)', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   // Multiple LLM round-trips with retries — give the test room.
   test.setTimeout(15 * 60 * 1000)
 

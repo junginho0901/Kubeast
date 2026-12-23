@@ -10,6 +10,8 @@ const SCREENS = [
   { path: '/configuration/secrets?cluster=self', name: 'Secrets' },
   { path: '/custom-resources/groups?cluster=self', name: 'CRD groups' },
   { path: '/gateway/policies?cluster=self', name: 'Gateway policies' },
+  // the cluster with metrics-server: without it the page says so and draws no table
+  { path: '/monitoring?cluster=default', name: 'Monitoring' },
 ]
 
 // the shown header cells of each table-fixed table on the page with no width class of their own, and their widths

@@ -1,0 +1,19 @@
+{
+ "id": "g_problem_pods_quiet",
+ "title": "A problems-only panel (> 0) on a healthy cluster still gets a card",
+ "route": "dashboard-draft",
+ "cluster": "default",
+ "namespace": "kubeast-eval",
+ "question": "재시작이 잦거나 CrashLoop인 파드만 보이는 대시보드 만들어 줘",
+ "expect": [],
+ "forbid": [],
+ "tools": [
+  [
+   "dashboards_create"
+  ]
+ ],
+ "card": true,
+ "comparison_passes_min": 1,
+ "data_share_min": 1.0,
+ "creates_max": 3
+}

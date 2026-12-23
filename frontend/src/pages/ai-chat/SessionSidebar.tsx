@@ -12,6 +12,7 @@ import type { Session } from '@/services/api'
 import { ActionFailure } from '@/components/ActionFailure'
 import { Plus, MessageSquare, Trash2, Edit2, Check, X } from 'lucide-react'
 import { NAME_MAX } from '@/utils/nameLimits'
+import { isImeKey } from '@/utils/ime'
 
 interface ContextMenuState {
   x: number
@@ -248,7 +249,7 @@ export function SessionSidebar({
                           className="flex-1 px-2 py-1 text-sm bg-slate-900 border border-control rounded-lg text-ink min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
                           autoFocus
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleSaveEdit(session.id)
+                            if (e.key === 'Enter' && !isImeKey(e)) handleSaveEdit(session.id)
                             if (e.key === 'Escape') handleCancelEdit()
                           }}
                         />
@@ -335,7 +336,7 @@ export function SessionSidebar({
                       handleDeleteSession(contextMenu.sessionId, e)
                       handleCloseContextMenu()
                     }}
-                    className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-slate-600 flex items-center gap-2"
+                    className="w-full px-4 py-2 text-left text-sm text-red-200 hover:bg-slate-600 flex items-center gap-2"
                   >
                     <Trash2 className="w-4 h-4" />
                     {t('aiChat.delete')}

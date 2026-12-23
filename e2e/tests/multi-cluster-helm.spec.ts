@@ -6,8 +6,7 @@ import { test, expect, type Page } from '@playwright/test'
 // 404'd, since it doesn't exist on the new cluster). The watch + list query are
 // now keyed to the current cluster.
 //
-// The test needs one registered cluster with at least one release and one with
-// none; which is which comes from the API.
+// The test needs two registered clusters whose releases differ; a release only one of them has comes from the API.
 
 async function releaseNames(page: Page, cluster: string): Promise<string[] | null> {
   const res = await page.request.get(`/api/v1/cluster/helm/releases?cluster=${cluster}`)
@@ -17,8 +16,9 @@ async function releaseNames(page: Page, cluster: string): Promise<string[] | nul
   return items.map((r: { name: string }) => r.name)
 }
 
+// a row of the release table, not the page text: the name "kubeast" is also in the page's header
 async function pageMentions(page: Page, text: string): Promise<boolean> {
-  return (await page.content()).includes(text)
+  return (await page.locator('tbody tr').getByRole('cell', { name: text, exact: true }).count()) > 0
 }
 
 test.describe('multi-cluster helm releases', () => {
@@ -27,21 +27,30 @@ test.describe('multi-cluster helm releases', () => {
     await page.waitForLoadState('domcontentloaded')
     const clusters = ['default', 'self']
     const names = await Promise.all(clusters.map((c) => releaseNames(page, c)))
-    test.skip(names.some((n) => n === null), 'clusters default and self are not both registered')
-    const withReleases = clusters.find((_, i) => names[i]!.length > 0)
-    const without = clusters.find((_, i) => names[i]!.length === 0)
-    test.skip(!withReleases || !without, `both clusters have releases or neither does (${names.map((n) => n!.length).join('/')})`)
-    const marker = names[clusters.indexOf(withReleases!)]![0]
+    expect(names.every((n) => n !== null), 'the release lists of clusters default and self were both read').toBe(true)
+    // A release name only one of the two clusters has is the marker: the cluster that has it is the one shown first, the other the one switched to.
+    const [a, b] = names as string[][]
+    const onlyA = a.find((n) => !b.includes(n))
+    const onlyB = b.find((n) => !a.includes(n))
+    const found = onlyA ?? onlyB
+    expect(found, `the two clusters hold the same releases (${a.length}/${b.length}), so nothing tells which cluster a list is of`).toBeTruthy()
+    const marker: string = found!
+    const shownFirst = onlyA !== undefined ? clusters[0] : clusters[1]
+    const switchedTo = onlyA !== undefined ? clusters[1] : clusters[0]
+    const otherNames = onlyA !== undefined ? b : a
 
     // The helm page holds a long-lived SSE stream, so it never reaches
     // 'networkidle' — wait for the DOM only.
-    await page.goto(`/helm/releases?cluster=${withReleases}`)
+    await page.goto(`/helm/releases?cluster=${shownFirst}`)
     await page.waitForLoadState('domcontentloaded')
     await expect.poll(() => pageMentions(page, marker), { timeout: 20000 }).toBe(true)
 
-    // switch to the cluster without releases → the prior cluster's releases must clear
+    // switch to the other cluster → the prior cluster's release must clear, and a release of the cluster switched to must show
     await page.getByTestId('cluster-picker').click()
-    await page.getByTestId(`cluster-option-${without}`).click()
+    await page.getByTestId(`cluster-option-${switchedTo}`).click()
+    const firstNames = onlyA !== undefined ? a : b
+    const own = otherNames.find((n) => !firstNames.includes(n))
+    if (own) await expect.poll(() => pageMentions(page, own), { timeout: 20000 }).toBe(true)
     await expect.poll(() => pageMentions(page, marker), { timeout: 20000 }).toBe(false)
   })
 })

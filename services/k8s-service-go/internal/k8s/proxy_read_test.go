@@ -287,7 +287,7 @@ func TestOpenCostProxyReadsFollowTheSameRules(t *testing.T) {
 		"store 403":      {storeText(http.StatusForbidden, "Forbidden"), false},
 	} {
 		s, _ := proxyAPIServer(t, map[string]answer{costProxy + "/healthz": c.a})
-		if got := verifyOpenCostProxy(ctx, s.clientsetCtx(ctx), &info); got != c.found {
+		if got, _ := verifyOpenCostProxy(ctx, s.clientsetCtx(ctx), &info); got != c.found {
 			t.Errorf("verify, %s: %v", name, got)
 		}
 	}

@@ -55,6 +55,8 @@ func traceReply(t *testing.T, hidden int, spans []made) string {
 		m := map[string]interface{}{
 			"spanId": s.id, "service": s.service, "namespace": "shop", "name": s.name, "kind": s.kind, "durationMs": s.ms,
 			"start": traceStart.Add(time.Duration(s.at * 1e6)).Format(time.RFC3339Nano), "status": "UNSET",
+			// what k8s-service's Span also carries (the dashboards' colour bases), which the model's answer leaves out
+			"host": "ip-10-80-12-34.ap-northeast-2.compute.internal", "node": "ip-10-80-12-34.ap-northeast-2.compute.internal", "container": "storefront",
 		}
 		if s.parent != "" {
 			m["parentSpanId"] = s.parent

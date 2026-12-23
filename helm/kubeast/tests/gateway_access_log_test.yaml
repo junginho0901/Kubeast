@@ -1,0 +1,47 @@
+suite: gateway — the access log is off for the kubelet probe alone
+templates:
+  - gateway.yaml
+tests:
+  - it: turns access_log off in one place, the /healthz location, so every other request is logged
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location = /healthz \{\s+access_log off;'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '(?s)access_log off;.*access_log off;'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'access_log\s+/dev/null'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: logs the dashboards module's /api/v1/obs/ location, where the Explore queries pass
+    set:
+      modules.dashboards.enabled: true
+      gateway.accessLog.upstreamTimes: true
+    asserts:
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'location = /api/v1/obs/prometheus/query \{'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'access_log\s+off'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'access_log\s+/dev/null'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["accesslog.conf"]
+          pattern: 'access_log\s+off'
+        template: gateway.yaml
+        documentIndex: 0

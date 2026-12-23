@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import i18n from './index'
-import en from './locales/en.json'
-import ko from './locales/ko.json'
+import { enWithModules as en, koWithModules as ko } from '@/testing/catalogs'
 
 describe('plural forms', () => {
   it('picks the English singular for one, the plain entry otherwise, and the one Korean entry for both', () => {

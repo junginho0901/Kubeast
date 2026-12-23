@@ -113,7 +113,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 	}
 	partly := func(what string, notes *refusedNamespaces) {
 		if names, why := notes.refused(); len(names) > 0 {
-			unread(what, notReadIn(names, why.Error()), names)
+			unread(what, notReadIn(names, response.Public(why)), names)
 		}
 	}
 	var endpoints *endpointCheck
@@ -189,7 +189,7 @@ func (s *Service) CollectIssues(ctx context.Context, opts IssuesOptions) ([]Issu
 		listCtx, refused := noteRefusedNamespaces(ctx)
 		items, err := fn(listCtx)
 		if err != nil {
-			unread(what, err.Error(), nil)
+			unread(what, response.Public(err), nil)
 		} else {
 			partly(what, refused)
 			if names, _ := refused.refused(); len(names) > 0 {

@@ -2,7 +2,7 @@
 
 # Supply chain: scan, SBOM, provenance, signature
 
-A `v*` tag starts the release workflow in `.github/workflows/release.yaml`. It publishes the seven images to ghcr.io and a second ai-service image with Claude Code, `kubeast-ai-service:vX.Y.Z-claude-code`. The chart selects that image when `ai.providers.claudeCode.enabled` is on. Its SBOM files are `sbom-ai-service-claude-code.spdx.json` for amd64 and `sbom-ai-service-claude-code-arm64.spdx.json` for arm64.
+A `v*` tag starts the release workflow in `.github/workflows/release.yaml`. It publishes the eight images to ghcr.io and a second ai-service image with Claude Code, `kubeast-ai-service:vX.Y.Z-claude-code`. The chart selects that image when `ai.providers.claudeCode.enabled` is on. Its SBOM files are `sbom-ai-service-claude-code.spdx.json` for amd64 and `sbom-ai-service-claude-code-arm64.spdx.json` for arm64.
 
 - The release workflow pushes each image by digest first and uses that digest for every step below.
 - The workflow applies the version tag (`:vX.Y.Z`) only after every check passes.

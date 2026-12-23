@@ -145,7 +145,7 @@ export default function NamespaceTable({
           <AdaptiveTableFillerRows count={rowsPerPage - pagedNamespaces.length} columnCount={4} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedNamespacesCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
+      <ListPager columnsId="namespaces" currentPage={currentPage} totalPages={totalPages} total={sortedNamespacesCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
     </div>
   )
 }

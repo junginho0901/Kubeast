@@ -15,7 +15,13 @@
     "check:bundle": "node scripts/bundle-budget.mjs"
   },
   "dependencies": {
+    "@grafana/lezer-logql": "0.4.2",
+    "@grafana/lezer-traceql": "1.0.3",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/lr": "1.4.10",
     "@monaco-editor/react": "^4.7.0",
+    "@prometheus-io/lezer-promql": "0.316.0",
     "@tanstack/react-query": "^5.108.1",
     "@tanstack/react-virtual": "^3.14.26",
     "@xterm/addon-fit": "^0.11.0",
@@ -42,7 +48,8 @@
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "simple-eval": "^2.0.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

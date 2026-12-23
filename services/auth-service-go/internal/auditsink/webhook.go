@@ -306,7 +306,7 @@ func pagerDutyEvent(routingKey, severity string, e Event) map[string]any {
 	if severity == "" {
 		severity = "warning"
 	}
-	if e.Result == "failure" && (severity == "info" || severity == "warning") {
+	if e.Result != "success" && (severity == "info" || severity == "warning") {
 		severity = "error"
 	}
 	return map[string]any{

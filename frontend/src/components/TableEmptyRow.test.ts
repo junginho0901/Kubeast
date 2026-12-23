@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import en from '../i18n/locales/en.json'
 import { TableEmptyRow } from './TableEmptyRow'
 import { recordListStatus, resetListStatus } from '../services/listStatusStore'
+import { forgetRefusedAt, recordForbidden, resetForbidden } from '../services/forbiddenStore'
 
 // what the notice tells the floating chat: sharedNotices.chat.test.ts
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
@@ -30,6 +31,14 @@ describe("a list table's empty row", () => {
     expect(html).not.toContain('No items.')
   })
 
+  it('says no permission, not a failed read, for a list of its own that answered 403', () => {
+    const html = render({ colSpan: 4, resource: 'investigations', error: { response: { status: 403, data: { detail: 'not for you' } }, message: 'x' } })
+    expect(html).toContain('You do not have permission to view')
+    expect(html).toContain('data-testid="table-forbidden"')
+    expect(html).not.toContain('table-load-error')
+    expect(html).not.toContain('Could not read the list')
+  })
+
   it("a list the API client saw fail on the server says the server's reason beside its code", () => {
     resetListStatus()
     recordListStatus({ url: '/cluster/deployments/all', state: 'error', code: 500, reason: 'list deployments: etcd timed out' })
@@ -42,5 +51,16 @@ describe("a list table's empty row", () => {
   it('is the shared empty text when the read worked', () => {
     expect(render({ colSpan: 4, resource: 'admin-roles' })).toContain('No items.')
     expect(render({ colSpan: 4, resource: 'admin-roles', searching: true })).toContain('No results found.')
+  })
+
+  it('says no permission while the list is refused, and "No items." once the same read answers with nothing', () => {
+    resetForbidden()
+    recordForbidden('/cluster/namespaces/a/configmaps?limit=50')
+    expect(render({ colSpan: 4, resource: 'configmaps' })).toContain('You do not have permission to view ConfigMap')
+    forgetRefusedAt('/cluster/namespaces/a/configmaps')
+    const html = render({ colSpan: 4, resource: 'configmaps' })
+    expect(html).toContain('No items.')
+    expect(html).not.toContain('permission')
+    resetForbidden()
   })
 })

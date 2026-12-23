@@ -344,6 +344,36 @@ def test_text_without_headings_reads_the_whole_report():
     assert s["section"] == "whole" and s["pass"]
 
 
+def test_text_reads_a_split_cause_kind_line_when_the_section_has_one_cause():
+    s = rca.score_text(report("The object settings-b is the cause.\nCause kind: config change"), TRUTH)
+    assert s["pass"] and s["causes"][0]["kind_found"]
+    s = rca.score_text(report("The object settings-b is the cause.\n- Cause kind: config_change"), TRUTH)
+    assert s["pass"]
+    s = rca.score_text(report("The object settings-b is the cause.\nCause kind: dns"), TRUTH)  # a kind of another cause is not its own
+    assert not s["pass"] and s["causes"][0]["other_kinds"] == ["dns"]
+    s = rca.score_text(report("The object settings-b is the cause.\nCause kind: dns (no config change)"), TRUTH)
+    assert not s["pass"] and s["causes"][0]["other_kinds"] == ["dns"]
+    s = rca.score_text(report("The object settings-b is the cause.\nCause kind: config_change (a setting was edited)"), TRUTH)
+    assert s["pass"]
+
+
+def test_text_reads_a_kind_key_at_the_head_of_a_split_kind_line():
+    truth = {**TRUTH, "causes": [{**TRUTH["causes"][0], "kind": "dependency_down"}]}
+    s = rca.score_text(report("The object settings-b is the cause.\nCause kind: dependency_down (the store it reads is gone)"), truth)
+    assert s["causes"][0]["kind_found"]
+
+
+def test_text_keeps_its_reading_of_a_kind_line_when_the_section_has_two_causes():
+    truth = {**TRUTH, "causes": TRUTH["causes"] + [{"resource": "Deployment/shop-x/cart", "kind": "oom"}]}
+    s = rca.score_text(report("The object settings-b is a cause.\nThe object cart is a cause.\nCause kind: config change"), truth)
+    assert not s["pass"] and not s["causes"][0]["kind_found"] and not s["causes"][1]["kind_found"]
+
+
+def test_text_does_not_widen_its_kind_words():
+    s = rca.score_text(report("The object settings-b is the cause.\nCause kind: probe port"), TRUTH)
+    assert not s["pass"] and not s["causes"][0]["kind_found"]
+
+
 def test_text_lists_decoys_ruled_out_and_blamed_without_failing_a_fault_case():
     s = rca.score_text(report("The ConfigMap settings-b changed a setting; checkout and the nodes are fine."), TRUTH)
     assert s["pass"] and s["decoys_named"] == [] and s["decoys_ruled_out"] == ["checkout"]  # "nodes" names no Node

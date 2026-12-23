@@ -68,7 +68,8 @@ POD=$(kubectl -n $NS get pod -l app=postgres -o name | head -1)
 # 1. 백업 파일이 있고 읽히는지 먼저 확인 (아무것도 바꾸지 않음). 실패하면 더 진행하지 않음
 kubectl -n $NS exec -i $POD -c postgres -- pg_restore --list < kubeast-<stamp>.dump > /dev/null && echo "백업이 읽힘"
 # 2. 쓰기를 하는 것을 모두 멈춤 (마이그레이션 Job이 있다면 이미 끝났음).
-#    streams.enabled면 k8s-service-stream도 멈춤: 여기와 4번의 목록에 더함
+#    streams.enabled면 k8s-service-stream도, modules.dashboards.enabled면 dashboards-service도 멈춤:
+#    여기와 4번의 목록에 더함
 for d in auth-service session-service k8s-service ai-service model-config-controller-go; do
   kubectl -n $NS scale deploy/$d --replicas=0
 done

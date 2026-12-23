@@ -18,6 +18,7 @@ import {
 import { workloadStatusLabel, workloadStatusTitle } from '@/utils/workloadStatus'
 import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
+import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 import { WorkloadRowMenu, WorkloadRowMenuHead } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
@@ -49,6 +50,8 @@ interface Props {
   searching: boolean
   openDetail: (args: OpenDetailArgs) => void
   tr: (key: string, fallback: string, options?: Record<string, any>) => string
+  /** the check column of a bulk choice; none for a person who may do no bulk action */
+  bulk?: BulkColumn<StatefulSetInfo> | null
 }
 
 export function StatefulSetTable({
@@ -71,6 +74,7 @@ export function StatefulSetTable({
   searching,
   openDetail,
   tr,
+  bulk,
 }: Props) {
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
@@ -94,7 +98,7 @@ export function StatefulSetTable({
   }
 
   const rowActions = useWorkloadRowActions('StatefulSet')
-  const columnCount = 7 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0)
+  const columnCount = 7 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0) + (bulk ? 1 : 0)
 
   return (
     <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
@@ -102,8 +106,9 @@ export function StatefulSetTable({
         <table className="w-full text-sm min-w-[1040px] table-fixed">
           <thead ref={theadRef} className="text-slate-400">
             <tr>
-              {showNamespaceColumn && <th className="col-low text-left py-3 px-4 w-[150px]">{tr('statefulsets.table.namespace', 'Namespace')}</th>}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
+              {bulk && <BulkHeadCell column={bulk} />}
+              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('statefulsets.table.namespace', 'Namespace')}</th>}
+              <th className="text-left py-3 px-4 w-[190px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>{tr('statefulsets.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
               </th>
               <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('ready')}>
@@ -118,10 +123,10 @@ export function StatefulSetTable({
               <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('status')}>
                 <SortButton>{tr('statefulsets.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
               </th>
-              <th className="col-optional text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('service')}>
+              <th className="col-optional text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('service')}>
                 <SortButton>{tr('statefulsets.table.service', 'Service')}{renderSortIcon('service')}</SortButton>
               </th>
-              <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
+              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
                 <SortButton>{tr('statefulsets.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
               </th>
               {rowActions.column && <WorkloadRowMenuHead />}
@@ -135,6 +140,7 @@ export function StatefulSetTable({
                 className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
                 {...openOnPress(() => openDetail({ kind: 'StatefulSet', name: sts.name, namespace: sts.namespace }))}
               >
+                {bulk && <BulkCell column={bulk} row={sts} />}
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={sts.namespace}>{sts.namespace}</td>}
                 <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{sts.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{`${sts.ready_replicas ?? 0}/${sts.replicas ?? 0}`}</td>
@@ -170,7 +176,7 @@ export function StatefulSetTable({
         </table>
         {rowActions.element}
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={filteredLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/statefulsets" currentPage={currentPage} totalPages={totalPages} total={filteredLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

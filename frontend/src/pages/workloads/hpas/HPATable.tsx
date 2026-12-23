@@ -99,7 +99,7 @@ export function HPATable({
           <thead ref={theadRef} className="text-slate-400">
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[150px]">{tr('hpas.table.namespace', 'Namespace')}</th>
+                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('hpas.table.namespace', 'Namespace')}</th>
               )}
               <th className="text-left py-3 px-4 w-[250px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>
@@ -174,7 +174,7 @@ export function HPATable({
             <AdaptiveTableFillerRows count={rowsPerPage - pagedHPAs.length} columnCount={6 + (showNamespaceColumn ? 1 : 0)} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedHPAsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/hpas" currentPage={currentPage} totalPages={totalPages} total={sortedHPAsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

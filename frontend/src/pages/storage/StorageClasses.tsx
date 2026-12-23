@@ -195,7 +195,7 @@ allowVolumeExpansion: true
   }, [])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('storageclasses.title', 'StorageClasses')}</h1>

@@ -102,6 +102,20 @@ async def test_call_tool_numbers_the_call_and_carries_the_chart():
     assert "chart" not in payload and "chart" not in entry and payload["call_id"] == 0
 
 
+def test_a_series_carries_the_name_a_panel_gives_it_so_the_screen_colours_both_alike():
+    # frontend format.ts seriesName: the metric and its labels as Prometheus writes them, in the order the pool sent them
+    data = json.dumps({"range": True, "promql": "up", "results": [
+        {"metric": {"__name__": "up", "job": "api", "instance": "a"}, "points": [{"t": 1, "v": 1}]},
+        {"metric": {"__name__": "up", "job": "api", "instance": "b"}, "points": [{"t": 1, "v": 0}]},
+        {"metric": {"__name__": "up"}, "points": [{"t": 1, "v": 1}]},
+        {"metric": {}, "points": [{"t": 1, "v": 1}]},
+    ]})
+    chart = charts.chart_from_result({"chart": True}, data)
+    assert [s["panel_name"] for s in chart["series"]] == ['up{job="api", instance="a"}', 'up{job="api", instance="b"}', "up", "{}"]
+    # the model is not told the names a second time: the label is what it reads
+    assert all("panel_name" not in s for s in json.loads(charts.for_model(chart))["series"])
+
+
 @pytest.mark.asyncio
 async def test_a_loki_metric_query_draws_too_and_a_log_query_does_not():
     metric = json.dumps({"logql": 'sum by (k8s_pod_name) (count_over_time({app="web"} |= "error" [5m]))', "kind": "metric", "range": True,
@@ -113,7 +127,7 @@ async def test_a_loki_metric_query_draws_too_and_a_log_query_does_not():
     )
     chart = json.loads(events[0].removeprefix("data: "))["chart"]
     assert chart["title"] == "에러 수" and chart["unit"] == "count" and chart["promql"].startswith("sum by (k8s_pod_name)")
-    assert chart["series"] == [{"label": "에러 수", "points": [[1700000000, 3], [1700000060, 5]]}] and entry["chart"] == chart
+    assert chart["series"] == [{"label": "에러 수", "points": [[1700000000, 3], [1700000060, 5]], "panel_name": '{k8s_pod_name="web-1"}'}] and entry["chart"] == chart
     assert json.loads(llm_text)["chart_shown_to_user"] is True
 
     lines = json.dumps({"logql": '{app="web"}', "kind": "log", "returned": 1, "lines": [{"line": "boom"}]})

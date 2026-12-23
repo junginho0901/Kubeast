@@ -57,7 +57,7 @@ test('alert-investigation', async ({ page }) => {
   await page.goto('/alerts?cluster=default')
   await page.getByTestId('alert-tab-firing').click()
   await page.locator('div.w-40').filter({ hasText: 'Severity' }).getByRole('button').first().click()
-  await page.getByRole('button', { name: 'critical', exact: true }).click()
+  await page.getByRole('option', { name: 'critical', exact: true }).click()
   await expect(page.getByTestId(`alert-row-${row.id}`)).toBeVisible({ timeout: 15_000 })
   await page.waitForLoadState('networkidle')
   c.show()

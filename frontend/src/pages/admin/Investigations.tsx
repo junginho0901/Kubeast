@@ -25,6 +25,7 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { unlessRefused } from '@/services/queryDefaults'
+import { isImeKey } from '@/utils/ime'
 
 // Admin → Investigations: the reports the alert investigator wrote (features.alertInvestigation).
 // Opening one is audited server-side (ai.investigation.view).
@@ -100,7 +101,7 @@ export default function Investigations() {
   } : null, [data, total, shownFilter, shownPage, rows])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-slate-700/50 rounded-lg">
@@ -125,7 +126,7 @@ export default function Investigations() {
       )}
 
       <RefreshFailure failure={rows.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
+      <div ref={containerRef} data-list-tall-head="" className="card flex-1 min-h-0 flex flex-col">
         <div className="flex flex-wrap items-end gap-3 mb-4 shrink-0">
           <div className="w-44">
             <CustomDropdown
@@ -147,7 +148,7 @@ export default function Investigations() {
               value={cluster}
               onChange={(e) => setCluster(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) applyCluster()
+                if (e.key === 'Enter' && !isImeKey(e)) applyCluster()
               }}
               placeholder={tr('investigations.filter.clusterPlaceholder', 'cluster ID')}
               className="w-48 h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
@@ -226,6 +227,7 @@ export default function Investigations() {
         </div>
 
         <ListPager
+          columnsId="admin/investigations"
           currentPage={shownPage}
           totalPages={view.pages}
           total={total}

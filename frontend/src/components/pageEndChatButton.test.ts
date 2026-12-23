@@ -56,7 +56,7 @@ describe('the floating chat button and what ends a page', () => {
   it('Advanced Search: its page buttons take the list footer\'s room and end at least 8 px short of the button', () => {
     expect(searchTableSrc).toMatch(/data-testid="search-pager">[\s\S]*?<div className="list-pager-pages flex items-center gap-1">/)
     // the page's own padding and the footer row's px-1 put it further in on a screen narrower than its max-w
-    const page = step(/<div className="([^"]*h-\[calc\(100vh-4rem\)\][^"]*)">/.exec(searchPageSrc)?.[1] ?? '', 'p')
+    const page = step(/<div className="([^"]*h-\[calc\(100vh-4rem-var\(--app-bar-h,0px\)\)\][^"]*)">/.exec(searchPageSrc)?.[1] ?? '', 'p')
     const row = step(/<div className="([^"]*)" data-testid="search-pager">/.exec(searchTableSrc)?.[1] ?? '', 'px')
     const next = main + page + row + rem('.floating-chat-room .list-pager-pages', 'margin-right')
     expect(next - reach, `Next's right edge ${next} px in, the button ${reach} px in`).toBeGreaterThanOrEqual(8)

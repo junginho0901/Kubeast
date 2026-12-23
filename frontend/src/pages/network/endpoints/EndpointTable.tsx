@@ -167,7 +167,7 @@ export function EndpointTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedEndpointsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="network/endpoints" currentPage={currentPage} totalPages={totalPages} total={sortedEndpointsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

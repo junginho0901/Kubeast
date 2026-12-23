@@ -14,7 +14,7 @@
   font-display: swap;
 }
 
-/* Colours: see DESIGN.md. primary is the one sky accent, the same in default, dark and light (high contrast darkens it); primary-600, the fill of
+/* Colours: see DESIGN.md. primary is the one sky accent, the same in every colour mode; primary-600, the fill of
    primary actions, is the brightest sky that keeps white text at 4.5:1 (#027ac0, 4.6:1). The neutral
    ladders slate-* and gray-* are set per colour mode below. */
 @theme {
@@ -36,6 +36,12 @@
   --color-ink: #fff;
   --color-hairline: #303a49;
   --color-control: #718096;
+  /* syntax-*: the words of a query in the query editor (Monaco reads them as hex), each 4.5:1 on the input ground (slate-700) in every mode */
+  --color-syntax-keyword: #c4b5fd;
+  --color-syntax-function: #7dd3fc;
+  --color-syntax-string: #86efac;
+  --color-syntax-number: #fdba74;
+  --color-syntax-operator: #f9a8d4;
   --color-control-pressed-shade: rgb(0 0 0 / 10%);
   /* hover-shade: the darkening of primary-600 to primary-700 (about 14%), laid over a fill instead of a hue step */
   --color-control-hover-shade: rgb(0 0 0 / 15%);
@@ -107,7 +113,7 @@
 }
 
 /* Data colours (DESIGN.md Colors): series-1 to series-10 tell a chart's lines apart, in this order (the AI chat's charts,
-   utils/chatChart.ts), the same in default, dark and light (high contrast takes Tailwind's 700 of the hues); state-ok, state-warn, state-crit and state-info give a value's
+   utils/chatChart.ts), the 400 steps in default and dark and the 600 steps in light (a line needs 3:1 on white); state-ok, state-warn, state-crit and state-info give a value's
    state, neutral a colour that says nothing. A dashboard panel names these. static: written out though no class reads
    them, since the charts read them through var(). */
 @theme static {
@@ -139,11 +145,18 @@
 @layer base {
   :root,
   [data-color-mode='default'] {
+    /* in this layer, so the mode blocks below (light, hc) set their own; outside it this line beat them all */
+    color-scheme: light dark;
     --image-table-scroll-indicator-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
     --image-table-scroll-indicator-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
     --color-ink: #fff;
     --color-hairline: #303a49;
     --color-control: #718096;
+    --color-syntax-keyword: #c4b5fd;
+    --color-syntax-function: #7dd3fc;
+    --color-syntax-string: #86efac;
+    --color-syntax-number: #fdba74;
+    --color-syntax-operator: #f9a8d4;
     --color-slate-50: oklch(98.4% 0.003 247.858);
     --color-slate-100: oklch(96.8% 0.007 247.896);
     --color-slate-200: oklch(92.9% 0.013 255.508);
@@ -231,10 +244,14 @@
      The hues turn over around their fills (500-700 stay): text shades made for a dark ground (200-400) take
      Tailwind's 950-800 of the same hue and the dark tints and borders (800-950) its 200-50, so text keeps 4.5:1 on
      its tint (axe-core color-contrast over every screen). Inside a filled colour ink is white again (below). */
-  :root[data-color-mode='light'],
-  :root[data-color-mode='contrast'] {
+  :root[data-color-mode='light'] {
     --color-hairline: #d8e0e7;
     --color-control: #788593;
+    --color-syntax-keyword: #6d28d9;
+    --color-syntax-function: #0369a1;
+    --color-syntax-string: #166534;
+    --color-syntax-number: #9a3412;
+    --color-syntax-operator: #9d174d;
     color-scheme: light;
     --color-ink: #1f2328;
     --color-slate-50: #1f2328;
@@ -260,6 +277,16 @@
     --color-gray-900: #f5f7f8;
     --color-gray-950: #ffffff;
     --color-primary-bright: #0284c7;
+    --color-series-1: #0284c7;
+    --color-series-2: #7c3aed;
+    --color-series-3: #059669;
+    --color-series-4: #d97706;
+    --color-series-5: #dc2626;
+    --color-series-6: #db2777;
+    --color-series-7: #0891b2;
+    --color-series-8: #65a30d;
+    --color-series-9: #ea580c;
+    --color-series-10: #9333ea;
     --color-primary-200: #0c4a6e;
     --color-primary-300: #0c4a6e;
     --color-primary-400: #075985;
@@ -375,95 +402,118 @@
     :is(
       .bg-primary-500, .bg-primary-600, .bg-primary-700, .bg-red-500, .bg-red-600, .bg-red-700, .bg-green-600,
       .bg-green-700, .bg-emerald-600, .bg-emerald-700, .bg-blue-600, .bg-black, .btn-primary
-    ),
-  :root[data-color-mode='contrast']
-    :is(
-      .bg-primary-500, .bg-primary-600, .bg-primary-700, .bg-red-500, .bg-red-600, .bg-red-700, .bg-green-600,
-      .bg-green-700, .bg-emerald-600, .bg-emerald-700, .bg-blue-600, .bg-black, .btn-primary
     ) {
     --color-ink: #fff;
   }
 
-  /* contrast — light with stronger values (DESIGN.md High contrast): text 7:1 on every surface (WCAG 2.2 SC 1.4.6),
-     boundaries, focus, marks and chart lines 3:1 (1.4.11); greys from GitHub Primer's light high contrast scale. */
-  :root[data-color-mode='contrast'] {
-    --image-table-scroll-indicator-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23393f46' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
-    --image-table-scroll-indicator-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23393f46' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
-    --color-ink: #010409;
-    --color-hairline: #6e7781;
-    --color-control: #454c54;
-    --color-slate-50: #010409;
-    --color-slate-100: #010409;
-    --color-slate-200: #010409;
-    --color-slate-300: #25292e;
-    --color-slate-400: #393f46;
-    --color-slate-500: #393f46;
-    --color-slate-600: #d1d9e0;
-    --color-slate-700: #e6eaef;
-    --color-slate-800: #ffffff;
-    --color-slate-900: #ffffff;
-    --color-slate-950: #ffffff;
-    --color-gray-50: #010409;
-    --color-gray-100: #010409;
-    --color-gray-200: #010409;
-    --color-gray-300: #25292e;
-    --color-gray-400: #393f46;
-    --color-gray-500: #393f46;
-    --color-gray-600: #d1d9e0;
-    --color-gray-700: #e6eaef;
-    --color-gray-800: #ffffff;
-    --color-gray-900: #ffffff;
-    --color-gray-950: #ffffff;
-    --color-primary-bright: #0369a1;
-    --color-primary-400: #082f49;
-    --color-primary-500: #075985;
+  /* hc — High contrast (DESIGN.md "High contrast"): a black page with near-white text, text 7:1 on every surface
+     (WCAG 2.2 SC 1.4.6; 4.5:1 for large text, 3:1 for controls and graphics). The text shades of the hues (200-400)
+     move one step brighter, so state text keeps 7:1 on its tint; the fills that carry white text (primary, red, green,
+     emerald, amber, 600 and 700) take their 800 step, which keeps 7:1 under white. */
+  :root[data-color-mode='hc'] {
+    color-scheme: dark;
+    --color-ink: #fff;
+    --color-hairline: #6b6b6b;
+    --color-control: #a6a6a6;
+    --color-slate-50: #fff;
+    --color-slate-100: #fff;
+    --color-slate-200: #f2f2f2;
+    --color-slate-300: #e0e0e0;
+    --color-slate-400: #cfcfcf;
+    --color-slate-500: #c2c2c2;
+    --color-slate-600: #474747;
+    --color-slate-700: #1f1f1f;
+    --color-slate-800: #0a0a0a;
+    --color-slate-900: #000;
+    --color-slate-950: #000;
+    --color-gray-50: #fff;
+    --color-gray-100: #fff;
+    --color-gray-200: #f2f2f2;
+    --color-gray-300: #e0e0e0;
+    --color-gray-400: #cfcfcf;
+    --color-gray-500: #c2c2c2;
+    --color-gray-600: #474747;
+    --color-gray-700: #1f1f1f;
+    --color-gray-800: #0a0a0a;
+    --color-gray-900: #000;
+    --color-gray-950: #000;
+    --color-primary-bright: #7dd3fc;
+    --color-series-1: #7dd3fc;
+    --color-series-2: #c4b5fd;
+    --color-series-3: #6ee7b7;
+    --color-series-4: #fcd34d;
+    --color-series-5: #fca5a5;
+    --color-series-6: #f9a8d4;
+    --color-series-7: #06b6d4;
+    --color-series-8: #84cc16;
+    --color-series-9: #fdba74;
+    --color-series-10: #d8b4fe;
+    --color-primary-200: #e0f2fe;
+    --color-primary-300: #bae6fd;
+    --color-primary-400: #7dd3fc;
     --color-primary-600: #075985;
     --color-primary-700: #0c4a6e;
-    --color-primary-200: #082f49;
-    --color-primary-300: #082f49;
-    --color-red-300: oklch(25.8% 0.092 26.042);
-    --color-amber-300: oklch(27.9% 0.077 45.635);
-    --color-yellow-300: oklch(28.6% 0.066 53.813);
-    --color-red-400: oklch(39.6% 0.141 25.723);
-    --color-orange-400: oklch(40.8% 0.123 38.172);
-    --color-amber-400: oklch(41.4% 0.112 45.904);
-    --color-yellow-400: oklch(42.1% 0.095 57.708);
-    --color-lime-400: oklch(40.5% 0.101 131.063);
-    --color-green-400: oklch(39.3% 0.095 152.535);
-    --color-emerald-400: oklch(37.8% 0.077 168.94);
-    --color-teal-400: oklch(38.6% 0.063 188.416);
-    --color-cyan-400: oklch(39.8% 0.07 227.392);
-    --color-sky-400: oklch(39.1% 0.09 240.876);
-    --color-blue-400: oklch(37.9% 0.146 265.522);
-    --color-indigo-400: oklch(35.9% 0.144 278.697);
-    --color-violet-400: oklch(38% 0.189 293.745);
-    --color-purple-400: oklch(38.1% 0.176 304.987);
-    --color-fuchsia-400: oklch(40.1% 0.17 325.612);
-    --color-pink-400: oklch(40.8% 0.153 2.432);
-    --color-rose-400: oklch(41% 0.159 10.272);
-    --color-red-500: oklch(44.4% 0.177 26.899);
+    --color-red-200: oklch(93.6% 0.032 17.717);
+    --color-red-300: oklch(88.5% 0.062 18.334);
+    --color-red-400: oklch(80.8% 0.114 19.571);
     --color-red-600: oklch(44.4% 0.177 26.899);
-    --color-red-700: oklch(39.6% 0.141 25.723);
-    --color-green-500: oklch(52.7% 0.154 150.069);
-    --color-green-600: oklch(39.3% 0.095 152.535);
-    --color-green-700: oklch(39.3% 0.095 152.535);
-    --color-emerald-500: oklch(50.8% 0.118 165.612);
+    --color-red-700: oklch(44.4% 0.177 26.899);
+    --color-orange-200: oklch(95.4% 0.038 75.164);
+    --color-orange-300: oklch(90.1% 0.076 70.697);
+    --color-orange-400: oklch(83.7% 0.128 66.29);
+    --color-amber-200: oklch(96.2% 0.059 95.617);
+    --color-amber-300: oklch(92.4% 0.12 95.746);
+    --color-amber-400: oklch(87.9% 0.169 91.605);
+    --color-amber-600: oklch(47.3% 0.137 46.201);
+    --color-amber-700: oklch(47.3% 0.137 46.201);
+    --color-yellow-200: oklch(97.3% 0.071 103.193);
+    --color-yellow-300: oklch(94.5% 0.129 101.54);
+    --color-yellow-400: oklch(90.5% 0.182 98.111);
+    --color-lime-200: oklch(96.7% 0.067 122.328);
+    --color-lime-300: oklch(93.8% 0.127 124.321);
+    --color-lime-400: oklch(89.7% 0.196 126.665);
+    --color-green-200: oklch(96.2% 0.044 156.743);
+    --color-green-300: oklch(92.5% 0.084 155.995);
+    --color-green-400: oklch(87.1% 0.15 154.449);
+    --color-green-600: oklch(44.8% 0.119 151.328);
+    --color-green-700: oklch(44.8% 0.119 151.328);
+    --color-emerald-200: oklch(95% 0.052 163.051);
+    --color-emerald-300: oklch(90.5% 0.093 164.15);
+    --color-emerald-400: oklch(84.5% 0.143 164.978);
     --color-emerald-600: oklch(43.2% 0.095 166.913);
-    --color-emerald-700: oklch(37.8% 0.077 168.94);
-    --color-yellow-500: oklch(55.4% 0.135 66.442);
-    --color-amber-500: oklch(55.5% 0.163 48.998);
-    --color-amber-700: oklch(41.4% 0.112 45.904);
-    --color-blue-600: oklch(42.4% 0.199 265.638);
-    --color-series-1: #0369a1;
-    --color-series-2: #6d28d9;
-    --color-series-3: #047857;
-    --color-series-4: #b45309;
-    --color-series-5: #b91c1c;
-    --color-series-6: #be185d;
-    --color-series-7: #0e7490;
-    --color-series-8: #4d7c0f;
-    --color-series-9: #c2410c;
-    --color-series-10: #7e22ce;
+    --color-emerald-700: oklch(43.2% 0.095 166.913);
+    --color-teal-200: oklch(95.3% 0.051 180.801);
+    --color-teal-300: oklch(91% 0.096 180.426);
+    --color-teal-400: oklch(85.5% 0.138 181.071);
+    --color-cyan-200: oklch(95.6% 0.045 203.388);
+    --color-cyan-300: oklch(91.7% 0.08 205.041);
+    --color-cyan-400: oklch(86.5% 0.127 207.078);
+    --color-sky-200: oklch(95.1% 0.026 236.824);
+    --color-sky-300: oklch(90.1% 0.058 230.902);
+    --color-sky-400: oklch(82.8% 0.111 230.318);
+    --color-blue-200: oklch(93.2% 0.032 255.585);
+    --color-blue-300: oklch(88.2% 0.059 254.128);
+    --color-blue-400: oklch(80.9% 0.105 251.813);
+    --color-indigo-200: oklch(93% 0.034 272.788);
+    --color-indigo-300: oklch(87% 0.065 274.039);
+    --color-indigo-400: oklch(78.5% 0.115 274.713);
+    --color-violet-200: oklch(94.3% 0.029 294.588);
+    --color-violet-300: oklch(89.4% 0.057 293.283);
+    --color-violet-400: oklch(81.1% 0.111 293.571);
+    --color-purple-200: oklch(94.6% 0.033 307.174);
+    --color-purple-300: oklch(90.2% 0.063 306.703);
+    --color-purple-400: oklch(82.7% 0.119 306.383);
+    --color-fuchsia-200: oklch(95.2% 0.037 318.852);
+    --color-fuchsia-300: oklch(90.3% 0.076 319.62);
+    --color-fuchsia-400: oklch(83.3% 0.145 321.434);
+    --color-pink-200: oklch(94.8% 0.028 342.258);
+    --color-pink-300: oklch(89.9% 0.061 343.231);
+    --color-pink-400: oklch(82.3% 0.12 346.018);
+    --color-rose-200: oklch(94.1% 0.03 12.58);
+    --color-rose-300: oklch(89.2% 0.058 10.001);
+    --color-rose-400: oklch(81% 0.117 11.638);
+    --color-mark-healthy: oklch(79.2% 0.209 151.711);
+    --color-mark-warning: oklch(82.8% 0.189 84.429);
   }
 
   /* The sign-in pages keep the default mode in light too: the hue shades light turns over are set back on them to
@@ -471,11 +521,31 @@
   [data-color-mode='default'] {
     color-scheme: normal;
     --color-primary-bright: #38bdf8;
+    --color-series-1: #38bdf8;
+    --color-series-2: #a78bfa;
+    --color-series-3: #34d399;
+    --color-series-4: #fbbf24;
+    --color-series-5: #f87171;
+    --color-series-6: #f472b6;
+    --color-series-7: #22d3ee;
+    --color-series-8: #a3e635;
+    --color-series-9: #fb923c;
+    --color-series-10: #c084fc;
     --color-primary-200: #bae6fd;
     --color-primary-300: #7dd3fc;
     --color-primary-400: #38bdf8;
     --color-primary-800: #075985;
     --color-primary-900: #0c4a6e;
+    --color-primary-600: #027ac0;
+    --color-primary-700: #0369a1;
+    --color-red-600: oklch(57.7% 0.245 27.325);
+    --color-red-700: oklch(50.5% 0.213 27.518);
+    --color-amber-600: oklch(66.6% 0.179 58.318);
+    --color-amber-700: oklch(55.5% 0.163 48.998);
+    --color-green-600: oklch(62.7% 0.194 149.214);
+    --color-green-700: oklch(52.7% 0.154 150.069);
+    --color-emerald-600: oklch(59.6% 0.145 163.225);
+    --color-emerald-700: oklch(50.8% 0.118 165.612);
     --color-red-200: oklch(88.5% 0.062 18.334);
     --color-red-300: oklch(80.8% 0.114 19.571);
     --color-red-400: oklch(70.4% 0.191 22.216);
@@ -580,32 +650,6 @@
     --color-rose-950: oklch(27.1% 0.105 12.094);
     --color-mark-healthy: var(--color-green-500);
     --color-mark-warning: var(--color-amber-500);
-    --color-primary-500: #0284c7;
-    --color-primary-600: #027ac0;
-    --color-primary-700: #0369a1;
-    --color-red-500: oklch(63.7% .237 25.331);
-    --color-red-600: oklch(57.7% .245 27.325);
-    --color-red-700: oklch(50.5% .213 27.518);
-    --color-green-500: oklch(72.3% .219 149.579);
-    --color-green-600: oklch(62.7% .194 149.214);
-    --color-green-700: oklch(52.7% .154 150.069);
-    --color-emerald-500: oklch(69.6% .17 162.48);
-    --color-emerald-600: oklch(59.6% .145 163.225);
-    --color-emerald-700: oklch(50.8% .118 165.612);
-    --color-yellow-500: oklch(79.5% .184 86.047);
-    --color-amber-500: oklch(76.9% .188 70.08);
-    --color-amber-700: oklch(55.5% .163 48.998);
-    --color-blue-600: oklch(54.6% .245 262.881);
-    --color-series-1: #38bdf8;
-    --color-series-2: #a78bfa;
-    --color-series-3: #34d399;
-    --color-series-4: #fbbf24;
-    --color-series-5: #f87171;
-    --color-series-6: #f472b6;
-    --color-series-7: #22d3ee;
-    --color-series-8: #a3e635;
-    --color-series-9: #fb923c;
-    --color-series-10: #c084fc;
   }
 }
 
@@ -686,7 +730,6 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
   color: color-mix(in oklab, var(--color-ink) 87%, transparent);
   background-color: var(--color-slate-900);
 
@@ -694,6 +737,20 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* hc: a fill in primary-600 or -700 (the primary button, a selected segment or tab, a switch that is on) is the dark
+   step that keeps white text at 7:1, and that is only 2.6:1 against the black page; a 2px edge of primary-300 inside
+   it gives the 3:1 (SC 1.4.11). Outside the layers, so a shadow or ring utility on the same element does not take it
+   away: the utilities' own shadows come after it in the list. The sign-in pages keep their own look. */
+:root[data-color-mode='hc'] :is(.bg-primary-600, .bg-primary-700, .btn-primary):not([data-color-mode='default'] *) {
+  box-shadow:
+    inset 0 0 0 2px var(--color-primary-300),
+    var(--tw-inset-shadow, 0 0 #0000),
+    var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow, 0 0 #0000);
 }
 
 body {
@@ -741,15 +798,6 @@ body {
   :where(button, [role='button']):not(:disabled):not([aria-disabled='true']):active {
     background-image: linear-gradient(var(--color-control-pressed-shade), var(--color-control-pressed-shade));
   }
-}
-
-/* High contrast: a hint written at 80 or 90% of its hue (SecretInfo, Register cluster, AI model test) falls under 7:1,
-   so it takes the whole hue there; the other modes keep the lighter text. */
-@layer utilities {
-  :root[data-color-mode='contrast'] .text-emerald-400\/80 { color: var(--color-emerald-400); }
-  :root[data-color-mode='contrast'] .text-amber-400\/80 { color: var(--color-amber-400); }
-  :root[data-color-mode='contrast'] .text-amber-300\/80 { color: var(--color-amber-300); }
-  :root[data-color-mode='contrast'] .text-yellow-300\/90 { color: var(--color-yellow-300); }
 }
 
 @layer components {
@@ -834,6 +882,65 @@ body {
   [data-fold] > table {
     min-width: 0 !important;
   }
+  /* Columns the person hid (ColumnsMenu, utils/tableColumns): data-hide="3 5" on the scroll box lists their places,
+     counted from 1; same declarations as a folded column, which also keeps the slot. A colspan row is left alone. */
+  [data-hide~='1'] > table > * > tr > :nth-child(1):not([colspan]),
+  [data-hide~='2'] > table > * > tr > :nth-child(2):not([colspan]),
+  [data-hide~='3'] > table > * > tr > :nth-child(3):not([colspan]),
+  [data-hide~='4'] > table > * > tr > :nth-child(4):not([colspan]),
+  [data-hide~='5'] > table > * > tr > :nth-child(5):not([colspan]),
+  [data-hide~='6'] > table > * > tr > :nth-child(6):not([colspan]),
+  [data-hide~='7'] > table > * > tr > :nth-child(7):not([colspan]),
+  [data-hide~='8'] > table > * > tr > :nth-child(8):not([colspan]),
+  [data-hide~='9'] > table > * > tr > :nth-child(9):not([colspan]),
+  [data-hide~='10'] > table > * > tr > :nth-child(10):not([colspan]),
+  [data-hide~='11'] > table > * > tr > :nth-child(11):not([colspan]),
+  [data-hide~='12'] > table > * > tr > :nth-child(12):not([colspan]),
+  [data-hide~='13'] > table > * > tr > :nth-child(13):not([colspan]),
+  [data-hide~='14'] > table > * > tr > :nth-child(14):not([colspan]),
+  [data-hide~='15'] > table > * > tr > :nth-child(15):not([colspan]),
+  [data-hide~='16'] > table > * > tr > :nth-child(16):not([colspan]),
+  [data-hide~='17'] > table > * > tr > :nth-child(17):not([colspan]),
+  [data-hide~='18'] > table > * > tr > :nth-child(18):not([colspan]),
+  [data-hide~='19'] > table > * > tr > :nth-child(19):not([colspan]),
+  [data-hide~='20'] > table > * > tr > :nth-child(20):not([colspan]),
+  [data-hide~='21'] > table > * > tr > :nth-child(21):not([colspan]),
+  [data-hide~='22'] > table > * > tr > :nth-child(22):not([colspan]),
+  [data-hide~='23'] > table > * > tr > :nth-child(23):not([colspan]),
+  [data-hide~='24'] > table > * > tr > :nth-child(24):not([colspan]) {
+    width: 0 !important;
+    padding: 0 !important;
+    border: 0;
+    font-size: 0 !important;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  [data-hide~='1'] > table > * > tr > :nth-child(1):not([colspan]) *,
+  [data-hide~='2'] > table > * > tr > :nth-child(2):not([colspan]) *,
+  [data-hide~='3'] > table > * > tr > :nth-child(3):not([colspan]) *,
+  [data-hide~='4'] > table > * > tr > :nth-child(4):not([colspan]) *,
+  [data-hide~='5'] > table > * > tr > :nth-child(5):not([colspan]) *,
+  [data-hide~='6'] > table > * > tr > :nth-child(6):not([colspan]) *,
+  [data-hide~='7'] > table > * > tr > :nth-child(7):not([colspan]) *,
+  [data-hide~='8'] > table > * > tr > :nth-child(8):not([colspan]) *,
+  [data-hide~='9'] > table > * > tr > :nth-child(9):not([colspan]) *,
+  [data-hide~='10'] > table > * > tr > :nth-child(10):not([colspan]) *,
+  [data-hide~='11'] > table > * > tr > :nth-child(11):not([colspan]) *,
+  [data-hide~='12'] > table > * > tr > :nth-child(12):not([colspan]) *,
+  [data-hide~='13'] > table > * > tr > :nth-child(13):not([colspan]) *,
+  [data-hide~='14'] > table > * > tr > :nth-child(14):not([colspan]) *,
+  [data-hide~='15'] > table > * > tr > :nth-child(15):not([colspan]) *,
+  [data-hide~='16'] > table > * > tr > :nth-child(16):not([colspan]) *,
+  [data-hide~='17'] > table > * > tr > :nth-child(17):not([colspan]) *,
+  [data-hide~='18'] > table > * > tr > :nth-child(18):not([colspan]) *,
+  [data-hide~='19'] > table > * > tr > :nth-child(19):not([colspan]) *,
+  [data-hide~='20'] > table > * > tr > :nth-child(20):not([colspan]) *,
+  [data-hide~='21'] > table > * > tr > :nth-child(21):not([colspan]) *,
+  [data-hide~='22'] > table > * > tr > :nth-child(22):not([colspan]) *,
+  [data-hide~='23'] > table > * > tr > :nth-child(23):not([colspan]) *,
+  [data-hide~='24'] > table > * > tr > :nth-child(24):not([colspan]) * {
+    display: none;
+  }
   td.col-low {
     white-space: nowrap;
     overflow: hidden;
@@ -845,6 +952,11 @@ body {
      sized to the screen (list tables) keep their height. */
   .page-scrolls {
     padding-bottom: 4rem;
+  }
+
+  /* A page that fills the screen under main's 2rem padding above and below (4rem in all). */
+  .page-fill {
+    min-height: calc(100dvh - 4rem - var(--app-bar-h, 0px));
   }
 
   /* The same button and a list's footer: where a list ends a page at the bottom of the screen (a list page sized to
@@ -1110,4 +1222,31 @@ body {
 .prose code:not(pre code)::before,
 .prose code:not(pre code)::after {
   content: none;
+}
+
+/* Under 1024px a bar of --app-bar-h (3.5rem, set on <html> by SidebarShell; 0px otherwise) sits above main: what a link or
+   focus scrolls to stays below it (SC 2.4.11). Screens sized to the window take the bar off their height themselves. */
+html {
+  scroll-padding-top: var(--app-bar-h, 0px);
+}
+
+/* A list sized to the screen: where the head of the page takes most of a narrow or low window, the list's card was
+   left with no room for a row. It keeps 20rem there and the page scrolls; a larger window keeps its fit. */
+@media (max-width: 767px), (max-height: 599px) {
+  [data-list-card] {
+    min-height: 20rem;
+  }
+  /* a list inside a card of its own: the card and what stands between hold the list instead of shrinking past it, and
+     fill a taller window as before */
+  .card:has([data-list-card]),
+  .card :has([data-list-card]) {
+    flex: 1 0 auto;
+  }
+  .card [data-list-card] {
+    flex: 1 0 20rem;
+  }
+  /* a list card with a form above its table is taller, so the table still holds rows */
+  [data-list-tall-head] {
+    min-height: 35rem;
+  }
 }

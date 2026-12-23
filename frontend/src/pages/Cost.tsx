@@ -10,11 +10,11 @@ import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import CustomDropdown from '@/components/CustomDropdown'
 import { useAIContext } from '@/hooks/useAIContext'
-import { useRefresh } from '@/hooks/useRefresh'
+import { refreshList, useRefresh, type RefreshFailed } from '@/hooks/useRefresh'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
-import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
-import { failureText } from '@/utils/failureText'
+import { classifyReadFailure, failureFields, failureFieldsOf, type ReadFailure } from '@/utils/aiContext/readFailure'
 import { formatMoney, formatPercent } from '@/utils/money'
 import { costOutsideCards, hasCostOutside, type CostOutside } from '@/utils/costParts'
 import { formatTime } from '@/utils/time'
@@ -46,25 +46,38 @@ export default function Cost() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
 
-  const status = useQuery({
+  const statusQuery = useQuery({
     queryKey: ['cluster', 'cost-status'],
     queryFn: () => api.getCostStatus(),
     staleTime: 60_000,
     retry: false,
   })
+  // a read again that the cluster now refuses takes its answer down and says refused; another failure keeps the answer with a failure line (heldRead)
+  const statusRead = useHeldRead(statusQuery)
+  const status = { data: statusRead.data, isError: statusQuery.isError, error: statusQuery.error, isLoading: statusQuery.isLoading, dataUpdatedAt: statusQuery.dataUpdatedAt }
   const available = status.data?.available === true
-  // Three different things: the server answered that it did not find OpenCost (it answers so for a cluster it cannot reach
-  // too, with its words in `message`, so the chat is told "not found", not "not installed"); the status read was refused
-  // (403) or failed (a 5xx, the breaker open). A later read that fails after a good answer leaves that answer on screen.
-  const notInstalled = !!status.data && !available
-  const statusFailed = status.isError && !status.data
-  const statusRefused = statusFailed && !!classifyReadFailure(status.error).refused
-  const cost = useQuery({
+  // a status read that did not answer is told as that, never as OpenCost being absent; one that fails while the last answer is held keeps the table and the Refresh failure line says it
+  const costQuery = useQuery({
     queryKey: ['cluster', 'cost', win, aggregate],
     queryFn: () => api.getCost(win, aggregate),
     enabled: available,
     retry: false,
   })
+  const costRead = useHeldRead(costQuery, ['cost', win, aggregate])
+  const cost = { data: costRead.data, isError: costQuery.isError, error: costQuery.error, isLoading: costQuery.isLoading }
+  // a check that could not look keeps a table already read: the failure line says it, the table stays
+  const statusFailure = useMemo<(ReadFailure & { byConsole?: boolean }) | null>(() => {
+    if (status.isError && !status.data) return classifyReadFailure(status.error)
+    // the server answered that it could not look (not that OpenCost is absent); it looks with the console's own read account, not the person's
+    if (status.data?.check_failed && !cost.data) return status.data.refused ? { refused: true, byConsole: true, reason: status.data.reason ?? '' } : { reason: status.data.reason ?? '' }
+    return null
+  }, [status.isError, status.data, status.error, cost.data])
+  const heldStatusFailure = useMemo<RefreshFailed | null>(() => {
+    if (statusRead.failure) return statusRead.failure
+    if (status.data?.check_failed && cost.data) return { reason: status.data.reason ?? '', at: new Date(status.dataUpdatedAt || Date.now()).toISOString() }
+    return null
+  }, [statusRead.failure, status.data, status.dataUpdatedAt, cost.data])
+  const notInstalled = !!status.data && !available && !status.data.check_failed
   const rows = cost.data?.rows
   const totals = cost.data?.totals
   const currency = cost.data?.currency || 'USD'
@@ -141,23 +154,19 @@ export default function Cost() {
   }, [sorted, currentPage, rowsPerPage])
 
   const aiSnapshot = useMemo(() => {
-    if (notInstalled) return { source: 'base' as const, summary: 'Cost · OpenCost was not found on this cluster', data: { notice: 'not_installed', ...(status.data?.message ? { message: status.data.message } : {}) } }
-    if (statusFailed) {
-      return { source: 'base' as const, summary: `Cost · the OpenCost status ${statusRefused ? 'was refused' : 'could not be read'}`, data: failureFields('status', status.error) }
+    if (statusFailure) {
+      return { source: 'base' as const, summary: statusFailure.byConsole ? `Cost — the console's read account was refused the Services list of this cluster, so it could not check for OpenCost: ${statusFailure.reason}` : `Cost — could not check for OpenCost: ${statusFailure.reason}`, data: failureFieldsOf('status', statusFailure) }
     }
-    if (!cost.data) {
-      return cost.isError
-        ? { source: 'base' as const, summary: `Cost · the cost table ${classifyReadFailure(cost.error).refused ? 'was refused' : 'could not be read'}`, data: failureFields('cost', cost.error) }
-        : null
+    if (notInstalled) {
+      return { source: 'base' as const, summary: 'Cost — OpenCost was not found on this cluster', data: { not_installed: 'opencost', message: status.data?.message || undefined } }
     }
+    if (!cost.data) return cost.isError ? { source: 'base' as const, summary: classifyReadFailure(cost.error).refused ? `Cost — the cost table read was refused: ${classifyReadFailure(cost.error).reason}` : `Cost — could not read the cost table: ${classifyReadFailure(cost.error).reason}`, data: failureFields('', cost.error) } : null
     return {
       source: 'base' as const,
       summary: `Cost by ${aggregate}, window ${win}: ${cost.data.rows.length} rows, total ${formatMoney(cost.data.totals.total_cost, currency)}`,
       data: {
         filters: { window: win, aggregate, search: searchQuery || undefined, scoped: cost.data.scoped },
         stats: { ...cost.data.totals, currency, source: cost.data.source },
-        // the screen draws a failure row when the table was read and a later read failed: the chat says it beside the numbers
-        ...(cost.isError ? failureFields('cost', cost.error) : {}),
         ...summarizeList(paged as unknown as Record<string, unknown>[], {
           total: sorted.length,
           currentPage,
@@ -167,7 +176,7 @@ export default function Cost() {
         }),
       },
     }
-  }, [notInstalled, status.data?.message, statusFailed, statusRefused, status.error, cost.isError, cost.error, cost.data, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency])
+  }, [cost.data, cost.isError, cost.error, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency, statusFailure, notInstalled, status.data?.message])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -176,7 +185,7 @@ export default function Cost() {
     // a cluster the status just read as without OpenCost has no costs to read again: its card says so
     if ((queryClient.getQueryData(['cluster', 'cost-status']) as { available?: boolean } | undefined)?.available !== true) return
     // the server keeps an answer a minute: ask it to read OpenCost again for the window and grouping on screen
-    queryClient.setQueryData(['cluster', 'cost', win, aggregate], await api.getCost(win, aggregate, true))
+    await refreshList(queryClient, ['cluster', 'cost', win, aggregate], () => api.getCost(win, aggregate, true))
     await queryClient.invalidateQueries({ queryKey: ['cluster', 'cost'], predicate: (q) => q.queryKey[2] !== win || q.queryKey[3] !== aggregate }, { throwOnError: true })
   })
 
@@ -213,7 +222,7 @@ export default function Cost() {
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('cost.title', 'Cost')}</h1>
@@ -233,20 +242,20 @@ export default function Cost() {
         </button>
       </div>
 
-      <RefreshFailure failure={refreshFailure} />
+      <RefreshFailure failure={refreshFailure ?? heldStatusFailure ?? costRead.failure} />
 
-      {notInstalled ? (
+      {statusFailure ? (
+        <div className="card p-6" data-testid={statusFailure.refused ? 'cost-status-refused' : 'cost-status-failed'}>
+          <p className="text-slate-200">{statusFailure.byConsole
+            ? tr('cost.statusConsoleRefused', "The console's read account was refused the Services list of this cluster, so it could not check whether OpenCost is installed: {{reason}}", { reason: statusFailure.reason })
+            : tr(statusFailure.refused ? 'cost.statusRefused' : 'cost.statusFailed', statusFailure.refused ? 'You may not check for OpenCost in this cluster: {{reason}}' : 'Could not check for OpenCost in this cluster: {{reason}}', { reason: statusFailure.reason })}</p>
+        </div>
+      ) : notInstalled ? (
         <div className="card p-6" data-testid="cost-not-installed">
           <p className="text-slate-200">
             {tr('cost.notInstalled', "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself; this page then fills in.")}
           </p>
           {status.data?.message && <p className="mt-2 text-xs text-slate-500">{status.data.message}</p>}
-        </div>
-      ) : statusFailed ? (
-        <div className="card p-6 break-words text-slate-200" role="alert" data-testid={statusRefused ? 'cost-status-refused' : 'cost-status-failed'}>
-          {statusRefused
-            ? tr('cost.statusRefused', 'You may not check OpenCost on this cluster: {{reason}}', { reason: failureText(status.error) })
-            : tr('cost.statusFailed', 'Could not check OpenCost on this cluster: {{reason}}', { reason: failureText(status.error) })}
         </div>
       ) : status.isLoading ? (
         <div className="card p-6 text-slate-400">
@@ -339,7 +348,7 @@ export default function Cost() {
                         {tr('cost.table.name', 'Name')}{renderSortIcon('name')}
                       </SortButton>
                     </th>
-                    {byWorkload && <th className="col-low text-left py-3 px-4 w-[160px]">{tr('cost.table.namespace', 'Namespace')}</th>}
+                    {byWorkload && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[160px]">{tr('cost.table.namespace', 'Namespace')}</th>}
                     <th className="text-right py-3 px-4 w-[110px] cursor-pointer" {...sortHead('cpu')}>
                       <SortButton>
                         {tr('cost.table.cpu', 'CPU')}{renderSortIcon('cpu')}
@@ -416,20 +425,20 @@ export default function Cost() {
                       </td>
                     </tr>
                   )}
-                  {cost.isError && (
+                  {cost.isError && !cost.data && (
                     <TableEmptyRow colSpan={columnCount} resource="cost">
                       <span data-testid="cost-load-error">{tr('cost.loadError', 'Could not load the cost table')}</span>
                       {errorDetail && <span className="block mt-1 text-xs text-slate-500">{errorDetail}</span>}
                     </TableEmptyRow>
                   )}
-                  {sorted.length === 0 && !cost.isLoading && !cost.isError && (
+                  {sorted.length === 0 && !cost.isLoading && !(cost.isError && !cost.data) && (
                     <TableEmptyRow colSpan={columnCount} resource="cost" searching={!!searchQuery.trim()} />
                   )}
                 </tbody>
                 <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
               </table>
             </div>
-            <ListPager currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+            <ListPager columnsId="cost" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
           </div>
         </>
       )}

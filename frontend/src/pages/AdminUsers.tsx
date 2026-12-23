@@ -30,7 +30,7 @@ import { passwordResetOffered } from './admin-users/passwordReset'
 import { usersMatching } from './admin/adminListSearch'
 import { useDismiss } from '@/hooks/useDismiss'
 import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
-import { CreatedNotice } from '@/components/CreatedNotice'
+import { RefreshFailure } from '@/components/RefreshFailure'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
@@ -79,7 +79,7 @@ export default function AdminUsers() {
   const { has: hasPerm } = usePermission()
   const canEditUsers = hasPerm('admin.users.update')
 
-  const { teamOptions, roles, me, users, isLoading, isError, error: usersError } = useAdminUserData({ reauthModalOpen })
+  const { teamOptions, roles, me, users, isLoading, isError, error: usersError, readAgainFailed: usersReadAgainFailed } = useAdminUserData({ reauthModalOpen })
 
   // A row action the server refuses says why: e.g. an account that holds more than this admin.
   const [actionError, setActionError] = useState<string | null>(null)
@@ -336,7 +336,8 @@ export default function AdminUsers() {
     return <div className="text-slate-300">{tr('adminUsers.loading', 'Loading...')}</div>
   }
 
-  if (isError) {
+  // a read again that fails while the users are held keeps them: the failure line under the header says it
+  if (isError && !users) {
     return <div role="alert" data-testid="users-read-failed" className="text-red-400 break-words">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(usersError) })}</div>
   }
 
@@ -412,7 +413,7 @@ export default function AdminUsers() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminUsers.title', 'User Management')}</h1>
@@ -484,7 +485,7 @@ export default function AdminUsers() {
         </div>
       )}
       {/* an account just added: named here, inside the page's height, until closed or another page opens */}
-      <CreatedNotice />
+      <RefreshFailure failure={usersReadAgainFailed} />
 
       <div className="relative shrink-0">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
@@ -494,7 +495,7 @@ export default function AdminUsers() {
           onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
           data-testid="admin-users-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 
@@ -542,7 +543,7 @@ export default function AdminUsers() {
                       type="button"
                       data-testid={`user-detail-${u.email ?? u.id}`}
                       onClick={() => openDetail(u)}
-                      className="text-left text-slate-100 hover:text-primary-300 hover:underline focus:outline-hidden focus:ring-2 focus:ring-primary-600 rounded-sm"
+                      className="text-left text-slate-100 hover:text-primary-300 hover:underline focus:outline-hidden focus:ring-2 focus:ring-primary-400 rounded-sm"
                       title={tr('adminUsers.viewDetail', 'View details')}
                     >
                       {u.name}
@@ -585,7 +586,7 @@ export default function AdminUsers() {
                           setRoleMenuUp(!!table && roleMenuOpensUp(table.bottom, e.currentTarget.getBoundingClientRect().bottom))
                           setOpenRoleDropdownUserId((prev) => (prev === u.id ? null : u.id))
                         }}
-                        className="w-32 inline-flex items-center justify-between gap-2 rounded-lg border border-slate-600 bg-slate-900/40 px-3 py-2 text-xs text-slate-200 hover:bg-slate-900/60 focus:outline-hidden focus:ring-2 focus:ring-primary-600 disabled:opacity-50"
+                        className="w-32 inline-flex items-center justify-between gap-2 rounded-lg border border-control bg-slate-900/40 px-3 py-2 text-xs text-slate-200 hover:bg-slate-900/60 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
                         aria-haspopup="menu"
                         aria-expanded={isOpen}
                       >
@@ -650,7 +651,7 @@ export default function AdminUsers() {
                         if (!ok) return
                         resetPasswordMutation.mutate({ userId: u.id, targetLabel })
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900/40 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-900/60 focus:outline-hidden focus:ring-2 focus:ring-primary-600 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-slate-900/40 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-900/60 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
                       title={tr('adminUsers.resetPasswordTitle', 'Reset to random password')}
                       data-testid="user-reset-password"
                     >
@@ -735,6 +736,7 @@ export default function AdminUsers() {
         </table>
         </div>
         <ListPager
+          columnsId="admin/users"
           currentPage={currentPage}
           totalPages={pageCount}
           total={filteredRows.length}
@@ -801,7 +803,7 @@ export default function AdminUsers() {
                     placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
                     aria-label={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
                     data-testid="admin-users-pending-search"
-                    className="h-10 w-full pl-9 pr-3 bg-slate-900/40 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+                    className="h-10 w-full pl-9 pr-3 bg-slate-900/40 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
                   />
                 </div>
                 <div className="mt-3 rounded-lg border border-hairline overflow-x-auto">
@@ -816,7 +818,7 @@ export default function AdminUsers() {
                             title={selectAllLabel}
                             aria-label={selectAllLabel}
                             data-testid="admin-users-pending-select-all"
-                            className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-600 focus:ring-primary-600 focus:ring-offset-0"
+                            className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-500 focus:ring-primary-400 focus:ring-offset-0"
                           />
                         </th>
                         <th className="px-3 py-2.5">{tr('adminUsers.table.name', 'Name')}</th>
@@ -841,7 +843,7 @@ export default function AdminUsers() {
                                 onChange={() => togglePendingSelect(u.id)}
                                 onClick={(e) => e.stopPropagation()}
                                 aria-label={tr('adminUsers.bulk.selectAccount', 'Select {{account}}', { account: pendingAccountName(u) })}
-                                className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-600 focus:ring-primary-600 focus:ring-offset-0"
+                                className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-500 focus:ring-primary-400 focus:ring-offset-0"
                               />
                             </td>
                             <td className="px-3 py-2.5">{u.name}</td>
@@ -953,7 +955,7 @@ export default function AdminUsers() {
                   type="button"
                   disabled={bulkCreateMutation.isPending}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs text-white hover:bg-primary-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs text-white hover-shade disabled:opacity-50"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   {bulkCreateMutation.isPending

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -33,6 +34,11 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
+	// a dashboard's annotations take one read made for everyone who may list what the timeline reads
+	if queryParamBool(r, "shared", false) && onlyParams(r, "cluster", "namespace", "shared", "hours", "limit", "type") && h.sharedTimeline(w, r, namespace, hours, limit) {
+		return
+	}
+
 	// read as the caller, so kept per identity: another user's answer is never served
 	cacheKey := h.svc.IdentityCacheKey(ctx, "timeline|ns|"+namespace+"|"+r.URL.RawQuery)
 
@@ -53,6 +59,23 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 
 	h.svc.Cache().Set(ctx, cacheKey, result, 30*time.Second)
 	response.JSON(w, http.StatusOK, result)
+}
+
+// sharedTimeline is the timeline through sharedForAll. One with a list it could not read is not whole.
+func (h *Handler) sharedTimeline(w http.ResponseWriter, r *http.Request, namespace string, hours, limit int) bool {
+	lists := []listNeeded{{"", "events", namespace}}
+	for _, resource := range []string{"deployments", "replicasets", "statefulsets", "daemonsets", "controllerrevisions"} {
+		lists = append(lists, listNeeded{"apps", resource, namespace})
+	}
+	eventType := timelineEventType(r)
+	key := fmt.Sprintf("timeline|%s|%d|%d|%s", namespace, hours, limit, eventType)
+	return h.sharedForAll(w, r, key, lists, func(ctx context.Context) (any, bool, error) {
+		result, err := h.svc.GetNamespaceTimeline(ctx, namespace, hours, limit, eventType)
+		if err != nil {
+			return nil, false, err
+		}
+		return result, result.Summary["rollouts_error"] == nil && result.Summary["not_read_in"] == nil, nil
+	})
 }
 
 // GetResourceTimeline handles GET /api/v1/cluster/namespaces/{namespace}/timeline/{kind}/{name}

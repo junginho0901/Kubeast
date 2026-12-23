@@ -83,7 +83,7 @@ async function activeModel(request: APIRequestContext, admin: string): Promise<{
   return (await request.get('/api/v1/ai/model-configs/active', { headers: bearer(admin) })).json()
 }
 
-async function auditRows(request: APIRequestContext, admin: string, action: string, since: string) {
+async function auditRows(request: APIRequestContext, admin: string, action: string, since: string): Promise<Array<Record<string, any>>> {
   const res = await request.get('/api/v1/auth/admin/audit-logs', { headers: bearer(admin), params: { action, since, limit: 50 } })
   expect(res.ok()).toBeTruthy()
   return (((await res.json()).items ?? []) as Array<Record<string, any>>).map((i) => ({ ...i, after: i.After ?? i.after ?? {} }))

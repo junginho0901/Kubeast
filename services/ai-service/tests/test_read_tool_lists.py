@@ -31,10 +31,22 @@ def test_the_read_roles_tools_are_the_read_only_tools():
     assert sorted({k for k in keys if keys.count(k) > 1}) == []
     assert [k for k in keys if not re.fullmatch(r"ai\.tool\.[a-z0-9_]+", k)] == []
     assert _apart({k.removeprefix("ai.tool.") for k in keys}) == ([], [])
-    # The Read role adds no tool to that list, and the investigator's token starts from it.
-    seeded = _strings(source, r'\{"Read", "[^"]*", append\(\[\]string\{(.*?)\}, ReadAIToolPermissions\.\.\.\)\}')
+    # The Read role adds no tool to that list but the modules' read tools, and the investigator's token starts from it.
+    seeded = _strings(source, r'\{"Read", "[^"]*", append\(append\(\[\]string\{(.*?)\}, ReadAIToolPermissions\.\.\.\), ModuleReadAIToolPermissions\.\.\.\)\}')
     assert [k for k in seeded if k.startswith("ai.tool")] == []
     assert re.search(r"var InvestigatorPermissions = append\(append\(\[\]string\{\}, ReadAIToolPermissions\.\.\.\), ", source)
+
+
+def test_the_read_roles_module_tools_are_the_modules_read_tools():
+    """The modules' read tools (aiTools that do not write, every contract of helm/kubeast/files/modules) are the Read
+    role's ModuleReadAIToolPermissions; none is a console read tool, so the investigator, whose token starts from
+    ReadAIToolPermissions, is offered none."""
+    from tests.module_tools_on import contract_tools
+
+    keys = _strings(SCHEMA.read_text(encoding="utf-8"), r"var ModuleReadAIToolPermissions = \[\]string\{(.*?)\n\}")
+    reads = sorted(t["name"] for tools in contract_tools().values() for t in tools if not t["writes"])
+    assert sorted(k.removeprefix("ai.tool.") for k in keys) == reads
+    assert set(reads) & READONLY_TOOL_NAMES == set()
 
 
 def test_tool_servers_read_role_has_the_read_only_tools():

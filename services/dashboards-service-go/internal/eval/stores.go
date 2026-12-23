@@ -51,6 +51,27 @@ func analyseLog(expr string) textFacts {
 	return f
 }
 
+var (
+	// a LogsQL stream matcher may quote a dotted name: {"k8s.namespace.name"="shop"}
+	vlMatcher = regexp.MustCompile(`"?([A-Za-z_][A-Za-z0-9_.]*)"?\s*(=~|!~|!=|=)\s*"`)
+	vlStats   = regexp.MustCompile(`(?i)\|\s*stats\b`)
+)
+
+// analyseLogsQL reads a LogsQL query by its surface as analyseLog does LogQL: its stream selectors and their names,
+// and whether it ends in a stats pipe (numbers) or draws log lines. There is no VictoriaLogs querier: grading only
+// recognises the query.
+func analyseLogsQL(expr string) textFacts {
+	f := textFacts{labels: map[string]bool{}, functions: map[string]bool{}, text: expr}
+	for _, sel := range logSelector.FindAllString(expr, -1) {
+		f.selectors++
+		for _, m := range vlMatcher.FindAllStringSubmatch(sel, -1) {
+			f.labels[m[1]] = true
+		}
+	}
+	f.metric = vlStats.MatchString(expr)
+	return f
+}
+
 func analyseTrace(expr string) textFacts {
 	f := textFacts{labels: map[string]bool{}, functions: map[string]bool{}, text: expr}
 	for _, sel := range logSelector.FindAllString(expr, -1) {

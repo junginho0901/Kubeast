@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
@@ -64,6 +65,11 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	if h.promNamespaceUnavailable(w, r) {
 		return
 	}
+	h.prometheusMetrics(w, r)
+}
+
+// prometheusMetrics is PrometheusMetrics past its door (the query pool's has its own, QueryPool.PrometheusMetrics).
+func (h *Handler) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	limit := boundedInt(r.URL.Query().Get("limit"), promNamesDefault, promNamesMax)
 	q := r.URL.Query()
 	var parts []string
@@ -74,7 +80,8 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	if q.Get("unlisted") == "1" {
 		startsMax = promNameStartsMax
 	}
-	metrics, total, starts, err := h.svc.PrometheusMetricNamesFor(r.Context(), q.Get("pattern"), parts, limit, startsMax)
+	ctx, partial := k8s.WithPartialNote(r.Context())
+	metrics, total, starts, err := h.svc.PrometheusMetricNamesFor(ctx, q.Get("pattern"), parts, limit, startsMax)
 	if err != nil {
 		h.handleError(w, err)
 		return
@@ -84,6 +91,9 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	if starts != nil {
 		answer["unlisted"] = starts
+	}
+	if warnings := partial(); warnings != nil {
+		answer["warnings"] = warnings
 	}
 	response.JSON(w, http.StatusOK, answer)
 }
@@ -95,6 +105,11 @@ func (h *Handler) PrometheusLabels(w http.ResponseWriter, r *http.Request) {
 	if h.promNamespaceUnavailable(w, r) {
 		return
 	}
+	h.prometheusLabels(w, r)
+}
+
+// prometheusLabels is PrometheusLabels past its door (the query pool's has its own, QueryPool.PrometheusLabels).
+func (h *Handler) prometheusLabels(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	label := strings.TrimSpace(q.Get("label"))
 	if label != "" && !promLabelName.MatchString(label) {
@@ -111,7 +126,8 @@ func (h *Handler) PrometheusLabels(w http.ResponseWriter, r *http.Request) {
 		since = min(d, promMaxWindow)
 	}
 	limit := boundedInt(q.Get("limit"), promValuesMax, promValuesMax)
-	vals, err := h.svc.PrometheusLabels(r.Context(), label, q.Get("selector"), since, limit)
+	ctx, partial := k8s.WithPartialNote(r.Context())
+	vals, err := h.svc.PrometheusLabels(ctx, label, q.Get("selector"), since, limit)
 	if err != nil {
 		h.handleError(w, err)
 		return
@@ -124,9 +140,13 @@ func (h *Handler) PrometheusLabels(w http.ResponseWriter, r *http.Request) {
 	if label != "" {
 		key = "values"
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{
+	answer := map[string]interface{}{
 		"available": true, "label": label, key: vals, "truncated": truncated, "since": since.String(),
-	})
+	}
+	if warnings := partial(); warnings != nil {
+		answer["warnings"] = warnings
+	}
+	response.JSON(w, http.StatusOK, answer)
 }
 
 // PrometheusRules — alerting and recording rules (?type=alert|record, ?rule=
@@ -147,6 +167,25 @@ func (h *Handler) PrometheusRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, http.StatusOK, map[string]interface{}{"available": true, "rules": rules, "shared": shared})
+}
+
+// PrometheusTSDBStatus — the store's heaviest metric and label names (one read in five minutes). A store shared with
+// other clusters would show theirs, so it answers "shared" and no list; the door already refuses a grant limited to
+// namespaces.
+func (h *Handler) PrometheusTSDBStatus(w http.ResponseWriter, r *http.Request) {
+	if h.promUnavailable(w, r) {
+		return
+	}
+	status, shared, err := h.svc.PrometheusTSDBStatus(r.Context())
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	if shared {
+		response.JSON(w, http.StatusOK, map[string]interface{}{"available": true, "shared": true})
+		return
+	}
+	response.JSON(w, http.StatusOK, map[string]interface{}{"available": true, "shared": false, "status": status})
 }
 
 // PrometheusTargets — scrape targets and their health; source says whether

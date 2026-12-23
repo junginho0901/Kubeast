@@ -40,7 +40,7 @@ const byPhase = (p: KPod) => !namesError(p) && !p.metadata.deletionTimestamp
 
 const rows = (page: Page) => page.locator('table tbody tr.cursor-pointer')
 const card = async (page: Page, label: RegExp) =>
-  Number(await page.locator('main').getByText(label, { exact: true }).locator('xpath=parent::div[count(*)=2]/*[2]').innerText())
+  Number(await page.locator('main').getByText(label, { exact: true }).locator('xpath=parent::*[self::div or self::button][count(*)=2]/*[2]').innerText())
 const search = (page: Page) => page.getByPlaceholder(/Search pods|파드/i)
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
@@ -98,7 +98,7 @@ test.describe('Pods list paged by the server', () => {
     await header.click()
     await header.click()
     const most = Math.max(...clusterPods().map(restarts))
-    await expect.poll(async () => Number(await rows(page).first().locator('td').nth(4).innerText()), { timeout: 10_000 }).toBe(most)
+    await expect.poll(async () => Number(await rows(page).first().locator('td').nth(5).innerText()), { timeout: 10_000 }).toBe(most)
   })
 
   test('a pod made and deleted with kubectl appears and goes within a poll', async ({ page }) => {
@@ -109,7 +109,7 @@ test.describe('Pods list paged by the server', () => {
       await expect(page.getByText('0 pods match.', { exact: true })).toBeVisible()
       kubectl(`-n default run ${name} --image=registry.k8s.io/pause:3.10 --restart=Never`)
       await expect(rows(page).filter({ hasText: name })).toHaveCount(1, { timeout: 15_000 })
-      await expect(rows(page).filter({ hasText: name }).locator('td').nth(3)).toHaveText(/Running|Pending|ContainerCreating/)
+      await expect(rows(page).filter({ hasText: name }).locator('td').nth(4)).toHaveText(/Running|Pending|ContainerCreating/)
       kubectl(`-n default delete pod ${name} --grace-period=0 --force --wait=false`)
       await expect(rows(page).filter({ hasText: name })).toHaveCount(0, { timeout: 15_000 })
     } finally {

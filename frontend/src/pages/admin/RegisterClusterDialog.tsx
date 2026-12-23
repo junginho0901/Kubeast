@@ -12,13 +12,16 @@ import { clustersApi, type ConnectionResult } from '@/services/api/clusters'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { NAME_MAX } from '@/utils/nameLimits'
+import PrepareClusterPanel from './PrepareClusterPanel'
+import RegisterCodeTab from './RegisterCodeTab'
 
 interface Props {
   onClose: () => void
-  onRegistered: (name: string) => void
+  // clusterId is given for a cluster registered from the CLI tab, so the page can open its Check
+  onRegistered: (name: string, clusterId?: string) => void
 }
 
-type Tab = 'external' | 'self'
+type Tab = 'external' | 'self' | 'cli'
 
 // Register a cluster (step 11). external = paste/upload a kubeconfig, test the
 // connection, then register. self = register the in-cluster ServiceAccount
@@ -37,12 +40,17 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const { data: deploymentMode } = useQuery({
+  const { data: deployment } = useQuery({
     queryKey: ['deployment-mode'],
     queryFn: () => clustersApi.getDeploymentMode(),
     staleTime: 5 * 60_000,
   })
-  const selfDisabled = deploymentMode === 'docker'
+  const selfDisabled = deployment?.mode === 'docker'
+  // the CLI tab exists only where the server says the registration codes are on; off (or not yet known) the window is what it was
+  const codesOn = deployment?.clusterRegisterCodes === true
+  const [showPrepare, setShowPrepare] = useState(false)
+  const [nameLocked, setNameLocked] = useState(false)
+  const activeTab: Tab = tab === 'cli' && !codesOn ? 'external' : tab
 
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -112,15 +120,17 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
           <button type="button" onClick={onClose} className={modalButton.cancel} disabled={submitting}>
             {tr('common.cancel', 'Cancel')}
           </button>
-          <button type="button" data-testid="register-submit" onClick={register} disabled={!canRegister || submitting} className={modalButton.primary}>
-            {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            {tr('cluster.register.submit', 'Register')}
-          </button>
+          {activeTab !== 'cli' && (
+            <button type="button" data-testid="register-submit" onClick={register} disabled={!canRegister || submitting} className={modalButton.primary}>
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {tr('cluster.register.submit', 'Register')}
+            </button>
+          )}
         </>
       }
     >
         <div className="flex gap-2 border-b border-slate-700">
-          <button type="button" className={tabClass(tab === 'external')} onClick={() => setTab('external')}>
+          <button type="button" data-testid="register-tab-external" className={tabClass(activeTab === 'external')} onClick={() => setTab('external')} disabled={nameLocked}>
             {tr('cluster.register.external', 'External')}
           </button>
           <button
@@ -128,11 +138,16 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
             data-testid="register-tab-self"
             className={tabClass(tab === 'self')}
             onClick={() => !selfDisabled && setTab('self')}
-            disabled={selfDisabled}
+            disabled={selfDisabled || nameLocked}
             title={selfDisabled ? tr('cluster.register.selfDockerDisabled', 'Not available in docker mode') : ''}
           >
             {tr('cluster.register.self', 'This cluster (self)')}
           </button>
+          {codesOn && (
+            <button type="button" data-testid="register-tab-cli" className={tabClass(activeTab === 'cli')} onClick={() => setTab('cli')}>
+              {tr('cluster.register.cli.tab', 'CLI')}
+            </button>
+          )}
         </div>
 
         <div className="py-4 space-y-4">
@@ -145,12 +160,15 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
               value={displayName}
               maxLength={NAME_MAX}
               onChange={(e) => setDisplayName(e.target.value)}
+              disabled={nameLocked}
               placeholder="prod-seoul"
               className="w-full rounded-lg bg-slate-900 border border-control px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
             />
           </div>
 
-          {tab === 'external' ? (
+          {activeTab === 'cli' ? (
+            <RegisterCodeTab displayName={displayName} onLocked={setNameLocked} onRegistered={onRegistered} />
+          ) : activeTab === 'external' ? (
             <>
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -212,14 +230,29 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                   </span>
                 )}
               </div>
+              <div>
+                <button type="button" data-testid="register-prepare-toggle" aria-expanded={showPrepare} onClick={() => setShowPrepare((v) => !v)} className="text-xs text-primary-400 hover:text-primary-300">
+                  {tr('cluster.register.prepare.title', 'Prepare the cluster')}
+                </button>
+                {showPrepare && (
+                  <div className="mt-2">
+                    <PrepareClusterPanel eks={test} idPrefix="register-prepare" />
+                  </div>
+                )}
+              </div>
             </>
           ) : (
-            <p className="text-sm text-yellow-300/90 bg-yellow-900/20 border border-yellow-800/40 rounded-lg px-3 py-2">
-              {tr(
-                'cluster.register.selfWarning',
-                'Registers the in-cluster ServiceAccount as a managed cluster — this may be a production cluster. Confirm the ServiceAccount permissions.',
-              )}
-            </p>
+            <>
+              <p className="text-sm text-yellow-300/90 bg-yellow-900/20 border border-yellow-800/40 rounded-lg px-3 py-2">
+                {tr(
+                  'cluster.register.selfWarning',
+                  'Registers the in-cluster ServiceAccount as a managed cluster — this may be a production cluster. Confirm the ServiceAccount permissions.',
+                )}
+              </p>
+              <p className="text-[11px] text-slate-500" data-testid="register-self-rbac-note">
+                {tr('cluster.register.prepare.selfNote', 'The chart applies the RBAC to the cluster Kubeast runs in; there is nothing to prepare here.')}
+              </p>
+            </>
           )}
 
         </div>

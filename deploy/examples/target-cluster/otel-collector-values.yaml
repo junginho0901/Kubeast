@@ -1,0 +1,60 @@
+# open-telemetry/opentelemetry-collector 0.184.3, contrib image, one pod per node: the node's container logs to Loki over OTLP.
+#   helm install otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 \
+#     -n otel --create-namespace -f deploy/examples/target-cluster/otel-collector-values.yaml
+# Replace CLUSTER_NAME with the value of features.logSearch.clusters (the same value goes in Admin → Clusters → Edit → Log
+# search → Cluster label). The container parser reads the namespace, pod and container from the file path, so the
+# collector needs no Kubernetes API access; Loki then labels the streams k8s_cluster_name, k8s_namespace_name,
+# k8s_pod_name and k8s_container_name, the names Kubeast reads by default. docs/target-stack.md#loki-and-collector.
+mode: daemonset
+image:
+  repository: otel/opentelemetry-collector-contrib
+command:
+  name: otelcol-contrib
+config:
+  receivers:
+    jaeger: null
+    prometheus: null
+    zipkin: null
+    otlp: null
+    file_log:
+      include: [/var/log/pods/*/*/*.log]
+      exclude: [/var/log/pods/otel_*/*/*.log, /var/log/pods/loki_*/*/*.log]
+      start_at: end
+      include_file_path: true
+      operators:
+        - type: container
+  processors:
+    memory_limiter: null
+    resource:
+      attributes:
+        - {key: k8s.cluster.name, value: CLUSTER_NAME, action: upsert}
+    batch:
+      timeout: 2s
+  exporters:
+    debug: null
+    otlp_http:
+      endpoint: http://loki.loki.svc:3100/otlp
+  service:
+    pipelines:
+      logs:
+        receivers: [file_log]
+        processors: [resource, batch]
+        exporters: [otlp_http]
+      traces: null
+      metrics: null
+# /var/log/pods is readable by root only on many nodes
+securityContext:
+  runAsUser: 0
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+    add: [DAC_READ_SEARCH]
+extraVolumes:
+  - name: pods
+    hostPath: {path: /var/log/pods}
+extraVolumeMounts:
+  - {name: pods, mountPath: /var/log/pods, readOnly: true}
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}

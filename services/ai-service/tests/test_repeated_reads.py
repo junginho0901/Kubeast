@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.security import TokenPayload
 from app.services import claude_code
 from app.services.ai import repeats
 from app.services.investigation import prompt as inv_prompt
@@ -299,6 +300,7 @@ class _Cluster:
         self.asked = []  # what reached tool-server
         self.hold = {}  # a read that waits here after it read: its number among those asked → the event
         self.user_role, self.tool_server = "admin", SimpleNamespace(last_redacted=None)
+        self.token = TokenPayload(user_id="u1", role="admin", permissions=("*",))
 
     def _is_tool_allowed(self, name):
         return True
@@ -426,6 +428,22 @@ async def test_a_write_that_waits_for_its_approval_leaves_the_kept_answers(monke
                                {"resource_name": "web", "replicas": 3}, iteration=2, audit_actor=ACTOR, audit_http=None, call_id=1, repeats=guard)
     await _ask(service, guard, ctx, 3)
     assert service.asked == ["k8s_get_resources"]
+
+
+@pytest.mark.asyncio
+async def test_the_row_of_a_kept_answer_says_it_was_kept(monkeypatch):
+    from app.services.ai_service import ToolContext
+
+    from app.services.ai import streaming
+
+    rows = _patch_audit(monkeypatch)
+    service, ctx = _Cluster(), ToolContext("s1")
+    # the same read twice, then one that does go to the cluster
+    for step, args in enumerate((PODS, PODS, {"resource_type": "nodes"}), start=1):
+        await streaming._call_tool(service, None, None, "s1", [], ctx, "k8s_get_resources", dict(args), iteration=step,
+                                   audit_actor=ACTOR, audit_http=None, call_id=step)
+    assert service.asked == ["k8s_get_resources"] * 2
+    assert [r["after"].get("cached") for r in rows] == [None, True, None]
 
 
 @pytest.mark.asyncio

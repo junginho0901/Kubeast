@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kindUp, needsKind } from './kind-up'
 
 // Numbers and values on screen are the ones the cluster reports (re-QA #30
 // #31 #32 #33 #35 #36 #40 #59): each test reads the same thing through
@@ -182,6 +183,7 @@ test.describe('data display matches the cluster', () => {
     test.skip(external.length === 0, 'no external cluster registered')
     const servers: Record<string, string> = {}
     for (const c of external) {
+      test.skip(c.id === 'test2' && !kindUp(c.id), needsKind(c.id))
       const res = await request.post(`/api/v1/clusters/${c.id}/test`, { headers })
       const body = await res.json()
       expect(body.healthy, `${c.id}: ${body.message ?? ''}`).toBeTruthy()

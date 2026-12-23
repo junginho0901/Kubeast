@@ -154,7 +154,7 @@ export function boxPageLayer(page: number, totalPages: number, total: number, bo
   const searched = search ? ` · search '${search}'` : ''
   const each = boxes.map((b) => `${b.node}${notReadyText(b.status)} ${b.shown < b.total ? `Pod: ${b.shown} of ${b.total}` : `Pod: ${b.total}`}`)
   return {
-    source: 'ClusterViewNodeBoxes',
+    source: 'ClusterViewNodeBoxes', part: true,
     summary: `cluster view Node boxes page ${page}/${totalPages} — Node: ${total} in all, ${start + 1}-${end}${searched}: ${each.join(', ')}`,
     data: {
       node_boxes: {
@@ -195,7 +195,7 @@ export function nodeViewLayer(v: NodeViewShown): AIContextInput {
       : v.gone === 'filtered' ? ` · Pod ${v.focus} opened by search: outside the Namespace filter`
         : ` · Pod ${v.focus} opened by search`
   return {
-    source: 'ClusterViewNodePods',
+    source: 'ClusterViewNodePods', part: true,
     summary: `cluster view only Node ${v.node}${notReadyText(v.status)} page ${v.page}/${v.totalPages}${only} — ${range}${searched}${focus}`,
     data: {
       node_view: {
@@ -214,7 +214,7 @@ export function nodeViewLayer(v: NodeViewShown): AIContextInput {
 // What the floating chat is told of a node's own view whose node the cluster does not list (a link of another cluster).
 export function nodeMissingLayer(node: string): AIContextInput {
   return {
-    source: 'ClusterViewNodePods',
+    source: 'ClusterViewNodePods', part: true,
     summary: `cluster view only Node ${node} — this cluster has no such Node`,
     data: { node_view: { node, missing: true } },
   }

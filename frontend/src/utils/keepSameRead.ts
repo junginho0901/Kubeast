@@ -1,5 +1,7 @@
 import { hashKey, type QueryKey } from '@tanstack/react-query'
 
+import { noteRead } from '@/services/refusedDown'
+
 // placeholderData for a list whose key holds its page. keepPreviousData gives the last answer of any key while a new
 // key loads, as a success with isPlaceholderData, so a screen that reads isLoading draws another filter's, search's or
 // cluster's rows as the new one's answer. This gives it only when the previous key differs in `page` alone; for another
@@ -8,6 +10,8 @@ import { hashKey, type QueryKey } from '@tanstack/react-query'
 // field of an object in the key.
 export function keepSameRead(key: QueryKey, page: ReadonlyArray<number | string>) {
   const want = readOf(key, page)
+  // the cache takes down every page of a read that was refused (services/refusedDown), so none stands in for another
+  noteRead(key, want)
   return <T>(previous: T | undefined, previousQuery?: { queryKey: QueryKey }): T | undefined =>
     previousQuery !== undefined && readOf(previousQuery.queryKey, page) === want ? previous : undefined
 }

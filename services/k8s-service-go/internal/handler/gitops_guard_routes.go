@@ -93,6 +93,7 @@ var gitopsWritePermissions = map[string]string{
 	"POST /api/v1/namespaces/{namespace}/deployments/{name}/restart":                "resource.deployment.edit",
 	"POST /api/v1/namespaces/{namespace}/deployments/{name}/rollback":               "resource.workload.rollback",
 	"POST /api/v1/namespaces/{namespace}/optimization/resize":                       "resource.pod.edit",
+	"POST /api/v1/namespaces/{namespace}/pods/{name}/evict":                         "resource.pod.delete",
 	"POST /api/v1/namespaces/{namespace}/statefulsets/{name}/restart":               "resource.statefulset.edit",
 	"POST /api/v1/namespaces/{namespace}/statefulsets/{name}/rollback":              "resource.workload.rollback",
 	"POST /api/v1/namespaces/{namespace}/yaml/apply":                                "resource.namespace.edit",

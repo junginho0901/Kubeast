@@ -47,6 +47,12 @@ for tag in $tags; do
     echo "$tag: $(grep -m1 -A1 Error <<<"$reuse" | tr -s ' \n' ' ') — if it is a values path this chart added, add it to templates/checks/upgrade-values.yaml"
     fail=1
   fi
+  # templates/modules renders before templates/checks: a module turned on in the same upgrade gets the hint too.
+  if [ "$rendered" -ne 0 ]; then
+    on=$(helm template kubeast "$work/chart" "${args[@]}" --set modules.dashboards.enabled=true 2>&1)
+    grep -q "come from an earlier Kubeast chart" <<<"$on" ||
+      { echo "$tag: with modules.dashboards.enabled: $(grep -m1 -A1 Error <<<"$on" | tr -s ' \n' ' ')"; fail=1; }
+  fi
 done
 # A values file copied from `helm show values` of a published release holds the image tag and chartVersion the release
 # workflow wrote into it (0.7.6 and earlier no chartVersion). Passed with -f to this chart published the same way, it

@@ -8,7 +8,9 @@ vi.mock('@/services/api/client', () => ({ client: { post: (...args: unknown[]) =
 import { aiApi } from '@/services/api/ai'
 import { ApprovalCard } from './ApprovalCard'
 
-beforeEach(() => post.mockClear())
+beforeEach(() => {
+  post.mockClear()
+})
 
 describe('rejecting a tool call', () => {
   it('sends no body without a reason, as before', async () => {

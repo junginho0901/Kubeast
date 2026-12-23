@@ -1,0 +1,12 @@
+{
+  "task": "adjust",
+  "text": "this is memory in bytes, show it in bytes units",
+  "panel": {
+    "kind": "timeseries", "title": "Memory", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "sum(container_memory_working_set_bytes)" }],
+    "error": ""
+  },
+  "metrics": [],
+  "expect": { "actions": [{ "id": "set_unit", "unit_in": ["bytes", "decbytes"] }] },
+  "reference": { "say": "The unit is bytes.", "actions": [{ "id": "set_unit", "args": { "unit": "bytes" } }], "ask": [] }
+}

@@ -122,7 +122,8 @@ func (h *Handler) PodExecWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("pod exec attached", "pod", podName, "namespace", namespace, "container", container)
-	if err := streamShell(ctx, conn, readFrames(ctx, conn), cfg, execURL(cs, namespace, podName, container, command), rec, r.URL.Query().Get("lang")); err != nil {
+	if err := streamShell(ctx, conn, readFrames(ctx, conn), cfg, execURL(cs, namespace, podName, container, command), rec, r.URL.Query().Get("lang"),
+		shellOptions{firstEnter: true, hangup: true, stdin: true, tty: true}); err != nil {
 		slog.Error("failed to connect to K8s API", "err", execError(err))
 		if ctx.Err() == nil {
 			failed(err)

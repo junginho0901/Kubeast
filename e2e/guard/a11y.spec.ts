@@ -28,7 +28,7 @@ import { BASE, CLUSTER, DRAWER, DRAWERS, ROLES, SIDEBAR, applyFixtures, drawerTa
 // exempt file does not name, baseline or not. E2E_A11Y_OUT=<dir> keeps the tables. Without a baseline file it reports.
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const MODES = ['default', 'dark', 'light', 'contrast'] as const
+const MODES = ['default', 'dark', 'light', 'hc'] as const
 const CONTRAST_RULES = ['color-contrast', 'color-contrast-enhanced', 'link-in-text-block']
 const VIEWPORT = { width: 1440, height: 900 }
 const AT_ONCE = 2
@@ -211,7 +211,7 @@ async function look(context: BrowserContext, job: Job): Promise<Screen> {
   const page = await context.newPage()
   try {
     await open(page, job)
-    const contrast = job.mode === 'contrast'
+    const contrast = job.mode === 'hc'
     const controls = contrast ? [] : (await page.evaluate(probeControls, { max: MAX_CONTROLS, drawer: DRAWER })) as Control[]
     // options() first: it replaces every option, the runOnly withTags() sets too, and axe then runs every rule it has
     const builder = new AxeBuilder({ page }).options({ resultTypes: contrast ? ['violations', 'incomplete', 'passes'] : ['violations', 'incomplete'] })
@@ -221,6 +221,11 @@ async function look(context: BrowserContext, job: Job): Promise<Screen> {
     }
     const nodes: { kind: 'violation' | 'incomplete'; rule: string; impact: string; target: string | null; extra: string }[] = []
     for (const v of axe.violations) for (const n of v.nodes) nodes.push({ kind: 'violation', rule: v.id, impact: n.impact ?? '', target: lastSelector(n.target), extra: '' })
+    // High contrast is held to SC 1.4.6 (7:1, large text 4.5:1): axe's enhanced rule is outside the A and AA tags
+    if (job.mode === 'hc') {
+      const enhanced = await new AxeBuilder({ page }).withRules(['color-contrast-enhanced']).analyze()
+      for (const v of enhanced.violations) for (const n of v.nodes) nodes.push({ kind: 'violation', rule: v.id, impact: n.impact ?? '', target: lastSelector(n.target), extra: '' })
+    }
     for (const v of axe.incomplete) for (const n of v.nodes) {
       const data = ((n.any && n.any[0]) || { data: null }).data as { messageKey?: string } | null
       nodes.push({ kind: 'incomplete', rule: v.id, impact: n.impact ?? '', target: lastSelector(n.target), extra: data?.messageKey ?? '' })
@@ -307,11 +312,10 @@ test.describe('accessibility — WCAG 2.2 A and AA by axe-core, and the size of 
     const contexts = new Map<Mode, BrowserContext>()
     for (const mode of MODES) {
       const context = await browser.newContext({ storageState: { cookies: state.cookies, origins: [] }, viewport: VIEWPORT, locale: 'en-US', timezoneId: 'UTC' })
-      // the app's own way: the default mode is no key at all (utils/colorMode.ts)
+      // the app's own way: a chosen mode is stored, the default too (utils/colorMode.ts)
       await context.addInitScript(({ kept, mode }) => {
         for (const kv of kept) localStorage.setItem(kv.name, kv.value)
-        if (mode === 'default') localStorage.removeItem('kubeast.colorMode')
-        else localStorage.setItem('kubeast.colorMode', mode)
+        localStorage.setItem('kubeast.colorMode', mode)
       }, { kept, mode })
       contexts.set(mode, context)
     }

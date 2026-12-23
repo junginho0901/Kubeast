@@ -141,9 +141,9 @@ def path_for(directory: Path, tool: str, digest: str) -> Path:
 
 
 def recordable(tool: str) -> bool:
-    from app.services.tool_whitelists import ACTION_TOOL_NAMES, WRITE_TOOL_NAMES
+    from app.services.tool_whitelists import ACTION_TOOL_NAMES, is_write_tool
 
-    return tool not in WRITE_TOOL_NAMES and tool not in ACTION_TOOL_NAMES
+    return not is_write_tool(tool) and tool not in ACTION_TOOL_NAMES
 
 
 def _mask_options():

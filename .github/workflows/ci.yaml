@@ -33,8 +33,11 @@ jobs:
           - services/deploy-service-go
           - services/dashboards-service-go
           - services/ci-controller-go
+          - sdk/go/dashboards
           # tests only: services/pkg/netpol against netpol-analyzer
           - services/netpol-oracle
+          # tests only: k8s-service's namespace scope (internal/promscope) against Prometheus's engine
+          - services/k8s-service-go/internal/promscope/oracle
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -47,9 +50,10 @@ jobs:
       - name: vet
         working-directory: ${{ matrix.module }}
         run: go vet ./...
+      # k8s-service's handler package takes 5 to 6 minutes on a laptop, near go's own limit of 10 on a runner
       - name: test
         working-directory: ${{ matrix.module }}
-        run: go test ./...
+        run: go test -timeout 20m ./...
       # The first rows' test faults (internal/ws/shared_first_rows_hooks.go, build tag firstrows_testhooks) are in a test
       # build alone: the server built without the tag holds none of their names, and one built with it holds them, so
       # the check does not pass for a name it cannot see.
@@ -84,8 +88,8 @@ jobs:
   go-race:
     name: go race (k8s-service ws + handler)
     runs-on: ubuntu-latest
-    # time not measured yet: the internal/k8s step's 20 m test limit and the other steps; a hang stops here, not at 6 hours
-    timeout-minutes: 40
+    # 22 minutes of steps on a laptop (internal/handler 7, internal/k8s 8); a hang stops here, not at 6 hours
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -100,14 +104,19 @@ jobs:
       - name: internal/streamcap and internal/sharedwatch
         working-directory: services/k8s-service-go
         run: go test -race ./internal/streamcap/ ./internal/sharedwatch/
+      # -short leaves out the tests that hold what a big read allocates (under -race it allocates more), which the go job runs
       - name: internal/handler
         working-directory: services/k8s-service-go
-        run: go test -race ./internal/handler/
+        run: go test -race -short -timeout 30m ./internal/handler/
       # the crowds of the shared list reads (handler.SharedList), whose waiters a read of another request answers, and
       # the live lists' first rows read in the same one read
       - name: internal/routes shared list reads
         working-directory: services/k8s-service-go
         run: go test -race -run 'SharedList|FirstRows' ./internal/routes/
+      # the alert store's configuration read, kept 30 s and made once of the askers at the same time
+      - name: internal/alerts
+        working-directory: services/k8s-service-go
+        run: go test -race ./internal/alerts/
       - name: internal/nodeshells and internal/drains
         working-directory: services/k8s-service-go
         run: go test -race ./internal/nodeshells/ ./internal/drains/
@@ -324,6 +333,18 @@ jobs:
       - name: values schema up to date
         if: ${{ !cancelled() }}
         run: scripts/chart-values-schema.sh
+      # A number of a million or more of a values file is printed in full, never as 1e+06.
+      - name: large numbers are printed in full
+        if: ${{ !cancelled() }}
+        run: scripts/chart-large-integers.py
+      # The fix Admin → Clusters → Check shows for a Read group that may not get a store Service is what this template renders.
+      - name: viewer proxy fix matches the chart
+        if: ${{ !cancelled() }}
+        run: scripts/check-viewer-proxy-fixture.sh
+      # The ConfigMap the Register cluster window reads holds what scripts/render-target-rbac.sh renders.
+      - name: target RBAC ConfigMap equals the script
+        if: ${{ !cancelled() }}
+        run: scripts/check-target-rbac-list.sh
       # A module's gateway locations come from its contract's api: a copy of the chart with one, turned off and on.
       - name: module gateway locations
         if: ${{ !cancelled() }}
@@ -469,6 +490,7 @@ jobs:
           - services/deploy-service-go
           - services/dashboards-service-go
           - services/ci-controller-go
+          - sdk/go/dashboards
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # govulncheck also reports standard-library advisories for the toolchain

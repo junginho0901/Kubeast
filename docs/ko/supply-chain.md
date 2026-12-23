@@ -2,7 +2,7 @@
 
 # 공급망: 스캔, SBOM, 출처 증명, 서명
 
-릴리스 워크플로 `.github/workflows/release.yaml`은 `v*` 태그마다 ghcr.io에 이미지 7개를 게시합니다. Claude Code를 내장한 ai-service 이미지도 `kubeast-ai-service:vX.Y.Z-claude-code`라는 이름으로 함께 게시합니다.
+릴리스 워크플로 `.github/workflows/release.yaml`은 `v*` 태그마다 ghcr.io에 이미지 8개를 게시합니다. Claude Code를 내장한 ai-service 이미지도 `kubeast-ai-service:vX.Y.Z-claude-code`라는 이름으로 함께 게시합니다.
 `ai.providers.claudeCode.enabled`를 켜면 차트는 Claude Code를 내장한 이미지를 선택합니다. SBOM은 플랫폼별 아티팩트로 확인할 수 있습니다. amd64용은 `sbom-ai-service-claude-code.spdx.json`, arm64용은 `sbom-ai-service-claude-code-arm64.spdx.json`입니다.
 
 - 이미지를 digest로 먼저 push합니다. 이후 검사는 모두 같은 digest를 대상으로 합니다.

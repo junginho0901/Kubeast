@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -56,6 +57,98 @@ func TestAStoresOwn401BehindTheProxyIsA502NotASignOut(t *testing.T) {
 		if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "itself: Unauthorized") {
 			t.Errorf("%s: %d %s", target, w.Code, w.Body)
 		}
+	}
+}
+
+// The same store's own 401 or 403 on /healthz, where OpenCost is looked for: the search could not tell, which is a 502
+// with the Service's words and a status that is not "refused", never the person's sign-out or a refusal.
+func TestOpenCostOwn401Or403OnHealthzIsAFailedCheckNotARefusal(t *testing.T) {
+	t.Setenv("COST_ENABLED", "true")
+	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch p := r.URL.Path; {
+			case p == "/api/v1/namespaces/opencost/services":
+				_, _ = w.Write([]byte(`{"kind":"ServiceList","apiVersion":"v1","items":[{"metadata":{"name":"opencost","namespace":"opencost"},"spec":{"ports":[{"port":9003}]}}]}`))
+			case strings.HasSuffix(p, "/services"):
+				_, _ = w.Write([]byte(`{"kind":"ServiceList","apiVersion":"v1","items":[]}`))
+			case p == "/api/v1/namespaces/opencost/services/opencost:9003/proxy/healthz":
+				w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+				w.WriteHeader(code)
+				_, _ = w.Write([]byte("Unauthorized"))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}`))
+			}
+		}))
+		h := metricsHandler(t, api.URL)
+		everything := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}
+		w := httptest.NewRecorder()
+		h.GetCost(w, logSearchRequestAs("/api/v1/cost?window=24h", "c1", "", everything))
+		if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "could not check for OpenCost") || !strings.Contains(w.Body.String(), "itself: Unauthorized") {
+			t.Errorf("/cost with healthz %d: %d %s", code, w.Code, w.Body)
+		}
+		w = httptest.NewRecorder()
+		h.GetCostStatus(w, logSearchRequestAs("/api/v1/cost/status", "c1", "", everything))
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"check_failed":true`) || !strings.Contains(w.Body.String(), `"refused":false`) {
+			t.Errorf("/cost/status with healthz %d: %d %s", code, w.Code, w.Body)
+		}
+		api.Close()
+	}
+}
+
+// A search for OpenCost that could not look answers with the code the search's failure deserves (403 refused, 504 time
+// out, 503 no endpoint, else 502), never the cause's own 404, 401 or 400: those would read as not found, a sign-out and
+// a bad request.
+func TestOpenCostCheckFailureNeverLeaksItsCauseStatus(t *testing.T) {
+	t.Setenv("COST_ENABLED", "true")
+	status := func(code int, reason string) string {
+		return `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"` + reason + `","code":` + strconv.Itoa(code) + `}`
+	}
+	cases := []struct {
+		name         string
+		listCode     int
+		listReason   string
+		healthzCode  int
+		healthzReson string
+		want         int
+	}{
+		{"list 401", 401, "Unauthorized", 0, "", http.StatusBadGateway},
+		{"list 403", 403, "Forbidden", 0, "", http.StatusForbidden},
+		{"list 400", 400, "BadRequest", 0, "", http.StatusBadGateway},
+		{"healthz 404 from the API server", 0, "", 404, "NotFound", http.StatusBadGateway},
+		{"healthz 401 from the API server", 0, "", 401, "Unauthorized", http.StatusBadGateway},
+		{"healthz 400 from the API server", 0, "", 400, "BadRequest", http.StatusBadGateway},
+		{"healthz 503 no endpoints", 0, "", 503, "ServiceUnavailable", http.StatusServiceUnavailable},
+		{"healthz 504", 0, "", 504, "Timeout", http.StatusGatewayTimeout},
+	}
+	for _, c := range cases {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch p := r.URL.Path; {
+			case p == "/api/v1/namespaces/opencost/services" && c.listCode != 0:
+				w.WriteHeader(c.listCode)
+				_, _ = w.Write([]byte(status(c.listCode, c.listReason)))
+			case p == "/api/v1/namespaces/opencost/services":
+				_, _ = w.Write([]byte(`{"kind":"ServiceList","apiVersion":"v1","items":[{"metadata":{"name":"opencost","namespace":"opencost"},"spec":{"ports":[{"port":9003}]}}]}`))
+			case strings.HasSuffix(p, "/services"):
+				_, _ = w.Write([]byte(`{"kind":"ServiceList","apiVersion":"v1","items":[]}`))
+			case p == "/api/v1/namespaces/opencost/services/opencost:9003/proxy/healthz":
+				w.WriteHeader(c.healthzCode)
+				_, _ = w.Write([]byte(status(c.healthzCode, c.healthzReson)))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(status(404, "NotFound")))
+			}
+		}))
+		h := metricsHandler(t, api.URL)
+		everything := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}
+		w := httptest.NewRecorder()
+		h.GetCost(w, logSearchRequestAs("/api/v1/cost?window=24h", "c1", "", everything))
+		if w.Code != c.want || !strings.Contains(w.Body.String(), "could not check for OpenCost") {
+			t.Errorf("%s: %d %s, want %d", c.name, w.Code, w.Body, c.want)
+		}
+		api.Close()
 	}
 }
 

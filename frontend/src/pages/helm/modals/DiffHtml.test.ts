@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
 import { createElement } from 'react'
+import { srcSources } from '@/testing/srcFiles'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { html as diffToHtml, parse, type Diff2HtmlConfig } from 'diff2html'
 import { ColorSchemeType, OutputFormatType } from 'diff2html/lib/types'
@@ -153,10 +152,7 @@ describe('a big Helm diff', () => {
 
 describe('the frontend', () => {
   it('sets no element\'s HTML from a string', () => {
-    const src = join(process.cwd(), 'src')
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []))
-    const setters = files(src).filter((f) => /dangerouslySetInnerHTML|\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write\b/.test(readFileSync(f, 'utf8')))
-    expect(setters.map((f) => relative(src, f))).toEqual([])
+    const setters = srcSources().filter((f) => /\.tsx?$/.test(f.rel) && /dangerouslySetInnerHTML|\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write\b/.test(f.text))
+    expect(setters.map((f) => f.rel)).toEqual([])
   })
 })

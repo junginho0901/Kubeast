@@ -11,6 +11,11 @@
       "pr": "#377"
     },
     {
+      "path": "/admin/clusters#stores",
+      "reason": "The Data sources entry of the dashboards module opens the admin clusters screen at its stores section: an admin screen, nothing on it goes to the model (utils/aiContext/privateScreens.ts, PageContextProvider).",
+      "pr": "#377"
+    },
+    {
       "path": "/admin/users",
       "reason": "An admin screen: nothing on it goes to the model (utils/aiContext/privateScreens.ts, PageContextProvider).",
       "pr": "#377"
@@ -55,5 +60,6 @@
       "reason": "An admin screen: nothing on it goes to the model (utils/aiContext/privateScreens.ts, PageContextProvider).",
       "pr": "#377"
     }
-  ]
+  ],
+  "readsNothing": []
 }

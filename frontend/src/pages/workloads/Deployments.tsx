@@ -23,10 +23,14 @@ import { applyDeploymentWatchEvent } from './deployments/deploymentWatchNormaliz
 import { DeploymentFilters } from './deployments/DeploymentFilters'
 import { DeploymentTable } from './deployments/DeploymentTable'
 import { workloadStatusText } from '@/utils/workloadStatus'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
+import { StatCards } from '@/components/StatCards'
+import { useStateParam } from '@/hooks/useStateParam'
+import { DEPLOYMENT_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
 
 export default function Deployments() {
   const queryClient = useQueryClient()
@@ -36,7 +40,8 @@ export default function Deployments() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
+  const [stateFilter, setStateFilter] = useStateParam(stateIds(DEPLOYMENT_STATES))
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -49,6 +54,7 @@ export default function Deployments() {
   })
 
   const { data: deployments, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'deployments', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -84,27 +90,17 @@ export default function Deployments() {
     )
   }, [deployments, searchQuery, t])
 
+  // the cards count the searched rows before a state is applied; the filter a pressed card makes is the same function
   const summary = useMemo(() => {
-    const total = filteredDeployments.length
-    let healthy = 0
-    let degraded = 0
-    let unavailable = 0
-
-    for (const dep of filteredDeployments) {
-      const status = dep.status || computeDeploymentStatus(dep.replicas || 0, dep.ready_replicas || 0)
-      const bucket = classifyDeploymentStatus(status, dep)
-      if (bucket === 'healthy') healthy += 1
-      else if (bucket === 'unavailable') unavailable += 1
-      else degraded += 1
-    }
-
-    return { total, healthy, degraded, unavailable }
+    const counts = stateCounts(filteredDeployments, DEPLOYMENT_STATES)
+    return { total: filteredDeployments.length, healthy: counts.healthy, degraded: counts.degraded, unavailable: counts.unavailable }
   }, [filteredDeployments])
   const cards = countsOf(deployments, summary)
+  const stateDeployments = useMemo(() => rowsInState(filteredDeployments, DEPLOYMENT_STATES, stateFilter), [filteredDeployments, stateFilter])
 
   const sortedDeployments = useMemo(() => {
-    if (!sortKey) return filteredDeployments
-    const list = [...filteredDeployments]
+    if (!sortKey) return stateDeployments
+    const list = [...stateDeployments]
 
     const getValue = (dep: DeploymentInfo): string | number => {
       switch (sortKey) {
@@ -138,7 +134,7 @@ export default function Deployments() {
         : String(bv).localeCompare(String(av))
     })
     return list
-  }, [filteredDeployments, sortDir, sortKey])
+  }, [stateDeployments, sortDir, sortKey])
 
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
     recalculationKey: sortedDeployments.length,
@@ -147,7 +143,7 @@ export default function Deployments() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -160,10 +156,20 @@ export default function Deployments() {
     return sortedDeployments.slice(start, start + rowsPerPage)
   }, [sortedDeployments, currentPage, rowsPerPage])
 
+  const bulk = useBulkList<DeploymentInfo>({
+    kind: 'Deployment',
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    rows: sortedDeployments,
+    complete: Array.isArray(deployments),
+    pageRows: pagedDeployments,
+    target: workloadTarget,
+    reread: noReread,
+  })
+
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(deployments)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const unhealthy = summary.degraded + summary.unavailable
     const prefix = summary.unavailable > 0 ? '⚠️ ' : ''
     const summaryText = `${prefix}${nsLabel} Deployment: ${summary.total} (Healthy ${summary.healthy}${unhealthy ? `, problem ${unhealthy}` : ''})`
@@ -178,9 +184,11 @@ export default function Deployments() {
       summary: summaryText,
       data: {
         filters: {
-          namespace: selectedNamespace,
+          namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace,
           search: searchQuery || undefined,
+          state: stateFilter ?? undefined,
         },
+        ...bulk.chat,
         stats: {
           total: summary.total,
           healthy: summary.healthy,
@@ -214,7 +222,7 @@ export default function Deployments() {
         }),
       },
     }
-  }, [deployments, pagedDeployments, sortedDeployments.length, currentPage, rowsPerPage, selectedNamespace, searchQuery, summary])
+  }, [deployments, pagedDeployments, sortedDeployments.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -253,7 +261,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('deployments.title', 'Deployments')}</h1>
@@ -292,29 +300,24 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('deployments.searchPlaceholder', 'Search deployments by name, namespace, image or status...')}
         allNamespacesLabel={tr('deployments.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('deployments.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-emerald-300">{tr('deployments.stats.healthy', 'Healthy')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.healthy}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-amber-300">{tr('deployments.stats.degraded', 'Degraded')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.degraded}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-red-300">{tr('deployments.stats.unavailable', 'Unavailable')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.unavailable}</p>
-        </div>
-      </div>
+      <StatCards
+        cards={[
+          { state: null, label: tr('deployments.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
+          { state: 'healthy', label: tr('deployments.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-emerald-300' },
+          { state: 'degraded', label: tr('deployments.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-amber-300' },
+          { state: 'unavailable', label: tr('deployments.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-red-300' },
+        ]}
+        active={stateFilter}
+        onPick={setStateFilter}
+        className="grid grid-cols-2 lg:grid-cols-4 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        testId="deployments-stat-cards"
+      />
 
       {searchQuery && (
         <p className="text-sm text-slate-400 shrink-0">
@@ -325,7 +328,10 @@ spec:
         </p>
       )}
 
+      {bulk.bar}
+
       <DeploymentTable
+        bulk={bulk.column}
         pagedDeployments={pagedDeployments}
         sortedDeploymentsLength={sortedDeployments.length}
         isLoading={isLoading}
@@ -346,6 +352,8 @@ spec:
         openDetail={openDetail}
         tr={tr}
       />
+
+      {bulk.dialog}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

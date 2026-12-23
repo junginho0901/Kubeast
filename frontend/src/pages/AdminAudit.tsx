@@ -25,7 +25,7 @@ import { useDownload } from '@/hooks/useDownload'
 import { openOnPress } from '@/components/openOnPress'
 
 const SERVICES = ['', 'auth', 'k8s', 'helm', 'ai', 'admin']
-const RESULTS = ['', 'success', 'failure']
+const RESULTS = ['', 'success', 'failure', 'unknown']
 const COLUMNS = 8
 
 // Custom dropdown — Kubeast 의 다른 곳 (ClusterView NamespaceDropdown / PodLogsTab
@@ -255,16 +255,15 @@ export default function AdminAudit() {
   const exportCsv = () => void startDownload('csv', auditExportHref(filter, filter.as_of ?? (isPlaceholderData ? undefined : data?.as_of)), 'audit-logs.csv')
 
   const resultBadge = (result: string) => {
-    const isSuccess = result === 'success'
+    const [mark, tone] =
+      result === 'success'
+        ? ['✓', 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30']
+        : result === 'unknown'
+          ? ['?', 'bg-amber-500/15 text-amber-300 border border-amber-500/30']
+          : ['✕', 'bg-red-500/15 text-red-300 border border-red-500/30']
     return (
-      <span
-        className={`badge ${
-          isSuccess
-            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-            : 'bg-red-500/15 text-red-300 border border-red-500/30'
-        }`}
-      >
-        {isSuccess ? '✓' : '✕'} {tr(`adminAudit.resultValue.${result}`, result)}
+      <span className={`badge ${tone}`}>
+        {mark} {tr(`adminAudit.resultValue.${result}`, result)}
       </span>
     )
   }
@@ -274,7 +273,7 @@ export default function AdminAudit() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminAudit.title', '감사 로그')}</h1>
@@ -453,7 +452,7 @@ export default function AdminAudit() {
               onChange={(v) =>
                 setDraft({
                   ...draft,
-                  result: (v as 'success' | 'failure' | '') || undefined,
+                  result: (v as 'success' | 'failure' | 'unknown' | '') || undefined,
                 })
               }
               options={RESULTS.map((r) => ({
@@ -558,7 +557,7 @@ export default function AdminAudit() {
           <AdaptiveTableFillerRows count={rowsPerPage - items.length} columnCount={COLUMNS} cellClassName="py-2" />
         </table>
         </div>
-        <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={limit} onPageChange={goPage} testId="audit-pager" />
+        <ListPager columnsId="admin/audit" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={limit} onPageChange={goPage} testId="audit-pager" />
       </div>
       {playing && <RecordingPlayerModal recordingId={playing.id} title={playing.title} onClose={() => setPlaying(null)} />}
     </div>

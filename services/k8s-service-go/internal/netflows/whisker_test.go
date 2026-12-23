@@ -268,7 +268,7 @@ func TestQueryWhiskerErrors(t *testing.T) {
 		want error
 		text string
 	}{
-		{"the API server cannot reach Whisker", &whiskerServer{status: http.StatusServiceUnavailable, body: "error trying to reach service: dial tcp 192.168.213.129:8443: i/o timeout"}, ErrUnavailable, "i/o timeout"},
+		{"the API server cannot reach Whisker", &whiskerServer{status: http.StatusServiceUnavailable, body: "error trying to reach service: dial tcp 192.168.213.129:8443: i/o timeout"}, ErrUnavailable, "server did not answer in time"},
 		{"no permission", &whiskerServer{status: http.StatusForbidden, body: apiStatus(http.StatusForbidden, "Forbidden", `services "https:whisker:8443" is forbidden`)}, ErrForbidden, "refused the Whisker read"},
 		{"not Whisker's list", &whiskerServer{body: "<html>"}, ErrUnavailable, "not Whisker's flow list"},
 		{"too large", &whiskerServer{body: `{"items":[` + strings.Repeat(" ", MaxWhiskerBytes) + `]}`}, ErrUnavailable, "more than 16 MiB"},
@@ -277,6 +277,9 @@ func TestQueryWhiskerErrors(t *testing.T) {
 		_, err := s.Read(context.Background(), calico, client, srv.URL+whiskerFlowsPath, req, whiskerNow)
 		if !errors.Is(err, c.want) || !strings.Contains(err.Error(), c.text) {
 			t.Errorf("%s: %v", c.name, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "192.168.213.129") {
+			t.Errorf("%s names the address Whisker was reached at: %v", c.name, err)
 		}
 	}
 }

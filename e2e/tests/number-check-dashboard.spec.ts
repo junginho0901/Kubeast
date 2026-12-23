@@ -308,6 +308,8 @@ spec: {storageClassName: ${NS}-claim, accessModes: [ReadWriteOnce], resources: {
 
 test.describe('Number check — the Cluster Resource Utilization Pods slot', () => {
   test("default's slot is the pods kubectl lists, of the pods its nodes can take", async ({ page }) => {
+    // its waits add up to 150 s (30 + 120)
+    test.setTimeout(180_000)
     const kcB = path.join(path.dirname(kcPath), 'kubeconfig-b-pods')
     try {
       fs.writeFileSync(kcB, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })

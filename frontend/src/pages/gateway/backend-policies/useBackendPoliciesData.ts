@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
@@ -18,7 +18,7 @@ import {
   type BackendPolicyLike,
   type SortKey,
 } from './helpers'
-import { useDismiss } from '@/hooks/useDismiss'
+import { namespaceSelect } from '@/hooks/useNamespaceParam'
 
 export interface BackendPolicyConfig<T extends BackendPolicyLike> {
   kind: string
@@ -36,6 +36,8 @@ interface UseParams<T extends BackendPolicyLike> {
   config: BackendPolicyConfig<T>
   searchQuery: string
   selectedNamespace: string
+  /** the namespaces chosen (two or more are cut from the one read of every namespace) */
+  selectedNamespaces: string[]
   sortKey: SortKey
   sortDir: 'asc' | 'desc'
   currentPage: number
@@ -45,14 +47,13 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
   config,
   searchQuery,
   selectedNamespace,
+  selectedNamespaces,
   sortKey,
   sortDir,
   currentPage,
 }: UseParams<T>) {
   const queryClient = useQueryClient()
   const describes = useDescribeReads()
-  const namespaceDropdownRef = useRef<HTMLDivElement>(null)
-  const [isNamespaceDropdownOpen, setIsNamespaceDropdownOpen] = useState(false)
 
   const { data: namespaces } = useQuery({
     queryKey: ['namespaces'],
@@ -63,6 +64,7 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
   const queryKey = [...config.queryKeyPrefix, selectedNamespace]
 
   const { data: policies, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey,
     queryFn: () => (
       selectedNamespace === 'all'
@@ -89,8 +91,6 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
       }
     },
   })
-
-  useDismiss(isNamespaceDropdownOpen, namespaceDropdownRef, setIsNamespaceDropdownOpen)
 
   const filteredPolicies = useMemo(() => {
     if (!Array.isArray(policies)) return [] as T[]
@@ -149,13 +149,13 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
 
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(policies)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = policies.length
     return {
       source: 'base' as const,
       summary: `${nsLabel} ${config.aiSummaryLabel}: ${total}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total },
         ...summarizeList(pagedPolicies as unknown as Record<string, unknown>[], {
           total: sortedPolicies.length,
@@ -170,7 +170,7 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
         }),
       },
     }
-  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, searchQuery, config.aiSummaryLabel, config.kind])
+  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, config.aiSummaryLabel, config.kind])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -181,9 +181,6 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
 
   return {
     namespaces,
-    namespaceDropdownRef,
-    isNamespaceDropdownOpen,
-    setIsNamespaceDropdownOpen,
     canCreate,
     isLoading,
     isRefreshing,

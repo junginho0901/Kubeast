@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // The Argo CD guard also holds for the AI write tools: an approved k8s_scale
 // on the managed fixture Deployment comes back refused, with the Application
@@ -47,6 +48,7 @@ async function askForScale(page: Page, made: string[]): Promise<void> {
 }
 
 test.describe('Argo CD guard — AI write tools', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test.setTimeout(600_000)
 
   test('an approved scale of a managed object is refused and names the Application', async ({ browser, request }) => {

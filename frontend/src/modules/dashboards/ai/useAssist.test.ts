@@ -1,0 +1,406 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeRender, fakeUnmount } from '@/testing/fakeHooks'
+
+const post = vi.hoisted(() => vi.fn())
+const other = vi.hoisted(() => vi.fn())
+const aiState = vi.hoisted(() => ({ value: 'on' }))
+const matrix = vi.hoisted(() => ({ value: {} as Record<string, string[]> }))
+
+vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({ data: { permissions_matrix: matrix.value } }),
+  // a fix press reads the scrape targets through the query client's cache: here no cache, the read as it is
+  useQueryClient: () => ({ fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
+}))
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => aiState.value }))
+vi.mock('@/services/api', () => ({ api: { me: () => undefined } }))
+vi.mock('@/services/api/client', () => ({ client: { post, put: other, patch: other, delete: other, get: other } }))
+vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
+
+import { panelForm } from '../edit/draft'
+import type { AssistAnswer, EditorDraft } from './assist'
+import { TOOL_PERMISSION, UNREADABLE_ANSWER, readTargets, useAssist, type AssistInput } from './useAssist'
+
+// The AI help's hook: one request per press and none by itself, the answer's actions fill the draft and one undo takes
+// them back, a third applied query proposal is the last, and nothing it does writes a dashboard (S3: LLM calls = presses,
+// no save without the person). What the person types while an answer is awaited stays, and the undo puts back the AI's
+// own fields alone.
+
+const ALL = [TOOL_PERMISSION, 'resource.dashboard.read', 'resource.dashboard.write']
+const first: EditorDraft = {
+  form: panelForm({ kind: 'timeseries', queries: [{ refId: 'A', store: 'prometheus', expr: 'rate(cpu_seconds_total[5m' }] }),
+  place: { section: 0, x: '0', y: '0', w: '6', h: '4' },
+  time: { from: 'now-1h', to: 'now' },
+}
+// the draft the editor holds now: setDraft moves it, as the editor's own state does, and the person's typing moves it too
+let current: EditorDraft = first
+const typed = (change: Partial<EditorDraft['form']>) => { current = { ...current, form: { ...current.form, ...change } } }
+const answer = (over: Partial<AssistAnswer> = {}): { data: AssistAnswer } => ({ data: { say: 'Closed the bracket.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'rate(cpu[5m])' } }], ask: [], dropped: [], tries: 1, ...over } })
+const setDraft = vi.fn()
+const source = {
+  metrics: vi.fn(async () => ({ items: [{ name: 'up' }], truncated: false })),
+  labelNames: vi.fn(async () => ({ items: ['namespace', 'pod'], truncated: false })),
+  labelValues: vi.fn(), reads: () => 0,
+}
+const resolveQueries = vi.fn((qs: EditorDraft['form']['queries']) => qs.map((q) => ({ ...q, expr: (q.expr ?? '').replace('$ns', 'prod') })))
+const input = (over: Partial<AssistInput> = {}): AssistInput => ({
+  cluster: 'c1', scopeCluster: 'c1', dashboardId: 'd1', draft: current, setDraft, suggested: [], error: 'parse error', empty: false,
+  source: source as never, window: { start: 1, end: 100, step: 10 }, panel: { title: 'CPU', unit: '' }, resolveQueries, ...over,
+})
+const hook = (over: Partial<AssistInput> = {}) => fakeRender(() => useAssist(input(over)))
+const tick = () => new Promise((r) => setTimeout(r, 0))
+
+beforeEach(() => {
+  fakeUnmount()
+  post.mockReset()
+  other.mockReset()
+  source.metrics.mockClear()
+  source.labelNames.mockClear()
+  resolveQueries.mockClear()
+  current = first
+  setDraft.mockReset()
+  setDraft.mockImplementation((d: EditorDraft) => { current = d })
+  aiState.value = 'on'
+  matrix.value = { c1: ALL }
+})
+
+describe('the AI help hook', () => {
+  it('explains with the unit each query is drawn in, not the panel\'s default for all', async () => {
+    post.mockResolvedValue(answer({ say: 'x' }))
+    const written = {
+      kind: 'timeseries', queries: [], fieldDefaults: { unit: 'percent' },
+      overrides: [{ matcher: { kind: 'byRefId', value: 'B' }, set: { unit: 'bytes' } }],
+    }
+    current = { ...first, form: { ...first.form, unit: 'percent', queries: [{ refId: 'A', expr: 'cpu' }, { refId: 'B', expr: 'mem' }] } }
+    await hook({ written }).run('explain_panel')
+    expect((post.mock.calls[0][1] as { panel: unknown }).panel).toMatchObject({ title: '(units: A percent, B bytes) CPU', unit: '' })
+  })
+
+  it('asks nothing by itself: renders and re-renders make no request', async () => {
+    hook()
+    hook()
+    hook()
+    await tick()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('asks nothing by itself whatever changes under it: a draft, an error, an empty preview, the grants, a window', async () => {
+    post.mockResolvedValue(answer())
+    hook()
+    typed({ title: 'x' })
+    hook({ error: 'refused', empty: true })
+    hook({ suggested: ['stat'], window: { start: 5, end: 500, step: 10 } })
+    matrix.value = { c1: [TOOL_PERMISSION, 'resource.dashboard.read'] }
+    hook()
+    matrix.value = { c1: ALL }
+    hook()
+    await tick()
+    await tick()
+    expect(post).not.toHaveBeenCalled()
+    expect(source.metrics).not.toHaveBeenCalled()
+  })
+
+  it('is one request for each press, to the one route, with the screen cluster in the header and none in the body', async () => {
+    post.mockResolvedValue(answer())
+    await hook().run('fix_query')
+    await hook().run('adjust', 'show it in MiB')
+    await hook().run('explain_panel')
+    expect(post).toHaveBeenCalledTimes(3)
+    for (const [path, body, config] of post.mock.calls) {
+      expect(path).toBe('/ai/screen-assist')
+      expect(config.headers).toEqual({ 'X-Cluster-Name': 'c1' })
+      expect(JSON.stringify(body)).not.toMatch(/"cluster"/)
+    }
+  })
+
+  it('is one request for a press that arrives twice at once (a double click before the screen shows the work)', async () => {
+    post.mockResolvedValue(answer())
+    const a = hook()
+    await Promise.all([a.run('adjust', 'bytes'), a.run('adjust', 'bytes'), a.run('explain_panel')])
+    expect(post).toHaveBeenCalledTimes(1)
+    // and the next press, when the first has ended, goes
+    await hook().run('adjust', 'again')
+    expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends the names of the metric and its labels, never a value', async () => {
+    post.mockResolvedValue(answer())
+    await hook().run('fix_query')
+    const body = post.mock.calls[0][1]
+    expect(body.metrics).toEqual(['up'])
+    expect(body.labels).toEqual(['namespace', 'pod'])
+    expect(source.labelNames).toHaveBeenCalledWith('cpu_seconds_total')
+  })
+
+  describe('metric names past the first 200', () => {
+    const RESTART = 'kube_pod_container_status_restarts_total'
+    const cut = Array.from({ length: 200 }, (_, i) => ({ name: `apiserver_m${String(i).padStart(3, '0')}` }))
+    const reads = (): string[] => source.metrics.mock.calls.map((c) => String((c as unknown[])[0]))
+    beforeEach(() => {
+      source.metrics.mockImplementation((async (p: string) => (p === 'restart' ? { items: [{ name: RESTART }], truncated: false } : { items: cut, truncated: true })) as never)
+    })
+    afterEach(() => {
+      source.metrics.mockImplementation((async () => ({ items: [{ name: 'up' }], truncated: false })) as never)
+    })
+
+    it('write_query sends the name the question asks for first, though the plain list is cut before it', async () => {
+      post.mockResolvedValue(answer())
+      await hook().run('write_query', '재시작 많은 파드')
+      const body = post.mock.calls[0][1]
+      expect(body.metrics[0]).toBe(RESTART)
+      expect(body.metrics).toHaveLength(200)
+      expect(reads().length).toBeLessThanOrEqual(2)
+    })
+
+    it('a list that came back whole is the one read of a press', async () => {
+      source.metrics.mockImplementation((async () => ({ items: [{ name: 'up' }], truncated: false })) as never)
+      post.mockResolvedValue(answer())
+      await hook().run('write_query', '재시작 많은 파드')
+      expect(reads()).toEqual([''])
+    })
+
+    it('fix_query with no text reads by the word of the query\'s metric', async () => {
+      current = { ...first, form: panelForm({ kind: 'timeseries', queries: [{ refId: 'A', store: 'prometheus', expr: 'rate(kube_pod_container_status_restarts_total[5m])' }] }) }
+      post.mockResolvedValue(answer())
+      await hook().run('fix_query')
+      expect(reads()).toContain('restart')
+      expect(reads().length).toBeLessThanOrEqual(2)
+    })
+  })
+
+  it('T11: sends an SLO panel\'s objective from the draft\'s options, not the default', async () => {
+    current = { ...first, form: panelForm({ kind: 'slo', queries: first.form.queries, options: { objective: 99.5, expected: { '*': ['503'] } } }) }
+    post.mockResolvedValue(answer())
+    await hook().run('explain_panel')
+    expect(post.mock.calls[0][1].panel.slo).toEqual({ objective: 99.5, service: '', expected: { '*': ['503'] } })
+  })
+
+  it('fills the draft from the answer, reads the preview once for a changed query, and undoes it in one step', async () => {
+    post.mockResolvedValue(answer())
+    const a = hook()
+    await a.run('fix_query')
+    expect(setDraft).toHaveBeenCalledTimes(1)
+    const [applied, reads] = setDraft.mock.calls[0]
+    expect(applied.form.queries[0].expr).toBe('rate(cpu[5m])')
+    expect(reads).toBe(true)
+    const b = hook()
+    expect(b.held.map((c) => c.key)).toEqual(['query:A'])
+    b.undo()
+    expect(setDraft).toHaveBeenLastCalledWith(first, true)
+    expect(hook().held).toEqual([])
+  })
+
+  it('gives the draft as it was before the AI while its fields are held, changes no draft and asks nothing more, and none once undone', async () => {
+    expect(hook().original).toBeNull()
+    post.mockResolvedValue(answer())
+    await hook().run('fix_query')
+    expect(post).toHaveBeenCalledTimes(1)
+    const calls = setDraft.mock.calls.length
+    const b = hook()
+    expect(b.original?.form.queries[0].expr).toBe('rate(cpu_seconds_total[5m')
+    expect(current.form.queries[0].expr).toBe('rate(cpu[5m])')
+    // the person's own edit of another field stays in it; the AI's field alone goes back
+    typed({ unit: 'bytes' })
+    expect(hook().original?.form.unit).toBe('bytes')
+    expect(setDraft.mock.calls.length).toBe(calls)
+    expect(post).toHaveBeenCalledTimes(1)
+    hook().undo()
+    expect(hook().original).toBeNull()
+  })
+
+  it('applies a threshold or unit change without reading the preview', async () => {
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }] }))
+    await hook().run('adjust', 'bytes')
+    expect(setDraft.mock.calls[0][1]).toBe(false)
+  })
+
+  it('makes no change from an explanation, and keeps its words apart from the draft', async () => {
+    post.mockResolvedValue(answer({ say: 'Pod x rises.', actions: [] }))
+    await hook().run('explain_panel')
+    expect(setDraft).not.toHaveBeenCalled()
+    expect(hook().explanation).toBe('Pod x rises.')
+  })
+
+  it('keeps what the server read for an explanation, and drops it and the explanation on the next press', async () => {
+    const summary = { reads: 4, queries: [], notes: [], not_read_over_the_limit: ['E'] }
+    post.mockResolvedValue(answer({ say: 'ok', actions: [], summary }))
+    await hook().run('explain_panel')
+    expect(hook().readSummary).toEqual(summary)
+    expect(hook().explanation).toBe('ok')
+    post.mockResolvedValue(answer({ say: 'ok', actions: [] }))
+    await hook().run('adjust', 'x')
+    expect(hook().readSummary).toBeUndefined()
+    expect(hook().explanation).toBe('')
+  })
+
+  it('a press that fails after an explanation leaves neither the explanation nor what was read for it', async () => {
+    post.mockResolvedValue(answer({ say: 'Pod x rises.', actions: [], summary: { reads: 1, queries: [], notes: [] } }))
+    await hook().run('explain_panel')
+    post.mockRejectedValue(new Error('down'))
+    await hook().run('adjust', 'x')
+    expect(hook().explanation).toBe('')
+    expect(hook().readSummary).toBeUndefined()
+    expect(hook().failure).not.toBe('')
+  })
+
+  it('reads the queries an explanation asks about as the preview sends them, the variables written in', async () => {
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: 'up{namespace="$ns"}' }] })
+    post.mockResolvedValue(answer({ say: 'ok', actions: [] }))
+    await hook().run('explain_panel')
+    expect(post.mock.calls[0][1].panel.queries[0].expr).toBe('up{namespace="prod"}')
+    // a change of the draft is the person's own text: only the explanation reads it resolved
+    await hook().run('adjust', 'x')
+    expect(post.mock.calls[1][1].panel.queries[0].expr).toBe('up{namespace="$ns"}')
+  })
+
+  it('stops proposing queries after the third one, and a later press is offered no query to write', async () => {
+    post.mockResolvedValue(answer({ tries: 3 }))
+    await hook().run('fix_query')
+    await hook().run('fix_query')
+    await hook().run('write_query', 'cpu')
+    expect(post).toHaveBeenCalledTimes(1)
+    await hook().run('adjust', 'unit')
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(post.mock.calls[1][1].actions).not.toContain('set_query')
+  })
+
+  it('does not write a dashboard: nothing but the one POST is ever called', async () => {
+    post.mockResolvedValue(answer())
+    await hook().run('fix_query')
+    hook().undo()
+    expect(other).not.toHaveBeenCalled()
+    expect(post.mock.calls.every(([path]) => path === '/ai/screen-assist')).toBe(true)
+  })
+
+  it('says why a refused or failed press did nothing, and leaves the draft', async () => {
+    post.mockRejectedValue({ response: { status: 403, data: { detail: 'permission required: resource.dashboard.write' } } })
+    await hook().run('fix_query')
+    expect(hook().failure).toBe('permission required: resource.dashboard.write')
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('says so when the model answered nothing it could read, and leaves the draft', async () => {
+    post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [], invalid: true, tries: 0 } })
+    await hook().run('adjust', 'x')
+    expect(hook().failure).toBe(UNREADABLE_ANSWER)
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('is not offered without the tool grant, the dashboards grant or AI, and changes only with the write grant', () => {
+    matrix.value = { c1: ['resource.dashboard.read'] }
+    expect(hook().available).toBe(false)
+    matrix.value = { c1: [TOOL_PERMISSION, 'resource.dashboard.read'] }
+    expect(hook()).toMatchObject({ available: true, changes: false })
+    matrix.value = { c1: ALL }
+    aiState.value = 'off'
+    expect(hook().available).toBe(false)
+  })
+})
+
+describe('what the person typed while the answer was awaited, and what the undo puts back', () => {
+  const awaited = () => {
+    let release!: (v: unknown) => void
+    post.mockReturnValue(new Promise((r) => { release = r }))
+    return release
+  }
+
+  it('is not written over by the answer: the draft the answer fills is the one of now', async () => {
+    const release = awaited()
+    const pending = hook().run('adjust', 'bytes')
+    await tick()
+    typed({ title: 'My own title' })
+    hook()
+    release(answer({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }] }))
+    await pending
+    expect(current.form.title).toBe('My own title')
+    expect(current.form.unit).toBe('bytes')
+  })
+
+  it('does not take a field the person changed meanwhile, and counts it as not applied', async () => {
+    const release = awaited()
+    const pending = hook().run('adjust', 'bytes')
+    await tick()
+    typed({ unit: 'ms' })
+    hook()
+    release(answer({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }, { id: 'set_size', args: { w: 12, h: 8 } }] }))
+    await pending
+    expect(current.form.unit).toBe('ms')
+    expect(current.place).toMatchObject({ w: '12', h: '8' })
+    expect(hook().held.map((c) => c.key)).toEqual(['size'])
+    expect(hook().dropped).toBe(1)
+  })
+
+  it('undoes the AI fields only: what the person changed after the AI stays', async () => {
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }] }))
+    await hook().run('adjust', 'bytes')
+    typed({ title: 'Typed after' })
+    const b = hook()
+    expect(b.held.map((c) => c.key)).toEqual(['unit'])
+    b.undo()
+    expect(current.form.unit).toBe('')
+    expect(current.form.title).toBe('Typed after')
+  })
+
+  it('lets go of a field the person changed after the AI set it: no mark, and the undo leaves it theirs', async () => {
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }, { id: 'set_size', args: { w: 12, h: 8 } }] }))
+    await hook().run('adjust', 'x')
+    typed({ unit: 'MiB' })
+    const b = hook()
+    expect(b.held.map((c) => c.key)).toEqual(['size'])
+    b.undo()
+    expect(current.form.unit).toBe('MiB')
+    expect(current.place).toMatchObject({ w: '6', h: '4' })
+  })
+
+  it('puts a field back to what it was before the first AI change, over several presses', async () => {
+    post.mockResolvedValueOnce(answer({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }] }))
+    await hook().run('adjust', 'bytes')
+    typed({ title: 'Between' })
+    post.mockResolvedValueOnce(answer({ actions: [{ id: 'set_unit', args: { unit: 'MiB' } }, { id: 'set_size', args: { w: 3, h: 3 } }] }))
+    await hook().run('adjust', 'MiB')
+    hook().undo()
+    expect(current.form.unit).toBe('')
+    expect(current.form.title).toBe('Between')
+    expect(current.place).toMatchObject({ w: '6', h: '4' })
+  })
+})
+
+// 8-6: the scrape targets a fix press tells the model are those of the jobs the panel's queries name once their variables are written in
+describe('a fix press and the scrape targets', () => {
+  const withQuery = (expr: string) => { current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr }] } } }
+  const targets = { data: { available: true, targets: [{ job: 'prod', instance: 'a:1', health: 'down', last_error: 'connection refused' }, { job: 'prod', instance: 'b:1', health: 'up' }] } }
+
+  it('counts the job the variable stands for, not the variable\'s name', async () => {
+    withQuery('up{job="$ns"}')
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue(targets)
+    await hook().run('fix_query')
+    expect(other).toHaveBeenCalledTimes(1)
+    expect(post.mock.calls[0][1].panel.targets).toEqual([{ job: 'prod', up: 1, down: 1, last_error: 'connection refused' }])
+  })
+
+  it('tells no target of a job the variables left unresolved, so a fix is not told a target is missing that nobody looked for', async () => {
+    withQuery('up{job="$job"}')
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue(targets)
+    await hook().run('fix_query')
+    expect(post.mock.calls[0][1].panel).not.toHaveProperty('targets')
+  })
+
+  it('reads them through the query cache under the key and minute of the "Why is this empty" check, so one press of each reads them once', async () => {
+    other.mockResolvedValue(targets)
+    const fetchQuery = vi.fn((o: { queryFn: () => Promise<unknown> }) => o.queryFn())
+    const note = await readTargets({ fetchQuery } as never, 'c1', ['up{job="prod"}'])
+    expect(note).toEqual([{ job: 'prod', up: 1, down: 1, last_error: 'connection refused' }])
+    expect(fetchQuery.mock.calls[0][0]).toMatchObject({ queryKey: ['dashboards', 'targets', 'c1'], staleTime: 60_000 })
+    expect(await readTargets({ fetchQuery } as never, 'c1', ['rate(x[5m])'])).toEqual([])
+    expect(fetchQuery).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the targets for a fix press alone', async () => {
+    withQuery('up{job="$ns"}')
+    post.mockResolvedValue(answer())
+    await hook().run('adjust', 'bytes')
+    expect(other).not.toHaveBeenCalled()
+  })
+})

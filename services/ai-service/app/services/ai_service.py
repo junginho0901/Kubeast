@@ -15,7 +15,7 @@ from app.services.tool_server_client import ToolServerClient
 from app.services.provider_adapter import ProviderAdapter
 from app.services.ai.language import detect_response_language, build_language_directive
 from app.services.ai.tool_dispatch import execute_function_with_context
-from app.services.ai import formatters, permissions, tool_replay
+from app.services.ai import formatters, module_ai_tools, permissions, tool_replay
 from app.services.ai import streaming as streaming_module
 
 
@@ -177,6 +177,7 @@ class AIService:
         self._provider_name = resolved_provider
         self.cluster_name = cluster_name  # step 14: active cluster, threaded to tools
         self.user_role = self._resolve_user_role(authorization)
+        self._authorization = authorization  # a module's tools call its API with it (module_ai_tools)
         self.k8s_service = K8sServiceClient(authorization=authorization, cluster_name=cluster_name)
         tool_server_url = self._resolve_tool_server_url(self.user_role)
         self.tool_server = ToolServerClient(authorization=authorization, base_url=tool_server_url)
@@ -192,6 +193,7 @@ class AIService:
         """
         self.user_role = self._resolve_user_role(authorization)  # also sets self._token_payload
         self.cluster_name = cluster_name  # step 14: per-request active cluster
+        self._authorization = authorization
         self.k8s_service = K8sServiceClient(authorization=authorization, cluster_name=cluster_name)
         tool_server_url = self._resolve_tool_server_url(self.user_role)
         self.tool_server = ToolServerClient(authorization=authorization, base_url=tool_server_url)
@@ -223,6 +225,17 @@ class AIService:
         args, discarded = permissions.scope_tool_args(function_args, permissions.effective_cluster(self))
         if discarded:
             print(f"[WARN] tool {function_name}: model-supplied cluster {discarded!r} ignored, using {args['cluster']!r}", flush=True)
+        # A turned-on module's tool: its route through the gateway as this user, which the module checks as a screen's
+        # request (its namespace rule too); tool-server never sees it, so it takes no approval header either — the
+        # approval card in front of a write is this service's (streaming._call_tool, api.approve_tool_approval). An
+        # approved run answers what it did, not the document, since the conversation keeps that answer as a message.
+        module_tool = module_ai_tools.get(function_name)
+        if module_tool is not None:
+            numbers = getattr(self.tool_server, "numbers", None)
+            answer, masked = await module_ai_tools.call(module_tool, args, authorization=getattr(self, "_authorization", None),
+                                                        cluster=args["cluster"], numbers=numbers, approved=approval_id is not None)
+            self.tool_server.last_redacted = masked
+            return answer
         # A namespace-scoped grant: the call must name one of its namespaces.
         # The refusal goes back as the tool's result so the model can retry,
         # with status forbidden so the call's audit row reads failure.

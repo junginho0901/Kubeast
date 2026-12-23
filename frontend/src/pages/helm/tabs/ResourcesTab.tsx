@@ -88,7 +88,7 @@ export default function ResourcesTab({ namespace, name }: { namespace: string; n
           </tbody>
         </table>
       </div>
-      <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="helm-resources-pager" />
+      <ListPager columnsId="helm/release-resources" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="helm-resources-pager" />
     </div>
   )
 }

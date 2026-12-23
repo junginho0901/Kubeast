@@ -238,5 +238,5 @@ async def test_mcp_lists_it_for_a_holder_only(mcp, monkeypatch):  # noqa: F811
     assert INVESTIGATE in holder and CLUSTERS in holder
     writer = await names(_token(("ai.mcp.use", *WRITE_ROLE)))
     assert INVESTIGATE not in writer and CLUSTERS in writer
-    assert INVESTIGATE in mcp_server._tools_allowed_in(_token(("ai.mcp.use", TOOL, *BUTTON)), CLUSTER)
-    assert INVESTIGATE not in mcp_server._tools_allowed_in(_token(("ai.mcp.use", *WRITE_ROLE)), CLUSTER)
+    assert INVESTIGATE in mcp_server._tools_allowed_in(_token(("ai.mcp.use", TOOL, *BUTTON)), CLUSTER, "tok")
+    assert INVESTIGATE not in mcp_server._tools_allowed_in(_token(("ai.mcp.use", *WRITE_ROLE)), CLUSTER, "tok")

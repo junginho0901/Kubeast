@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.database import get_db_service
 from app.security import TokenPayload, require_auth
+from app.services.ai import console_links, module_ai_tools
 from app.services.audit_writer import write_audit
 from app.services.investigation import skip_reasons, store
 
@@ -63,7 +64,24 @@ def summary_of(row) -> dict[str, Any]:
     }
 
 
-def detail_of(row) -> dict[str, Any]:
+def _calls_for(row, payload: Optional[TokenPayload]) -> list:
+    """The report's calls with each call's "Open in Explore" links kept only for a person who may have them now: the
+    dashboards module is on in this install and they may open Explore on the report's cluster. The investigator made
+    the links with no person in mind, so they are checked here, when a person reads the report."""
+    calls = row.tool_calls or []
+    if not any(isinstance(c, dict) and "explore_links" in c for c in calls):
+        return calls
+    modules = module_ai_tools.modules_on()
+    out = []
+    for call in calls:
+        if isinstance(call, dict) and "explore_links" in call:
+            kept = console_links.links_of_viewer(call["explore_links"], payload, row.cluster or "", modules)
+            call = {k: v for k, v in call.items() if k != "explore_links"} | ({"explore_links": kept} if kept else {})
+        out.append(call)
+    return out
+
+
+def detail_of(row, payload: Optional[TokenPayload] = None) -> dict[str, Any]:
     out = summary_of(row)
     out.update({
         "fingerprint": row.fingerprint,
@@ -75,7 +93,7 @@ def detail_of(row) -> dict[str, Any]:
         "provider": row.provider,
         "prompt_tokens": row.prompt_tokens,
         "completion_tokens": row.completion_tokens,
-        "tool_calls": row.tool_calls or [],
+        "tool_calls": _calls_for(row, payload),
         "report": row.report,
         "error": row.error,
     })
@@ -132,4 +150,4 @@ async def get_investigation(inv_id: str, request: Request, payload: TokenPayload
     )
     if not stored:
         raise HTTPException(status_code=503, detail="audit unavailable")
-    return detail_of(row)
+    return detail_of(row, payload)

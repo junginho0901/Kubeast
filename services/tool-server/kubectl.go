@@ -132,7 +132,7 @@ func runKubectlKeepingEnd(ctx context.Context, args ...string) (string, bool, er
 		if errText == "" {
 			errText = err.Error()
 		}
-		return "", false, fmt.Errorf("kubectl failed: %s", errText)
+		return "", false, kubectlFailed(errText)
 	}
 	if len(output) <= outputMaxBytes {
 		return string(output), false, nil
@@ -152,7 +152,7 @@ func runKubectl(ctx context.Context, headers http.Header, args ...string) (strin
 		if errText == "" {
 			errText = err.Error()
 		}
-		return "", fmt.Errorf("kubectl failed: %s", errText)
+		return "", kubectlFailed(errText)
 	}
 
 	return capOutput(output), nil
@@ -170,7 +170,7 @@ func runKubectlWithInput(ctx context.Context, headers http.Header, input string,
 		if errText == "" {
 			errText = err.Error()
 		}
-		return "", fmt.Errorf("kubectl failed: %s", errText)
+		return "", kubectlFailed(errText)
 	}
 	return capOutput(output), nil
 }

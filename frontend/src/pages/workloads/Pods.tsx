@@ -13,17 +13,24 @@ import { podNeedsALook } from '@/utils/aiContext/podCounts'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { Plus, RefreshCw } from 'lucide-react'
-import { type SortKey, type SummaryCard } from './pods/podHelpers'
+import { labelSelectorError, type SortKey } from './pods/podHelpers'
 import { PodFilters } from './pods/PodFilters'
 import { PodTable } from './pods/PodTable'
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
-import { useRefresh } from '@/hooks/useRefresh'
+import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { unlessRefused } from '@/services/queryDefaults'
+import { StatCards, type StatCardDef } from '@/components/StatCards'
+import { useStateParam } from '@/hooks/useStateParam'
+import { useBulkList } from '../useBulkList'
+import type { BulkTarget } from '@/components/bulk/bulkSelection'
 
 const PAGE_BLOCK = 50
+/** the states the server's `state=` takes: the summary cards */
+const POD_STATES = ['ready', 'not_ready', 'pending', 'terminating', 'error', 'restarted', 'completed'] as const
+const podTarget = (p: PodListRow): BulkTarget => ({ namespace: p.namespace, name: p.name, createdAt: p.created_at })
 
 export default function Pods() {
   const queryClient = useQueryClient()
@@ -32,7 +39,14 @@ export default function Pods() {
   const { open: openDetail, target: detail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
+  const [stateFilter, setStateFilter] = useStateParam(POD_STATES)
+  const [labelText, setLabelText] = useState('')
+  const [labelSelector, setLabelSelector] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => setLabelSelector(labelText.trim()), 400)
+    return () => clearTimeout(id)
+  }, [labelText])
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -68,18 +82,22 @@ export default function Pods() {
   const blockLimit = Math.min(500, Math.ceil((firstRow + rowsPerPage - blockStart) / PAGE_BLOCK) * PAGE_BLOCK)
   const pageParams = useMemo<PodPageParams>(() => ({
     namespace: selectedNamespace === 'all' ? undefined : selectedNamespace,
+    // two or more: the server reads the rows of each, one page read as before (sorted so the same choice is one answer)
+    namespaces: selectedNamespaces.length > 1 ? [...selectedNamespaces].sort().join(',') : undefined,
     q: search || undefined,
+    state: stateFilter ?? undefined,
+    label_selector: labelSelector || undefined,
     sort: sortKey ?? undefined,
     dir: sortKey ? sortDir : undefined,
     offset: blockStart,
     limit: blockLimit,
-  }), [selectedNamespace, search, sortKey, sortDir, blockStart, blockLimit])
+  }), [selectedNamespace, selectedNamespaces, search, stateFilter, labelSelector, sortKey, sortDir, blockStart, blockLimit])
   const pageKey = useMemo(() => ['workloads', 'pods-page', pageParams], [pageParams])
 
   // A poll sends the revision it has; while nothing a row shows changed the server
   // answers "unchanged" and the page keeps what it has. The rows stay while another page or order of them loads;
   // another namespace or search waits for its own answer.
-  const { data: page, isLoading: isLoadingPods } = useQuery({
+  const { data: page, isLoading: isLoadingPods, error: pageError } = useQuery({
     queryKey: pageKey,
     queryFn: () => readPodPageSince(queryClient, pageKey, pageParams),
     placeholderData: keepSameRead(pageKey, ['offset', 'limit', 'sort', 'dir']),
@@ -114,21 +132,30 @@ export default function Pods() {
     }
   }, [page?.stats])
 
-  const summaryCards = useMemo<SummaryCard[]>(
+  // A server that does not filter by several namespaces counts every namespace: its numbers are not those of the choice
+  const countsTheChoice = !!page && (selectedNamespaces.length < 2 || page.unchanged === true || !!page.filters?.namespaces?.length)
+  const summaryCards = useMemo<StatCardDef[]>(
     () => {
-      const n = (v: number) => (page ? v : NOT_COUNTED)
+      const n = (v: number) => (countsTheChoice ? v : NOT_COUNTED)
+      const card = (state: string | null, label: string, v: number, color: string): StatCardDef => ({
+        state,
+        label,
+        value: n(v),
+        labelClass: countsTheChoice && v > 0 ? color : 'text-slate-400',
+        boxClass: 'border-l first:border-l-0 border-slate-700/70',
+      })
       return [
-        [tr('pods.stats.total', 'Total'), n(podStats.total), 'border-slate-700/70', 'text-slate-400'],
-        [tr('pods.stats.ready', 'Ready'), n(podStats.ready), 'border-slate-700/70', 'text-emerald-300'],
-        [tr('pods.stats.notReady', 'Not ready'), n(podStats.notReady), 'border-slate-700/70', 'text-amber-300'],
-        [tr('pods.stats.pending', 'Pending'), n(podStats.pending), 'border-slate-700/70', 'text-yellow-300'],
-        [tr('pods.stats.terminating', 'Terminating'), n(podStats.terminating), 'border-slate-700/70', 'text-amber-300'],
-        [tr('pods.stats.error', 'Error'), n(podStats.error), 'border-slate-700/70', 'text-summary-text-error'],
-        [tr('pods.stats.restarted', 'Restarted'), n(podStats.restarted), 'border-slate-700/70', 'text-slate-400'],
-        [tr('pods.stats.completed', 'Completed'), n(podStats.completed), 'border-slate-700/70', 'text-slate-300'],
+        card(null, tr('pods.stats.total', 'Total'), podStats.total, 'text-slate-400'),
+        card('ready', tr('pods.stats.ready', 'Ready'), podStats.ready, 'text-emerald-300'),
+        card('not_ready', tr('pods.stats.notReady', 'Not ready'), podStats.notReady, 'text-amber-300'),
+        card('pending', tr('pods.stats.pending', 'Pending'), podStats.pending, 'text-yellow-300'),
+        card('terminating', tr('pods.stats.terminating', 'Terminating'), podStats.terminating, 'text-amber-300'),
+        card('error', tr('pods.stats.error', 'Error'), podStats.error, 'text-summary-text-error'),
+        card('restarted', tr('pods.stats.restarted', 'Restarted'), podStats.restarted, 'text-slate-400'),
+        card('completed', tr('pods.stats.completed', 'Completed'), podStats.completed, 'text-slate-300'),
       ]
     },
-    [podStats.completed, podStats.error, podStats.notReady, podStats.pending, podStats.ready, podStats.restarted, podStats.terminating, podStats.total, tr, page],
+    [podStats.completed, podStats.error, podStats.notReady, podStats.pending, podStats.ready, podStats.restarted, podStats.terminating, podStats.total, tr, countsTheChoice],
   )
 
   const createPodYamlTemplate = useMemo(() => {
@@ -155,7 +182,7 @@ spec:
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter, labelSelector])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -168,10 +195,22 @@ spec:
     [page?.items, firstRow, blockStart, rowsPerPage],
   )
 
+  // What is chosen on this list. A block of the answer holds the rows it was asked for, so a chosen pod missing from it is gone
+  // only when the block is the whole answer; any other is sent with the creation time it was chosen at (a pod made since is refused 409)
+  const bulk = useBulkList<PodListRow>({
+    kind: 'Pod',
+    scope: [search, [...selectedNamespaces].sort().join(','), stateFilter ?? '', labelSelector].join('|'),
+    rows: page?.items ?? [],
+    complete: !!page && blockStart === 0 && page.items.length >= page.total,
+    pageRows: pagedPods,
+    target: podTarget,
+    reread: () => { void queryClient.invalidateQueries({ queryKey: ['workloads', 'pods-page'] }) },
+  })
+
   // 플로팅 AI 위젯용 스냅샷 — Pod 목록 요약 + 문제 항목 + interpretations
   const aiSnapshot = useMemo(() => {
     if (!page) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const alertParts: string[] = []
     if (podStats.error > 0) alertParts.push(`errors ${podStats.error}`)
     if (podStats.notReady > 0) alertParts.push(`Not Ready ${podStats.notReady}`)
@@ -186,9 +225,12 @@ spec:
       summary,
       data: {
         filters: {
-          namespace: selectedNamespace,
+          namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace,
           search: searchQuery || undefined,
+          state: stateFilter ?? undefined,
+          label_selector: labelSelector || undefined,
         },
+        ...bulk.chat,
         stats: {
           total: podStats.total,
           ready: podStats.ready,
@@ -225,19 +267,21 @@ spec:
         }),
       },
     }
-  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, searchQuery, podStats])
+  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(async () => {
     // no revision: the page comes whole whatever changed
-    queryClient.setQueryData(pageKey, await api.getPodPage(pageParams))
+    await refreshList(queryClient, pageKey, () => api.getPodPage(pageParams))
   })
 
   const showNamespaceColumn = selectedNamespace === 'all'
+  // a label selector the API server refuses: its words under the box (a 400 is the selector's; other failures have their own places)
+  const labelError = labelSelector ? labelSelectorError(pageError) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('pods.title', 'Pods')}</h1>
@@ -275,10 +319,17 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('pods.searchPlaceholder', 'Search pods by name, namespace, node or IP...')}
         allNamespacesLabel={tr('pods.allNamespaces', 'All namespaces')}
       />
+
+      {selectedNamespaces.length > 1 && page && !page.unchanged && !page.filters?.namespaces?.length && (
+        <p role="status" className="text-sm text-amber-300 shrink-0">
+          {tr('pods.noSeveralNamespaces', 'This server does not filter by several namespaces')}
+        </p>
+      )}
 
       {search && page && (
         <p className="text-sm text-slate-400 shrink-0">
@@ -289,14 +340,29 @@ spec:
         </p>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelColor]) => (
-          <div key={label} className={`border-l first:border-l-0 px-3 py-2.5 ${boxClass}`}>
-            <div className={`text-xs leading-4 whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelColor : 'text-slate-400'}`}>{label}</div>
-            <div className="mt-1 text-lg font-medium tabular-nums text-ink">{value}</div>
-          </div>
-        ))}
+      <div className="shrink-0">
+        <label className="flex items-center gap-2 text-sm text-slate-400">
+          <span className="shrink-0">{tr('pods.labelSelector', 'Label selector')}</span>
+          <input
+            value={labelText}
+            onChange={(e) => setLabelText(e.target.value)}
+            placeholder="app=web,tier!=db"
+            spellCheck={false}
+            aria-invalid={labelError ? true : undefined}
+            data-testid="pods-label-selector"
+            className="h-9 w-72 max-w-full rounded-lg bg-slate-900 border border-control px-3 text-sm text-ink font-mono focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+          />
+        </label>
+        {labelError && <p role="alert" className="mt-1 text-sm text-red-300" data-testid="pods-label-selector-error">{labelError}</p>}
       </div>
+
+      <StatCards
+        cards={summaryCards}
+        active={stateFilter}
+        onPick={setStateFilter}
+        className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        testId="pods-stat-cards"
+      />
 
       {podStats.topReasons.length > 0 && (
         <div className="border-b border-slate-700/70 pb-3 shrink-0">
@@ -311,7 +377,10 @@ spec:
         </div>
       )}
 
+      {bulk.bar}
+
       <PodTable
+        bulk={bulk.column}
         pagedPods={pagedPods}
         sortedPodsLength={shownTotal}
         isLoadingPods={isLoadingPods}
@@ -333,6 +402,8 @@ spec:
         openDetail={openDetail}
         tr={tr}
       />
+
+      {bulk.dialog}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

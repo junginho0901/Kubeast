@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { leaveOutUnlessKit } from './kit-flag'
 
 import { waitUntilListed } from './number-check.cr-shared'
 
@@ -256,7 +257,7 @@ test.describe('number check — the drawer a screen opens for one Kind of two gr
           }, widgetWant(g))
         }
       } else {
-        test.info().annotations.push({ type: 'skip', description: 'Policy Reports: default serves no PolicyReport' })
+        leaveOutUnlessKit('E2E_POLICY_REPORTS', 'Policy Reports: default serves no PolicyReport')
       }
 
       // the dashboard's Issues: a row per Widget (its newest Warning event's message names the group)
@@ -289,7 +290,7 @@ test.describe('number check — the drawer a screen opens for one Kind of two gr
         await p.getByPlaceholder(say('clusterHygiene.search', 'Search Namespace, name, message, kind, container, exemption reason...')).fill(WIDGET)
         // the one check: the rows of both Widgets on the first page of the rows that fit the screen
         await p.getByTestId('hygiene-filter-check').click()
-        await p.getByRole('button', { name: new RegExp(`^${say('clusterHygiene.checks.resources.memory-limit', 'No memory limit')} \\(\\d+\\)$`) }).click()
+        await p.getByRole('option', { name: new RegExp(`^${say('clusterHygiene.checks.resources.memory-limit', 'No memory limit')} \\(\\d+\\)$`) }).click()
         return p.getByTestId('hygiene-finding-row').filter({ hasText: `Widget/${WIDGET}` }).filter({ hasText: say('clusterHygiene.message.memoryLimit', 'no memory limit') })
       }, bothWidgets)
 
@@ -343,7 +344,8 @@ test.describe('number check — the drawer a screen opens for one Kind of two gr
         const rows = (await (await page.request.get('/api/v1/alerts/inbox', { params: { cluster: 'default', q: RUN, limit: 200 } })).json()).items as Obj[]
         expect(rows.filter((i) => i.alertname === alertname).map((i) => i.status), 'each alert closed by its resolved notification').toEqual(['resolved', 'resolved'])
       } else {
-        test.info().annotations.push({ type: 'skip', description: 'Alerts inbox: alert investigation (the webhook) is off' })
+        // E2E_ALERTS=1 (every kind run has alert investigation on): then an answer with it off, or no kubectl for the kubeast cluster, fails
+        leaveOutUnlessKit('E2E_ALERTS', `Alerts inbox: ${kb ? 'alert investigation (the webhook) is off' : 'no kubectl context for the kubeast cluster'}`)
       }
 
       // Advanced Search: the two cluster-scoped Gizmos read the same (no namespace)

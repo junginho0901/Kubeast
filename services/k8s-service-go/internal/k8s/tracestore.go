@@ -74,8 +74,9 @@ func (s *Service) TraceStore(ctx context.Context, id string) *traces.Place {
 
 // TraceStoreClusters lists the registered clusters that name a trace store of their own that can be read.
 func (s *Service) TraceStoreClusters(ctx context.Context) []string {
+	withStores := s.clustersWithStores(ctx, cluster.SignalTraces)
 	return s.registeredClusters(ctx, func(info cluster.Info) bool {
 		p, _ := parseTraceStore(info)
-		return p != nil
+		return p != nil || withStores[info.ID]
 	})
 }

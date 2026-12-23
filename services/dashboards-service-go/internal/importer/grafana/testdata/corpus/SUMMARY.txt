@@ -1,66 +1,121 @@
-dotdc/k8s-addons-prometheus.json	panels 27	preserved 204	adjusted 2	unsupported 1
-dotdc/k8s-addons-trivy-operator.json	panels 25	preserved 117	adjusted 5	unsupported 1
-dotdc/k8s-system-api-server.json	panels 12	preserved 50	adjusted 2	unsupported 1
-dotdc/k8s-system-coredns.json	panels 14	preserved 70	adjusted 2	unsupported 1
-dotdc/k8s-views-global.json	panels 26	preserved 174	adjusted 6	unsupported 1
-dotdc/k8s-views-namespaces.json	panels 25	preserved 161	adjusted 4	unsupported 1
-dotdc/k8s-views-nodes.json	panels 35	preserved 192	adjusted 7	unsupported 2
-dotdc/k8s-views-pods.json	panels 25	preserved 139	adjusted 15	unsupported 2
-grafana-13.3.0-v1-resource/dotdc__k8s-views-global.json	panels 26	preserved 171	adjusted 6	unsupported 1
-grafana-13.3.0-v1-resource/edge-cases.json	panels 10	preserved 29	adjusted 6	unsupported 7
-grafana-13.3.0-v1-resource/kube-prometheus__alertmanager-overview.json	panels 4	preserved 22	adjusted 1	unsupported 1
-grafana-13.3.0-v1-resource/kube-prometheus__k8s-resources-cluster.json	panels 22	preserved 82	adjusted 2	unsupported 2
-grafana-13.3.0-v1-resource/kube-prometheus__nodes.json	panels 8	preserved 30	adjusted 6	unsupported 1
-grafana-13.3.0-v1-resource/kubernetes-mixin__kubelet.json	panels 24	preserved 70	adjusted 2	unsupported 2
+dotdc/k8s-addons-prometheus.json	panels 27	preserved 173	adjusted 2	unsupported 1
+dotdc/k8s-addons-trivy-operator.json	panels 25	preserved 114	adjusted 5	unsupported 1
+dotdc/k8s-system-api-server.json	panels 12	preserved 35	adjusted 2	unsupported 1
+dotdc/k8s-system-coredns.json	panels 14	preserved 55	adjusted 2	unsupported 1
+dotdc/k8s-views-global.json	panels 26	preserved 144	adjusted 6	unsupported 1
+dotdc/k8s-views-namespaces.json	panels 25	preserved 135	adjusted 4	unsupported 1
+dotdc/k8s-views-nodes.json	panels 35	preserved 141	adjusted 7	unsupported 4
+dotdc/k8s-views-pods.json	panels 25	preserved 121	adjusted 15	unsupported 1
+grafana-13.3.0-v1-resource/dotdc__k8s-views-global.json	panels 26	preserved 141	adjusted 6	unsupported 1
+grafana-13.3.0-v1-resource/edge-cases.json	panels 10	preserved 27	adjusted 6	unsupported 4
+grafana-13.3.0-v1-resource/kube-prometheus__alertmanager-overview.json	panels 4	preserved 20	adjusted 1	unsupported 1
+grafana-13.3.0-v1-resource/kube-prometheus__k8s-resources-cluster.json	panels 22	preserved 79	adjusted 2	unsupported 1
+grafana-13.3.0-v1-resource/kube-prometheus__nodes.json	panels 8	preserved 27	adjusted 6	unsupported 1
+grafana-13.3.0-v1-resource/kubernetes-mixin__kubelet.json	panels 24	preserved 67	adjusted 2	unsupported 1
 kube-prometheus/alertmanager-overview.json	panels 4	preserved 19	adjusted 9	unsupported 0
-kube-prometheus/apiserver.json	panels 17	preserved 37	adjusted 18	unsupported 1
-kube-prometheus/cluster-total.json	panels 13	preserved 46	adjusted 22	unsupported 1
-kube-prometheus/controller-manager.json	panels 10	preserved 30	adjusted 15	unsupported 1
-kube-prometheus/grafana-overview.json	panels 5	preserved 15	adjusted 1	unsupported 1
-kube-prometheus/k8s-resources-cluster.json	panels 22	preserved 79	adjusted 46	unsupported 1
-kube-prometheus/k8s-resources-multicluster.json	panels 10	preserved 31	adjusted 19	unsupported 1
-kube-prometheus/k8s-resources-namespace.json	panels 18	preserved 68	adjusted 45	unsupported 1
-kube-prometheus/k8s-resources-node.json	panels 5	preserved 25	adjusted 24	unsupported 1
-kube-prometheus/k8s-resources-nodes-overview.json	panels 5	preserved 16	adjusted 12	unsupported 1
-kube-prometheus/k8s-resources-pod.json	panels 16	preserved 62	adjusted 40	unsupported 1
-kube-prometheus/k8s-resources-windows-cluster.json	panels 10	preserved 31	adjusted 20	unsupported 1
-kube-prometheus/k8s-resources-windows-namespace.json	panels 4	preserved 19	adjusted 14	unsupported 1
-kube-prometheus/k8s-resources-windows-pod.json	panels 5	preserved 22	adjusted 16	unsupported 1
-kube-prometheus/k8s-resources-workload.json	panels 13	preserved 50	adjusted 28	unsupported 1
-kube-prometheus/k8s-resources-workloads-namespace.json	panels 13	preserved 52	adjusted 34	unsupported 1
-kube-prometheus/k8s-windows-cluster-rsrc-use.json	panels 7	preserved 22	adjusted 9	unsupported 1
-kube-prometheus/k8s-windows-node-rsrc-use.json	panels 10	preserved 31	adjusted 16	unsupported 1
-kube-prometheus/kubelet.json	panels 24	preserved 67	adjusted 31	unsupported 1
-kube-prometheus/namespace-by-pod.json	panels 9	preserved 30	adjusted 20	unsupported 1
-kube-prometheus/namespace-by-workload.json	panels 11	preserved 38	adjusted 20	unsupported 1
-kube-prometheus/node-cluster-rsrc-use.json	panels 9	preserved 23	adjusted 13	unsupported 0
-kube-prometheus/node-rsrc-use.json	panels 9	preserved 23	adjusted 13	unsupported 0
+kube-prometheus/apiserver.json	panels 17	preserved 37	adjusted 18	unsupported 0
+kube-prometheus/cluster-total.json	panels 13	preserved 46	adjusted 22	unsupported 0
+kube-prometheus/controller-manager.json	panels 10	preserved 30	adjusted 15	unsupported 0
+kube-prometheus/grafana-overview.json	panels 5	preserved 11	adjusted 1	unsupported 1
+kube-prometheus/k8s-resources-cluster.json	panels 22	preserved 79	adjusted 46	unsupported 0
+kube-prometheus/k8s-resources-multicluster.json	panels 10	preserved 31	adjusted 19	unsupported 0
+kube-prometheus/k8s-resources-namespace.json	panels 18	preserved 68	adjusted 45	unsupported 0
+kube-prometheus/k8s-resources-node.json	panels 5	preserved 25	adjusted 24	unsupported 0
+kube-prometheus/k8s-resources-nodes-overview.json	panels 5	preserved 16	adjusted 12	unsupported 0
+kube-prometheus/k8s-resources-pod.json	panels 16	preserved 62	adjusted 40	unsupported 0
+kube-prometheus/k8s-resources-windows-cluster.json	panels 10	preserved 31	adjusted 20	unsupported 0
+kube-prometheus/k8s-resources-windows-namespace.json	panels 4	preserved 19	adjusted 14	unsupported 0
+kube-prometheus/k8s-resources-windows-pod.json	panels 5	preserved 22	adjusted 16	unsupported 0
+kube-prometheus/k8s-resources-workload.json	panels 13	preserved 50	adjusted 28	unsupported 0
+kube-prometheus/k8s-resources-workloads-namespace.json	panels 13	preserved 52	adjusted 34	unsupported 0
+kube-prometheus/k8s-windows-cluster-rsrc-use.json	panels 7	preserved 22	adjusted 9	unsupported 0
+kube-prometheus/k8s-windows-node-rsrc-use.json	panels 10	preserved 31	adjusted 16	unsupported 0
+kube-prometheus/kubelet.json	panels 24	preserved 67	adjusted 31	unsupported 0
+kube-prometheus/namespace-by-pod.json	panels 9	preserved 30	adjusted 20	unsupported 0
+kube-prometheus/namespace-by-workload.json	panels 11	preserved 38	adjusted 20	unsupported 0
+kube-prometheus/node-cluster-rsrc-use.json	panels 9	preserved 23	adjusted 13	unsupported 1
+kube-prometheus/node-rsrc-use.json	panels 9	preserved 23	adjusted 13	unsupported 1
 kube-prometheus/nodes-aix.json	panels 8	preserved 26	adjusted 21	unsupported 0
 kube-prometheus/nodes-darwin.json	panels 8	preserved 26	adjusted 24	unsupported 0
 kube-prometheus/nodes.json	panels 8	preserved 26	adjusted 23	unsupported 0
-kube-prometheus/persistentvolumesusage.json	panels 4	preserved 11	adjusted 8	unsupported 1
-kube-prometheus/pod-total.json	panels 8	preserved 23	adjusted 14	unsupported 1
+kube-prometheus/persistentvolumesusage.json	panels 4	preserved 11	adjusted 8	unsupported 0
+kube-prometheus/pod-total.json	panels 8	preserved 23	adjusted 14	unsupported 0
 kube-prometheus/prometheus-remote-write.json	panels 15	preserved 67	adjusted 17	unsupported 0
 kube-prometheus/prometheus.json	panels 10	preserved 40	adjusted 17	unsupported 0
-kube-prometheus/proxy.json	panels 11	preserved 33	adjusted 16	unsupported 1
-kube-prometheus/scheduler.json	panels 9	preserved 27	adjusted 20	unsupported 1
-kube-prometheus/workload-total.json	panels 10	preserved 27	adjusted 12	unsupported 1
-kubernetes-mixin/apiserver.json	panels 17	preserved 37	adjusted 18	unsupported 1
-kubernetes-mixin/k8s-resources-cluster.json	panels 22	preserved 79	adjusted 46	unsupported 1
-kubernetes-mixin/k8s-resources-namespace.json	panels 18	preserved 68	adjusted 45	unsupported 1
-kubernetes-mixin/k8s-resources-nodes-overview.json	panels 5	preserved 16	adjusted 12	unsupported 1
-kubernetes-mixin/k8s-resources-pod.json	panels 16	preserved 62	adjusted 40	unsupported 1
-kubernetes-mixin/k8s-resources-workload.json	panels 13	preserved 50	adjusted 28	unsupported 1
-kubernetes-mixin/k8s-resources-workloads-namespace.json	panels 13	preserved 52	adjusted 34	unsupported 1
-kubernetes-mixin/kubelet.json	panels 24	preserved 67	adjusted 31	unsupported 1
-kubernetes-mixin/persistentvolumesusage.json	panels 4	preserved 11	adjusted 8	unsupported 1
-kubernetes-mixin/workload-total.json	panels 10	preserved 27	adjusted 12	unsupported 1
-node-exporter-full/node-exporter-full.json	panels 124	preserved 1431	adjusted 8	unsupported 1
+kube-prometheus/proxy.json	panels 11	preserved 33	adjusted 16	unsupported 0
+kube-prometheus/scheduler.json	panels 9	preserved 27	adjusted 20	unsupported 0
+kube-prometheus/workload-total.json	panels 10	preserved 27	adjusted 12	unsupported 0
+kubernetes-mixin/apiserver.json	panels 17	preserved 37	adjusted 18	unsupported 0
+kubernetes-mixin/k8s-resources-cluster.json	panels 22	preserved 79	adjusted 46	unsupported 0
+kubernetes-mixin/k8s-resources-namespace.json	panels 18	preserved 68	adjusted 45	unsupported 0
+kubernetes-mixin/k8s-resources-nodes-overview.json	panels 5	preserved 16	adjusted 12	unsupported 0
+kubernetes-mixin/k8s-resources-pod.json	panels 16	preserved 62	adjusted 40	unsupported 0
+kubernetes-mixin/k8s-resources-workload.json	panels 13	preserved 50	adjusted 28	unsupported 0
+kubernetes-mixin/k8s-resources-workloads-namespace.json	panels 13	preserved 52	adjusted 34	unsupported 0
+kubernetes-mixin/kubelet.json	panels 24	preserved 67	adjusted 31	unsupported 0
+kubernetes-mixin/persistentvolumesusage.json	panels 4	preserved 11	adjusted 8	unsupported 0
+kubernetes-mixin/workload-total.json	panels 10	preserved 27	adjusted 12	unsupported 0
+node-exporter-full/node-exporter-full.json	panels 124	preserved 1428	adjusted 8	unsupported 2
 unsupported	1	Grafana plugin panel "grafana-clock-panel" is kept but not drawn
 unsupported	16	Grafana's built-in annotations and alerts are kept but not shown
 unsupported	1	data source the console has no store for; the query is kept but not run
 unsupported	1	library panel whose definition is not in this file: Grafana adds it under __elements when it exports the dashboard for sharing externally
-unsupported	37	links to dashboards by tag are kept but not shown yet
-unsupported	1	override matcher "byNames" is kept but not applied
-unsupported	2	transformation "seriesToColumns" is kept but not run yet
-unsupported	1	transformation "spatial" is kept but not run yet
+unsupported	1	unit "io/s" is not converted: the number is shown with its name after it
+unsupported	2	unit "rds" is not converted: the number is shown with its name after it
+unsupported	1	unit "read/s" is not converted: the number is shown with its name after it
+unsupported	1	unit "rotrpm" is not converted: the number is shown with its name after it
+unsupported	1	unit "write/s" is not converted: the number is shown with its name after it
+setting	custom	align	8
+setting	custom	axisBorderShow	217
+setting	custom	axisCenteredZero	257
+setting	custom	axisColorMode	259
+setting	custom	axisLabel	257
+setting	custom	axisPlacement	257
+setting	custom	axisSoftMax	2
+setting	custom	axisSoftMin	2
+setting	custom	barAlignment	257
+setting	custom	barWidthFactor	207
+setting	custom	cellOptions	7
+setting	custom	displayMode	2
+setting	custom	drawStyle	257
+setting	custom	fillOpacity	602
+setting	custom	filterable	6
+setting	custom	footer	3
+setting	custom	gradientMode	257
+setting	custom	hideFrom	260
+setting	custom	insertNulls	217
+setting	custom	inspect	9
+setting	custom	lineInterpolation	257
+setting	custom	lineStyle	37
+setting	custom	lineWidth	265
+setting	custom	minWidth	1
+setting	custom	pointSize	257
+setting	custom	scaleDistribution	260
+setting	custom	showPoints	507
+setting	custom	showValues	11
+setting	custom	spanNulls	521
+setting	custom	stacking	305
+setting	custom	thresholdsStyle	259
+setting	custom	wrapText	2
+setting	override	color	130
+setting	override	custom.align	7
+setting	override	custom.axisPlacement	2
+setting	override	custom.axisSoftMin	2
+setting	override	custom.cellOptions	6
+setting	override	custom.displayMode	2
+setting	override	custom.fillOpacity	22
+setting	override	custom.hidden	2
+setting	override	custom.hideFrom	10
+setting	override	custom.lineStyle	44
+setting	override	custom.lineWidth	25
+setting	override	custom.stacking	10
+setting	override	custom.transform	29
+setting	override	custom.width	25
+setting	override	decimals	8
+setting	override	displayName	14
+setting	override	links	45
+setting	override	mappings	4
+setting	override	max	4
+setting	override	min	4
+setting	override	thresholds	2
+setting	override	unit	108

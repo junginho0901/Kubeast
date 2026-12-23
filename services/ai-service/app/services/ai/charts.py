@@ -60,6 +60,18 @@ def for_model(chart: dict[str, Any], shown_to_user: bool = True) -> str:
     }, ensure_ascii=False)
 
 
+def _panel_name(metric: dict[str, Any]) -> str:
+    """The name a dashboard panel gives the series (frontend format.ts seriesName: the metric and its labels as Prometheus writes
+    them, `up{instance="a", job="api"}`), which the screen hashes to a colour, so a series has one colour in a chat answer and on a
+    panel that colours by series name."""
+    rest = [(k, v) for k, v in metric.items() if k != "__name__"]
+    name = str(metric.get("__name__") or "")
+    if not rest:
+        return name or "{}"
+    labels = ", ".join(k + '="' + str(v) + '"' for k, v in rest)
+    return name + "{" + labels + "}"
+
+
 def _label(metric: dict[str, str], keys: list[str]) -> str:
     return ", ".join(f"{k}={metric[k]}" for k in keys if k in metric)
 
@@ -84,7 +96,7 @@ def chart_from_result(args: dict[str, Any], result: str) -> Optional[dict[str, A
         metric = {k: str(v) for k, v in (r.get("metric") or {}).items() if k != "__name__"}
         points = [[p["t"], p["v"]] for p in r["points"] if isinstance(p, dict) and "t" in p and "v" in p]
         if points:
-            series.append((metric, points))
+            series.append((metric, points, _panel_name(r.get("metric") or {})))
     if not series:
         return None
     hidden = 0
@@ -92,8 +104,8 @@ def chart_from_result(args: dict[str, Any], result: str) -> Optional[dict[str, A
         series.sort(key=lambda s: max(v for _, v in s[1]), reverse=True)
         hidden = len(series) - MAX_SERIES
         series = series[:MAX_SERIES]
-    keys = sorted({k for m, _ in series for k in m})
-    common = {k: series[0][0][k] for k in keys if all(m.get(k) == series[0][0].get(k) for m, _ in series)}
+    keys = sorted({k for m, *_ in series for k in m})
+    common = {k: series[0][0][k] for k in keys if all(m.get(k) == series[0][0].get(k) for m, *_ in series)}
     differing = [k for k in keys if k not in common]
     promql = str(data.get("promql") or data.get("logql") or data.get("traceql")
                  or args.get("promql") or args.get("logql") or args.get("traceql") or "")
@@ -107,7 +119,7 @@ def chart_from_result(args: dict[str, Any], result: str) -> Optional[dict[str, A
         "end": data.get("end"),
         "step_seconds": data.get("step_seconds"),
         "common_labels": common,
-        "series": [{"label": _label(m, differing) or title, "points": pts} for m, pts in series],
+        "series": [{"label": _label(m, differing) or title, "points": pts, "panel_name": name} for m, pts, name in series],
         "hidden_series": hidden,
         "truncated": bool(data.get("truncated")),
     }

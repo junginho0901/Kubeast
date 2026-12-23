@@ -15,7 +15,7 @@ from fastapi import HTTPException
 import app.database
 from app.database import (
     APPROVAL_RESULT_KEYS, APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, INTERRUPTED_RESULT, LATE_RESULT_KEYS,
-    DatabaseService, approval_result_key, late_result_note, utcnow,
+    SUPERSEDED_RESULT, DatabaseService, approval_result_key, late_result_note, utcnow,
 )
 from app.services import audit_writer
 
@@ -94,7 +94,8 @@ async def _listed(api, monkeypatch):
 def test_only_the_sentences_ai_service_writes_have_a_key():
     assert approval_result_key(INTERRUPTED_RESULT) == "interrupted"
     assert approval_result_key(AUDIT_UNAVAILABLE_RESULT) == "audit_unavailable"
-    assert sorted(APPROVAL_RESULT_KEYS.values()) == ["audit_unavailable", "interrupted"]
+    assert approval_result_key(SUPERSEDED_RESULT) == "superseded"
+    assert sorted(APPROVAL_RESULT_KEYS.values()) == ["audit_unavailable", "interrupted", "superseded"]
     for output in (None, "", "deployment.apps/web scaled", "error: audit unavailable", "audit unavailable: the database",
                    INTERRUPTED_RESULT + ".", "interrupted: the server stopped twice", AUDIT_UNAVAILABLE_RESULT.upper()):
         assert approval_result_key(output) == "", output

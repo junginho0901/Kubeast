@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
+import { kindUp, needsKind } from './kind-up'
 import { sessionToken } from './session-token'
 
 // Deployment rollback replaces the whole pod template with the target
@@ -56,6 +57,7 @@ test.describe('deployment rollback (whole-template replace)', () => {
 
   test('an env var added in revision 2 is gone after rolling back to 1; rolling back to the current template is refused', async ({ request }) => {
     test.setTimeout(120_000)
+    test.skip(!kindUp(CLUSTER), needsKind(CLUSTER))
     const kubectl = kubectlFor(CLUSTER)
     kubectl('apply -f -', withUndo(manifest, () => kubectl(`delete ns ${NS} --ignore-not-found --wait=false`)))
     try {

@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { isMetricsUnavailableError } from '@/services/api'
+import { failureText } from '@/utils/failureText'
 import { InfoSection, InfoRow, KeyValueTags, UsageCard, EventsSection, SummaryBadge, SummaryText, Th, NoneText, Tx, ObjectUnreadable } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
@@ -24,6 +26,7 @@ export default function NodeInfo({ name }: Props) {
     describeError,
     forbidden,
     metricForNode,
+    metricsError,
     cpuP,
     memP,
     nodeRoles,
@@ -34,12 +37,18 @@ export default function NodeInfo({ name }: Props) {
     filteredPods,
     pagedPods,
     pageSize,
+    podsUnread,
+    podsError,
     totalPages,
     podFilter,
     setPodFilter,
     podPage,
     setPodPage,
   } = data
+  // metrics-server missing is the one answer that says "not installed"; a refusal or a failure says its reason instead
+  const noMetricsText = metricsError && !isMetricsUnavailableError(metricsError)
+    ? failureText(metricsError)
+    : tr('nodes.detail.noMetrics', 'No metrics (metrics-server not installed)')
 
   if (isLoading) return <p className="text-slate-400">{tr('nodes.detail.loading', 'Loading node details...')}</p>
   if (forbidden) return <ObjectUnreadable kind="Node" name={name} />
@@ -76,13 +85,13 @@ export default function NodeInfo({ name }: Props) {
         </div>
         <UsageCard
           label="CPU usage"
-          value={metricForNode ? `${metricForNode.cpu || '-'} (${metricForNode.cpu_percent || '-'})` : tr('nodes.detail.noMetrics', 'No metrics (metrics-server not installed)')}
+          value={metricForNode ? `${metricForNode.cpu || '-'} (${metricForNode.cpu_percent || '-'})` : noMetricsText}
           percent={Number.isFinite(cpuP) ? cpuP : 0}
           color={cpuP >= 80 ? 'var(--color-red-500)' : cpuP >= 60 ? 'var(--color-amber-500)' : 'var(--color-primary-bright)'}
         />
         <UsageCard
           label="Memory usage"
-          value={metricForNode ? `${metricForNode.memory || '-'} (${metricForNode.memory_percent || '-'})` : tr('nodes.detail.noMetrics', 'No metrics (metrics-server not installed)')}
+          value={metricForNode ? `${metricForNode.memory || '-'} (${metricForNode.memory_percent || '-'})` : noMetricsText}
           percent={Number.isFinite(memP) ? memP : 0}
           color={memP >= 80 ? 'var(--color-red-500)' : memP >= 60 ? 'var(--color-amber-500)' : 'var(--color-primary-bright)'}
         />
@@ -238,6 +247,8 @@ export default function NodeInfo({ name }: Props) {
         podPage={podPage}
         setPodPage={setPodPage}
         pageSize={pageSize}
+        unread={podsUnread}
+        error={podsError}
         totalPages={totalPages}
         tr={tr}
       />

@@ -84,7 +84,7 @@ SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 - `timeline`: 변경 이력 — 네임스페이스·객체의 이벤트와 롤아웃 리비전을 기간·이벤트 종류로("이게 깨지기 전에 뭐가 바뀌었나"). 목록은 최신 일부일 수 있으니 개수는 `summary`로, 잘렸다는 말(`events_note`)을 그대로 전하세요
 - `gpu`: GPU·DRA 요약 — 전체·회사별·노드별 GPU 수·할당·사용·남은 수, 파드별 요청, device plugin, DeviceClass·ResourceClaimTemplate, DCGM 사용률. `null`은 "안 셈"이고 0이 아닙니다(`refused`·`not_read`·`not_served`에 까닭)
 - `hygiene`(Admin): 클러스터 위생 보고 — PSS·루트 실행·latest 태그·TLS 만료·업그레이드 준비
-- `gitops_status`: Argo CD 앱 상태 — sync·health·마지막 operation·오류 조건·OutOfSync 리소스("배포 반영됐나", "왜 Degraded인가"). Argo CD가 없는 클러스터면 unavailable → Argo CD가 돌아가는 클러스터에서
+- `gitops_status`(tool=argocd·flux·rollouts): GitOps 상태 — Argo CD 앱은 sync·health·마지막 operation·오류 조건·OutOfSync 리소스("배포 반영됐나", "왜 Degraded인가"). Argo CD가 없는 클러스터면 unavailable → Argo CD가 돌아가는 클러스터에서
 - `audit_search`(Admin): Kubeast 감사 로그 — 누가·언제·무엇을·결과(action은 `k8s.pod.delete`처럼 정확히, 사용자·대상·기간)
 - `nodes_stats_summary`·`nodes_log`(Admin): 노드 내부 — kubelet 통계(CPU·메모리·fs·PSI·파드 상위)와 kubelet/containerd 로그(쿼리 기능이 꺼진 kubelet이면 unavailable)
 - `access_review`(Admin): 누가 어떤 권한 — 계정·클러스터별 역할·API 키 정보·임시 권한·역할·지난 서명(`review_section`, `review_id`)
@@ -266,7 +266,7 @@ Tool 결과를 분석한 후 다음 형식으로 응답하세요:
 - `timeline(namespace, since_time, until_time, event_type, kind, name, limit)` - Change history: events and rollout revisions in a window; the counts are in summary, the list holds the newest
 - `gpu()` - GPUs and DRA: capacity, allocatable, in use, free and waiting in total, per company and per node, pods' requests, device plugins, DeviceClasses, ResourceClaimTemplates, DCGM utilization; null is not counted, not zero
 - `hygiene(severity, check)` - Cluster hygiene report (Admin): Pod Security, root containers, mutable tags, TLS expiry, upgrade readiness
-- `gitops_status(namespace, name, project, destination_namespace, only_problems, limit)` - Argo CD Applications: sync, health, last operation, error conditions, out-of-sync resources; unavailable where Argo CD is not installed
+- `gitops_status(tool, namespace, name, project, destination_namespace, only_problems, limit)` - Argo CD (default), Flux or Argo Rollouts objects: sync/health/last operation, or stage and counts; unavailable where the tool is not installed
 - `audit_search(audit_action, service, actor_email, target_id, namespace, result, since_time, until_time, limit, offset, all_clusters)` - Kubeast audit log (Admin): who did what, when, with which result
 - `nodes_stats_summary(node, top, rank_by)` / `nodes_log(node, source, pattern, tail_lines, since_time, until_time, boot)` - Node internals (Admin): kubelet stats summary with top pods / kubelet and system logs
 - `access_review(review_section, review_id, search, since_time, limit, offset)` - Who has what in Kubeast (Admin): cards, accounts, per-cluster roles, API key metadata, temporary grants, roles, past sign-offs
@@ -683,6 +683,41 @@ CONFIG_CHANGE_RULE = (
     "앞뒤로 읽어 증상이 그 쓰기 뒤에 시작됐으면 원인은 그 ConfigMap·Secret과 바뀐 키(`keys`)입니다. 쓰기가 증상보다 늦거나 그 워크로드에 증상이 없으면 원인으로 "
     "대지 마세요. 앞서 시작된 고장은 물은 증상이 그것에서 온다는 호출이 없으면 원인과 따로, 시작한 때와 함께 적으세요."
 )
+
+
+# Why an alert did not come or where it went, in the order the evidence is read, where alerts_list is offered with routing
+# (AI_ALERT_ROUTING on and a store that serves its status: the tool has the routing argument). The one sentence of the
+# alert rule that names that question is the place it takes; nothing else of the prompt changes.
+_ALERT_WHY_RULE = '"지금 뭐가 울리나"·"왜 알림이 안 왔나"는 `alerts_list`로(안 온 알림은 `state=all` — 무음·억제였는지).'
+ALERT_ROUTING_WHY_RULE = (
+    '"지금 뭐가 울리나"는 `alerts_list`로 봅니다. "왜 알림이 안 왔나·어디로 갔나"는 순서대로 보세요: '
+    '① `prometheus_rules`의 `rule`로 그 규칙이 있나·inactive인가·pending(`for`이 덜 지남)인가·firing인가, '
+    '② `alerts_list`(`state=all`, `alertname`)로 저장소에 왔나, 왔다면 무음·억제였나, '
+    '③ ②에서 본 레이블을 전부 `alert_labels`로 주고 `routing=true`로 받는 곳(receiver)·걸리는 억제 규칙·덮는 무음·묶음 시간·`store`(저장소 판정)를 보세요. '
+    '설정으로 읽은 예측과 `store`가 다르면 `store`가 맞고, 알림에 이 레이블이 더 있었는지 모르면 그렇다고 말하세요. '
+    '④ 규칙은 firing인데 저장소에 없으면 Prometheus가 이 저장소로 보내지 않을 수 있다고만 말하고 원인을 추측하지 마세요. '
+    '받는 곳의 주소·토큰은 도구가 주지 않습니다.'
+)
+# ai.alertWhyOrder's line reads inhibition and routing from the ConfigMap or Secret; with `routing` offered it says to ask
+# alerts_list first, and to read the configuration only for an empty store or for the rule line that is wrong.
+_ORDER_CONFIG_WORDS = "그 설정을 담은 ConfigMap이나 Secret을 읽어서)"
+_ORDER_ROUTING_WORDS = ("`alerts_list`의 routing=true로, 저장소가 비었거나 어느 규칙 줄이 잘못됐는지 봐야 하면 "
+                        "설정을 담은 ConfigMap이나 Secret을 읽어서)")
+_ALERTS_TOOL_KO_END = "`silences=true`는 Silences 탭의 무음 전체(지금 걸린 알림이 없는 무음까지)"
+_ALERTS_TOOL_EN_END = "or with `silences=true` the Silences tab; offered only where an alert store exists"
+
+
+def with_alert_routing(text: str, tools) -> str:
+    """text, the chat's system prompt, with the alert-routing reading order where alerts_list is offered with `routing`;
+    otherwise text itself (the bytes of the prompt without the switch)."""
+    from app.services.ai import tools as tool_catalog
+
+    if tool_catalog.alert_routing_offered(tools):
+        return (text.replace(_ALERT_WHY_RULE, ALERT_ROUTING_WHY_RULE)
+                .replace(_ORDER_CONFIG_WORDS, _ORDER_ROUTING_WORDS)
+                .replace(_ALERTS_TOOL_KO_END, _ALERTS_TOOL_KO_END + ". `routing=true`는 알림 설정(받는 곳·억제 규칙·무음·묶음 시간)")
+                .replace(_ALERTS_TOOL_EN_END, _ALERTS_TOOL_EN_END + "; `routing=true` reads where an alert goes, which inhibit rules and silences meet it, and its grouping times"))
+    return text
 
 
 def system_message() -> str:

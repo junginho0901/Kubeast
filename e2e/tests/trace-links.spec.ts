@@ -3,8 +3,9 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // Trace links (features.tracing) against scripts/kind-logsearch.sh + scripts/kind-tracing.sh: Loki and Jaeger in
 // the second cluster. A Job there sends a span to Jaeger and an OTLP log with the same trace ID to Loki (the
@@ -49,7 +50,10 @@ test.describe('trace links', () => {
   test.beforeAll(async ({ request }) => {
     admin = await login(request)
     const features = await (await request.get('/api/v1/cluster/features', { headers: bearer(admin) })).json()
-    if (!features.tracing?.enabled || !features.logSearch?.clusters?.includes(CLUSTER)) return
+    if (!features.tracing?.enabled || !features.logSearch?.clusters?.includes(CLUSTER)) {
+      if (kitOn('E2E_TRACING')) throw new Error(`E2E_TRACING=1 but tracing or the log search of ${CLUSTER} is off in features`)
+      return
+    }
     traceUrl = features.tracing.traceUrl
     searchUrl = features.tracing.searchUrl
 
@@ -138,11 +142,44 @@ test.describe('trace links', () => {
     expect(trace.data[0].spans.map((s: { operationName: string }) => s.operationName)).toEqual(['e2e-request'])
   })
 
-  test('the Pod drawer links the lines with a trace ID and the service search', async ({ page }) => {
+  // Which link the screens draw depends on the features answer (LogSearchView, PodInfo): with the dashboards module on and
+  // a trace store on this cluster a trace opens in Kubeast; with the module off the configured backend's address. The
+  // branch this pass's real answer points at runs on that answer, unchanged; only the other branch is stood in for.
+  // Which branch the real answer must point at is told from outside the product: the run script sets E2E_DASHBOARDS=1 with
+  // E2E_TRACING=1 after it has made the trace store of this cluster (its gate stops the run when it did not), and then an
+  // answer without the module or the store fails here instead of moving the spec to the other branch.
+  let realKubeast = false
+  test.beforeAll(async ({ request }) => {
+    const f = await (await request.get('/api/v1/cluster/features', { headers: bearer(admin || (await login(request))) })).json()
+    realKubeast = ((f.modules?.enabled ?? []) as string[]).includes('dashboards') && ((f.traceStore?.clusters ?? []) as string[]).includes(CLUSTER)
+    if (kitOn('E2E_DASHBOARDS') && kitOn('E2E_TRACING')) expect(realKubeast, `E2E_DASHBOARDS=1 and E2E_TRACING=1 but features has no dashboards module or no trace store for ${CLUSTER}`).toBe(true)
+  })
+
+  const FEATURES = /\/api\/v1\/cluster\/features(\?|$)/
+  async function standInFeatures(page: Page, kubeast: boolean): Promise<void> {
+    await page.route(FEATURES, async (route) => {
+      const res = await route.fetch()
+      const f = await res.json()
+      const others = ((f.modules?.enabled ?? []) as string[]).filter((m) => m !== 'dashboards')
+      await route.fulfill({
+        response: res,
+        json: kubeast
+          ? { ...f, modules: { ...(f.modules ?? {}), enabled: [...others, 'dashboards'] }, traceStore: { ...(f.traceStore ?? {}), enabled: true, clusters: [...new Set([...(f.traceStore?.clusters ?? []), CLUSTER])] } }
+          : { ...f, modules: { ...(f.modules ?? {}), enabled: others }, traceStore: { ...(f.traceStore ?? {}), enabled: false, clusters: [] } },
+      })
+    })
+  }
+
+  async function openSearch(page: Page): Promise<void> {
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&detail=Pod/${NS}/${pod}`)
     await expect(page.getByTestId('pod-logs-container')).toBeVisible({ timeout: 20000 })
     await page.getByTestId('log-source-search').click()
     await expect(page.getByTestId('logsearch-line')).toHaveCount(3, { timeout: 20000 })
+  }
+
+  test('the Pod drawer links the lines with a trace ID to the configured backend and the service search while the dashboards module is off', async ({ page }) => {
+    if (realKubeast) await standInFeatures(page, false)
+    await openSearch(page)
 
     const links = page.getByTestId('logsearch-line-trace')
     await expect(links).toHaveCount(2)
@@ -154,5 +191,35 @@ test.describe('trace links', () => {
 
     // The Job's pod has no app.kubernetes.io labels: its service is the owning Job (OpenTelemetry's order).
     await expect(page.getByTestId('pod-traces-link')).toHaveAttribute('href', searchUrl.replace('{{service}}', job))
+    await expect(page.getByTestId('pod-traces-kubeast')).toHaveCount(0)
+  })
+
+  test('the Pod drawer links the lines\' traces to Kubeast\'s trace view (same tab) and offers its trace search with the dashboards module and a trace store on', async ({ page }) => {
+    if (!realKubeast) await standInFeatures(page, true)
+    await openSearch(page)
+
+    const links = page.getByTestId('logsearch-line-trace')
+    await expect(links).toHaveCount(2)
+    const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
+    const traces = hrefs.map((h) => {
+      const u = new URL(h, 'http://kubeast.invalid')
+      expect(u.pathname).toBe('/workloads/pods')
+      expect(u.searchParams.get('cluster')).toBe(CLUSTER)
+      return u.searchParams.get('trace')
+    })
+    expect(traces.sort()).toEqual([traceA, traceB].sort())
+    // inside Kubeast: no new tab, no outside address
+    for (const href of hrefs) expect(href.startsWith('/')).toBe(true)
+    await expect(links.first()).not.toHaveAttribute('target', /.+/)
+    await expect(page.getByTestId('logsearch-line').filter({ hasText: `${marker} plain` }).getByTestId('logsearch-line-trace')).toHaveCount(0)
+
+    await expect(page.getByTestId('pod-traces-kubeast')).toBeVisible()
+    await expect(page.getByTestId('pod-traces-link')).toHaveCount(0)
+
+    // the link is followed in the same tab: the address takes the trace and stays on the pods page
+    const first = hrefs[0]
+    const wanted = new URL(first, 'http://kubeast.invalid').searchParams.get('trace')
+    await links.first().click()
+    await expect(page).toHaveURL((u) => u.pathname === '/workloads/pods' && u.searchParams.get('trace') === wanted)
   })
 })

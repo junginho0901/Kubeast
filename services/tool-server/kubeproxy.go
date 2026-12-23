@@ -45,6 +45,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
 	kubetrail "github.com/junginho0901/kubeast/services/pkg/accesstrail/kube"
 	"github.com/junginho0901/kubeast/services/pkg/protectedns"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 type kubeProxy struct {
@@ -323,7 +324,7 @@ func serveMasked(w http.ResponseWriter, r *http.Request, h http.Handler, mask fu
 	maskOne.Lock()
 	defer maskOne.Unlock()
 	if held.past {
-		http.Error(w, "kubeast proxy: the answer is too large to mask; narrow it with a namespace or a selector, or leave out sort_by", http.StatusBadGateway)
+		http.Error(w, "kubeast proxy: the answer is too large to mask; narrow it with a namespace or a selector (for a sorted table, also leave out sort_by)", http.StatusBadGateway)
 		return
 	}
 	body, ok := mask(held.body.Bytes())
@@ -342,76 +343,6 @@ func serveMasked(w http.ResponseWriter, r *http.Request, h http.Handler, mask fu
 	w.WriteHeader(held.status)
 	_, _ = w.Write(body)
 }
-
-// heldAnswer keeps an answer up to computedBodyMax; past it the rest is dropped and past is set.
-type heldAnswer struct {
-	header http.Header
-	body   bytes.Buffer
-	status int
-	past   bool
-}
-
-func (a *heldAnswer) Header() http.Header { return a.header }
-
-func (a *heldAnswer) WriteHeader(code int) {
-	if a.status == 0 {
-		a.status = code
-	}
-}
-
-func (a *heldAnswer) Write(b []byte) (int, error) {
-	if a.body.Len()+len(b) > computedBodyMax {
-		a.past = true
-		a.body.Reset()
-	}
-	if !a.past {
-		a.body.Write(b)
-	}
-	return len(b), nil
-}
-
-type proxyResponder struct{}
-
-func (proxyResponder) Error(w http.ResponseWriter, _ *http.Request, err error) {
-	http.Error(w, "kubeast proxy: "+err.Error(), http.StatusBadGateway)
-}
-
-// statusWriter keeps the status the backend answered with; an upgraded
-// connection is hijacked and leaves it 0.
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (s *statusWriter) WriteHeader(code int) {
-	if s.status == 0 {
-		s.status = code
-	}
-	s.ResponseWriter.WriteHeader(code)
-}
-
-func (s *statusWriter) Write(b []byte) (int, error) {
-	if s.status == 0 {
-		s.status = http.StatusOK
-	}
-	return s.ResponseWriter.Write(b)
-}
-
-func (s *statusWriter) Flush() {
-	if f, ok := s.ResponseWriter.(http.Flusher); ok {
-		f.Flush()
-	}
-}
-
-func (s *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	hj, ok := s.ResponseWriter.(http.Hijacker)
-	if !ok {
-		return nil, nil, fmt.Errorf("response writer cannot hijack")
-	}
-	return hj.Hijack()
-}
-
-func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // encodeBinaryMasks writes the mask of a binaryData value in base64, as the field is read: kubectl decodes it.
 func encodeBinaryMasks(body []byte) []byte {
@@ -451,3 +382,73 @@ func encodeBinaryMasks(body []byte) []byte {
 	}
 	return out
 }
+
+// heldAnswer keeps an answer up to computedBodyMax; past it the rest is dropped and past is set.
+type heldAnswer struct {
+	header http.Header
+	body   bytes.Buffer
+	status int
+	past   bool
+}
+
+func (a *heldAnswer) Header() http.Header { return a.header }
+
+func (a *heldAnswer) WriteHeader(code int) {
+	if a.status == 0 {
+		a.status = code
+	}
+}
+
+func (a *heldAnswer) Write(b []byte) (int, error) {
+	if a.body.Len()+len(b) > computedBodyMax {
+		a.past = true
+		a.body.Reset()
+	}
+	if !a.past {
+		a.body.Write(b)
+	}
+	return len(b), nil
+}
+
+type proxyResponder struct{}
+
+func (proxyResponder) Error(w http.ResponseWriter, _ *http.Request, err error) {
+	http.Error(w, "kubeast proxy: "+response.Public(err), http.StatusBadGateway)
+}
+
+// statusWriter keeps the status the backend answered with; an upgraded
+// connection is hijacked and leaves it 0.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusWriter) WriteHeader(code int) {
+	if s.status == 0 {
+		s.status = code
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusWriter) Write(b []byte) (int, error) {
+	if s.status == 0 {
+		s.status = http.StatusOK
+	}
+	return s.ResponseWriter.Write(b)
+}
+
+func (s *statusWriter) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (s *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hj, ok := s.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, fmt.Errorf("response writer cannot hijack")
+	}
+	return hj.Hijack()
+}
+
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }

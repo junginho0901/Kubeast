@@ -20,7 +20,7 @@ import {
 import { applyResourceQuotaWatchEvent } from './resourcequotas/resourceQuotaWatchNormalize'
 import { ResourceQuotaFilters } from './resourcequotas/ResourceQuotaFilters'
 import { ResourceQuotaTable } from './resourcequotas/ResourceQuotaTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -33,7 +33,7 @@ export default function ResourceQuotas() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -46,6 +46,7 @@ export default function ResourceQuotas() {
   })
 
   const { data: resourceQuotas, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['cluster', 'resourcequotas', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -136,7 +137,7 @@ export default function ResourceQuotas() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -152,13 +153,13 @@ export default function ResourceQuotas() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(resourceQuotas)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = resourceQuotas.length
     return {
       source: 'base' as const,
       summary: `${nsLabel} ResourceQuota: ${total}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total },
         ...summarizeList(pagedResourceQuotas as unknown as Record<string, unknown>[], {
           total: sortedResourceQuotas.length,
@@ -173,7 +174,7 @@ export default function ResourceQuotas() {
         }),
       },
     }
-  }, [resourceQuotas, pagedResourceQuotas, sortedResourceQuotas.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [resourceQuotas, pagedResourceQuotas, sortedResourceQuotas.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -202,7 +203,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('resourceQuotas.title', 'ResourceQuotas')}</h1>
@@ -241,6 +242,7 @@ spec:
         onSearchChange={setSearchQuery}
         selectedNamespace={selectedNamespace}
         onNamespaceChange={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
       />
 

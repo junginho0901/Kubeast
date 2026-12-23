@@ -131,6 +131,19 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
+  - it: sends none on from a turned-on module's location either
+    set:
+      mcp.enabled: true
+      mcp.oauth.enabled: true
+      mcp.oauth.issuer: https://kubeast.example.com
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'location \^~ /api/v1/dashboards \{[^}]*proxy_set_header X-Internal-Token "";'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: leaves X-Internal-Token alone while the sign-in is off
     set:
       mcp.enabled: true

@@ -232,6 +232,58 @@ func TestCost_ScopeFilterAndUnavailable(t *testing.T) {
 	if err != nil || decode(t, out)["status"] != "unavailable" {
 		t.Fatalf("cost off → unavailable: %v %s", err, out)
 	}
+	// what k8s-service answers when the search could not look: 502 (a failed list), 504 (the list ran out of its time),
+	// 503 (the API server has no endpoint for the Service)
+	for code, detail := range map[int]string{
+		502: "cost store error: could not check for OpenCost: namespace opencost: list Services: the server rejected our request",
+		503: "cost store error: could not check for OpenCost: namespace opencost: Service opencost/opencost:9003 did not answer /healthz: no endpoints available",
+		504: "cost store error: could not check for OpenCost: namespace opencost: list Services: context deadline exceeded",
+	} {
+		fakeK8sService(t, func(r *http.Request) (int, string) { return code, `{"detail":"` + detail + `"}` })
+		out, err = handleCost(ctxFor("c1"), map[string]interface{}{}, bearer())
+		if got := decode(t, out); err != nil || got["status"] != "check_failed" || !strings.Contains(fmt.Sprint(got["reason"]), "could not check") {
+			t.Fatalf("%d: check failed is not unavailable: %v %s", code, err, out)
+		}
+	}
+	// the words decide, not the code: a check that could not look is check_failed also under 404, 401 and 400
+	for _, code := range []int{404, 401, 400} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			return code, `{"detail":"cost store error: could not check for OpenCost: namespace opencost: Service opencost/opencost:9003 did not answer /healthz: x"}`
+		})
+		out, err = handleCost(ctxFor("c1"), map[string]interface{}{}, bearer())
+		if got := decode(t, out); err != nil || got["status"] != "check_failed" {
+			t.Fatalf("%d: check failed under another code: %v %s", code, err, out)
+		}
+	}
+	// no bundle: nothing was looked for, so neither check_failed nor read_failed (the reason alone, as an error)
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 503, `{"detail":"kubeconfig not loaded"}` })
+	if out, err = handleCost(ctxFor("c1"), map[string]interface{}{}, bearer()); err == nil || strings.Contains(out, "read_failed") || !strings.Contains(err.Error(), "kubeconfig not loaded") {
+		t.Fatalf("a cluster not loaded is not read_failed: %v %s", err, out)
+	}
+	// OpenCost found, its allocation not read: not a failed check
+	// (a 404 too: OpenCost was deleted while it was remembered, which is no "List first" for a named object)
+	for _, code := range []int{502, 503, 504, 404} {
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			return code, `{"detail":"cost store error: opencost allocation request failed (status 500), answered by the OpenCost Service opencost/opencost:9003 itself: boom"}`
+		})
+		out, err = handleCost(ctxFor("c1"), map[string]interface{}{}, bearer())
+		if got := decode(t, out); err != nil || got["status"] != "read_failed" {
+			t.Fatalf("%d: a failed allocation read is read_failed: %v %s", code, err, out)
+		}
+	}
+	// the search refused for the console's read account: not the person's grant
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 403, `{"detail":"could not check for OpenCost: namespace opencost: list Services: services is forbidden: User \"system:serviceaccount:kubeast:kubeast:cache\" cannot list"}`
+	})
+	out, err = handleCost(ctxFor("c1"), map[string]interface{}{}, bearer())
+	if got := decode(t, out); err != nil || got["status"] != "check_failed" || !strings.Contains(fmt.Sprint(got["hint"]), "console's own read account") {
+		t.Fatalf("a refused search is check_failed, not the person's forbidden: %v %s", err, out)
+	}
+	fakeK8sService(t, func(r *http.Request) (int, string) { return 403, `{"detail":"services is forbidden"}` })
+	out, err = handleCost(ctxFor("c1"), map[string]interface{}{}, bearer())
+	if err != nil || decode(t, out)["status"] != "forbidden" {
+		t.Fatalf("refused search → forbidden: %v %s", err, out)
+	}
 }
 
 func TestOptimization_OrderCapAndRequired(t *testing.T) {

@@ -22,12 +22,12 @@ func TestPublicLeavesTheAddressOfAFailedCallOut(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"a wrapped URL error", fmt.Errorf("trace store: %w", call), "trace store: " + upstreamUnreachable},
-		{"a URL error flattened to text", fmt.Errorf("flow source unavailable: %v", call), "flow source unavailable: " + upstreamUnreachable},
-		{"the URL error alone", call, upstreamUnreachable},
-		{"a POST", &url.Error{Op: "Post", URL: "https://k8s.internal:6443/api", Err: errors.New("EOF")}, upstreamUnreachable},
-		{"a dial with no URL", fmt.Errorf("log store: %w", refused), "log store: " + upstreamUnreachable},
-		{"a name lookup", errors.New("log store: lookup loki.internal on 10.96.0.10:53: no such host"), "log store: " + upstreamUnreachable},
+		{"a wrapped URL error", fmt.Errorf("trace store: %w", call), "trace store: " + upstreamUnreachable + " (connection refused)"},
+		{"a URL error flattened to text", fmt.Errorf("flow source unavailable: %v", call), "flow source unavailable: " + upstreamUnreachable + " (connection refused)"},
+		{"the URL error alone", call, upstreamUnreachable + " (connection refused)"},
+		{"a POST", &url.Error{Op: "Post", URL: "https://k8s.internal:6443/api", Err: errors.New("EOF")}, upstreamUnreachable + " (connection closed)"},
+		{"a dial with no URL", fmt.Errorf("log store: %w", refused), "log store: " + upstreamUnreachable + " (connection refused)"},
+		{"a name lookup", errors.New("log store: lookup loki.internal on 10.96.0.10:53: no such host"), "log store: " + upstreamUnreachable + " (no such host)"},
 	}
 	for _, tc := range cases {
 		got := Public(tc.err)
@@ -126,8 +126,8 @@ func TestPublicKeepsUnreachableForACallThatGotNoConnection(t *testing.T) {
 		{"the connection closed", &url.Error{Op: "Post", URL: "https://k8s.internal:6443/api", Err: errors.New("EOF")}},
 	} {
 		got := Public(tc.err)
-		if !strings.HasSuffix(got, upstreamUnreachable) || strings.Contains(got, upstreamTimedOut) {
-			t.Errorf("%s: %q, want it to end %q", tc.name, got, upstreamUnreachable)
+		if !strings.Contains(got, upstreamUnreachable) || strings.Contains(got, upstreamTimedOut) {
+			t.Errorf("%s: %q, want it to name %q", tc.name, got, upstreamUnreachable)
 		}
 		if TimedOut(tc.err) {
 			t.Errorf("%s: TimedOut(%q) is true", tc.name, tc.err)

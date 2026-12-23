@@ -191,7 +191,7 @@ handler: runc
 `
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('runtimeClasses.title', 'RuntimeClasses')}</h1>
@@ -316,7 +316,7 @@ handler: runc
               <AdaptiveTableFillerRows count={rowsPerPage - pagedRCs.length} columnCount={3} />
           </table>
         </div>
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedRCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="cluster/runtime-classes" currentPage={currentPage} totalPages={totalPages} total={sortedRCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
 
       {createDialogOpen && (

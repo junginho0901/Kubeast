@@ -59,6 +59,49 @@ func TestAlertsList_RoutingNoStoreIsTheAlternative(t *testing.T) {
 	}
 }
 
+// the store is there and answered its status with no configuration: the answer says that, not that no store is configured
+func TestAlertsList_RoutingStoreWithNoConfigurationIsUnavailableWithItsOwnWay(t *testing.T) {
+	t.Setenv("AI_ALERT_ROUTING", "true")
+	fakeK8sService(t, func(*http.Request) (int, string) {
+		return 404, `{"detail":"the alert store answered its status without a configuration (config.original is empty)"}`
+	})
+	out, err := handleAlertsList(ctxFor("c1"), args{"routing": true}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"unavailable"`) || !strings.Contains(out, "without a configuration") || !strings.Contains(out, "alerts_list without routing") || strings.Contains(out, "No alert store is configured") {
+		t.Fatalf("answer: %s", out)
+	}
+}
+
+// an answer for one alert carries its routes' intervals in the explain, once, before the lists; a read without an
+// alert carries the whole configuration's
+func TestAlertsList_RoutingSaysTheTimeIntervalsOnce(t *testing.T) {
+	t.Setenv("AI_ALERT_ROUTING", "true")
+	const iv = `[{"name":"night","definition":[{"times":[{"start_time":"00:00","end_time":"06:00"}],"location":"UTC"}],"now":"in"}]`
+	whole := `"route":{"receiver":"d","time_hold":{"state":"held","by":["night"]}},"receivers":[],"intervals":` + iv + `,"evaluated_at":"2026-12-23T01:00:00Z"`
+	reply := `{` + whole + `,"explain":{"matches":[{"receiver":"d","time_hold":{"state":"held","by":["night"],"source":"store"}}],"store":[],"evaluated_at":"2026-12-23T01:00:00Z","intervals":` + iv + `}}`
+	fakeK8sService(t, func(*http.Request) (int, string) { return 200, reply })
+	out, err := handleAlertsList(ctxFor("c1"), args{"routing": true, "alertname": "A"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out, `"definition"`) != 1 || strings.Count(out, `"evaluated_at"`) != 1 || !strings.Contains(out, `"source":"store"`) ||
+		strings.Index(out, `"intervals"`) > strings.Index(out, `"store":[]`) {
+		t.Fatalf("answer: %s", out)
+	}
+	reply = `{` + whole + `}`
+	out, err = handleAlertsList(ctxFor("c1"), args{"routing": true}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the tree comes before the definitions, which are the first a cut answer may lose
+	if strings.Count(out, `"definition"`) != 1 || !strings.Contains(out, `"now":"in"`) || !strings.Contains(out, `"state":"held"`) ||
+		strings.Index(out, `"route"`) > strings.Index(out, `"intervals"`) {
+		t.Fatalf("answer: %s", out)
+	}
+}
+
 func TestAlertsList_RoutingIsCutAt256KiB(t *testing.T) {
 	t.Setenv("AI_ALERT_ROUTING", "true")
 	big := `{"receiver":"r","matchers":["` + strings.Repeat("a", 190) + `"]}`
@@ -71,5 +114,38 @@ func TestAlertsList_RoutingIsCutAt256KiB(t *testing.T) {
 	}
 	if len(out) > alertRoutingMaxBytes || !strings.Contains(out, `"truncated":true`) {
 		t.Fatalf("%d bytes: %.200s", len(out), out)
+	}
+}
+
+func TestAlertsList_RoutingAnswerOrderKeepsTheExplainFirst(t *testing.T) {
+	t.Setenv("AI_ALERT_ROUTING", "true")
+	reply := `{"route":{"receiver":"d"},"inhibit":[{"name":"r1"}],"receivers":[{"name":"d"}],"nodes":1,"config_hash":"abc","explain":{"matches":[{"receiver":"d"}]}}`
+	fakeK8sService(t, func(*http.Request) (int, string) { return 200, reply })
+	out, err := handleAlertsList(ctxFor("c1"), args{"routing": true, "alertname": "A"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, rec, ih, rt := strings.Index(out, `"explain"`), strings.Index(out, `"receivers"`), strings.Index(out, `"inhibit"`), strings.Index(out, `"route"`)
+	if !(ex >= 0 && ex < rec && rec < ih && ih < rt) {
+		t.Fatalf("explain %d receivers %d inhibit %d route %d: %s", ex, rec, ih, rt, out)
+	}
+}
+
+func TestAlertsList_RoutingLongListsOfAnExplainGiveWayBeforeItsRoutes(t *testing.T) {
+	t.Setenv("AI_ALERT_ROUTING", "true")
+	silence := `{"id":"s","state":"active","comment":"` + strings.Repeat("c", 3000) + `"}`
+	silences := strings.TrimSuffix(strings.Repeat(silence+",", 100), ",")
+	reply := `{"route":{"receiver":"d"},"inhibit":[{"name":"r1"}],"receivers":[{"name":"d"}],"nodes":1,` +
+		`"explain":{"matches":[{"receiver":"d","group_wait":"30s"}],"silences":[` + silences + `],"store":[{"fingerprint":"f","state":"firing"}],"notes":["n"]}}`
+	fakeK8sService(t, func(*http.Request) (int, string) { return 200, reply })
+	out, err := handleAlertsList(ctxFor("c1"), args{"routing": true, "alertname": "A"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) > alertRoutingMaxBytes || !strings.Contains(out, `"truncated":true`) || !strings.Contains(out, `"group_wait":"30s"`) || !strings.Contains(out, `"store"`) {
+		t.Fatalf("%d bytes: %.300s", len(out), out)
+	}
+	if strings.Count(out, `"id":"s"`) != 5 {
+		t.Fatalf("silences kept: %d", strings.Count(out, `"id":"s"`))
 	}
 }

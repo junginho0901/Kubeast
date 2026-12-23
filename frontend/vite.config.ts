@@ -39,5 +39,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // the tests that scan `src` take its files from one read for the run (src/testing/srcFiles.ts)
+    globalSetup: ['src/testing/srcFilesSetup.ts'],
   },
 })

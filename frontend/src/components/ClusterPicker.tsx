@@ -7,6 +7,7 @@ import { useCluster } from '@/contexts/ClusterContext'
 import { healthDotClass } from '@/utils/clusterHealth'
 import { useDismiss } from '@/hooks/useDismiss'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
+import ClusterMark from './ClusterMark'
 
 // Sidebar cluster picker (step 11). Lists only the clusters the user can access
 // (accessibleOnly — step 08 filter); selecting one drives ClusterContext, which
@@ -52,6 +53,7 @@ export default function ClusterPicker() {
         <span className="flex-1 truncate text-sm text-ink">
           {selected?.display_name ?? currentCluster ?? tr('cluster.picker.select', 'Select cluster')}
         </span>
+        <ClusterMark mark={selected?.display_mark} className="shrink-0" />
         {/* "self" says this is the cluster Kubeast runs in — left out when that is already the name */}
         {selected?.is_self_cluster && selected.display_name !== 'self' && (
           <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300 shrink-0">
@@ -76,6 +78,7 @@ export default function ClusterPicker() {
             >
               <span className={`w-2 h-2 rounded-full shrink-0 ${healthDotClass(c.health_status)}`} />
               <span className="flex-1 truncate text-ink">{c.display_name}</span>
+              <ClusterMark mark={c.display_mark} className="shrink-0" />
               {c.is_self_cluster && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300">self</span>
               )}

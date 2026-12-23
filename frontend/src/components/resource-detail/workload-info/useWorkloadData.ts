@@ -10,6 +10,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { replicaSetOwnerRow } from '../netstoreDetail'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
+import { useWorkloadDiagnosis } from '../diagnosis/useWorkloadDiagnosis'
 import { perPodCpuQuery } from './perPodCpuQuery'
 import { useOwnedWatchedResources } from './useOwnedWatchedResources'
 import { workloadDaemonSetStatus, workloadLayer, workloadReplicaView, workloadStrategy } from './workloadLayer'
@@ -122,7 +123,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
   }
 
   // CronJob owned jobs
-  const { data: ownedJobs } = useQuery({
+  const { data: ownedJobs, error: ownedJobsError } = useQuery({
     queryKey: ['cronjob-owned-jobs', namespace, name],
     queryFn: () => api.getCronJobOwnedJobs(namespace as string, name),
     enabled: isCronJob && !!namespace && !!name,
@@ -144,7 +145,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
     selectorExpressions,
     volumeClaimTemplates,
   })
-  const { pods: ownedPods, counted: podsCounted, podsEnabled, podsLoaded, jobs: liveJobs, jobsEnabled } = owned
+  const { pods: ownedPods, counted: podsCounted, podsEnabled, podsLoaded, podsRefused, jobs: liveJobs, jobsEnabled } = owned
 
   const suspendMut = useMutation({
     mutationFn: (suspend: boolean) => api.suspendCronJob(namespace as string, name, suspend),
@@ -171,7 +172,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
 
   // Rollback
   const isRollbackKind = kind === 'Deployment' || kind === 'DaemonSet' || kind === 'StatefulSet'
-  const { data: revisions } = useQuery({
+  const { data: revisions, error: revisionsError } = useQuery({
     queryKey: ['workload-revisions', kind, namespace, name],
     queryFn: () => api.getWorkloadRevisions(namespace as string, name, kind),
     enabled: rollbackDialogOpen && isRollbackKind && !!namespace && !!name,
@@ -239,15 +240,17 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
     ? describe.conditions
     : (Array.isArray(status.conditions) ? status.conditions : [])
 
+  const diagnosis = useWorkloadDiagnosis({ kind, name, namespace, describe, replicaView, status, selector, selectorExpressions })
+
   // AI 위젯 overlay
   const controllerZone = tr('cronjobs.controllerZone', "the controller's time zone (not set; computed in this browser's zone)")
   const aiSnapshot = useMemo(() => {
     if (!name || !kind) return null
     return workloadLayer({
-      kind, name, namespace, describe, spec, status, selector, ownedJobs, controllerZone, createdAt, labels, selectorExpressions, podTemplate, volumeClaimTemplates,
-      owned: { pods: ownedPods, counted: podsCounted, podsEnabled, podsLoaded, jobs: liveJobs, jobsEnabled },
+      kind, name, namespace, describe, spec, status, selector, ownedJobs, controllerZone, createdAt, labels, selectorExpressions, podTemplate, volumeClaimTemplates, diagnosis,
+      owned: { pods: ownedPods, counted: podsCounted, podsEnabled, podsLoaded, podsRefused, jobs: liveJobs, jobsEnabled },
     })
-  }, [name, namespace, kind, describe, spec, status, selector, ownedJobs, controllerZone, createdAt, labels, selectorExpressions, podTemplate, volumeClaimTemplates, ownedPods, podsCounted, podsEnabled, podsLoaded, liveJobs, jobsEnabled])
+  }, [name, namespace, kind, describe, spec, status, selector, ownedJobs, controllerZone, createdAt, labels, selectorExpressions, podTemplate, volumeClaimTemplates, diagnosis, ownedPods, podsCounted, podsEnabled, podsLoaded, podsRefused, liveJobs, jobsEnabled])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -301,6 +304,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
   const showWorkloadSettings = showDeploymentSettings || showStatefulSetSettings || showDaemonSetSettings || showReplicaSetSettings
 
   return {
+    diagnosis,
     // queries
     describe,
     isLoading,
@@ -309,8 +313,10 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
     dataUpdatedAt,
     needsDescribe,
     ownedJobs,
+    ownedJobsError,
     owned,
     revisions,
+    revisionsError,
     // mutations
     suspendMut,
     triggerMut,

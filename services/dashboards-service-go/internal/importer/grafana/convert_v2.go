@@ -84,7 +84,7 @@ func ConvertV2(classic []byte, ds DataSources) ([]byte, error) {
 	if c.err != nil {
 		return nil, c.err
 	}
-	return json.Marshal(spec)
+	return marshalPlain(spec)
 }
 
 type v2convert struct {
@@ -210,6 +210,7 @@ func (c *v2convert) layout(d map[string]any) (map[string]any, any) {
 			break
 		}
 	}
+	rootAuto, _ := mapOf(d[carryAuto])
 	if !hasRows {
 		items := []v2Kind[v2GridItemSpec]{}
 		for _, p := range anyMaps(panels) {
@@ -217,10 +218,15 @@ func (c *v2convert) layout(d map[string]any) (map[string]any, any) {
 			elements[name] = el
 			items = append(items, gridItem(p, name, nil))
 		}
+		if rootAuto != nil {
+			return elements, autoGridLayout(items, rootAuto)
+		}
 		return elements, v2Kind[v2GridLayoutSpec]{Kind: "GridLayout", Spec: v2GridLayoutSpec{Items: items}}
 	}
 	rows := []v2Kind[v2RowSpec]{}
+	var metas []rowMeta
 	var cur *v2Kind[v2RowSpec]
+	var curMeta rowMeta
 	var rowY int64
 	for _, p := range anyMaps(panels) {
 		if str(p, "type") == "row" {
@@ -232,6 +238,7 @@ func (c *v2convert) layout(d map[string]any) (map[string]any, any) {
 					cur.Spec.Collapse = ptr(false)
 				}
 				rows = append(rows, *cur)
+				metas = append(metas, curMeta)
 			}
 			items := []v2Kind[v2GridItemSpec]{}
 			for _, in := range anyMaps(p["panels"]) {
@@ -249,6 +256,8 @@ func (c *v2convert) layout(d map[string]any) (map[string]any, any) {
 				r.Spec.Repeat = &v2RowRepeat{Mode: "variable", Value: rep}
 			}
 			cur = &r
+			curMeta = rowMeta{tab: truthy(p[carryTab]), show: p[carryShow]}
+			curMeta.auto, _ = mapOf(p[carryAuto])
 			continue
 		}
 		name, el := c.element(p)
@@ -265,11 +274,13 @@ func (c *v2convert) layout(d map[string]any) (map[string]any, any) {
 			Collapse: ptr(false), Title: ptr(""), HideHeader: ptr(true),
 			Layout: v2Kind[v2GridLayoutSpec]{Kind: "GridLayout", Spec: v2GridLayoutSpec{Items: []v2Kind[v2GridItemSpec]{gridItem(p, name, &zero)}}},
 		}}
+		curMeta = rowMeta{auto: rootAuto}
 	}
 	if cur != nil {
 		rows = append(rows, *cur)
+		metas = append(metas, curMeta)
 	}
-	return elements, v2Kind[v2RowsLayoutSpec]{Kind: "RowsLayout", Spec: v2RowsLayoutSpec{Rows: rows}}
+	return elements, assembleLayout(rows, metas)
 }
 
 func yInRow(p map[string]any, rowY int64) int64 {
@@ -281,6 +292,9 @@ func yInRow(p map[string]any, rowY int64) int64 {
 
 func gridItem(p map[string]any, name string, y *int64) v2Kind[v2GridItemSpec] {
 	it := v2GridItemSpec{Width: 6, Height: 3, Element: v2ElementRef{Kind: "ElementReference", Name: name}}
+	if show, ok := mapOf(p[carryShow]); ok {
+		it.ConditionalRendering = v2Conditional(show)
+	}
 	if g, ok := mapOf(p["gridPos"]); ok {
 		it.X, it.Y = int64(intField(g, "x", 0)), int64(intField(g, "y", 0))
 		it.Width, it.Height = int64(intField(g, "w", 6)), int64(intField(g, "h", 3))
@@ -544,7 +558,7 @@ func dataLinks(p map[string]any) []v2DataLink {
 var knownPanelKeys = keys("type", "id", "pluginVersion", "targets", "title", "description", "transparent", "datasource",
 	"gridPos", "links", "repeat", "repeatDirection", "maxPerRow", "maxDataPoints", "transformations", "interval",
 	"timeFrom", "timeShift", "hideTimeOverride", "timeCompare", "libraryPanel", "cacheTimeout", "queryCachingTTL",
-	"options", "fieldConfig", "autoMigrateFrom")
+	"options", "fieldConfig", "autoMigrateFrom", carryShow)
 
 func vizConfig(p map[string]any) v2VizConfig {
 	typ := strOr(p, "type", "timeseries")

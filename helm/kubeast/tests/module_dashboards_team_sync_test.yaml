@@ -1,0 +1,47 @@
+suite: dashboards module — the sign-in group team sync switch
+# configmap.yaml, secret.yaml and networkpolicy.yaml for the pods' checksum; the assertions read the module's own template.
+templates:
+  - modules/dashboards.yaml
+  - checks/upgrade-values.yaml
+  - configmap.yaml
+  - secret.yaml
+  - networkpolicy.yaml
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: is off by default, as without the sync
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TEAM_SYNC_ENABLED, value: "false"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+  - it: is off when the sync is on and sign-in is off
+    set:
+      modules.dashboards.enabled: true
+      auth.oidc.enabled: false
+      auth.oidc.teamSync.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TEAM_SYNC_ENABLED, value: "false"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+  - it: is on with sign-in and the sync both on
+    set:
+      modules.dashboards.enabled: true
+      auth.oidc.enabled: true
+      auth.oidc.issuerUrl: https://idp.example.com
+      auth.oidc.clientId: kubeast
+      auth.oidc.clientSecret: s
+      auth.oidc.redirectUrl: https://kubeast.example.com/callback
+      auth.oidc.teamSync.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TEAM_SYNC_ENABLED, value: "true"}
+        template: modules/dashboards.yaml
+        documentIndex: 0

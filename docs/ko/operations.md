@@ -154,7 +154,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
     - `kubeast:operator`(Write, `edit`)부터 읽을 수 있습니다.
     - Read에게 열어 주려면 차트 값 `auth.impersonation.viewerProxyServices`에 그 클러스터의 OpenCost·Prometheus Service를 적고 Role을 렌더링해 적용하세요(그 Namespace에서 `<service>:<port>` GET만 허용).
   - 조회 결과는 사용자 식별자별로 60초간 캐시합니다. OpenCost Service를 찾을 때는 개요 캐시 식별자를 사용합니다. 발견한 Service는 10분간 기억하고 발견하지 못한 결과는 5분간 기억합니다.
-  - `GET /api/v1/cluster/cost/status`는 찾았는지와 그 주소를 알려 줍니다.
+  - `GET /api/v1/cluster/cost/status`는 찾았는지와 그 주소를 알려 줍니다. 찾아보지 못한 경우(Service 목록 조회가 실패·거절되었거나 `/healthz`가 응답하지 않음)는 "없음"이 아니라 `available`이 `false`이고 `check_failed`가 `true`이며, `refused`(클러스터가 403으로 답함)와 `reason`이 함께 옵니다. 30초 뒤에 다시 찾습니다. 이때 `GET /api/v1/cluster/cost`는 404 대신 Kubeast가 정한 코드로 답하며 원인의 코드(검색의 404·401·400)는 그대로 쓰지 않습니다. 목록이 거절되면 403, 시간 초과면 504, API 서버가 그 Service의 endpoint를 못 찾으면 503, 그 밖에는 502입니다(목록·`/healthz` 실패, Service 자신의 401·403, 검색이 돌지 않았거나 끝나지 않음). 어느 답이든 메시지에 "could not check for OpenCost"가 들어 있고, "opencost allocation request failed"가 들어 있으면 OpenCost는 찾았지만 할당을 읽지 못한 경우입니다. AI `cost` 도구는 코드보다 이 글을 먼저 보고 `check_failed`로 답하며, `read_failed`는 뒤의 경우가 502·503·504일 때만이고 다른 실패는 이유만 전합니다. 콘솔도 같은 뜻으로 보여 줍니다. 거절된 목록 조회는 사람이 아니라 콘솔의 읽기 계정(클러스터 캐시 신원)의 것입니다.
   - 권한은 `resource.cost.read`입니다(Read 역할의 `resource.*.read`에 포함).
   - 스위치는 차트 `features.cost.enabled`입니다(기본 켬, 끄면 404를 돌려주고 메뉴를 숨김).
   - 일반 조회이므로 감사 로그를 남기지 않습니다.
@@ -300,7 +300,7 @@ Loki와 수집기는 따로 설치합니다([docs/ko/cluster-requirements.md §1
 - AI의 LogQL(`loki_query`·`loki_labels`·`loki_patterns`): 클러스터에서 로그 검색을 켰고 사용자가 구조화 검색을 실행할 수 있으면 AI도 이 도구를 사용할 수 있습니다. 화면의 `logql` 스위치는 이 권한에 영향을 주지 않습니다.
   - 모든 선택자에 동일한 주입기가 클러스터(+Namespace) 매처를 추가합니다. 읽을 수 있는 범위는 구조화 검색과 같고, 세기·묶기·`| json` 같은 연산을 질의에 쓸 수 있습니다.
   - 메트릭 쿼리(`count_over_time`·`rate`·`topk`)는 시리즈를 반환합니다. 응답 아래에는 같은 시리즈를 그래프로도 표시합니다(`chart=true`).
-  - API `GET /api/v1/[cluster/namespaces/{ns}/]logsearch/logql?q=&step=` · `…/logsearch/labels[?label=]` · `…/logsearch/patterns?q=<선택자>`
+  - API `GET /api/v1/[cluster/namespaces/{ns}/]logsearch/logql?q=&step=` · `…/logsearch/labels[?label=]` · `…/logsearch/patterns?q=<선택자>` · `…/logsearch/estimate?q=` (로그 저장소 인덱스가 어림한 질의 크기: bytes, streams, chunks, entries. 줄은 읽지 않고 감사 행도 남기지 않는다)
     - Pod 읽기 권한과 `get pods/log` 권한, 분당 한도도 똑같이 확인합니다.
     - 감사 액션은 `k8s.pod.logs.logql`이며 `kind`를 기록합니다. 레이블 목록 조회는 기록하지 않습니다.
   - 조회량 한도(`features.logSearch.queryMaxBytes`, 기본 0 = 끔): 바이트 단위 한도를 지정하면 `loki_query`가 Loki의 `index/stats`에 먼저 질의합니다. 선택자별로 지정한 범위에서 읽을 스트림의 크기를 추정합니다(mcp-grafana lokiguard 방식).
@@ -420,6 +420,12 @@ curl -X PUT "https://<kubeast>/api/v1/sharedwatch/off" -H "Authorization: Bearer
 - API 역할의 k8s-service는 각각 약 6초 안에 비활성화 목록을 읽습니다. Redis 알림을 받으면 즉시 읽습니다. 공유를 끄면 공유 watch를 쓰던 목록은 사용자가 마지막으로 받은 이벤트부터 사용자 신원의 watch로 이어집니다. 화면은 그대로 유지되며 다시 읽을 시점이 된 목록만 갱신합니다. 공유를 다시 켜면 다음에 목록을 열 때 공유 watch에 연결합니다.
 - 확인: 모든 파드의 `kubeast_ws_shared_switch_version` 값이 같고 `kubeast_ws_shared_subscribers`가 0인지 확인하세요.
 - 차트에서 공유를 끄면 이 경로는 404입니다.
+
+## 여러 클러스터가 읽는 지표·로그 저장소
+
+같은 주소(와 테넌트)의 지표·로그 저장소를 클러스터 둘 이상이 읽으면, 그 저장소에서 자기 시리즈를 구분하는 값(클러스터 라벨 값)을 가진 클러스터만 읽습니다. 값은 Admin → Clusters → Edit이나 저장소의 `cluster_value`에 넣습니다. 값이 없는 클러스터는 읽을 때마다 409를 받고 Check의 Prometheus·로그 저장소 줄이 빨갛게 되며, 값을 넣으면 바로 다시 읽힙니다. 설치 전체 주소(`features.prometheus.url`, `features.logSearch.url`)도 읽는 쪽으로 셉니다. 지표 주소로 되돌아가 읽는 클러스터가 있고, 로그 저장소가 나열한 클러스터(`features.logSearch.clusters`)는 자기 로그 저장소가 따로 있어도 그 저장소를 읽기 때문입니다(그 저장소에 데이터가 있고 소스로 고를 수 있습니다). VictoriaLogs 테넌트는 `1`, `01`, `1:0`처럼 달리 적어도 같은 테넌트이고, 테넌트를 비워 둔 것도 `0`, `0:0`과 같습니다. 같은 주소의 로그 저장소를 서로 다른 종류로 적은 경우(`loki+` 열과 VictoriaLogs 설치)에는 어느 한쪽 종류가 두 테넌트를 같게 읽으면 같은 저장소로 세므로, 테넌트가 없는 것은 `0:0`과 같은 저장소입니다. 한 host로 Loki와 VictoriaLogs 읽기를 받아 경로로 나누는 게이트웨이도 테넌트가 어느 한쪽 종류의 규칙으로 같으면 한 저장소로 세므로, 그런 구성은 클러스터마다 값이 필요합니다. 주소는 scheme·host를 소문자로 맞추고 기본 포트·끝의 점·끝의 `/`를 없앤 뒤 비교하며, `localhost`·`127.0.0.1`·`::1`은 같은 호스트로 봅니다. Mimir 테넌트 연합(`a|b`)은 이름이 겹치는 테넌트의 저장소와 같은 저장소입니다. 쿠버네티스 Service 이름을 `svc`, `svc.ns`, `svc.ns.svc`, `svc.ns.svc.cluster.local`로 쓴 것은 같은 주소입니다(`svc`만 쓰면 Kubeast 자신의 네임스페이스로 봅니다). Kubeast는 이름을 해석하지 않으므로 같은 저장소를 가리키는 IP나 다른 DNS 이름은 문자열로 막을 수 없어 서로 다른 저장소로 세니, 거기서도 클러스터마다 값을 넣으세요. 클러스터가 값 없이 읽는 주소에 둘째 클러스터를 저장하면 400이고 그 클러스터 이름을 알려 줍니다. 그 클러스터에 값을 먼저 넣으세요. 설치에 클러스터 라벨 이름이 없는 종류의 로그 저장소는, 클러스터가 그 종류의 자기 클러스터 라벨 이름(`label_names.logs.cluster`)을 가질 때까지 값이 클러스터를 구분하지 못합니다. 설치의 namespace·pod·container 라벨과 같은 이름은 읽을 때 무시됩니다. 400은 값이 없는지 라벨 이름이 없는지를 구분해 알려 줍니다. 새 클러스터를 등록하거나 클러스터가 자기 주소를 비워 설치 주소로 되돌아가는 것은 등록에 저장소 칸이 없어 저장 때 막지 않습니다. 그때는 설치 주소를 혼자 읽던 클러스터가 다음 읽기부터 409를 받으니, 클러스터마다 값을 넣으세요.
+
+업그레이드 때: 라벨이 아니라 자격 증명으로 클러스터가 갈리는 저장소(vmauth, Grafana Cloud처럼 주소는 하나이고 클러스터마다 토큰이 다른 경우)도 주소와 테넌트가 같으므로 값 없는 클러스터는 모두 거절됩니다. 그런 클러스터마다 클러스터 라벨 값을 넣으세요. 시리즈에 클러스터 라벨이 없는 저장소는 이렇게 나눠 쓸 수 없으니 클러스터마다 자기 주소를 쓰세요.
 
 ## 느린 요청이 기다린 곳 (게이트웨이 접근 로그)
 

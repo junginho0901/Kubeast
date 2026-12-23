@@ -16,7 +16,8 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
   const locale = i18n.language === 'ko' ? 'ko-KR' : 'en-US'
   const emptyValue = tr('common.empty', '-')
 
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  // Cluster View shows one namespace: a list in the address is read as all namespaces and taken out of it
+  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam({ multi: false })
   const [isNamespaceDropdownOpen, setIsNamespaceDropdownOpen] = useState(false)
   const namespaceDropdownRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState<string>('')
@@ -65,7 +66,6 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
 
   const [podContextMenu, setPodContextMenu] = useState<PodContextMenuPosition | null>(null)
   const [deleteTargetPod, setDeleteTargetPod] = useState<NodeBoxRow | null>(null)
-  const [deleteForce, setDeleteForce] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeletingPod, setIsDeletingPod] = useState(false)
   const [deletingPods, setDeletingPods] = useState<Set<string>>(new Set())
@@ -76,13 +76,11 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
 
   const openDeleteModal = useCallback((pod: NodeBoxRow) => {
     setDeleteTargetPod(pod)
-    setDeleteForce(false)
     setDeleteError(null)
   }, [])
 
   const closeDeleteModal = useCallback(() => {
     setDeleteTargetPod(null)
-    setDeleteForce(false)
     setDeleteError(null)
     setIsDeletingPod(false)
   }, [])
@@ -118,7 +116,6 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
     execContainerDropdownRef, execShellDropdownRef,
     podContextMenu, setPodContextMenu,
     deleteTargetPod,
-    deleteForce, setDeleteForce,
     deleteError, setDeleteError,
     isDeletingPod, setIsDeletingPod,
     deletingPods, setDeletingPods,
@@ -131,7 +128,7 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
     activeTab, selectTab,
     showLogs, showManifest, showDescribe, showRbac, showExec,
     execContainer, execCommand, isExecContainerDropdownOpen, isExecShellDropdownOpen,
-    podContextMenu, deleteTargetPod, deleteForce, deleteError, isDeletingPod, deletingPods,
+    podContextMenu, deleteTargetPod, deleteError, isDeletingPod, deletingPods,
     closeDetailModal, closeContextMenu, openDeleteModal, closeDeleteModal,
   ])
 

@@ -312,7 +312,12 @@ func TestPodLogs_WhatFailsBeforeALogIsStillAFailure(t *testing.T) {
 			}
 			continue
 		}
-		if err == nil || got != "" || !strings.Contains(err.Error(), text) {
+		// a failed call kubectl reports reads as response.Public words it: the kubelet's address is not in the error
+		shown := text
+		if strings.Contains(text, "10.0.0.7") {
+			shown = "Error from server: server unreachable (connection refused)"
+		}
+		if err == nil || got != "" || !strings.Contains(err.Error(), shown) || strings.Contains(err.Error(), "10.0.0.7") {
 			t.Errorf("%s: %q %v", text, got, err)
 		}
 		if errors.Is(err, errBadRequest) {

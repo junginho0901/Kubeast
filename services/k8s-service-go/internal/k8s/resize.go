@@ -9,6 +9,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // ResizeRequest names one optimization row (a workload's container) and the
@@ -117,7 +119,7 @@ func (s *Service) ResizeWorkload(ctx context.Context, namespace string, req Resi
 			pod := p.DeepCopy()
 			pod.Spec.Containers[idx].Resources = next
 			if _, err := cs.CoreV1().Pods(namespace).UpdateResize(ctx, pod.Name, pod, metav1.UpdateOptions{}); err != nil {
-				r.Result, r.Reason = "error", err.Error()
+				r.Result, r.Reason = "error", response.Public(err)
 			} else {
 				r.Result = "resized"
 			}

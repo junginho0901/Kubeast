@@ -300,6 +300,7 @@ func TestReportMarksRolesThatReachShellsExecAndSecrets(t *testing.T) {
 		{[]string{"resource.node.shell"}, true, false},
 		{[]string{"resource.node.*"}, true, false},
 		{[]string{"resource.pod.exec"}, true, false},
+		{[]string{"resource.pod.debug"}, true, false},
 		{[]string{"resource.pod.*"}, true, false},
 		{[]string{"resource.secret.reveal"}, true, false},
 		{[]string{"menu.dashboard", "resource.pod.read", "resource.secret.reveal"}, true, false},

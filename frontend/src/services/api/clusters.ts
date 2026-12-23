@@ -3,9 +3,56 @@
 // /api/v1/clusters* + /api/v1/system/deployment-mode → auth-service.
 // Registration is rollout-free: a new cluster is usable the moment it's added.
 
-import { client } from './client'
+import { client, CLUSTER_PROBE_TIMEOUT_MS } from './client'
 
 export type ClusterMode = 'external' | 'self' | 'in_cluster'
+
+// The label and attribute names this cluster's reads use in place of the install's (PATCH body and stored shape).
+// A field that is absent or empty is the install's value; `pod_in_metadata` absent or null is the install's value too.
+export type LogStoreKindName = 'loki' | 'victorialogs'
+
+export interface LogLabelNames {
+  kind?: LogStoreKindName
+  cluster?: string
+  namespace?: string
+  pod?: string
+  container?: string
+  service?: string
+  pod_in_metadata?: boolean | null
+}
+
+export interface TraceLabelNames {
+  cluster?: string
+  namespace?: string
+}
+
+export interface ProfileLabelNames {
+  cluster?: string
+  namespace?: string
+  service?: string
+}
+
+export interface MetricLabelNames {
+  cluster?: string
+}
+
+export interface ClusterLabelNames {
+  logs?: LogLabelNames
+  traces?: TraceLabelNames
+  profiles?: ProfileLabelNames
+  metrics?: MetricLabelNames
+}
+
+// In a PATCH a signal is an object (replaces that signal's names), null (clears them) or absent (unchanged).
+export type ClusterLabelNamesPatch = { [S in keyof ClusterLabelNames]?: ClusterLabelNames[S] | null }
+
+// The colour and the label a cluster is shown with (PATCH display_mark: an object sets it, null clears it, absent keeps it).
+// The label is always there with a colour: the colour alone does not tell a person who cannot tell the colours apart.
+export type ClusterMarkColor = 'red' | 'amber' | 'green' | 'gray'
+export interface ClusterDisplayMark {
+  color: ClusterMarkColor
+  label: string
+}
 
 export interface ClusterMeta {
   id: string
@@ -34,6 +81,10 @@ export interface ClusterMeta {
   trace_store_auth?: boolean
   trace_store_tenant?: string
   trace_store_cluster_value?: string
+  // the names this cluster's collector uses; the key is absent when none are set
+  label_names?: ClusterLabelNames
+  // the key is absent for a cluster with none
+  display_mark?: ClusterDisplayMark | null
   health_status: string
   last_healthcheck_at?: string
   created_by: string
@@ -68,17 +119,101 @@ export interface ClusterPatch {
   trace_store_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
   trace_store_tenant?: string
   trace_store_cluster_value?: string
+  label_names?: ClusterLabelNamesPatch
+  display_mark?: ClusterDisplayMark | null
 }
 
 // model.ClusterConnectionResult: why it failed is `message`; `server` is the API server address the probe saw.
+// eks_cluster and eks_role_arn are named only by an aws-iam-authenticator kubeconfig.
 export interface ConnectionResult {
   healthy: boolean
   server_version?: string
   server?: string
   message?: string
+  eks_cluster?: string
+  eks_role_arn?: string
+}
+
+// GET /clusters/target-rbac: the RBAC the chart rendered for a cluster to register, and the credential objects.
+export interface TargetRbac {
+  available: boolean
+  reason?: string
+  rbac?: string
+  credential?: string
+  chart_version?: string
+}
+
+// POST /clusters/register-codes: the code is in this answer only.
+export interface RegisterCodeMade {
+  id: string
+  code: string
+  display_name: string
+  expires_at: string
+  ttl_minutes: number
+}
+
+export type RegisterCodeState = 'waiting' | 'received' | 'registering' | 'registered' | 'failed' | 'expired'
+
+// GET /clusters/register-codes/{id}
+// A code that is registered or has expired answers its id, state and expiry only.
+export interface RegisterCodeView {
+  id: string
+  display_name?: string
+  state: RegisterCodeState
+  expires_at: string
+  server_host?: string
+  cluster_id?: string
+  failure?: string
 }
 
 export type DeploymentMode = 'k8s' | 'docker'
+
+export interface DeploymentInfo {
+  mode: DeploymentMode
+  clusterRegisterCodes: boolean
+}
+
+// The server's run ends at 20 s (a cluster that does not answer first takes its 10 s probe): the client waits past that.
+export const CONNECTION_CHECK_TIMEOUT_MS = 30_000
+
+export { CLUSTER_PROBE_TIMEOUT_MS }
+
+// GET /cluster/connection-check (k8s-service): what Admin → Clusters → Check shows. Each row is one thing asked of the
+// cluster; `verify` is a command to ask the same by hand, `fix` a piece to apply.
+export type CheckState = 'ok' | 'warn' | 'missing' | 'off' | 'unchecked' | 'manual'
+
+export interface CheckFix {
+  kind: 'yaml' | 'values' | 'command'
+  text: string
+  // the page and anchor under docs/ (en), and under docs/ko/
+  doc?: string
+  doc_ko?: string
+}
+
+export interface CheckRow {
+  id: string
+  state: CheckState
+  detail: string
+  store?: string
+  verify?: string
+  fix?: CheckFix
+  // this cluster's own names, as the `label_names` of a PATCH; the window sends it as it is
+  suggest?: ClusterLabelNamesPatch
+}
+
+export interface CheckSection {
+  id: string
+  rows: CheckRow[]
+}
+
+export interface ConnectionCheck {
+  cluster: string
+  checked_at: string
+  cached: boolean
+  // the answer stands until this time; Run again opens after it
+  fresh_until: string
+  sections: CheckSection[]
+}
 
 export const clustersApi = {
   listClusters: async (accessibleOnly = false): Promise<ClusterMeta[]> => {
@@ -89,7 +224,29 @@ export const clustersApi = {
   },
 
   registerCluster: async (input: RegisterClusterInput): Promise<ClusterMeta> => {
-    const { data } = await client.post('/clusters', input)
+    const { data } = await client.post('/clusters', input, { timeout: CLUSTER_PROBE_TIMEOUT_MS })
+    return data
+  },
+
+  // The install text of the target cluster's RBAC (admin.clusters.create or .update): nothing about any cluster's state.
+  targetRbac: async (): Promise<TargetRbac> => {
+    const { data } = await client.get('/clusters/target-rbac')
+    return data
+  },
+
+  createRegisterCode: async (displayName: string): Promise<RegisterCodeMade> => {
+    const { data } = await client.post('/clusters/register-codes', { display_name: displayName })
+    return data
+  },
+
+  getRegisterCode: async (id: string): Promise<RegisterCodeView> => {
+    const { data } = await client.get(`/clusters/register-codes/${encodeURIComponent(id)}`)
+    return data
+  },
+
+  // Register the server a code's script sent. Called only when the administrator presses the button.
+  registerWithCode: async (displayName: string, code: string): Promise<ClusterMeta> => {
+    const { data } = await client.post('/clusters', { mode: 'external', display_name: displayName, register_code: code }, { timeout: CLUSTER_PROBE_TIMEOUT_MS })
     return data
   },
 
@@ -101,25 +258,36 @@ export const clustersApi = {
     id: string,
     patch: ClusterPatch,
   ): Promise<ClusterMeta> => {
-    const { data } = await client.patch(`/clusters/${id}`, patch)
+    const { data } = await client.patch(`/clusters/${id}`, patch, { timeout: CLUSTER_PROBE_TIMEOUT_MS })
     return data
   },
 
   // Validate a kubeconfig BEFORE registering (external dialog "연결 테스트").
   validateCluster: async (kubeconfig: string): Promise<ConnectionResult> => {
-    const { data } = await client.post('/clusters/validate', { mode: 'external', kubeconfig })
+    const { data } = await client.post('/clusters/validate', { mode: 'external', kubeconfig }, { timeout: CLUSTER_PROBE_TIMEOUT_MS })
     return data
   },
 
   // Re-test an already-registered cluster's connectivity.
   testCluster: async (id: string): Promise<ConnectionResult> => {
-    const { data } = await client.post(`/clusters/${id}/test`)
+    const { data } = await client.post(`/clusters/${id}/test`, undefined, { timeout: CLUSTER_PROBE_TIMEOUT_MS })
     return data
   },
 
-  getDeploymentMode: async (): Promise<DeploymentMode> => {
+  // Ask the cluster what Kubeast needs of it. Pressed, never polled; the server keeps an answer for 30 seconds.
+  // `listStatus: false` and `ownsRefusal`: its failure and its refusal are the window's, not the list status or the
+  // permission banner of the /cluster/ pages. The wait is the server's own (a cluster that does not answer takes the
+  // probe's 10 s, then the rest of the run's 20 s), which the client's 10 s default would cut off first.
+  connectionCheck: async (id: string): Promise<ConnectionCheck> => {
+    const { data } = await client.get('/cluster/connection-check', { params: { cluster: id }, listStatus: false, ownsRefusal: true, timeout: CONNECTION_CHECK_TIMEOUT_MS })
+    return data
+  },
+
+  // The install's mode, and whether Register cluster offers its CLI tab (cluster_register_codes: the registration code
+  // switch is on and the RBAC text is mounted). Anything but true is off.
+  getDeploymentMode: async (): Promise<DeploymentInfo> => {
     const { data } = await client.get('/system/deployment-mode')
-    return data?.mode === 'docker' ? 'docker' : 'k8s'
+    return { mode: data?.mode === 'docker' ? 'docker' : 'k8s', clusterRegisterCodes: data?.cluster_register_codes === true }
   },
 
   // Audit row for a picker cluster switch (`user.cluster.switch`). Fire-and-forget:

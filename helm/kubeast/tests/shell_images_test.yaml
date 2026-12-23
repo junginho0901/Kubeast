@@ -1,0 +1,61 @@
+suite: node shell and pod debug image lists reach the ConfigMap as written
+templates:
+  - configmap.yaml
+tests:
+  - it: gives the default image of each list
+    asserts:
+      - equal:
+          path: data.NODE_SHELL_IMAGES
+          value: docker.io/library/busybox:1.38.0
+      - equal:
+          path: data.POD_DEBUG_IMAGES
+          value: docker.io/library/busybox:1.38.0
+  - it: writes the key with an empty value for an empty list, which the server reads as no image allowed
+    set:
+      nodeShell:
+        images: []
+      podDebug:
+        images: []
+    asserts:
+      - equal:
+          path: data.NODE_SHELL_IMAGES
+          value: ""
+      - equal:
+          path: data.POD_DEBUG_IMAGES
+          value: ""
+  - it: writes the key with an empty value for a null list too
+    set:
+      nodeShell:
+        images: null
+      podDebug:
+        images: null
+    asserts:
+      - equal:
+          path: data.NODE_SHELL_IMAGES
+          value: ""
+      - equal:
+          path: data.POD_DEBUG_IMAGES
+          value: ""
+  - it: writes the key with an empty value for an empty string
+    set:
+      nodeShell:
+        images: ""
+      podDebug:
+        images: ""
+    asserts:
+      - equal:
+          path: data.NODE_SHELL_IMAGES
+          value: ""
+      - equal:
+          path: data.POD_DEBUG_IMAGES
+          value: ""
+  - it: joins a list with commas
+    set:
+      podDebug:
+        images:
+          - registry.example/a:1
+          - registry.example/b:2
+    asserts:
+      - equal:
+          path: data.POD_DEBUG_IMAGES
+          value: registry.example/a:1,registry.example/b:2

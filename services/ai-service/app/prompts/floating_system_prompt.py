@@ -131,6 +131,18 @@ def _extract_resources_in_context(ctx: PageContextPayload) -> List[dict]:
     return result[:30]  # 토큰 보호를 위한 상한
 
 
+# layer kinds the console says are no window; a layer with no kind (an older console) or any other kind is a window
+_NOT_A_WINDOW = ("part", "notice")
+
+
+def _append_layer_data(lines: List[str], layer: Any, numbers: Optional[Any]) -> None:
+    from app.services.redact import redact_object
+
+    if layer.data:
+        data, _ = redact_object(dict(layer.data), numbers=numbers)
+        lines.append("   데이터: " + json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+
+
 def build_context_prompt(
     ctx: PageContextPayload, cluster_name: Optional[str] = None, numbers: Optional[Any] = None
 ) -> str:
@@ -139,9 +151,15 @@ def build_context_prompt(
     JSON 직렬화는 compact(`separators`) 로 토큰 절약. numbers = the answer's personal-data table (redact.Numbers), so
     the page and the answer's tool results number one value alike; without it each string numbers from 1.
     """
+    from app.services.redact import redact_object, redact_text
+
+    def said(text: Any) -> str:
+        """Free text the browser sent (a title can hold what a person wrote), masked as the data is."""
+        return redact_text(str(text), numbers=numbers)[0]
+
     lines: List[str] = ["[현재 화면]"]
-    lines.append(f"- 경로: {ctx.path}")
-    lines.append(f"- 제목: {ctx.page_title}")
+    lines.append(f"- 경로: {said(ctx.path)}")
+    lines.append(f"- 제목: {said(ctx.page_title)}")
     lines.append(f"- 타입: {ctx.page_type}")
     if ctx.resource_kind:
         lines.append(f"- 리소스 종류: {ctx.resource_kind}")
@@ -155,12 +173,10 @@ def build_context_prompt(
     # The snapshot is whatever the browser had on screen — a detail drawer sends
     # the resource's YAML/raw JSON, possibly a revealed Secret. Mask before the
     # text is put in front of the model (server-side, the browser is not trusted).
-    from app.services.redact import redact_object
-
     if ctx.base:
         lines.append("")
         lines.append("[베이스 페이지 데이터]")
-        lines.append(f"요약: {ctx.base.summary}")
+        lines.append(f"요약: {said(ctx.base.summary)}")
         if ctx.base.data:
             data, _ = redact_object(dict(ctx.base.data), numbers=numbers)
             lines.append(
@@ -168,18 +184,22 @@ def build_context_prompt(
                 + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
             )
 
-    if ctx.overlays:
+    parts = [o for o in ctx.overlays if o.kind in _NOT_A_WINDOW]
+    windows = [o for o in ctx.overlays if o.kind not in _NOT_A_WINDOW]
+    if parts:
+        lines.append("")
+        lines.append("[이 화면의 부분과 안내 (창이 아님)]")
+        for overlay in parts:
+            lines.append(f"- [{overlay.source}] {said(overlay.summary)}")
+            _append_layer_data(lines, overlay, numbers)
+
+    if windows:
         lines.append("")
         lines.append("[열려 있는 창 (아래가 가장 위)]")
-        for i, overlay in enumerate(ctx.overlays):
-            topmost = " ← 맨 위 (사용자가 지금 보고 있는 창)" if i == len(ctx.overlays) - 1 else ""
-            lines.append(f"{i + 1}. [{overlay.source}] {overlay.summary}{topmost}")
-            if overlay.data:
-                data, _ = redact_object(dict(overlay.data), numbers=numbers)
-                lines.append(
-                    "   데이터: "
-                    + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-                )
+        for i, overlay in enumerate(windows):
+            topmost = " ← 맨 위 (사용자가 지금 보고 있는 창)" if i == len(windows) - 1 else ""
+            lines.append(f"{i + 1}. [{overlay.source}] {said(overlay.summary)}{topmost}")
+            _append_layer_data(lines, overlay, numbers)
 
     if ctx.context_changed:
         lines.append("")
@@ -194,9 +214,9 @@ def build_context_prompt(
         lines.append("답변에서 리소스 이름을 언급할 때는 아래 link 필드를 마크다운 링크로 사용하세요.")
         for r in resources:
             lines.append(
-                f"- kind: {r['kind']}, name: {r['name']}, "
+                f"- kind: {r['kind']}, name: {said(r['name'])}, "
                 f"namespace: {r.get('namespace', 'default')}, "
-                f"link: {r['link']}"
+                f"link: {said(r['link'])}"
             )
 
     lines.append("")

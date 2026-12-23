@@ -32,14 +32,15 @@ type Obj = any
 type Table = { columnDefinitions: { name: string }[]; rows: { cells: unknown[]; object: Obj }[] }
 
 // test2's kubectl, and the API server's Table — what `kubectl get` prints — through the kubeconfig's client certificate
-const kc = execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+// a stopped test2 leaves this empty and the tests skip, instead of the whole run failing to load this file
+const kc = (() => { try { return execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-dra-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim()
 const pick = (k: string) => (kc.match(new RegExp(`${k}: (\\S+)`)) ?? [])[1] ?? ''
-const server = new URL(pick('server'))
 function apiTable(apiPath: string): Promise<Table> {
+  const server = new URL(pick('server'))
   return new Promise((resolve, reject) => {
     https.request({
       host: server.hostname, port: server.port, path: apiPath, method: 'GET',
@@ -405,6 +406,7 @@ test.describe('number check — DRA screens', () => {
   })
 
   const skipUnlessReady = async (page: Page) => {
+    test.skip(!kc, `needs the kind cluster ${CLUSTER} (kind get kubeconfig gave nothing)`)
     test.skip(!driverSlice, `needs the DRA example driver on ${CLUSTER} (scripts/kind-gpu.sh up)`)
     test.skip(!(await registeredOn(page, CLUSTER)), `needs the kind cluster ${CLUSTER}, registered as ${CLUSTER}`)
     expect(ready, 'the fixture settled').toBe('yes')

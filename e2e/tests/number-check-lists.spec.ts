@@ -6,6 +6,8 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 
 import { test, expect, type Page, type WebSocket } from '@playwright/test'
+import { leaveOutUnlessKit } from './kit-flag'
+import { kindUp, needsKind } from './kind-up'
 
 import { GW, ancestor, arg, condition, gatewayFixture, gatewayVersions, routeConds, summary, writeGatewayStatus } from './number-check.gateway-shared'
 import { CR_CRD, GWPOL_CRD, NUM_SVC, VPA17_MISSING, crInstances, numbersPolicies, vpa17, vpaFixture, vpaPrintsWideColumns, waitUntilListed, writeNumbersPolicyStatus, writeVpaStatus, writeWidgetStatus } from './number-check.cr-shared'
@@ -762,10 +764,10 @@ const CR_SCREEN: Screen = {
   prepare: async (page) => {
     await page.getByTestId('cr-instances-kind').click()
     // the picker tells the Widget kinds apart by group; without that entry the plain "Widget" is read on
-    const named = page.getByRole('button', { name: 'Widget (numbers.kubeast.io)', exact: true })
+    const named = page.getByRole('option', { name: 'Widget (numbers.kubeast.io)', exact: true })
     const told = await named.waitFor({ timeout: 10_000 }).then(() => true, () => false)
     expect.soft(told, 'the kind picker names the group of a Kind two CRDs share').toBe(true)
-    await (told ? named : page.getByRole('button', { name: 'Widget', exact: true })).click()
+    await (told ? named : page.getByRole('option', { name: 'Widget', exact: true })).click()
   },
   // the API server prints a date column as its age ("5m1s"), which grows while it is read
   spans: { Seen: (o) => !!o.status?.lastSeen },
@@ -868,8 +870,8 @@ async function readScreen(page: Page): Promise<ScreenRead> {
     const heads = [...document.querySelectorAll('main thead th')].map((th) => (th as HTMLElement).innerText.trim())
     const rows = [...document.querySelectorAll('main tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => (td as HTMLElement).innerText.trim()))
     const cards: Record<string, number> = {}
-    // Summary grid cells have a small label followed by a large number.
-    for (const box of document.querySelectorAll('main .grid.shrink-0 > div:has(> .text-xs:first-child):has(> .text-lg:last-child)')) {
+    // Summary grid cells, or the buttons they are on the workload lists, have a small label followed by a large number.
+    for (const box of document.querySelectorAll('main .grid.shrink-0 > :is(div, button):has(> .text-xs:first-child):has(> .text-lg:last-child)')) {
       const lines = [...box.children] as HTMLElement[]
       if (lines.length === 2 && /^\d+$/.test(lines[1].innerText.trim())) cards[lines[0].innerText.trim()] = Number(lines[1].innerText.trim())
     }
@@ -1162,7 +1164,7 @@ test.describe('number check — list screens', () => {
       const wide = vpaPrintsWideColumns(t2.kubectl)
       const vpaWide = `num-vpa-wide-${Date.now().toString(36)}`
       if (wide) t2.kubectl('apply --server-side --field-manager=e2e-numbers -f -', JSON.stringify(vpa17(NS, vpaWide)))
-      else test.info().annotations.push({ type: 'skip', description: `MinReplicas and OOMSeconds: ${VPA17_MISSING}` })
+      else leaveOutUnlessKit('E2E_TEST2_CRDS', `MinReplicas and OOMSeconds: ${VPA17_MISSING}`)
       const screen: Screen = wide ? VPA_SCREEN : { ...VPA_SCREEN, allColumns: false, skip: { ...VPA_SCREEN.skip, 'Min replicas': VPA17_MISSING, 'OOM seconds': VPA17_MISSING } }
       await page.context().addInitScript(() => localStorage.setItem('kubeast.listPageSize', '100'))
       const held = await page.context().newPage()
@@ -1209,6 +1211,7 @@ test.describe('number check — list screens', () => {
   // its printer columns as the API server prints them — a Kind of the same name in another group kept apart
   test('the custom resource instances screen shows what the cluster has, one CRD at a time', async ({ page }) => {
     test.setTimeout(300_000)
+    test.skip(!kindUp('test2'), needsKind('test2'))
     test.skip(!(await registeredOn(page, 'test2')), 'needs the kind cluster test2, registered as test2')
     const t2 = on('test2')
     withUndo(t2.kubectl('apply --server-side --field-manager=e2e-numbers -f -', CR_CRD), () => { t2.kubectl(`delete namespace ${NS} --wait=true --timeout=180s --ignore-not-found`); t2.kubectl(`delete crd/widgets.numbers.kubeast.io crd/${PEER_CRD} --ignore-not-found`) })
@@ -1332,7 +1335,7 @@ test.describe('number check — list screens', () => {
         await page.getByTestId('policy-reports-result').click()
         await page.getByTestId('policy-reports-result-opt-all').click()
         await page.getByTestId('policy-reports-policy').click()
-        const named = page.getByRole('button', { name: 'num-no-root (kubewarden)', exact: true })
+        const named = page.getByRole('option', { name: 'num-no-root (kubewarden)', exact: true })
         const told = await named.waitFor({ timeout: 10_000 }).then(() => true, () => false)
         expect.soft(told, 'the picker names the source of a policy name two sources share').toBe(true)
         if (told) {
@@ -1340,7 +1343,7 @@ test.describe('number check — list screens', () => {
           const want = rows.filter((r) => r.policy === 'num-no-root' && r.source === 'kubewarden').map(resultKey).sort()
           await expect.poll(async () => (await shownResults()).sort(), { timeout: 20_000 }).toEqual(want)
           await page.getByTestId('policy-reports-policy').click()
-          await page.getByRole('button', { name: 'All policies', exact: true }).click()
+          await page.getByRole('option', { name: 'All policies', exact: true }).click()
         } else {
           // nothing picked: close the list, the picker still reads All policies
           await page.getByTestId('policy-reports-policy').click()
@@ -1362,7 +1365,7 @@ test.describe('number check — list screens', () => {
       await test.step('cards of every namespace: the summaries of every report in the cluster', async () => {
         await page.getByTestId('policy-reports-tab-policies').click()
         await page.getByTestId('policy-reports-namespace').click()
-        await page.getByRole('button', { name: 'All namespaces', exact: true }).click()
+        await page.getByRole('option', { name: 'All namespaces', exact: true }).click()
         // Kyverno writes its reports as it goes: read both again until they meet
         await expect(async () => {
           await refreshed()
@@ -1445,10 +1448,10 @@ test.describe('number check — list screens', () => {
       await test.step('the kind picker names the shared Kind with its group and keeps to that kind', async () => {
         const mine = held.find((h) => h.k.group === 'numbers.kubeast.io')!
         await page.getByTestId('policies-kind').click()
-        const named = page.getByRole('button', { name: label(mine.k), exact: true })
+        const named = page.getByRole('option', { name: label(mine.k), exact: true })
         const told = await named.waitFor({ timeout: 10_000 }).then(() => true, () => false)
         expect.soft(told, 'the kind picker names the group of a Kind two groups share').toBe(true)
-        await (told ? named : page.getByRole('button', { name: mine.k.kind, exact: true })).click()
+        await (told ? named : page.getByRole('option', { name: mine.k.kind, exact: true })).click()
         const want = mine.items.map((i) => i.row).sort()
         try {
           await expect.poll(shown, { timeout: 20_000 }).toEqual(want)

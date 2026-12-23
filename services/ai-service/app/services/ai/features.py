@@ -56,6 +56,14 @@ def _trace_store_on(features: Dict[str, Any], cluster: str) -> bool:
     return not cluster or cluster in (ts.get("clusters") or [])
 
 
+def _profile_store_on(features: Dict[str, Any], cluster: str) -> bool:
+    """The dashboards module's profile store (features.profileStore, absent with the module or the store off) reads this cluster."""
+    ps = features.get("profileStore") or {}
+    if not ps.get("enabled"):
+        return False
+    return not cluster or cluster in (ps.get("clusters") or [])
+
+
 def _alert_store_on(features: Dict[str, Any], cluster: str) -> bool:
     al = features.get("alertStore") or {}
     if not al.get("enabled"):
@@ -130,6 +138,7 @@ GATES: Dict[str, Callable[[Dict[str, Any], str], bool]] = {
     "traces_tags": _trace_store_on,
     "traces_metrics": _trace_store_on,
     "traces_compare": _trace_store_on,
+    "dashboards_profiles": _profile_store_on,
     "alerts_list": _alert_store_on,
     "network_flows": _network_flows_on,
     "network_drops": _prometheus_on,

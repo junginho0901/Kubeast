@@ -12,6 +12,8 @@ import i18next from 'i18next'
 import type { ResourceGraphNode, ResourceGraphEdge } from '@/services/api'
 import { kindWeight, type GroupBy } from './constants'
 import { isPeer, rowCenter, BOX_HEIGHT } from './traffic'
+import { groupKeyOf } from './groupKey'
+import type { Placement } from './layoutCache'
 
 const elk = new ELK()
 
@@ -91,19 +93,28 @@ function elkEdge(e: Edge, id: string, routed: boolean, withRows: Set<string>) {
   }
 }
 
-// withRoutes puts ELK's routes on the edges it laid out (edge coordinates at the root: elk.json.edgeCoords).
-function withRoutes(edges: Edge[], laid: any[] | undefined, ids: string[]): Edge[] {
+// routesOf reads ELK's routes off the edges it laid out (edge coordinates at the root: elk.json.edgeCoords), by line id.
+function routesOf(laid: any[] | undefined, ids: string[], lineIds: string[]): Record<string, EdgeRoute> {
   const byId = new Map((laid ?? []).map((e: any) => [e.id, e]))
-  return edges.map((e, i) => {
-    const r = byId.get(ids[i])
+  const routes: Record<string, EdgeRoute> = {}
+  ids.forEach((id, i) => {
+    const r = byId.get(id)
     const s = r?.sections?.[0]
-    if (!s) return e
+    if (!s) return
     const l = r.labels?.[0]
-    const route: EdgeRoute = {
+    routes[lineIds[i]] = {
       points: [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map((p: any) => ({ x: p.x, y: p.y })),
       label: l ? { x: l.x + l.width / 2, y: l.y + l.height / 2 } : undefined,
     }
-    return { ...e, type: 'routed', data: { ...e.data, route } }
+  })
+  return routes
+}
+
+// withRoutes puts the routes on the lines they belong to
+function withRoutes(edges: Edge[], routes: Record<string, EdgeRoute>): Edge[] {
+  return edges.map((e) => {
+    const route = routes[e.id]
+    return route ? { ...e, type: 'routed', data: { ...e.data, route } } : e
   })
 }
 
@@ -116,17 +127,30 @@ const routedOptions = {
   'elk.layered.spacing.edgeEdgeBetweenLayers': '14',
 }
 
+const emptyPlacement = (): Placement => ({ positions: {}, parents: {}, groups: [], routes: {} })
+
+// applyElkLayout: the layout of a graph (placeElk) put on its boxes and lines (buildLaidOut)
 export async function applyElkLayout(
   rfNodes: Node[],
   rfEdges: Edge[],
   groupBy: GroupBy,
   graphData: { nodes: ResourceGraphNode[]; edges: ResourceGraphEdge[] },
-  { byTraffic = false, routed = false }: LayoutOptions = {},
+  options: LayoutOptions = {},
 ): Promise<{ nodes: Node[]; edges: Edge[] }> {
   if (rfNodes.length === 0) return { nodes: [], edges: [] }
+  return buildLaidOut(rfNodes, rfEdges, await placeElk(rfNodes, rfEdges, groupBy, graphData, options), groupBy, options)
+}
+
+// placeElk asks ELK where everything goes and answers in numbers only (a Placement).
+export async function placeElk(
+  rfNodes: Node[],
+  rfEdges: Edge[],
+  groupBy: GroupBy,
+  graphData: { nodes: ResourceGraphNode[]; edges: ResourceGraphEdge[] },
+  { byTraffic = false, routed = false }: LayoutOptions = {},
+): Promise<Placement> {
+  if (rfNodes.length === 0) return emptyPlacement()
   const direction = byTraffic ? 'RIGHT' : 'DOWN'
-  const targetPosition = byTraffic ? Position.Left : Position.Top
-  const sourcePosition = byTraffic ? Position.Right : Position.Bottom
 
   // Build groups
   const groups = new Map<string, ResourceGraphNode[]>()
@@ -134,11 +158,7 @@ export async function applyElkLayout(
 
   if (groupBy !== 'none') {
     for (const n of graphData.nodes) {
-      let key = ''
-      if (isPeer(n)) key = groupBy === 'namespace' && n.namespace ? n.namespace : i18next.t('resourceGraph.traffic.peerGroup', 'outside this view')
-      else if (groupBy === 'namespace') key = n.namespace || '(cluster)'
-      else if (groupBy === 'node') key = n.nodeName || '(unscheduled)'
-      else if (groupBy === 'instance') key = n.instanceLabel || '(ungrouped)'
+      const key = groupKeyOf(n, groupBy, i18next.t('resourceGraph.traffic.peerGroup', 'outside this view'))
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(n)
       nodeIdToGroup.set(n.id, key)
@@ -174,24 +194,14 @@ export async function applyElkLayout(
     }
 
     const result = await elk.layout(graph)
-    const posMap = new Map<string, { x: number; y: number }>()
-    result.children?.forEach(c => posMap.set(c.id, { x: c.x!, y: c.y! }))
-    return {
-      nodes: rfNodes.map(n => ({
-        ...n,
-        position: posMap.get(n.id) || { x: 0, y: 0 },
-        targetPosition,
-        sourcePosition,
-      })),
-      edges: routed ? withRoutes(validEdges, result.edges, elkIds) : validEdges,
-    }
+    const placement = emptyPlacement()
+    result.children?.forEach(c => { placement.positions[c.id] = { x: c.x!, y: c.y! } })
+    if (routed) placement.routes = routesOf(result.edges, elkIds, validEdges.map(e => e.id))
+    return placement
   }
 
   // Grouped layout
   const groupEntries = [...groups.entries()]
-  const groupNodes: Node[] = []
-  const childNodes: Node[] = []
-
   // Build ELK graph with compound nodes
   const elkChildren: any[] = []
 
@@ -262,63 +272,75 @@ export async function applyElkLayout(
 
   const result = await elk.layout(graph)
 
-  // Convert back to react-flow
+  // The numbers: each group's box, each box in it, the boxes with no group below them
+  const placement = emptyPlacement()
   result.children?.forEach(group => {
-    const groupKey = group.id.replace('group-', '')
-    groupNodes.push({
-      id: group.id,
-      data: {
-        label: (
-          <div className="flex items-center gap-2 px-3 py-1.5">
-            <Layers className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-xs font-semibold text-slate-300">
-              {groupBy === 'namespace' ? i18next.t('resourceGraph.groupBy.namespace', 'Namespace') : groupBy === 'node' ? i18next.t('resourceGraph.glance.node', 'Node') : i18next.t('resourceGraph.glance.instance', 'Instance')}: {groupKey}
-            </span>
-            <span className="text-[10px] text-slate-500">({group.children?.length || 0})</span>
-          </div>
-        ),
-      },
-      position: { x: group.x!, y: group.y! },
-      style: {
-        width: group.width,
-        height: group.height,
-        background: 'color-mix(in srgb, var(--color-slate-800) 30%, transparent)',
-        border: '1px solid var(--color-slate-700)',
-        borderRadius: '12px',
-        padding: 0,
-      },
-      selectable: false,
-      draggable: false,
-    })
-
+    placement.groups.push({ id: group.id, key: group.id.replace('group-', ''), x: group.x!, y: group.y!, width: group.width!, height: group.height!, count: group.children?.length || 0 })
     group.children?.forEach((child: any) => {
-      const rfNode = rfNodes.find(n => n.id === child.id)
-      if (rfNode) {
-        childNodes.push({
-          ...rfNode,
-          position: { x: child.x!, y: child.y! },
-          parentId: group.id,
-          extent: 'parent' as const,
-          targetPosition,
-          sourcePosition,
-        })
-      }
+      if (!rfNodeIds.has(child.id)) return
+      placement.positions[child.id] = { x: child.x!, y: child.y! }
+      placement.parents[child.id] = group.id
     })
   })
+  rfNodes.filter(n => !(n.id in placement.parents)).forEach((n, i) => {
+    placement.positions[n.id] = { x: i * 250, y: ((result as any).height || 500) + 100 }
+  })
+  if (routed) placement.routes = routesOf(result.edges, elkIds, validEdges.map(e => e.id))
+  return placement
+}
 
-  // Standalone nodes (not in any group)
-  const groupedIds = new Set(childNodes.map(n => n.id))
-  const standaloneNodes = rfNodes
-    .filter(n => !groupedIds.has(n.id))
-    .map((n, i) => ({
-      ...n,
-      position: { x: i * 250, y: ((result as any).height || 500) + 100 },
-      targetPosition,
-      sourcePosition,
-    }))
-
-  return {
-    nodes: [...groupNodes, ...childNodes, ...standaloneNodes],
-    edges: routed ? withRoutes(validEdges, result.edges, elkIds) : validEdges,
+// buildLaidOut puts a Placement on the boxes and lines: positions, group containers, routes.
+export function buildLaidOut(
+  rfNodes: Node[],
+  rfEdges: Edge[],
+  placement: Placement,
+  groupBy: GroupBy,
+  { byTraffic = false, routed = false }: LayoutOptions = {},
+): { nodes: Node[]; edges: Edge[] } {
+  if (rfNodes.length === 0) return { nodes: [], edges: [] }
+  const targetPosition = byTraffic ? Position.Left : Position.Top
+  const sourcePosition = byTraffic ? Position.Right : Position.Bottom
+  const rfNodeIds = new Set(rfNodes.map(n => n.id))
+  const validEdges = rfEdges.filter(e => rfNodeIds.has(e.source) && rfNodeIds.has(e.target))
+  const edges = routed ? withRoutes(validEdges, placement.routes) : validEdges
+  if (groupBy === 'none') {
+    return {
+      nodes: rfNodes.map(n => ({ ...n, position: placement.positions[n.id] || { x: 0, y: 0 }, targetPosition, sourcePosition })),
+      edges,
+    }
   }
+  const groupNodes: Node[] = placement.groups.map(group => ({
+    id: group.id,
+    data: {
+      label: (
+        <div className="flex items-center gap-2 px-3 py-1.5">
+          <Layers className="w-3.5 h-3.5 text-slate-400" />
+          <span className="text-xs font-semibold text-slate-300">
+            {groupBy === 'namespace' ? i18next.t('resourceGraph.groupBy.namespace', 'Namespace') : groupBy === 'node' ? i18next.t('resourceGraph.glance.node', 'Node') : i18next.t('resourceGraph.glance.instance', 'Instance')}: {group.key}
+          </span>
+          <span className="text-[10px] text-slate-500">({group.count})</span>
+        </div>
+      ),
+    },
+    position: { x: group.x, y: group.y },
+    style: {
+      width: group.width,
+      height: group.height,
+      background: 'color-mix(in srgb, var(--color-slate-800) 30%, transparent)',
+      border: '1px solid var(--color-slate-700)',
+      borderRadius: '12px',
+      padding: 0,
+    },
+    selectable: false,
+    draggable: false,
+  }))
+  const childNodes: Node[] = []
+  const standaloneNodes: Node[] = []
+  for (const n of rfNodes) {
+    const position = placement.positions[n.id] || { x: 0, y: 0 }
+    const parent = placement.parents[n.id]
+    if (parent) childNodes.push({ ...n, position, parentId: parent, extent: 'parent' as const, targetPosition, sourcePosition })
+    else standaloneNodes.push({ ...n, position, targetPosition, sourcePosition })
+  }
+  return { nodes: [...groupNodes, ...childNodes, ...standaloneNodes], edges }
 }

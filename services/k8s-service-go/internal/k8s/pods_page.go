@@ -47,14 +47,26 @@ var PodSortKeys = []string{"name", "ready", "status", "restarts", "pod_ip", "nod
 // PodHealthNames are the health filter's values: the Cluster View card colours.
 var PodHealthNames = []string{"ok", "warn", "error"}
 
+// PodStateNames are the state filter's values: the Pods list's summary cards. A pod is in one of the first six;
+// "restarted" is what a pod went through and overlaps them.
+var PodStateNames = []string{"ready", "not_ready", "pending", "completed", "terminating", "error", "restarted"}
+
+// MaxPodNamespaces is how many namespaces one page may ask for.
+const MaxPodNamespaces = 20
+
 type PodPageQuery struct {
 	Namespace string // "" = every namespace the caller may list
-	Search    string // in name, namespace, node or pod IP
-	Sort      string // one of PodSortKeys; "" = the API's order (namespace/name)
-	Desc      bool
-	Offset    int
-	Limit     int
-	Revision  string // the revision the caller's page is from
+	// Namespaces: two to MaxPodNamespaces namespaces, sorted and without repeats (the handler makes them so, so the
+	// same choice in another order is one shared answer); with Namespace empty
+	Namespaces []string
+	// State keeps the rows of one summary card (one of PodStateNames); the cards count before it
+	State    string
+	Search   string // in name, namespace, node or pod IP
+	Sort     string // one of PodSortKeys; "" = the API's order (namespace/name)
+	Desc     bool
+	Offset   int
+	Limit    int
+	Revision string // the revision the caller's page is from
 	// OwnerKind and OwnerName keep one owner's pods (the Resource Graph's pod group list); the summary
 	// counts them only
 	OwnerKind, OwnerName string
@@ -105,8 +117,9 @@ type PodReasonCount struct {
 	Count  int    `json:"count"`
 }
 
-// PodStats are the Pods list's summary cards, over the namespace chosen
-// (the search does not change them).
+// PodStats are the Pods list's summary cards, over the namespaces chosen, the search and the label selector, before the
+// state a pressed card keeps (so a card's number is the rows its press leaves). A drawer's own conditions (owner, health,
+// phase, classes, service accounts, references) do not change them.
 type PodStats struct {
 	Total       int              `json:"total"`
 	Ready       int              `json:"ready"`
@@ -129,12 +142,14 @@ type PodHealthCounts struct {
 
 // PodPageFilters are a drawer table's conditions as the page applied them, so a screen can tell a server that left one out.
 type PodPageFilters struct {
-	Namespace      string `json:"namespace,omitempty"`
-	ConfigMap      string `json:"config_map,omitempty"`
-	Secret         string `json:"secret,omitempty"`
-	ServiceAccount string `json:"service_account,omitempty"`
-	LabelSelector  string `json:"label_selector,omitempty"`
-	Owner          string `json:"owner,omitempty"` // <kind>/<name>
+	Namespace      string   `json:"namespace,omitempty"`
+	Namespaces     []string `json:"namespaces,omitempty"`
+	State          string   `json:"state,omitempty"`
+	ConfigMap      string   `json:"config_map,omitempty"`
+	Secret         string   `json:"secret,omitempty"`
+	ServiceAccount string   `json:"service_account,omitempty"`
+	LabelSelector  string   `json:"label_selector,omitempty"`
+	Owner          string   `json:"owner,omitempty"` // <kind>/<name>
 }
 
 type PodPage struct {
@@ -159,7 +174,7 @@ var errPodsForbidden = apierrors.NewForbidden(schema.GroupResource{Resource: "po
 
 // GetPodPage returns one page of the Pods list, made for this caller alone.
 func (s *Service) GetPodPage(ctx context.Context, q PodPageQuery) (*PodPage, error) {
-	set, err := s.callerPodRows(ctx, q.Namespace, q.Revision, false)
+	set, err := s.callerPodRowsIn(ctx, q.chosenNamespaces(), q.Revision, false)
 	if err != nil {
 		return nil, err
 	}
@@ -182,8 +197,19 @@ func podPageFrom(rows []*podRow, rev, source string, q PodPageQuery, now time.Ti
 	return page
 }
 
+// chosenNamespaces is the namespaces the page is asked for: the list, else the one, else none (every namespace).
+func (q PodPageQuery) chosenNamespaces() []string {
+	if len(q.Namespaces) > 0 {
+		return q.Namespaces
+	}
+	if q.Namespace != "" {
+		return []string{q.Namespace}
+	}
+	return nil
+}
+
 func (q PodPageQuery) filters() PodPageFilters {
-	f := PodPageFilters{Namespace: q.Namespace, ConfigMap: q.ConfigMap, Secret: q.Secret, ServiceAccount: strings.Join(q.ServiceAccounts, ",")}
+	f := PodPageFilters{Namespace: q.Namespace, Namespaces: q.Namespaces, State: q.State, ConfigMap: q.ConfigMap, Secret: q.Secret, ServiceAccount: strings.Join(q.ServiceAccounts, ",")}
 	if q.LabelSelector != nil {
 		f.LabelSelector = q.LabelSelectorText
 	}
@@ -377,12 +403,34 @@ func takePodRowSlot(ctx context.Context) (func(), error) {
 // holds no rows and no place: its caller's answer is built for everyone with
 // the same decision and query (pods_share.go), which reads them.
 func (s *Service) callerPodRows(ctx context.Context, namespace, revision string, share bool) (*podRowSet, error) {
+	var chosen []string
+	if namespace != "" {
+		chosen = []string{namespace}
+	}
+	return s.callerPodRowsIn(ctx, chosen, revision, share)
+}
+
+// callerPodRowsIn is callerPodRows for the namespaces chosen (none = every namespace the caller may see). Of two or
+// more, the caller must be allowed to list pods in each: one it may not is a refusal naming it, never left out.
+func (s *Service) callerPodRowsIn(ctx context.Context, chosen []string, revision string, share bool) (*podRowSet, error) {
+	namespace := ""
+	if len(chosen) == 1 {
+		namespace = chosen[0]
+	}
+	chosen = sortedNames(chosen)
 	b := s.bundleForCtx(ctx)
 	if b == nil {
 		return nil, errNotLoaded
 	}
 	if ci := b.overviewInformers(); ci != nil && ci.waitSynced(ctx, podPageSyncWait) {
-		all, namespaces, err := s.podListAccess(ctx, b, namespace)
+		var all bool
+		var namespaces []string
+		var err error
+		if len(chosen) > 1 {
+			all, namespaces, err = s.podListAccessIn(ctx, b, chosen)
+		} else {
+			all, namespaces, err = s.podListAccess(ctx, b, namespace)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -405,6 +453,9 @@ func (s *Service) callerPodRows(ctx context.Context, namespace, revision string,
 		return nil, errNotLoaded
 	}
 	namespaces, err := callerNamespaces(ctx, namespace)
+	if len(chosen) > 1 {
+		namespaces, err = callerNamespacesIn(ctx, chosen)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -412,7 +463,12 @@ func (s *Service) callerPodRows(ctx context.Context, namespace, revision string,
 	if err != nil {
 		return nil, err
 	}
-	rows, err := listPodRows(ctx, cs.CoreV1(), namespaces)
+	var rows []*podRow
+	if len(chosen) > 1 {
+		rows, err = listPodRowsChosen(ctx, cs.CoreV1(), namespaces)
+	} else {
+		rows, err = listPodRows(ctx, cs.CoreV1(), namespaces)
+	}
 	if err != nil {
 		release()
 		return nil, err
@@ -433,6 +489,39 @@ func callerNamespaces(ctx context.Context, namespace string) ([]string, error) {
 			fmt.Errorf("namespace %q is outside your grant on this cluster", namespace))
 	}
 	return []string{namespace}, nil
+}
+
+// callerNamespacesIn is callerNamespaces for several namespaces: each must be inside a namespace-scoped grant.
+func callerNamespacesIn(ctx context.Context, chosen []string) ([]string, error) {
+	if scope := scopeFromCtx(ctx); len(scope) > 0 {
+		if outside := namesNotIn(chosen, scope); len(outside) > 0 {
+			return nil, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "",
+				fmt.Errorf("namespaces %s are outside your grant on this cluster", strings.Join(outside, ", ")))
+		}
+	}
+	return chosen, nil
+}
+
+// sortedNames is names sorted without repeats, a copy; the same choice in another order is the same decision and the
+// same shared answer.
+func sortedNames(names []string) []string {
+	if len(names) < 2 {
+		return names
+	}
+	out := slices.Clone(names)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// namesNotIn is the names of chosen that are not in allowed, in chosen's order.
+func namesNotIn(chosen, allowed []string) []string {
+	var out []string
+	for _, n := range chosen {
+		if !slices.Contains(allowed, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // podRevision names the pod rows' state: it changes when a row shows
@@ -512,6 +601,45 @@ func (s *Service) podListAccess(ctx context.Context, b *clientBundle, namespace 
 			errors.New("your identity in this cluster may not list pods in these namespaces"))
 	}
 	return false, allowed, nil
+}
+
+// podListAccessIn is podListAccess for two or more namespaces chosen: the caller must be allowed to list pods in every
+// one, and one it is not is a refusal that names it (a namespace is never left out of the page without saying so).
+// A cluster-wide grant covers them all with one check; otherwise each is asked, side by side, as podListAccess asks.
+func (s *Service) podListAccessIn(ctx context.Context, b *clientBundle, chosen []string) (bool, []string, error) {
+	if scope := scopeFromCtx(ctx); len(scope) > 0 {
+		if outside := namesNotIn(chosen, scope); len(outside) > 0 {
+			return false, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "",
+				fmt.Errorf("namespaces %s are outside your grant on this cluster", strings.Join(outside, ", ")))
+		}
+	} else {
+		ok, err := s.mayListPods(ctx, b, "")
+		if err != nil {
+			return false, nil, err
+		}
+		if ok {
+			return false, chosen, nil
+		}
+	}
+	questions := make([]listQuestion, len(chosen))
+	for i, ns := range chosen {
+		questions[i] = listQuestion{resource: "pods", namespace: ns}
+	}
+	answers, err := s.mayListAll(ctx, b, questions)
+	if err != nil {
+		return false, nil, err
+	}
+	var refused []string
+	for i, ns := range chosen {
+		if !answers[i] {
+			refused = append(refused, ns)
+		}
+	}
+	if len(refused) > 0 {
+		return false, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "",
+			fmt.Errorf("your identity in this cluster may not list pods in namespaces %s", strings.Join(refused, ", ")))
+	}
+	return false, chosen, nil
 }
 
 // accessCheckTTL is how long one answer is remembered: up to a fifth under the minute, never over it, so people who came
@@ -659,7 +787,8 @@ func accessPrint(all bool, namespaces []string) string {
 // the rows: every namespace for nil namespaces, else each listed one, where a
 // namespace the cluster refuses or does not have is skipped unless every one
 // is (listAcrossNamespaces).
-func listPodRows(ctx context.Context, pods typedcorev1.PodsGetter, namespaces []string) ([]*podRow, error) {
+// left is told each namespace the cluster refused (the caller of two or more chosen namespaces turns that into a 403).
+func listPodRows(ctx context.Context, pods typedcorev1.PodsGetter, namespaces []string, left ...func(namespace string, why error)) ([]*podRow, error) {
 	in := newInterner()
 	list := func(ns string) ([]*podRow, error) {
 		var rows []*podRow
@@ -681,12 +810,27 @@ func listPodRows(ctx context.Context, pods typedcorev1.PodsGetter, namespaces []
 	if len(namespaces) == 0 {
 		return list("")
 	}
-	return fanOutNamespaces(namespaces, list)
+	return fanOutNamespaces(namespaces, list, left...)
+}
+
+// listPodRowsChosen is listPodRows for two or more namespaces chosen: one the cluster refuses is a 403 that names it, never
+// left out of the page without a word (the informer path says so the same way, podListAccessIn).
+func listPodRowsChosen(ctx context.Context, pods typedcorev1.PodsGetter, chosen []string) ([]*podRow, error) {
+	var refused []string
+	rows, err := listPodRows(ctx, pods, chosen, func(namespace string, _ error) { refused = append(refused, namespace) })
+	if err != nil {
+		return nil, err
+	}
+	if len(refused) > 0 {
+		return nil, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "",
+			fmt.Errorf("your identity in this cluster may not list pods in namespaces %s", strings.Join(refused, ", ")))
+	}
+	return rows, nil
 }
 
 // buildPodPage counts, filters, sorts and cuts the rows.
 func buildPodPage(rows []*podRow, q PodPageQuery, now time.Time) *PodPage {
-	page := &PodPage{Stats: podStats(rows), Items: []PodListItem{}}
+	page := &PodPage{Items: []PodListItem{}}
 	matched := rows
 	if words := searchWords(q.Search); q.Tokens && len(words) > 0 {
 		matched = make([]*podRow, 0)
@@ -704,6 +848,16 @@ func buildPodPage(rows []*podRow, q PodPageQuery, now time.Time) *PodPage {
 		}
 	} else {
 		matched = slices.Clone(rows)
+	}
+	if q.LabelSelector != nil {
+		matched = slices.DeleteFunc(matched, func(r *podRow) bool { return !q.LabelSelector.Matches(rowLabels(r.labels)) })
+	}
+	// The cards count the rows the namespaces, the search and the label selector kept, before the state (and before the drawers'
+	// own conditions, which keep their summary of the whole): a card's number is then the number of rows its press leaves on
+	// the Pods list. They are counted from the rows already read, so nothing more is asked of the cluster.
+	page.Stats = podStats(matched)
+	if q.State != "" {
+		matched = slices.DeleteFunc(matched, func(r *podRow) bool { return !podInState(r, q.State) })
 	}
 	if h := slices.Index(PodHealthNames, q.Health); h >= 0 {
 		matched = slices.DeleteFunc(matched, func(r *podRow) bool { return int(r.health) != h })
@@ -730,9 +884,6 @@ func buildPodPage(rows []*podRow, q PodPageQuery, now time.Time) *PodPage {
 	}
 	if q.Secret != "" {
 		matched = slices.DeleteFunc(matched, func(r *podRow) bool { return !refsHold(r.common().secrets, q.Secret) })
-	}
-	if q.LabelSelector != nil {
-		matched = slices.DeleteFunc(matched, func(r *podRow) bool { return !q.LabelSelector.Matches(rowLabels(r.labels)) })
 	}
 	if q.Groups {
 		top := q.GroupTop
@@ -792,20 +943,16 @@ func podStats(rows []*podRow) PodStats {
 	}
 	reasons := map[string]*reason{}
 	for _, r := range rows {
-		phase := r.phase
-		if phase == "" {
-			phase = r.status
-		}
-		switch {
-		case phase == string(corev1.PodFailed) || statusNamesError(r.status):
+		switch podState(r) {
+		case "error":
 			st.Error++
-		case r.status == podStatusTerminating:
+		case "terminating":
 			st.Terminating++
-		case phase == string(corev1.PodPending):
+		case "pending":
 			st.Pending++
-		case phase == string(corev1.PodSucceeded):
+		case "completed":
 			st.Completed++
-		case phase == string(corev1.PodRunning) && r.deleted == 0 && r.containers > 0 && r.ready == r.containers:
+		case "ready":
 			st.Ready++
 		default:
 			st.NotReady++
@@ -844,6 +991,38 @@ func podStats(rows []*podRow) PodStats {
 		st.TopReasons = append(st.TopReasons, PodReasonCount{Reason: n, Count: reasons[n].count})
 	}
 	return st
+}
+
+// podState is the one summary card a pod is counted in (podStats) and the one the state filter keeps it by, so the card's
+// number and the rows it lists are the same: error (the phase Failed or a status that names an error), terminating,
+// pending, completed (Succeeded), ready (Running with every container ready) and not_ready for what is left.
+func podState(r *podRow) string {
+	phase := r.phase
+	if phase == "" {
+		phase = r.status
+	}
+	switch {
+	case phase == string(corev1.PodFailed) || statusNamesError(r.status):
+		return "error"
+	case r.status == podStatusTerminating:
+		return "terminating"
+	case phase == string(corev1.PodPending):
+		return "pending"
+	case phase == string(corev1.PodSucceeded):
+		return "completed"
+	case phase == string(corev1.PodRunning) && r.deleted == 0 && r.containers > 0 && r.ready == r.containers:
+		return "ready"
+	default:
+		return "not_ready"
+	}
+}
+
+// podInState is whether the row is in the card state names; "restarted" counts apart from the states.
+func podInState(r *podRow, state string) bool {
+	if state == "restarted" {
+		return r.restarts > 0
+	}
+	return podState(r) == state
 }
 
 func statusNamesError(status string) bool {

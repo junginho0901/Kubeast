@@ -4,6 +4,8 @@ import type { GPUDeviceMetric } from '@/services/api'
 import { ListPager } from '@/components/ListPager'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { failureText } from '@/utils/failureText'
+import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
+import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
 import { gpuHostAverages, gpuPercentText, hostsByName } from '../gpuNumbers'
 
 // Hosts per page of the panel (two columns): it sits above the table, so a fixed count rather than a fit
@@ -22,11 +24,13 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
   const hosts = useMemo(() => hostsByName(gpusByHost), [gpusByHost])
   const { items: pagedHosts, page, totalPages, total, setPage } = usePagedItems(hosts, NODES_METRICS_HOSTS_PER_PAGE)
 
+  const notAnswering = metricsFailure ? tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) }) : null
+  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuNodes.realtimeMetrics', 'Real-time GPU utilization'), notAnswering, failureText(metricsFailure)) : null)
   if (metricsFailure) {
     return (
       <div className="card shrink-0" data-testid="gpu-realtime-not-answering">
         <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuNodes.realtimeMetrics', 'Real-time GPU utilization')}</h2>
-        <p className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) })}</p>
+        <p className="text-xs text-slate-400">{notAnswering}</p>
       </div>
     )
   }

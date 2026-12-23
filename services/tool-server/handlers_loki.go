@@ -94,6 +94,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		Oldest         string                   `json:"oldest"`
 		Newest         string                   `json:"newest"`
 		Backend        string                   `json:"backend"`
+		Warnings       []string                 `json:"warnings"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", q, logAlternative, &reply); done {
 		return out, err
@@ -127,6 +128,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		}
 	} else {
 		lines := reply.Lines
+		maskLogLines(ctx, lines)
 		if len(lines) > limit {
 			lines, truncated = lines[:limit], true
 		}
@@ -157,6 +159,12 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)
 	}
+	if len(reply.Warnings) > 0 {
+		result["warnings"] = reply.Warnings
+		if len(reply.Lines) == 0 && len(reply.Series) == 0 {
+			result["hint"] = "Nothing came back, but the answer may not be whole (see warnings): do not say there is no log."
+		}
+	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return logAnswer(result)
 }
@@ -177,6 +185,9 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 		Values    []string `json:"values"`
 		Truncated bool     `json:"truncated"`
 		Backend   string   `json:"backend"`
+
+		NamespaceLabel string `json:"namespaceLabel"`
+		ServiceLabel   string `json:"serviceLabel"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/labels", q, logAlternative, &reply); done {
 		return out, err
@@ -191,6 +202,9 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 		result["hint"] = logWordsFor(reply.Backend, "More values than listed: match the ones you need with a regex matcher (label=~\"web-.*\") instead of listing them.", victoriaLogsValuesCutHint)
 	case len(reply.Values) == 0:
 		result["hint"] = "Nothing in the window: widen since, or check the namespace."
+		if namespace != "" && reply.Backend != "victorialogs" { // Loki, also a Loki cluster in an install whose default store is VictoriaLogs (its tag is "loki")
+			addStreamCandidates(ctx, headers, q, result, namespace, reply.NamespaceLabel, reply.ServiceLabel)
+		}
 	}
 	cut := ""
 	if reply.Truncated {
@@ -198,6 +212,73 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 	}
 	addDetails(result, cut, windowDefault(args, time.Hour, "since"), "")
 	return marshalJSON(result)
+}
+
+// streamCandidatesCap is how many namespaces and service names an empty answer for a named namespace lists.
+const streamCandidatesCap = 10
+
+const streamCandidatesWindow = time.Hour
+
+// streamCandidatesTimeout bounds each candidate read (a variable so a test can shorten it).
+var streamCandidatesTimeout = 5 * time.Second
+
+// addStreamCandidates adds, to an empty answer for a named namespace in a Loki store, the namespaces that have log
+// streams and the service names there: two more reads, once, only when the answer was empty, of the label names this
+// install uses (the first answer names them; without them nothing is read), over at most the last hour of the
+// window, each within 5 s; a read that fails or answers nothing adds nothing. The store itself keeps a label's values
+// to its own cap (logsearch.MaxLabelValues) and Loki's label API takes no limit, so the answer is cut here to ten.
+// Cost: the two reads go through k8s-service's door like any log read, so one empty answer uses three of the
+// person's reads of the minute (LOG_SEARCH_PER_USER_PER_MINUTE, 20); a candidate read refused for the limit adds
+// nothing and the empty answer stands. They are not exempted: a mark on the request that skips the limit would let
+// any caller skip it, and a limit kept apart for them is a change of the door.
+func addStreamCandidates(ctx context.Context, headers http.Header, window url.Values, result map[string]interface{}, namespace, namespaceLabel, serviceLabel string) {
+	end, errEnd := time.Parse(time.RFC3339, window.Get("end"))
+	start, errStart := time.Parse(time.RFC3339, window.Get("start"))
+	asApp := false // the asked namespace is, as it is written, one of the service names
+	for _, one := range []struct{ label, key string }{{namespaceLabel, "namespaces_with_streams"}, {serviceLabel, "service_names"}} {
+		if one.label == "" {
+			continue
+		}
+		q := url.Values{}
+		for k, v := range window {
+			q[k] = v
+		}
+		if errEnd == nil && errStart == nil && end.Sub(start) > streamCandidatesWindow {
+			q.Set("start", end.Add(-streamCandidatesWindow).UTC().Format(time.RFC3339))
+		}
+		q.Set("label", one.label)
+		var reply struct {
+			Values []string `json:"values"`
+		}
+		readCtx, cancel := context.WithTimeout(ctx, streamCandidatesTimeout)
+		_, done, err := lokiGet(readCtx, headers, "", "/logsearch/labels", q, "", &reply)
+		cancel()
+		if done || err != nil || len(reply.Values) == 0 {
+			continue
+		}
+		values := reply.Values
+		if len(values) > streamCandidatesCap {
+			values = values[:streamCandidatesCap]
+		}
+		result[one.key] = values
+		if one.key == "service_names" {
+			for _, v := range reply.Values {
+				asApp = asApp || v == namespace
+			}
+		}
+	}
+	_, hasNamespaces := result["namespaces_with_streams"]
+	_, hasServices := result["service_names"]
+	switch {
+	case asApp:
+		result["hint"] = fmt.Sprintf("Nothing in this namespace in the window: widen since first. `%s` is a service_name in this window, not a namespace: read it with %s=\"%s\" in the namespace the person named.", namespace, serviceLabel, namespace)
+	case hasNamespaces && hasServices:
+		result["hint"] = "Nothing in this namespace in the window: widen since first. The name asked may be an app, so check service_names too. namespaces_with_streams only lists which namespaces have logs: do not swap the person's namespace for another one."
+	case hasNamespaces:
+		result["hint"] = "Nothing in this namespace in the window: widen since first. namespaces_with_streams only lists which namespaces have logs: do not swap the person's namespace for another one."
+	case hasServices:
+		result["hint"] = "Nothing in this namespace in the window: widen since first. The name asked may be an app, so check service_names."
+	}
 }
 
 // handleLokiPatterns groups the selected streams' lines into patterns (the
@@ -227,8 +308,9 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	}
 	for _, p := range patterns {
 		if s, ok := p["pattern"].(string); ok {
-			if r := []rune(s); len(r) > lokiPatternTextCap {
-				p["pattern"] = string(r[:lokiPatternTextCap]) + "…"
+			if len([]rune(s)) > lokiPatternTextCap {
+				r := []rune(beforeCut(s))
+				p["pattern"] = string(r[:min(len(r), lokiPatternTextCap)]) + "…"
 			}
 		}
 	}

@@ -10,7 +10,7 @@ import { sessionToken } from './session-token'
 // What the person holds is read through the services, not from the token: /auth/me (which a marked token has from
 // auth-service itself), and k8s-service, whose read gate answers from the grants it took from the lookup — a refusal that
 // names the missing permission is the gate's, and one that does not is the cluster's own, so the gate's answer is the
-// proof.
+// proof. Not run by the builder (type-checked only).
 
 test.use({ storageState: { cookies: [], origins: [] } })
 

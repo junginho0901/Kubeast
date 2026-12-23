@@ -21,9 +21,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/sync/singleflight"
 	"golang.org/x/time/rate"
 
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Errors a read can end with.
@@ -32,6 +34,8 @@ var (
 	ErrInvalidRequest = errors.New("invalid request")
 	ErrTimeout        = errors.New("alert store did not answer in time")
 	ErrNotServed      = errors.New("not served by this alert store")
+	// ErrNoConfig is a status answer that holds no configuration (config.original empty): the store answered, it just gives none.
+	ErrNoConfig = errors.New("answered its status without a configuration (config.original is empty)")
 )
 
 // StoreError is a non-200 answer from the store.
@@ -163,6 +167,11 @@ type Store struct {
 	routeOK bool
 	// routeBusy is set while one probe of the store's status runs
 	routeBusy bool
+	// parsed is the last read of the configuration's structure (under routeMu); readFlight makes one read of
+	// several askers; now is the clock, replaced by tests.
+	parsed     *parsedRouting
+	readFlight singleflight.Group
+	now        func() time.Time
 }
 
 // New validates cfg and returns a store.
@@ -542,7 +551,7 @@ func (s *Store) do(req *http.Request) ([]byte, error) {
 		return nil, ErrNotServed
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, &StoreError{Status: resp.StatusCode, Body: cut(strings.TrimSpace(string(body)), 300)}
+		return nil, &StoreError{Status: resp.StatusCode, Body: cut(response.Answer(strings.TrimSpace(string(body[:min(len(body), 4096)]))), 300)}
 	}
 	return body, nil
 }

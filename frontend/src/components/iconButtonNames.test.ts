@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
 import { createElement, type ReactNode } from 'react'
+import { srcFiles } from '@/testing/srcFiles'
 import { renderToStaticMarkup } from 'react-dom/server'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -16,16 +15,6 @@ import { ResourceModal } from '@/pages/dashboard/modals/ResourceModal'
 vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-
-const SRC = join(process.cwd(), 'src')
-
-function sources(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const path = join(dir, e.name)
-    if (e.isDirectory()) return sources(path)
-    return e.name.endsWith('.tsx') ? [path] : []
-  })
-}
 
 // the opening tag of the element at `at`: up to the first > outside braces
 function openingTag(src: string, at: number): string {
@@ -45,8 +34,7 @@ const NAMED = /\saria-label(ledby)?=|\stitle=/
 // "file:line" of each <button> whose only content is an X icon and that has no aria-label, aria-labelledby or title
 function unnamedXButtons(): string[] {
   const out: string[] = []
-  for (const file of sources(SRC)) {
-    const src = readFileSync(file, 'utf8')
+  for (const { rel, text: src } of srcFiles().filter((f) => f.rel.endsWith('.tsx'))) {
     for (const m of src.matchAll(/<button\b/g)) {
       const open = openingTag(src, m.index)
       const end = src.indexOf('</button>', m.index + open.length)
@@ -54,7 +42,7 @@ function unnamedXButtons(): string[] {
       const inner = src.slice(m.index + open.length, end)
       if (inner.includes('<button') || !X_ICON.test(inner)) continue
       const text = inner.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<[A-Z][\w.]*\b[^>]*\/>/g, '').trim()
-      if (text === '' && !NAMED.test(open)) out.push(`${relative(SRC, file)}:${src.slice(0, m.index).split('\n').length}`)
+      if (text === '' && !NAMED.test(open)) out.push(`${rel}:${src.slice(0, m.index).split('\n').length}`)
     }
   }
   return out

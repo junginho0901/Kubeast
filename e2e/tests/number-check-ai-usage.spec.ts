@@ -99,7 +99,7 @@ test.describe('number check: AI usage and investigations', () => {
     const usageAnswer = (group: Group) => page.waitForResponse((r) => atPath(r, USAGE_API) && new URL(r.url()).searchParams.get('group') === group)
     const refresh = page.locator('main').getByRole('button', { name: EN.common.refresh, exact: true })
     const groupDropdown = page.getByTestId('ai-usage-group')
-    const pick = (label: string) => groupDropdown.locator('xpath=..').getByRole('button', { name: label, exact: true })
+    const pick = (label: string) => groupDropdown.locator('xpath=..').getByRole('option', { name: label, exact: true })
 
     let pending = usageAnswer('user')
     await page.goto(USAGE.path)
@@ -410,7 +410,7 @@ test.describe('number check: AI usage and investigations', () => {
         await page.route(isDone, hold)
         try {
           await status.locator('button').first().click()
-          await status.getByRole('button', { name: EN.investigations.status.done, exact: true }).click()
+          await status.getByRole('option', { name: EN.investigations.status.done, exact: true }).click()
           await expect.poll(() => held, { message: 'the done answer is held' }).toBeGreaterThan(0)
           await expect(page.getByTestId('investigations-table').locator('tbody').first()).toContainText(EN.investigations.loading)
           expect.soft(await rowIds(), 'rows of every status while the done answer is held').toEqual([])
@@ -425,7 +425,7 @@ test.describe('number check: AI usage and investigations', () => {
         const [apiTotal, dbTotal] = await settle(doneAnswer, () => String(dbCount("status = 'done'")), 5_000)
         expect.soft(apiTotal, 'the API total of the done reports').toBe(dbTotal)
         await status.locator('button').first().click()
-        await status.getByRole('button', { name: EN.investigations.status.all, exact: true }).click()
+        await status.getByRole('option', { name: EN.investigations.status.all, exact: true }).click()
         const [back, backExp] = await settle(range, async () => { const n = dbCount(); return rangeOf(1, Math.min(await per(), n), n) })
         expect.soft(back, 'All picked again: every report').toBe(backExp)
       })

@@ -20,7 +20,7 @@ import {
 import { applyGatewayWatchEvent } from './gateways/gatewayWatchNormalize'
 import { GatewayFilters } from './gateways/GatewayFilters'
 import { GatewayTable } from './gateways/GatewayTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -34,7 +34,7 @@ export default function Gateways() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -47,6 +47,7 @@ export default function Gateways() {
   })
 
   const { data: gateways, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['gateway', 'gateways', selectedNamespace],
     queryFn: () => (
       selectedNamespace === 'all'
@@ -153,7 +154,7 @@ export default function Gateways() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -167,7 +168,7 @@ export default function Gateways() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(gateways)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = gateways.length
     const notProgrammed = gateways.filter((g) => g.programmed === false).length
     const prefix = notProgrammed > 0 ? '⚠️ ' : ''
@@ -175,7 +176,7 @@ export default function Gateways() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Gateway: ${total}${notProgrammed ? ` (Not Programmed ${notProgrammed})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total, not_programmed: notProgrammed },
         ...summarizeList(pagedGateways as unknown as Record<string, unknown>[], {
           total: sortedGateways.length,
@@ -191,7 +192,7 @@ export default function Gateways() {
         }),
       },
     }
-  }, [gateways, pagedGateways, sortedGateways.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [gateways, pagedGateways, sortedGateways.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -219,7 +220,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('gatewaysPage.title', 'Gateways')}</h1>
@@ -256,6 +257,7 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('gatewaysPage.searchPlaceholder', 'Search gateways by name, namespace, class, status or count...')}
         allNamespacesLabel={tr('gatewaysPage.allNamespaces', 'All namespaces')}

@@ -85,10 +85,13 @@ class Names:
 
 
 class Wire:
-    """socket.connect: loopback goes through to the test's servers, anything else is written down and stops here."""
+    """socket.connect: loopback goes through to the test's servers, anything else is written down and stops here.
+    A port in `down` is refused on loopback too, whatever the machine has listening there."""
 
     def __init__(self):
         self.dialled = []
+        self.ports = []
+        self.down = set()
 
     def install(self, monkeypatch):
         wire = self
@@ -97,7 +100,8 @@ class Wire:
             if not isinstance(address, tuple):
                 return REAL_CONNECT(sock, address)
             wire.dialled.append(address[0])
-            if address[0] in ("127.0.0.1", "::1"):
+            wire.ports.append(address[1])
+            if address[0] in ("127.0.0.1", "::1") and address[1] not in wire.down:
                 return REAL_CONNECT(sock, address)
             raise ConnectionRefusedError(errno.ECONNREFUSED, "stopped by the test before leaving the machine")
 
@@ -902,16 +906,20 @@ async def test_a_host_under_no_proxy_is_judged_as_a_direct_connection(names, wir
 # What nobody typed in: a provider's own address and the installer's OPENAI_BASE_URL. check_base_url does not read them.
 
 async def test_ollamas_built_in_address_is_not_judged(wire):
+    wire.down.add(11434)
     out = await TEST_ROUTE({"provider": "ollama", "model": "m"})
     assert out == {"success": False, "message": "Connection error."}
     assert wire.dialled and set(wire.dialled) <= {"127.0.0.1", "::1"}
+    assert set(wire.ports) == {11434}
 
 
 async def test_the_chat_on_ollamas_built_in_address_goes_to_it(wire):
+    wire.down.add(11434)
     client = ProviderAdapter(provider="ollama", model="m", api_key="")
     with pytest.raises(openai.APIConnectionError):
         await client.chat.completions.create(model="m", messages=MESSAGES, max_tokens=5)
     assert wire.dialled and set(wire.dialled) <= {"127.0.0.1", "::1"}
+    assert set(wire.ports) == {11434}
 
 
 @pytest.mark.parametrize("provider,host,failure,text", [

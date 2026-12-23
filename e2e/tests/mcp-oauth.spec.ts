@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // MCP sign-in in the browser (chart mcp.oauth.enabled, off by default, so this spec skips without it): a fake MCP
 // client registers, the signed-in person consents to one cluster, the client trades the code for a token and lists the
@@ -29,7 +30,7 @@ test.describe('MCP OAuth sign-in', () => {
   test('a client registers, is consented to one cluster, and a wrong verifier gets no token and spends its code', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
-    test.skip(oauthIsOff(meta), 'mcp.oauth.enabled is off')
+    skipUnlessKit('E2E_MCP_OAUTH', oauthIsOff(meta) ? 'mcp.oauth.enabled is off' : '')
     expect(meta.status(), 'the discovery document is served when mcp.oauth.enabled is on').toBe(200)
     const as = await meta.json()
     expect(as.code_challenge_methods_supported).toEqual(['S256'])
@@ -84,7 +85,7 @@ test.describe('MCP OAuth sign-in', () => {
   test('with a fresh code the token lists tools with the chosen cluster and a revoked grant stops it', async ({ request }) => {
     test.setTimeout(120_000)
     const meta = await request.get('/.well-known/oauth-authorization-server', { failOnStatusCode: false })
-    test.skip(oauthIsOff(meta), 'mcp.oauth.enabled is off')
+    skipUnlessKit('E2E_MCP_OAUTH', oauthIsOff(meta) ? 'mcp.oauth.enabled is off' : '')
     expect(meta.status(), 'the discovery document is served when mcp.oauth.enabled is on').toBe(200)
     const prm = await request.get(`/.well-known/oauth-protected-resource${MCP}`)
     const resource = (await prm.json()).resource as string

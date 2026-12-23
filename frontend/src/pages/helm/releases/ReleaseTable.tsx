@@ -158,7 +158,7 @@ export default function ReleaseTable({
           <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={8} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
+      <ListPager columnsId="helm/releases" currentPage={currentPage} totalPages={totalPages} total={sortedCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
     </div>
   )
 }

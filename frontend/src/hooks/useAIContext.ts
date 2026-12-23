@@ -9,6 +9,8 @@ type LayerSource = string
 
 export interface AIContextInput {
   source?: LayerSource
+  // a part of the page that is no window (a tab, a table under it, a version shown in its page): sent as kind 'part' (a notice as 'notice'), in a section of its own before the windows, never as a window or the one on top
+  part?: boolean
   summary: string
   data?: Record<string, unknown>
 }
@@ -35,7 +37,7 @@ export function useAIContext(
   const lastLayerRef = useRef<VisibleDataLayer | null>(null)
 
   const throttledRegister = useMemo(
-    () => throttle<[string, VisibleDataLayer]>(registerLayer, THROTTLE_MS),
+    () => throttle<[string, VisibleDataLayer, boolean | undefined]>(registerLayer, THROTTLE_MS),
     [registerLayer],
   )
 
@@ -58,7 +60,7 @@ export function useAIContext(
     }
 
     lastLayerRef.current = next
-    throttledRegister(id, enforceTokenBudget(next))
+    throttledRegister(id, enforceTokenBudget(next), input.part)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 

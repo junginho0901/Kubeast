@@ -7,6 +7,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 
 const shell = [
   'src/main.tsx',
+  'src/main.test.ts',
   'src/App.tsx',
   'src/components/Layout.tsx',
   'src/components/Layout.*.test.ts',
@@ -20,6 +21,7 @@ const shell = [
   'src/modules/ModuleOn.tsx',
   'src/modules/ModuleOn.test.ts',
   'src/modules/contractFiles.test.ts',
+  'src/modules/dashboardsOff.test.ts',
 ]
 const shared = [
   'src/components/**',

@@ -38,6 +38,7 @@ var routesThatAskTheirOwn = map[string]string{
 	"GET /api/v1/alertstore/routing":                                              "resource.pod.read",
 	"GET /api/v1/alertstore/silences":                                             "resource.pod.read",
 	"GET /api/v1/alertstore/silences/preview":                                     "resource.pod.read",
+	"GET /api/v1/connection-check":                                                "admin.clusters.create",
 	"GET /api/v1/cost":                                                            "resource.cost.read",
 	"GET /api/v1/cost/status":                                                     "resource.cost.read",
 	"GET /api/v1/helm/releases":                                                   "resource.helm.read",
@@ -53,6 +54,8 @@ var routesThatAskTheirOwn = map[string]string{
 	"GET /api/v1/hygiene/snapshot/{id}":                                           "resource.hygiene.scan",
 	"GET /api/v1/logsearch":                                                       "resource.pod.read",
 	"GET /api/v1/logsearch/labels":                                                "resource.pod.read",
+	"GET /api/v1/logsearch/estimate":                                              "resource.pod.read",
+	"GET /api/v1/namespaces/{namespace}/logsearch/estimate":                       "resource.pod.read",
 	"GET /api/v1/logsearch/logql":                                                 "resource.pod.read",
 	"GET /api/v1/logsearch/patterns":                                              "resource.pod.read",
 	"GET /api/v1/logsearch/query":                                                 "resource.pod.read",
@@ -65,12 +68,15 @@ var routesThatAskTheirOwn = map[string]string{
 	"GET /api/v1/namespaces/{namespace}/networkflows":                             "resource.networkflow.read",
 	"GET /api/v1/namespaces/{namespace}/networkpolicies/effective":                "resource.networkpolicy.read",
 	"GET /api/v1/namespaces/{namespace}/networktopflows":                          "resource.networkflow.read",
+	"GET /api/v1/namespaces/{namespace}/pods/{name}/attach/ws":                    "resource.pod.exec",
+	"GET /api/v1/namespaces/{namespace}/pods/{name}/debug/ws":                     "resource.pod.debug",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/exec/ws":                      "resource.pod.exec",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles":                     "resource.pod.logfile",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles/content":             "resource.pod.logfile",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles/stream":              "resource.pod.logfile",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logs":                         "resource.pod.read",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logs/stream":                  "resource.pod.read",
+	"GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream":      "resource.pod.read",
 	"GET /api/v1/namespaces/{namespace}/policyreports/resource":                   "resource.policyreport.read",
 	"GET /api/v1/networkpolicies/check":                                           "resource.networkpolicy.read",
 	"GET /api/v1/networkpath":                                                     "resource.networkpolicy.read",
@@ -83,8 +89,10 @@ var routesThatAskTheirOwn = map[string]string{
 	"GET /api/v1/policyreports/summary":                                           "resource.policyreport.read",
 }
 
-// Their answer without the feature comes before the permission: the handler's own check is out of reach here.
-var ownRoutesBehindAFeature = []string{"/alertstore/", "/hygiene", "/logsearch", "/networkflows", "/networkpath", "/networktopflows"}
+// Their answer without the feature comes before the permission: the handler's own check is out of reach here. A debug
+// container is off in the chart by default and then there is no route at all, for anyone (handler pod_debug_test.go holds
+// the permission with it on).
+var ownRoutesBehindAFeature = []string{"/alertstore/", "/hygiene", "/logsearch", "/networkflows", "/networkpath", "/networktopflows", "/debug/ws"}
 
 func askHolding(r http.Handler, perms []string, method, path string) *httptest.ResponseRecorder {
 	payload := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"alpha": perms}}
@@ -128,7 +136,7 @@ func refusedForTheKey(rec *httptest.ResponseRecorder) bool {
 // Every read says what it asks: a new route asks the key until someone writes it into the tables, as here.
 func TestEveryReadRouteSaysWhatItAsks(t *testing.T) {
 	r := chi.NewRouter()
-	r.Group(func(g chi.Router) { Register(g, &handler.Handler{}, ws.NewMultiplexer(nil)) })
+	r.Group(func(g chi.Router) { Register(g, moduleOnHandler(), ws.NewMultiplexer(nil)) })
 	var noObject []string
 	own := map[string]string{}
 	objects := 0

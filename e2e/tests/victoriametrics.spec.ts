@@ -52,7 +52,7 @@ test.describe('VictoriaMetrics as the metrics store', () => {
   test.setTimeout(180_000)
   let admin = ''
   let mcp = false
-  let nodeIP = ''
+  let nodeName = ''
   let memory = '' // sum(node_memory_MemTotal_bytes) from the cluster's own Prometheus
 
   const status = async (request: APIRequestContext) =>
@@ -85,7 +85,7 @@ test.describe('VictoriaMetrics as the metrics store', () => {
     expect(st.flavor).toBe('prometheus')
     memory = await memoryNow(request)
     mcp = !!(await (await request.get('/api/v1/ai/mcp/config', { headers: bearer(admin) })).json()).enabled
-    nodeIP = kubectlSecond(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
+    nodeName = kubectlSecond(`get node -o 'jsonpath={.items[0].metadata.name}'`)
   })
 
   test.afterAll(async ({ request }) => {
@@ -130,7 +130,7 @@ test.describe('VictoriaMetrics as the metrics store', () => {
   })
 
   test('the vmselect as an external URL with the cluster label scopes every query', async ({ request }) => {
-    await patch(request, { prometheus_service: '', prometheus_url: `http://${nodeIP}:30481/select/0/prometheus`, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'none' } })
+    await patch(request, { prometheus_service: '', prometheus_url: `http://${nodeName}:30481/select/0/prometheus`, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'none' } })
     const st = await status(request)
     expect(st).toMatchObject({ available: true, source: 'external', flavor: 'victoriametrics', cluster_label: 'kubeast-b' })
     expect(await memoryNow(request)).toBe(memory)

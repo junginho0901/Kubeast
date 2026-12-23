@@ -91,6 +91,8 @@ export interface AlertInboxFilter {
   q?: string
   limit?: number
   offset?: number
+  /** the cluster to read, when it is not the selected one (a dashboard's alert list reads its own cluster) */
+  cluster?: string
 }
 
 export interface AlertInboxMarks {
@@ -126,6 +128,121 @@ export interface AlertSilence {
   comment?: string
   startsAt: string
   endsAt: string
+}
+
+// The store's routing as `GET /alertstore/routing` answers it (services/k8s-service-go/internal/alerts: RoutingResult).
+// A receiver's settings (address, token, channel) are never sent, only its name and the kinds of its integrations.
+export interface RouteNode {
+  receiver: string
+  inherited?: boolean
+  matchers?: string[]
+  continue?: boolean
+  group_by?: string[]
+  group_by_unknown?: boolean
+  group_wait?: string
+  group_interval?: string
+  repeat_interval?: string
+  active_time_intervals?: string[]
+  mute_time_intervals?: string[]
+  time_hold?: TimeHold
+  routes?: RouteNode[]
+}
+
+// Whether a route's time intervals hold its notifications now; source is given on a route a test took.
+export interface TimeHold {
+  state: 'held' | 'not_held' | 'unknown'
+  by?: string[]
+  source?: 'store' | 'configuration'
+  note?: string
+  note_code?: string
+  // what the store's own mark of the group adds, and the names it gives
+  store_note?: string
+  store_note_code?: string
+  marked_by?: string[]
+}
+
+// A named time interval as it stands at evaluated_at, its definition in the configuration's words.
+export interface IntervalState {
+  name: string
+  definition?: {
+    times?: { start_time: string; end_time: string }[]
+    weekdays?: string[]
+    days_of_month?: string[]
+    months?: string[]
+    years?: string[]
+    location: string
+    local_time?: string
+  }[]
+  now: 'in' | 'out' | 'unknown'
+  next_change?: string
+  never_again?: boolean
+  note?: string
+  note_code?: string
+}
+
+export interface RoutingInhibitRule {
+  name: string
+  source: string[]
+  target: string[]
+  equal?: string[]
+  unreadable?: boolean
+}
+
+export interface RoutingReceiver {
+  name: string
+  kinds: string[]
+  routes: number
+}
+
+export interface RoutingMatch {
+  path: string[]
+  receiver: string
+  continue?: boolean
+  group_by?: string[]
+  group_by_unknown?: boolean
+  group_wait: string
+  group_interval: string
+  repeat_interval: string
+  timing_defaults?: string[]
+  active_time_intervals?: string[]
+  mute_time_intervals?: string[]
+  time_hold?: TimeHold
+}
+
+export interface RoutingExplain {
+  labels: Record<string, string>
+  matches: RoutingMatch[]
+  intervals?: IntervalState[]
+  evaluated_at?: string
+  store?: { fingerprint: string; state: string; receivers?: string[]; silenced_by?: string[]; inhibited_by?: { fingerprint: string; alertname?: string }[] }[]
+  store_time_note?: string
+  notes?: string[]
+  inhibit_note?: string
+  config_hash?: string
+  read_at: string
+  inhibit?: (RoutingInhibitRule & {
+    predicted: boolean
+    source_alerts?: { alertname: string; fingerprint: string; state: string }[]
+    source_count: number
+    equal_labels_not_given?: string[]
+    note?: string
+  })[]
+  silences?: (AlertSilence & { depends_on_labels_not_given?: string[] })[]
+}
+
+export interface AlertRouting {
+  route: RouteNode
+  receivers: RoutingReceiver[]
+  time_intervals: string[]
+  intervals?: IntervalState[]
+  evaluated_at?: string
+  inhibit_rules: number
+  inhibit?: RoutingInhibitRule[]
+  nodes: number
+  truncated?: boolean
+  config_hash?: string
+  read_at: string
+  explain?: RoutingExplain
 }
 
 export interface SilencePreview {
@@ -203,6 +320,19 @@ export const alertInboxApi = {
     const { data } = await client.get('/alertstore/silences')
     if (!data || typeof data !== 'object' || !Array.isArray(data.silences)) throw new Error('not an alert store answer')
     return data.silences
+  },
+
+  // The store's routing, read once; with `test` (an alert name and label pairs) the answer also holds `explain`: the routes
+  // such an alert takes, what the store decided for it, the inhibit rules and silences that meet it.
+  getAlertRouting: async (test?: { alertname: string; labels: [string, string][] }): Promise<AlertRouting> => {
+    const params = new URLSearchParams()
+    if (test?.alertname) params.set('alertname', test.alertname)
+    for (const [name, value] of test?.labels ?? []) params.append('label', `${name}=${value}`)
+    const query = params.toString()
+    // two literal paths: gatewayRoutes.test.ts reads the paths from the text
+    const { data } = await (query ? client.get(`/alertstore/routing?${query}`) : client.get('/alertstore/routing'))
+    if (!data || typeof data !== 'object' || !data.route || typeof data.route !== 'object' || !Array.isArray(data.receivers)) throw new Error('not an alert store answer')
+    return data
   },
 
   previewAlertSilence: async (matchers: SilenceMatcher[]): Promise<SilencePreview> => {

@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
+
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  ...(await import('@/testing/fakeHooks')).fakeHooks,
+  useImperativeHandle: (ref: { current: unknown } | null, make: () => unknown) => { if (ref) ref.current = make() },
+}))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+const post = vi.hoisted(() => vi.fn())
+vi.mock('@/services/api/client', () => ({ client: { post } }))
+vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
+vi.mock('../ai/useAnswerId', () => ({ useAnswerId: () => 'a1' }))
+
+import SuggestInput from '@/components/SuggestInput'
+import LogBuilderPanel from './builders/LogBuilderPanel'
+import ExploreAssist, { ExploreQuestions, type ExploreAssistHandle } from './ExploreAssist'
+import type { CompletionSource } from './source'
+
+// What a change in the builder and a press on an example question do: the builder writes its query through onChange at
+// each change, and a question asks the AI to write that query on the same screen (the request of "Write the query").
+
+const tick = () => new Promise((r) => setTimeout(r, 0))
+const source = { scope: undefined, suggest: async () => ({ items: [] }) } as unknown as CompletionSource
+const label = (t: string) => `dashboards.explore.tools.${t}`
+const input = (tree: unknown, name: string) => elementsOf(tree, (p, type) => type === SuggestInput && p['aria-label'] === label(name))[0]
+
+beforeEach(() => {
+  fakeUnmount()
+  post.mockReset()
+})
+
+describe('the log builder writes the query as it is filled', () => {
+  const draw = (onChange: (q: string) => void) => () => fakeRender(() => LogBuilderPanel({ store: 'loki', source, value: '', onChange, onRun: () => {}, attempted: 0 }))
+
+  it('gives onChange the query once a label and a value are in, and nothing while one is missing', () => {
+    const onChange = vi.fn()
+    const again = draw(onChange)
+    again()
+    ;(input(again(), 'label').props.onChange as (v: string) => void)('namespace')
+    expect(onChange).toHaveBeenLastCalledWith('')
+    ;(input(again(), 'value').props.onChange as (v: string) => void)('default')
+    expect(onChange).toHaveBeenLastCalledWith('{namespace="default"}')
+  })
+})
+
+describe('an example question', () => {
+  it('hands its text to onPick', () => {
+    const onPick = vi.fn()
+    const tree = fakeRender(() => ExploreQuestions({ store: 'prometheus', onPick, names: { names: ['container_cpu_usage_seconds_total'], complete: true } }))
+    const chip = elementsOf(tree, (p) => p['data-testid'] === 'explore-ai-q-a')[0]
+    ;(chip.props.onClick as () => void)()
+    expect(onPick).toHaveBeenCalledWith('dashboards.explore.ai.q.metrics.a')
+  })
+
+  it('hides a metrics question only when the whole name list lacks what it needs; unread or cut names leave it shown', () => {
+    const ids = (store: 'prometheus' | 'loki', names: { names: string[]; complete: boolean } | null) => {
+      const tree = fakeRender(() => ExploreQuestions({ store, onPick: vi.fn(), names }))
+      return ['a', 'b'].filter((k) => elementsOf(tree, (p) => p['data-testid'] === `explore-ai-q-${k}`).length === 1)
+    }
+    expect(ids('prometheus', null)).toEqual(['a', 'b'])
+    expect(ids('prometheus', { names: ['up'], complete: false })).toEqual(['a', 'b'])
+    expect(ids('prometheus', { names: ['up'], complete: true })).toEqual([])
+    expect(ids('prometheus', { names: ['kube_pod_container_status_restarts_total'], complete: true })).toEqual(['b'])
+    expect(ids('prometheus', { names: ['kube_pod_container_status_restarts_total', 'container_cpu_usage_seconds_total'], complete: true })).toEqual(['a', 'b'])
+    expect(ids('loki', null)).toEqual(['a', 'b'])
+  })
+
+  it('asks the AI once to write the query, with the question as the text, and puts the answer in the box', async () => {
+    post.mockResolvedValue({ data: { say: 'A query for it.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }], ask: [], dropped: [], tries: 1 } })
+    const onDraft = vi.fn()
+    const ref: { current: ExploreAssistHandle | null } = { current: null }
+    fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source, ref,
+    }))
+    ref.current?.write('Which pods logged the most errors?')
+    await tick()
+    expect(post).toHaveBeenCalledTimes(1)
+    const body = post.mock.calls[0][1] as { task: string; text: string }
+    expect(body.task).toBe('write_query')
+    expect(body.text).toBe('Which pods logged the most errors?')
+    expect(onDraft).toHaveBeenCalledWith('sum(up)')
+  })
+})

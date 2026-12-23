@@ -50,6 +50,13 @@ export async function refreshList<T>(queryClient: QueryClient, queryKey: QueryKe
   }
 }
 
+// Reads of one Refresh that go side by side: each runs whatever another answers (a refused one does not leave the next list's
+// rows unread, which a refusal takes down too), and the first one that failed, in the order given, is the Refresh's failure.
+export async function refreshAll(reads: Promise<unknown>[]): Promise<void> {
+  const failed = (await Promise.allSettled(reads)).find((r): r is PromiseRejectedResult => r.status === 'rejected')
+  if (failed) throw failed.reason
+}
+
 // A page's Refresh: runs the read (which must reject when it fails — invalidateQueries and refetchQueries do so only
 // with { throwOnError: true }), turns the spinner for at least REFRESH_SPIN_MS, and keeps why the last read failed
 // and when, until a read succeeds or the address changes (another namespace, cluster or page: the failure was not

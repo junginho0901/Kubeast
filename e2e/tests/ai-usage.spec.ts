@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // Every chat turn leaves an ai.chat.complete audit record (tokens, tool calls,
 // duration) and the admin AI-usage view aggregates them per user. Depends on
@@ -23,6 +24,7 @@ const deleteConversation = (page: Page, id: string) =>
   page.request.delete(`/api/v1/sessions/${id}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, failOnStatusCode: false })
 
 test.describe('AI usage accounting', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test('a chat turn is recorded as ai.chat.complete and shows up in the admin usage view', async ({ page, request }) => {
     const token = await adminToken(request)
     const since = new Date(Date.now() - 60_000).toISOString()

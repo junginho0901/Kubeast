@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type VolumeAttachmentInfo } from '@/services/api'
+import { api, isForbiddenError, type VolumeAttachmentInfo } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
@@ -215,7 +215,7 @@ spec:
   }, [])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('volumeattachments.title', 'VolumeAttachments')}</h1>
@@ -270,8 +270,8 @@ spec:
       </div>
 
       <div className="card flex-1 min-h-0 flex flex-col" ref={tableContainerRef}>
-        {/* a list with rows says a failed Refresh once, under the header */}
-        {isError && volumeAttachments === undefined && (
+        {/* a list not read says why once, under the header; a refusal is the banner's and the table's to say, not a failure */}
+        {isError && volumeAttachments === undefined && !isForbiddenError(readError) && (
           <div className="px-4 py-3 border-b border-hairline">
             <p className="text-xs text-amber-300 break-words" data-testid="volumeattachments-read-failed">
               {tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(readError) })}

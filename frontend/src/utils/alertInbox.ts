@@ -30,6 +30,11 @@ export function alertResource(labels: Record<string, string>): ResourceDetailTar
   return null
 }
 
+// The alert in the inbox, with its cluster so that the console is on it when the page draws.
+export function inboxAlertHref(a: Pick<AlertInboxItem, 'id' | 'cluster'>): string {
+  return `/alerts?alert=${encodeURIComponent(a.id)}${a.cluster ? `&cluster=${encodeURIComponent(a.cluster)}` : ''}`
+}
+
 // The conditions a silence of this alert starts from: its name, namespace and the object it is about — narrow, so
 // it mutes this alert and not its neighbours. The cluster label is left out (the server adds it).
 export function silenceStart(labels: Record<string, string>, clusterLabel = 'cluster'): Record<string, string> {

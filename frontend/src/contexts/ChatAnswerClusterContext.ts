@@ -1,6 +1,7 @@
-// The cluster the object links of one chat answer are about, which MarkdownLink compares with
+// The cluster the object links of one chat answer or investigation report are about, which MarkdownLink compares with
 // the selected one. A conversation goes on across a switch, each question running on the cluster selected then, so an
-// answer's cluster is its own calls' (`access.cluster`), not the conversation's. undefined: the link stands in no answer; null: the cluster is not known.
+// answer's cluster is its own calls' (`access.cluster`), not the conversation's. undefined: the link stands in no answer
+// or report; null: the cluster is not known.
 
 import { createContext, useContext } from 'react'
 

@@ -196,7 +196,7 @@ export function VolumeAttachmentTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedVolumeAttachmentsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="storage/volumeattachments" currentPage={currentPage} totalPages={totalPages} total={sortedVolumeAttachmentsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </>
   )
 }

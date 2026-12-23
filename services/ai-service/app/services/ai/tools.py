@@ -10,7 +10,7 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Dict, Iterator, List, NamedTuple, Tuple
+from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
 from app.services import cause_naming, edge_gap, switch
 
@@ -1325,18 +1325,20 @@ K8S_READONLY_TOOLS: List[Dict] = [
         "function": {
             "name": "gitops_status",
             "description": (
-                "Argo CD Application status in this cluster, read as the user: per application the sync status (Synced, OutOfSync, Unknown) "
+                "GitOps status in this cluster, read as the user. tool=argocd (default) is Argo CD Application status: per application the sync status (Synced, OutOfSync, Unknown) "
                 "and revision, the health (Healthy, Progressing, Degraded, Suspended, Missing, Unknown) with its message, the last operation "
                 "(phase, message, times), error conditions, automated-sync settings and the resources that are out of sync or unhealthy "
                 "(at most 10), plus counts by sync and health status. Filter with namespace (the Application's own namespace, usually argocd), "
                 "name (needs namespace), project, destination_namespace, and only_problems=true to skip Synced+Healthy applications; problems "
                 "are listed first, at most limit (default 50, max 100). Use it for \"is the deploy in sync\", \"why is the app Degraded\", "
-                "\"what did the last sync fail on\". {\"status\":\"unavailable\"} means this cluster has no Argo CD (no applications.argoproj.io): "
-                "Applications live where Argo CD runs — when Argo CD is central, call it on the management cluster."
+                "\"what did the last sync fail on\". tool=flux (Kustomizations, HelmReleases, sources) and tool=rollouts (Argo Rollouts) answer items with a stage "
+                "(ok, warning, critical, unknown), counts by stage and the kinds that could not be read, problems first. {\"status\":\"unavailable\"} means this "
+                "cluster lacks that tool's kinds (for Argo CD, applications.argoproj.io): its objects live where the controller runs — when it is central, call it on the management cluster."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
+                    "tool": {"type": "string", "enum": ["argocd", "flux", "rollouts"], "description": "Which GitOps tool (default argocd); name needs argocd"},
                     "namespace": {"type": "string", "description": "The Application's own namespace (usually argocd); empty = every namespace"},
                     "name": {"type": "string", "description": "One Application (needs namespace)"},
                     "project": {"type": "string", "description": "Only this Argo CD project"},
@@ -1446,7 +1448,7 @@ ADMIN_READ_TOOLS: List[Dict] = [
             "description": (
                 "Kubeast's own audit log (Admin → Audit; permission admin.audit.read): who did what, when, with which result. Filters: "
                 "audit_action (the exact action, e.g. k8s.pod.delete, helm.release.rollback, ai.tool.execute, auth.login), service (auth, k8s, "
-                "helm, ai, admin), actor_email, target_id (the object or user the action targeted), namespace, result (success or failure), "
+                "helm, ai, admin), actor_email, target_id (the object or user the action targeted), namespace, result (success, failure or unknown), "
                 "since_time (a window such as 24h or 7d, at most 90d, or an RFC3339 time), until_time (RFC3339), limit (default 50, max 200) and offset; "
                 "the current cluster unless all_clusters=true (Kubeast-wide actions — auth.*, admin.*, user and role changes — carry no cluster, "
                 "so pass all_clusters=true for those). Each entry carries at, service, action, actor, target, cluster, namespace, "
@@ -1461,7 +1463,7 @@ ADMIN_READ_TOOLS: List[Dict] = [
                     "actor_email": {"type": "string", "description": "Who acted"},
                     "target_id": {"type": "string", "description": "What was acted on (object name, user id)"},
                     "namespace": {"type": "string", "description": "Kubernetes namespace the action targeted"},
-                    "result": {"type": "string", "description": "success or failure"},
+                    "result": {"type": "string", "description": "success, failure or unknown (the outcome was lost)"},
                     "since_time": {"type": "string", "description": "Window such as 24h or 7d (max 90d), or an RFC3339 time"},
                     "until_time": {"type": "string", "description": "RFC3339 end time"},
                     "limit": {"type": "integer", "description": "Entries to return (default 50, max 200)"},
@@ -2030,26 +2032,42 @@ class ModuleTools(NamedTuple):
     writes: List[Dict]
 
 
-# The AI tools of each module (docs/core-and-modules.md, rule 5): console's are every tool there is so far. A module
-# with tools of its own adds its entry here.
+# The AI tools of each module (docs/core-and-modules.md, rule 5): console's, which tool-server runs. Another module's
+# tools come from its contract (aiTools, which the chart gives as MODULE_AI_TOOLS while it is on: module_ai_tools), as
+# reads and writes, and ai-service calls their routes through the gateway.
 MODULE_TOOLS: Dict[str, ModuleTools] = {
     "console": ModuleTools(CLUSTER_METRICS_TOOLS, K8S_READONLY_TOOLS, ADMIN_READ_TOOLS, WRITE_PREVIEW_TOOLS, ACTION_TOOLS,
                            K8S_WRITE_TOOLS),
 }
 
+CONSOLE = ("console",)
+
 
 def turned_on_modules() -> Tuple[str, ...]:
-    """The modules whose tools a model is offered: console, which is always on. Another module's chart switch is read
-    here once it has tools."""
-    return ("console",)
+    """The modules whose tools a model is offered: console, which is always on, then each module MODULES_ON names whose
+    contract gives ai-service tools (module_ai_tools), in that order."""
+    from app.services.ai import module_ai_tools
+
+    return (*CONSOLE, *module_ai_tools.turned_on())
 
 
-def module_tools(*kinds: str) -> List[Dict]:
-    """The tools of the turned-on modules, module by module, of the kinds named (every kind when none), in that order."""
+def _kind_of(module: str, kind: str) -> List[Dict]:
+    if module in MODULE_TOOLS:
+        return getattr(MODULE_TOOLS[module], kind)
+    from app.services.ai import module_ai_tools
+
+    if kind in ("reads", "writes"):
+        return module_ai_tools.definitions(module, writes=kind == "writes")
+    return []
+
+
+def module_tools(*kinds: str, modules: Optional[Sequence[str]] = None) -> List[Dict]:
+    """The tools of the turned-on modules (or of the modules named), module by module, of the kinds named (every kind
+    when none), in that order."""
     tools: List[Dict] = []
-    for module in turned_on_modules():
+    for module in turned_on_modules() if modules is None else modules:
         for kind in kinds or ModuleTools._fields:
-            tools.extend(getattr(MODULE_TOOLS[module], kind))
+            tools.extend(_kind_of(module, kind))
     return tools
 
 
@@ -2488,10 +2506,27 @@ ALERT_ROUTING = "AI_ALERT_ROUTING"
 # What alerts_list says and takes with AI_ALERT_ROUTING on (tool-server handlers_alert_routing.go), after its own words.
 ALERT_ROUTING_DESCRIPTION = (
     " routing=true answers where the alert store sends alerts instead of the alerts: the route tree (matchers, group_by, continue, "
-    "time interval names), the receivers by name and kind (slack, webhook, email, pagerduty; never an address, URL or token). "
+    "time intervals, with time_hold on a route that has any; in the tree a route's group_by is the grouping it works with, its own or its parent's, [] meaning all in one group, "
+    "with group_by_unknown as below, while its group_wait, group_interval and repeat_interval are only the ones it sets itself, so never say "
+    "a route set a group_by because the tree shows it), the receivers by name and kind (slack, webhook, email, pagerduty; never an address, URL or token). "
     "With alertname and alert_labels it adds explain: the routes such an alert takes and the "
     "receivers it reaches, matched with the cluster label; give every label the alert carries (from alerts_list) for a sure answer. "
-    "Use it for \"where does this alert go\" and \"why did it not reach Slack\"."
+    "explain also gives, for each route taken, group_by and group_wait, group_interval and repeat_interval as the route inherits them "
+    "(timing_defaults names those no route set, which show Alertmanager's defaults; group_by [\"...\"] means alerts are not grouped; group_by_unknown true means the grouping is not certain: the store's configuration is "
+    "rewritten and drops a route's group_by: [], so a route showing none under one that groups either inherits it or is one group; say both; "
+    "time_hold, on a route taken that has time intervals, says whether they hold its notifications now: held, not_held or unknown, by which intervals, "
+    "as the configuration reads them (source configuration) or, only where it gives no answer, as Alertmanager marked the group (source store; "
+    "before 0.35 that mark is from the group's last flush); not_held says only that no time interval holds it, not that it was sent, "
+    "and a held route still takes the alert and sends nothing while held); intervals, "
+    "each of those intervals with its definition as configured (location and local_time give the zone and the clock there), now in or out of it "
+    "at evaluated_at, next_change, and never_again for one that cannot be true any more (active intervals send only inside, mute intervals hold inside); inhibit, the inhibit rules whose "
+    "target conditions the labels meet, each with whether an alert of this cluster in the store would inhibit it now (source_alerts, each with its state: a silenced or inhibited alert inhibits too; equal_labels_not_given names the rule's equal labels you did not give: they are compared as absent, as Alertmanager does for an alert without them, so if the alert carries one, give its value); silences, the active "
+    "and pending silences that cover the labels (depends_on_labels_not_given: it covers only if a label not given holds); and store, "
+    "what the store itself decided for an alert with these labels. The store's decision is the answer, but its state of an alert says nothing of time intervals (read time_hold for those); the rest is a reading of the "
+    "configuration, and notes say where they differ. config_hash and read_at tell which configuration and when (it is kept 30 seconds). "
+    "With the Prometheus operator the configuration may differ from what the user wrote (it adds a namespace condition to the routes "
+    "and inhibit rules of an AlertmanagerConfig). "
+    "Use it for \"where does this alert go\", \"why was it inhibited or silenced\" and \"why did it not reach Slack\"."
 )
 ALERT_ROUTING_PARAMS = {
     "routing": {"type": "boolean", "description": "true: read the alert store's routing (route tree, receivers by name and kind) and, with alertname and alert_labels, where such an alert goes; state and silences do not apply"},
@@ -2502,6 +2537,15 @@ def alert_routing_on() -> bool:
     """AI_ALERT_ROUTING (chart ai.alertRouting, off by default; in the ConfigMap every service reads), read with the one
     switch rule (app/services/switch.py)."""
     return switch.env_on(ALERT_ROUTING)
+
+
+def alert_routing_offered(tools) -> bool:
+    """Whether alerts_list is among tools with the `routing` argument (what offer_alert_routing gives it)."""
+    for t in tools or []:
+        fn = (t or {}).get("function") or {}
+        if fn.get("name") == "alerts_list" and "routing" in ((fn.get("parameters") or {}).get("properties") or {}):
+            return True
+    return False
 
 
 def offer_alert_routing(tools: List[Dict]) -> List[Dict]:

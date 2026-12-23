@@ -120,3 +120,5 @@ Six wrong answers failed live, each on the check named for its fault:
 - requests grouped by a label they do not have.
 
 Builder runs go here, one row per model, once the builder exists.
+
+To make the answers of a real builder run, the draft route writes them: `python3 scripts/ai-eval.py --dasheval-cases evals/dashboards --answers-dir <dir> --out <report dir>` asks each `build` and `decline` case (01 to 27; an edit case starts from a saved dashboard, not the new-dashboard screen) on the dashboard-draft route as the signed-in admin and writes the last card's dashboard, read from its approval row, to `<dir>/<case id>.json`, or `{"declined": <the answer>}` for a turn that ended with no card. Then `go run ./cmd/dasheval -cases ../../evals/dashboards -answers <dir> -prometheus … -loki … -tempo … -seed` grades them, check 10 (every panel shows data) included. The report's table says per case whether it ended in a card, how many creates it took and the share of its queries whose check found data. No row below yet: it runs once on the test machine.

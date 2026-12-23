@@ -171,7 +171,7 @@ export function HTTPRouteTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedHTTPRoutesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gateway/httproutes" currentPage={currentPage} totalPages={totalPages} total={sortedHTTPRoutesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

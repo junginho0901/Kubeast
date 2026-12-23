@@ -67,7 +67,7 @@ func (s *Service) FirstRowsAccess(ctx context.Context, group, resource, namespac
 
 func (s *Service) sharedListAccess(ctx context.Context, group, resource, namespace string, fresh bool) string {
 	b := s.bundleForCtx(ctx)
-	if b == nil || !impersonationEnabled || b.cacheConfig == nil || b.listClient == nil || b.authz == nil {
+	if b == nil || !impersonationEnabled || b.cacheConfig == nil || b.listClient == nil || b.listDynamic == nil || b.authz == nil {
 		return ListNoIdentity
 	}
 	s.grantWatchFor(ctx, b)
@@ -118,9 +118,9 @@ func (s *Service) ForgetSharedListAccess(ctx context.Context, group, resource, n
 }
 
 // SharedListReader is the one place a request's reads change identity: the context it gives names no person, and the
-// reads of the cluster made with it go out through the cluster's kubeast:cache client (clientsetCtx) — one read whose
-// answer everyone SharedListAccess let in is given. Only the shared list reads call it
-// (TestOnlyTheSharedListReadsReadAsKubeastCache).
+// reads of the cluster made with it go out through the cluster's kubeast:cache client (clientsetCtx), or its list-only
+// dynamic client (listDynamicCtx) — one read whose answer everyone SharedListAccess let in is given. Only the shared
+// list reads call it (TestOnlyTheSharedListReadsReadAsKubeastCache).
 func (s *Service) SharedListReader(ctx context.Context) context.Context {
 	ctx = context.WithValue(ctx, auth.TokenPayloadContextKey(), nil)
 	return context.WithValue(ctx, readsAsCacheKey{}, true)

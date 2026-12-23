@@ -49,6 +49,40 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
   -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
 ```
 
+#### EKS에서 회사 로그인과 DB를 쓸 때
+
+[`values-eks.yaml`](../../helm/kubeast/values-eks.yaml)은 팀이 함께 쓸 Kubeast를 EKS에 설치할 때 고쳐 쓰는 예시입니다. 로그인은 회사 SSO(OIDC), DB는 RDS, 비밀번호와 키는 직접 만든 Secret, AWS 접근은 IRSA를 씁니다. 0.9.0부터 있습니다.
+
+1. 파일 맨 위 주석에 적힌 Secret과 IAM 역할을 만듭니다.
+2. 파일을 내려받아 `<...>`를 모두 바꿉니다.
+
+   | 값 | 적을 것 |
+   |---|---|
+   | `auth.oidc.issuerUrl`, `redirectUrl`, `allowedDomains` | SSO 주소, Kubeast 주소, 메일 도메인([SSO](oidc.md)) |
+   | `auth.oidc.roleMapping` | Admin과 Member로 받을 SSO 그룹 |
+   | `auth.oidc.clusterGroupMapping` | `<그룹>=<클러스터 id>:Read`. 그룹으로 받은 클러스터가 없는 Member는 로그인은 되지만 클러스터가 보이지 않습니다. 한 그룹은 여기에 한 줄만 쓸 수 있고, 여러 줄이면 마지막 줄만 적용됩니다. 클러스터가 더 있으면 다른 그룹을 쓰거나 이름이 `kubeast:cluster:<클러스터 id>:Read`인 그룹을 만드세요. `/setup`으로 등록한 클러스터의 id는 `default`이고, 모든 클러스터의 id는 계정의 API key 만들기 창에서 이름 옆에 보입니다 |
+   | `aws.region`, `serviceAccounts.*.annotations` | 리전과 IAM 역할 두 개 |
+   | `gateway.allowedOrigins` | Kubeast 주소 |
+   | `gateway.trustedProxies` | 로드 밸런서나 Ingress 컨트롤러 파드의 주소 대역. 적어야 감사 로그에 사용자의 주소가 남습니다 |
+
+3. `kubeast-app` Secret의 `DATABASE_URL`을 아래 형식으로 전부 적습니다. `+asyncpg`를 빼면 ai-service가 뜨지 않습니다. 비밀번호의 특수 문자는 URL 인코딩합니다. 이 Secret을 직접 만들면 차트는 `postgresql.sslMode`를 읽지 않습니다.
+
+   ```text
+   postgresql+asyncpg://<user>:<password>@<RDS address>:5432/<db>?sslmode=verify-full&sslrootcert=/etc/kubeast/db-ca/ca.crt
+   ```
+
+4. 설치합니다.
+
+   ```bash
+   version=0.9.0
+   curl -fsSLo values-eks.yaml "https://raw.githubusercontent.com/junginho0901/Kubeast/v$version/helm/kubeast/values-eks.yaml"
+   # values-eks.yaml을 고친 뒤
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast \
+     --version "$version" -n kubeast --create-namespace -f values-eks.yaml
+   ```
+
+게이트웨이는 ClusterIP Service입니다. 인증서를 붙인 로드 밸런서나 Ingress를 앞에 두세요.
+
 ### 옵션 3. Docker Compose (클러스터 없이 단일 호스트)
 
 ```bash
@@ -83,6 +117,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 업그레이드하기 전에 현재 버전과 설치할 버전에 맞는 안내에서 사전 점검, 변경 내용, 롤백 방법을 확인하세요.
 
+- 0.8.5 → 0.9.0: [0.8.5에서 0.9.0으로 업그레이드](upgrade-0.9.0.md)
 - 0.8.4 → 0.8.5: [0.8.4에서 0.8.5로 업그레이드](upgrade-0.8.5.md)
 - 0.8.3 → 0.8.4: [0.8.3에서 0.8.4로 업그레이드](upgrade-0.8.4.md)
 - 0.8.2 → 0.8.3: [0.8.2에서 0.8.3으로 업그레이드](upgrade-0.8.3.md)
@@ -332,11 +367,11 @@ docker compose exec auth-service /app/server reset-admin
 
 먼저 `admin` 계정으로 로그인하고 바로 비밀번호를 변경하세요. 등록된 클러스터가 없으면 `/setup` 마법사가 열립니다. 마법사와 해당 API를 사용하려면 관리자 권한이 필요합니다.
 
-- **In-cluster** — Kubeast가 실행 중인 클러스터에 ServiceAccount 권한으로 자동 연결합니다. 이 방식으로 등록하면 Kubeast가 설치 클러스터를 식별해 [자체 Namespace의 보호 대상 작업을 전역 관리자에게만 허용](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)합니다.
-  - kubeconfig로 등록할 때도 `kube-system` UID로 클러스터를 식별합니다. 이미 등록된 클러스터로 확인되면 In-cluster와 kubeconfig 어느 방식으로 다시 등록해도 거절합니다.
+- **Use this cluster** — Kubeast가 실행 중인 클러스터에 ServiceAccount 권한으로 자동 연결합니다. 이 방식으로 등록하면 Kubeast가 설치 클러스터를 식별해 [자체 Namespace의 보호 대상 작업을 전역 관리자에게만 허용](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)합니다.
+  - kubeconfig로 등록할 때도 `kube-system` UID로 클러스터를 식별합니다. 이미 등록된 클러스터로 확인되면 Use this cluster와 kubeconfig 어느 방식으로 다시 등록해도 거절합니다.
   - UID를 조회할 때는 등록할 kubeconfig의 자격 증명을 사용합니다. 이 자격 증명에는 `kube-system` Namespace의 `get` 권한이 필요합니다. ClusterRole `kubeast-impersonator`에 이 권한이 있습니다([클러스터 요구 사항](cluster-requirements.md) §1).
   - UID를 읽을 수 없으면 중복 검사를 건너뛰고 UID 없이 등록하므로 같은 클러스터를 다시 등록할 수 있습니다. 등록된 클러스터의 kubeconfig를 교체할 때도 기존 UID와 새 UID를 모두 읽을 수 있어야 다른 클러스터를 가리키는지 확인하고 거절할 수 있습니다.
-- **External** — 다른 클러스터를 연결하려면 kubeconfig를 등록하세요(멀티클러스터). API 서버 주소를 비워 두면 연결 확인 과정에서 실제 접속 주소를 저장합니다. 이미 주소 없이 등록했다면 **Admin > Clusters**에서 연결 테스트를 실행하세요.
+- **Connect external cluster** — 다른 클러스터를 연결하려면 kubeconfig를 등록하세요(멀티클러스터). API 서버 주소를 비워 두면 연결 확인 과정에서 실제 접속 주소를 저장합니다. 이미 주소 없이 등록했다면 **Admin > Clusters**에서 연결 테스트를 실행하세요.
 
 Kubeast 설치 클러스터에 부여한 역할은 쿠버네티스에서 클러스터 전체에 적용됩니다. Write는 모든 Namespace에서 `edit` 권한을 갖고 Admin은 `cluster-admin` 권한을 갖습니다. 로그인 서명 키와 다른 클러스터의 자격 증명이 있는 자체 Namespace에서는 Kubeast 앱이 보호 대상 작업을 전역 관리자에게만 허용합니다. 쿠버네티스에 직접 접속하는 사용자의 접근은 RBAC으로 별도로 제한해야 합니다([자세히](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)).
 
@@ -367,6 +402,21 @@ users:
 ```
 
 kubeconfig를 등록할 때는 허용 목록(`multicluster.execCommands`, 기본값 `aws-iam-authenticator`)에 있는 exec 명령을 쓰세요. env에 `AWS_ACCESS_KEY_ID` 같은 정적 키를 넣으면 등록을 거부합니다.
+
+#### Connect your cluster: 세 가지 방법
+
+어느 방법이든 클러스터에는 [클러스터 준비물 §1](cluster-requirements.md)의 RBAC가 있어야 합니다. 처음 두 방법은 적용할 RBAC를 만들어 줍니다.
+
+1. **터미널에서, 일회용 코드로.** 기본값은 꺼짐입니다. `auth.clusterRegisterCodes.enabled`로 켠 뒤([설정](configuration.md)) 진행합니다.
+   - **Admin > Clusters**에서 **Register cluster**를 열고 **CLI** 탭을 고릅니다. **Display name**을 넣고(명령에 넣을 kubeconfig 컨텍스트가 있으면 함께 입력) **Make command**를 누르면 창에 일회용 코드(`kbr_…`)와 실행할 명령이 한 번만 나옵니다. 창을 열어 두세요.
+   - kubectl이 그 클러스터에 닿는 컴퓨터에서 실행합니다: `KUBEAST_REGISTER_CODE=kbr_… bash kubeast-cluster-add.sh --url https://<kubeast> [--context <your-context>]`. 스크립트는 `https://<kubeast>/downloads/kubeast-cluster-add.sh`에서 받습니다. 코드는 환경 변수로 받으므로 프로세스 목록에 보이지 않습니다. bash, kubectl, curl이 필요하고, 컨텍스트의 신원이 ClusterRoleBinding을 만들 수 있어야 합니다.
+   - 스크립트는 컨텍스트와 서버 주소를 보여 주고 바꾸기 전에 물어봅니다(`--yes`는 질문 생략, `--dry-run`은 적용 없이 YAML만 출력). RBAC와 ServiceAccount 토큰을 적용하고, 만든 kubeconfig를 Kubeast에 보낸 뒤 기다립니다. 클러스터에 없는 Namespace의 Role·RoleBinding(`viewerProxyServices`, `features.logFiles`, `customRoles`)은 빼고, 그 이름과 거기서 안 되는 기능을 알려 줍니다. 스크립트는 Namespace를 만들지 않습니다. kubeconfig의 주소에 Kubeast가 닿지 못하면(kind의 `127.0.0.1` 등) `--server <Kubeast가 닿는 주소>`를 넘기세요.
+   - 그러면 창에 스크립트가 보낸 **server host**가 보입니다. 의도한 클러스터가 맞는지 확인하고 **Register this server**를 누르세요. 관리자가 누르기 전에는 아무것도 등록되지 않습니다.
+   - 이 방법은 토큰 kubeconfig만 받습니다. exec 플러그인을 쓰는 kubeconfig(EKS)는 받지 않으므로, EKS는 세 번째 방법으로 등록하세요. `--remove`는 스크립트가 만든 것을 지웁니다.
+2. **손으로, 창이 주는 RBAC로.** **Register cluster**에서 **External**을 고르면 **Prepare the cluster** 패널이 그 클러스터에 줄 RBAC와 credential을 보여 줍니다. **Copy**나 **Download**로 가져와(**RBAC**, **Credential** 탭마다 파일이 따로 있습니다) kubectl로 클러스터에 적용한 뒤, kubeconfig를 만들어 창에 붙여 넣으세요. 패널이 차트가 렌더하지 않는다고 하면(Docker Compose) [클러스터 준비물 §1](cluster-requirements.md)대로 `scripts/render-target-rbac.sh`를 실행하세요.
+3. **기존 kubeconfig 붙여 넣기.** 클러스터에 RBAC가 이미 있으면 **Register cluster** > **External**에 kubeconfig를 붙여 넣으세요. exec 플러그인을 쓰는 EKS도 이 방법입니다(위 참고).
+
+등록한 뒤에는 **Admin > Clusters**에서 그 클러스터 행의 **Check**를 누르세요. 권한과 저장소(metrics-server, Prometheus, OpenCost, 로그·트레이스 저장소)가 있는지 클러스터에 물어보고, 고칠 YAML을 보여 줍니다([클러스터 준비물 §1](cluster-requirements.md)). 저장소를 채우는 도구의 values는 [Target stack](target-stack.md)에 있습니다.
 
 ### 4. AI 활성화
 
