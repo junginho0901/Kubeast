@@ -87,7 +87,7 @@ async def _test_openai_compatible(
         http_client=model_client(verify, judged=judged),
         timeout=15.0,
     )
-    resp = await _CompletionsProxy(client.chat.completions, provider, options, base_url, compatible).create(
+    resp = await _CompletionsProxy(client.chat.completions, provider, options, base_url, compatible, client.responses).create(
         model=model,
         messages=[{"role": "user", "content": "ping"}],
         tools=_TEST_TOOLS,
