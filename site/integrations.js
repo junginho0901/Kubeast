@@ -27,7 +27,7 @@
     "via": {
       "oidc": {"en": "One OpenID Connect provider at a time, configured in `auth.oidc`", "ko": "표준 OpenID Connect, 한 번에 공급자 하나(차트 값 `auth.oidc`)"},
       "provider": {"en": "Its own provider in Admin > AI Models", "ko": "Admin > AI Models의 전용 공급자"},
-      "mcp": {"en": "Model Context Protocol over Streamable HTTP, with a Kubeast API key", "ko": "Streamable HTTP의 Model Context Protocol, Kubeast API 키"},
+      "mcp": {"en": "Model Context Protocol over Streamable HTTP, with a Kubeast API key or a browser sign-in", "ko": "Streamable HTTP의 Model Context Protocol, Kubeast API 키나 브라우저 로그인"},
       "prometheus-api": {"en": "Prometheus query API: found in the cluster, a Service you name, or a URL", "ko": "Prometheus 쿼리 API 자동 탐색 또는 Service나 주소 지정"},
       "grafana-proxy": {"en": "Grafana's data source proxy, with a Viewer service account token", "ko": "Viewer 서비스 계정 토큰으로 Grafana 데이터 소스 프록시"},
       "k8s-api": {"en": "The cluster's API server, with the signed-in user's access", "ko": "클러스터 API 서버, 로그인한 사용자 권한"},
