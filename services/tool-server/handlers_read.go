@@ -88,9 +88,17 @@ func handleGetResources(ctx context.Context, args map[string]interface{}, header
 		cmdArgs = append(cmdArgs, "-o", "json")
 	}
 
-	out, err := runKubectl(ctx, headers, cmdArgs...)
+	run := ctx
+	if outputExpression(output) {
+		run = withComputedOutput(ctx)
+		cmdArgs = append(cmdArgs, computedChunk)
+	}
+	out, err := runComputed(run, headers, cmdArgs...)
 	if err != nil {
 		return explainFailure(ctx, headers, err, resourceType, resourceName, namespace)
+	}
+	if outputExpression(output) && strings.TrimSpace(out) == "" && readsMaskedValues(ctx, output) {
+		return "# " + maskedValuesNote, nil
 	}
 	// an expression prints nothing for an unset field as well
 	if (resultDetails() || (pastHints() && isEventsKind(resourceType))) && resourceName == "" && !outputExpression(output) {
@@ -141,15 +149,33 @@ func handleDescribeResource(ctx context.Context, args map[string]interface{}, he
 	}
 
 	namespace := argString(args, "namespace", "")
-	cmdArgs := []string{"describe", resourceType, resourceName}
-	if namespace != "" {
-		cmdArgs = append(cmdArgs, "-n", namespace)
-	}
 
-	out, err := runKubectl(ctx, headers, cmdArgs...)
-	if err != nil {
-		return explainFailure(ctx, headers, err, resourceType, resourceName, namespace)
+	// describe prints a value under a name of its own (a custom resource's apiToken as "API Token"), which the answer's
+	// masking does not know: kubectl reads the masked object. Not a Secret, of which describe prints sizes alone and whose
+	// masked values it could not decode, so kinds named together with Secrets are each described by itself; and not
+	// without the proxy, where the answer's masking is all there is.
+	kinds := []string{resourceType}
+	if namesSecrets(resourceType) && !kubectlProxyOff {
+		kinds = strings.Split(resourceType, ",")
 	}
+	var described []string
+	for _, kind := range kinds {
+		cmdArgs := []string{"describe", kind, resourceName}
+		if namespace != "" {
+			cmdArgs = append(cmdArgs, "-n", namespace)
+		}
+		run := ctx
+		if !namesSecrets(kind) && !kubectlProxyOff {
+			run = withComputedOutput(ctx)
+			cmdArgs = append(cmdArgs, computedChunk)
+		}
+		out, err := runComputed(run, headers, cmdArgs...)
+		if err != nil {
+			return explainFailure(ctx, headers, err, kind, resourceName, namespace)
+		}
+		described = append(described, out)
+	}
+	out := strings.Join(described, "\n\n")
 	if resultDetails() || pastHints() {
 		out = withEventsReason(out, namespace)
 	}
@@ -227,7 +253,8 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 		return out, nil
 	}
 	if grep != "" {
-		out = grepLines(out, grep, tailLines)
+		// masked before lines are picked: a key's block is masked whole, and the pattern cannot ask what a value is
+		out = grepLines(maskReadText(ctx, out), grep, tailLines)
 		// the header alone
 		if !strings.Contains(out, "\n") {
 			if resultDetails() {

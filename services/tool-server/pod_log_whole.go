@@ -327,6 +327,7 @@ type wholeLogRead struct {
 	keepValue     func(string)   // puts a value in lineValues
 	spreadShapes  int            // shapes whose lines are counted by their place (pod_log_spread.go)
 	before        *beforeRun     // the run before's end, read with the run now (pod_log_before.go)
+	keys, endKeys logKeys        // the private key blocks open in the read and in the read of the end (masked_reads.go)
 }
 
 func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
@@ -343,6 +344,7 @@ func newWholeLogRead(ask wholeLogAsk) *wholeLogRead {
 		ask: ask, creds: creds, lastOf: map[string]time.Time{}, shapes: map[string]*wholeLogShape{}, errAt: map[int64]int{},
 		lastMatches: newLogRing(min(wholeLogMatchesHeld, fit)), matchShapes: map[string]*wholeLogShape{}, tail: newLogRing(tail),
 		recent: newLogRing(wholeLogNearError), lineValues: make([]string, 0, wholeLogSlots),
+		keys: logKeys{}, endKeys: logKeys{},
 	}
 	r.keepValue = func(v string) {
 		if len(r.lineValues) < wholeLogSlots {
@@ -499,6 +501,14 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	if at.After(r.lastOf[container]) && !fromEnd {
 		r.lastOf[container] = at
 	}
+	keys := r.keys
+	if fromEnd {
+		keys = r.endKeys
+	}
+	raw, began := keys.line(container, raw)
+	if began {
+		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
+	}
 	text := string(raw)
 	out := r.lineOut(n, at, container, text, false)
 	r.lineValues = r.lineValues[:0]
@@ -548,7 +558,10 @@ func (r *wholeLogRead) after(n int, key, text string, out logLineOut, s *wholeLo
 		r.nearby(n, out)
 	}
 	if r.wanted(text) {
-		r.matched(key, out, s)
+		// a needle counts only where the masked line holds it, so it cannot ask what a value is
+		if masked, _ := redact.Text(text, r.creds); r.wanted(masked) {
+			r.matched(key, out, s)
+		}
 	}
 	if r.ask.head > 0 && len(r.head) < r.ask.head && !fromEnd {
 		out.mask(r.creds)
