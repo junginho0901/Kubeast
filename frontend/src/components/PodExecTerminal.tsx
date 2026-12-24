@@ -7,7 +7,7 @@ import '@xterm/xterm/css/xterm.css'
 import { handleUnauthorized } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { uiLang } from '@/utils/uiLang'
-import { terminalTheme } from '@/components/terminalTheme'
+import { recolourTerminal, terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
@@ -87,7 +87,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
   }, [t])
   // a terminal left open follows a change of the colour mode
   useEffect(() => {
-    if (termRef.current) termRef.current.options.minimumContrastRatio = terminalContrast(colorMode)
+    recolourTerminal(termRef.current, colorMode)
   }, [colorMode])
   const [status, setStatus] = useState<'connecting' | 'connected' | 'error' | 'closed'>('connecting')
   // A terminal the server could not keep (replaced, or the connection dropped) offers a new one; attempt opens it.

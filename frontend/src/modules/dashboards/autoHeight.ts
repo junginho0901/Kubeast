@@ -1,4 +1,4 @@
-import { ROW_PIXELS, type Panel } from './model'
+import { GRID_GAP_PIXELS, ROW_PIXELS, type Panel } from './model'
 import { pageFitsHeight } from './panels/tableLayout'
 
 // A panel that fits its height to what it holds (the panel's "Fit height to content" choice, ext.autoHeight, off by default so a
@@ -7,8 +7,7 @@ import { pageFitsHeight } from './panels/tableLayout'
 // a store for this (the drawing alone is measured) and nothing is written to the dashboard.
 
 export const AUTO_HEIGHT_KEY = 'autoHeight'
-// the grid's gap between two rows, in pixels (gap-2)
-export const GRID_GAP_PIXELS = 8
+export { GRID_GAP_PIXELS }
 // a panel never takes fewer rows than this, or more than this many (a long table scrolls inside its panel past it)
 export const AUTO_MIN_ROWS = 3
 export const AUTO_MAX_ROWS = 40

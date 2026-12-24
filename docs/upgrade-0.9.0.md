@@ -2,9 +2,18 @@
 
 # Upgrading from 0.8.5 to 0.9.0
 
-**Changes you must act on:** if two or more clusters read one metrics or log store, give each its cluster label value, on the Admin → Clusters screen or, for the install's log store, in `features.logSearch.clusters`, or those reads answer 409 ([1.10](#110-a-metrics-or-log-store-that-several-clusters-read)). Also act if your values turn `modules.dashboards.enabled` on, or turn `nodeShell.enabled` on with an empty `nodeShell.images` ([1.9](#19-a-node-shell-with-an-empty-image-list)). Otherwise no chart value has to change. The dashboards module is new and off by default, so with the defaults the chart renders no part of it. In 0.8.5 that switch only named the module to the screens; from this release it runs the module, so check your values first ([1.1](#11-a-values-file-that-turns-the-module-on)). The database goes from schema 43 to 61 on every install, with new tables that only the module reads and writes, an index on `messages`, the table `cluster_stores` and, for team sync, a column of `organizations` and the table `auth_user_teams`.
+**Changes you must act on:**
 
-This page is for an install of 0.8.5, and for one of 0.8.4: [0.8.5](upgrade-0.8.5.md) changes no chart value and no database table, so what this page says of 0.8.5 holds for 0.8.4 too, but for the model lists, the key variable field and the other changes that page lists. It says: what changes by itself, how to turn the module on and what it adds, what the upgrade does once, and how to go back. [Dashboards](dashboards.md) says what the module does.
+- **A metrics or log store that two or more clusters read**: give each cluster its cluster label value, on the Admin → Clusters screen or, for the install's log store, in `features.logSearch.clusters`, or those reads answer 409 ([1.9](#19-a-metrics-or-log-store-that-several-clusters-read)).
+- **A metrics Service registered with a cluster value or a tenant**: name the store by its URL, or clear the two values if the Service holds that cluster's series only ([1.10](#110-a-metrics-service-registered-with-a-cluster-value-or-a-tenant)).
+- **`modules.dashboards.enabled: true` in your values**: from this release it runs the module. To upgrade with the module off, take it out or set it to `false` ([1.1](#11-a-values-file-that-turns-the-module-on)).
+- **Custom roles that hold `resource.pod.exec`** can now also attach to a running program's terminal. Take the key out of a role that must not ([1.2](#12-roles)).
+- **An image mirror or an allow list**: add `postgres:18.7-alpine3.25` ([1.4](#14-the-bundled-postgresql-image)).
+- **Scripts that force delete pods**: a pod that is not Terminating now answers 409 ([1.8](#18-console-changes-that-need-no-value)).
+
+Otherwise no chart value has to change. The dashboards module is new and off by default, so with the defaults the chart renders no part of it. In 0.8.5 that switch only named the module to the screens; from this release it runs the module, so check your values first ([1.1](#11-a-values-file-that-turns-the-module-on)). The database goes from schema 43 to 61 on every install, with new tables that only the module reads and writes, an index on `messages`, the table `cluster_stores` and, for team sync, a column of `organizations` and the table `auth_user_teams`.
+
+This page is for an install of 0.8.5, and for one of 0.8.4: [0.8.5](upgrade-0.8.5.md) changes no chart value and no database table, so what this page says of 0.8.5 holds for 0.8.4 too, but for the model lists, the key variable field and the other changes that page lists. It says: what changes by itself, how to turn the module on and what it adds, what the upgrade does once, and how to go back. [Dashboards](dashboards.md) says what the module does. From 0.8.3 or earlier, also read [Upgrading from 0.8.3 to 0.8.4](upgrade-0.8.4.md), including its empty `nodeShell.images` list.
 The upgrade command is the one in [Getting started](getting-started.md#upgrade), with this release's `--version`.
 
 The commands below use the release name `kubeast` in the namespace `kubeast`; put yours in their place.
@@ -18,7 +27,6 @@ The commands below use the release name `kubeast` in the namespace `kubeast`; pu
 - [2](#2-turning-the-module-on) says how to turn the module on: two services, gateway routes, NetworkPolicies, database connections and the values to look at.
 - Docker Compose applies the migrations and runs no part of the module.
 - The bundled PostgreSQL pod restarts once for its new image `postgres:18.7-alpine3.25`; a mirror or an allow list gets that image first ([1.4](#14-the-bundled-postgresql-image)).
-- With `nodeShell.enabled: true`, an empty `nodeShell.images` now allows no image, so every node shell is refused; 0.8.5 allowed busybox. List the image you use or turn the feature off before the upgrade ([1.9](#19-a-node-shell-with-an-empty-image-list)).
 - A session's detail answer (`GET /sessions/{id}`) gains `cluster_id`, the cluster the conversation was started on, with the module on or off; Save as panel reads it, and a client that ignores unknown fields sees no change (`session-service-go/internal/handler/session.go:231`).
 - A rollback to 0.8.5 keeps the schema 61 database, which 0.8.5 runs on ([5](#5-rolling-back-to-085)).
 - A default install restarts auth-service once on the upgrade: the chart adds the ConfigMap `kubeast-target-rbac` (the RBAC and credential text that Register cluster shows) and auth-service mounts it. Nothing has to be applied again on the clusters you registered, and the command-line registration stays off until you set `auth.clusterRegisterCodes.enabled`. [Connect your cluster](getting-started.md#connect-your-cluster-three-ways) describes the new ways to register.
@@ -44,6 +52,7 @@ helm get values kubeast -n kubeast -o yaml    # the values you set yourself
 - A custom role that holds a wildcard gets the new keys it covers: `*` all of them and `resource.pod.debug`; `resource.*.*` gets `resource.dashboard.read`, `resource.dashboard.write` and `resource.pod.debug`; `resource.*.read` gets `resource.dashboard.read`; `ai.tool.*` gets the fifteen `ai.tool.dashboards_*` keys. Look for these wildcards before you turn the module or `podDebug.enabled` on. A custom role without them gets none of the new keys by itself.
 - With the module off no route reads them and no tool asks them.
 - With `ai.causeMode` on (the default since 0.8.4), a question AI Chat takes as a cause question gets the cause mode's own read tools only, so `dashboards_search`, `dashboards_get` and `dashboards_signal_links` are not offered in it; ask about the dashboard without asking why, or turn `ai.causeMode` off, to have them.
+- **Attach**: a custom role that holds `resource.pod.exec` can also attach to the terminal of a running program from 0.9.0 on (the role screen still names the key "Pod exec"), in a container that opened both input and a terminal; the cluster side needs `create` on `pods/attach`, which the built-in `edit` role has. Take the key out of a role that must not.
 
 ### 1.3 The instant query of k8s-service
 
@@ -64,13 +73,12 @@ The chart sets `images.postgres` to `postgres:18.7-alpine3.25`, and Docker Compo
 
 - Migration 00059 adds one column to `clusters`, `label_names`, empty for every cluster. With it empty every read is what 0.8.5 made of it.
 - Migration 00061 adds one column to `clusters`, `display_mark`, empty for every cluster: the colour (red, amber, green or gray) and the label (1 to 16 characters) an admin who may update clusters gives a cluster, so a person tells one cluster from another at a glance. With it empty nothing on a screen changes. A rollback to 0.8.5 leaves the column, which 0.8.5 does not read. This release also has a new permission, `resource.pod.debug`, in the role catalog, which needs no migration. No built-in role but Admin holds it. A custom role with `*` or `resource.*.*` holds it too.
-- **Attach**: a custom role that holds `resource.pod.exec` can also attach to the terminal of a running program from 0.9.0 on (the role screen still names the key "Pod exec"), in a container that opened both input and a terminal; the cluster side needs `create` on `pods/attach`, which the built-in `edit` role has. Take the key out of a role that must not.
 - Admin → Clusters → Edit → Label names sets, for one cluster, the names its collector writes for logs, traces, profiles and the cluster label of metrics. Admin → Clusters → Check offers the names it finds as **Use for this cluster**. Both need `admin.clusters.update`.
 - Nothing in the values changes: `features.logSearch.labels`, `features.traceStore.attributes`, `features.profileStore.labels` and `features.prometheus.clusterLabel` stay the install's names, and the cluster's own take their place only for that cluster.
 
-### 1.6 A fourth colour mode, and Default as a choice
+### 1.6 High contrast changed, and Default is a choice
 
-- Account → Color mode lists a fourth mode, **High contrast**: a black page with text at 7:1 (large text 4.5:1, controls and graphics 3:1). It needs no value and no module, and nothing is sent to a server; the choice stays in the browser as the others do.
+- **High contrast** (Account → Color mode), which 0.8.5 drew as near-black text on white, is now a black page with text at 7:1 (large text 4.5:1, controls and graphics 3:1). A browser that chose it gets the new one. It needs no value and no module, and nothing is sent to a server; the choice stays in the browser as the others do.
 - A browser that has chosen nothing starts in High contrast when the system asks for more contrast (`prefers-contrast: more`), and follows the system's setting while the console is open. A choice always wins over the system.
 - **Default is now stored as a choice** (`kubeast.colorMode` = `default`; it removed the key before). A browser that chose Default before this release kept no key, so it counts as "nothing chosen": on a system that asks for more contrast it shows High contrast until Default is chosen again on the Account page. The colour choice itself changes nothing else, but in 0.9.0 every screen takes new shapes and spacing, Light and Dark can take a Carrot or Broccoli point colour (Default and High contrast always use the blue one, Blueberry), and the sign-in pages follow the chosen mode.
 - The static server answers `color-mode.js` with `Cache-Control: no-cache`, so a browser does not keep the script of the release before.
@@ -95,12 +103,7 @@ The chart sets `images.postgres` to `postgres:18.7-alpine3.25`, and Docker Compo
 - Logs: the pod log routes take `since_seconds` and `timestamps`, and the workload route `GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream` is new. With `streams.enabled` the gateway sends it to the stream server with the other log streams; a gateway of your own in front must pass it the way it passes `logs/stream` of a pod.
 - The gateway now compresses (gzip) the console's files and the answers of the dashboards module's reads under `/api/v1/obs/`, when they are 1 KiB or more and HTML, JSON, JavaScript, CSS or SVG. Answers of auth, session and AI are not compressed. 0.8.5 compressed none. No value turns it on or off.
 
-### 1.9 A node shell with an empty image list
-
-- With `nodeShell.enabled: true`, a `nodeShell.images` that is `[]`, null or an empty string now allows no image: every node shell is refused, saying the list is empty. 0.8.5 allowed `docker.io/library/busybox:1.38.0` for it.
-- A values file that sets `nodeShell.enabled: true` and leaves `images` empty has to list the image it uses, or set `nodeShell.enabled: false`, before the upgrade. A file that does not set `images` at all keeps the busybox default.
-
-### 1.10 A metrics or log store that several clusters read
+### 1.9 A metrics or log store that several clusters read
 
 From 0.9.0, a metrics or log store at one address (and tenant) that two or more registered clusters read is read only for a cluster that has its own cluster label value there. 0.8.5 read it without one, so each cluster saw every cluster's series. A cluster with no value now gets a 409 on every read of that store and a red Prometheus or log store row in Check, with the dashboards module on or off. Two windows are the exception and answer 200: Optimization takes usage from metrics-server, and Storage shows its list as it is and leaves the usage out. Both say that the metrics store is not read.
 
@@ -109,7 +112,7 @@ From 0.9.0, a metrics or log store at one address (and tenant) that two or more 
 - **Logs.** For the install's store, give every cluster a value in `features.logSearch.clusters` and keep `features.logSearch.labels.cluster` set to the label's name. For a store of a cluster's own, set the log store's cluster label value in Admin → Clusters → Edit.
 - A store that tells clusters apart by credentials and has no cluster label in its series needs an address of its own for each cluster ([Metrics and log stores that several clusters read](operations.md#metrics-and-log-stores-that-several-clusters-read)).
 
-### 1.11 A metrics Service registered with a cluster value or a tenant
+### 1.10 A metrics Service registered with a cluster value or a tenant
 
 - A query through the cluster's API server carries neither, and 0.8.5 left them out without saying so. From this release a save that names the Service itself together with a cluster value or a tenant is a 400.
 - A registration already stored is read as before, the values still left out. A dashboard's or the AI's query answer now carries a warning saying so, and Admin → Clusters → Check shows the Prometheus row in yellow.
@@ -118,7 +121,7 @@ From 0.9.0, a metrics or log store at one address (and tenant) that two or more 
 - The same holds for a cluster that names no store of its own, holds a cluster value or a tenant, and is read through the install's `features.prometheus.service` or a discovered Service (with no `features.prometheus.url`). Saving such a registration is not refused. The query above does not list these; they are the rows where both `prometheus_url` and `prometheus_service` are empty and one of the two values is set.
 - To fix one, name the store by its URL, which applies the values, or clear the cluster value and the tenant if the Service holds that cluster's series only.
 
-### 1.12 What an AI model's audit row keeps
+### 1.11 What an AI model's audit row keeps
 
 - Since 0.8.5 a row of a model setting (create, update, delete, connection test, model list) keeps `api_key_env` and `api_key_secret_key` only when the value is a name ai-service takes as a key variable, and says only that `api_key_secret_name` is set. From 0.9.0 it also keeps `base_url` without its user part, query and fragment, and does not keep a name, model, provider or header name that holds a key of a published shape. This holds for the controller's `ai.model_config.sync` rows and the config names of `ai.model.fallback` rows too ([audit log plan](audit-log-plan.md)).
 - Rows written before the upgrade are not changed, nor is what they were copied to (the service log, an export). If a key itself was ever typed where a variable or secret name goes, or into an address, replace that key with a new one.

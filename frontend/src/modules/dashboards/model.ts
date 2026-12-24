@@ -5,6 +5,9 @@
 export const API_VERSION = 'kubeast.io/dashboards/v1alpha1'
 export const GRID_COLUMNS = 24
 export const ROW_PIXELS = 30
+// the space between two cells of a dashboard's grids, set on each grid from here: the sizes computed from it (a fitted
+// height, a drag, an auto grid's columns) are what is drawn. A Tailwind gap step is 3.6 px here, not a whole pixel.
+export const GRID_GAP_PIXELS = 8
 export const MIN_REFRESH_SECONDS = 10
 // a kiosk is a wall screen left open for hours, so its refresh is never faster than this (panels x 2 reads a minute at most)
 export const KIOSK_MIN_REFRESH_SECONDS = 30

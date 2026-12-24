@@ -367,11 +367,17 @@ export function edgePath(from: GraphNode, to: GraphNode): string {
   return `M${x1},${from.y + NODE_H} C${x1},${low} ${x2},${low} ${x2},${to.y + NODE_H}`
 }
 
+/** The sources of the calls that were not read, each with why: an answer without a line then does not mean "no calls". */
+export const unreadSources = (calls: CallsAnswer): CallsAnswer['sources'] => calls.sources.filter((s) => !s.read && s.reason)
+/** The same as words for the floating chat: "traces: no_prometheus". */
+export const unreadWords = (calls: CallsAnswer): string[] => unreadSources(calls).map((s) => `${s.source}: ${s.reason}`)
+
 /** What the node graph tells the frame (and so the AI): why it is not drawn (no namespace, call graph off with the reason the route gave) or how many boxes and calls it shows. */
 export function graphShown(s: { askable: boolean; namespace: string; calls: CallsAnswer | undefined; layout: GraphLayout | undefined; active: boolean; loading: boolean; error: unknown }): SelfShown {
   if (!s.askable) return { state: 'no_data', reason: s.namespace === '' ? 'no_namespace' : 'namespace_unset' }
   if (s.calls && !s.calls.available) return { state: 'no_data', graph_off: s.calls.reason || 'off' }
-  return { ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}) }
+  const unread = s.calls && !s.error ? unreadWords(s.calls) : []
+  return { ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}), ...(unread.length > 0 ? { graph_unread: unread } : {}) }
 }
 
 export type GraphArrangement = 'layered' | 'grid'

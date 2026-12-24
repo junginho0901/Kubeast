@@ -7,7 +7,6 @@
 
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/Card'
-import { AlertCircle } from '@/components/ui/icons'
 import { ListItem } from '@/components/ui/ListItem'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { ResultSection } from '@/components/ui/ResultSection'
@@ -58,12 +57,11 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
             ))}
           </div>
         ) : metricsUnavailable ? (
-          <ResultSection size="small" icon={<AlertCircle />} title={tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster.')} />
+          <ResultSection size="small" title={tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster.')} />
         ) : isError && !topResources?.top_pods ? (
           // 에러 상태: 이전 데이터가 없을 때만 에러 표시
           <ResultSection size="small"
             tone="critical"
-            icon={<AlertCircle />}
             title={<span className="break-words" data-testid="top-resources-read-failed">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(error) })}</span>}
           />
         ) : topResources?.top_pods && topResources.top_pods.length > 0 ? (
@@ -102,7 +100,6 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
           // 메트릭 수집 실패 (Node 메트릭은 있을 수 있음) — the server's pod_metrics_error, with its reason
           <ResultSection size="small"
             data-testid="top-pods-metrics-error"
-            icon={<AlertCircle />}
             title={tr('dashboard.topPods.metricsError', 'Could not fetch pod metrics. Try again in a moment.')}
             description={
               <>
@@ -145,12 +142,11 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
             ))}
           </div>
         ) : metricsUnavailable ? (
-          <ResultSection size="small" icon={<AlertCircle />} title={tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster.')} />
+          <ResultSection size="small" title={tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster.')} />
         ) : isError && !topResources?.top_nodes ? (
           // 에러 상태: 이전 데이터가 없을 때만 에러 표시
           <ResultSection size="small"
             tone="critical"
-            icon={<AlertCircle />}
             title={<span className="break-words" data-testid="top-resources-read-failed">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(error) })}</span>}
           />
         ) : topResources?.top_nodes && topResources.top_nodes.length > 0 ? (
@@ -225,7 +221,6 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
           // 메트릭 수집 실패 (파드 메트릭은 있을 수 있음) — the server's node_metrics_error, with its reason
           <ResultSection size="small"
             data-testid="top-nodes-metrics-error"
-            icon={<AlertCircle />}
             title={tr('dashboard.topNodes.metricsError', 'Could not fetch node metrics. Try again in a moment.')}
             description={
               <>

@@ -10,6 +10,7 @@ import { readCalls, type CallsAnswer } from './consoleReads'
 import { GRAPH_EVERY_MS, graphWindow, nodeGraphOptions } from './listKinds'
 import { edgePath, findNodes, graphShown, gridOf, layoutOf, LOOSE_GAP, pathPoint, pickedName, placeNumbers, edgeNumbers, findOffered, findPlace, rankNodes, rankOffered, NUMBER_CHAR_W, NUMBER_H, NUMBER_PAD, nodeStats, NODE_H, NODE_W, replayAt, relatedTo, replaySteps, serviceMapAddress, straightPath, trafficAvailable, trafficPeriod, TRAFFIC_MAX_NODES, zoomStep, ZOOM_MAX, ZOOM_MIN, type GraphArrangement, type GraphEdge, type GraphLayout, type GraphNode } from './nodeGraph'
 import { useRoving } from './roving'
+import { NoCalls, SourceNotes } from './graphNotes'
 import { SelfNote } from './selfRead'
 import { dragScroll, startsDrag, tipPlace, wheelZoomDir } from './pointerMath'
 import { useTell } from './selfState'
@@ -65,7 +66,7 @@ export default function NodeGraphPanel({ panel, cluster, fromMs, toMs, writeText
   }
   if (!calls) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   if (!calls.available) return <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="nodegraph-unavailable" />
-  if (!layout || layout.nodes.length === 0) return <SelfNote tone="quiet" text={panel.fieldDefaults?.noValue || t(opts.errorsOnly && calls.edges.length > 0 ? 'dashboards.lists.graph.noFailing' : 'dashboards.lists.graph.none')} testId="nodegraph-none" />
+  if (!layout || layout.nodes.length === 0) return <NoCalls calls={calls} text={panel.fieldDefaults?.noValue || (opts.errorsOnly && calls.edges.length > 0 ? t('dashboards.lists.graph.noFailing') : undefined)} testId="nodegraph-none" />
   const hidden = showHidden ? undefined : () => setShowHidden(true)
   // the grants the box menus need are read only where the dashboard gave the panel its environment
   if (!rowEnv || !cluster) return <GraphDrawing layout={layout} calls={calls} onShowHidden={hidden} cluster={cluster} onViewer={onViewer} />
@@ -155,7 +156,6 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
     ...layout.edges.map((e) => byId.has(e.from) && byId.has(e.to) && (!shownNow || shownNow.edges.has(e.key))),
   ])
   const boxAt = new Map(layout.nodes.map((n, i) => [n.id, i]))
-  const notes = calls.sources.filter((s) => !s.read && s.reason)
   const lines = (e: GraphEdge) => (arrange === 'grid' && byId.get(e.from) && byId.get(e.to) ? straightPath(byId.get(e.from) as GraphNode, byId.get(e.to) as GraphNode) : edgePath(byId.get(e.from) as GraphNode, byId.get(e.to) as GraphNode))
   // what is held under the pointer (or the focus) lights its neighbours for as long as it is; else what a menu picked
   const active = hover ?? picked
@@ -366,7 +366,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
           <ActionButton size="xsmall" onClick={onShowHidden} data-testid="nodegraph-hidden-show">{t('dashboards.lists.graph.hiddenShow')}</ActionButton>
         </p>
       )}
-      {notes.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="nodegraph-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
+      <SourceNotes calls={calls} />
       {menu && <ValueMenu items={menu.items} entries={menu.entries} anchor={menu.anchor} header={menu.header} listTestId="nodegraph-menu" onClose={(restore) => { setMenu(null); if (restore) menu.opener?.focus?.() }} />}
     </div>
   )

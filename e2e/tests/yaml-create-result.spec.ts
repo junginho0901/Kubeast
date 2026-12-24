@@ -47,22 +47,29 @@ test.describe('Create from YAML says what it made', () => {
   test.beforeAll(() => { kubectl(`create namespace ${NS}`) })
   test.afterAll(() => { kubectl(`delete namespace ${NS} --ignore-not-found --wait=false`) })
 
-  test('a create names what it made under the header, until closed or another page opens', async ({ page }) => {
+  test('a create names what it made: more than one under the header until closed or another page opens, one in the snackbar', async ({ page }) => {
     await page.goto(`/configuration/configmaps?cluster=${CLUSTER}&namespace=default`)
-    await createFromYaml(page, configMap('e2e-yc-a'))
+    await createFromYaml(page, `${configMap('e2e-yc-a')}\n---\n${configMap('e2e-yc-a2')}`)
     await expect(page.getByTestId('yaml-create-dialog')).toHaveCount(0, { timeout: 15_000 })
     const line = page.getByTestId('yaml-created').locator('p')
-    await expect(line).toHaveText(`Created: ConfigMap/e2e-yc-a (${NS})`)
+    const made = `Created: ConfigMap/e2e-yc-a (${NS}), ConfigMap/e2e-yc-a2 (${NS})`
+    await expect(line).toHaveText(made)
     expect(kubectl(`-n ${NS} get configmap e2e-yc-a -o name`)).toBe('configmap/e2e-yc-a')
+    expect(kubectl(`-n ${NS} get configmap e2e-yc-a2 -o name`)).toBe('configmap/e2e-yc-a2')
     // the list shows default: the object is not in it, the line is what says it was made — and it stays
     await expect(page.locator('tbody:not([aria-hidden="true"])')).not.toContainText('e2e-yc-a')
     await page.waitForTimeout(8_000)
-    await expect(line).toHaveText(`Created: ConfigMap/e2e-yc-a (${NS})`)
+    await expect(line).toHaveText(made)
     await page.getByTestId('yaml-created-close').click()
     await expect(page.getByTestId('yaml-created')).toHaveCount(0)
 
+    // one object is said by the snackbar, not under the header
     await createFromYaml(page, configMap('e2e-yc-c'))
-    await expect(line).toHaveText(`Created: ConfigMap/e2e-yc-c (${NS})`, { timeout: 15_000 })
+    await expect(page.getByTestId('created-objects')).toHaveText(`Created: ConfigMap/e2e-yc-c (${NS})`, { timeout: 15_000 })
+    await expect(page.getByTestId('yaml-created')).toHaveCount(0)
+
+    await createFromYaml(page, `${configMap('e2e-yc-d')}\n---\n${configMap('e2e-yc-d2')}`)
+    await expect(line).toHaveText(`Created: ConfigMap/e2e-yc-d (${NS}), ConfigMap/e2e-yc-d2 (${NS})`, { timeout: 15_000 })
     await page.goto(`/configuration/secrets?cluster=${CLUSTER}&namespace=default`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByTestId('yaml-created')).toHaveCount(0)

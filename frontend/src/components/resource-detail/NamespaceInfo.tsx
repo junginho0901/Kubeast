@@ -261,7 +261,8 @@ export default function NamespaceInfo({ name }: Props) {
                 : 'critical'
               return (
                 <Badge tone={tone} key={phase} data-detail-chip="" data-testid="namespace-phase">
-                  {phase}: <span className="font-mono">{String(count)}</span>
+                  {/* one box: the badge lays its children out apart, which ate the space after the colon */}
+                  <span>{phase}: <span className="font-mono">{String(count)}</span></span>
                 </Badge>
               )
             })}

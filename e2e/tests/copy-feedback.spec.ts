@@ -31,7 +31,7 @@ async function optimizationCopyButton(page: Page) {
   await page.goto('/?cluster=self')
   await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click({ timeout: 20_000 })
   await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-  await page.getByRole('button', { name: 'kube-system', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true }).click()
   await expect(page.getByTestId('optimization-table')).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: /^Explain with AI$|^AI 설명$/ }).click()
   await expect(page.getByText(OPT_ANSWER)).toBeVisible({ timeout: 20_000 })

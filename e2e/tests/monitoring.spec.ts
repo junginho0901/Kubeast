@@ -122,7 +122,7 @@ test.describe('Monitoring', () => {
       await expect(page.getByTestId('pod-metrics-error')).toHaveCount(0)
     })
 
-    const OLD_VALUES = /Refresh failed\. These values are from \d+s ago\.|새로고침에 실패했습니다\. \d+s 전 값입니다\./
+    const OLD_VALUES = /Could not refresh\. These values are from \d+s ago\.|새로고침하지 못했습니다\. \d+s 전 값입니다\./
 
     test('a refresh of the Nodes tab that fails keeps the numbers, says how old they are and goes when a read works', async ({ page }) => {
       let failing = false

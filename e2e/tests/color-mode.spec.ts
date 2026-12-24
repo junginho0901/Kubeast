@@ -182,7 +182,8 @@ const OUTSIDE = [
     name: 'sign-up',
     signedOut: true,
     path: '/login',
-    arrange: (page: Page) => page.route('**/api/v1/auth/oidc/config', (route) =>
+    // the console's reads carry ?cluster=, so the patterns end with *
+    arrange: (page: Page) => page.route('**/api/v1/auth/oidc/config*', (route) =>
       route.fulfill({ json: { enabled: false, display_name: '', password_login: 'on', registration: true } })),
     open: (page: Page) => page.locator('.seed-auth .link-button').first().click(),
     ready: (page: Page) => page.locator('.seed-auth input[autocomplete="name"]'),
@@ -202,8 +203,8 @@ const OUTSIDE = [
     path: '/setup',
     // as on a first start inside a cluster, where "Use this cluster" is open and chosen from the first paint
     arrange: async (page: Page) => {
-      await page.route('**/api/v1/auth/setup/status', (route) => route.fulfill({ json: { configured: false } }))
-      await page.route('**/api/v1/system/deployment-mode', (route) => route.fulfill({ json: { mode: 'k8s' } }))
+      await page.route('**/api/v1/auth/setup/status*', (route) => route.fulfill({ json: { configured: false } }))
+      await page.route('**/api/v1/system/deployment-mode*', (route) => route.fulfill({ json: { mode: 'k8s' } }))
     },
     ready: (page: Page) => page.locator('.seed-auth h1'),
   },

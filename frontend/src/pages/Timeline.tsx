@@ -2,7 +2,6 @@ import { useState, useMemo, useCallback, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  Clock,
   RefreshCw,
   AlertTriangle,
   CheckCircle2,
@@ -189,6 +188,18 @@ export default function Timeline() {
         className="shrink-0"
         title={t('timeline.title', 'Change History')}
         description={t('timeline.subtitle', 'View K8s events and resource changes in chronological order.')}
+        actions={
+          <ActionButton
+            variant="brandSolid"
+            hcPrimary
+            loading={isFetching}
+            onClick={() => refetch()}
+            title={t('timeline.refresh', 'Refresh')}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {t('timeline.refresh', 'Refresh')}
+          </ActionButton>
+        }
       />
 
       {/* Filter Bar */}
@@ -224,20 +235,6 @@ export default function Timeline() {
           onValueChange={setEventFilter}
           options={(['all', 'Normal', 'Warning'] as EventFilter[]).map((f) => ({ value: f, label: t(`timeline.${f.toLowerCase()}`, f) }))}
         />
-
-        <div className="flex-1" />
-
-        {/* Refresh */}
-        <ActionButton
-          hcPrimary
-          size="small"
-          loading={isFetching}
-          onClick={() => refetch()}
-          title={t('timeline.refresh', 'Refresh')}
-          prefixIcon={<RefreshCw className="w-4 h-4" />}
-        >
-          {t('timeline.refresh', 'Refresh')}
-        </ActionButton>
       </Card>
 
       {/* Summary Cards: a refused read draws none, whatever was held */}
@@ -299,7 +296,6 @@ export default function Timeline() {
           />
         ) : visibleItems.length === 0 ? (
           <ResultSection size="small"
-            icon={<Clock />}
             title={t('timeline.noEvents', 'No events in this period.')}
             description={t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL. Older events may not be available.')}
           />

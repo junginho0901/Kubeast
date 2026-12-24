@@ -167,7 +167,7 @@ test.describe('Rows that open the drawer, lists that search and page', () => {
     await page.goto(`/?cluster=${CLUSTER}`)
     await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
     await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-    await page.getByRole('button', { name: NS, exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: NS, exact: true }).click()
     const open = page.getByTestId('optimization-open').first()
     await expect(open).toBeVisible({ timeout: 20_000 })
     const [kind, name] = (await open.innerText()).trim().split('/')
@@ -184,7 +184,8 @@ test.describe('Rows that open the drawer, lists that search and page', () => {
 
     await page.goto(`/cluster/nodes?cluster=${CLUSTER}`)
     const card = page.getByTestId('node-top-usage').first()
-    const name = (await card.locator('span').first().innerText()).replace(/^#\d+\s+/, '').trim()
+    // the card's title line, "#1 <node>"
+    const name = (await card.getByText(/^#\d+\s/).first().innerText()).replace(/^#\d+\s+/, '').trim()
     expect(nodes.map((n) => n.name)).toContain(name)
     await card.click()
     await expect.poll(() => detailOf(page)).toBe(`Node/${name}`)

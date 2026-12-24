@@ -351,7 +351,7 @@ test.describe('number check: the Alerts screen', () => {
         await page.goto(`${INBOX.path}?cluster=${cluster}`)
         await page.getByTestId('alert-tab-silences').click()
         const listed = page.getByTestId('silence-list')
-        await expect(listed.locator('svg.animate-spin')).toHaveCount(0, { timeout: 15_000 })
+        await expect(listed.locator('tr.skeleton-row')).toHaveCount(0, { timeout: 15_000 })
         return listed.locator('tbody tr[data-testid^="silence-row-"]').evaluateAll((trs, ids) => trs
           .filter((tr) => ids.includes((tr.getAttribute('data-testid') ?? '').slice('silence-row-'.length)))
           .map((tr) => ({

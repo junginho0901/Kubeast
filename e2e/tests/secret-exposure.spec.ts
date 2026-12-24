@@ -241,9 +241,11 @@ test.describe.serial('Secret exposure — generic resource paths and Helm text',
     await page.goto(at(secretName))
     const drawer = page.locator('[data-testid="resource-drawer"]')
     const row = drawer.locator('[data-detail-card]').filter({ has: page.locator('span.font-mono', { hasText: /^password$/ }) })
+    // by its name: the console's tooltip empties the title of the button the pointer is on
+    const show = row.getByRole('button', { name: /^(Show|보기)$/ })
     const team = drawer.locator('[data-detail-tag]').filter({ has: page.locator('span.font-mono', { hasText: /^e2e-team$/ }) }).locator('span.truncate').nth(1)
     await expect(team).toHaveText('shop', { timeout: 30_000 })
-    await row.getByTitle(/^(Show|보기)$/).click()
+    await show.click()
     await expect(row).toContainText(secretValue)
 
     await page.evaluate((next) => {
@@ -251,9 +253,9 @@ test.describe.serial('Secret exposure — generic resource paths and Helm text',
       window.dispatchEvent(new PopStateEvent('popstate'))
     }, at(otherSecretName))
     await expect(team, 'the drawer shows the other Secret').toHaveText('other', { timeout: 30_000 })
-    await expect(row.getByTitle(/^(Show|보기)$/), 'its value is not opened').toHaveCount(1)
+    await expect(show, 'its value is not opened').toHaveCount(1)
     expect(await page.content(), 'the other Secret\'s value is not on the page before its Show').not.toContain(otherValue)
-    await row.getByTitle(/^(Show|보기)$/).click()
+    await show.click()
     await expect(row).toContainText(otherValue)
   })
 

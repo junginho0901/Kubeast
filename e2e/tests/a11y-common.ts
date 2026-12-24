@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 
+import { settled } from './contrast'
+
 // What the keyboard and screen-reader specs share: the three checks every screen gets (axe, no sideways scroll, Tab never
 // drops the focus on the page body) at 1440 and 390 in light and dark, and "is this element on top where it is drawn".
 
@@ -23,15 +25,27 @@ export async function axeClean(page: Page, where: string, include?: string): Pro
   expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 5).join(' | ')}`), `axe: ${where}`).toEqual([])
 }
 
-/** Presses Tab up to 30 times, fewer on a screen with fewer stops (past the last one the browser itself takes the focus). */
+/** Presses Tab up to 30 times, fewer on a screen with fewer stops. The focus may be on the body once, right after the last
+ *  stop of the document (the browser takes it there; where the first Tab starts from is the browser's choice). With fewer
+ *  presses than stops, a page whose Tab order is whole cannot reach the body twice. */
 export async function tabStaysOnPage(page: Page, where: string): Promise<void> {
-  const stops = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,[tabindex]'))
-    .filter((e) => e.tabIndex >= 0 && !(e as HTMLButtonElement).disabled && !e.closest('[inert]') && e.getClientRects().length > 0 && e.checkVisibility({ visibilityProperty: true })).length)
+  const at = () => page.evaluate(() => {
+    const stops = Array.from(document.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,[tabindex]'))
+      .filter((e) => e.tabIndex >= 0 && !(e as HTMLButtonElement).disabled && !e.closest('[inert]') && e.getClientRects().length > 0 && e.checkVisibility({ visibilityProperty: true }))
+    const active = document.activeElement
+    return { stops: stops.length, body: !active || active === document.body, last: active === stops[stops.length - 1] }
+  })
+  const { stops } = await at()
   expect(stops, `Tab stops: ${where}`).toBeGreaterThan(1)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  let wasLast = false
+  let fell = false
   for (let i = 0; i < Math.min(30, stops - 1); i++) {
     await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => document.activeElement !== document.body), `Tab ${i + 1} fell to the page: ${where}`).toBe(true)
+    const now = await at()
+    expect(!now.body || (wasLast && !fell), `Tab ${i + 1} fell to the page: ${where}`).toBe(true)
+    fell ||= now.body
+    wasLast = now.last
   }
 }
 
@@ -43,6 +57,8 @@ export async function commonChecks(page: Page, info: TestInfo, name: string, rea
       const where = `${name} ${width} ${mode}`
       await colorMode(page, mode)
       await ready()
+      // the side menu's groups fold and open: half-way they lie over each other
+      await settled(page)
       await axeClean(page, where)
       await noSideScroll(page, where)
       await tabStaysOnPage(page, where)

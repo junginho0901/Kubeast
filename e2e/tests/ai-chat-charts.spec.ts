@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { settled } from './contrast'
 
 // Graphs under an AI answer (prometheus_query with chart=true): the saved answer keeps them in its tool calls, so a
 // conversation opened later draws the same graphs. AI Chat draws them wide with the whole legend; the floating chat
@@ -88,6 +89,8 @@ test.describe('AI answer graphs', () => {
       await expect(large).toContainText(MEMORY.title)
       await expect(large).toContainText(MEMORY.promql)
       await expect(large).toContainText('namespace=kube-system')
+      // the window grows as it opens
+      await settled(page)
       expect((await large.getByTestId('chat-chart-plot').boundingBox())!.height).toBe(360)
       await page.keyboard.press('Escape')
       await expect(large).toHaveCount(0)

@@ -176,7 +176,7 @@ test.describe('MCP write tools', () => {
         const text = argo.content[0].text
         expect(text, 'the Application is named').toMatch(/managed by Argo CD application e2e-app/)
         if (argo.isError) {
-          expect(text).toMatch(/Change it in Git/)
+          expect(text).toMatch(/change it in Git/)
           expect(replicasOf('default', 'e2e-argo-managed'), 'block: unchanged').toBe(argoBefore)
         } else {
           expect(text.startsWith('⚠'), 'warn: the notice comes first').toBe(true)

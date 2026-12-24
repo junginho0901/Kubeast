@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
 
-import { GROUND, lowContrast, MODES } from './contrast'
+import { GROUND, lowContrast, MODES, settled } from './contrast'
 import { footersThatFit, listProblems, listsOnScreen, readExemptions, skippedTables } from './list-guard'
 import { sidebarScreens } from './sidebar-screens'
 
@@ -229,11 +229,13 @@ test.describe('every screen in every colour mode', () => {
       const neither: string[] = []
       const headerLooks = { primary: new Map<string, string>(), secondary: new Map<string, string>() }
       const jobLooks = new Map<string, Map<string, string>>()
+      const seen = new Set<string>()
       const unreadable: string[] = []
       const ran = { enhanced: 0 }
       for (const path of paths) {
         await open(page, path, mode)
         await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
+        await settled(page)
         // the buttons placed in the header row itself; a dropdown's or a tab group's buttons sit one level down
         const header = await page.evaluate(() => {
           const head = document.querySelector('main h1')!.closest('.page-head')
@@ -252,13 +254,17 @@ test.describe('every screen in every colour mode', () => {
           .filter((b) => b.getBoundingClientRect().width > 0 && (b.textContent ?? '').trim() !== '')
           .map((b) => {
             const s = getComputedStyle(b)
-            return { text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), look: `${s.backgroundColor} | ${s.color} | ${s.borderTopColor} ${s.borderTopWidth} | ${s.borderTopLeftRadius} | ${Math.round(b.getBoundingClientRect().height)}px | ${s.fontSize}` }
+            // a button of a table's row is drawn smaller than one of the page or a section
+            const row = !!b.closest('td') && (b.classList.contains('btn-row') || b.classList.contains('btn-row-danger'))
+            return { row, text: (b.textContent ?? '').replace(/\s+/g, ' ').trim(), look: `${s.backgroundColor} | ${s.color} | ${s.borderTopColor} ${s.borderTopWidth} | ${s.borderTopLeftRadius} | ${Math.round(b.getBoundingClientRect().height)}px | ${s.fontSize}` }
           }))
         for (const b of worded) {
           const job = JOBS.find(([, re]) => re.test(b.text))?.[0]
           if (!job) continue
-          if (!jobLooks.has(job)) jobLooks.set(job, new Map())
-          jobLooks.get(job)!.set(b.look, `${path} "${b.text.slice(0, 30)}"`)
+          seen.add(job)
+          const kind = b.row ? `${job} (row)` : job
+          if (!jobLooks.has(kind)) jobLooks.set(kind, new Map())
+          jobLooks.get(kind)!.set(b.look, `${path} "${b.text.slice(0, 30)}"`)
         }
         unreadable.push(...(await lowContrast(page, path, undefined, ran, mode)))
       }
@@ -271,7 +277,7 @@ test.describe('every screen in every colour mode', () => {
       const differing = [...jobLooks].filter(([, byLook]) => byLook.size > 1)
         .map(([job, byLook]) => `${job}: ${[...byLook.entries()].map(([l, w]) => `${w} = ${l}`).join(' · ')}`)
       expect(differing, 'buttons of one job that look different').toEqual([])
-      expect(jobLooks.size, 'refresh, create, delete and export buttons were seen').toBe(4)
+      expect(seen.size, 'refresh, create, delete and export buttons were seen').toBe(4)
       expect(unreadable, 'texts below the contrast WCAG asks for').toEqual([])
     })
 

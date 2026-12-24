@@ -215,7 +215,7 @@ test.describe('cost (OpenCost)', () => {
         const u = new URL(r.url())
         return u.pathname === '/api/v1/cluster/optimization' && u.searchParams.get('namespace') === 'kube-system'
       }),
-      page.getByRole('button', { name: 'kube-system', exact: true }).click(),
+      page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true }).click(),
     ])
     expect(answer.status()).toBe(200)
     await expect(page.getByTestId('optimization-table')).toBeVisible({ timeout: 20_000 })
@@ -235,7 +235,7 @@ test.describe('cost (OpenCost)', () => {
     await page.goto('/?cluster=self')
     await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
     await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-    await page.getByRole('button', { name: 'kubeast', exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'kubeast', exact: true }).click()
     await expect(page.getByTestId('optimization-table')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByTestId('optimization-pricing')).toHaveCount(0)
     await expect(page.getByTestId('optimization-cost')).toHaveCount(0)

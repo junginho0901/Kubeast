@@ -3507,6 +3507,8 @@
         "noNamespace": "이 그래프에는 Namespace가 없습니다. 패널을 편집해 하나를 고르세요.",
         "namespaceUnset": "Namespace '{{namespace}}'는 아직 값이 없는 변수입니다.",
         "none": "이 구간에 서비스 사이의 호출이 없습니다.",
+        "noneRead": "읽은 범위에는 서비스 사이의 호출이 없습니다. 읽지 못한 출처가 있습니다. 아래를 보세요.",
+        "nothingRead": "서비스 사이의 호출을 읽지 못했습니다. 아래를 보세요.",
         "noFailing": "이 구간에 실패한 호출이 없습니다.",
         "summary": "서비스 맵: 서비스 {{nodes}}개, 호출 {{edges}}개",
         "more": "호출 {{total}}개 중 {{shown}}개를 보입니다.",

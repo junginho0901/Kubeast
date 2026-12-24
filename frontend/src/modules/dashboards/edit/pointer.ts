@@ -2,10 +2,10 @@
 // its top-left corner for a move, its bottom-right corner for a resize. The grid's cells are its width in 24 columns
 // with the gaps between them, and rows of 30 px with the same gap.
 
-import { GRID_COLUMNS, ROW_PIXELS } from '../model'
+import { GRID_COLUMNS, GRID_GAP_PIXELS, ROW_PIXELS } from '../model'
 import type { Rect } from './layoutEdit'
 
-export const GAP_PIXELS = 8
+export const GAP_PIXELS = GRID_GAP_PIXELS
 
 export interface GridMetrics {
   // one column and the gap after it, one row and the gap under it

@@ -117,7 +117,7 @@ test.describe('Dashboard quick actions', () => {
 
     // kube-system has pods with usage on the second cluster.
     await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-    await page.getByRole('button', { name: 'kube-system', exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true }).click()
 
     await expect(page.getByTestId('optimization-table')).toBeVisible({ timeout: 20000 })
     await expect(page.getByTestId('optimization-source')).toContainText(/Prometheus|metrics-server/)
