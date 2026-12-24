@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
 
 import { useObsSources } from '@/hooks/useObsSources'
@@ -36,7 +37,7 @@ export default function Cardinality({ cluster }: { cluster: string }) {
   return (
     <div className="mt-2 flex flex-col gap-1" data-testid="cardinality">
       {/* the button stays after the press, so the keyboard focus is not dropped to the page */}
-      <button type="button" className={`btn-row self-start ${asked ? 'opacity-60' : ''}`} aria-disabled={asked} onClick={() => setAsked(true)} data-testid="cardinality-ask">{t('dashboards.cardinality.ask')}</button>
+      <ActionButton size="xsmall" className={`self-start ${asked ? 'opacity-60' : ''}`} aria-disabled={asked} onClick={() => setAsked(true)} data-testid="cardinality-ask">{t('dashboards.cardinality.ask')}</ActionButton>
       {asked && read.isPending && <p>{t('dashboards.cardinality.reading')}</p>}
       {asked && read.isError && <p data-testid="cardinality-failed">{t('dashboards.cardinality.failed', { reason: errorText(read.error) })}</p>}
       {a?.available === false && <p data-testid="cardinality-none">{t('dashboards.cardinality.none')}</p>}

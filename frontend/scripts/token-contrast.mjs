@@ -182,7 +182,7 @@ export function onAccent(pair, mode) {
   // a part that takes a variable of its own in these modes (the switch's track)
   if (accentOf(mode) && pair.accentFg) return { ...pair, fg: pair.accentFg }
   if (accentOf(mode) && pair.accentBg) return { ...pair, bg: [...bg.slice(0, -1), pair.accentBg] }
-  const fill = { 'primary-600': 'brand', 'primary-700': 'brand-pressed' }[bg[bg.length - 1]]
+  const fill = { 'bg-brand-solid': 'brand', 'bg-brand-solid-pressed': 'brand-pressed' }[bg[bg.length - 1]]
   if (!accentOf(mode) || pair.fg !== 'white' || !fill) return pair
   return { ...pair, fg: 'on-brand', bg: [...bg.slice(0, -1), fill], fill: undefined, onBrand: true }
 }
@@ -240,6 +240,12 @@ export function parseColour(value, vars, seen = new Set()) {
   }
   if (/^#[0-9a-f]{3,8}$/i.test(v)) return hex(v)
   if (v === 'transparent') return { r: 0, g: 0, b: 0, a: 0, clipped: false }
+  // a weak role ground: a colour at a share of itself over nothing, as Tailwind's /NN writes it
+  const share = v.match(/^color-mix\(\s*in\s+[\w-]+\s*,\s*(var\([^)]*\)|#[0-9a-f]+)\s+([\d.]+)%\s*,\s*transparent\s*\)$/i)
+  if (share) {
+    const c = parseColour(share[1], vars, seen)
+    return { ...c, a: c.a * (Number(share[2]) / 100) }
+  }
   const fn = v.match(/^(oklch|rgba?)\(\s*([^)]*)\)$/i)
   if (fn) {
     const [body, alpha] = fn[2].split('/').map((x) => x.trim())
@@ -404,8 +410,8 @@ export function usedPairs(srcDir, vars) {
 
 // ---- run ----
 
-const TEXT_STEPS = ['ink', 'slate-50', 'slate-100', 'slate-200', 'slate-300', 'slate-400', 'slate-500', 'primary-300', 'primary-400', 'red-300', 'red-400', 'amber-300', 'emerald-300', 'yellow-400', 'green-400']
-const SURFACES = ['slate-950', 'slate-900', 'slate-800', 'slate-700']
+const TEXT_STEPS = ['fg-neutral', 'fg-neutral-muted', 'fg-neutral-subtle', 'fg-brand', 'fg-brand-contrast', 'fg-critical', 'fg-critical-contrast', 'fg-warning', 'fg-warning-contrast', 'fg-positive', 'fg-positive-contrast']
+const SURFACES = ['bg-layer-sunken', 'bg-layer-basement', 'bg-layer-default', 'bg-neutral-weak']
 
 function table(rows, columns) {
   const lines = [`| ${columns.join(' | ')} |`, `|${columns.map(() => '---').join('|')}|`]
@@ -455,7 +461,8 @@ function main() {
     for (const [mode, m] of byMode) {
       for (const u of used) {
         // a see-through ground sits on a card, or on the page: both are read and the lower ratio kept
-        const grounds = u.bg.includes('/') ? [['slate-800', u.bg], ['slate-900', u.bg]] : [[u.bg]]
+        const seeThrough = u.bg.includes('/') || tokenColour(u.bg, m.vars).a < 1
+        const grounds = seeThrough ? [['bg-layer-default', u.bg], ['bg-layer-basement', u.bg]] : [[u.bg]]
         try {
           const rows = grounds.map((bg) => judge({ id: `${u.fg} on ${u.bg}`, fg: u.fg, bg, kind: 'text', fill: `bg-${u.bg}` }, mode, m))
           const worst = rows.sort((a, b) => a.ratio - b.ratio)[0]

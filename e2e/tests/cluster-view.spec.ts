@@ -58,7 +58,7 @@ test.describe('ClusterView', () => {
 
     // 검색 결과로 좁혀지면 X (clear) 버튼 노출 (input 옆 X 아이콘)
     // X 버튼 클릭 → 검색어 비워짐
-    const clearButton = page.locator('button').filter({ has: page.locator('svg.lucide-x') }).first()
+    const clearButton = page.getByRole('button', { name: /^(Clear|지우기)$/ })
     await expect(clearButton).toBeVisible({ timeout: 3000 })
 
     await clearButton.click()
@@ -75,7 +75,7 @@ test.describe('ClusterView', () => {
 
     // 드롭다운 열리면 'default' option 노출 (admin 계정 / kubeast 클러스터) — kube-system appears only in the list
     await expect(page.getByText('default', { exact: true }).first()).toBeVisible({ timeout: 3000 })
-    const option = page.locator('button').filter({ hasText: /^kube-system$/ })
+    const option = page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true })
     await expect(option).toHaveCount(1)
 
     // 다시 클릭으로 닫기

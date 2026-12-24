@@ -9,6 +9,11 @@ import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { statusBadgeTone as pvTone } from '@/pages/storage/pvs/pvHelpers'
+import { statusBadgeTone as pvcTone } from '@/pages/storage/pvcs/pvcHelpers'
+import { podStatusTone } from '@/pages/workloads/pods/podHelpers'
 
 interface PVCDataSourceRef {
   kind?: string | null
@@ -141,7 +146,7 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
-          <InfoRow label="Status" value={<StatusBadge status={statusPhase} />} />
+          <InfoRow label="Status" value={<StatusBadge status={statusPhase} tone={pvcTone(statusPhase)} />} />
           <InfoRow label="Capacity" value={capacityStorage} />
           <InfoRow label="Requested" value={requestedStorage} />
           <InfoRow label="Access modes" value={accessModes.join(', ') || '-'} />
@@ -158,7 +163,7 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
-      {isLoading && <p className="text-xs text-slate-400"><Tx>Loading details...</Tx></p>}
+      {isLoading && <p className="text-xs text-fg-neutral-muted"><Tx>Loading details...</Tx></p>}
       <DescribeFailure error={describe ? null : describeError} showingRow />
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {boundPv?.name && (
@@ -167,16 +172,15 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
             <InfoRow
               label="Name"
               value={(
-                <button
-                  type="button"
-                  className="link-button break-all text-left"
+                <LinkButton
+                  className="break-all text-left"
                   onClick={() => openDetail({ kind: 'PersistentVolume', name: String(boundPv.name) })}
                 >
                   {String(boundPv.name)}
-                </button>
+                </LinkButton>
               )}
             />
-            <InfoRow label="Status" value={<StatusBadge status={String(boundPv.status ?? '-')} />} />
+            <InfoRow label="Status" value={<StatusBadge status={String(boundPv.status ?? '-')} tone={pvTone(String(boundPv.status ?? '-'))} />} />
             <InfoRow label="Capacity" value={String(boundPv.capacity ?? '-')} />
             <InfoRow label="Access modes" value={Array.isArray(boundPv.access_modes) ? boundPv.access_modes.join(', ') || '-' : '-'} />
             <InfoRow label="StorageClass" value={String(boundPv.storage_class ?? '-')} />
@@ -188,8 +192,8 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
       {usedByPods.length > 0 && (
         <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px] max-sm:min-w-[667px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px] max-sm:min-w-[667px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[24%]">Pod</Th>
                   <Th className="text-left py-2 w-[12%]">Status</Th>
@@ -199,12 +203,12 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
                   <Th className="text-left py-2 w-[18%]">Mounted as</Th>
                   <Th className="text-left py-2 w-[10%]">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {displayedUsedByPods.map((pod, idx) => (
                   <tr
                     key={`${pod.namespace ?? namespace}-${pod.name ?? '-'}-${idx}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => {
                       const podNamespace = pod.namespace || namespace
                       if (!pod.name || !podNamespace) return
@@ -215,7 +219,7 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
                       <span className="block truncate font-mono" title={String(pod.name ?? '-')}>{String(pod.name ?? '-')}</span>
                     </td>
                     <td className="py-2 pr-2">
-                      <StatusBadge status={String(pod.status ?? pod.phase ?? '-')} />
+                      <StatusBadge status={String(pod.status ?? pod.phase ?? '-')} tone={podStatusTone(pod)} />
                     </td>
                     <td className="py-2 pr-2">{pod.ready || '-'}</td>
                     <td className="py-2 pr-2">{String(pod.restart_count ?? 0)}</td>
@@ -226,15 +230,15 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
                     <td className="py-2 pr-2">{fmtRel(pod.created_at)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {usedByPodsNav}
           </div>
         </InfoSection>
       )}
       {finalizers.length > 0 && (
         <InfoSection title="Finalizers">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {finalizers.map((finalizer: string, idx: number) => (
               <div key={`${finalizer}-${idx}`} className="font-mono break-all">{finalizer}</div>
             ))}

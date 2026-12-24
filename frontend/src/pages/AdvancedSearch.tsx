@@ -3,9 +3,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { searchSeed } from '@/components/goto/searchSeed'
-import { Search, RefreshCw, AlertCircle, Database, AlertTriangle, Loader2 } from 'lucide-react'
+import { Search, RefreshCw, AlertCircle, Database, AlertTriangle } from '@/components/ui/icons'
 import { BetaTag } from '@/components/BetaTag'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
+import { ResultSection } from '@/components/ui/ResultSection'
+import Select from '@/components/ui/Select'
 import { api } from '@/services/api'
 import ResourceTypePicker, { ResourceTypeOption } from '@/components/search/ResourceTypePicker'
 import { NON_LISTABLE } from '@/components/search/nonListable'
@@ -262,28 +268,24 @@ export default function AdvancedSearch() {
   const showExamples = !deferredQuery.trim()
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4 max-w-[1200px] mx-auto">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] max-w-[1200px] mx-auto">
       {/* Header */}
-      <div className="page-head items-center">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink flex items-center gap-3">
-            <Search className="w-7 h-7 text-slate-400" />
+      <PageHead
+        className="items-center"
+        title={
+          <span className="flex items-center gap-3">
+            <Search className="w-7 h-7 text-fg-neutral-muted" />
             {t('advancedSearch.title', 'Advanced Search')}
             <BetaTag label={t('common.beta', 'Beta')} size="md" />
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {t('advancedSearch.subtitle', 'Search across Kubernetes resources using JavaScript expressions')}
-          </p>
-        </div>
-        <button
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-          {t('advancedSearch.refresh', 'Refresh')}
-        </button>
-      </div>
+          </span>
+        }
+        description={t('advancedSearch.subtitle', 'Search across Kubernetes resources using JavaScript expressions')}
+        actions={
+          <ActionButton loading={isFetching} onClick={() => refetch()} disabled={isFetching} prefixIcon={<RefreshCw className="w-4 h-4" />}>
+            {t('advancedSearch.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       {/* Toolbar */}
       <div className="flex items-center gap-3 flex-wrap">
@@ -301,7 +303,8 @@ export default function AdvancedSearch() {
         />
 
         {/* Namespace filter */}
-        <CustomDropdown
+        <Select
+          size="small"
           className="min-w-48 max-w-xs"
           testId="advanced-search-namespace"
           value={namespace}
@@ -316,28 +319,28 @@ export default function AdvancedSearch() {
 
         {/* Item count + errors */}
         <div className="ml-auto flex items-center gap-3 text-xs">
-          <span className="flex items-center gap-1.5 text-slate-500">
+          <span className="flex items-center gap-1.5 text-fg-neutral-subtle">
             {(isLoadingResources || isFetching) ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-400" />
+              <ProgressCircle size={14} tone="brand" />
             ) : (
               <Database className="w-3.5 h-3.5" />
             )}
             {isLoadingResources ? (
-              t('advancedSearch.loading', 'Loading resources...')
+              t('advancedSearch.loading', 'Loading resources…')
             ) : isFetching ? (
-              t('advancedSearch.refreshing', 'Refreshing... ({{count}} loaded)', { count: items.length })
+              t('advancedSearch.refreshing', 'Refreshing… ({{count}} loaded)', { count: items.length })
             ) : (
               t('advancedSearch.loaded', '{{count}} items loaded', { count: items.length })
             )}
           </span>
           {cutTypes.length > 0 && (
             <span
-              className="flex items-center gap-1 text-amber-400 cursor-help"
+              className="flex items-center gap-1 text-fg-warning cursor-help"
               data-testid="search-truncated"
               title={cutTypes.map(c => `${c.type}: ${c.limit.toLocaleString('en-US')}${c.remaining ? ` (+${c.remaining.toLocaleString('en-US')})` : ''}`).join(', ')}
             >
               <AlertTriangle className="w-3.5 h-3.5" />
-              {t('advancedSearch.truncated', '{{types}}: the first {{limit}} only — choose a namespace to search the rest', {
+              {t('advancedSearch.truncated', '{{types}}: the first {{limit}} only: choose a namespace to search the rest', {
                 types: cutTypes.map(c => c.type).join(', '),
                 limit: cutTypes[0].limit.toLocaleString('en-US'),
               })}
@@ -345,7 +348,7 @@ export default function AdvancedSearch() {
           )}
           {fetchErrors.length > 0 && (
             <span
-              className="flex items-center gap-1 text-amber-400 cursor-help"
+              className="flex items-center gap-1 text-fg-warning cursor-help"
               data-testid="search-failed"
               title={fetchErrors.map(e => `${e.type}: ${e.loaded === undefined ? e.error : t('advancedSearch.stoppedAt', { count: e.loaded, error: e.error })}`).join(', ')}
             >
@@ -354,7 +357,7 @@ export default function AdvancedSearch() {
             </span>
           )}
           {fetchErrors.some(e => e.kept !== undefined) && (
-            <span className="flex items-center gap-1 text-amber-400" data-testid="search-stale">
+            <span className="flex items-center gap-1 text-fg-warning" data-testid="search-stale">
               <AlertTriangle className="w-3.5 h-3.5" />
               {t('advancedSearch.stale', '{{types}}: not read again, showing the objects of the earlier read', {
                 types: fetchErrors.filter(e => e.kept !== undefined).map(e => `${e.type} (${e.kept})`).join(', '),
@@ -378,15 +381,12 @@ export default function AdvancedSearch() {
 
       {/* Loading overlay */}
       {isLoadingResources && (
-        <div className="flex flex-col items-center justify-center gap-3 py-16">
-          <Loader2 className="w-8 h-8 animate-spin text-primary-400" />
-          <p className="text-sm text-slate-400">
-            {t('advancedSearch.loadingData', 'Loading {{count}} resource types...', { count: resourceTypes.length })}
-          </p>
-          <p className="text-xs text-slate-400">
-            {t('advancedSearch.loadingHint', 'This may take a moment for large clusters')}
-          </p>
-        </div>
+        <LoadingSection label={
+          <>
+            <span className="block">{t('advancedSearch.loadingData', 'Loading {{count}} resource types…', { count: resourceTypes.length })}</span>
+            <span className="block text-xs">{t('advancedSearch.loadingHint', 'This may take a while if there are many resources.')}</span>
+          </>
+        } />
       )}
 
       {/* Results or Examples */}
@@ -400,30 +400,26 @@ export default function AdvancedSearch() {
 
       {/* The expression could not be read: why, in place of a count */}
       {!isLoadingResources && shown.state === 'unreadable' && (
-        <div className="flex flex-col items-center gap-2 py-12 text-amber-400" data-testid="search-unreadable">
-          <AlertTriangle className="w-8 h-8" />
-          <p className="text-sm">{t('advancedSearch.unreadable', 'The expression could not be read: {{reason}}', { reason: shown.reason })}</p>
-        </div>
+        <ResultSection size="small"
+          data-testid="search-unreadable"
+          icon={<AlertTriangle className="text-fg-warning" />}
+          title={t('advancedSearch.unreadable', 'The expression could not be read: {{reason}}', { reason: shown.reason })}
+        />
       )}
 
       {/* No results message */}
       {!isLoadingResources && shown.state === 'done' && shown.results.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-12 text-slate-500">
-          <AlertCircle className="w-8 h-8" />
-          <p className="text-sm">{t('advancedSearch.noResults', 'No resources match your query')}</p>
-          <p className="text-xs text-slate-400">
-            {t('advancedSearch.noResultsHint', 'Check your expression syntax or try a different query')}
-          </p>
-        </div>
+        <ResultSection size="small"
+          icon={<AlertCircle />}
+          title={t('advancedSearch.noResults', 'No resources match your query.')}
+          description={t('advancedSearch.noResultsHint', 'Check your expression syntax or try a different query')}
+        />
       )}
 
       {/* No resources selected */}
       {selectedResources.size === 0 && (
-        <div className="flex flex-col items-center gap-2 py-12 text-slate-500">
-          <Search className="w-8 h-8" />
-          <p className="text-sm">{t('advancedSearch.noResources', 'Select resource types to search')}</p>
-        </div>
+        <ResultSection size="small" icon={<Search />} title={t('advancedSearch.noResources', 'Select resource types to search')} />
       )}
-    </div>
+    </PageShell>
   )
 }

@@ -79,7 +79,7 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
       <>
         <span className="sr-only">{name}</span>
         {x % catStride === 0 && (
-          <span aria-hidden className="absolute top-0 whitespace-nowrap text-slate-400"
+          <span aria-hidden className="absolute top-0 whitespace-nowrap text-fg-neutral-muted"
             style={look.tickRotation > 0 ? { left: '50%', transformOrigin: 'left top', transform: `rotate(${look.tickRotation}deg)` } : { right: '50%', transformOrigin: 'right top', transform: `rotate(${look.tickRotation}deg)` }}>{tiltedNames[x]}</span>
         )}
       </>
@@ -91,11 +91,11 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     ) : <span className="relative block w-full" style={{ height: tiltedPx }} title={name} data-testid="barchart-tilted">{inner}</span>
   }
   const category = (name: string, wide: string, shown?: string, x = 0) => (tilted ? tiltedLabel(name, x) : selectable && select ? (
-    <button type="button" className={`${wide} -my-1 min-h-6 truncate text-slate-400 hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-focus)`} title={name} data-testid="barchart-select"
+    <button type="button" className={`${wide} -my-1 min-h-6 truncate text-fg-neutral-muted hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-focus)`} title={name} data-testid="barchart-select"
       aria-pressed={selected.length === 1 && selected[0] === name} aria-label={t('dashboards.links.rowSelect', { variable: select.variable, value: name })}
       onClick={() => rowEnv?.choose?.(select.variable, [name])}>{x % catStride === 0 ? cutTick(name, look.tickMax) : ''}</button>
-  ) : shown === undefined ? <span className={`${wide} truncate text-slate-400`} title={name}>{x % catStride === 0 ? cutTick(name, look.tickMax) : <span className="sr-only">{name}</span>}</span> : (
-    <span className={`${wide} truncate text-slate-400`} title={name}><span aria-hidden>{shown}</span><span className="sr-only">{name}</span></span>
+  ) : shown === undefined ? <span className={`${wide} truncate text-fg-neutral-muted`} title={name}>{x % catStride === 0 ? cutTick(name, look.tickMax) : <span className="sr-only">{name}</span>}</span> : (
+    <span className={`${wide} truncate text-fg-neutral-muted`} title={name}><span aria-hidden>{shown}</span><span className="sr-only">{name}</span></span>
   ))
   const orientation = orientationOf(panel, model.xs.length, size)
   const tipMode = tipModeOf(panel)
@@ -108,7 +108,7 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     return (
       <span className="relative block h-4 w-full" title={model.xs[x]} data-testid="barchart-moment">
         <span className="sr-only">{model.xs[x]}</span>
-        {x % stride === 0 && (x !== last || last % stride === 0) && <span aria-hidden className={`absolute top-0 whitespace-nowrap text-slate-400 ${edge}`}>{momentTexts[x]}</span>}
+        {x % stride === 0 && (x !== last || last % stride === 0) && <span aria-hidden className={`absolute top-0 whitespace-nowrap text-fg-neutral-muted ${edge}`}>{momentTexts[x]}</span>}
       </span>
     )
   }
@@ -182,20 +182,20 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     const menus = lazy ? null : spans[x].map(menuOf)
     // a track with a button in it is not hidden from a screen reader
     return (
-    <span aria-hidden={menus?.some((m) => itemCount(m) > 0) ? undefined : true} className={`relative ${className} rounded-md bg-slate-700 forced-colors:border forced-colors:border-solid`}>
-      {zero !== null && <span className="absolute bg-slate-500" style={orientation === 'vertical' ? { left: 0, right: 0, height: 1, bottom: `${zero}%` } : { top: 0, bottom: 0, width: 1, left: `${zero}%` }} />}
+    <span aria-hidden={menus?.some((m) => itemCount(m) > 0) ? undefined : true} className={`relative ${className} rounded-md bg-bg-neutral-weak forced-colors:border forced-colors:border-solid`}>
+      {zero !== null && <span className="absolute bg-bg-neutral-solid-muted" style={orientation === 'vertical' ? { left: 0, right: 0, height: 1, bottom: `${zero}%` } : { top: 0, bottom: 0, width: 1, left: `${zero}%` }} />}
       {spans[x].map((b, k) => bar(b, x, menus ? menus[k] : null))}
     </span>
     )
   }
-  const value = (x: number) => (showValue ? <span className="font-mono text-ink">{valueLine(x)}</span> : <span className="sr-only">{valueLine(x)}</span>)
+  const value = (x: number) => (showValue ? <span className="font-mono text-fg-neutral">{valueLine(x)}</span> : <span className="sr-only">{valueLine(x)}</span>)
   return (
     <div ref={host} className="flex h-full min-h-0 flex-col gap-1" data-testid="barchart-panel" data-orientation={orientation} data-stacking={model.stacking}>
       <div className={`flex min-h-0 flex-1 gap-1 ${showLegend && layout.right ? 'flex-row' : 'flex-col'}`}>
       {orientation === 'horizontal' ? (
         <ul className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-auto">
           {model.xs.map((name, x) => (
-            <li key={`${name}-${x}`} className={`grid min-w-0 grid-cols-[minmax(0,30%)_1fr_auto] items-center gap-2 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-slate-700/40' : ''}`} data-testid="barchart-group">
+            <li key={`${name}-${x}`} className={`grid min-w-0 grid-cols-[minmax(0,30%)_1fr_auto] items-center gap-2 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-bg-neutral-weak/40' : ''}`} data-testid="barchart-group">
               {category(name, 'text-left', model.timeX ? momentTexts[x] : undefined)}
               {track(x, 'block w-full')}
               {value(x)}
@@ -205,7 +205,7 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
       ) : (
         <ul className="flex min-h-0 flex-1 items-stretch gap-1.5 overflow-auto">
           {model.xs.map((name, x) => (
-            <li key={`${name}-${x}`} className={`flex min-w-6 flex-1 flex-col items-center gap-1 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-slate-700/40' : ''}`} data-testid="barchart-group">
+            <li key={`${name}-${x}`} className={`flex min-w-6 flex-1 flex-col items-center gap-1 text-xs${look.fullHighlight && model.stacking === 'none' ? ' rounded-md hover:bg-bg-neutral-weak/40' : ''}`} data-testid="barchart-group">
               {value(x)}
               {track(x, 'block min-h-0 w-full flex-1')}
               {model.timeX ? moment(x) : category(name, 'w-full text-center', undefined, x)}
@@ -227,7 +227,7 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
       )}
       </div>
       {model.notes.length > 0 && (
-        <p className="text-xs text-slate-400" data-testid="barchart-notes">
+        <p className="text-xs text-fg-neutral-muted" data-testid="barchart-notes">
           {model.notes.map((n) => t(`dashboards.chart.barNote.${n.key}`, { option: n.option })).join(' ')}
         </p>
       )}

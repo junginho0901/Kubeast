@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Download, History, Loader2, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { AlertTriangle, Download, History, RefreshCw, ShieldCheck, X } from '@/components/ui/icons'
 
-import CustomDropdown from '@/components/CustomDropdown'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
+import Select from '@/components/ui/Select'
+import { Stat } from '@/components/ui/Stat'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Textarea, TextField } from '@/components/ui/TextField'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -29,6 +41,7 @@ import { failureOf } from '@/hooks/useRefresh'
 import { ActionFailure } from '@/components/ActionFailure'
 import { useDownload } from '@/hooks/useDownload'
 import { openOnPress } from '@/components/openOnPress'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 
 // Cluster → Cluster hygiene: configuration risks of one cluster (Pod Security
 // Standards, image tags, resources, namespace policy, service account tokens,
@@ -40,10 +53,10 @@ import { openOnPress } from '@/components/openOnPress'
 type Tab = 'findings' | 'checks' | 'history'
 type SeverityFilter = 'all' | HygieneSeverity | 'exempt'
 
-const SEVERITY_TONE: Record<HygieneSeverity, string> = {
-  critical: 'badge-error',
-  warning: 'badge-warning',
-  info: 'badge-info',
+const SEVERITY_TONE: Record<HygieneSeverity, Tone> = {
+  critical: 'critical',
+  warning: 'warning',
+  info: 'informative',
 }
 
 type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => string
@@ -240,9 +253,9 @@ export default function ClusterHygiene() {
   } : null, [signWindow, cluster, error])
 
   const badge = (f: { severity: HygieneSeverity; exempt?: boolean }, count?: number) => (
-    <span className={`badge ${f.exempt ? 'badge-neutral' : SEVERITY_TONE[f.severity]}`}>
+    <Badge tone={f.exempt ? 'neutral' : SEVERITY_TONE[f.severity]}>
       {f.exempt ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(f.severity)}{count !== undefined ? ` ${count}` : ''}
-    </span>
+    </Badge>
   )
   // a check's severity, or the severities its findings have when one is not the check's (an expired certificate
   // is critical), each with its count as the cards count them
@@ -253,60 +266,66 @@ export default function ClusterHygiene() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-start gap-4 shrink-0">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-slate-400" />
-            <h1 className="text-3xl font-semibold text-ink">{tr('clusterHygiene.title', 'Cluster Hygiene')}</h1>
-          </div>
-          <p className="text-slate-400 text-sm mt-1">
-            {tr('clusterHygiene.subtitle', 'Configuration risks read from the cluster as you: Pod Security Standards, image tags, resources, namespace policy, ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-56">
-            <label className="field-label">{tr('clusterHygiene.cluster', 'Cluster')}</label>
-            <CustomDropdown
-              options={clusterOptions}
-              value={cluster}
-              onChange={(v) => { setCluster(v); setViewId(null); setMessage(null); setHistoryFirst(0) }}
-              testId="hygiene-cluster"
-            />
-          </div>
-          <button
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-start gap-4 shrink-0"
+        title={<span className="flex items-center gap-2"><ShieldCheck className="w-6 h-6 text-fg-neutral-muted" />{tr('clusterHygiene.title', 'Cluster Hygiene')}</span>}
+        description={tr('clusterHygiene.subtitle', 'Configuration risks read from the cluster as you. It covers Pod Security Standards, image tags, resources and Namespace policy. It also covers ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.')}
+        actions={<div className="flex flex-wrap items-end gap-2">
+          <Field className="w-56" label={tr('clusterHygiene.cluster', 'Cluster')}>
+            {(ids) => (
+              <Select
+                id={ids.id}
+                size="small"
+                options={clusterOptions}
+                value={cluster}
+                onChange={(v) => { setCluster(v); setViewId(null); setMessage(null); setHistoryFirst(0) }}
+                testId="hygiene-cluster"
+              />
+            )}
+          </Field>
+          <ActionButton
+            variant="brandSolid"
+            hcPrimary
+            size="small"
             onClick={() => refetch()}
             disabled={isFetching || !!viewId || !cluster}
-            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
+            loading={isFetching}
           >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className="w-4 h-4" />
             {tr('clusterHygiene.refresh', 'Scan again')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </div>}
+      />
 
       {viewId && viewed && (
-        <div className="callout callout-info shrink-0 flex items-center justify-between gap-3" data-testid="hygiene-snapshot-banner">
+        <Callout
+          tone="informative"
+          className="shrink-0"
+          data-testid="hygiene-snapshot-banner"
+          icon={<History />}
+          action={
+            <ActionButton size="xsmall" onClick={() => setViewId(null)} className="hit-area-40">
+              <X className="w-3 h-3" /> {tr('clusterHygiene.snapshot.back', 'Back to now')}
+            </ActionButton>
+          }
+        >
           <span>
-            <History className="inline w-4 h-4 mr-1" />
             {tr('clusterHygiene.snapshot.viewing', 'Viewing the report as signed off on {{when}} by {{who}}.', { when: formatWhen(viewed.reviewed_at), who: viewed.reviewed_by_email })}
-            {viewed.note && <span className="text-primary-300"> · {viewed.note}</span>}
+            {viewed.note && <span className="text-fg-brand-contrast"> · {viewed.note}</span>}
           </span>
-          <button onClick={() => setViewId(null)} className="btn-row flex items-center gap-1 hit-area-40">
-            <X className="w-3 h-3" /> {tr('clusterHygiene.snapshot.back', 'Back to now')}
-          </button>
-        </div>
+        </Callout>
       )}
 
       {(viewId ? viewedError : reportError) && !report && (
-        <div className="callout callout-critical shrink-0 block" data-testid="hygiene-error">
+        <Callout tone="critical" className="shrink-0" data-testid="hygiene-error">
           {failureText(viewId ? viewedError : reportError)}
           {viewId && (
-            <button onClick={() => setViewId(null)} className="btn-row ml-3 hit-area-40" data-testid="hygiene-snapshot-back">
+            <ActionButton size="xsmall" onClick={() => setViewId(null)} className="ml-3 hit-area-40" data-testid="hygiene-snapshot-back">
               {tr('clusterHygiene.snapshot.back', 'Back to now')}
-            </button>
+            </ActionButton>
           )}
-        </div>
+        </Callout>
       )}
       {/* a Refresh that failed while a report is on screen: that report is the one before */}
       <RefreshFailure failure={!viewId && live ? failureOf(reportError, reportErrorAt) : null} />
@@ -314,29 +333,28 @@ export default function ClusterHygiene() {
       {counts && (
         <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3" data-testid="hygiene-summary">
           {(['critical', 'warning', 'info', 'exempt'] as const).map((key) => (
-            <button
+            <Stat
               key={key}
-              onClick={() => { setTab('findings'); setSeverity(key) }}
-              className="tile p-3 text-left"
+              onPress={() => { setTab('findings'); setSeverity(key) }}
               data-testid={`hygiene-card-${key}`}
-            >
-              <div className="text-xs text-slate-400">{key === 'exempt' ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(key)}</div>
-              <div className={`text-2xl font-semibold ${key === 'critical' && counts[key] > 0 ? 'text-red-300' : key === 'warning' && counts[key] > 0 ? 'text-yellow-300' : 'text-ink'}`}>{counts[key]}</div>
-            </button>
+              label={key === 'exempt' ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(key)}
+              tone={key === 'critical' && counts[key] > 0 ? 'critical' : key === 'warning' && counts[key] > 0 ? 'warning' : undefined}
+              value={counts[key]}
+            />
           ))}
         </div>
       )}
 
       {report && (
-        <div className="tile shrink-0 p-3 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="hygiene-last-review">
+        <Card padding="sm" className="shrink-0 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="hygiene-last-review">
           {!viewId && live && (
             <>
-              <span className="text-slate-300">
+              <span className="text-fg-neutral">
                 {live.last_review
                   ? tr('clusterHygiene.lastReview', 'Last sign-off {{when}} by {{who}}', { when: formatWhen(live.last_review.reviewed_at), who: live.last_review.reviewed_by_email })
                   : tr('clusterHygiene.noReview', 'Not signed off yet')}
               </span>
-              <span className={live.due ? 'text-red-300 font-medium' : 'text-slate-300'}>
+              <span className={live.due ? 'text-fg-critical-contrast font-medium' : 'text-fg-neutral'}>
                 {live.next_due
                   ? tr(live.due ? 'clusterHygiene.overdue' : 'clusterHygiene.nextDue', live.due ? 'Overdue since {{when}}' : 'Next due {{when}}', { when: formatWhen(live.next_due) })
                   : tr('clusterHygiene.intervalHint', 'A sign-off is due every {{days}} days.', { days: live.interval_days })}
@@ -344,59 +362,58 @@ export default function ClusterHygiene() {
               </span>
             </>
           )}
-          <span className="text-slate-500">
-            {tr('clusterHygiene.generatedAt', 'Scanned {{when}}; not checked: {{namespaces}}.', {
+          <span className="text-fg-neutral-subtle">
+            {tr('clusterHygiene.generatedAt', 'Scanned {{when}} · Namespaces not checked: {{namespaces}}', {
               when: formatWhen(report.generated_at),
               namespaces: report.excluded_namespaces.length ? report.excluded_namespaces.join(', ') : '-',
             })}
           </span>
           {report.target_version && (
-            <span className="text-slate-400" data-testid="hygiene-target">
+            <span className="text-fg-neutral-muted" data-testid="hygiene-target">
               {tr('clusterHygiene.target', 'Upgrade checks target {{target}} (server {{server}})', { target: report.target_version, server: report.server_version })}
             </span>
           )}
-        </div>
+        </Card>
       )}
 
       {report && report.collectors.length > 0 && (
-        <div className="callout callout-warning shrink-0 block" data-testid="hygiene-collectors">
-          <div className="font-medium mb-1">{tr('clusterHygiene.collectors', 'Could not read these lists, so their checks were skipped:')}</div>
+        <Callout tone="warning" className="shrink-0" data-testid="hygiene-collectors" title={tr('clusterHygiene.collectors', 'Could not read these lists, so their checks were skipped:')}>
           <ul className="list-disc pl-5 space-y-0.5">
             {report.collectors.map((c) => <li key={c.what}><span className="font-mono">{c.what}</span> — {c.error}</li>)}
           </ul>
-        </div>
+        </Callout>
       )}
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
-        <button onClick={() => setTab('findings')} className="chip" data-on={tab === 'findings'} data-testid="hygiene-tab-findings">
-          {tr('clusterHygiene.tab.findings', 'Findings')} {report ? <span className="text-xs">({total})</span> : null}
-        </button>
-        <button onClick={() => setTab('checks')} className="chip" data-on={tab === 'checks'} data-testid="hygiene-tab-checks">
-          {tr('clusterHygiene.tab.checks', 'Checks')}
-        </button>
-        <button onClick={() => setTab('history')} className="chip" data-on={tab === 'history'} data-testid="hygiene-tab-history">
-          <History className="w-4 h-4" /> {tr('clusterHygiene.tab.history', 'Past sign-offs')}
-        </button>
+        <ChipGroup aria-label={tr('clusterHygiene.title', 'Cluster Hygiene')}>
+          <Chip onClick={() => setTab('findings')} selected={tab === 'findings'} data-testid="hygiene-tab-findings" count={report ? `(${total})` : undefined}>
+            {tr('clusterHygiene.tab.findings', 'Findings')}{' '}
+          </Chip>
+          <Chip onClick={() => setTab('checks')} selected={tab === 'checks'} data-testid="hygiene-tab-checks">
+            {tr('clusterHygiene.tab.checks', 'Checks')}
+          </Chip>
+          <Chip onClick={() => setTab('history')} selected={tab === 'history'} data-testid="hygiene-tab-history">
+            <History className="w-4 h-4" /> {tr('clusterHygiene.tab.history', 'Past sign-offs')}
+          </Chip>
+        </ChipGroup>
         {(message || (!viewId && (canExport || canSignoff))) && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {message && <span className="text-sm text-green-300" data-testid="hygiene-signoff-message">{message}</span>}
+            {message && <SnackbarNotice message={message} tone="positive" testId="hygiene-signoff-message" onShown={() => setMessage(null)} />}
             {!viewId && canExport && (
               <>
                 {(['csv', 'json'] as const).map((format) => (
-                  <button key={format} onClick={() => download(format)} disabled={!live || !!downloading} data-testid={`hygiene-export-${format}`}
-                    className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50">
-                    {downloading === format ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                    {downloading === format ? tr('common.downloading', 'Downloading...') : format.toUpperCase()}
-                  </button>
+                  <ActionButton key={format} variant="brandSolid" hcPrimary size="small" onClick={() => download(format)} disabled={!live || !!downloading} loading={downloading === format} data-testid={`hygiene-export-${format}`}>
+                    <Download className="w-4 h-4" />
+                    {downloading === format ? tr('common.downloading', 'Downloading…') : format.toUpperCase()}
+                  </ActionButton>
                 ))}
               </>
             )}
             {/* the sign-off is a window, so the findings keep the screen's height */}
             {!viewId && canSignoff && (
-              <button onClick={() => { setError(null); setSigning(true) }} disabled={!live} data-testid="hygiene-signoff-open"
-                className="btn btn-primary flex items-center gap-2 disabled:opacity-50">
+              <ActionButton variant="brandSolid" size="small" onClick={() => { setError(null); setSigning(true) }} disabled={!live} data-testid="hygiene-signoff-open">
                 <ShieldCheck className="w-4 h-4" /> {tr('clusterHygiene.signoff.button', 'Sign off')}
-              </button>
+              </ActionButton>
             )}
           </div>
         )}
@@ -408,49 +425,48 @@ export default function ClusterHygiene() {
         <>
           <div className="shrink-0 flex flex-wrap items-end gap-2">
             <div className="min-w-[11rem]">
-              <CustomDropdown options={severityOptions} value={severity} onChange={(v) => setSeverity(v as SeverityFilter)} testId="hygiene-filter-severity" />
+              <Select size="small" options={severityOptions} value={severity} onChange={(v) => setSeverity(v as SeverityFilter)} testId="hygiene-filter-severity" />
             </div>
             <div className="w-[18rem]">
-              <CustomDropdown options={checkOptions} value={check} onChange={setCheck} testId="hygiene-filter-check" />
+              <Select size="small" options={checkOptions} value={check} onChange={setCheck} testId="hygiene-filter-check" />
             </div>
-            <input
-              type="text"
+            <TextField
+              size="small"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={tr('clusterHygiene.search', 'Search Namespace, name, message, kind, container, exemption reason...')}
-              className="field h-9 flex-1 min-w-48"
+              placeholder={tr('clusterHygiene.search', 'Search Namespace, name, message, kind, container, exemption reason…')}
+              className="flex-1 min-w-48"
             />
           </div>
           {report?.truncated && (
-            <div className="callout callout-warning shrink-0 block" data-testid="hygiene-truncated">
+            <Callout tone="warning" className="shrink-0" data-testid="hygiene-truncated">
               {tr('clusterHygiene.truncated', 'Only the {{shown}} most severe of the {{total}} findings are listed; the cards and the Checks tab count all of them.', { shown: report.findings.length, total })}
-            </div>
+            </Callout>
           )}
-          <div ref={findingsTable.containerRef} className="card flex-1 min-h-0 flex flex-col">
+          <Card {...{ ref: findingsTable.containerRef }} fill>
             <div ref={findingsTable.bodyRef} className="overflow-x-auto flex-1 min-h-0">
-              <table className="min-w-full text-sm" data-testid="hygiene-findings-table">
-                <thead ref={findingsTable.theadRef} className="text-slate-400">
+              <Table className="min-w-full" data-testid="hygiene-findings-table">
+                <TableHead ref={findingsTable.theadRef}>
                   <tr className="whitespace-nowrap">
-                    <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.severity', 'Severity')}</th>
-                    <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.check', 'Check')}</th>
-                    <th className="px-3 py-2 text-left">Namespace</th>
-                    <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.object', 'Object')}</th>
-                    <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.message', 'Details')}</th>
+                    <Th>{tr('clusterHygiene.col.severity', 'Severity')}</Th>
+                    <Th>{tr('clusterHygiene.col.check', 'Check')}</Th>
+                    <Th>Namespace</Th>
+                    <Th>{tr('clusterHygiene.col.object', 'Object')}</Th>
+                    <Th>{tr('clusterHygiene.col.message', 'Details')}</Th>
                   </tr>
-                </thead>
-                <tbody>
+                </TableHead>
+                <TableBody>
                   {isLoading || (viewId && !viewed && !viewedError) ? (
-                    <tr>
-                      <td colSpan={FINDING_COLUMNS} className="p-6 text-center text-slate-400">
-                        <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('clusterHygiene.scanning', 'Scanning...')}</span>
-                      </td>
-                    </tr>
+                    <TableSkeletonRows columns={FINDING_COLUMNS} label={tr('clusterHygiene.scanning', 'Scanning…')} />
                   ) : findings.length === 0 && scanFailed ? null : findings.length === 0 ? (
-                    <tr><td colSpan={FINDING_COLUMNS} className="p-6 text-center text-slate-400" data-testid="hygiene-empty">
+                    <tr><td colSpan={FINDING_COLUMNS}>
                       {/* a report with findings that the filters or the search leave none of is not a clean report */}
-                      {(report?.findings.length ?? 0) > 0
-                        ? t('common.noSearchResults', { defaultValue: 'No results found.' })
-                        : tr('clusterHygiene.empty', 'Nothing to show.')}
+                      <ResultSection size="small"
+                        data-testid="hygiene-empty"
+                        title={(report?.findings.length ?? 0) > 0
+                          ? t('common.noSearchResults', { defaultValue: 'No results found.' })
+                          : tr('clusterHygiene.empty', 'Nothing to show.')}
+                      />
                     </td></tr>
                   ) : pagedFindings.map((f, i) => {
                     const onOpen = openFinding(f)
@@ -460,27 +476,27 @@ export default function ClusterHygiene() {
                       ref={i === 0 ? findingsTable.firstRowRef : undefined}
                       {...(onOpen ? openOnPress(onOpen) : {})}
                       data-openable={onOpen ? 'true' : 'false'}
-                      className={`border-t border-slate-700/60 text-slate-300 align-top ${onOpen ? 'cursor-pointer hover:bg-slate-700/30' : ''}`}
+                      className={`text-fg-neutral align-top ${onOpen ? 'cursor-pointer hover:bg-bg-neutral-weak/30' : ''}`}
                       data-testid="hygiene-finding-row"
                     >
-                      <td className="px-3 py-2">{badge(f)}</td>
-                      <td className="px-3 py-2">{checkTitle(f.check)}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">{f.namespace || '-'}</td>
-                      <td className="px-3 py-2">
-                        <span className="text-ink">{f.kind}/<wbr />{f.name}</span>
-                        {f.container && <span className="text-slate-400"> · {f.container}</span>}
-                        {f.pods && f.pods > 1 ? <span className="text-slate-500"> · {tr('clusterHygiene.pods', '{{count}} Pods', { count: f.pods })}</span> : null}
+                      <td className="px-4 py-2">{badge(f)}</td>
+                      <td className="px-4 py-2">{checkTitle(f.check)}</td>
+                      <td className="px-4 py-2 whitespace-nowrap">{f.namespace || '-'}</td>
+                      <td className="px-4 py-2">
+                        <span className="text-fg-neutral">{f.kind}/<wbr />{f.name}</span>
+                        {f.container && <span className="text-fg-neutral-muted"> · {f.container}</span>}
+                        {f.pods && f.pods > 1 ? <span className="text-fg-neutral-subtle"> · {tr('clusterHygiene.pods', '{{count}} Pods', { count: f.pods })}</span> : null}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-4 py-2">
                         <span className="block min-w-[200px] [overflow-wrap:anywhere]">{findingText(tr, f)}</span>
-                        {f.exempt && f.exempt_reason && <div className="text-xs text-slate-400 mt-0.5">{tr('clusterHygiene.exemptReason', 'Exempt: {{reason}}', { reason: f.exempt_reason })}</div>}
+                        {f.exempt && f.exempt_reason && <div className="text-xs text-fg-neutral-muted mt-0.5">{tr('clusterHygiene.exemptReason', 'Exempt: {{reason}}', { reason: f.exempt_reason })}</div>}
                       </td>
                     </tr>
                     )
                   })}
-                </tbody>
-                <AdaptiveTableFillerRows count={findingsPerPage - pagedFindings.length} columnCount={FINDING_COLUMNS} cellClassName="py-2" />
-              </table>
+                </TableBody>
+                <TableFillerRows count={findingsPerPage - pagedFindings.length} columnCount={FINDING_COLUMNS} cellClassName="py-2" />
+              </Table>
             </div>
             <ListPager
               columnsId="admin/cluster-hygiene#findings"
@@ -491,84 +507,84 @@ export default function ClusterHygiene() {
               onPageChange={(p) => setFindingsFirst((p - 1) * findingsPerPage)}
               testId="hygiene-pager"
             />
-          </div>
+          </Card>
         </>
       )}
 
       {tab === 'checks' && report && (
-        <div className="card flex-1 min-h-0 overflow-auto">
-          <table className="min-w-full text-sm" data-testid="hygiene-checks-table" data-list-bounded="check catalog">
-            <thead className="text-slate-400">
+        <Card className="flex-1 min-h-0 overflow-auto">
+          <Table className="min-w-full" data-testid="hygiene-checks-table" data-list-bounded="check catalog">
+            <TableHead>
               <tr className="whitespace-nowrap">
-                <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.check', 'Check')}</th>
-                <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.severity', 'Severity')}</th>
-                <th className="px-3 py-2 text-right">{tr('clusterHygiene.col.findings', 'Findings')}</th>
-                <th className="px-3 py-2 text-right">{tr('clusterHygiene.exempt', 'Exempt')}</th>
-                <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.refs', 'Basis')}</th>
+                <Th>{tr('clusterHygiene.col.check', 'Check')}</Th>
+                <Th>{tr('clusterHygiene.col.severity', 'Severity')}</Th>
+                <Th align="right">{tr('clusterHygiene.col.findings', 'Findings')}</Th>
+                <Th align="right">{tr('clusterHygiene.exempt', 'Exempt')}</Th>
+                <Th>{tr('clusterHygiene.col.refs', 'Basis')}</Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody>
               {report.checks.map((c) => (
-                <tr key={c.id} className={`border-t border-slate-700/60 ${c.applies === false ? 'text-slate-500' : 'text-slate-300'}`} data-testid="hygiene-check-row" data-applies={c.applies === false ? 'false' : 'true'}>
-                  <td className="px-3 py-2">
-                    <button onClick={() => { setCheck(c.id); setSeverity('all'); setTab('findings') }} className={`link-button text-left ${c.applies === false ? 'text-slate-400' : 'text-ink'}`}>{checkTitle(c.id)}</button>
-                    <div className="text-[11px] font-mono text-slate-500">
+                <tr key={c.id} className={`${c.applies === false ? 'text-fg-neutral-subtle' : 'text-fg-neutral'}`} data-testid="hygiene-check-row" data-applies={c.applies === false ? 'false' : 'true'}>
+                  <td className="px-4 py-2">
+                    <LinkButton tone="neutral" onClick={() => { setCheck(c.id); setSeverity('all'); setTab('findings') }} className={c.applies === false ? 'text-left' : 'text-left text-fg-neutral'}>{checkTitle(c.id)}</LinkButton>
+                    <div className="text-t1 font-mono text-fg-neutral-subtle">
                       {c.id}
                       {c.applies === false && c.since ? <span className="ml-2 font-sans">{tr('clusterHygiene.fromTarget', 'from target v1.{{since}}', { since: c.since })}</span> : null}
                     </div>
                   </td>
-                  <td className="px-3 py-2">{checkSeverity(c)}</td>
-                  <td className="px-3 py-2 text-right">{c.findings}</td>
-                  <td className="px-3 py-2 text-right">{c.exempt}</td>
-                  <td className="px-3 py-2 text-xs text-slate-400">{c.refs}</td>
+                  <td className="px-4 py-2">{checkSeverity(c)}</td>
+                  <td className="px-4 py-2 text-right">{c.findings}</td>
+                  <td className="px-4 py-2 text-right">{c.exempt}</td>
+                  <td className="px-4 py-2 text-xs text-fg-neutral-muted">{c.refs}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
       {tab === 'history' && (
-        <div ref={historyTable.containerRef} className="card flex-1 min-h-0 flex flex-col">
+        <Card {...{ ref: historyTable.containerRef }} fill>
           {historyError && historyHasRows && <RefreshFailure failure={failureOf(historyError, historyErrorAt)} className="px-3 pt-2" />}
           <div ref={historyTable.bodyRef} className="overflow-x-auto flex-1 min-h-0">
-            <table className="min-w-full text-sm" data-testid="hygiene-history-table">
-              <thead ref={historyTable.theadRef} className="text-slate-400">
+            <Table className="min-w-full" data-testid="hygiene-history-table">
+              <TableHead ref={historyTable.theadRef}>
                 <tr>
-                  <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.reviewedAt', 'Signed off')}</th>
-                  <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.reviewedBy', 'By')}</th>
-                  <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.note', 'Note')}</th>
-                  <th className="px-3 py-2 text-left">{tr('clusterHygiene.col.counts', 'Critical / warning / info / exempt')}</th>
-                  <th className="px-3 py-2" />
+                  <Th>{tr('clusterHygiene.col.reviewedAt', 'Signed off')}</Th>
+                  <Th>{tr('clusterHygiene.col.reviewedBy', 'By')}</Th>
+                  <Th>{tr('clusterHygiene.col.note', 'Note')}</Th>
+                  <Th>{tr('clusterHygiene.col.counts', 'Critical / warning / info / exempt')}</Th>
+                  <Th />
                 </tr>
-              </thead>
-              <tbody>
+              </TableHead>
+              <TableBody>
                 {historyLoading ? (
-                  <tr>
-                    <td colSpan={HISTORY_COLUMNS} className="p-6 text-center text-slate-400">
-                      <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('clusterHygiene.loading', 'Loading...')}</span>
-                    </td>
-                  </tr>
+                  <TableSkeletonRows columns={HISTORY_COLUMNS} label={tr('clusterHygiene.loading', 'Loading…')} />
                 ) : history.length === 0 ? (
-                  <tr><td colSpan={HISTORY_COLUMNS} className="p-6 text-center text-slate-400" data-testid={historyError ? 'hygiene-history-error' : undefined}>
-                    {historyError ? failureText(historyError) : tr('clusterHygiene.noHistory', 'This cluster has not been signed off yet.')}
+                  <tr><td colSpan={HISTORY_COLUMNS}>
+                    <ResultSection size="small"
+                      tone={historyError ? 'critical' : 'neutral'}
+                      data-testid={historyError ? 'hygiene-history-error' : undefined}
+                      title={historyError ? failureText(historyError) : tr('clusterHygiene.noHistory', 'This cluster has not been signed off yet.')}
+                    />
                   </td></tr>
                 ) : history.map((h, i) => (
-                  <tr key={h.id} ref={i === 0 ? historyTable.firstRowRef : undefined} className="border-t border-hairline text-slate-300" data-testid="hygiene-history-row">
-                    <td className="px-3 py-2 whitespace-nowrap text-ink" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
-                    <td className="px-3 py-2">{h.reviewed_by_email}</td>
-                    <td className="px-3 py-2">{h.note || '-'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{h.counts?.critical ?? '-'} / {h.counts?.warning ?? '-'} / {h.counts?.info ?? '-'} / {h.counts?.exempt ?? '-'}</td>
-                    <td className="px-3 py-2 text-right">
-                      <button onClick={() => { setViewId(h.id); setTab('findings') }} className="btn-row">
+                  <tr key={h.id} ref={i === 0 ? historyTable.firstRowRef : undefined} className="text-fg-neutral" data-testid="hygiene-history-row">
+                    <td className="px-4 py-2 whitespace-nowrap text-fg-neutral" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
+                    <td className="px-4 py-2">{h.reviewed_by_email}</td>
+                    <td className="px-4 py-2">{h.note || '-'}</td>
+                    <td className="px-4 py-2 whitespace-nowrap">{h.counts?.critical ?? '-'} / {h.counts?.warning ?? '-'} / {h.counts?.info ?? '-'} / {h.counts?.exempt ?? '-'}</td>
+                    <td className="px-4 py-2 text-right">
+                      <ActionButton size="xsmall" onClick={() => { setViewId(h.id); setTab('findings') }}>
                         {tr('clusterHygiene.open', 'Open')}
-                      </button>
+                      </ActionButton>
                     </td>
                   </tr>
                 ))}
-              </tbody>
-              <AdaptiveTableFillerRows count={historyTable.rowsPerPage - history.length} columnCount={HISTORY_COLUMNS} cellClassName="py-2" />
-            </table>
+              </TableBody>
+              <TableFillerRows count={historyTable.rowsPerPage - history.length} columnCount={HISTORY_COLUMNS} cellClassName="py-2" />
+            </Table>
           </div>
           <ListPager
             columnsId="admin/cluster-hygiene#history"
@@ -579,41 +595,40 @@ export default function ClusterHygiene() {
             onPageChange={(p) => setHistoryFirst((p - 1) * historyLimit)}
             testId="hygiene-history-pager"
           />
-        </div>
+        </Card>
       )}
 
-      {signWindow && (
-        <ModalFrame
-          size="md"
-          title={tr('clusterHygiene.signoff.title', 'Sign off this cluster')}
-          subtitle={tr('clusterHygiene.signoff.hint', 'Stores the report as it stands with your name, the time and your note. Fix or exempt findings first (annotations kubeast.io/hygiene-exempt and kubeast.io/hygiene-exempt-reason).')}
-          onClose={() => setSigning(false)}
-          busy={signoff.isPending}
-          testId="hygiene-signoff-panel"
-          footerStart={error ? <span className="text-red-300">{error}</span> : undefined}
-          footer={
-            <>
-              <button type="button" onClick={() => setSigning(false)} disabled={signoff.isPending} className={modalButton.cancel}>
-                {tr('common.cancel', 'Cancel')}
-              </button>
-              <button type="button" onClick={() => signoff.mutate()} disabled={signoff.isPending || !live} data-testid="hygiene-signoff" className={modalButton.primary}>
-                {signoff.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                {tr('clusterHygiene.signoff.button', 'Sign off')}
-              </button>
-            </>
-          }
-        >
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={2000}
-            rows={4}
-            placeholder={tr('clusterHygiene.signoff.notePlaceholder', 'Findings and actions taken (optional)')}
-            data-testid="hygiene-signoff-note"
-            className="field w-full"
-          />
-        </ModalFrame>
-      )}
-    </div>
+      <Dialog
+        open={signWindow}
+        size="md"
+        title={tr('clusterHygiene.signoff.title', 'Sign off this cluster')}
+        subtitle={tr('clusterHygiene.signoff.hint', 'Stores the report as it stands with your name, the time and your note. Fix or exempt findings first (annotations kubeast.io/hygiene-exempt and kubeast.io/hygiene-exempt-reason).')}
+        onClose={() => setSigning(false)}
+        busy={signoff.isPending}
+        testId="hygiene-signoff-panel"
+        footerStart={error ? <span className="text-fg-critical-contrast">{error}</span> : undefined}
+        footer={
+          <>
+            <ActionButton size="small" className="hit-area-40" onClick={() => setSigning(false)} disabled={signoff.isPending}>
+              {tr('common.cancel', 'Cancel')}
+            </ActionButton>
+            <ActionButton size="small" variant="brandSolid" onClick={() => signoff.mutate()} disabled={signoff.isPending || !live} loading={signoff.isPending} data-testid="hygiene-signoff">
+              <ShieldCheck className="w-4 h-4" />
+              {tr('clusterHygiene.signoff.button', 'Sign off')}
+            </ActionButton>
+          </>
+        }
+      >
+        <Textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={2000}
+          rows={4}
+          placeholder={tr('clusterHygiene.signoff.notePlaceholder', 'Findings and actions taken (optional)')}
+          data-testid="hygiene-signoff-note"
+          className="w-full"
+        />
+      </Dialog>
+    </PageShell>
   )
 }

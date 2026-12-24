@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
@@ -115,7 +115,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   }[action]
 
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={title}
       subtitle={`${namespace}/${name}`}
@@ -124,13 +124,13 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
       testId="workload-action-dialog"
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={run.isPending} data-testid="workload-action-cancel">
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={run.isPending} data-testid="workload-action-cancel">
             {blocked ? tr('common.close', 'Close') : tr('common.cancel', 'Cancel')}
-          </button>
+          </ActionButton>
           {!blocked && (
-            <button type="button" className={modalButton.primary} disabled={!ready || run.isPending} onClick={() => { run.reset(); run.mutate() }} data-testid="workload-action-confirm">
-              {run.isPending ? '...' : confirm}
-            </button>
+            <ActionButton size="small" variant="brandSolid" loading={run.isPending} disabled={!ready || run.isPending} onClick={() => { run.reset(); run.mutate() }} data-testid="workload-action-confirm">
+              {confirm}
+            </ActionButton>
           )}
         </>
       }
@@ -154,6 +154,6 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
         busy={run.isPending}
         error={run.error}
       />
-    </ModalFrame>
+    </Dialog>
   )
 }

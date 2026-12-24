@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it, vi } from 'vitest'
 import { AIMarkdown } from '@/components/AIMarkdown'
 import reportModal from '@/components/InvestigationReportModal.tsx?raw'

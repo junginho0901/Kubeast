@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ metrics: { state: 'on', shared: false, namespa
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => ({ metrics: state.metrics }) }))
-vi.mock('@/services/api/client', () => ({ client: { get: state.get } }))
+vi.mock(import('@/services/api/client'), async (importOriginal) => ({ ...(await importOriginal()), client: { get: state.get } as never }))
 vi.mock('../api', () => ({ queryApi: { instant: state.instant } }))
 
 import { createElement } from 'react'

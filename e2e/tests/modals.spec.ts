@@ -175,7 +175,7 @@ test.describe('modal windows', () => {
     await page.goto('/?cluster=self')
     const quick = (label: string) => () => page.locator('button').filter({ hasText: label }).first().click()
     const windows = [
-      { title: 'Pods', open: () => page.getByTestId('stat-pods').click(), search: 'Search...' },
+      { title: 'Pods', open: () => page.getByTestId('stat-pods').click(), search: 'Search…' },
       { title: 'Issues', open: quick('Check issues') },
       { title: 'Storage analysis', open: quick('Storage analysis') },
       { title: 'Optimization suggestions', open: quick('Optimization suggestions') },
@@ -187,7 +187,7 @@ test.describe('modal windows', () => {
       if (w.search) {
         const box = page.getByPlaceholder(w.search, { exact: true })
         await box.fill('e2e-close-name')
-        await page.getByRole('button', { name: 'Clear the search', exact: true }).click()
+        await page.getByRole('button', { name: 'Clear', exact: true }).click()
         await expect(box, `${w.title}: the search is cleared`).toHaveValue('')
       }
       const close = page.getByRole('button', { name: 'Close', exact: true })

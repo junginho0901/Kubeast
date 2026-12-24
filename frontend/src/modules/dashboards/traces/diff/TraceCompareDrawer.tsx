@@ -1,11 +1,13 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { GitCompareArrows } from 'lucide-react'
+import { GitCompareArrows } from '@/components/ui/icons'
 
 import { useCluster } from '@/contexts/ClusterContext'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
 import '../../strings'
 import { queryApi } from '../../api'
 import { dashboardQueries, traceKey } from '../../queries'
@@ -37,24 +39,24 @@ export default function TraceCompareDrawer() {
   const failed = reads.find((r) => r.error)
   const [ra, rb] = reads
   return (
-    <ModalFrame
+    <Dialog
       title={t('dashboards.traces.compare.title')}
       icon={<GitCompareArrows aria-hidden className="h-5 w-5" />}
       size="lg"
       body="scroll"
       onClose={close}
-      footer={<button type="button" className={modalButton.cancel} onClick={close} data-testid="trace-compare-close">{t('dashboards.traces.close')}</button>}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={close} data-testid="trace-compare-close">{t('dashboards.traces.close')}</ActionButton>}
       testId="trace-compare"
     >
-      {!cluster ? <p className="text-sm text-slate-400">{t('dashboards.traces.noCluster')}</p>
-        : failed ? <p className="text-sm text-notice-text-failed" role="alert" data-testid="trace-compare-error">{t('dashboards.traces.failed', { reason: errorText(failed.error) })}</p>
-          : !ra?.data || !rb?.data ? <p className="text-sm text-slate-400" data-testid="trace-compare-loading">{t('dashboards.traces.loading')}</p>
+      {!cluster ? <ResultSection size="small" title={t('dashboards.traces.noCluster')} />
+        : failed ? <ResultSection size="small" tone="critical" title={t('dashboards.traces.failed', { reason: errorText(failed.error) })} data-testid="trace-compare-error" />
+          : !ra?.data || !rb?.data ? <LoadingSection size={24} label={t('dashboards.traces.loading')} testId="trace-compare-loading" />
             : (
               <div className="flex flex-col gap-3">
                 <TraceDiffTable a={ra.data} b={rb.data} />
                 <TraceInsights traces={[ra.data, rb.data]} cluster={cluster} />
               </div>
             )}
-    </ModalFrame>
+    </Dialog>
   )
 }

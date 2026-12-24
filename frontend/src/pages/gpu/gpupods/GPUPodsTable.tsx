@@ -9,20 +9,20 @@
 // min-w-[1090px].
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { GPUPodInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { failureText } from '@/utils/failureText'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
 import { formatAge, getStatusColor, type SortKey } from './gpuPodsHelpers'
 import { vendorNames, type PodGpuUsage } from '../gpuNumbers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -81,7 +81,7 @@ export function GPUPodsTable({
   tr,
 }: Props) {
   const notAnswering = metricsFailure ? tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) }) : null
-  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuPods.table.gpuUtil', 'GPU util'), notAnswering, failureText(metricsFailure)) : null)
+  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuPods.table.gpuUtil', 'GPU utilization'), notAnswering, failureText(metricsFailure)) : null)
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
       setSortKey(key)
@@ -96,63 +96,40 @@ export function GPUPodsTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc' ? (
-      <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-    )
-  }
-
   // the two metric columns stay while Prometheus did not answer: their header says why they hold no number
   const columnCount = metricsAvailable || !!metricsFailure ? 9 : 7
 
   return (
-    <div ref={tableContainerRef} className={`card flex flex-col ${showCharts ? 'min-h-[420px]' : 'flex-1 min-h-0'}`}>
+    <Card ref={tableContainerRef} fill={!showCharts} className={showCharts ? 'flex min-h-[420px] flex-col' : undefined}>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1090px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1090} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="col-low text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('namespace')}>
-                <SortButton>{tr('gpuPods.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[260px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('gpuPods.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('node_name')}>
-                <SortButton>{tr('gpuPods.table.node', 'Node')}{renderSortIcon('node_name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('gpu_requested')}>
-                <SortButton>{tr('gpuPods.table.gpus', 'GPUs')}{renderSortIcon('gpu_requested')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('gpu_vendor')}>
-                <SortButton>{tr('gpuPods.table.vendor', 'Vendor')}{renderSortIcon('gpu_vendor')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('gpuPods.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('gpuPods.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th low width={150} {...sortHead('namespace')} sort={sortKey === 'namespace' && sortDir}>{tr('gpuPods.table.namespace', 'Namespace')}</Th>
+              <Th width={260} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('gpuPods.table.name', 'Name')}</Th>
+              <Th width={200} {...sortHead('node_name')} sort={sortKey === 'node_name' && sortDir}>{tr('gpuPods.table.node', 'Node')}</Th>
+              <Th width={100} {...sortHead('gpu_requested')} sort={sortKey === 'gpu_requested' && sortDir}>{tr('gpuPods.table.gpus', 'GPUs')}</Th>
+              <Th width={110} {...sortHead('gpu_vendor')} sort={sortKey === 'gpu_vendor' && sortDir}>{tr('gpuPods.table.vendor', 'Vendor')}</Th>
+              <Th width={130} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('gpuPods.table.status', 'Status')}</Th>
+              <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('gpuPods.table.age', 'Age')}</Th>
               {metricsAvailable && (
                 <>
-                  <th className="text-left py-3 px-4 w-[140px]">
-                    {tr('gpuPods.table.gpuUtil', 'GPU util')}
-                  </th>
-                  <th className="text-left py-3 px-4 w-[140px]">
-                    {tr('gpuPods.table.memUtil', 'Mem util')}
-                  </th>
+                  <Th width={140}>
+                    {tr('gpuPods.table.gpuUtil', 'GPU utilization')}
+                  </Th>
+                  <Th width={140}>
+                    {tr('gpuPods.table.memUtil', 'Memory utilization')}
+                  </Th>
                 </>
               )}
               {!!metricsFailure && (
-                <th colSpan={2} className="text-left py-3 px-4 w-[280px] text-xs font-normal break-words" data-testid="gpu-pods-metrics-not-answering">
+                <Th colSpan={2}  data-testid="gpu-pods-metrics-not-answering" width={280} className="text-xs font-normal break-words">
                   {notAnswering}
-                </th>
+                </Th>
               )}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedPods.map((pod, idx) => {
               const podKey = `${pod.namespace}/${pod.name}`
               const podMetric = podMetricsMap.get(podKey)
@@ -160,16 +137,16 @@ export function GPUPodsTable({
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={podKey}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({ kind: 'Pod', name: pod.name, namespace: pod.namespace }))}
               >
                 <td className="col-low py-3 px-4 text-xs font-mono" title={pod.namespace}><span className="block truncate">{pod.namespace}</span></td>
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{pod.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{pod.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{pod.node_name || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{pod.gpu_requested}</td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{vendorNames(pod.gpu_vendors) || '-'}</span></td>
                 <td className="py-3 px-4">
-                  <span className={`badge ${getStatusColor(pod.status)}`}>{pod.status}</span>
+                  <Badge tone={getStatusColor(pod.status)}>{pod.status}</Badge>
                 </td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(pod.created_at)}</td>
                 {metricsAvailable && (
@@ -177,63 +154,45 @@ export function GPUPodsTable({
                     <td className="py-3 px-4">
                       {podMetric && podMetric.gpu_util !== null ? (
                         <div className="flex items-center gap-2">
-                          <div className="progress w-16 h-2">
-                            <div
-                              className={`h-full rounded-full ${podMetric.gpu_util >= 80 ? 'bg-red-500' : podMetric.gpu_util >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                              style={{ width: `${Math.min(podMetric.gpu_util, 100)}%` }}
-                            />
-                          </div>
+                          <ProgressBar aria-label={`${pod.name} ${tr('gpuDashboardPage.realtime.core', 'Core')}`} className="w-16 h-2" value={podMetric.gpu_util} tone={podMetric.gpu_util >= 80 ? 'critical' : podMetric.gpu_util >= 50 ? 'warning' : 'brand'} />
                           <span className="text-xs font-mono">{Math.round(podMetric.gpu_util)}%</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-500">-</span>
+                        <span className="text-xs text-fg-neutral-subtle">-</span>
                       )}
                     </td>
                     <td className="py-3 px-4">
                       {podMetric && podMetric.memory_util_percent !== null ? (
                         <div className="flex items-center gap-2">
-                          <div className="progress w-16 h-2">
-                            <div
-                              className={`h-full rounded-full ${podMetric.memory_util_percent >= 80 ? 'bg-red-500' : podMetric.memory_util_percent >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                              style={{ width: `${Math.min(podMetric.memory_util_percent, 100)}%` }}
-                            />
-                          </div>
+                          <ProgressBar aria-label={`${pod.name} ${tr('gpuDashboardPage.realtime.mem', 'Mem')}`} className="w-16 h-2" value={podMetric.memory_util_percent} tone={podMetric.memory_util_percent >= 80 ? 'critical' : podMetric.memory_util_percent >= 50 ? 'warning' : 'brand'} />
                           <span className="text-xs font-mono">{Math.round(podMetric.memory_util_percent)}%</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-500">-</span>
+                        <span className="text-xs text-fg-neutral-subtle">-</span>
                       )}
                     </td>
                   </>
                 )}
                 {!!metricsFailure && (
                   <>
-                    <td className="py-3 px-4"><span className="text-xs text-slate-500">-</span></td>
-                    <td className="py-3 px-4"><span className="text-xs text-slate-500">-</span></td>
+                    <td className="py-3 px-4"><span className="text-xs text-fg-neutral-subtle">-</span></td>
+                    <td className="py-3 px-4"><span className="text-xs text-fg-neutral-subtle">-</span></td>
                   </>
                 )}
               </tr>
               )
             })}
             {isLoading && (
-              <tr>
-                <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={columnCount} label={tr('common.loading', 'Loading…')} />
             )}
             {sortedPodsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={columnCount} resource="gpu" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedPods.length} columnCount={columnCount} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedPods.length} columnCount={columnCount} />
+        </Table>
       </div>
       <ListPager columnsId="gpu/pods" currentPage={currentPage} totalPages={totalPages} total={sortedPodsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

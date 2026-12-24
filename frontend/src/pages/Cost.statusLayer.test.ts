@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -78,7 +78,7 @@ describe('Cost status layer', () => {
     const { html, layer } = open((qc) => qc.setQueryData(STATUS_KEY, { available: false, source: 'none', check_failed: true, refused: true, reason: 'services is forbidden', message: 'x' }))
     expect(html).toContain('cost-status-refused')
     expect(layer?.data).toMatchObject({ status_refused: 'services is forbidden' })
-    expect(html).toContain('read account was refused')
+    expect(html).toContain('refused the console&#x27;s read account')
     expect(layer?.summary).toContain("console's read account")
   })
   const heldFailure = (qc: QueryClient, key: unknown[]) => {

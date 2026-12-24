@@ -80,7 +80,7 @@ async function notLoading(page: Page): Promise<boolean> {
     const loading = await page.evaluate(() => {
       // not the sidebar, and not a pod's own mark in Cluster View (Terminating, ContainerCreating: podHealth.tsx), which
       // spins for as long as such a pod exists
-      const podMark = '.h-5.w-5.rounded-full.border-2.border-t-transparent:is(.border-amber-400, .border-primary-400)'
+      const podMark = '.h-5.w-5.rounded-full.border-2.border-t-transparent:is(.border-fg-warning, .border-fg-brand)'
       const spinning = [...document.querySelectorAll(`.animate-spin:not(${podMark})`)].some((e) => !e.closest('nav, aside') && (e as HTMLElement).getClientRects().length > 0)
       return { spinning, text: document.body.innerText }
     })

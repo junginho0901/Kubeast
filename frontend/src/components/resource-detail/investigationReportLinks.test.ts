@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 await vi.hoisted(async () => (await import('@/testing/fakeDom')).installFakeDom())
 import { act, createElement, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { byTestId, propsOf, walk, type FakeNode } from '@/testing/fakeDom'
 import { useModalStackEntry } from '@/hooks/useModalStack'

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FileSearch, RefreshCw, Siren } from 'lucide-react'
+import { FileSearch, RefreshCw, Siren } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import type { InvestigationSummary } from '@/services/api/investigations'
@@ -11,18 +11,26 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useFailedHold } from '../alerts/useFailedHold'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { alertInvestigationEnabled } from '@/utils/features'
-import CustomDropdown from '@/components/CustomDropdown'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import Select from '@/components/ui/Select'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
+import { TextField } from '@/components/ui/TextField'
 import InvestigationReportModal from '@/components/InvestigationReportModal'
-import { duration, severityClass, skipReason, statusClass } from '@/utils/investigationFormat'
+import { duration, investigationTone, severityClass, skipReason } from '@/utils/investigationFormat'
 import { formatWhen } from './accessRequestFormat'
 import { investigationsView } from './investigationsView'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { utcTitle } from '@/utils/time'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { unlessRefused } from '@/services/queryDefaults'
 import { isImeKey } from '@/utils/ime'
@@ -101,35 +109,30 @@ export default function Investigations() {
   } : null, [data, total, shownFilter, shownPage, rows])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-start gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="callout p-2 block">
-            <Siren className="w-6 h-6 text-slate-400" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-semibold text-ink">{tr('investigations.title', 'Investigations')}</h1>
-            <p className="mt-1 text-sm text-slate-400">
-              {tr('investigations.subtitle', 'What the AI found with read-only tools when an alert came in (Alertmanager or Grafana). Opening a report is audited.')}
-            </p>
-          </div>
-        </div>
-        <button type="button" onClick={() => refetch()} className="btn btn-primary seed-secondary flex items-center gap-2">
-          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} /> {tr('investigations.refresh', 'Refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-start gap-3 shrink-0"
+        title={<span className="flex items-center gap-2"><Siren className="w-6 h-6 text-fg-neutral-muted" />{tr('investigations.title', 'Investigations')}</span>}
+        description={tr('investigations.subtitle', 'What the AI found with read-only tools when an alert came in (Alertmanager or Grafana). Opening a report is audited.')}
+        actions={
+          <ActionButton variant="brandSolid" hcPrimary onClick={() => refetch()} loading={isFetching}>
+            <RefreshCw className="w-4 h-4" /> {tr('investigations.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       {features.data && !alertInvestigationEnabled(features.data) && (
-        <div className="callout callout-warning shrink-0 block" data-testid="investigations-disabled">
+        <Callout tone="warning" className="shrink-0" data-testid="investigations-disabled">
           {tr('investigations.disabled', 'Alert investigation is off on this installation (features.alertInvestigation.enabled). Earlier reports stay listed.')}
-        </div>
+        </Callout>
       )}
 
       <RefreshFailure failure={rows.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} data-list-tall-head="" className="card flex-1 min-h-0 flex flex-col">
+      <Card {...{ ref: containerRef }} data-list-tall-head="" fill>
         <div className="flex flex-wrap items-end gap-3 mb-4 shrink-0">
           <div className="w-44">
-            <CustomDropdown
+            <Select
+              size="small"
               label={tr('investigations.filter.status', 'Status')}
               value={applied.status}
               onChange={(v) => {
@@ -142,88 +145,90 @@ export default function Investigations() {
               ]}
             />
           </div>
-          <div>
-            <label className="field-label">{tr('investigations.filter.cluster', 'Cluster')}</label>
-            <input
-              value={cluster}
-              onChange={(e) => setCluster(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !isImeKey(e)) applyCluster()
-              }}
-              placeholder={tr('investigations.filter.clusterPlaceholder', 'cluster ID')}
-              className="field w-48 h-9"
-              data-testid="investigations-cluster-filter"
-            />
-          </div>
-          <button
-            type="button"
+          <Field label={tr('investigations.filter.cluster', 'Cluster')}>
+            {(ids) => (
+              <TextField
+                {...ids}
+                size="small"
+                value={cluster}
+                onChange={(e) => setCluster(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !isImeKey(e)) applyCluster()
+                }}
+                placeholder={tr('investigations.filter.clusterPlaceholder', 'cluster ID')}
+                className="w-48"
+                data-testid="investigations-cluster-filter"
+              />
+            )}
+          </Field>
+          <ActionButton
+            variant="brandSolid"
+            size="small"
             onClick={applyCluster}
-            className="btn btn-primary h-9 py-0"
             data-testid="investigations-search"
           >
             {tr('investigations.filter.apply', 'Search')}
-          </button>
+          </ActionButton>
           {/* kept in place while hidden, so the row does not move when it shows */}
-          <span className={`h-9 flex items-center text-xs text-amber-400 ${clusterPending ? '' : 'invisible'}`} aria-hidden={!clusterPending} data-testid="investigations-cluster-pending">
-            {tr('investigations.filter.pending', 'Not applied yet — press Search or Enter.')}
+          <span className={`h-9 flex items-center text-xs text-fg-warning ${clusterPending ? '' : 'invisible'}`} aria-hidden={!clusterPending} data-testid="investigations-cluster-pending">
+            {tr('investigations.filter.pending', 'Not applied yet: press Search or Enter.')}
           </span>
         </div>
 
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm" data-testid="investigations-table">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table data-testid="investigations-table">
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="px-3 py-2 text-left">{tr('investigations.col.received', 'Received')}</th>
-                <th className="px-3 py-2 text-left">{tr('investigations.col.cluster', 'Cluster')}</th>
-                <th className="px-3 py-2 text-left">{tr('investigations.col.alert', 'Alert')}</th>
-                <th className="px-3 py-2 text-left">{tr('investigations.col.namespace', 'Namespace')}</th>
-                <th className="px-3 py-2 text-left">{tr('investigations.col.status', 'Status')}</th>
-                <th className="px-3 py-2 text-right">{tr('investigations.col.repeats', 'Repeats')}</th>
-                <th className="px-3 py-2 text-right">{tr('investigations.col.tokens', 'Tokens')}</th>
-                <th className="px-3 py-2 text-right">{tr('investigations.col.duration', 'Duration')}</th>
-                <th className="px-3 py-2" />
+                <Th>{tr('investigations.col.received', 'Received')}</Th>
+                <Th>{tr('investigations.col.cluster', 'Cluster')}</Th>
+                <Th>{tr('investigations.col.alert', 'Alert')}</Th>
+                <Th>{tr('investigations.col.namespace', 'Namespace')}</Th>
+                <Th>{tr('investigations.col.status', 'Status')}</Th>
+                <Th align="right">{tr('investigations.col.repeats', 'Repeats')}</Th>
+                <Th align="right">{tr('investigations.col.tokens', 'Tokens')}</Th>
+                <Th align="right">{tr('investigations.col.duration', 'Duration')}</Th>
+                <Th />
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody>
               {isLoading ? (
-                <tr><td colSpan={COLUMNS} className="px-3 py-6 text-center text-slate-500">{tr('investigations.loading', 'Loading…')}</td></tr>
+                <TableSkeletonRows columns={COLUMNS} label={tr('investigations.loading', 'Loading…')} />
               ) : rows.length === 0 ? (
-                <TableEmptyRow colSpan={COLUMNS} resource="investigations" error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-slate-400" />
+                <TableEmptyRow colSpan={COLUMNS} resource="investigations" error={listError} onRetry={() => void refetch()} />
               ) : (
                 rows.map((r, idx) => (
-                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline" data-testid={`investigation-row-${r.id}`}>
-                    <td className="px-3 py-2 text-slate-300 whitespace-nowrap" title={utcTitle(r.received_at)}>{formatWhen(r.received_at)}</td>
-                    <td className="px-3 py-2 text-slate-300 whitespace-nowrap">{r.cluster}</td>
-                    <td className="px-3 py-2">
-                      <span className="block max-w-[260px] truncate font-medium text-slate-100" title={r.alertname}>{r.alertname || '-'}</span>
-                      <span className={`text-xs ${severityClass[r.severity] ?? 'text-slate-400'}`}>{r.severity || '-'}</span>
+                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} data-testid={`investigation-row-${r.id}`}>
+                    <td className="px-4 py-2 text-fg-neutral whitespace-nowrap" title={utcTitle(r.received_at)}>{formatWhen(r.received_at)}</td>
+                    <td className="px-4 py-2 text-fg-neutral whitespace-nowrap">{r.cluster}</td>
+                    <td className="px-4 py-2">
+                      <span className="block max-w-[260px] truncate font-medium text-fg-neutral" title={r.alertname}>{r.alertname || '-'}</span>
+                      <span className={`text-xs ${severityClass[r.severity] ?? 'text-fg-neutral-muted'}`}>{r.severity || '-'}</span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs text-slate-300 whitespace-nowrap">{r.namespace || '-'}</td>
-                    <td className="px-3 py-2">
-                      <span className={`badge border ${statusClass[r.status] ?? ''}`} title={statusTitle(r)}>
+                    <td className="px-4 py-2 font-mono text-xs text-fg-neutral whitespace-nowrap">{r.namespace || '-'}</td>
+                    <td className="px-4 py-2">
+                      <Badge tone={investigationTone[r.status]} title={statusTitle(r)}>
                         {tr(`investigations.status.${r.status}`, r.status)}
-                      </span>
+                      </Badge>
                     </td>
-                    <td className="px-3 py-2 text-right text-slate-300">{r.repeat_count}</td>
-                    <td className="px-3 py-2 text-right text-slate-300 whitespace-nowrap">{r.total_tokens ?? '-'}</td>
-                    <td className="px-3 py-2 text-right text-slate-300 whitespace-nowrap">{duration(r.duration_ms)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <button
-                        type="button"
+                    <td className="px-4 py-2 text-right text-fg-neutral">{r.repeat_count}</td>
+                    <td className="px-4 py-2 text-right text-fg-neutral whitespace-nowrap">{r.total_tokens ?? '-'}</td>
+                    <td className="px-4 py-2 text-right text-fg-neutral whitespace-nowrap">{duration(r.duration_ms)}</td>
+                    <td className="px-4 py-2 text-right">
+                      <ActionButton
+                        size="xsmall"
                         onClick={() => open(r.id)}
                         disabled={r.status === 'queued' || r.status === 'running'}
                         data-testid={`investigation-open-${r.id}`}
-                        className="btn-row disabled:opacity-40"
                       >
                         <FileSearch className="w-3.5 h-3.5" /> {tr('investigations.open', 'Report')}
-                      </button>
+                      </ActionButton>
                     </td>
                   </tr>
                 ))
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - rows.length} columnCount={COLUMNS} cellClassName="py-2" />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - rows.length} columnCount={COLUMNS} cellClassName="py-2" />
+          </Table>
         </div>
 
         <ListPager
@@ -235,9 +240,9 @@ export default function Investigations() {
           onPageChange={(p) => setFirstRow((p - 1) * view.limit)}
           testId="investigations-pager"
         />
-      </div>
+      </Card>
 
       {openId && <InvestigationReportModal id={openId} load={() => api.getInvestigation(openId)} onClose={() => open(null)} />}
-    </div>
+    </PageShell>
   )
 }

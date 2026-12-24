@@ -154,7 +154,7 @@ async function namespaceControl(page: Page, shown: string): Promise<{ pick: (ns:
   const helm = page.getByTestId('helm-namespace')
   const trigger: Locator = (await helm.count())
     ? helm
-    : page.locator('main div.relative > button:has(svg.lucide-chevron-down)').filter({ hasText: exactly(shown) }).first()
+    : page.locator('main div.relative > button:has(svg[data-icon="chevron-down"])').filter({ hasText: exactly(shown) }).first()
   await expect(trigger, `the namespace picker shows ${shown}`).toHaveText(exactly(shown), { timeout: 15_000 })
   await trigger.evaluate((el) => el.setAttribute('data-sg-probe', 'ns'))
   return {
@@ -729,7 +729,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     const sse = (content: string) => `data: ${JSON.stringify({ content })}\n\ndata: [DONE]\n\n`
     const chat = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/chat$/.test(u.pathname))
     const floating = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/floating-chat$/.test(u.pathname))
-    const AI_STOP = '[data-testid="chat-input"] ~ button.bg-red-600'
+    const AI_STOP = '[data-testid="chat-input"] ~ button.bg-bg-critical-solid-pressed'
     const FLOATING_STOP = '[data-testid="floating-chat-stop"]'
     const openFloating = async () => {
       await page.getByRole('button', { name: /Open AI Chat|AI Chat 열기/i }).click({ timeout: 20_000 })

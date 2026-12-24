@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { Box, X } from 'lucide-react'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Box } from '@/components/ui/icons'
+import { Dialog } from '@/components/ui/Dialog'
 import { useAIContext } from '@/hooks/useAIContext'
 import { PodDetailTabs } from './PodDetailTabs'
 import { PodDetailTabBody } from './PodDetailTabBody'
@@ -22,7 +22,7 @@ interface Props {
 }
 
 export function PodDetailModal({ canExec, manifest, describeData, describeError, podRead = 'none' }: Props) {
-  const { selectedPod, closeDetailModal, activeTab, tr } = useClusterView()
+  const { selectedPod, closeDetailModal, activeTab } = useClusterView()
 
   const reading = podRead === 'reading'
   const layer = useMemo(
@@ -34,31 +34,18 @@ export function PodDetailModal({ canExec, manifest, describeData, describeError,
   if (!selectedPod) return null
 
   return (
-    <ModalOverlay onClose={closeDetailModal}>
-      <div
-        className="dialog max-w-6xl w-full h-[90vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-5 py-4 border-b border-hairline flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <Box className="w-5 h-5 text-slate-400 shrink-0" />
-            <div className="min-w-0">
-              <h2 className="text-lg font-semibold text-ink break-all">{selectedPod.name}</h2>
-              <p className="text-sm text-slate-400 break-all">{selectedPod.namespace}</p>
-            </div>
-          </div>
-          <button
-            onClick={closeDetailModal}
-            className="btn-icon shrink-0 hit-area-40"
-            aria-label={tr('common.close', 'Close')}
-          >
-            <X className="w-5 h-5 text-slate-400" />
-          </button>
-        </div>
-
-        <PodDetailTabs canExec={canExec} />
-        <PodDetailTabBody manifest={manifest} describeData={describeData} describeError={describeError} podRead={podRead} />
-      </div>
-    </ModalOverlay>
+    <Dialog
+      size="xwide"
+      fill={90}
+      keepChat
+      onClose={closeDetailModal}
+      icon={<Box className="w-5 h-5 text-fg-neutral-muted shrink-0 mt-1" />}
+      title={selectedPod.name}
+      subtitle={selectedPod.namespace}
+      footer={null}
+    >
+      <PodDetailTabs canExec={canExec} />
+      <PodDetailTabBody manifest={manifest} describeData={describeData} describeError={describeError} podRead={podRead} />
+    </Dialog>
   )
 }

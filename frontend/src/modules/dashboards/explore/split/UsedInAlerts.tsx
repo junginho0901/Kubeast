@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
 import '../../strings'
 import { mayAskRules, readAlertRulesUsing } from './alertRulesUsing'
 import type { RuleRow } from '../../alerts/rules/rulesModel'
@@ -39,15 +40,15 @@ export default function UsedInAlerts({ store, expr, cluster, limited }: Props) {
   }
   return (
     <div className="flex flex-col gap-1" data-testid="explore-used-alerts">
-      <button type="button" className="btn-row self-start" onClick={ask} disabled={state.kind === 'reading'} data-testid="explore-used-alerts-ask">
+      <ActionButton size="xsmall" className="self-start" onClick={ask} disabled={state.kind === 'reading'} loading={state.kind === 'reading'} data-testid="explore-used-alerts-ask">
         {t('dashboards.explore.usedInAlerts.ask')}
-      </button>
-      {state.kind === 'failed' && <p className="text-xs text-notice-text-failed" role="alert" data-testid="explore-used-alerts-failed">{t('dashboards.explore.usedInAlerts.failed')}</p>}
-      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-slate-400" role="status" data-testid="explore-used-alerts-none">{t('dashboards.explore.usedInAlerts.none')}</p>}
+      </ActionButton>
+      {state.kind === 'failed' && <p className="text-xs text-fg-critical" role="alert" data-testid="explore-used-alerts-failed">{t('dashboards.explore.usedInAlerts.failed')}</p>}
+      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-alerts-none">{t('dashboards.explore.usedInAlerts.none')}</p>}
       {state.kind === 'done' && state.items.length > 0 && (
         <ul className="flex flex-col gap-0.5" aria-label={t('dashboards.explore.usedInAlerts.list')} data-testid="explore-used-alerts-list">
           {state.items.map((r) => (
-            <li key={r.key} className="text-sm text-ink" data-testid="explore-used-alerts-row">
+            <li key={r.key} className="text-sm text-fg-neutral" data-testid="explore-used-alerts-row">
               {r.name}{r.group ? ` · ${r.group}` : ''}
             </li>
           ))}

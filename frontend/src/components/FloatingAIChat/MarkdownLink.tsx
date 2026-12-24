@@ -35,7 +35,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
   // a footnote and its reference are on this page
   if (href?.startsWith('#')) {
     return (
-      <a {...rest} href={href} className="text-primary-400 underline hover:text-primary-300">
+      <a {...rest} href={href} className="text-fg-brand underline hover:text-fg-brand-contrast">
         {children}
       </a>
     )
@@ -45,7 +45,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
     const parsed = parseResourceLink(href)
     if (!parsed) {
       // 유효하지 않은 링크 — 텍스트만 렌더 (XSS/오탐 방어)
-      return <span className="text-slate-400">{children}</span>
+      return <span className="text-fg-neutral-muted">{children}</span>
     }
     // the drawer would open the selected cluster's object of that name, with its Delete and Restart
     // a cluster not known leaves one place to point at when the person has only one
@@ -54,7 +54,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
       return (
         <>
           <span>{children}</span>
-          <span className="text-xs text-slate-400" data-testid="link-other-cluster">
+          <span className="text-xs text-fg-neutral-muted" data-testid="link-other-cluster">
             {!writtenOn
               ? ` (${t('common.linkClusterUnknown', { defaultValue: 'cluster not known: open it from its list' })})`
               : clusters && !clusters.some((c) => c.id === writtenOn)
@@ -77,7 +77,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
         {...rest}
         href={href}
         onClick={handleClick}
-        className="text-primary-400 underline decoration-dotted hover:text-primary-300"
+        className="text-fg-brand underline decoration-dotted hover:text-fg-brand-contrast"
       >
         {children}
       </a>
@@ -91,7 +91,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary-400 underline hover:text-primary-300"
+      className="text-fg-brand underline hover:text-fg-brand-contrast"
     >
       {children}
     </a>
@@ -101,7 +101,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
   return (
     <>
       {link}
-      <span className="text-xs text-slate-400" data-testid="link-host">{` (${host})`}</span>
+      <span className="text-xs text-fg-neutral-muted" data-testid="link-host">{` (${host})`}</span>
     </>
   )
 }

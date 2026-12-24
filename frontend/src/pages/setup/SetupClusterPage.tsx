@@ -1,4 +1,11 @@
-import { CheckCircle2, Database, UploadCloud } from 'lucide-react'
+import { CheckCircle2, Database } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import FilePicker from '@/components/ui/FilePicker'
+import { SelectBox, SelectBoxGroup } from '@/components/ui/SelectBox'
+import { Textarea } from '@/components/ui/TextField'
 import type { SetupMode } from './types'
 
 interface SetupClusterPageProps {
@@ -45,101 +52,83 @@ export default function SetupClusterPage({
     >
       {/* header */}
       <div className="space-y-2">
-        <div className="badge badge-neutral gap-2">
-          <div className="h-2 w-2 rounded-full bg-primary-500" />
+        <Badge icon={<span className="h-2 w-2 rounded-full bg-bg-brand-solid-muted" />}>
           {tr('setup.badge', 'Initial cluster setup')}
-        </div>
-        <h1 className="text-3xl font-semibold">
+        </Badge>
+        <h1 className="text-screen-title">
           {tr('setup.title', 'Connect a Kubernetes cluster')}
         </h1>
-        <p className="text-sm text-slate-400">
-          {tr('setup.subtitle', 'Choose the cluster to manage before signing in.')}
+        <p className="text-sm text-fg-neutral-muted">
+          {tr('setup.subtitle', 'Choose the cluster to manage.')}
         </p>
       </div>
 
       {/* mode selector */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <button
-          type="button"
-          data-testid="setup-option-in-cluster"
-          onClick={() => !inClusterOff && setMode('in_cluster')}
+      <SelectBoxGroup className="md:grid-cols-2">
+        <SelectBox
+          testId="setup-option-in-cluster"
+          selected={mode === 'in_cluster'}
+          onSelect={() => !inClusterOff && setMode('in_cluster')}
           disabled={inClusterOff}
-          data-chosen={mode === 'in_cluster'}
-          className="choice-card p-4 text-left disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <CheckCircle2 className="h-4 w-4 text-primary-400" />
-            {tr('setup.option.incluster.title', 'Use this cluster')}
-          </div>
-          <p className="mt-2 text-xs text-slate-200">
-            {inClusterOff
-              ? tr('cluster.register.selfDockerDisabled', 'Not available in docker mode')
-              : tr('setup.option.incluster.desc', 'Manage the cluster where this solution is installed.')}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode('external')}
-          data-chosen={mode === 'external'}
-          className="choice-card p-4 text-left"
-        >
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Database className="h-4 w-4 text-slate-400" />
-            {tr('setup.option.external.title', 'Connect external cluster')}
-          </div>
-          <p className="mt-2 text-xs text-slate-200">
-            {tr('setup.option.external.desc', 'Provide a kubeconfig to connect another cluster.')}
-          </p>
-        </button>
-      </div>
+          media={<CheckCircle2 className="h-4 w-4 shrink-0 text-fg-brand" />}
+          title={tr('setup.option.incluster.title', 'Use this cluster')}
+          description={inClusterOff
+            ? tr('cluster.register.selfDockerDisabled', 'Not available in docker mode.')
+            : tr('setup.option.incluster.desc', 'Manage the cluster where this solution is installed.')}
+        />
+        <SelectBox
+          selected={mode === 'external'}
+          onSelect={() => setMode('external')}
+          media={<Database className="h-4 w-4 shrink-0 text-fg-neutral-muted" />}
+          title={tr('setup.option.external.title', 'Connect external cluster')}
+          description={tr('setup.option.external.desc', 'Provide a kubeconfig to connect another cluster.')}
+        />
+      </SelectBoxGroup>
 
       {/* kubeconfig input */}
       {mode === 'external' && (
-        <div className="card">
+        <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm font-semibold">
               {tr('setup.external.title', 'Kubeconfig')}
             </div>
-            <label className="btn-row cursor-pointer">
-              <UploadCloud className="h-4 w-4" />
-              {tr('setup.external.upload', 'Upload file')}
-              <input
-                type="file"
-                accept=".yaml,.yml,.conf,.txt"
-                className="hidden"
-                onChange={(e) => handleFileUpload(e.target.files?.[0])}
-              />
-            </label>
+            <FilePicker
+              kind="kubeconfig"
+              variant="button"
+              accept=".yaml,.yml,.conf,.txt"
+              label={tr('setup.external.upload', 'Upload file')}
+              onFile={handleFileUpload}
+            />
           </div>
-          <textarea
-            className="field mt-3 h-48 w-full text-xs"
-            placeholder={tr('setup.external.placeholder', 'Paste kubeconfig content here...')}
+          <Textarea
+            className="mt-3 h-48 w-full"
+            placeholder={tr('setup.external.placeholder', 'Paste kubeconfig content here…')}
             value={kubeconfigText}
             onChange={(e) => setKubeconfigText(e.target.value)}
           />
-        </div>
+        </Card>
       )}
 
       {/* error */}
       {error && (
-        <div className="callout callout-critical text-xs block">
+        <Callout tone="critical" className="text-xs">
           {error}
-        </div>
+        </Callout>
       )}
 
       {/* submit */}
       <div className="flex justify-end">
-        <button
-          type="button"
+        <ActionButton
+          variant="brandSolid"
+          size="large"
           onClick={onSubmit}
+          progressWords loading={isBusy}
           disabled={!canSubmit || isBusy || isLoadingStatus}
-          className="btn btn-primary"
         >
           {isBusy
-            ? tr('setup.submitLoading', 'Applying...')
+            ? tr('setup.submitLoading', 'Applying…')
             : tr('setup.submit', 'Continue')}
-        </button>
+        </ActionButton>
       </div>
     </div>
   )

@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import CustomDropdown from '@/components/CustomDropdown'
+import { Box } from '@/components/ui/Box'
+import Select from '@/components/ui/Select'
 
 import { hourChoices, hourLabel } from '../temporary'
 import { Toggle } from './controls'
@@ -14,17 +15,17 @@ export default function TemporaryChoice({ hours, maxHours, onChange }: { hours: 
   const choices = hourChoices(maxHours)
   if (choices.length === 0) return null
   return (
-    <div className="box flex flex-col gap-2 p-3" data-testid="settings-temporary">
+    <Box padding="sm" className="flex flex-col gap-2" data-testid="settings-temporary">
       <Toggle on={hours !== null} onChange={(on) => onChange(on ? choices[Math.min(2, choices.length - 1)] : null)} testId="settings-temporary-on">
         {t('dashboards.temporary.make')}
       </Toggle>
-      <p className="text-xs text-slate-400">{t('dashboards.temporary.makeHint', { max: maxHours })}</p>
+      <p className="text-xs text-fg-neutral-muted">{t('dashboards.temporary.makeHint', { max: maxHours })}</p>
       {hours !== null && (
         <div className="flex items-center gap-2">
-          <label htmlFor={id} className="text-xs font-semibold text-ink">{t('dashboards.temporary.hours')}</label>
-          <CustomDropdown
+          <label htmlFor={id} className="text-xs font-semibold text-fg-neutral">{t('dashboards.temporary.hours')}</label>
+          <Select
             id={id}
-            size="sm"
+            size="xsmall"
             placement="auto"
             className="w-40"
             value={String(hours)}
@@ -37,6 +38,6 @@ export default function TemporaryChoice({ hours, maxHours, onChange }: { hours: 
           />
         </div>
       )}
-    </div>
+    </Box>
   )
 }

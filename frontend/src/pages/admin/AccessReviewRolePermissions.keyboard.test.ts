@@ -12,8 +12,8 @@ vi.mock('react-dom', async (original) => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options: { defaultValue: string }) => options.defaultValue }) }))
 vi.mock('@/hooks/useModalStack', () => ({ useModalStackEntry: () => ({ isTop: () => ui.top, zIndex: 1200 }) }))
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Dialog } from '@/components/ui/Dialog'
+import { DialogOverlay } from '@/components/ui/DialogOverlay'
 
 type Control = { focus: () => void; tabIndex: number; getClientRects: () => object[]; isConnected: boolean; compareDocumentPosition: (other: Control) => number }
 let active: Control | null
@@ -45,12 +45,14 @@ afterEach(() => { fakeUnmount(); vi.unstubAllGlobals() })
 
 const mount = (onClose: () => void) => {
   // Render the shared frame first, then the overlay it actually returns.
-  const frame = fakeRender(() => ModalFrame({ title: 'review-reader — Permissions', onClose, footer: null, children: 'admin.audit.read' }))
-  expect(frame.type).toBe(ModalOverlay)
+  const frame = fakeRender(() => Dialog({ title: 'review-reader — Permissions', onClose, footer: null, children: 'admin.audit.read' }))!
+  expect(frame.type).toBe(DialogOverlay)
   const dialog = elementsOf(frame, (p) => p.role === 'dialog')[0]
   expect(dialog.props['aria-modal']).toBe('true')
   expect(dialog.props['aria-labelledby']).toBe(ui.titleId)
-  return fakeRender(() => ModalOverlay(frame.props as { children: ReactNode; onClose: () => void }))
+  // the two share one hook store in this harness: the overlay starts with its own
+  fakeUnmount()
+  return fakeRender(() => DialogOverlay(frame.props as { children: ReactNode; onClose: () => void }))
 }
 const key = (name: string, shiftKey = false, defaultPrevented = false) => {
   const event = { key: name, shiftKey, defaultPrevented, preventDefault: vi.fn(), stopPropagation: vi.fn() }
@@ -58,7 +60,7 @@ const key = (name: string, shiftKey = false, defaultPrevented = false) => {
   return event
 }
 
-describe('the permissions window uses ModalFrame keyboard behavior', () => {
+describe('the permissions window uses Dialog keyboard behavior', () => {
   it('focuses its first control on open and restores the opener on close', () => {
     mount(vi.fn())
     expect(active).toBe(first)

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatPanel } from '@/components/FloatingAIChat/ChatPanel'
@@ -533,7 +533,7 @@ describe('the floating chat keeps an answer on screen when it ends', () => {
     }))
     await ask('how many clusters?', waiting([{ queued: true }]))
     let html = panel()
-    expect(rows(html)).toEqual(['how many clusters?', 'Waiting for a turn — another question is running'])
+    expect(rows(html)).toEqual(['how many clusters?', 'Waiting for a turn: another question is running'])
     expect(html).toContain('data-testid="floating-waiting-turn"')
     await floatingChatStreamManager.stop()
     await ask('how many clusters?', waiting([{ queued: true }, { queued: false }]), 0, `${session}-b`)

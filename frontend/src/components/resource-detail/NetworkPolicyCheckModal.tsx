@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { SaveFailure } from '@/components/SaveFailure'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from '@/components/ui/icons'
 import { api } from '@/services/api'
 import type { NetpolCheck, NetpolCheckResult, NetpolSide } from '@/services/api/types'
-import CustomDropdown from '@/components/CustomDropdown'
-import SuggestInput from '@/components/SuggestInput'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import SuggestInput from '@/components/ui/SuggestInput'
+import Select from '@/components/ui/Select'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { reasonText, resultLabel, ruleName, unevaluatedText, type Tr } from './netpolText'
 import { podPickerWay } from './namespacePodTable'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
 
 const POD_SUGGESTIONS = 50
 
@@ -23,9 +27,7 @@ const POD_SUGGESTIONS = 50
 const KINDS = ['pod', 'deployment', 'statefulset', 'daemonset', 'service', 'ip'] as const
 export type OtherKind = (typeof KINDS)[number]
 const KIND_LABEL: Record<OtherKind, string> = { pod: 'Pod', deployment: 'Deployment', statefulset: 'StatefulSet', daemonset: 'DaemonSet', service: 'Service', ip: '' }
-const RESULT_BADGE: Record<string, string> = { allowed: 'badge-success', denied: 'badge-error', unknown: 'badge-warning', mixed: 'badge-warning' }
-const LABEL = 'field-label'
-const INPUT = 'field h-9 w-full font-mono'
+const RESULT_TONE: Record<string, Tone> = { allowed: 'positive', denied: 'critical', unknown: 'warning', mixed: 'warning' }
 
 async function names(kind: OtherKind, namespace: string): Promise<string[]> {
   const list: { name: string }[] =
@@ -45,14 +47,14 @@ function SideLine({ title, side, tr }: { title: string; side: NetpolSide; tr: Tr
   const details = side.allowed_by.length > 0 ? [] : [...side.undecided, ...side.misses]
   return (
     <div className="text-xs" data-testid="netpol-side">
-      <span className="text-slate-400">{title}: </span>
-      <span className={`badge ${RESULT_BADGE[side.result]} mr-1.5`}>{resultLabel(side.result, tr)}</span>
-      <span className="text-slate-200">{summary}</span>
+      <span className="text-fg-neutral-muted">{title}: </span>
+      <Badge tone={RESULT_TONE[side.result]} className="mr-1.5">{resultLabel(side.result, tr)}</Badge>
+      <span className="text-fg-neutral">{summary}</span>
       {details.length > 0 && (
-        <ul className="mt-0.5 ml-3 list-disc list-inside text-slate-400">
+        <ul className="mt-0.5 ml-3 list-disc list-inside text-fg-neutral-muted">
           {details.map((m, i) => (
             <li key={i} data-testid="netpol-miss">
-              <span className="font-mono text-slate-300">{ruleName(m.policy, m.rule, tr)}</span>: {reasonText(m.reason, tr)}
+              <span className="font-mono text-fg-neutral">{ruleName(m.policy, m.rule, tr)}</span>: {reasonText(m.reason, tr)}
             </li>
           ))}
         </ul>
@@ -65,17 +67,17 @@ function CheckRow({ c, res, tr }: { c: NetpolCheck; res: NetpolCheckResult; tr: 
   const src = res.source.name || res.source.ref
   const dst = res.destination.name || res.destination.ref
   return (
-    <li className="border-b border-hairline py-3 space-y-1" data-testid="netpol-check-row">
+    <li className="border-b border-stroke-neutral-muted py-3 space-y-1" data-testid="netpol-check-row">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className={`badge ${RESULT_BADGE[c.result]}`} data-testid="netpol-check-result">{resultLabel(c.result, tr)}</span>
-        <span className="font-mono text-slate-200">{c.protocol} {c.port || '-'}</span>
-        {c.service_port && <span className="text-slate-400">{tr('netpolCheck.servicePort', 'Service port {{port}}', { port: c.service_port })}</span>}
-        {c.address && <span className="font-mono text-slate-400">{c.address}</span>}
-        {c.pods && c.pods.length > 0 && <span className="text-slate-500 break-all">{tr('netpolCheck.pods', 'pods: {{pods}}', { pods: c.pods.join(', ') })}</span>}
+        <Badge tone={RESULT_TONE[c.result]} data-testid="netpol-check-result">{resultLabel(c.result, tr)}</Badge>
+        <span className="font-mono text-fg-neutral">{c.protocol} {c.port || '-'}</span>
+        {c.service_port && <span className="text-fg-neutral-muted">{tr('netpolCheck.servicePort', 'Service port {{port}}', { port: c.service_port })}</span>}
+        {c.address && <span className="font-mono text-fg-neutral-muted">{c.address}</span>}
+        {c.pods && c.pods.length > 0 && <span className="text-fg-neutral-subtle break-all">{tr('netpolCheck.pods', 'pods: {{pods}}', { pods: c.pods.join(', ') })}</span>}
       </div>
       {c.egress && <SideLine title={tr('netpolCheck.outgoingFrom', 'Outgoing from {{name}}', { name: src })} side={c.egress} tr={tr} />}
       {c.ingress && <SideLine title={tr('netpolCheck.incomingTo', 'Incoming to {{name}}', { name: dst })} side={c.ingress} tr={tr} />}
-      {c.notes.map((n) => <p key={n} className="text-xs text-amber-300">{reasonText(n, tr)}</p>)}
+      {c.notes.map((n) => <p key={n} className="text-xs text-fg-warning-contrast">{reasonText(n, tr)}</p>)}
     </li>
   )
 }
@@ -150,10 +152,10 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
   }, [self, res, errorText])
 
   return (
-    <ModalFrame
+    <Dialog
       title={tr('netpolCheck.title', 'Check a connection')}
       subtitle={tr('netpolCheck.subtitle', 'Whether NetworkPolicy allows it, and which policy and rule decide.')}
-      icon={<ShieldCheck className="w-5 h-5 text-slate-400 mt-0.5" />}
+      icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted mt-0.5" />}
       size="lg"
       body="scroll"
       onClose={onClose}
@@ -161,16 +163,16 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
       footerStart={errorText ? <SaveFailure text={errorText} testId="netpol-check-error" /> : undefined}
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose}>{tr('common.close', 'Close')}</button>
-          <button type="button" className={modalButton.primary} disabled={!ready || check.isPending} onClick={() => check.mutate()} data-testid="netpol-check-run">
-            {check.isPending ? tr('netpolCheck.running', 'Checking…') : tr('netpolCheck.run', 'Check')}
-          </button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{tr('common.close', 'Close')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" loading={check.isPending} disabled={!ready || check.isPending} onClick={() => check.mutate()} data-testid="netpol-check-run">
+            {tr('netpolCheck.run', 'Check connection')}
+          </ActionButton>
         </>
       }
     >
       <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <CustomDropdown
+          <Select
             label={tr('netpolCheck.direction', 'Direction')}
             value={outgoing ? 'out' : 'in'}
             onChange={(v) => {
@@ -183,7 +185,7 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
             ]}
             testId="netpol-check-direction"
           />
-          <CustomDropdown
+          <Select
             label={tr('netpolCheck.otherKind', 'Other end')}
             value={kind}
             onChange={(v) => {
@@ -195,13 +197,12 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
           />
         </div>
         {kind === 'ip' ? (
-          <div>
-            <label className={LABEL} htmlFor="netpol-check-ip">{tr('netpolCheck.ipAddress', 'IP address')}</label>
-            <input id="netpol-check-ip" className={INPUT} value={ip} onChange={(e) => setIP(e.target.value)} placeholder="203.0.113.10" data-testid="netpol-check-ip" />
-          </div>
+          <Field label={tr('netpolCheck.ipAddress', 'IP address')}>
+            {(ids) => <TextField {...ids} mono value={ip} onChange={(e) => setIP(e.target.value)} placeholder="203.0.113.10" data-testid="netpol-check-ip" />}
+          </Field>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <CustomDropdown
+            <Select
               label="Namespace"
               value={otherNs}
               onChange={(v) => {
@@ -212,30 +213,36 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
               testId="netpol-check-namespace"
             />
             {podWay === 'search' ? (
-              <div>
-                <label className={LABEL} htmlFor="netpol-check-name-input">{tr('netpolCheck.name', 'Name')}</label>
-                <SuggestInput
-                  id="netpol-check-name-input"
-                  className={INPUT}
-                  value={otherName}
-                  onChange={setOtherName}
-                  suggestions={(podMatches.data?.items ?? []).map((p) => p.name)}
-                  listTestId="netpol-check-name-matches"
-                  placeholder={tr('netpolCheck.typePodName', 'Type a pod name')}
-                  data-testid="netpol-check-name-input"
-                />
-                <p className="mt-1 text-xs text-slate-400" data-testid="netpol-check-name-many">
-                  {podCount.data
-                    ? tr('netpolCheck.manyPods', 'This namespace has {{total}} pods, too many to list: type a name, and up to {{shown}} that match it are suggested.', { total: podCount.data.stats.total, shown: POD_SUGGESTIONS })
-                    : tr('netpolCheck.podsUncounted', 'The pods of this namespace could not be counted: type a name, and up to {{shown}} that match it are suggested.', { shown: POD_SUGGESTIONS })}
-                </p>
-              </div>
+              <Field
+                label={tr('netpolCheck.name', 'Name')}
+                hint={
+                  <span data-testid="netpol-check-name-many">
+                    {podCount.data
+                      ? tr('netpolCheck.manyPods', 'This namespace has {{total}} pods, too many to list: type a name, and up to {{shown}} that match it are suggested.', { total: podCount.data.stats.total, shown: POD_SUGGESTIONS })
+                      : tr('netpolCheck.podsUncounted', 'The pods of this namespace could not be counted: type a name, and up to {{shown}} that match it are suggested.', { shown: POD_SUGGESTIONS })}
+                  </span>
+                }
+              >
+                {(ids) => (
+                  <SuggestInput
+                    {...ids}
+                    mono
+                    className="w-full"
+                    value={otherName}
+                    onChange={setOtherName}
+                    suggestions={(podMatches.data?.items ?? []).map((p) => p.name)}
+                    listTestId="netpol-check-name-matches"
+                    placeholder={tr('netpolCheck.typePodName', 'Type a pod name.')}
+                    data-testid="netpol-check-name-input"
+                  />
+                )}
+              </Field>
             ) : (
-              <CustomDropdown
+              <Select
                 label={tr('netpolCheck.name', 'Name')}
                 value={otherName}
                 onChange={setOtherName}
-                placeholder={nameList.isLoading || podWay === 'wait' ? tr('common.loading', 'Loading...') : tr('netpolCheck.pickName', 'Choose one')}
+                placeholder={nameList.isLoading || podWay === 'wait' ? tr('common.loading', 'Loading…') : tr('netpolCheck.pickName', 'Choose one')}
                 options={(nameList.data ?? []).map((n) => ({ value: n, label: n, testId: `netpol-check-name-opt-${n}` }))}
                 testId="netpol-check-name"
               />
@@ -243,11 +250,10 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label className={LABEL} htmlFor="netpol-check-port">{tr('netpolCheck.port', 'Port')}</label>
-            <input id="netpol-check-port" className={INPUT} value={port} onChange={(e) => setPort(e.target.value)} placeholder={tr('netpolCheck.portPlaceholder', 'Every declared port')} data-testid="netpol-check-port" />
-          </div>
-          <CustomDropdown
+          <Field label={tr('netpolCheck.port', 'Port')}>
+            {(ids) => <TextField {...ids} mono value={port} onChange={(e) => setPort(e.target.value)} placeholder={tr('netpolCheck.portPlaceholder', 'Every declared port')} data-testid="netpol-check-port" />}
+          </Field>
+          <Select
             label={tr('netpolCheck.protocol', 'Protocol')}
             value={protocol}
             onChange={setProtocol}
@@ -259,23 +265,23 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
         {res && (
           <div className="space-y-2" data-testid="netpol-check-answer" ref={answerRef}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className={`badge ${RESULT_BADGE[res.result]}`} data-testid="netpol-check-overall">{resultLabel(res.result, tr)}</span>
-              <span className="text-slate-300 font-mono break-all">{res.source.ref} → {res.destination.ref}</span>
+              <Badge tone={RESULT_TONE[res.result]} data-testid="netpol-check-overall">{resultLabel(res.result, tr)}</Badge>
+              <span className="text-fg-neutral font-mono break-all">{res.source.ref} → {res.destination.ref}</span>
             </div>
             <ul className="space-y-2">{res.checks.map((c, i) => <CheckRow key={i} c={c} res={res} tr={tr} />)}</ul>
-            {res.notes.map((n) => <p key={n} className="text-xs text-amber-300" data-testid="netpol-check-note">{reasonText(n, tr)}</p>)}
+            {res.notes.map((n) => <p key={n} className="text-xs text-fg-warning-contrast" data-testid="netpol-check-note">{reasonText(n, tr)}</p>)}
             {[res.source, res.destination].filter((e) => e.namespace && !e.namespace_labels_known).map((e) => (
-              <p key={e.ref} className="text-xs text-amber-300">{tr('netpolCheck.labelsUnknown', 'The labels of namespace {{namespace}} could not be read with your permissions.', { namespace: e.namespace })}</p>
+              <p key={e.ref} className="text-xs text-fg-warning-contrast">{tr('netpolCheck.labelsUnknown', 'The labels of namespace {{namespace}} could not be read with your permissions.', { namespace: e.namespace })}</p>
             ))}
-            {res.truncated && <p className="text-xs text-slate-400">{tr('netpolCheck.truncated', 'Only the first 50 pods were read.')}</p>}
+            {res.truncated && <p className="text-xs text-fg-neutral-muted">{tr('netpolCheck.truncated', 'Only the first 50 pods were read.')}</p>}
             {res.unevaluated.length > 0 && (
-              <p className="text-xs text-amber-300" data-testid="netpol-check-unevaluated">
+              <p className="text-xs text-fg-warning-contrast" data-testid="netpol-check-unevaluated">
                 {tr('netpolCheck.unevaluatedCheck', 'Not part of this check: {{list}}. These can also allow or block the connection.', { list: unevaluatedText(res.unevaluated, tr) })}
               </p>
             )}
           </div>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

@@ -1,5 +1,5 @@
 import { createElement, Fragment, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,8 +16,8 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
   return { ...actual, useQuery: (options: any) => (seen.queries.push(options), actual.useQuery(options)) }
 })
 // the window's frame draws into a portal, which the server renderer has not
-vi.mock('@/components/ModalFrame', () => ({
-  ModalFrame: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => createElement(Fragment, null, children, footer),
+vi.mock('@/components/ui/Dialog', () => ({
+  Dialog: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => createElement(Fragment, null, children, footer),
 }))
 
 const countOf = (namespacePods: number): PodPage => ({ items: [], total: namespacePods, stats: { total: namespacePods }, revision: 'r1', source: 'index' } as unknown as PodPage)
@@ -73,6 +73,6 @@ describe('how the connection check offers the pods of a namespace', () => {
 
 describe('the check window', () => {
   it("keeps its title's icon in the neutral icon tone", () => {
-    expect(source).toContain('icon={<ShieldCheck className="w-5 h-5 text-slate-400 mt-0.5" />}')
+    expect(source).toContain('icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted mt-0.5" />}')
   })
 })

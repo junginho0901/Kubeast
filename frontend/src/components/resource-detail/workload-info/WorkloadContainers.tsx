@@ -9,6 +9,8 @@ import {
   toPorts,
   toMounts,
 } from './workloadInfoFormatters'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   containers: any[]
@@ -21,11 +23,12 @@ export default function WorkloadContainers({ containers }: Props) {
     <InfoSection title="Containers">
       <div className="space-y-2">
         {containers.map((container: any, idx: number) => (
-          <div key={`${container.name || 'container'}-${idx}`} data-detail-card="" className="border-t border-hairline pt-3 space-y-2">
-            <div className="pb-2 border-b border-slate-800">
-              <div className="text-lg font-semibold text-ink wrap-break-word">{container.name || `container-${idx + 1}`}</div>
+          <div key={`${container.name || 'container'}-${idx}`} data-detail-card="" className="space-y-2">
+            <Divider className="mb-3" />
+            <div className="pb-2 border-b border-stroke-neutral-faint">
+              <div className="text-lg font-semibold text-fg-neutral wrap-break-word">{container.name || `container-${idx + 1}`}</div>
             </div>
-            <div className="divide-y divide-slate-800/70">
+            <div className="divide-y divide-stroke-neutral-faint/70">
               <ContainerKvRow label="Image">
                 <span className="font-mono break-all">{container.image || '-'}</span>
               </ContainerKvRow>
@@ -36,9 +39,9 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Ports">
                   <div className="flex flex-wrap gap-1.5">
                     {toPorts(container.ports).map((port, portIdx) => (
-                      <span key={`${port}-${portIdx}`} data-detail-chip="" className="value-chip break-all font-mono">
+                      <ValueChip key={`${port}-${portIdx}`} data-detail-chip="" mono className="break-all">
                         {port}
-                      </span>
+                      </ValueChip>
                     ))}
                   </div>
                 </ContainerKvRow>
@@ -47,9 +50,9 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Requests">
                   <div className="flex flex-wrap gap-1.5">
                     {toEntryPairs(container.requests).map(([k, v]) => (
-                      <span key={`req-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
+                      <ValueChip key={`req-${k}`} data-detail-chip="" mono className="break-all">
                         {k}={v}
-                      </span>
+                      </ValueChip>
                     ))}
                   </div>
                 </ContainerKvRow>
@@ -58,9 +61,9 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Limits">
                   <div className="flex flex-wrap gap-1.5">
                     {toEntryPairs(container.limits).map(([k, v]) => (
-                      <span key={`lim-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
+                      <ValueChip key={`lim-${k}`} data-detail-chip="" mono className="break-all">
                         {k}={v}
-                      </span>
+                      </ValueChip>
                     ))}
                   </div>
                 </ContainerKvRow>
@@ -74,9 +77,9 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Mounts">
                   <div className="flex flex-wrap gap-1.5">
                     {toMounts(container.volume_mounts).map((mount, mountIdx) => (
-                      <span key={`${mount}-${mountIdx}`} data-detail-chip="" className="value-chip break-all font-mono">
+                      <ValueChip key={`${mount}-${mountIdx}`} data-detail-chip="" mono className="break-all">
                         {mount}
-                      </span>
+                      </ValueChip>
                     ))}
                   </div>
                 </ContainerKvRow>

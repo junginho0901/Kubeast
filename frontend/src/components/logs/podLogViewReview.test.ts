@@ -12,6 +12,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/services/clusterRef', () => ({ getCurrentClusterID: () => 'c1' }))
 
 import PodLogView from './PodLogView'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { LinkButton } from '@/components/ui/LinkButton'
 import { LOG_KEPT } from './logRows'
 
 class FakeEventSource {
@@ -66,7 +68,7 @@ describe('Y6: going to a match', () => {
     feed(es, 20)
     let tree = render()
     const find = byTestId(tree, 'log-find')[0]
-    ;(find.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'line 3' } })
+    ;(find.props.onValueChange as (v: string) => void)('line 3')
     tree = render()
     expect(byTestId(tree, 'log-resume')).toHaveLength(0)
     const next = elementsOf(tree, (p) => p['aria-label'] === 'Next match')[0]
@@ -115,11 +117,11 @@ describe('the times of the lines', () => {
     feed(es, 3)
     let tree = render()
     const button = () => byTestId(tree, 'log-timestamps')[0]
-    expect(button().props['aria-pressed']).toBe(true)
+    expect(button().props.selected).toBe(true)
     expect(elementsOf(tree, (p) => p.row !== undefined && p.timestamps === true).length).toBe(3)
     ;(button().props.onClick as () => void)()
     tree = render()
-    expect(button().props['aria-pressed']).toBe(false)
+    expect(button().props.selected).toBe(false)
     expect(elementsOf(tree, (p) => p.row !== undefined && p.timestamps === false).length).toBe(3)
   })
 })
@@ -133,10 +135,10 @@ describe('green 13: the choice of pods', () => {
     es.onopen?.()
     es.fire('pods', JSON.stringify({ pods: [{ i: 0, name: 'web-a' }], total: 3, all: ['web-a', 'web-b', 'web-c'] }))
     let tree = render()
-    const choose = elementsOf(tree, (p, type) => type === 'button' && p.children !== undefined && JSON.stringify(p.children) === '"Choose pods"')[0]
+    const choose = elementsOf(tree, (p, type) => type === LinkButton && p.children !== undefined && JSON.stringify(p.children) === '"Choose pods"')[0]
     ;(choose.props.onClick as () => void)()
     tree = render()
-    const boxes = elementsOf(tree, (p, type) => type === 'input' && p.type === 'checkbox')
+    const boxes = elementsOf(tree, (_, type) => type === Checkbox)
     const picked = boxes.filter((b) => b.props.checked)
     expect(picked).toHaveLength(1)
     expect(picked[0].props.disabled, 'the only pod chosen cannot be unchecked').toBe(true)
@@ -152,12 +154,12 @@ describe('a chosen pod that is gone', () => {
     es.fire('pods', JSON.stringify({ pods: names.map((name, i) => ({ i, name })), total: names.length, all: names }))
   }
   const openChoice = () => {
-    const choose = elementsOf(render(), (p, type) => type === 'button' && p.children !== undefined && JSON.stringify(p.children) === '"Choose pods"')[0]
+    const choose = elementsOf(render(), (p, type) => type === LinkButton && p.children !== undefined && JSON.stringify(p.children) === '"Choose pods"')[0]
     ;(choose.props.onClick as () => void)()
   }
   const check = (n: number, checked: boolean) => {
-    const box = elementsOf(render(), (p, type) => type === 'input' && p.type === 'checkbox')[n]
-    ;(box.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked } })
+    const box = elementsOf(render(), (_, type) => type === Checkbox)[n]
+    ;(box.props.onCheckedChange as (on: boolean) => void)(checked)
   }
   const asked = () => new URL(FakeEventSource.opened.at(-1)!.url, 'http://x').searchParams.get('pods')
 

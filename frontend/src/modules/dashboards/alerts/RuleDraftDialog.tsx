@@ -3,11 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field, Fieldset } from '@/components/ui/Field'
+import { TextField, Textarea } from '@/components/ui/TextField'
 import { BACKTEST_RANGES, runBacktest, type BacktestAnswer } from './backtest'
 import { backtestLines, rangeText } from './backtestText'
 import { OPS, SEVERITIES, chatText, inputOf, noDataBlock, problems, ruleYaml, durationText, FOR_MAX_SECONDS, type Problem, type RuleInput, type RuleSeed } from './ruleDraft'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 
 const FOR_CHOICES = [0, 60, 300, 600, 900, 1800] as const
 
@@ -18,13 +23,14 @@ const problemText = (t: TFunction, p: Problem): string => t(`dashboards.alerts.p
 // approval card is the one place the rule is applied. Nothing here writes to the cluster.
 export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; cluster: string; onClose: () => void }) {
   const { t } = useTranslation()
+  const [told, tell] = useState<{ message: string; testId: string } | null>(null)
   const navigate = useNavigate()
   const [form, setForm] = useState<RuleInput>(() => inputOf(seed))
   const [range, setRange] = useState<number>(BACKTEST_RANGES[2])
   const [answer, setAnswer] = useState<{ form: RuleInput; range: number; value: BacktestAnswer } | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
-  const [copied, setCopied] = useState<'' | 'done' | 'failed'>('')
+  const [copied, setCopied] = useState<'' | 'failed'>('')
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
@@ -62,128 +68,119 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(yaml)
-      setCopied('done')
+      setCopied('')
+      tell({ message: t('dashboards.alerts.copied'), testId: 'rule-copied' })
     } catch {
       setCopied('failed')
     }
   }
 
-  const field = 'field h-8 px-2'
-  const choice = 'chip chip-small'
-  const why = (f: Problem['field']) => list.filter((p) => p.field === f).map((p) => <p key={p.code} role="alert" className="text-xs text-notice-text-failed">{problemText(t, p)}</p>)
+  const why = (f: Problem['field']): string | undefined => list.filter((p) => p.field === f).map((p) => problemText(t, p)).join(' ') || undefined
 
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       body="scroll"
       title={t('dashboards.alerts.title')}
       onClose={onClose}
       testId="rule-draft"
-      footerStart={copied === 'done' ? <span role="status">{t('dashboards.alerts.copied')}</span> : copied === 'failed' ? <span role="alert" className="text-notice-text-failed">{t('dashboards.alerts.copyFailed')}</span> : undefined}
+      footerStart={copied === 'failed' ? <span role="alert" className="text-fg-critical">{t('dashboards.alerts.copyFailed')}</span> : undefined}
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</button>
-          <button type="button" className={modalButton.cancel} onClick={() => void copy()} disabled={!ok} data-testid="rule-copy">{t('dashboards.alerts.copy')}</button>
-          <button type="button" className={modalButton.primary} onClick={toChat} disabled={!ok} data-testid="rule-to-chat">{t('dashboards.alerts.toChat')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
+          <ActionButton size="small" className="hit-area-40" onClick={() => void copy()} disabled={!ok} data-testid="rule-copy">{t('dashboards.alerts.copy')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={toChat} disabled={!ok} data-testid="rule-to-chat">{t('dashboards.alerts.toChat')}</ActionButton>
         </>
       )}
     >
+      {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
       <div className="flex flex-col gap-3 pb-2 text-sm">
-        <p className="text-xs text-slate-400">{t('dashboards.alerts.hint')}</p>
-        <label className="flex flex-col gap-1">
-          <span className="field-label mb-0">{t('dashboards.alerts.expr')}</span>
-          <textarea className={`${field} h-auto min-h-16 py-1 font-mono text-xs`} value={form.expr} onChange={(e) => set({ expr: e.target.value })} data-testid="rule-expr" />
-          {why('expr')}
-        </label>
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.alerts.hint')}</p>
+        <Field label={t('dashboards.alerts.expr')} problem={why('expr')}>
+          {(ids) => <Textarea {...ids} size="small" mono rows={3} value={form.expr} onChange={(e) => set({ expr: e.target.value })} data-testid="rule-expr" />}
+        </Field>
         <div className="flex flex-wrap items-start gap-3">
-          <fieldset className="flex flex-col gap-1">
-            <legend className="field-label mb-1">{t('dashboards.alerts.condition')}</legend>
-            <div className="flex items-center gap-1.5">
-              {OPS.map((o) => <button key={o} type="button" aria-pressed={form.op === o} className={choice} onClick={() => set({ op: o })} data-testid={`rule-op-${o}`}>{o}</button>)}
-              <input
+          <Fieldset label={t('dashboards.alerts.condition')} problem={why('threshold')}>
+            <ChipGroup>
+              {OPS.map((o) => <Chip key={o} size="tiny" selected={form.op === o} onClick={() => set({ op: o })} data-testid={`rule-op-${o}`}>{o}</Chip>)}
+              <TextField
+                size="small"
                 type="number"
                 step="any"
                 aria-label={t('dashboards.alerts.threshold')}
-                className={`${field} w-28`}
+                className="w-28"
                 value={form.threshold ?? ''}
                 onChange={(e) => set({ threshold: e.target.value === '' || !Number.isFinite(Number(e.target.value)) ? null : Number(e.target.value) })}
                 data-testid="rule-threshold"
               />
-            </div>
-            {why('threshold')}
-          </fieldset>
-          <fieldset className="flex flex-col gap-1">
-            <legend className="field-label mb-1">{t('dashboards.alerts.for')}</legend>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {FOR_CHOICES.map((s) => <button key={s} type="button" aria-pressed={form.forSeconds === s} className={choice} onClick={() => set({ forSeconds: s })} data-testid={`rule-for-${s}`}>{s === 0 ? t('dashboards.alerts.atOnce') : durationText(s)}</button>)}
-            </div>
-            {form.forSeconds > FOR_MAX_SECONDS && why('for')}
-          </fieldset>
-          <fieldset className="flex flex-col gap-1">
-            <legend className="field-label mb-1">{t('dashboards.alerts.severity')}</legend>
-            <div className="flex items-center gap-1.5">
-              {SEVERITIES.map((s) => <button key={s} type="button" aria-pressed={form.severity === s} className={choice} onClick={() => set({ severity: s })} data-testid={`rule-severity-${s}`}>{s}</button>)}
-            </div>
-          </fieldset>
+            </ChipGroup>
+          </Fieldset>
+          <Fieldset label={t('dashboards.alerts.for')} problem={form.forSeconds > FOR_MAX_SECONDS ? why('for') : undefined}>
+            <ChipGroup>
+              {FOR_CHOICES.map((s) => <Chip key={s} size="tiny" selected={form.forSeconds === s} onClick={() => set({ forSeconds: s })} data-testid={`rule-for-${s}`}>{s === 0 ? t('dashboards.alerts.atOnce') : durationText(s)}</Chip>)}
+            </ChipGroup>
+          </Fieldset>
+          <Fieldset label={t('dashboards.alerts.severity')}>
+            <ChipGroup>
+              {SEVERITIES.map((s) => <Chip key={s} size="tiny" selected={form.severity === s} onClick={() => set({ severity: s })} data-testid={`rule-severity-${s}`}>{s}</Chip>)}
+            </ChipGroup>
+          </Fieldset>
         </div>
         <div className="flex flex-col gap-1" data-testid="rule-nodata-box">
-          <button
-            type="button"
-            aria-pressed={form.noData}
-            className={`${choice} self-start`}
+          <Chip
+            size="tiny"
+            selected={form.noData}
+            className="self-start"
             disabled={block !== null && !form.noData}
             onClick={() => set({ noData: !form.noData })}
             data-testid="rule-nodata"
           >
             {t('dashboards.alerts.noData')}
-          </button>
-          <span className="text-xs text-slate-400">{t('dashboards.alerts.noDataHint')}</span>
-          {block !== null && !form.noData && <p role="status" className="text-xs text-slate-300" data-testid="rule-nodata-why">{t(`dashboards.alerts.problem.noData.${block}`)}</p>}
-          {why('noData')}
+          </Chip>
+          <span className="text-xs text-fg-neutral-muted">{t('dashboards.alerts.noDataHint')}</span>
+          {block !== null && !form.noData && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="rule-nodata-why">{t(`dashboards.alerts.problem.noData.${block}`)}</p>}
+          {why('noData') && <p role="alert" className="text-xs text-fg-critical">{why('noData')}</p>}
         </div>
         <div className="flex flex-wrap items-start gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="field-label mb-0">{t('dashboards.alerts.namespace')}</span>
-            <input className={`${field} w-48`} value={form.namespace} onChange={(e) => set({ namespace: e.target.value.trim() })} data-testid="rule-namespace" />
-            {why('namespace')}
-          </label>
-          <div className="flex flex-col gap-1">
-            <span className="field-label mb-0">{t('dashboards.alerts.selector')}</span>
+          <Field label={t('dashboards.alerts.namespace')} problem={why('namespace')} className="w-48">
+            {(ids) => <TextField {...ids} size="small" value={form.namespace} onChange={(e) => set({ namespace: e.target.value.trim() })} data-testid="rule-namespace" />}
+          </Field>
+          <Fieldset label={t('dashboards.alerts.selector')} hint={t('dashboards.alerts.selectorHint')} problem={why('selector')}>
             <div className="flex items-center gap-1.5">
-              <input className={`${field} w-32`} aria-label={t('dashboards.alerts.selectorKey')} value={form.selectorKey} onChange={(e) => set({ selectorKey: e.target.value })} data-testid="rule-selector-key" />
+              <TextField size="small" className="w-32" aria-label={t('dashboards.alerts.selectorKey')} value={form.selectorKey} onChange={(e) => set({ selectorKey: e.target.value })} data-testid="rule-selector-key" />
               <span aria-hidden="true">=</span>
-              <input className={`${field} w-40`} aria-label={t('dashboards.alerts.selectorValue')} value={form.selectorValue} onChange={(e) => set({ selectorValue: e.target.value })} data-testid="rule-selector-value" />
+              <TextField size="small" className="w-40" aria-label={t('dashboards.alerts.selectorValue')} value={form.selectorValue} onChange={(e) => set({ selectorValue: e.target.value })} data-testid="rule-selector-value" />
             </div>
-            <span className="text-xs text-slate-400">{t('dashboards.alerts.selectorHint')}</span>
-            {why('selector')}
-          </div>
+          </Fieldset>
         </div>
-        <section aria-label={t('dashboards.alerts.past')} className="box flex flex-col gap-2 p-2">
+        <Box role="region" aria-label={t('dashboards.alerts.past')} padding="none" className="flex flex-col gap-2 p-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="field-label mb-0">{t('dashboards.alerts.past')}</span>
-            {BACKTEST_RANGES.map((s) => <button key={s} type="button" aria-pressed={range === s} className={choice} onClick={() => setRange(s)} data-testid={`rule-range-${s}`}>{rangeText(t, s)}</button>)}
-            <button type="button" className={modalButton.cancel} onClick={() => void tryPast()} disabled={!ok || busy} data-testid="rule-backtest">{busy ? t('dashboards.alerts.reading') : t('dashboards.alerts.tryPast')}</button>
+            <span className="text-label-title text-fg-neutral-muted">{t('dashboards.alerts.past')}</span>
+            {BACKTEST_RANGES.map((s) => <Chip key={s} size="tiny" selected={range === s} onClick={() => setRange(s)} data-testid={`rule-range-${s}`}>{rangeText(t, s)}</Chip>)}
+            <ActionButton size="small" progressWords loading={busy} onClick={() => void tryPast()} disabled={!ok || busy} data-testid="rule-backtest">{busy ? t('dashboards.alerts.reading') : t('dashboards.alerts.tryPast')}</ActionButton>
           </div>
-          <p className="text-xs text-slate-400">{t('dashboards.alerts.pastHint')}</p>
-          {failed && <p role="alert" className="text-xs text-notice-text-failed" data-testid="rule-backtest-failed">{t('dashboards.alerts.btFailed', { reason: failed })}</p>}
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.alerts.pastHint')}</p>
+          {failed && <p role="alert" className="text-xs text-fg-critical" data-testid="rule-backtest-failed">{t('dashboards.alerts.btFailed', { reason: failed })}</p>}
           {answer && !failed && (
             <div data-testid="rule-backtest-result" data-current={current ? 'yes' : 'no'}>
-              {!current && <p className="text-xs text-amber-300">{t('dashboards.alerts.btOld')}</p>}
+              {!current && <p className="text-xs text-fg-warning-contrast">{t('dashboards.alerts.btOld')}</p>}
               {answer.value.kind === 'unavailable' && <p className="text-xs">{t('dashboards.alerts.btUnavailable')}</p>}
               {answer.value.kind === 'invalid' && <p className="text-xs">{t('dashboards.alerts.btInvalid')}</p>}
               {answer.value.kind === 'ok' && (
-                <ul className="list-none text-xs text-slate-300">
+                <ul className="list-none text-xs text-fg-neutral">
                   {backtestLines(t, answer.value.result).map((l, n) => <li key={n}>{l}</li>)}
                 </ul>
               )}
             </div>
           )}
-        </section>
+        </Box>
         <div>
-          <p className="mb-1 font-medium text-ink">{t('dashboards.alerts.yaml')}</p>
-          <pre className="box max-h-64 overflow-auto p-2 font-mono text-xs text-slate-200" data-testid="rule-yaml">{ok ? yaml : t('dashboards.alerts.yamlWaiting')}</pre>
+          <p className="mb-1 font-medium text-fg-neutral">{t('dashboards.alerts.yaml')}</p>
+          <Box padding="none">
+            <pre className="max-h-64 overflow-auto p-2 font-mono text-xs text-fg-neutral" data-testid="rule-yaml">{ok ? yaml : t('dashboards.alerts.yamlWaiting')}</pre>
+          </Box>
         </div>
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

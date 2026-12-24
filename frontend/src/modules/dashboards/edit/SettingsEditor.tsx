@@ -2,15 +2,22 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isImeKey } from '@/utils/ime'
+import { Accordion } from '@/components/ui/Accordion'
+import { Box } from '@/components/ui/Box'
+import { Fieldset } from '@/components/ui/Field'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { TagInput } from '@/components/ui/TagInput'
+import { TextField, Textarea } from '@/components/ui/TextField'
 import { QUICK_RANGES, calendarRanges, refreshChoices, refreshSeconds, resolveRange, zoneChoices } from '../timeRange'
 import { ANNOTATION_LAYERS } from '../annotations'
 import type { TeamRef } from '../model'
 import type { FieldProblem, SettingsForm } from './draft'
 import { FieldSelect, Segmented, Toggle } from './controls'
 import { Field } from './fields'
-import { areaClass, inputClass, problemOf, problemText, tagLimitIssue } from './formText'
-import TagInput from './TagInput'
+import { problemOf, problemText, tagLimitIssue, tagsOf } from './formText'
 import { absoluteText, useZoneField, zoneLabel } from '../zoneTime'
+import { Divider } from '@/components/ui/Divider'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 export interface SettingsEditorProps {
   form: SettingsForm
@@ -85,13 +92,13 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-testid="settings-editor">
       <Field label={t('dashboards.edit.settings.title')} problem={p('title')}>
-        {(ids) => <input {...ids} type="text" value={form.title} maxLength={100} onChange={(e) => onChange({ title: e.target.value })} className={inputClass} data-testid="settings-title" />}
+        {(ids) => <TextField {...ids} value={form.title} maxLength={100} onChange={(e) => onChange({ title: e.target.value })} className="w-full min-w-0" data-testid="settings-title" />}
       </Field>
       <Field label={t('dashboards.edit.settings.tags')} hint={tagLimitIssue(form.tags) ? t(`dashboards.edit.settings.tagsOver.${tagLimitIssue(form.tags)}`) : t('dashboards.edit.settings.tagsHint')}>
-        {(ids) => <TagInput ids={ids} value={form.tags} onChange={(tags) => onChange({ tags })} testId="settings-tags" />}
+        {(ids) => <TagInput {...ids} values={tagsOf(form.tags)} onChange={(tags) => onChange({ tags: tags.join(', ') })} removeLabel={(tag) => t('dashboards.edit.settings.removeTag', { tag })} placeholder={t('dashboards.edit.settings.addTag')} data-testid="settings-tags-input" />}
       </Field>
       <Field label={t('dashboards.edit.settings.description')} className="md:col-span-2">
-        {(ids) => <textarea {...ids} rows={2} value={form.description} onChange={(e) => onChange({ description: e.target.value })} className={areaClass} />}
+        {(ids) => <Textarea mono {...ids} rows={2} value={form.description} onChange={(e) => onChange({ description: e.target.value })} className="w-full min-w-0" />}
       </Field>
 
       <Field label={t('dashboards.edit.settings.timeRange')} hint={t('dashboards.edit.settings.timeRangeHint', { from: form.timeFrom, to: form.timeTo })}>
@@ -108,7 +115,7 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
           />
         )}
       </Field>
-      {readsAMinute > LOG_READS_A_MINUTE && <p role="status" className="text-xs text-notice-text-warning md:col-span-2" data-testid="settings-log-rate">{t('dashboards.edit.settings.logRate', { reads: readsAMinute, limit: LOG_READS_A_MINUTE })}</p>}
+      {readsAMinute > LOG_READS_A_MINUTE && <p role="status" className="text-xs text-fg-warning-contrast md:col-span-2" data-testid="settings-log-rate">{t('dashboards.edit.settings.logRate', { reads: readsAMinute, limit: LOG_READS_A_MINUTE })}</p>}
       <Field label={t('dashboards.edit.settings.timezone')} hint={t('dashboards.edit.settings.timezoneHint')}>
         {(ids) => <FieldSelect ids={ids} value={form.timezone || 'browser'} onChange={(v) => changeZone(v === 'browser' ? '' : v)} options={zones.map((z) => ({ value: z, label: z === 'browser' ? t('dashboards.edit.settings.zoneBrowser') : z === 'utc' ? 'UTC' : z }))} testId="settings-timezone" />}
       </Field>
@@ -136,7 +143,7 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
         )}
       </Field>
       <Field label={t('dashboards.edit.settings.nowDelay')} hint={t('dashboards.edit.settings.nowDelayHint')} problem={p('nowDelay')}>
-        {(ids) => <input {...ids} type="text" value={form.nowDelay} onChange={(e) => onChange({ nowDelay: e.target.value })} aria-invalid={!!p('nowDelay')} className={`${inputClass} font-mono`} data-testid="settings-now-delay" />}
+        {(ids) => <TextField {...ids} value={form.nowDelay} onChange={(e) => onChange({ nowDelay: e.target.value })} aria-invalid={!!p('nowDelay')} mono className="w-full min-w-0" data-testid="settings-now-delay" />}
       </Field>
       <Toggle on={form.hideTimePicker} onChange={(on) => onChange({ hideTimePicker: on })} hint={t('dashboards.edit.settings.hideTimePickerHint')} testId="settings-hide-time-picker">{t('dashboards.edit.settings.hideTimePicker')}</Toggle>
       <Field label={t('dashboards.edit.settings.cursorSync')}>
@@ -155,9 +162,9 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
         )}
       </Field>
 
-      <fieldset className="box flex flex-col gap-3 p-3 md:col-span-2" data-testid="settings-annotations">
-        <legend className="float-left w-full text-xs font-semibold text-ink">{t('dashboards.edit.settings.annotations')}</legend>
-        <p className="text-xs text-slate-400">{t('dashboards.edit.settings.annotationsHint')}</p>
+      <Box padding="sm" className="md:col-span-2">
+        <Fieldset label={t('dashboards.edit.settings.annotations')} className="[&>div]:gap-3" data-testid="settings-annotations">
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.settings.annotationsHint')}</p>
         <Toggle on={form.annRollouts} onChange={(on) => onChange({ annRollouts: on })} testId="settings-ann-rollouts">{t('dashboards.edit.settings.annRollouts')}</Toggle>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Field label={t('dashboards.edit.settings.annEvents')}>
@@ -171,30 +178,30 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
             )}
           </Field>
           <Field label={t('dashboards.edit.settings.annNamespace')} hint={t('dashboards.edit.settings.annNamespaceHint')} problem={p('annNamespace')}>
-            {(ids) => <input {...ids} type="text" value={form.annNamespace} maxLength={63} onChange={(e) => onChange({ annNamespace: e.target.value })} className={`${inputClass} font-mono`} data-testid="settings-ann-namespace" />}
+            {(ids) => <TextField {...ids} value={form.annNamespace} maxLength={63} onChange={(e) => onChange({ annNamespace: e.target.value })} mono className="w-full min-w-0" data-testid="settings-ann-namespace" />}
           </Field>
         </div>
         <Field label={t('dashboards.edit.settings.annQueries')} hint={t('dashboards.edit.settings.annQueriesHint')} problem={p('annQueries')}>
-          {(ids) => <textarea {...ids} rows={3} value={form.annQueries} onChange={(e) => onChange({ annQueries: e.target.value })} className={`${areaClass} font-mono`} spellCheck={false} data-testid="settings-ann-queries" />}
+          {(ids) => <Textarea mono {...ids} rows={3} value={form.annQueries} onChange={(e) => onChange({ annQueries: e.target.value })} className="w-full min-w-0" spellCheck={false} data-testid="settings-ann-queries" />}
         </Field>
         <div className="flex flex-col gap-1" role="group" aria-label={t('dashboards.edit.settings.annHidden')} data-testid="settings-ann-hidden">
-          <span className="text-xs text-slate-400">{t('dashboards.edit.settings.annHidden')}</span>
+          <span className="text-xs text-fg-neutral-muted">{t('dashboards.edit.settings.annHidden')}</span>
           <div className="flex flex-wrap gap-3">
             {ANNOTATION_LAYERS.map((k) => (
               <Toggle key={k} on={form.annHidden.includes(k)} onChange={(on) => onChange({ annHidden: ANNOTATION_LAYERS.filter((x) => (x === k ? on : form.annHidden.includes(x))) })} testId={`settings-ann-hidden-${k}`}>{t(`dashboards.edit.optv.${k}`)}</Toggle>
             ))}
           </div>
-          <p className="text-xs text-slate-400">{t('dashboards.edit.settings.annHiddenHint')}</p>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.settings.annHiddenHint')}</p>
         </div>
-      </fieldset>
+        </Fieldset>
+      </Box>
 
       <Field label={t('dashboards.list.colCluster')} hint={ownsIt ? t('dashboards.edit.settings.clusterHint') : t('dashboards.edit.settings.ownerOnly')}>
         {(ids) => (ownsIt
           ? <FieldSelect ids={ids} value={form.cluster} onChange={(v) => onChange({ cluster: v })} options={clusterOptions.map((c) => ({ value: c.id, label: c.name }))} testId="settings-cluster" />
-          : <input {...ids} type="text" value={clusterOptions.find((c) => c.id === form.cluster)?.name ?? form.cluster} readOnly className={`${inputClass} read-only:opacity-70`} data-testid="settings-cluster-kept" />)}
+          : <TextField {...ids} value={clusterOptions.find((c) => c.id === form.cluster)?.name ?? form.cluster} readOnly className="w-full min-w-0" data-testid="settings-cluster-kept" />)}
       </Field>
-      <div className="flex flex-col gap-1 [&_.seg]:min-h-8 [&_.seg]:p-0.5">
-        <span className="text-xs font-semibold text-ink">{t('dashboards.list.colVisibility')}</span>
+      <Fieldset label={t('dashboards.list.colVisibility')}>
         <Segmented
           label={t('dashboards.list.colVisibility')}
           value={form.visibility}
@@ -208,45 +215,45 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
         />
         {form.visibility === 'team' && (
           <fieldset className="mt-1 flex flex-col gap-1" data-testid="settings-teams" aria-describedby={p('teams') ? 'settings-teams-problem' : undefined}>
-            <legend className="text-xs text-slate-400">{t('dashboards.teamSharing.pick')}</legend>
+            <legend className="text-xs text-fg-neutral-muted">{t('dashboards.teamSharing.pick')}</legend>
             {onTeamSearch && (
-              <input type="search" className={inputClass} value={teamQuery} maxLength={100} placeholder={t('dashboards.teamSharing.search')} aria-label={t('dashboards.teamSharing.search')}
-                onChange={(e) => setTeamQuery(e.target.value)} onBlur={() => onTeamSearch(teamQuery.trim())}
+              <SearchInput className="w-full" value={teamQuery} maxLength={100} placeholder={t('dashboards.teamSharing.search')} aria-label={t('dashboards.teamSharing.search')}
+                onValueChange={setTeamQuery} onClear={() => onTeamSearch('')} onBlur={() => onTeamSearch(teamQuery.trim())}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) { e.preventDefault(); onTeamSearch(teamQuery.trim()) } }} data-testid="settings-team-search" />
             )}
-            <div className="flex max-h-56 flex-col gap-1 overflow-y-auto" data-testid="settings-team-list">
+            <ScrollFog className="flex max-h-56 flex-col gap-1" data-testid="settings-team-list">
               {[...form.teams, ...offered].map((team) => (
                 <Toggle key={team.id} on={picked.has(team.id)} disabled={!ownsIt} onChange={() => toggleTeam(team)} testId={`settings-team-${team.id}`}>{teamLabel(team)}</Toggle>
               ))}
-            </div>
-            {teamMore && <p className="text-xs text-slate-400" data-testid="settings-team-more">{t('dashboards.teamSharing.more')}</p>}
-            {p('teams') && <p id="settings-teams-problem" role="alert" className="text-xs text-notice-text-failed">{p('teams')}</p>}
+            </ScrollFog>
+            {teamMore && <p className="text-xs text-fg-neutral-muted" data-testid="settings-team-more">{t('dashboards.teamSharing.more')}</p>}
+            {p('teams') && <p id="settings-teams-problem" role="alert" className="text-xs text-fg-critical">{p('teams')}</p>}
           </fieldset>
         )}
-        {!ownsIt && <p className="text-xs text-slate-400">{t('dashboards.edit.settings.ownerOnly')}</p>}
-      </div>
+        {!ownsIt && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.settings.ownerOnly')}</p>}
+      </Fieldset>
 
-      <details className="disclosure md:col-span-2" open={custom || !!p('name') || !!p('folder') || !!p('timeFrom') || !!p('timeTo') || undefined} data-testid="settings-more">
-        <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.variables.more')}</summary>
-        <div className="grid grid-cols-1 gap-3 border-t border-hairline p-3 md:grid-cols-2">
+      <Accordion className="md:col-span-2" title={t('dashboards.edit.variables.more')} open={custom || !!p('name') || !!p('folder') || !!p('timeFrom') || !!p('timeTo') || undefined} data-testid="settings-more">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Divider className="col-span-full" />
           <Field label={t('dashboards.edit.settings.name')} problem={p('name')} hint={isNew ? t('dashboards.edit.settings.nameHint') : t('dashboards.edit.settings.nameKept')}>
-            {(ids) => <input {...ids} type="text" value={form.name} readOnly={!isNew} maxLength={63} onChange={(e) => onChange({ name: e.target.value })} className={`${inputClass} font-mono read-only:opacity-70`} data-testid="settings-name" />}
+            {(ids) => <TextField {...ids} value={form.name} readOnly={!isNew} maxLength={63} onChange={(e) => onChange({ name: e.target.value })} mono className="w-full min-w-0" data-testid="settings-name" />}
           </Field>
           <Field label={t('dashboards.edit.settings.folder')} problem={p('folder')}>
-            {(ids) => <input {...ids} type="text" value={form.folder} maxLength={100} onChange={(e) => onChange({ folder: e.target.value })} className={inputClass} />}
+            {(ids) => <TextField {...ids} value={form.folder} maxLength={100} onChange={(e) => onChange({ folder: e.target.value })} className="w-full min-w-0" />}
           </Field>
           {rangeValue === CUSTOM && (
             <>
               <Field label={t('dashboards.edit.settings.timeFrom')} problem={rangeProblemOf('timeFrom')} hint={t('dashboards.edit.settings.timeHint')}>
-                {(ids) => <input {...ids} type="text" {...fromField.input} className={`${inputClass} font-mono`} />}
+                {(ids) => <TextField {...ids} {...fromField.input} mono className="w-full min-w-0" />}
               </Field>
               <Field label={t('dashboards.edit.settings.timeTo')} problem={rangeProblemOf('timeTo')}>
-                {(ids) => <input {...ids} type="text" {...toField.input} className={`${inputClass} font-mono`} />}
+                {(ids) => <TextField {...ids} {...toField.input} mono className="w-full min-w-0" />}
               </Field>
             </>
           )}
         </div>
-      </details>
+      </Accordion>
     </div>
   )
 }

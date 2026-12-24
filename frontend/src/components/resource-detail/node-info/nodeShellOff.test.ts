@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { elementsOf, fakeRender } from '@/testing/fakeHooks'
 import NodeActions from './NodeActions'
+import { ActionButton } from '@/components/ui/ActionButton'
 import NodeShellSection from '@/pages/account/NodeShellSection'
 
 // Chart nodeShell.enabled=false: the server refuses every node shell, so neither the node's Debug button nor the
@@ -22,7 +23,7 @@ const data = {
 
 const debugButtons = () => {
   const tree = fakeRender(() => NodeActions({ name: 'node-1', tr: (key: string) => key, data }))
-  return elementsOf(tree, (_, type) => type === 'button').filter((el) => el.props.children === 'nodes.actions.debug').length
+  return elementsOf(tree, (_, type) => type === ActionButton).filter((el) => el.props.children === 'nodes.actions.debug').length
 }
 const card = () => fakeRender(() => NodeShellSection({ ready: true }))
 

@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 
 import { Plot, StoredTable } from '@/components/ChatChart'
+import { ActionButton } from '@/components/ui/ActionButton'
 import type { ChatCaptured } from '@/modules/contract'
 import type { ChatChartQuery } from '@/utils/chatChart'
 import '../strings'
@@ -38,20 +39,19 @@ export default function ReadAgain({ query, captured }: { query: ChatChartQuery; 
   return (
     <>
       {state.phase === 'idle' || state.phase === 'reading' ? (
-        <button type="button" className="btn-row shrink-0" onClick={press} disabled={busy} data-testid="chat-read-again">
-          <RefreshCw aria-hidden className="h-3.5 w-3.5" />
+        <ActionButton size="xsmall" className="shrink-0" loading={busy} onClick={press} disabled={busy} data-testid="chat-read-again" prefixIcon={<RefreshCw aria-hidden className="h-3.5 w-3.5" />}>
           {t('dashboards.readAgain.button')}
-        </button>
+        </ActionButton>
       ) : (
-        <button type="button" className="btn-row shrink-0" onClick={() => setState({ phase: 'idle' })} data-testid="chat-read-again-close">
+        <ActionButton size="xsmall" className="shrink-0" onClick={() => setState({ phase: 'idle' })} data-testid="chat-read-again-close">
           {t('dashboards.readAgain.close')}
-        </button>
+        </ActionButton>
       )}
-      {state.phase === 'failed' && <p className="basis-full text-[11px] text-red-300" role="alert" data-testid="chat-read-again-failed">{t('dashboards.readAgain.failed', { reason: state.message })}</p>}
+      {state.phase === 'failed' && <p className="basis-full text-t1 text-fg-critical-contrast" role="alert" data-testid="chat-read-again-failed">{t('dashboards.readAgain.failed', { reason: state.message })}</p>}
       {state.phase === 'done' && (
         <div className="basis-full" data-testid="chat-read-again-result">
-          <p className="text-[11px] text-slate-400">{t('dashboards.readAgain.mark', { time: new Date(state.at).toLocaleString() })}</p>
-          {state.result === null && <p className="text-[11px] text-slate-400">{t('dashboards.readAgain.nothing')}</p>}
+          <p className="text-t1 text-fg-neutral-muted">{t('dashboards.readAgain.mark', { time: new Date(state.at).toLocaleString() })}</p>
+          {state.result === null && <p className="text-t1 text-fg-neutral-muted">{t('dashboards.readAgain.nothing')}</p>}
           {state.result?.kind === 'series' && <div className="overflow-x-auto"><Plot chart={state.result.chart} width={460} height={160} /></div>}
           {state.result?.kind === 'values' && <StoredTable values={state.result.values} />}
         </div>

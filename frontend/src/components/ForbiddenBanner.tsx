@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ShieldAlert } from 'lucide-react'
+import { ShieldAlert } from '@/components/ui/icons'
+import { Callout } from '@/components/ui/Callout'
 import { resetForbidden, useForbiddenLabels } from '@/services/forbiddenStore'
 import { resetListStatus } from '@/services/listStatusStore'
 import { joinResources } from '@/utils/forbiddenResource'
@@ -53,13 +54,13 @@ export default function ForbiddenBanner({ clusterKey }: { clusterKey: string }) 
   const readPermissionHint = !readsLists
     ? t('layout.forbidden.readPermission', {
       defaultValue:
-        'Your role on this cluster holds neither resource.objects.read (lists and details) nor resource.*.read (All resources: read), so Kubeast reads no list for it. Ask an administrator to add one.',
+        'Your role on this cluster has no permission to read lists, so Kubeast reads none for it. Ask an administrator to add resource.objects.read (lists and details) or resource.*.read (All resources: read).',
     })
     : null
   const builtinNameHint = builtinName
     ? t('layout.forbidden.builtinName', {
       defaultValue:
-        'Your role "{{role}}" has a built-in role\'s name in other capitals or with spaces, so on this cluster it acts as no role group and the cluster refuses what it reads. Ask an administrator for a built-in role here, or to rename this one.',
+        'Your role "{{role}}" has a built-in role\'s name in other capitals or with spaces. So on this cluster it acts as no role group, and the cluster refuses what it reads. Ask an administrator for a built-in role here, or to rename this one.',
       role: clusterRole,
     })
     : null
@@ -93,31 +94,23 @@ export default function ForbiddenBanner({ clusterKey }: { clusterKey: string }) 
 
   if (!shown) return null
   return (
-    <div
-      role="status"
-      data-testid="forbidden-banner"
-      className="callout mb-4 bg-amber-900/20 text-amber-200"
-    >
-      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-      <div className="min-w-0 [overflow-wrap:anywhere]">
-        <div className="font-medium text-amber-200">{title}</div>
-        <div className="mt-0.5 text-amber-200/90">{body}</div>
-        {namespacesHint && (
-          <div data-testid="forbidden-namespace-hint" className="mt-1 text-amber-200/80">{namespacesHint}</div>
-        )}
-        {readPermissionHint && (
-          <div data-testid="forbidden-read-permission-hint" className="mt-1 text-amber-200/80">{readPermissionHint}</div>
-        )}
-        {builtinNameHint && (
-          <div data-testid="forbidden-builtin-name-hint" className="mt-1 text-amber-200/80">{builtinNameHint}</div>
-        )}
-        {customRoleHint && (
-          <div data-testid="forbidden-custom-role-hint" className="mt-1 text-amber-200/80">{customRoleHint}</div>
-        )}
-        {chooseOneHint && (
-          <div data-testid="forbidden-choose-one-hint" className="mt-1 text-amber-200/80">{chooseOneHint}</div>
-        )}
-      </div>
-    </div>
+    <Callout tone="warning" role="status" data-testid="forbidden-banner" className="mb-4" icon={<ShieldAlert />} title={title}>
+      <div className="mt-0.5 text-fg-warning-strong/90">{body}</div>
+      {namespacesHint && (
+        <div data-testid="forbidden-namespace-hint" className="mt-1 text-fg-warning-strong/80">{namespacesHint}</div>
+      )}
+      {readPermissionHint && (
+        <div data-testid="forbidden-read-permission-hint" className="mt-1 text-fg-warning-strong/80">{readPermissionHint}</div>
+      )}
+      {builtinNameHint && (
+        <div data-testid="forbidden-builtin-name-hint" className="mt-1 text-fg-warning-strong/80">{builtinNameHint}</div>
+      )}
+      {customRoleHint && (
+        <div data-testid="forbidden-custom-role-hint" className="mt-1 text-fg-warning-strong/80">{customRoleHint}</div>
+      )}
+      {chooseOneHint && (
+        <div data-testid="forbidden-choose-one-hint" className="mt-1 text-fg-warning-strong/80">{chooseOneHint}</div>
+      )}
+    </Callout>
   )
 }

@@ -6,7 +6,13 @@
 
 import { Dispatch, ReactNode, SetStateAction, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Filter, Search, X, Check } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Chip } from '@/components/ui/Chip'
+import { FieldButton } from '@/components/ui/FieldButton'
+import { Filter } from '@/components/ui/icons'
+import { Menu, MenuDivider, MenuItem } from '@/components/ui/Menu'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import type { ResourceGraphEdgeType } from '@/services/api'
 import {
   ALL_EDGE_TYPES,
@@ -19,7 +25,8 @@ import {
   type GroupBy,
 } from './constants'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
-import { useDismiss } from '@/hooks/useDismiss'
+import { Divider } from '@/components/ui/Divider'
+import { ListHeader } from '@/components/ui/ListHeader'
 
 interface NamespaceLite {
   name: string
@@ -109,10 +116,7 @@ export function ResourceGraphHeader({
 }: Props) {
   const { t } = useTranslation()
   const colorMode = baseColorMode(useColorMode())
-  const nsDropdownRef = useRef<HTMLDivElement>(null)
-
-  // Close the dropdown on a press outside or Escape
-  useDismiss(isNsDropdownOpen, nsDropdownRef, setIsNsDropdownOpen)
+  const nsButton = useRef<HTMLButtonElement>(null)
 
   const toggleNs = (ns: string) => {
     setSelectedNamespaces(prev => {
@@ -148,12 +152,12 @@ export function ResourceGraphHeader({
   }
 
   return (
-    <div className="shrink-0 px-5 py-4 rounded-xl border border-hairline bg-slate-800">
+    <div className="shrink-0 px-5 py-4 rounded-xl border border-stroke-neutral-muted bg-bg-layer-default">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h1 className="text-3xl font-semibold text-ink">
+        <h1 className="text-screen-title text-fg-neutral">
           {t('resourceGraph.title', 'Resource Graph')}
         </h1>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral-muted tabular-nums">
           <span data-testid="graph-node-count" data-shown={shown.nodes} data-total={totals.nodes}>
             {shown.nodes < totals.nodes
               ? t('resourceGraph.nodeCountOf', { defaultValue: '{{shown}} of {{n}} nodes', shown: shown.nodes, n: totals.nodes })
@@ -186,105 +190,77 @@ export function ResourceGraphHeader({
 
       <div className="flex items-center gap-3 flex-wrap">
         {/* Namespace selector (multi-select) */}
-        <div className="relative" ref={nsDropdownRef}>
-          {/* a fixed width: many namespaces chosen read as the first and a count, so the controls after it stay put */}
-          <button
-            type="button"
-            onClick={() => setIsNsDropdownOpen(!isNsDropdownOpen)}
-            aria-expanded={isNsDropdownOpen}
-            title={[...selectedNamespaces].join(', ') || undefined}
-            data-testid="resource-graph-namespaces"
-            className="field w-[220px] flex items-center gap-2 justify-between"
+        {/* a fixed width: many namespaces chosen read as the first and a count, so the controls after it stay put */}
+        <FieldButton
+          ref={nsButton}
+          open={isNsDropdownOpen}
+          onClick={() => setIsNsDropdownOpen(!isNsDropdownOpen)}
+          title={[...selectedNamespaces].join(', ') || undefined}
+          data-testid="resource-graph-namespaces"
+          className="w-[220px]"
+          value={selectedNamespaces.size === 0
+            ? t('resourceGraph.selectNamespace', 'Select Namespace...')
+            : selectedNamespaces.size === 1
+              ? [...selectedNamespaces][0]
+              : t('resourceGraph.namespacesChosen', { defaultValue: '{{first}} +{{more}}', first: [...selectedNamespaces][0], more: selectedNamespaces.size - 1 })}
+        />
+        {isNsDropdownOpen && (
+          <Menu
+            aria-label={t('resourceGraph.selectNamespace', 'Select Namespace...')}
+            anchorRef={nsButton}
+            onClose={() => setIsNsDropdownOpen(false)}
+            className="min-w-[220px] max-w-[min(360px,90vw)] max-h-[280px] break-all"
           >
-            <span className="truncate min-w-0">
-              {selectedNamespaces.size === 0
-                ? t('resourceGraph.selectNamespace', 'Select Namespace...')
-                : selectedNamespaces.size === 1
-                  ? [...selectedNamespaces][0]
-                  : t('resourceGraph.namespacesChosen', { defaultValue: '{{first}} +{{more}}', first: [...selectedNamespaces][0], more: selectedNamespaces.size - 1 })}
-            </span>
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${isNsDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {isNsDropdownOpen && (
-            <div className="menu absolute top-full left-0 mt-1 min-w-full w-max max-w-[min(360px,90vw)] z-100 max-h-[280px] overflow-y-auto">
-              {selectedNamespaces.size > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedNamespaces(new Set())}
-                  className="menu-item text-xs text-slate-400 border-b border-hairline"
-                >
-                  {t('resourceGraph.clearSelection', 'Clear selection')}
-                </button>
-              )}
-              {(namespaces || []).map(ns => (
-                <button
-                  key={ns.name}
-                  type="button"
-                  onClick={() => toggleNs(ns.name)}
-                  className="menu-item break-all"
-                >
-                  <span className={selectedNamespaces.has(ns.name) ? 'font-bold' : 'font-normal'}>{ns.name}</span>
-                  {selectedNamespaces.has(ns.name) && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {selectedNamespaces.size > 0 && (
+              <MenuItem closeOnSelect={false} onSelect={() => setSelectedNamespaces(new Set())}>
+                {t('resourceGraph.clearSelection', 'Clear selection')}
+              </MenuItem>
+            )}
+            {selectedNamespaces.size > 0 && <MenuDivider />}
+            {(namespaces || []).map(ns => (
+              <MenuItem key={ns.name} closeOnSelect={false} checked={selectedNamespaces.has(ns.name)} onSelect={() => toggleNs(ns.name)}>
+                {ns.name}
+              </MenuItem>
+            ))}
+          </Menu>
+        )}
 
         {/* Search */}
-        <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder={t('resourceGraph.search', 'Search resources...')}
-            value={searchQuery}
-            maxLength={100}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="field w-full pl-8 pr-8"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="btn-icon absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" aria-label={t('common.clearSearch', 'Clear the search')}>
-              <X className="w-3.5 h-3.5 text-slate-400 hover:text-ink" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          aria-label={t('resourceGraph.search', 'Search resources…')}
+          placeholder={t('resourceGraph.search', 'Search resources…')}
+          maxLength={100}
+          className="flex-1 min-w-[180px] max-w-xs"
+        />
 
         {/* Group By */}
-        <div className="seg">
-          {([['none', 'No grouping'], ['namespace', 'Namespace'], ['node', 'Node'], ['instance', 'Instance']] as const).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setGroupBy(val)}
-              data-on={groupBy === val}
-            >
-              {t(`resourceGraph.groupBy.${val}`, label)}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl<GroupBy>
+          activation="manual"
+          aria-label={t('dashboard.issues.groupBy', 'Group by')}
+          value={groupBy}
+          onValueChange={setGroupBy}
+          options={([['none', 'No grouping'], ['namespace', 'Namespace'], ['node', 'Node'], ['instance', 'Instance']] as const).map(([val, label]) => ({ value: val, label: t(`resourceGraph.groupBy.${val}`, label) }))}
+        />
 
         {/* Pod grouping: groups of a large owner's pods, or every pod a box */}
         {groupPods && setGroupPods && (
-          <div className="seg" data-testid="pod-grouping">
-            {([[true, 'grouped', 'Group pods'], [false, 'all', 'Expand all']] as const).map(([on, state, label]) => (
-              <button
-                key={state}
-                type="button"
-                onClick={() => setGroupPods(on)}
-                aria-pressed={groupPods === state}
-              >
-                {t(on ? 'resourceGraph.group.groupPods' : 'resourceGraph.group.expandAll', label)}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2" data-testid="pod-grouping">
+            <SegmentedControl
+              activation="manual"
+              aria-label={t('resourceGraph.group.groupPods', 'Group pods')}
+              value={groupPods}
+              onValueChange={(v) => setGroupPods(v === 'grouped')}
+              options={[
+                { value: 'grouped', label: t('resourceGraph.group.groupPods', 'Group pods') },
+                { value: 'all', label: t('resourceGraph.group.expandAll', 'Expand all') },
+              ]}
+            />
             {expandedGroups > 0 && collapseGroups && (
-              <button
-                type="button"
-                onClick={collapseGroups}
-                
-                data-testid="collapse-groups"
-              >
+              <ActionButton size="small" onClick={collapseGroups} data-testid="collapse-groups">
                 {t('resourceGraph.collapseGroups', { defaultValue: 'Collapse groups ({{n}})', n: expandedGroups })}
-              </button>
+              </ActionButton>
             )}
           </div>
         )}
@@ -292,30 +268,24 @@ export function ResourceGraphHeader({
         {extra}
 
         {/* Status filter */}
-        <button
-          type="button"
-          onClick={() => setStatusFilter(prev => prev === 'all' ? 'issues' : 'all')}
-          data-on={statusFilter === 'issues'}
-          className="chip h-9"
-        >
+        <Chip size="medium" onClick={() => setStatusFilter(prev => prev === 'all' ? 'issues' : 'all')} data-on={statusFilter === 'issues'}>
           ⚠ {t('resourceGraph.issuesOnly', 'Issues')}
-        </button>
+        </Chip>
 
         {/* Show related: with Issues or a search on, the boxes joined to what it found stay drawn */}
         {setRelated && (
           <>
-            <button
-              type="button"
+            <Chip
+              size="medium"
               onClick={() => setRelated(!related)}
               disabled={statusFilter !== 'issues' && !searchQuery}
-              aria-pressed={related}
+              selected={related}
               data-testid="show-related"
-              className="chip h-9"
             >
               {t('resourceGraph.related', 'Show related')}
-            </button>
+            </Chip>
             {relatedCounts && (
-              <span className="text-xs text-slate-400 tabular-nums" data-testid="related-count">
+              <span className="text-xs text-fg-neutral-muted tabular-nums" data-testid="related-count">
                 {t('resourceGraph.relatedCount', { defaultValue: '{{matched}} matched, {{shown}} with related', matched: relatedCounts.matched, shown: relatedCounts.shown })}
               </span>
             )}
@@ -323,58 +293,51 @@ export function ResourceGraphHeader({
         )}
 
         {/* Filter toggle */}
-        <button
-          type="button"
-          onClick={() => setShowFilters(!showFilters)}
-          aria-expanded={showFilters}
-          data-on={showFilters}
-          className="chip h-9"
-        >
-          <Filter className="w-4 h-4" />
+        <Chip size="medium" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} data-on={showFilters} prefixIcon={<Filter className="h-4 w-4" />}>
           {t('resourceGraph.filter', 'Filter')}
-        </button>
+        </Chip>
 
         {canResetLayout && resetLayout && (
-          <button type="button" onClick={resetLayout} className="chip h-9" data-testid="reset-layout">
+          <Chip size="medium" onClick={resetLayout} data-testid="reset-layout">
             {t('resourceGraph.resetLayout', 'Reset layout')}
-          </button>
+          </Chip>
         )}
         {toggleTimings && (
-          <button type="button" onClick={toggleTimings} aria-pressed={!!timingsOpen} className="chip h-9" data-testid="timings-button">
+          <Chip size="medium" onClick={toggleTimings} selected={!!timingsOpen} data-testid="timings-button">
             {t('resourceGraph.timings.title', 'Performance')}
-          </button>
+          </Chip>
         )}
       </div>
 
       {/* Filter panel */}
       {showFilters && (
-        <div className="mt-3 pt-3 border-t border-hairline grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Divider className="col-span-full" />
           {/* Source groups */}
           <div>
-            <div className="text-xs font-medium text-slate-400 mb-2">{t('resourceGraph.sources', 'Sources')}</div>
+            <ListHeader className="px-0 py-0 mb-2 text-xs">{t('resourceGraph.sources', 'Sources')}</ListHeader>
             <div className="flex flex-wrap gap-1.5">
               {SOURCE_GROUPS.map(group => {
                 const allEnabled = group.kinds.every(k => kindFilters.has(k))
                 const someEnabled = group.kinds.some(k => kindFilters.has(k))
                 return (
-                  <button
+                  <Chip
                     key={group.id}
-                    type="button"
+                    size="tiny"
                     onClick={() => toggleSourceGroup(group.id)}
                     data-on={allEnabled}
                     data-some={someEnabled && !allEnabled}
-                    className="chip chip-small"
                   >
                     {group.label}
-                  </button>
+                  </Chip>
                 )
               })}
             </div>
             <div className="flex flex-wrap gap-1 mt-2">
               {ALL_KINDS.map(kind => (
-                <button
+                <Chip
                   key={kind}
-                  type="button"
+                  size="tiny"
                   onClick={() => {
                     setKindFilters(prev => {
                       const next = new Set(prev)
@@ -384,28 +347,26 @@ export function ResourceGraphHeader({
                     })
                   }}
                   data-on={kindFilters.has(kind)}
-                  className="chip chip-small"
                 >
                   {kindIcon[kind] || '📄'} {kind}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
           {/* Edge types */}
           <div>
-            <div className="text-xs font-medium text-slate-400 mb-2">{t('resourceGraph.legend', 'Edge types')}</div>
+            <ListHeader className="px-0 py-0 mb-2 text-xs">{t('resourceGraph.legend', 'Legend')}</ListHeader>
             <div className="flex flex-wrap gap-1.5">
               {ALL_EDGE_TYPES.map(type => {
                 const style = edgeStyles[type]
                 const stroke = edgeStroke(type, colorMode)
                 return (
-                  <button
+                  <Chip
                     key={type}
-                    type="button"
+                    size="tiny"
                     onClick={() => toggleEdgeType(type)}
                     data-on={edgeTypeFilters.has(type)}
-                    className="chip chip-small"
                   >
                     <span
                       className="inline-block w-4 h-0.5"
@@ -418,7 +379,7 @@ export function ResourceGraphHeader({
                     <span style={{ color: edgeTypeFilters.has(type) && (colorMode === 'default' || colorMode === 'dark') ? stroke : undefined }}>
                       {edgeLabel(type, (k, f) => t(k, f))}
                     </span>
-                  </button>
+                  </Chip>
                 )
               })}
             </div>

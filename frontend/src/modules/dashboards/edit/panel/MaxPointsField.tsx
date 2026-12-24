@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { TextField } from '@/components/ui/TextField'
+
 import { committedPoints } from '../../queryOptions'
 import { Field } from '../fields'
-import { inputClass } from '../formText'
 import { isImeKey } from '@/utils/ime'
 
 // The panel's max data points. What is typed is kept here and saved when the box is left or Enter is pressed, so the preview does
@@ -20,7 +21,7 @@ export default function MaxPointsField({ value, onCommit, placeholder, cap }: { 
   return (
     <Field label={t('dashboards.edit.wb.maxPoints')} hint={t('dashboards.edit.wb.maxPointsHint', { cap })}>
       {(ids) => (
-        <input
+        <TextField size="small"
           {...ids}
           type="number"
           min={1}
@@ -29,7 +30,7 @@ export default function MaxPointsField({ value, onCommit, placeholder, cap }: { 
           onChange={(e) => setTyped(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) commit() }}
-          className={inputClass}
+          className="w-full min-w-0"
           data-testid="panel-maxpoints"
         />
       )}

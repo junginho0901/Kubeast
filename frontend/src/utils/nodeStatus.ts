@@ -1,3 +1,4 @@
+import type { Tone } from '@/components/ui/badgeTone'
 // A node's status as k8s-service writes it is kubectl's STATUS column (printNode): Ready or NotReady from the Ready
 // condition, Unknown when the node has none, then ",SchedulingDisabled" when the node is cordoned
 // (spec.unschedulable, not a condition).
@@ -20,11 +21,11 @@ export function nodeCordoned(status?: string | null): boolean {
 }
 
 // The badge of one part, as the Nodes list draws it.
-export function nodeStatusBadge(part: string): string {
+export function nodeStatusBadge(part: string): Tone {
   const lower = (part || '').toLowerCase().trim()
-  if (lower === 'ready') return 'badge-success'
-  if (lower === 'schedulingdisabled') return 'badge-warning'
-  if (lower.includes('notready') || lower.includes('unknown')) return 'badge-error'
-  if (lower.includes('ready')) return 'badge-success'
-  return 'badge-info'
+  if (lower === 'ready') return 'positive'
+  if (lower === 'schedulingdisabled') return 'warning'
+  if (lower.includes('notready') || lower.includes('unknown')) return 'critical'
+  if (lower.includes('ready')) return 'positive'
+  return 'informative'
 }

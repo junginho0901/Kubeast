@@ -8,7 +8,7 @@ vi.mock('@/services/api/clusters', async (original) => {
   return { ...real, clustersApi: { ...real.clustersApi, connectionCheck: ask, updateCluster: update } }
 })
 vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn(async () => true) }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: (p: { children?: unknown }) => p.children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: (p: { children?: unknown }) => p.children }))
 vi.mock('@/hooks/useAdaptiveTable', () => ({
   useAdaptiveTable: () => ({ containerRef: { current: null }, bodyRef: { current: null }, theadRef: { current: null }, firstRowRef: { current: null }, rowsPerPage: 10 }),
 }))

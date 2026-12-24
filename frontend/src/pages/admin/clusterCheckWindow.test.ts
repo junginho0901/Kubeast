@@ -9,8 +9,8 @@ vi.mock('@/services/api/clusters', async (original) => {
 })
 vi.mock('@/utils/clipboard', () => ({ copyText: copied }))
 // the window's own frame (focus, portal) is not what this test holds: the fake page has no focus search
-vi.mock('@/components/ModalOverlay', () => ({
-  ModalOverlay: (p: { children?: unknown }) => p.children,
+vi.mock('@/components/ui/DialogOverlay', () => ({
+  DialogOverlay: (p: { children?: unknown }) => p.children,
 }))
 vi.mock('@/hooks/useAdaptiveTable', () => ({
   useAdaptiveTable: () => ({ containerRef: { current: null }, bodyRef: { current: null }, theadRef: { current: null }, firstRowRef: { current: null }, rowsPerPage: 10 }),

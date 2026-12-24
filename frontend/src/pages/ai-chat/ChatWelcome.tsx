@@ -5,6 +5,7 @@
 
 import { Component } from 'react'
 import ParticleWaveLoader from '@/components/ParticleWaveLoader'
+import { ActionButton } from '@/components/ui/ActionButton'
 import BrandIcon from '@/components/BrandIcon'
 
 function hasWebGL2(): boolean {
@@ -52,22 +53,22 @@ export function ChatWelcome({ emptyTitle, emptySubtitle, questions, onSelectQues
         <div className="mb-4">
           <WelcomeParticles />
         </div>
-        <h2 className="text-2xl sm:text-[28px] font-medium text-ink mb-2 text-center">
+        <h2 className="text-2xl sm:text-t11 font-medium text-fg-neutral mb-2 text-center">
           {emptyTitle}
         </h2>
-        <p className="text-slate-400 mb-6 text-center text-sm sm:text-base">
+        <p className="text-fg-neutral-muted mb-6 text-center text-sm sm:text-base">
           {emptySubtitle}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-2xl">
           {questions.map((question, idx) => (
-            <button
+            <ActionButton
               key={idx}
               onClick={() => onSelectQuestion(question)}
-              className="btn btn-secondary h-auto whitespace-normal py-3 text-left"
+              className="h-auto! whitespace-normal py-3 text-left"
             >
               {question}
-            </button>
+            </ActionButton>
           ))}
         </div>
       </div>

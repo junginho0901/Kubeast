@@ -1,10 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { api } from '@/services/api'
-import { ChevronDown, KeyRound, Languages, Palette, User } from 'lucide-react'
+import { ChevronDown, KeyRound, Languages, Palette, User } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { Menu, MenuItem } from '@/components/ui/Menu'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SectionHead } from '@/components/ui/SectionHead'
+import { TextField } from '@/components/ui/TextField'
 import ClusterAccessSection from './account/ClusterAccessSection'
 import ApiKeysSection from './account/ApiKeysSection'
 import OAuthGrantsSection from './account/OAuthGrantsSection'
@@ -14,7 +23,7 @@ import TimeZoneSection from './account/TimeZoneSection'
 import { wrongCurrentPassword } from './account/passwordChange'
 import ColorModePicker from '@/components/ColorModePicker'
 import { passwordFailureText } from '@/utils/passwordRule'
-import { useDismiss } from '@/hooks/useDismiss'
+import { Divider } from '@/components/ui/Divider'
 
 export default function Account() {
   const queryClient = useQueryClient()
@@ -30,7 +39,7 @@ export default function Account() {
   const [success, setSuccess] = useState<string | null>(null)
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false)
-  const languageDropdownRef = useRef<HTMLDivElement>(null)
+  const languageToggleRef = useRef<HTMLButtonElement>(null)
   const sectionsReady = useAccountSectionsReady()
 
   const changePasswordMutation = useMutation({
@@ -57,8 +66,6 @@ export default function Account() {
     void i18n.changeLanguage(next)
   }
 
-  useDismiss(isLanguageDropdownOpen, languageDropdownRef, setIsLanguageDropdownOpen)
-
   const closePasswordModal = () => {
     setPasswordModalOpen(false)
     setLocalError(null)
@@ -79,7 +86,7 @@ export default function Account() {
     }
     if (newPassword !== confirmPassword) {
       changePasswordMutation.reset()
-      setLocalError(tr('account.password.mismatch', 'New passwords do not match.'))
+      setLocalError(tr('account.password.mismatch', 'The new passwords differ. Type the same one twice.'))
       return
     }
     setLocalError(null)
@@ -87,51 +94,43 @@ export default function Account() {
   }
 
   return (
-    <div className="space-y-6 page-scrolls">
-      <div>
-        <h1 className="text-2xl font-medium text-ink">{tr('account.title', 'Settings')}</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          {tr('account.subtitle', 'Manage your profile, password, language, and color mode.')}
-        </p>
-      </div>
+    <PageShell className="page-scrolls gap-6">
+      <PageHead
+        title={tr('account.title', 'Settings')}
+        description={tr('account.subtitle', 'Manage your profile, password, language, and color mode.')}
+      />
 
       <div className="grid grid-cols-1 gap-6">
-        <div className="card">
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
-            <div className="flex items-center gap-3">
-              <div className="callout p-2 block">
-                <User className="w-5 h-5 text-slate-400" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-ink">{tr('account.profile.title', 'Profile')}</h2>
-                <p className="text-sm text-slate-400">
-                  {tr('account.profile.subtitle', 'Signed-in account information')}
-                </p>
-              </div>
-            </div>
-            {/* An account created by single sign-on has no password to change. */}
-            {me?.auth_source !== 'oidc' && (
-              <button
-                type="button"
-                onClick={() => setPasswordModalOpen(true)}
-                className="btn-row"
-              >
-                {tr('account.password.open', 'Change password')}
-              </button>
-            )}
+        <Card>
+          <div className="flex items-center gap-3 mb-4">
+            <Callout className="p-2">
+              <User className="w-5 h-5 text-fg-neutral-muted" />
+            </Callout>
+            <SectionHead
+              className="min-w-0 flex-1"
+              title={tr('account.profile.title', 'Profile')}
+              description={tr('account.profile.subtitle', 'Signed-in account information')}
+              // An account created by single sign-on has no password to change.
+              actions={me?.auth_source !== 'oidc' && (
+                <ActionButton size="xsmall" onClick={() => setPasswordModalOpen(true)}>
+                  {tr('account.password.open', 'Change password')}
+                </ActionButton>
+              )}
+            />
           </div>
 
-          <div className="border-t border-hairline pt-4 break-all">
-            <div className="text-xs text-slate-400">{tr('account.profile.name', 'Name')}</div>
-            <div className="mt-1 text-sm text-ink">{me?.name ?? '-'}</div>
-            <div className="mt-3 text-xs text-slate-400">{tr('account.profile.email', 'Email')}</div>
-            <div className="mt-1 text-sm text-ink">{me?.email ?? '-'}</div>
-            <div className="mt-3 text-xs text-slate-400">{tr('account.profile.team', 'Team')}</div>
-            <div className="mt-1 text-sm text-ink">{me?.team ?? '-'}</div>
-            <div className="mt-3 text-xs text-slate-400">{tr('account.profile.role', 'Role')}</div>
-            <div className="mt-1 text-sm text-ink">{me?.role?.name ?? '-'}</div>
+          <div className="break-all">
+            <Divider className="mb-4" />
+            <div className="text-xs text-fg-neutral-muted">{tr('account.profile.name', 'Name')}</div>
+            <div className="mt-1 text-sm text-fg-neutral">{me?.name ?? '-'}</div>
+            <div className="mt-3 text-xs text-fg-neutral-muted">{tr('account.profile.email', 'Email')}</div>
+            <div className="mt-1 text-sm text-fg-neutral">{me?.email ?? '-'}</div>
+            <div className="mt-3 text-xs text-fg-neutral-muted">{tr('account.profile.team', 'Team')}</div>
+            <div className="mt-1 text-sm text-fg-neutral">{me?.team ?? '-'}</div>
+            <div className="mt-3 text-xs text-fg-neutral-muted">{tr('account.profile.role', 'Role')}</div>
+            <div className="mt-1 text-sm text-fg-neutral">{me?.role?.name ?? '-'}</div>
           </div>
-        </div>
+        </Card>
 
         {/* these sections and what follows them show together, once the server has answered: nothing moves under the reader */}
         <div className={sectionsReady ? 'contents' : 'hidden'} data-testid="account-sections">
@@ -141,86 +140,58 @@ export default function Account() {
 
         <OAuthGrantsSection />
 
-        <div className="card">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="callout p-2 block">
-              <Languages className="w-5 h-5 text-slate-400" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-ink">{tr('account.language.title', 'Language')}</h2>
-              <p className="text-sm text-slate-400">
-                {tr('account.language.subtitle', 'Choose the display language.')}
-              </p>
-            </div>
+        <Card>
+          <div className="mb-4 flex items-center gap-3">
+            <Callout className="p-2"><Languages className="h-5 w-5 text-fg-neutral-muted" /></Callout>
+            <SectionHead
+              title={tr('account.language.title', 'Language')}
+              description={tr('account.language.subtitle', 'Choose the display language.')}
+            />
           </div>
 
-          <div className="relative w-full max-w-xs" ref={languageDropdownRef}>
-            <button
-              type="button"
+          <div className="w-full max-w-xs">
+            <ActionButton
+              ref={languageToggleRef}
               data-testid="language-toggle"
               onClick={() => setIsLanguageDropdownOpen((prev) => !prev)}
-              className="btn btn-secondary flex w-full items-center justify-between"
-              aria-haspopup="listbox"
+              className="w-full justify-between"
+              aria-haspopup="menu"
               aria-expanded={isLanguageDropdownOpen}
+              suffixIcon={<ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isLanguageDropdownOpen ? 'rotate-180' : ''}`} />}
             >
               <span>
                 {language === 'ko'
                   ? tr('account.language.korean', 'Korean')
                   : tr('account.language.english', 'English')}
               </span>
-              <ChevronDown
-                className={`h-4 w-4 text-slate-400 transition-transform motion-reduce:transition-none ${
-                  isLanguageDropdownOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+            </ActionButton>
             {isLanguageDropdownOpen && (
-              <div className="menu absolute z-20 mt-2 w-full">
-                <button
-                  type="button"
-                  data-testid="language-en"
-                  onClick={() => {
-                    setLanguage('en')
-                    setIsLanguageDropdownOpen(false)
-                  }}
-                  className={`menu-item justify-between ${language === 'en' ? 'font-bold' : ''}`}
-                >
+              <Menu aria-label={tr('account.language.title', 'Language')} anchorRef={languageToggleRef} onClose={() => setIsLanguageDropdownOpen(false)}>
+                <MenuItem testId="language-en" checked={language === 'en'} onSelect={() => setLanguage('en')}>
                   {tr('account.language.english', 'English')}
-                </button>
-                <button
-                  type="button"
-                  data-testid="language-ko"
-                  onClick={() => {
-                    setLanguage('ko')
-                    setIsLanguageDropdownOpen(false)
-                  }}
-                  className={`menu-item justify-between ${language === 'ko' ? 'font-bold' : ''}`}
-                >
+                </MenuItem>
+                <MenuItem testId="language-ko" checked={language === 'ko'} onSelect={() => setLanguage('ko')}>
                   {tr('account.language.korean', 'Korean')}
-                </button>
-              </div>
+                </MenuItem>
+              </Menu>
             )}
           </div>
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="mt-3 text-xs text-fg-neutral-muted">
             {tr('account.language.hint', 'Changes apply immediately.')}
           </p>
-        </div>
+        </Card>
 
-        <div className="card">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="callout p-2 block">
-              <Palette className="w-5 h-5 text-slate-400" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-ink">{tr('account.colorMode.title', 'Color mode')}</h2>
-              <p className="text-sm text-slate-400">
-                {tr('account.colorMode.subtitle', 'Choose the console colors. The choice is kept in this browser.')}
-              </p>
-            </div>
+        <Card>
+          <div className="mb-4 flex items-center gap-3">
+            <Callout className="p-2"><Palette className="h-5 w-5 text-fg-neutral-muted" /></Callout>
+            <SectionHead
+              title={tr('account.colorMode.title', 'Color mode')}
+              description={tr('account.colorMode.subtitle', 'Choose the console colors. The choice is kept in this browser.')}
+            />
           </div>
 
           <ColorModePicker />
-        </div>
+        </Card>
 
         <TimeZoneSection />
 
@@ -229,12 +200,12 @@ export default function Account() {
       </div>
 
       {passwordModalOpen && (
-        <ModalFrame
+        <Dialog
           size="md"
           icon={
-            <div className="callout p-2 shrink-0 block">
-              <KeyRound className="w-5 h-5 text-slate-400" />
-            </div>
+            <Box padding="sm" className="shrink-0">
+              <KeyRound className="w-5 h-5 text-fg-neutral-muted" />
+            </Box>
           }
           title={tr('account.password.title', 'Change password')}
           subtitle={tr('account.password.subtitle', 'Verify your current password')}
@@ -242,82 +213,81 @@ export default function Account() {
           testId="password-dialog"
           footer={
             <>
-              <button type="button" onClick={closePasswordModal} className={modalButton.cancel}>
+              <ActionButton size="small" className="hit-area-40" onClick={closePasswordModal}>
                 {tr('account.password.cancel', 'Cancel')}
-              </button>
-              <button type="submit" form="password-change-form" disabled={isBusy} className={modalButton.primary}>
-                {isBusy
-                  ? tr('account.password.updating', 'Updating...')
-                  : tr('account.password.submit', 'Update password')}
-              </button>
+              </ActionButton>
+              <ActionButton size="small" variant="brandSolid" type="submit" form="password-change-form" loading={isBusy} disabled={isBusy}>
+                {tr('account.password.submit', 'Update password')}
+              </ActionButton>
             </>
           }
         >
             {success && (
-              <div className="callout callout-positive mb-4 block">
+              <Callout tone="positive" className="mb-4">
                 {success}
-              </div>
+              </Callout>
             )}
 
             {(localError || (changePasswordMutation.isError && !currentRefused)) && (
-              <div role="alert" data-testid="password-error" className="callout callout-critical mb-4 break-words block">
+              <Callout tone="critical" role="alert" data-testid="password-error" className="mb-4">
                 {localError ?? tr('account.password.failed', 'Password not changed: {{reason}}', { reason: passwordFailureText(changePasswordMutation.error, tr) })}
-              </div>
+              </Callout>
             )}
 
             <form id="password-change-form" onSubmit={onSubmit} className="space-y-4">
-              <div>
-                <label className="field-label">
-                  {tr('account.password.current', 'Current password')}
-                </label>
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="field w-full"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  aria-invalid={currentRefused || undefined}
-                  aria-describedby={currentRefused ? 'password-current-error' : undefined}
-                />
-                {currentRefused && (
-                  <p id="password-current-error" role="alert" data-testid="password-current-error" className="mt-1 text-[11px] text-notice-text-failed">
+              <Field
+                label={tr('account.password.current', 'Current password')}
+                hint={currentRefused && (
+                  <span role="alert" data-testid="password-current-error" className="text-fg-critical">
                     {tr('account.password.wrongCurrent', 'The current password is wrong.')}
-                  </p>
+                  </span>
                 )}
-              </div>
+              >
+                {(ids) => (
+                  <TextField
+                    {...ids}
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full"
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    aria-invalid={currentRefused || undefined}
+                  />
+                )}
+              </Field>
 
-              <div>
-                <label className="field-label">
-                  {tr('account.password.new', 'New password')}
-                </label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="field w-full"
-                  placeholder={tr('account.password.minLength', 'At least 4 characters')}
-                  autoComplete="new-password"
-                />
-              </div>
+              <Field label={tr('account.password.new', 'New password')}>
+                {(ids) => (
+                  <TextField
+                    {...ids}
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full"
+                    placeholder={tr('account.password.minLength', 'At least 4 characters')}
+                    autoComplete="new-password"
+                  />
+                )}
+              </Field>
 
-              <div>
-                <label className="field-label">
-                  {tr('account.password.confirm', 'Confirm new password')}
-                </label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="field w-full"
-                  placeholder={tr('account.password.confirmPlaceholder', 'Type again')}
-                  autoComplete="new-password"
-                />
-              </div>
+              <Field label={tr('account.password.confirm', 'Confirm new password')}>
+                {(ids) => (
+                  <TextField
+                    {...ids}
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full"
+                    placeholder={tr('account.password.confirmPlaceholder', 'Type again')}
+                    autoComplete="new-password"
+                  />
+                )}
+              </Field>
 
             </form>
-        </ModalFrame>
+        </Dialog>
       )}
-    </div>
+    </PageShell>
   )
 }

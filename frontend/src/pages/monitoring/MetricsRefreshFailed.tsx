@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Callout } from '@/components/ui/Callout'
 import { humanDuration } from '@/utils/time'
 import type { MetricsRefreshFailure } from './metricsRefresh'
 
@@ -18,12 +19,12 @@ export function MetricsRefreshFailed({ failure, testId }: Props) {
   }, [])
   const age = humanDuration(Math.max(0, now - failure.valuesFrom) / 1000)
   return (
-    <div role="status" data-testid={testId} className="callout callout-warning block mb-4 text-xs p-2 break-keep">
+    <Callout tone="warning" role="status" data-testid={testId} className="mb-4 block text-xs break-keep">
       <p>
-        {t('monitoring.refreshFailed', { age, defaultValue: 'Refresh failed. These values are from {{age}} ago.' })}
+        {t('monitoring.refreshFailed', { age, defaultValue: 'Could not refresh. These values are from {{age}} ago.' })}
         {` ${t('monitoring.pods.retrying')}`}
       </p>
-      {failure.detail && <p className="mt-1 break-all text-slate-400">{failure.detail}</p>}
-    </div>
+      {failure.detail && <p className="mt-1 break-all text-fg-neutral-muted">{failure.detail}</p>}
+    </Callout>
   )
 }

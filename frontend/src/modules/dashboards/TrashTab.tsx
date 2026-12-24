@@ -1,5 +1,9 @@
+import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import { TableSkeletonRows } from '@/components/ui/Skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
@@ -8,6 +12,7 @@ import { formatTime, utcTitle } from '@/utils/time'
 import './strings'
 import { daysLeft, trashApi, trashNotServed } from './trash'
 import { errorText } from './variableState'
+import { useSnackbar } from '@/components/ui/snackbarContext'
 
 const COLUMNS = 6
 
@@ -15,8 +20,9 @@ const COLUMNS = 6
 // comes back as the version it was deleted at and links its library panels again; its notes come back with it. The list and the dashboards list are read again after it.
 export default function TrashTab() {
   const { t } = useTranslation()
+  const { show } = useSnackbar()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [restored, setRestored] = useState<{ id: string; title: string } | null>(null)
   const [failure, setFailure] = useState('')
   const list = useQuery({
     queryKey: ['dashboards', 'trash'],
@@ -28,13 +34,18 @@ export default function TrashTab() {
     mutationFn: (id: string) => trashApi.undelete(id),
     onSuccess: (done) => {
       setFailure('')
-      setRestored({ id: done.dashboard.metadata.id ?? '', title: done.dashboard.metadata.title })
+      const restoredId = done.dashboard.metadata.id ?? ''
+      show({
+        message: t('dashboards.trash.restored', { title: done.dashboard.metadata.title }),
+        tone: 'positive',
+        testId: 'trash-restored',
+        ...(restoredId ? { action: { label: t('dashboards.trash.open'), onClick: () => navigate(`/dashboards/${encodeURIComponent(restoredId)}`) } } : {}),
+      })
       void queryClient.invalidateQueries({ queryKey: ['dashboards', 'trash'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboards', 'list'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboards', 'library'] })
     },
     onError: (err) => {
-      setRestored(null)
       setFailure(t('dashboards.trash.restoreFailed', { reason: errorText(err) }))
       void queryClient.invalidateQueries({ queryKey: ['dashboards', 'trash'] })
     },
@@ -44,39 +55,33 @@ export default function TrashTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="trash-tab">
-      <p className="text-sm text-slate-400" data-testid="trash-note">{t('dashboards.trash.note', { days: list.data?.keep_days ?? 30 })}</p>
-      {failure && <p role="alert" className="text-sm text-notice-text-failed" data-testid="trash-failure">{failure}</p>}
-      {restored && (
-        <p role="status" className="text-sm text-slate-200" data-testid="trash-restored">
-          {t('dashboards.trash.restored', { title: restored.title })}{' '}
-          {restored.id && <Link to={`/dashboards/${encodeURIComponent(restored.id)}`} className="link-button">{t('dashboards.trash.open')}</Link>}
-        </p>
-      )}
-      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
+      <p className="text-sm text-fg-neutral-muted" data-testid="trash-note">{t('dashboards.trash.note', { days: list.data?.keep_days ?? 30 })}</p>
+      {failure && <p role="alert" className="text-sm text-fg-critical" data-testid="trash-failure">{failure}</p>}
+      <Card padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-sm" data-testid="trash-table">
-            <thead className="bg-slate-800 text-slate-400">
-              <tr className="text-left">
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colTitle')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colFolder')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colCluster')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.trash.colDeleted')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.trash.colKept')}</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">{t('dashboards.trash.colRestore')}</span></th>
+          <Table data-testid="trash-table">
+            <TableHead className="bg-bg-layer-default">
+              <tr>
+                <Th scope="col">{t('dashboards.list.colTitle')}</Th>
+                <Th scope="col">{t('dashboards.list.colFolder')}</Th>
+                <Th scope="col">{t('dashboards.list.colCluster')}</Th>
+                <Th scope="col">{t('dashboards.trash.colDeleted')}</Th>
+                <Th scope="col">{t('dashboards.trash.colKept')}</Th>
+                <Th scope="col"><span className="sr-only">{t('dashboards.trash.colRestore')}</span></Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {items.map((d) => (
-                <tr key={d.id} className="border-t border-slate-700 text-slate-100" data-testid="trash-row">
+                <tr key={d.id} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="trash-row">
                   <td className="px-4 py-3 font-medium">{d.title}</td>
-                  <td className="px-4 py-3 text-slate-400">{d.folder || '-'}</td>
-                  <td className="px-4 py-3 text-slate-400">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
-                  <td className="px-4 py-3 text-slate-400" title={utcTitle(d.deleted_at)}>{formatTime(d.deleted_at)}</td>
-                  <td className="px-4 py-3 text-slate-400" title={utcTitle(d.purge_at)}>{t('dashboards.trash.daysLeft', { count: daysLeft(d.purge_at, now) })}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted">{d.folder || '-'}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(d.deleted_at)}>{formatTime(d.deleted_at)}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(d.purge_at)}>{t('dashboards.trash.daysLeft', { count: daysLeft(d.purge_at, now) })}</td>
                   <td className="px-4 py-3 text-right">
-                    <button type="button" className="btn-row" disabled={restore.isPending} onClick={() => restore.mutate(d.id)} data-testid="trash-restore">
-                      {restore.isPending && restore.variables === d.id ? t('dashboards.trash.restoring') : t('dashboards.trash.restore')}
-                    </button>
+                    <ActionButton size="xsmall" loading={restore.isPending && restore.variables === d.id} disabled={restore.isPending} onClick={() => restore.mutate(d.id)} data-testid="trash-restore">
+                      {t('dashboards.trash.restore')}
+                    </ActionButton>
                   </td>
                 </tr>
               ))}
@@ -86,13 +91,13 @@ export default function TrashTab() {
                 </TableEmptyRow>
               )}
               {list.isLoading && (
-                <tr><td colSpan={COLUMNS} className="px-4 py-6 text-center text-notice-text-waiting">{t('dashboards.trash.loading')}</td></tr>
+                <TableSkeletonRows columns={COLUMNS} label={t('dashboards.trash.loading')} />
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-        {list.data?.more && <p className="border-t border-hairline px-4 py-2 text-xs text-slate-400" data-testid="trash-more">{t('dashboards.trash.more', { rows: items.length.toLocaleString() })}</p>}
-      </div>
+        {list.data?.more && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral-muted" data-testid="trash-more">{t('dashboards.trash.more', { rows: items.length.toLocaleString() })}</p>}
+      </Card>
     </div>
   )
 }

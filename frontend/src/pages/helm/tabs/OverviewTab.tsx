@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { formatTime } from '@/utils/time'
+import { Card } from '@/components/ui/Card'
 import { api, type HelmReleaseDetail } from '@/services/api'
 
 // Overview card grid — minimal release metadata. Release-owned resource
@@ -25,15 +26,15 @@ export default function OverviewTab({ detail }: { detail: HelmReleaseDetail }) {
   })
 
   const row = (label: string, value: string) => (
-    <div className="flex min-w-0 flex-col gap-1 border-b border-slate-700/50 px-1 py-3">
-      <span className="text-xs text-slate-400">{label}</span>
-      <span className="text-sm text-ink break-words">{value || '-'}</span>
+    <div className="flex min-w-0 flex-col gap-1 border-b border-stroke-neutral-subtle/50 px-1 py-3">
+      <span className="text-xs text-fg-neutral-muted">{label}</span>
+      <span className="text-sm text-fg-neutral break-words">{value || '-'}</span>
     </div>
   )
   const countRow = (label: string, pending: boolean, value: number) => (
-    <div className="flex min-w-0 flex-col gap-1 border-b border-slate-700/50 px-1 py-3">
-      <span className="text-xs text-slate-400">{label}</span>
-      <span className="text-sm font-semibold tabular-nums text-ink">{pending ? '…' : value}</span>
+    <div className="flex min-w-0 flex-col gap-1 border-b border-stroke-neutral-subtle/50 px-1 py-3">
+      <span className="text-xs text-fg-neutral-muted">{label}</span>
+      <span className="text-sm font-semibold tabular-nums text-fg-neutral">{pending ? '…' : value}</span>
     </div>
   )
 
@@ -42,8 +43,8 @@ export default function OverviewTab({ detail }: { detail: HelmReleaseDetail }) {
   const imageCount = imagesQuery.data?.length ?? 0
 
   return (
-    <div className="card space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <Card className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
         {row(t('helmReleaseDetail.overview.chart'), detail.chart)}
         {row(t('helmReleaseDetail.overview.chartVersion'), detail.chartVersion)}
         {row(t('helmReleaseDetail.overview.appVersion'), detail.appVersion)}
@@ -67,6 +68,6 @@ export default function OverviewTab({ detail }: { detail: HelmReleaseDetail }) {
       </div>
 
       {row(t('helmReleaseDetail.overview.description'), detail.description)}
-    </div>
+    </Card>
   )
 }

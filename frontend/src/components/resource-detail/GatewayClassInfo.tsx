@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, SummaryBadge, Tx } from './DetailCommon'
+import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, SummaryBadge, Tx, SummaryRow, SectionLoading } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { conditionStatus, conditionSummary } from './gatewayDetail'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import type { GatewayClassInfo as GatewayClassRow } from '@/services/api'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { ValueChip } from '@/components/ui/ValueChip'
 
 interface Props {
   name: string
@@ -78,13 +79,13 @@ export default function GatewayClassInfo({ name, rawJson }: Props) {
   return (
     <>
       <InfoSection title="GatewayClass info">
-        {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading gateway class details...</Tx></p>}
+        {isLoading && <SectionLoading label={<Tx>Loading gateway class details...</Tx>} />}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-        <div className="flex flex-wrap gap-2 mb-3">
+        <SummaryRow className="mb-3">
           <SummaryBadge label="Status" value={statusText} color="default" />
           <SummaryBadge label="Accepted" value={accepted} color={accepted === 'True' ? 'green' : 'amber'} />
-        </div>
+        </SummaryRow>
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           <InfoRow label="Controller" value={controllerName || '-'} />
@@ -102,9 +103,9 @@ export default function GatewayClassInfo({ name, rawJson }: Props) {
         <InfoSection title="Supported features ({{n}})" titleValues={{ n: describe.supported_features.length }}>
           <div className="flex flex-wrap gap-1.5">
             {describe.supported_features.map((f, i) => (
-              <span key={i} data-detail-chip="" className="value-chip break-all font-mono">
+              <ValueChip mono key={i} data-detail-chip="" className="break-all">
                 {f?.name || '-'}
-              </span>
+              </ValueChip>
             ))}
           </div>
         </InfoSection>

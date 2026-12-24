@@ -12,7 +12,7 @@ import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   formatHostnames,
@@ -25,6 +25,10 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function GRPCRoutes() {
   const queryClient = useQueryClient()
@@ -225,35 +229,32 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('grpcRoutesPage.title', 'GRPCRoutes')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('grpcRoutesPage.subtitle', 'Inspect and manage Gateway API GRPCRoute resources across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('grpcRoutesPage.title', 'GRPCRoutes')}
+        description={tr('grpcRoutesPage.subtitle', 'Inspect and manage Gateway API GRPCRoute resources across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('grpcRoutesPage.create', 'Create GRPCRoute')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('grpcRoutesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('grpcRoutesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -264,31 +265,19 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('grpcRoutesPage.searchPlaceholder', 'Search GRPCRoutes by name, namespace, hostname or status...')}
+        searchPlaceholder={tr('grpcRoutesPage.searchPlaceholder', 'Search GRPCRoutes by name, namespace, hostname or status…')}
         allNamespacesLabel={tr('grpcRoutesPage.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label break-words">{tr('grpcRoutesPage.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words text-emerald-300!">{tr('grpcRoutesPage.stats.accepted', 'Accepted')}</p>
-          <p className="stat-value">{cards.accepted}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('grpcRoutesPage.stats.resolvedRefs', 'ResolvedRefs')}</p>
-          <p className="stat-value">{cards.resolvedRefs}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('grpcRoutesPage.stats.withHostnames', 'With hostnames')}</p>
-          <p className="stat-value">{cards.withHostnames}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        <Stat label={tr('grpcRoutesPage.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('grpcRoutesPage.stats.accepted', 'Accepted')} tone="positive" value={cards.accepted} />
+        <Stat label={tr('grpcRoutesPage.stats.resolvedRefs', 'ResolvedRefs')} value={cards.resolvedRefs} />
+        <Stat label={tr('grpcRoutesPage.stats.withHostnames', 'With hostnames')} value={cards.withHostnames} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('grpcRoutesPage.matchCount', '{{count}} GRPCRoute{{suffix}} match.', {
             count: filteredGRPCRoutes.length,
             suffix: filteredGRPCRoutes.length === 1 ? '' : 's',
@@ -329,6 +318,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

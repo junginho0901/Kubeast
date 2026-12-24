@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { LinkButton } from '@/components/ui/LinkButton'
 import type { LogSearchLine } from '@/services/api/types'
 import { SESSION_ENDED_EVENT } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
@@ -73,9 +74,9 @@ export default function TailView({ line, cluster, onStop }: { line: LogSearchLin
     <section className="flex min-h-0 flex-1 flex-col text-xs" data-testid="logs-tail" aria-label={t('dashboards.logView.tail')}>
       <div className="mb-1 flex items-center justify-between">
         <h4 className="font-bold">{t('dashboards.logView.tailOf', { pod: `${line.namespace}/${line.pod}` })}</h4>
-        <button type="button" className="link-button min-h-6" data-testid="logs-tail-stop" onClick={onStop}>{t('dashboards.logView.stopTail')}</button>
+        <LinkButton className="min-h-6" data-testid="logs-tail-stop" onClick={onStop}>{t('dashboards.logView.stopTail')}</LinkButton>
       </div>
-      <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap font-mono leading-snug text-slate-100 [overflow-wrap:anywhere]" data-list-bounded tabIndex={0}
+      <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap font-mono leading-snug text-fg-neutral [overflow-wrap:anywhere]" data-list-bounded tabIndex={0}
         onWheel={(e) => stop({ kind: 'wheel', deltaY: e.deltaY })}
         onKeyDown={(e) => stop({ kind: 'key', key: e.key })}
         onTouchMove={() => stop({ kind: 'touch' })}
@@ -85,10 +86,10 @@ export default function TailView({ line, cluster, onStop }: { line: LogSearchLin
         <div ref={end} />
       </pre>
       {stopped && (
-        <button type="button" className="link-button min-h-6 self-start" data-testid="logs-tail-resume" onClick={resume}>{dropped > 0 ? t('dashboards.logView.tailResumeDropped', { count: pending.length, dropped }) : t('dashboards.logView.tailResume', { count: pending.length })}</button>
+        <LinkButton className="min-h-6 self-start" data-testid="logs-tail-resume" onClick={resume}>{dropped > 0 ? t('dashboards.logView.tailResumeDropped', { count: pending.length, dropped }) : t('dashboards.logView.tailResume', { count: pending.length })}</LinkButton>
       )}
-      {note && <p className="text-slate-400" role="status">{note}</p>}
-      <p className="text-slate-500">{t('dashboards.logView.tailKept', { count: TAIL_KEPT })}</p>
+      {note && <p className="text-fg-neutral-muted" role="status">{note}</p>}
+      <p className="text-fg-neutral-subtle">{t('dashboards.logView.tailKept', { count: TAIL_KEPT })}</p>
     </section>
   )
 }

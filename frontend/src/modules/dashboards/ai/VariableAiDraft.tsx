@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { client } from '@/services/api/client'
 import { uiLang } from '@/utils/uiLang'
 import type { VariableForm } from '../edit/draft'
-import { inputClass } from '../edit/formText'
 import type { AssistAnswer } from './assist'
 import { estimateInputTokens } from './tokens'
 import { TokenLine } from './AnswerParts'
@@ -80,25 +83,26 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
     }
   }
   return (
-    <div className="box flex flex-col gap-1 p-2" data-testid="variable-ai">
+    <Callout tone="magic" data-testid="variable-ai">
+    <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-slate-400">
-          {t('dashboards.ai.cells.variableAsk')}
-          <input type="text" value={text} maxLength={1000} onFocus={ensure} onChange={(e) => setText(e.target.value)} placeholder={t('dashboards.ai.cells.variablePlaceholder')} className={inputClass} data-testid="variable-ai-text" />
-        </label>
-        <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" disabled={busy || !text.trim()} onClick={() => void run()} data-testid="variable-ai-draft">{t('dashboards.ai.cells.draftVariable')}</button>
+        <Field className="flex-1" label={t('dashboards.ai.cells.variableAsk')}>
+          {(ids) => <TextField {...ids} size="small" value={text} maxLength={1000} onFocus={ensure} onChange={(e) => setText(e.target.value)} placeholder={t('dashboards.ai.cells.variablePlaceholder')} data-testid="variable-ai-text" />}
+        </Field>
+        <ActionButton size="small" loading={busy} disabled={busy || !text.trim()} onClick={() => void run()} data-testid="variable-ai-draft">{t('dashboards.ai.cells.draftVariable')}</ActionButton>
       </div>
-      {busy && <p className="text-xs text-slate-400" role="status">{t('dashboards.ai.working')}</p>}
-      {failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="variable-ai-failure">{failure}</p>}
-      {say && <p className="text-sm text-ink [overflow-wrap:anywhere]" data-testid="variable-ai-say">{say}</p>}
+      {busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
+      {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="variable-ai-failure">{failure}</p>}
+      {say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="variable-ai-say">{say}</p>}
       {summary && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300" data-testid="variable-ai-done">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral" data-testid="variable-ai-done">
           <span className="font-mono [overflow-wrap:anywhere]">{summary}</span>
-          <button type="button" className="btn-row" onClick={() => { setForm(undoDraft(latest.current, applied.current)); applied.current = []; setSummary('') }} data-testid="variable-ai-undo">{t('dashboards.ai.undo')}</button>
-          <span className="text-slate-400">{t('dashboards.ai.cells.draftNotSaved')}</span>
+          <ActionButton size="xsmall" onClick={() => { setForm(undoDraft(latest.current, applied.current)); applied.current = []; setSummary('') }} data-testid="variable-ai-undo">{t('dashboards.ai.undo')}</ActionButton>
+          <span className="text-fg-neutral-muted">{t('dashboards.ai.cells.draftNotSaved')}</span>
         </div>
       )}
       {(say || failure) && <TokenLine estimate={estimate} usage={answer?.usage} model={answer?.model} />}
     </div>
+    </Callout>
   )
 }

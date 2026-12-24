@@ -3,7 +3,9 @@ import Editor from '@/components/monaco/CodeEditor'
 import { useQuery } from '@tanstack/react-query'
 import HelmSectionFailure from './HelmSectionFailure'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import { usePermission } from '@/hooks/usePermission'
 import UpgradePreviewModal from '../modals/UpgradePreviewModal'
@@ -36,11 +38,7 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
   }
 
   if (valuesQuery.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-10 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
-      </div>
-    )
+    return <LoadingSection size={24} />
   }
 
   if (valuesQuery.isError && !valuesQuery.data) return <HelmSectionFailure section="values" error={valuesQuery.error} />
@@ -50,16 +48,12 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
       <div className="space-y-3">
         {canEdit && (
           <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={beginEdit}
-              className="btn btn-secondary h-9 px-3 text-sm inline-flex items-center gap-1.5"
-            >
+            <ActionButton size="small" onClick={beginEdit}>
               {t('helmReleaseDetail.upgrade.edit')}
-            </button>
+            </ActionButton>
           </div>
         )}
-        <div className="editor-frame bg-slate-900">
+        <EditorFrame>
           <Editor
             height="60vh"
             defaultLanguage="yaml"
@@ -74,7 +68,7 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
               scrollBeyondLastLine: false,
             }}
           />
-        </div>
+        </EditorFrame>
       </div>
     )
   }
@@ -86,21 +80,21 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
             button so the editor starts at an identical vertical
             position in both modes — swapping does not jump the page. */}
         <div className="flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
+          <ActionButton
+            size="small"
             onClick={() => {
               setEditing(false)
               setDraft('')
             }}
-            className="btn btn-secondary h-9 px-3 text-sm inline-flex items-center gap-1.5"
           >
             {t('helmReleaseDetail.upgrade.cancel')}
-          </button>
-          <button
-            type="button"
+          </ActionButton>
+          <ActionButton
+            size="small"
+            variant="brandSolid"
             data-testid="helm-upgrade"
             disabled={draft === current || previewing}
-            aria-busy={previewing || undefined}
+            loading={previewing}
             onClick={async () => {
               // the dry run takes seconds: the button waits, so it is not sent twice
               setPreviewing(true)
@@ -111,18 +105,16 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
                 })
                 setPreview(r)
               } catch (err: any) {
-                setPreview(failedPreview(err, t('helmReleaseDetail.upgrade.dryRunFailed', 'dry-run failed')))
+                setPreview(failedPreview(err, t('helmReleaseDetail.upgrade.dryRunFailed', 'The preview (dry run) failed. Try again.')))
               } finally {
                 setPreviewing(false)
               }
             }}
-            className="btn btn-primary h-9 px-3 text-sm inline-flex items-center gap-1.5 disabled:opacity-40"
           >
-            {previewing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {t('helmReleaseDetail.upgrade.preview')}
-          </button>
+          </ActionButton>
         </div>
-        <div className="editor-frame bg-slate-900">
+        <EditorFrame>
           {/* keyed so the read-only editor above is not reused for editing: Monaco keeps
               readOnly from the previous options unless it is set here explicitly. The text
               starts from the draft and the editor keeps it: a value passed back on each render
@@ -145,9 +137,9 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
               insertSpaces: true,
             }}
           />
-        </div>
+        </EditorFrame>
         {!has('resource.secret.reveal') && current.includes('<REDACTED:') && (
-          <p className="text-xs text-slate-500" data-testid="helm-values-masked-note">{t('helmReleaseDetail.upgrade.maskedNote')}</p>
+          <p className="text-xs text-fg-neutral-subtle" data-testid="helm-values-masked-note">{t('helmReleaseDetail.upgrade.maskedNote')}</p>
         )}
       </div>
 

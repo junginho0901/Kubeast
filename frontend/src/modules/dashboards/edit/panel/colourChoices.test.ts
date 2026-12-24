@@ -11,7 +11,7 @@ import ko from '../../locales/ko.json'
 import { COLOR_TOKENS, type Panel } from '../../model'
 import { panelForm } from '../draft'
 import { blankOverride } from '../overrides'
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import { FieldSelect } from '../controls'
 import { colourChoices } from './colourChoices'
 import OverridesEditor from './OverridesEditor'
@@ -77,7 +77,7 @@ describe('the dropdown behind the colour fields', () => {
   it('FieldSelect hands each choice swatch on to the dropdown, which draws it in the closed field and in the list', () => {
     const el = FieldSelect({ value: 'series-2', onChange: () => {}, options: colourChoices(i18next.getFixedT('en')) }) as unknown as El
     expect((el.props.options as { value: string; swatch?: string }[]).find((o) => o.value === 'series-2')?.swatch).toBe('var(--color-series-2)')
-    expect(el.type).toBe(CustomDropdown)
+    expect(el.type).toBe(Select)
   })
 })
 

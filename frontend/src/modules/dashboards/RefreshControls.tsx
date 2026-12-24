@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Pause, Play, RefreshCw, X } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import Select from '@/components/ui/Select'
+import { Pause, Play, RefreshCw, X } from '@/components/ui/icons'
 
-import CustomDropdown from '@/components/CustomDropdown'
 import { useAfter } from './screenHooks'
 import { refreshState, type RefreshState } from './refreshState'
 import { autoRefreshSeconds, refreshChoices, secondsText } from './timeRange'
@@ -37,18 +38,18 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
   const options = refreshChoices(refresh).map((r) => ({ value: r, label: r === 'auto' ? t('dashboards.view.refreshAuto', { interval: spanMs > 0 ? secondsText(autoRefreshSeconds(spanMs)) : '-' }) : r ? t('dashboards.view.every', { interval: r }) : t('dashboards.view.refreshOff') }))
   return (
     <div className="flex items-center gap-2">
-      <button
-        type="button"
+      <ActionButton
+        size="small"
         onClick={cancelling ? onCancel : onNow}
         aria-label={cancelling ? t('dashboards.view.cancelReads') : t('dashboards.view.refresh')}
         title={cancelling ? t('dashboards.view.cancelReads') : t('dashboards.view.refresh')}
-        className="btn btn-secondary flex h-8 w-8 items-center justify-center p-0"
+        className="h-8! w-8 px-0"
         data-testid={cancelling ? 'dashboard-cancel' : 'dashboard-refresh'}
       >
         {cancelling ? <X aria-hidden className="h-4 w-4" /> : <RefreshCw aria-hidden className="h-4 w-4" />}
-      </button>
+      </ActionButton>
       <div className="w-[11rem]">
-        <CustomDropdown size="sm" options={options} value={refresh} onChange={onRefresh} ariaLabel={t('dashboards.view.autoRefresh')} testId="dashboard-refresh-choice" />
+        <Select size="small" options={options} value={refresh} onChange={onRefresh} ariaLabel={t('dashboards.view.autoRefresh')} testId="dashboard-refresh-choice" />
       </div>
       {watched && state !== 'off' && state !== 'paused' && (
         <span
@@ -61,17 +62,17 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
         />
       )}
       {refresh !== '' && (
-        <button
-          type="button"
-          aria-pressed={paused}
+        <ActionButton
+          size="small"
+          pressed={paused}
           aria-label={t('dashboards.view.pause')}
           title={paused ? t('dashboards.view.paused') : t('dashboards.view.pause')}
           onClick={() => onPause(!paused)}
-          className="btn btn-secondary flex h-8 w-8 items-center justify-center p-0"
+          className="h-8! w-8 px-0"
           data-testid="dashboard-pause"
         >
           {paused ? <Play aria-hidden className="h-4 w-4" /> : <Pause aria-hidden className="h-4 w-4" />}
-        </button>
+        </ActionButton>
       )}
     </div>
   )

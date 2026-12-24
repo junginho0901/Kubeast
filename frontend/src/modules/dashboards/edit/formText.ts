@@ -1,14 +1,9 @@
-// The editor's form classes and problem words, apart from its components (fields.tsx), so a component file exports
+// The editor's problem words, apart from its components (fields.tsx), so a component file exports
 // components only.
 
 import type { TFunction } from 'i18next'
 
 import type { FieldProblem } from './draft'
-
-export const inputClass = 'field h-8 w-full min-w-0 text-xs'
-export const areaClass = 'field w-full min-w-0 py-1.5 font-mono text-xs'
-// a small icon button: a 24 × 24 target
-export const iconButtonClass = 'btn-icon h-[24px] w-[24px]'
 
 /** The service's limits on tags: how many, and how long each is. */
 export const TAGS_MAX = 20

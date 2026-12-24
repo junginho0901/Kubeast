@@ -1,13 +1,19 @@
 import { Fragment, useDeferredValue, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Card } from '@/components/ui/Card'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import { TableSkeletonRows } from '@/components/ui/Skeleton'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Play, Plus, Search } from 'lucide-react'
+import { Play, Plus } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useConfirm } from '@/services/confirm'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { pageOf } from '@/utils/listPages'
 import { formatTime, utcTitle } from '@/utils/time'
@@ -101,84 +107,80 @@ export default function PlaylistsTab() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="playlists-tab">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="search-field min-w-64 flex-1">
-          <Search aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-            placeholder={t('dashboards.playlists.searchList')}
-            aria-label={t('dashboards.playlists.searchList')}
-            className="field h-9"
-            data-testid="playlists-search"
-          />
-        </div>
+        <SearchInput
+          size="small"
+          value={search}
+          onValueChange={(v) => { setSearch(v); setPage(1) }}
+          placeholder={t('dashboards.playlists.searchList')}
+          aria-label={t('dashboards.playlists.searchList')}
+          className="min-w-64 flex-1"
+          data-testid="playlists-search"
+        />
         {mayMake && (
-          <button type="button" className="btn btn-secondary flex items-center gap-2" onClick={() => setEditing({ playlist: null })} data-testid="playlists-new">
-            <Plus aria-hidden className="h-4 w-4" />
+          <ActionButton size="small" prefixIcon={<Plus aria-hidden className="h-4 w-4" />} onClick={() => setEditing({ playlist: null })} data-testid="playlists-new">
             {t('dashboards.playlists.new')}
-          </button>
+          </ActionButton>
         )}
       </div>
-      {error && <p role="alert" className="text-xs text-notice-text-failed" data-testid="playlists-error">{error}</p>}
-      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
+      {error && <p role="alert" className="text-xs text-fg-critical" data-testid="playlists-error">{error}</p>}
+      <Card padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-sm" data-testid="playlists-table">
-            <thead className="bg-slate-800 text-slate-400">
-              <tr className="text-left">
-                <th scope="col" className="px-4 py-3">{t('dashboards.playlists.colName')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colCluster')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colVisibility')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.playlists.colItems')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.playlists.colInterval')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colUpdated')}</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">{t('dashboards.playlists.colActions')}</span></th>
+          <Table data-testid="playlists-table">
+            <TableHead className="bg-bg-layer-default">
+              <tr>
+                <Th scope="col">{t('dashboards.playlists.colName')}</Th>
+                <Th scope="col">{t('dashboards.list.colCluster')}</Th>
+                <Th scope="col">{t('dashboards.list.colVisibility')}</Th>
+                <Th scope="col">{t('dashboards.playlists.colItems')}</Th>
+                <Th scope="col">{t('dashboards.playlists.colInterval')}</Th>
+                <Th scope="col">{t('dashboards.list.colUpdated')}</Th>
+                <Th scope="col"><span className="sr-only">{t('dashboards.playlists.colActions')}</span></Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {shown.rows.map((p) => (
                 <Fragment key={p.id}>
-                  <tr className="border-t border-slate-700 text-slate-100" data-testid="playlists-row">
+                  <tr className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="playlists-row">
                     <td className="px-4 py-3 font-medium">{p.name}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.items}</td>
-                    <td className="px-4 py-3 text-slate-400">{t('dashboards.playlists.seconds', { count: p.interval_seconds })}</td>
-                    <td className="px-4 py-3 text-slate-400" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.items}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{t('dashboards.playlists.seconds', { count: p.interval_seconds })}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-2">
-                        <button type="button" className="btn-row flex items-center gap-1" onClick={() => void play(p.id)} data-testid="playlists-play">
+                        <ActionButton size="xsmall" onClick={() => void play(p.id)} data-testid="playlists-play">
                           <Play aria-hidden className="h-3.5 w-3.5" />
                           {t('dashboards.playlists.play')}
-                        </button>
-                        <button type="button" className="btn-row" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} data-testid="playlists-open">
+                        </ActionButton>
+                        <ActionButton size="xsmall" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} data-testid="playlists-open">
                           {open === p.id ? t('dashboards.playlists.hide') : t('dashboards.playlists.show')}
-                        </button>
+                        </ActionButton>
                         {mayChange(p) && (
                           <>
-                            <button type="button" className="btn-row" onClick={() => void edit(p)} data-testid="playlists-edit">{t('dashboards.playlists.edit')}</button>
-                            <button type="button" className="btn-row-danger" onClick={() => void remove(p)} data-testid="playlists-delete">{t('dashboards.playlists.delete')}</button>
+                            <ActionButton size="xsmall" onClick={() => void edit(p)} data-testid="playlists-edit">{t('dashboards.playlists.edit')}</ActionButton>
+                            <ActionButton size="xsmall" variant="criticalWeak" onClick={() => void remove(p)} data-testid="playlists-delete">{t('dashboards.playlists.delete')}</ActionButton>
                           </>
                         )}
                       </div>
                     </td>
                   </tr>
                   {open === p.id && (
-                    <tr className="border-t border-slate-700 bg-slate-900/40" data-testid="playlists-detail">
-                      <td colSpan={COLUMNS} className="px-4 py-3 text-slate-300">
+                    <tr className="border-t border-stroke-neutral-subtle bg-bg-layer-basement/40" data-testid="playlists-detail">
+                      <td colSpan={COLUMNS} className="px-4 py-3 text-fg-neutral-muted">
                         {one.isLoading ? t('dashboards.playlists.loadingOne') : one.error ? t('dashboards.playlists.failed', { reason: errorText(one.error) }) : (
                           <>
-                            {one.data?.items.length === 0 && <p className="text-slate-400">{t('dashboards.playlists.noItems')}</p>}
+                            {one.data?.items.length === 0 && <p className="text-fg-neutral-muted">{t('dashboards.playlists.noItems')}</p>}
                             <ol className="list-decimal pl-5">
                               {one.data?.items.map((i, at) => (
                                 <li key={`${i.dashboard_id}-${at}`}>
-                                  <Link to={`/dashboards/${encodeURIComponent(i.dashboard_id)}`} className="link-button">{i.title}</Link>
-                                  {i.folder ? <span className="text-slate-400"> · {i.folder}</span> : null}
+                                  <LinkButton to={`/dashboards/${encodeURIComponent(i.dashboard_id)}`}>{i.title}</LinkButton>
+                                  {i.folder ? <span className="text-fg-neutral-muted"> · {i.folder}</span> : null}
                                 </li>
                               ))}
                             </ol>
-                            {(one.data?.hidden ?? 0) > 0 && <p className="mt-1 text-xs text-slate-400">{t('dashboards.playlists.hidden', { count: one.data?.hidden })}</p>}
-                            {(one.data?.gone ?? 0) > 0 && <p className="mt-1 text-xs text-slate-400">{t('dashboards.playlists.gone', { count: one.data?.gone })}</p>}
+                            {(one.data?.hidden ?? 0) > 0 && <p className="mt-1 text-xs text-fg-neutral-muted">{t('dashboards.playlists.hidden', { count: one.data?.hidden })}</p>}
+                            {(one.data?.gone ?? 0) > 0 && <p className="mt-1 text-xs text-fg-neutral-muted">{t('dashboards.playlists.gone', { count: one.data?.gone })}</p>}
                           </>
                         )}
                       </td>
@@ -192,14 +194,14 @@ export default function PlaylistsTab() {
                 </TableEmptyRow>
               )}
               {list.isLoading && (
-                <tr><td colSpan={COLUMNS} className="px-4 py-6 text-center text-notice-text-waiting">{t('dashboards.playlists.loading')}</td></tr>
+                <TableSkeletonRows columns={COLUMNS} label={t('dashboards.playlists.loading')} />
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-        {list.data?.more && <p className="border-t border-hairline px-4 py-2 text-xs text-slate-400" data-testid="playlists-more">{t('dashboards.playlists.more', { rows: items.length.toLocaleString() })}</p>}
+        {list.data?.more && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral-muted" data-testid="playlists-more">{t('dashboards.playlists.more', { rows: items.length.toLocaleString() })}</p>}
         <ListPager currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={ROWS} showPageSize={false} endsPage onPageChange={setPage} testId="playlists-pager" />
-      </div>
+      </Card>
       {editing && (
         <PlaylistEditor
           playlist={editing.playlist}

@@ -17,11 +17,11 @@ describe('the rest of the writes say what they did, and refusals keep the server
     expect(src('pages/admin/AccessRequests.tsx')).not.toContain("err?.response?.data?.detail ||")
   })
   it('cluster access, role matrix and admin key revoke put a status line up top', () => {
-    has('pages/admin/ClusterAccessModal.tsx', 'data-testid="cluster-access-changed"', "'cluster.access.roleSet'", "'cluster.access.removed'")
+    has('pages/admin/ClusterAccessModal.tsx', 'testId="cluster-access-changed"', "'cluster.access.roleSet'", "'cluster.access.removed'")
     const m = src('pages/admin/ClusterAccessModal.tsx')
     expect(m.indexOf('cluster-access-refusal')).toBeLessThan(m.indexOf('cluster-access-list'))
-    has('pages/admin/ClusterRoleMatrix.tsx', 'data-testid="cluster-role-matrix-changed"')
-    has('pages/admin-users/UserApiKeys.tsx', 'data-testid="admin-api-key-revoked"')
+    has('pages/admin/ClusterRoleMatrix.tsx', 'testId="cluster-role-matrix-changed"')
+    has('pages/admin-users/UserApiKeys.tsx', 'testId="admin-api-key-revoked"')
   })
   it('AI models: created, saved, deleted and used-for lines; the create window reason is in the footer', () => {
     has('pages/admin-ai-models/useModelForm.ts', "kind: 'AIModel'", "'admin.aiModels.saved'", 'announceDeleted')
@@ -35,7 +35,7 @@ describe('the rest of the writes say what they did, and refusals keep the server
     has('pages/admin/AccessReview.tsx', 'setError(failureText(err))')
     has('pages/admin/ClusterHygiene.tsx', 'setError(failureText(err))')
     has('components/resource-detail/pod-info/ContainerResizeModal.tsx', 'disabled={resize.isPending} data-testid="pod-resize-close"')
-    has('pages/alerts/AlertInbox.tsx', "start.isError ? 'break-words text-notice-text-failed-detail' : 'truncate text-slate-400'")
+    has('pages/alerts/AlertInbox.tsx', "start.isError ? 'break-words text-fg-critical-contrast' : 'truncate text-fg-neutral-muted'")
     has('components/resource-detail/node-info/useNodeData.ts', "t('common.failed.generic'")
     expect(src('components/resource-detail/node-info/useNodeData.ts')).not.toContain("|| 'Failed')")
   })

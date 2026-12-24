@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it, vi } from 'vitest'
 import { firstFocus } from '@/utils/focusables'
 import { ConfirmDialog } from './ConfirmProvider'
@@ -8,7 +8,7 @@ import { ConfirmDialog } from './ConfirmProvider'
 // button" and neither the title nor the message. A confirm now opens on Cancel and names its message as its description
 // (W3C APG Dialog: a screen reader says the description with the title and the control that has the focus).
 
-vi.mock('./ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
 const render = (options: Parameters<typeof ConfirmDialog>[0]['options']) =>
@@ -17,9 +17,9 @@ const render = (options: Parameters<typeof ConfirmDialog>[0]['options']) =>
 describe('a confirm window says what it asks', () => {
   it('describes the window by its message and marks Cancel as where the focus goes', () => {
     const html = render({ title: 'Unsaved YAML', message: 'You have unsaved YAML changes. Discard them?', confirmLabel: 'Discard', danger: true })
-    const described = html.match(/<div role="dialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
+    const described = html.match(/<div role="alertdialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
     expect(described).toBeTruthy()
-    expect(html).toContain(`<p id="${described}" class="text-sm text-slate-300 whitespace-pre-line [overflow-wrap:anywhere]">You have unsaved YAML changes. Discard them?</p>`)
+    expect(html).toContain(`<p id="${described}" class="text-base text-fg-neutral-muted whitespace-pre-line [overflow-wrap:anywhere]">You have unsaved YAML changes. Discard them?</p>`)
     expect(html.match(/<button[^>]*data-initial-focus=""[^>]*>([^<]*)<\/button>/)?.[1]).toBe('Cancel')
     expect(html.match(/data-initial-focus/g)).toHaveLength(1)
   })

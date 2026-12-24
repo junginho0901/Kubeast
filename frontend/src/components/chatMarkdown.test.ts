@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MessageList } from '@/components/FloatingAIChat/MessageList'
@@ -425,10 +425,10 @@ describe.each(SURFACES)('%s: what an answer keeps', (_name, render) => {
   it('a link to a resource opens its drawer, and a malformed one is plain text', () => {
     const onSelected = [{ function: 'k8s_get_resources', access: { cluster: 'alpha' } }]
     const link = anchor(render('[nginx](kubest://pod?ns=default&name=nginx-abc)', onSelected), 'kubest://pod?ns=default&amp;name=nginx-abc')
-    expect(link).toContain('class="text-primary-400 underline decoration-dotted hover:text-primary-300"')
+    expect(link).toContain('class="text-fg-brand underline decoration-dotted hover:text-fg-brand-contrast"')
     expect(link).not.toContain('target=')
     const bad = render('[bad](kubest://pod?ns=../etc&name=x)')
-    expect(bad).toContain('<span class="text-slate-400">bad</span>')
+    expect(bad).toContain('<span class="text-fg-neutral-muted">bad</span>')
   })
 
   it('the graphs the AI asked to show go under the answer', () => {

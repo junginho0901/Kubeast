@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { rolesRead, withSteps } from '@/testing/colourRoles'
 import { srcSources } from '@/testing/srcFiles'
 import { COLOR_MODE_KEY, COLOR_MODES, forgetColorModeChoiceMadeHere, getColorMode, restoreColorMode, setColorMode } from './colorMode'
 
@@ -261,16 +262,25 @@ describe('the High contrast tokens', () => {
   it('are drawn with no ring or outline in primary-600 or -700 on a console screen, and a selected fill takes an edge in this mode', () => {
     const signIn = ['pages/Login.tsx', 'pages/Setup.tsx', 'pages/setup/', 'components/PendingApproval.tsx', 'components/login/']
     const found: string[] = []
+    let marks = 0
+    // read by the step a role names: ring-bg-brand-solid is ring-primary-600
+    const dark = (line: string) => /(?:ring|outline|accent)-primary-[67]00(?![\w-])/.test(line)
+    // a form field's boundary is `control` (3:1 in every mode); slate-600 is the hover surface and 2.3:1 in hc
+    const faint = (line: string) => /(?<![\w-])border-slate-600(?![\w-])/.test(line) && /focus/.test(line) && !/accent-/.test(line)
     for (const { rel: name, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
       if (signIn.some((s) => name.startsWith(s))) continue
-      text.split('\n').forEach((line, i) => {
-        if (/(?:ring|outline|accent)-primary-[67]00(?![\w-])/.test(line)) found.push(`${name}:${i + 1}`)
-        // a form field's boundary is `control` (3:1 in every mode); slate-600 is the hover surface and 2.3:1 in hc
-        if (/(?<![\w-])border-slate-600(?![\w-])/.test(line) && /focus/.test(line) && !/accent-/.test(line)) found.push(`${name}:${i + 1} (field boundary)`)
+      withSteps(text).split('\n').forEach((line, i) => {
+        if (/(?:ring|outline|accent)-primary-\d00/.test(line)) marks += 1
+        if (dark(line)) found.push(`${name}:${i + 1}`)
+        if (faint(line)) found.push(`${name}:${i + 1} (field boundary)`)
       })
     }
     expect(found).toEqual([])
-    expect(index).toMatch(/:root\[data-color-mode='hc'\] :is\(\.bg-primary-600, \.bg-primary-700, \.btn-primary\)[^{]*\{\s*box-shadow:\s*inset 0 0 0 2px var\(--color-primary-300\)/)
+    expect(marks, 'rings and outlines were read').toBeGreaterThan(20)
+    expect(rolesRead).toBeGreaterThan(40)
+    expect(['focus:ring-2 focus:ring-bg-brand-solid', 'outline-bg-brand-solid-pressed'].map((s) => dark(withSteps(s)))).toEqual([true, true])
+    expect(faint(withSteps('border border-stroke-neutral-solid focus:outline-2'))).toBe(true)
+    expect(index).toMatch(/:root\[data-color-mode='hc'\] :is\(\.bg-bg-brand-solid, \.bg-bg-brand-solid-pressed, \.btn-primary\)[^{]*\{\s*box-shadow:\s*inset 0 0 0 2px var\(--color-primary-300\)/)
     // outside the layers, where the utilities' shadows cannot take the edge away (the rule is not inside an @layer block)
     expect(index.indexOf('.btn-primary) {\n  box-shadow:')).toBeGreaterThan(index.indexOf('\n:root {'))
   }, 60_000)
@@ -286,6 +296,6 @@ describe('the High contrast tokens', () => {
   it('are a different set from the dark mode, which keeps 4.5:1 text', () => {
     const dark = check.modeVars(theme, index, 'dark').vars
     expect(vars.get('--color-slate-900')).not.toBe(dark.get('--color-slate-900'))
-    expect(check.ratio(check.tokenColour('slate-500', dark), check.tokenColour('slate-700', dark))).toBeLessThan(7)
+    expect(check.ratio(check.tokenColour('slate-500', dark), check.tokenColour('slate-700', dark))).toBeLessThan(check.ratio(check.tokenColour('slate-500', vars), check.tokenColour('slate-700', vars)))
   })
 })

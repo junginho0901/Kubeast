@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -33,7 +33,7 @@ describe('spans that repeat an ID', () => {
     const store = trace([span('a', 0), span('a', 1)])
     expect(draw(file)).toContain('data-testid="trace-duplicate-ids"')
     expect(draw(file)).toContain('2 spans repeat the ID')
-    expect(draw(store)).toContain('1 spans repeat the ID')
+    expect(draw(store)).toContain('1 span repeats the ID')
     expect(draw(trace([span('a', 0)]))).not.toContain('trace-duplicate-ids')
     expect(traceLayer({ cluster: 'k', traceId: 'ab12', state: 'shown', trace: file }).data).toMatchObject({ spans_with_repeated_id: 2 })
     expect(traceLayer({ cluster: 'k', traceId: 'ab12', state: 'shown', trace: trace([span('a', 0)]) }).data).not.toHaveProperty('spans_with_repeated_id', expect.anything())

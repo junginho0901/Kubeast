@@ -9,10 +9,10 @@ export function ContextNoteLine({ note, t }: { note?: ContextNote | null; t: TFu
   const { meter, compacted } = contextNoteLines(t, note)
   if (!meter && !compacted) return null
   return (
-    <div className="px-6 pb-1 text-[11px] text-slate-400" data-testid="chat-context-note">
+    <div className="px-6 pb-1 text-t1 text-fg-neutral-muted" data-testid="chat-context-note">
       {compacted && <p data-testid="chat-context-compacted">{compacted}</p>}
       {meter && (
-        <p title={meter.title} data-testid="chat-context-meter" data-pct={meter.pct} className={meter.pct >= 90 ? 'text-amber-400' : undefined}>
+        <p title={meter.title} data-testid="chat-context-meter" data-pct={meter.pct} className={meter.pct >= 90 ? 'text-fg-warning' : undefined}>
           {meter.text}
         </p>
       )}

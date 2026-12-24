@@ -20,7 +20,7 @@ const OUTSIDE_LAYOUT = ['pages/Login', 'pages/OAuthConsent', 'pages/Setup', 'pag
 
 // a window height that is not under main: a modal's own height
 const NOT_UNDER_MAIN: Array<{ rel: string; has: string; why: string }> = [
-  { rel: 'modules/dashboards/edit/PanelEditor.tsx', has: '100vh-2rem', why: 'the panel editor window' },
+  { rel: 'components/ui/Dialog.tsx', has: '100vh-2rem', why: 'the editor-sized window' },
   { rel: 'modules/dashboards/DashboardViewPage.tsx', has: '100vh-12rem', why: 'the enlarged panel inside ModalFrame' },
 ]
 
@@ -46,6 +46,8 @@ describe('a screen sized to the window', () => {
       .filter((l) => needsBar(l.rel, l.line))
       .map((l) => l.at))
     expect(bad).toEqual([])
+    // the screens that take it off, so a sweep that reads nothing does not pass for a clean one
+    expect(srcSources().filter((f) => f.rel.endsWith('.tsx') && /100[dsl]?vh[^\s"'`]*--app-bar-h/.test(f.text)).length).toBeGreaterThan(5)
   })
 
   it('knows the lines it is looking for, the ways the height was written before included', () => {
@@ -75,7 +77,7 @@ describe('a screen sized to the window', () => {
     ]).toEqual(Array(20).fill(true))
     expect([
       hit('h-[calc(100vh-4rem-var(--app-bar-h,0px))]'),
-      hit('min-h-screen bg-slate-900'),
+      hit('min-h-screen bg-bg-layer-basement'),
       hit('md:min-h-screen'),
       hit('max-h-[calc(100vh-2rem)]'),
       hit('md:max-h-[calc(100vh-2rem)]'),
@@ -95,6 +97,6 @@ describe('a screen sized to the window', () => {
     expect(needsBar('pages/Login.tsx', 'min-h-screen h-screen')).toBe(false)
     expect(needsBar('pages/OAuthConsent.tsx', 'h-dvh')).toBe(false)
     expect(needsBar('pages/Setup.tsx', 'min-h-[calc(100vh-80px)]')).toBe(false)
-    expect(needsBar('modules/dashboards/edit/PanelEditor.tsx', 'flex h-[calc(100vh-2rem)] w-full')).toBe(false)
+    expect(needsBar('components/ui/Dialog.tsx', 'flex h-[calc(100vh-2rem)] w-full')).toBe(false)
   })
 })

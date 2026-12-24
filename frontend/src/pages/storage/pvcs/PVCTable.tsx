@@ -8,20 +8,15 @@
 // status badge: bound=success / pending=warning / lost=error.
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { PVCInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
-import {
-  formatAge,
-  pvcToRawJson,
-  type SortKey,
-} from './pvcHelpers'
-import { Trans } from 'react-i18next'
+import { ListPager } from '@/components/ui/TablePagination'
+import { formatAge, pvcToRawJson, type SortKey, statusBadgeTone } from './pvcHelpers'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -87,56 +82,31 @@ export function PVCTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1360px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1360} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('pvcs.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
+                <Th low width={140} {...sortHead('namespace')} sort={sortKey === 'namespace' && sortDir}>{tr('pvcs.table.namespace', 'Namespace')}</Th>
               )}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('pvcs.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('pvcs.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('storageClass')}>
-                <SortButton>{tr('pvcs.table.storageClass', 'StorageClass')}{renderSortIcon('storageClass')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('volume')}>
-                <SortButton>{tr('pvcs.table.volume', 'Volume')}{renderSortIcon('volume')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('requested')}>
-                <SortButton>{tr('pvcs.table.requested', 'Requested')}{renderSortIcon('requested')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('capacity')}>
-                <SortButton>{tr('pvcs.table.capacity', 'Capacity')}{renderSortIcon('capacity')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('accessModes')}>
-                <SortButton>{tr('pvcs.table.accessModes', 'Access modes')}{renderSortIcon('accessModes')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('pvcs.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('pvcs.table.name', 'Name')}</Th>
+              <Th width={120} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('pvcs.table.status', 'Status')}</Th>
+              <Th width={180} {...sortHead('storageClass')} sort={sortKey === 'storageClass' && sortDir}>{tr('pvcs.table.storageClass', 'StorageClass')}</Th>
+              <Th width={220} {...sortHead('volume')} sort={sortKey === 'volume' && sortDir}>{tr('pvcs.table.volume', 'Volume')}</Th>
+              <Th width={120} {...sortHead('requested')} sort={sortKey === 'requested' && sortDir}>{tr('pvcs.table.requested', 'Requested')}</Th>
+              <Th width={120} {...sortHead('capacity')} sort={sortKey === 'capacity' && sortDir}>{tr('pvcs.table.capacity', 'Capacity')}</Th>
+              <Th width={170} className="col-optional" {...sortHead('accessModes')} sort={sortKey === 'accessModes' && sortDir}>{tr('pvcs.table.accessModes', 'Access modes')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('pvcs.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedPVCs.map((pvc, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${pvc.namespace}/${pvc.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'PersistentVolumeClaim',
                   name: pvc.name,
@@ -145,11 +115,11 @@ export function PVCTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={pvc.namespace}>{pvc.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{pvc.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{pvc.name}</span></td>
                 <td className="py-3 px-4">
-                  <span className={`badge ${String(pvc.status || '').toLowerCase() === 'bound' ? 'badge-success' : String(pvc.status || '').toLowerCase() === 'pending' ? 'badge-warning' : 'badge-error'}`}>
+                  <Badge tone={statusBadgeTone(pvc.status)}>
                     {pvc.status || '-'}
-                  </span>
+                  </Badge>
                 </td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{pvc.storage_class || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{pvc.volume_name || '-'}</span></td>
@@ -160,26 +130,18 @@ export function PVCTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 9 : 8} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={showNamespaceColumn ? 9 : 8} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedPVCsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 9 : 8} resource="pvcs" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedPVCs.length} columnCount={8 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedPVCs.length} columnCount={8 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="storage/pvcs" currentPage={currentPage} totalPages={totalPages} total={sortedPVCsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

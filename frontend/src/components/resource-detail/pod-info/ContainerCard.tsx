@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Terminal } from 'lucide-react'
+import { CircleAlert, CircleCheck, SlidersHorizontal, Terminal } from '@/components/ui/icons'
 import ContainerKvRow from './ContainerKvRow'
 import {
   formatContainerCommand,
@@ -13,6 +13,9 @@ import { fmtTs } from '../detailFormat'
 import { useDetailLabel } from '../useDetailLabel'
 import { ResourceLink } from '../ResourceLink'
 import { Tx } from '../DetailCommon'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { IconButton } from '@/components/ui/IconButton'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   container: any
@@ -59,36 +62,39 @@ export default function ContainerCard({
   const kp = keyPrefix ?? namePrefix
 
   return (
-    <div data-detail-card="" className="border-t border-hairline pt-3 space-y-2">
+    <div data-detail-card="" className="space-y-2">
+      <Divider className="mb-3" />
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <span className="text-sm font-semibold text-ink wrap-break-word">{c.name || `${namePrefix}-${i + 1}`}</span>
+        <span className="text-sm font-semibold text-fg-neutral wrap-break-word">{c.name || `${namePrefix}-${i + 1}`}</span>
         <div className="flex items-center gap-2">
           {isContainer && canResize && stateKey === 'running' && onResize && (
-            <button
+            <IconButton
+              size="tiny"
+              aria-label={resizeTooltip ?? ''}
+              icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
               onClick={() => onResize(c.name, requests)}
-              className="btn-icon btn-small"
               title={resizeTooltip}
               data-testid={`pod-resize-${c.name}`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-            </button>
+            />
           )}
           {isContainer && canExec && stateKey === 'running' && onExec && (
-            <button
+            <IconButton
+              size="tiny"
+              aria-label={execTooltip ?? ''}
+              icon={<Terminal className="w-3.5 h-3.5" />}
               onClick={() => onExec(c.name)}
-              className="btn-icon btn-small"
               title={execTooltip}
-            >
-              <Terminal className="w-3.5 h-3.5" />
-            </button>
+            />
           )}
           {isContainer && ready !== undefined && (
-            <span className={`w-2 h-2 rounded-full ${ready ? 'bg-emerald-400' : 'bg-red-400'}`} />
+            ready
+              ? <CircleCheck role="img" aria-label="Ready" className="w-3.5 h-3.5 text-fg-positive" />
+              : <CircleAlert role="img" aria-label="Not ready" className="w-3.5 h-3.5 text-fg-critical" />
           )}
-          <span className="text-xs text-slate-400">{stateFound ?? dl('unknown')}</span>
+          <span className="text-xs text-fg-neutral-muted">{stateFound ?? dl('unknown')}</span>
         </div>
       </div>
-      <div className="divide-y divide-slate-800/70">
+      <div className="divide-y divide-stroke-neutral-faint/70">
         <ContainerKvRow label="Image">
           <span className="font-mono break-all">{c.image || '-'}</span>
         </ContainerKvRow>
@@ -100,26 +106,26 @@ export default function ContainerCard({
         </ContainerKvRow>
         {stateDetail.reason && (
           <ContainerKvRow label="Reason">
-            <span className="text-amber-300 wrap-break-word">{stateDetail.reason}</span>
+            <span className="text-fg-warning-contrast wrap-break-word">{stateDetail.reason}</span>
           </ContainerKvRow>
         )}
         {stateDetail.message && (
           <ContainerKvRow label="Message">
-            <span className="text-red-300 wrap-break-word whitespace-pre-wrap">{stateDetail.message}</span>
+            <span className="text-fg-critical-contrast wrap-break-word whitespace-pre-wrap">{stateDetail.message}</span>
           </ContainerKvRow>
         )}
         {isContainer && stateDetail.started_at && (
           <ContainerKvRow label="Started">
-            <span className="text-slate-200">{fmtTs(stateDetail.started_at)}</span>
+            <span className="text-fg-neutral">{fmtTs(stateDetail.started_at)}</span>
           </ContainerKvRow>
         )}
         {toPorts(c.ports).length > 0 && (
           <ContainerKvRow label="Ports">
             <div className="flex flex-wrap gap-1">
               {toPorts(c.ports).map((port, idx) => (
-                <span key={`${port}-${idx}`} data-detail-chip="" className="value-chip break-all font-mono">
+                <ValueChip key={`${port}-${idx}`} data-detail-chip="" mono className="break-all">
                   {port}
-                </span>
+                </ValueChip>
               ))}
             </div>
           </ContainerKvRow>
@@ -128,9 +134,9 @@ export default function ContainerCard({
           <ContainerKvRow label="Requests">
             <div className="flex flex-wrap gap-1">
               {toEntryPairs(requests).map(([k, v]) => (
-                <span key={`req-${kp}-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
+                <ValueChip key={`req-${kp}-${k}`} data-detail-chip="" mono className="break-all">
                   {k}={v}
-                </span>
+                </ValueChip>
               ))}
             </div>
           </ContainerKvRow>
@@ -139,16 +145,16 @@ export default function ContainerCard({
           <ContainerKvRow label="Limits">
             <div className="flex flex-wrap gap-1">
               {toEntryPairs(limits).map(([k, v]) => (
-                <span key={`lim-${kp}-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
+                <ValueChip key={`lim-${kp}-${k}`} data-detail-chip="" mono className="break-all">
                   {k}={v}
-                </span>
+                </ValueChip>
               ))}
             </div>
           </ContainerKvRow>
         )}
         {typeof envCount === 'number' && (
           <ContainerKvRow label="Env">
-            <span className="text-slate-200 font-mono">{envCount}</span>
+            <span className="text-fg-neutral font-mono">{envCount}</span>
           </ContainerKvRow>
         )}
         {(() => {
@@ -159,14 +165,14 @@ export default function ContainerCard({
               <div className="flex flex-col gap-1">
                 {envFrom.map((ef, idx) => (
                   <div key={`envfrom-${kp}-${idx}`} className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs text-slate-400">{ef.kind}:</span>
+                    <span className="text-xs text-fg-neutral-muted">{ef.kind}:</span>
                     {namespace ? (
                       <ResourceLink kind={ef.kind} name={ef.name} namespace={namespace} />
                     ) : (
                       <span className="font-mono text-xs">{ef.name}</span>
                     )}
-                    {ef.prefix && <span className="text-xs text-slate-500">prefix={ef.prefix}</span>}
-                    {ef.optional && <span className="text-xs text-slate-500"><Tx>(optional)</Tx></span>}
+                    {ef.prefix && <span className="text-xs text-fg-neutral-subtle">prefix={ef.prefix}</span>}
+                    {ef.optional && <span className="text-xs text-fg-neutral-subtle"><Tx>(optional)</Tx></span>}
                   </div>
                 ))}
               </div>
@@ -177,9 +183,9 @@ export default function ContainerCard({
           <ContainerKvRow label="Mounts">
             <div className="flex flex-wrap gap-1">
               {toMounts(mounts).map((mount, idx) => (
-                <span key={`${mount}-${idx}`} data-detail-chip="" className="value-chip break-all font-mono">
+                <ValueChip key={`${mount}-${idx}`} data-detail-chip="" mono className="break-all">
                   {mount}
-                </span>
+                </ValueChip>
               ))}
             </div>
           </ContainerKvRow>

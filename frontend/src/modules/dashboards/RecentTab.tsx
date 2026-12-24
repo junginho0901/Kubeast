@@ -1,5 +1,8 @@
-import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Card } from '@/components/ui/Card'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import { TableSkeletonRows } from '@/components/ui/Skeleton'
 import { useTranslation } from 'react-i18next'
 
 import { TableEmptyRow } from '@/components/TableEmptyRow'
@@ -16,26 +19,26 @@ export default function RecentTab() {
   const recent = useQuery({ queryKey: ['dashboards', 'recent'], queryFn: ({ signal }) => starsApi.recent(signal), retry: false, staleTime: 15_000 })
   const items = recent.data?.items ?? []
   return (
-    <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!" data-testid="dashboards-recent-tab">
+    <Card padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="dashboards-recent-tab">
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full text-sm" data-testid="dashboards-recent-table">
-          <thead className="bg-slate-800 text-slate-400">
-            <tr className="text-left">
-              <th scope="col" className="px-4 py-3">{t('dashboards.list.colTitle')}</th>
-              <th scope="col" className="px-4 py-3">{t('dashboards.list.colFolder')}</th>
-              <th scope="col" className="px-4 py-3">{t('dashboards.list.colCluster')}</th>
-              <th scope="col" className="px-4 py-3">{t('dashboards.stars.colOpened')}</th>
+        <Table data-testid="dashboards-recent-table">
+          <TableHead className="bg-bg-layer-default">
+            <tr>
+              <Th scope="col">{t('dashboards.list.colTitle')}</Th>
+              <Th scope="col">{t('dashboards.list.colFolder')}</Th>
+              <Th scope="col">{t('dashboards.list.colCluster')}</Th>
+              <Th scope="col">{t('dashboards.stars.colOpened')}</Th>
             </tr>
-          </thead>
-          <tbody>
+          </TableHead>
+          <TableBody divided={false}>
             {items.map((d) => (
-              <tr key={d.id} className="border-t border-slate-700 text-slate-100" data-testid="dashboards-recent-row">
+              <tr key={d.id} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="dashboards-recent-row">
                 <td className="px-4 py-3 font-medium">
-                  <Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="link-button">{d.title}</Link>
+                  <LinkButton to={`/dashboards/${encodeURIComponent(d.id)}`}>{d.title}</LinkButton>
                 </td>
-                <td className="px-4 py-3 text-slate-400">{d.folder || '-'}</td>
-                <td className="px-4 py-3 text-slate-400">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
-                <td className="px-4 py-3 text-slate-400" title={utcTitle(d.viewed_at)}>{formatTime(d.viewed_at)}</td>
+                <td className="px-4 py-3 text-fg-neutral-muted">{d.folder || '-'}</td>
+                <td className="px-4 py-3 text-fg-neutral-muted">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
+                <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(d.viewed_at)}>{formatTime(d.viewed_at)}</td>
               </tr>
             ))}
             {!recent.isLoading && items.length === 0 && (
@@ -44,12 +47,12 @@ export default function RecentTab() {
               </TableEmptyRow>
             )}
             {recent.isLoading && (
-              <tr><td colSpan={COLUMNS} className="px-4 py-6 text-center text-notice-text-waiting">{t('dashboards.list.loading')}</td></tr>
+              <TableSkeletonRows columns={COLUMNS} label={t('dashboards.list.loading')} />
             )}
-          </tbody>
-        </table>
-        {recent.error ? <p className="px-4 py-2 text-xs text-notice-text-failed">{errorText(recent.error)}</p> : null}
+          </TableBody>
+        </Table>
+        {recent.error ? <p className="px-4 py-2 text-xs text-fg-critical">{errorText(recent.error)}</p> : null}
       </div>
-    </div>
+    </Card>
   )
 }

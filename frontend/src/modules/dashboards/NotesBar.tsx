@@ -1,9 +1,13 @@
 import { useContext, useEffect, useState } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { StickyNote } from 'lucide-react'
+import { StickyNote } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 
-import { DateTextInput } from '@/components/DateTextInput'
+import { DateTextInput } from '@/components/ui/DateTextInput'
 import { ConfirmContext } from '@/services/confirm'
 import AskNote from './ai/AskNote'
 import { annotationNote } from './ai/notes'
@@ -12,8 +16,7 @@ import { formatTime, zoneLabel } from './zoneTime'
 import { handAnnotationsApi, isoOfLocalInput, localInputValue, noteProblem, notesKey, notesRange, NOTE_MAX_CHARS } from './handAnnotations'
 import { errorText } from './variableState'
 import { failedNotice, useScreenNotice } from './screenNotices'
-
-const field = 'field h-8 px-2 text-xs'
+import { Avatar } from '@/components/ui/Avatar'
 
 /** The status of a failed read: dashboards-service answers 404 for a build or a dashboard without notes and 403 for a refused read. */
 const statusOf = (err: unknown): number | undefined => (err as { response?: { status?: number } } | null)?.response?.status
@@ -107,9 +110,8 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
   return (
     <>
       <span role="group" aria-label={t('dashboards.notes.region')} className="flex items-center" data-testid="dashboard-notes">
-        <button
-          type="button"
-          className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs"
+        <ActionButton
+          size="small"
           aria-expanded={open}
           title={open ? t('dashboards.notes.close') : t('dashboards.notes.open')}
           onClick={() => setOpen((v) => !v)}
@@ -118,31 +120,31 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
           <StickyNote aria-hidden className="h-3.5 w-3.5" />
           {t('dashboards.notes.title')}{notes.length > 0 ? ` ${notes.length}` : ''}
           <span className="sr-only" data-testid="dashboard-notes-count">{notes.length > 0 ? t('dashboards.notes.count', { count: notes.length }) : t('dashboards.notes.none')}</span>
-        </button>
+        </ActionButton>
       </span>
       {(open || read.isError) && <div className="order-last flex w-full flex-col gap-2">
-      {read.isError && <p className="text-xs text-notice-text-failed" data-testid="dashboard-notes-failed">{t('dashboards.notes.readFailed', { reason: errorText(read.error) })}</p>}
+      {read.isError && <p className="text-xs text-fg-critical" data-testid="dashboard-notes-failed">{t('dashboards.notes.readFailed', { reason: errorText(read.error) })}</p>}
       {open && (
-        <div className="card flex flex-col gap-2 p-3!" data-testid="dashboard-notes-panel">
-          {read.data?.more && <p className="text-xs text-notice-text-warning" data-testid="dashboard-notes-more">{t('dashboards.notes.more')}</p>}
+        <Card padding="sm" className="flex flex-col gap-2" data-testid="dashboard-notes-panel">
+          {read.data?.more && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-notes-more">{t('dashboards.notes.more')}</p>}
           {notes.length > 0 && (
             <ul className="flex flex-col gap-1" data-testid="dashboard-notes-list">
               {notes.map((n) => (
-                <li key={n.id} className="flex flex-wrap items-center gap-2 text-xs text-ink" data-testid="dashboard-note">
-                  <time dateTime={n.time} className="text-slate-400">{formatTime(Date.parse(n.time), timezone)}{n.time_end ? ` – ${formatTime(Date.parse(n.time_end), timezone)}` : ''}</time>
+                <li key={n.id} className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral" data-testid="dashboard-note">
+                  <time dateTime={n.time} className="text-fg-neutral-muted">{formatTime(Date.parse(n.time), timezone)}{n.time_end ? ` – ${formatTime(Date.parse(n.time_end), timezone)}` : ''}</time>
                   <span className="min-w-0 break-words">{n.text}</span>
-                  <span className="text-slate-400">{t('dashboards.notes.by', { author: n.author_user_id })}</span>
+                  <span className="inline-flex items-center gap-1 text-fg-neutral-muted"><Avatar size={20} />{t('dashboards.notes.by', { author: n.author_user_id })}</span>
                   {mayWrite && (
-                    <button
-                      type="button"
-                      className="btn-row-danger"
+                    <ActionButton
+                      size="xsmall"
+                      variant="criticalWeak"
                       aria-label={t('dashboards.notes.removeLabel', { text: n.text })}
                       disabled={remove.isPending}
                       onClick={() => void ask(n.id)}
                       data-testid="dashboard-note-remove"
                     >
                       {t('dashboards.notes.remove')}
-                    </button>
+                    </ActionButton>
                   )}
                 </li>
               ))}
@@ -157,29 +159,30 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
               }}
               data-testid="dashboard-note-form"
             >
-              <label className="flex flex-col gap-1 text-xs text-slate-400">
-                {t('dashboards.notes.text')}
-                <input
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  maxLength={NOTE_MAX_CHARS}
-                  placeholder={t('dashboards.notes.textHint', { max: NOTE_MAX_CHARS })}
-                  className={`${field} w-80 max-w-full`}
-                  data-testid="dashboard-note-text"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-slate-400">
-                {t('dashboards.notes.time')}
-                <DateTextInput withTime value={time} onChange={setTime} className="h-8 mt-0!" ariaLabel={t('dashboards.notes.time')} ariaDescribedBy="dashboard-note-zone" check={wellFormed} ariaInvalid={timeSkipped} testId="dashboard-note-time" />
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-slate-400">
-                {t('dashboards.notes.timeEnd')}
-                <DateTextInput withTime value={end} onChange={setEnd} className="h-8 mt-0!" ariaLabel={t('dashboards.notes.timeEnd')} ariaDescribedBy="dashboard-note-zone" check={wellFormed} ariaInvalid={endSkipped} testId="dashboard-note-end" />
-              </label>
-              <span id="dashboard-note-zone" className="flex h-8 items-center text-xs text-slate-400" data-testid="dashboard-note-zone">{zoneText}</span>
-              <button type="submit" className="btn btn-primary btn-small" disabled={problem !== null || add.isPending} data-testid="dashboard-note-add">
-                {add.isPending ? t('dashboards.notes.adding') : t('dashboards.notes.add')}
-              </button>
+              <Field label={t('dashboards.notes.text')}>
+                {(ids) => (
+                  <TextField
+                    {...ids}
+                    size="small"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    maxLength={NOTE_MAX_CHARS}
+                    placeholder={t('dashboards.notes.textHint', { max: NOTE_MAX_CHARS })}
+                    className="w-80 max-w-full"
+                    data-testid="dashboard-note-text"
+                  />
+                )}
+              </Field>
+              <Field label={t('dashboards.notes.time')}>
+                {(ids) => <DateTextInput id={ids.id} withTime value={time} onChange={setTime} className="h-9" ariaLabel={t('dashboards.notes.time')} ariaDescribedBy="dashboard-note-zone" check={wellFormed} ariaInvalid={timeSkipped} testId="dashboard-note-time" />}
+              </Field>
+              <Field label={t('dashboards.notes.timeEnd')}>
+                {(ids) => <DateTextInput id={ids.id} withTime edge="end" value={end} onChange={setEnd} className="h-9" ariaLabel={t('dashboards.notes.timeEnd')} ariaDescribedBy="dashboard-note-zone" check={wellFormed} ariaInvalid={endSkipped} testId="dashboard-note-end" />}
+              </Field>
+              <span id="dashboard-note-zone" className="flex h-9 items-center text-xs text-fg-neutral-muted" data-testid="dashboard-note-zone">{zoneText}</span>
+              <ActionButton type="submit" variant="brandSolid" size="small" loading={add.isPending} disabled={problem !== null || add.isPending} data-testid="dashboard-note-add">
+                {t('dashboards.notes.add')}
+              </ActionButton>
               <AskNote
                 request={() => ({ task: 'suggest_annotation', note: annotationNote(marks, { fromMs, toMs }) })}
                 label={t('dashboards.ai.cells.suggestNote')}
@@ -187,13 +190,13 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
                 disabled={marks.length === 0}
                 onUse={(s) => setText(s.split('\n')[0].slice(0, NOTE_MAX_CHARS))}
               />
-              {(timeSkipped || endSkipped) && <span className="text-xs text-notice-text-warning" data-testid="dashboard-note-time-skipped">{t('dashboards.notes.timeSkipped', { zone: zoneText })}</span>}
-              {timeProblem === 'time' && !timeSkipped && <span className="text-xs text-notice-text-warning">{t('dashboards.notes.timeInvalid')}</span>}
-              {timeProblem === 'timeEnd' && !endSkipped && <span className="text-xs text-notice-text-warning" data-testid="dashboard-note-end-invalid">{t(end.trim() !== '' && !wellFormed(end) ? 'dashboards.notes.timeEndFormat' : 'dashboards.notes.timeEndInvalid')}</span>}
+              {(timeSkipped || endSkipped) && <span className="text-xs text-fg-warning-contrast" data-testid="dashboard-note-time-skipped">{t('dashboards.notes.timeSkipped', { zone: zoneText })}</span>}
+              {timeProblem === 'time' && !timeSkipped && <span className="text-xs text-fg-warning-contrast">{t('dashboards.notes.timeInvalid')}</span>}
+              {timeProblem === 'timeEnd' && !endSkipped && <span className="text-xs text-fg-warning-contrast" data-testid="dashboard-note-end-invalid">{t(end.trim() !== '' && !wellFormed(end) ? 'dashboards.notes.timeEndFormat' : 'dashboards.notes.timeEndInvalid')}</span>}
             </form>
           )}
-          {failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="dashboard-notes-error">{failure}</p>}
-        </div>
+          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-notes-error">{failure}</p>}
+        </Card>
       )}
       </div>}
     </>

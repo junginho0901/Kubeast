@@ -14,13 +14,8 @@ vi.mock('../ClusterViewContext', () => ({
   useClusterView: () => ({
     podContextMenu: view.menu, setPodContextMenu: view.set,
     deleteTargetPod: null, closeDeleteModal: () => {}, selectedPod: null, closeDetailModal: () => {},
-    isNamespaceDropdownOpen: false, setIsNamespaceDropdownOpen: () => {}, namespaceDropdownRef: { current: null },
-    isExecContainerDropdownOpen: false, setIsExecContainerDropdownOpen: () => {},
-    isExecShellDropdownOpen: false, setIsExecShellDropdownOpen: () => {},
-    execContainerDropdownRef: { current: null }, execShellDropdownRef: { current: null },
   }),
 }))
-vi.mock('@/hooks/useDismiss', () => ({ useDismiss: () => {} }))
 
 import { useClusterEffects } from './useClusterEffects'
 

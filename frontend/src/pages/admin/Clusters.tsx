@@ -2,14 +2,20 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { Plus, Search, Trash2, Activity, Loader2, Server, Pencil, Users, Database, ClipboardCheck } from 'lucide-react'
+import { Plus, Trash2, Activity, Server, Pencil, Users, Database, ClipboardCheck } from '@/components/ui/icons'
 
 import { useCluster } from '@/contexts/ClusterContext'
 
-import { ModalOverlay } from '@/components/ModalOverlay'
-import { ListPager } from '@/components/ListPager'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { Dialog } from '@/components/ui/Dialog'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { pageOf } from '@/utils/listPages'
 import { clustersApi, type ClusterMeta, type ConnectionResult } from '@/services/api/clusters'
@@ -30,8 +36,6 @@ import { failureOf } from '@/hooks/useRefresh'
 import { clustersMatching } from './adminListSearch'
 import ClusterMark from '@/components/ClusterMark'
 import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
-import { DialogClose } from '@/components/DialogClose'
-import { modalButton } from '@/components/modalStyles'
 
 // Admin > Clusters (step 11): list every registered cluster with register /
 // connection-test / delete. Registration & deletion are rollout-free, so the
@@ -124,65 +128,48 @@ export default function AdminClusters() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink flex items-center gap-2">
-            <Server className="w-6 h-6 text-slate-400" />
-            {tr('cluster.admin.title', 'Clusters')}
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            {tr('cluster.admin.subtitle', 'Register and manage the clusters this platform connects to.')}
-          </p>
-        </div>
-        {writes.register && (
-          <button
-            type="button"
-            data-testid="register-cluster-btn"
-            onClick={() => setRegisterOpen(true)}
-            className="btn btn-primary flex items-center gap-2"
-          >
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={<span className="flex items-center gap-2"><Server className="w-6 h-6 text-fg-neutral-muted" />{tr('cluster.admin.title', 'Clusters')}</span>}
+        description={tr('cluster.admin.subtitle', 'Register and manage the clusters this platform connects to.')}
+        actions={writes.register && (
+          <ActionButton variant="brandSolid" data-testid="register-cluster-btn" onClick={() => setRegisterOpen(true)}>
             <Plus className="w-4 h-4" />
             {tr('cluster.admin.register', 'Register cluster')}
-          </button>
+          </ActionButton>
         )}
-      </div>
+      />
 
       <RefreshFailure failure={clusters.length ? failureOf(listError, errorUpdatedAt) : null} />
 
-      <div className="search-field shrink-0">
-        <Search />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          placeholder={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator...')}
-          aria-label={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator...')}
-          data-testid="clusters-search"
-          className="field"
-        />
-      </div>
+      <SearchInput size="small"
+        value={search}
+        onValueChange={(v) => { setSearch(v); setPage(1) }}
+        placeholder={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator…')}
+        aria-label={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator…')}
+        data-testid="clusters-search"
+        className="shrink-0"
+      />
 
-      <div ref={containerRef} className="card overflow-hidden p-0 flex-1 min-h-0 flex flex-col">
+      <Card {...{ ref: containerRef }} fill padding="none" className="overflow-hidden">
         {/* Horizontal scroll so the action buttons (Test/Access/Edit/Delete) are
             never clipped on a narrow / portrait viewport. */}
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table data-testid="clusters-table" className="w-full text-sm min-w-[820px]">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table data-testid="clusters-table" minWidth={820}>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.name', 'Name')}</th>
-              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.mode', 'Mode')}</th>
-              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.apiServer', 'API server')}</th>
-              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.health', 'Health')}</th>
-              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.createdBy', 'Created by')}</th>
-              <th className="text-right px-2.5 2xl:px-4 py-3">{tr('cluster.admin.actions', 'Actions')}</th>
+              <Th className="!px-2.5">{tr('cluster.admin.name', 'Name')}</Th>
+              <Th className="!px-2.5">{tr('cluster.admin.mode', 'Mode')}</Th>
+              <Th className="!px-2.5">{tr('cluster.admin.apiServer', 'API server')}</Th>
+              <Th className="!px-2.5">{tr('cluster.admin.health', 'Health')}</Th>
+              <Th className="!px-2.5">{tr('cluster.admin.createdBy', 'Created by')}</Th>
+              <Th align="right" className="!px-2.5">{tr('cluster.admin.actions', 'Actions')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700/60">
+          </TableHead>
+          <TableBody>
             {isLoading && (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">…</td>
-              </tr>
+              <TableSkeletonRows columns={CLUSTER_COLUMNS} label={t('common.loading', { defaultValue: 'Loading…' })} />
             )}
             {!isLoading && clusters.length === 0 && <TableEmptyRow colSpan={CLUSTER_COLUMNS} resource="admin-clusters" error={listError} onRetry={() => void readAgain()} />}
             {clusters.length > 0 && found.length === 0 && <TableEmptyRow colSpan={CLUSTER_COLUMNS} resource="admin-clusters" searching />}
@@ -195,53 +182,53 @@ export default function AdminClusters() {
               // no badge, no line: an empty one would push the address up from the other columns
               const hasBadges = Boolean(c.prometheus_url || c.prometheus_service || c.log_search_url || c.log_search_service)
               return (
-                <tr key={c.id} ref={idx === 0 ? firstRowRef : undefined} className="text-ink">
-                  <td className="px-2.5 2xl:px-4 py-3 whitespace-nowrap">
+                <tr key={c.id} ref={idx === 0 ? firstRowRef : undefined} className="text-fg-neutral">
+                  <td className="px-2.5 py-3 whitespace-nowrap text-fg-neutral">
                     {c.display_name}
                     <ClusterMark mark={c.display_mark} className="ml-2 align-middle" />
                     {c.is_self_cluster && (
-                      <span className="badge badge-neutral ml-2">self</span>
+                      <Badge className="ml-2">self</Badge>
                     )}
                   </td>
-                  <td className="px-2.5 2xl:px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
-                  <td className="px-2.5 2xl:px-4 py-3 text-slate-400 max-w-28 xl:max-w-[15rem] min-[1800px]:max-w-[320px]">
+                  <td className="px-2.5 py-3 text-fg-neutral" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
+                  <td className="px-2.5 py-3 text-fg-neutral max-w-28 xl:max-w-[15rem] min-[1800px]:max-w-[320px]">
                     <span className="block truncate" title={c.api_server_url || undefined}>{shownApiServer(c)}</span>
                     {hasBadges && (
                       <span className="mt-1 flex min-h-5 flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
                       {c.prometheus_url && (
-                        <span className="badge badge-neutral" title={c.prometheus_url} data-testid="cluster-prometheus-external">
+                        <Badge title={c.prometheus_url} data-testid="cluster-prometheus-external">
                           {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
-                        </span>
+                        </Badge>
                       )}
                       {!c.prometheus_url && c.prometheus_service && (
-                        <span className="badge badge-neutral" title={c.prometheus_service} data-testid="cluster-prometheus-service">
+                        <Badge title={c.prometheus_service} data-testid="cluster-prometheus-service">
                           {tr('cluster.admin.prometheusService', 'Prometheus: Service set')}
-                        </span>
+                        </Badge>
                       )}
                       {(c.log_search_url || c.log_search_service) && (
-                        <span className="badge badge-neutral" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
+                        <Badge title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
                           {tr('cluster.admin.logSearchOwn', 'Log search: own store')}
-                        </span>
+                        </Badge>
                       )}
                     </span>
                     )}
                   </td>
-                  <td className="px-2.5 2xl:px-4 py-3">
+                  <td className="px-2.5 py-3">
                     <span className="inline-flex items-center gap-2">
                       <span className={`w-2 h-2 rounded-full ${healthDotClass(c.health_status)}`} />
-                      <span className="text-slate-300">
+                      <span className="text-fg-neutral">
                         {c.health_status ? tr(`cluster.admin.healthValue.${c.health_status}`, c.health_status) : '-'}
                       </span>
                     </span>
                     {checked && (
-                      <span className="block mt-0.5 text-xs text-slate-500 whitespace-nowrap" title={checked.title} data-testid={`cluster-health-checked-${c.id}`}>
+                      <span className="block mt-0.5 text-xs text-fg-neutral-subtle whitespace-nowrap" title={checked.title} data-testid={`cluster-health-checked-${c.id}`}>
                         {t('cluster.admin.healthChecked', { defaultValue: 'Checked {{time}}', time: checked.text })}
                       </span>
                     )}
                     <span role="status" className="block" data-testid={`cluster-test-result-${c.id}`}>
                       {tested && (
                         <span
-                          className={`block mt-0.5 text-xs break-words max-w-[260px] ${tested.healthy ? 'text-green-400' : 'text-red-400'}`}
+                          className={`block mt-0.5 text-xs break-words max-w-[260px] ${tested.healthy ? 'text-fg-positive' : 'text-fg-critical'}`}
                           title={`${testedText}\n${healthChecked(tested.at)?.text ?? ''}`}
                         >
                           {testedText}
@@ -249,92 +236,89 @@ export default function AdminClusters() {
                       )}
                     </span>
                   </td>
-                  <td className="px-2.5 2xl:px-4 py-3 text-slate-400">{c.created_by || '-'}</td>
-                  <td className="px-2.5 2xl:px-4 py-3">
+                  <td className="px-2.5 py-3 text-fg-neutral">
+                    {c.created_by || '-'}
+                  </td>
+                  <td className="px-2.5 py-3">
                     {/* wraps on a narrow screen, so the buttons stay in the card instead of behind its sideways scroll */}
                     <div className="flex min-w-64 flex-wrap items-center justify-end gap-1.5 whitespace-nowrap min-[1440px]:flex-nowrap">
-                      <button
-                        type="button"
+                      <ActionButton
+                        size="xsmall"
                         data-testid={`cluster-test-${c.id}`}
                         onClick={() => runTest(c.id)}
                         disabled={testing[c.id]}
-                        aria-busy={testing[c.id] || undefined}
-                        className="btn-row"
-                        title={tr('cluster.admin.test', 'Test connection')}
+                        loading={testing[c.id]}
+                        title={tr('cluster.admin.test', 'Test')}
                       >
-                        {testing[c.id] ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+                        <Activity className="w-3.5 h-3.5" />
                         {tr('cluster.admin.test', 'Test')}
-                      </button>
+                      </ActionButton>
                       {checkOn && (
-                        <button
-                          type="button"
+                        <ActionButton
+                          size="xsmall"
                           data-testid={`check-cluster-${c.id}`}
                           onClick={() => setCheckTarget(c)}
-                          className="btn-row"
                           title={tr('cluster.admin.check', 'Check')}
                         >
                           <ClipboardCheck className="w-3.5 h-3.5" />
                           {tr('cluster.admin.check', 'Check')}
-                        </button>
+                        </ActionButton>
                       )}
                       {writes.access && (
-                        <button
-                          type="button"
+                        <ActionButton
+                          size="xsmall"
                           data-testid={`access-cluster-${c.id}`}
                           onClick={() => setAccessTarget(c)}
-                          className="btn-row"
                           title={tr('cluster.admin.access', 'Manage access')}
                         >
                           <Users className="w-3.5 h-3.5" />
                           {tr('cluster.admin.access', 'Access')}
-                        </button>
+                        </ActionButton>
                       )}
                       {storesOn && (
-                        <button
-                          type="button"
+                        <ActionButton
+                          size="xsmall"
                           data-testid={`stores-cluster-${c.id}`}
                           onClick={() => setStoresTarget(c)}
-                          className="btn-row"
                           title={tr('cluster.admin.stores', 'Stores')}
                         >
                           <Database className="w-3.5 h-3.5" />
                           {tr('cluster.admin.stores', 'Stores')}
-                        </button>
+                        </ActionButton>
                       )}
                       {writes.edit && (
-                        <button
-                          type="button"
+                        <ActionButton
+                          size="xsmall"
                           data-testid={`edit-cluster-${c.id}`}
                           onClick={() => setEditTarget(c)}
-                          className="btn-row"
                           title={tr('cluster.admin.edit', 'Edit')}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           {tr('cluster.admin.edit', 'Edit')}
-                        </button>
+                        </ActionButton>
                       )}
                       {writes.remove && (
-                        <button
-                          type="button"
+                        <ActionButton
+                          size="xsmall"
+                          variant="criticalWeak"
                           data-testid={`delete-cluster-${c.id}`}
                           onClick={() => { deleteMutation.reset(); setDeleteTarget(c) }}
-                          className="btn-row-danger"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           {tr('cluster.admin.delete', 'Delete')}
-                        </button>
+                        </ActionButton>
                       )}
                     </div>
                   </td>
                 </tr>
               )
             })}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={CLUSTER_COLUMNS} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - shown.rows.length} columnCount={CLUSTER_COLUMNS} />
+        </Table>
         </div>
         <ListPager columnsId="admin/clusters" currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="clusters-pager" />
-      </div>
+      </Card>
 
       {registerOpen && (
         <RegisterClusterDialog
@@ -380,43 +364,42 @@ export default function AdminClusters() {
       )}
 
       {deleteTarget && (
-        <ModalOverlay onClose={() => deleteMutation.isPending || setDeleteTarget(null)}>
-          <div className="dialog relative w-full max-w-md p-6">
-            <h3 className="dialog-title pr-10">{tr('cluster.delete.title', 'Delete cluster')}</h3>
-            <p className="mt-2 text-sm text-slate-300">
-              {tr('cluster.delete.confirm', 'Remove')} <span className="break-all font-semibold text-ink">{deleteTarget.display_name}</span>
-              {deleteTarget.is_self_cluster
-                ? ` — ${tr('cluster.delete.self', 'removed from the multi-cluster view only.')}`
-                : ` — ${tr('cluster.delete.external', 'its stored kubeconfig is deleted too.')}`}
-            </p>
-            {deleteMutation.isError && (
-              <p role="alert" data-testid="delete-cluster-error" className="mt-3 text-sm text-red-400 break-words">
-                {t('cluster.delete.failed', { defaultValue: 'Not deleted: {{reason}}', reason: failureText(deleteMutation.error) })}
-              </p>
-            )}
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className={modalButton.cancel}
-              >
+        <Dialog
+          size="sm"
+          title={tr('cluster.delete.title', 'Delete cluster')}
+          onClose={() => setDeleteTarget(null)}
+          busy={deleteMutation.isPending}
+          footer={
+            <>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleteTarget(null)}>
                 {tr('common.cancel', 'Cancel')}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                size="small"
+                variant="criticalSolid"
                 data-testid="delete-confirm"
                 onClick={() => deleteMutation.mutate(deleteTarget.id)}
                 disabled={deleteMutation.isPending}
-                className={modalButton.danger}
+                loading={deleteMutation.isPending}
               >
-                {deleteMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 {tr('cluster.delete.submit', 'Delete')}
-              </button>
-            </div>
-            <DialogClose onClose={() => setDeleteTarget(null)} />
-          </div>
-        </ModalOverlay>
+              </ActionButton>
+            </>
+          }
+        >
+          <p className="text-sm text-fg-neutral-muted">
+            {tr('cluster.delete.confirm', 'Remove')} <span className="break-all font-semibold text-fg-neutral">{deleteTarget.display_name}</span>
+            {deleteTarget.is_self_cluster
+              ? ` — ${tr('cluster.delete.self', 'removed from the multi-cluster view only.')}`
+              : ` — ${tr('cluster.delete.external', 'its stored kubeconfig is deleted too.')}`}
+          </p>
+          {deleteMutation.isError && (
+            <p role="alert" data-testid="delete-cluster-error" className="mt-3 text-sm text-fg-critical break-words">
+              {t('cluster.delete.failed', { defaultValue: 'Not deleted: {{reason}}', reason: failureText(deleteMutation.error) })}
+            </p>
+          )}
+        </Dialog>
       )}
-    </div>
+    </PageShell>
   )
 }

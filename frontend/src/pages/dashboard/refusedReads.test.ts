@@ -8,7 +8,7 @@ vi.hoisted(() => {
 })
 
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { QueryClient, QueryClientProvider, QueryObserver, type QueryFunction } from '@tanstack/react-query'
 import { queryDefaults, readTimedOnReturn, RETURN_SPREAD_MS } from '@/services/queryDefaults'
 import { usePrometheusQuery } from '@/hooks/usePrometheusQuery'

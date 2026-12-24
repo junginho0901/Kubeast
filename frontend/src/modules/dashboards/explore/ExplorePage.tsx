@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Columns2, LayoutGrid, Play, X, ZoomOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, LayoutGrid, Play, X, ZoomOut } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Box } from '@/components/ui/Box'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import { PageHead } from '@/components/ui/PageHead'
+import { ResultSection } from '@/components/ui/ResultSection'
 
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
@@ -30,7 +37,7 @@ import { traceTabHref, type TraceTab } from '../signals/traceTabs'
 import { builderFor } from './builders/builderFor'
 import LogBuilderPanel from './builders/LogBuilderPanel'
 import TempoBuilderPanel from './builders/TempoBuilderPanel'
-import { CTL, CTL_PRIMARY, HELP, QUERY_GRID } from './controls'
+import { HELP, QUERY_GRID } from './controls'
 import { readReason } from './exploreAi'
 import AddToDashboardDialog from './AddToDashboardDialog'
 import { useCompletionSource } from './useCompletionSource'
@@ -79,8 +86,6 @@ interface Ran {
 
 // the kinds whose result takes what the screen leaves under the query card (at least 300 px); the others are 240 px
 const tallResult = (kind: string) => kind === 'logs' || kind === 'timeseries' || kind === 'table' || kind === 'traces'
-
-const NUDGE = 'btn btn-secondary flex h-8 w-8 items-center justify-center p-0'
 
 const storeOf = (v: string | null): QueryStore => (v === 'loki' || v === 'victorialogs' || v === 'tempo' ? v : 'prometheus')
 
@@ -352,30 +357,35 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
 
   return (
     <div className="page-fill mx-auto flex max-w-[1800px] flex-col gap-3" data-testid="explore-page">
-      <div className="page-head items-start">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <PageIcon aria-hidden className="h-7 w-7 shrink-0 text-slate-400" />
-            <span className="truncate">{t(signal ? `dashboards.signal.${signal}Title` : 'dashboards.explore.title')}</span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{t(signal ? `dashboards.signal.${signal}Subtitle` : 'dashboards.explore.subtitle')}</p>
-          {namespaceNamed && !blocked && (
-            <span className="badge badge-neutral mt-2 gap-1 py-0 pr-0" data-testid="explore-namespace">
-              {t('dashboards.explore.namespaceChip', { namespace: namespaceNamed })}
-              <button
-                type="button"
-                className="btn-icon h-7 w-7"
-                aria-label={t('dashboards.explore.namespaceChipClear')}
-                title={t('dashboards.explore.namespaceChipClear')}
-                onClick={clearNamespace}
-                data-testid="explore-namespace-clear"
-              >
-                <X aria-hidden className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-        </div>
-        {!blocked && (
+      <PageHead
+        className="items-start"
+        title={(
+          <>
+            <PageIcon aria-hidden className="mr-3 inline h-7 w-7 align-middle text-fg-neutral-muted" />
+            <span className="align-middle">{t(signal ? `dashboards.signal.${signal}Title` : 'dashboards.explore.title')}</span>
+          </>
+        )}
+        description={(
+          <>
+            {t(signal ? `dashboards.signal.${signal}Subtitle` : 'dashboards.explore.subtitle')}
+            {namespaceNamed && !blocked && (
+              <span className="mt-2 block">
+                <Badge className="gap-1 py-0 pr-0" data-testid="explore-namespace">
+                  {t('dashboards.explore.namespaceChip', { namespace: namespaceNamed })}
+                  <IconButton
+                    size="tiny"
+                    aria-label={t('dashboards.explore.namespaceChipClear')}
+                    title={t('dashboards.explore.namespaceChipClear')}
+                    onClick={clearNamespace}
+                    data-testid="explore-namespace-clear"
+                    icon={<X aria-hidden className="h-3 w-3" />}
+                  />
+                </Badge>
+              </span>
+            )}
+          </>
+        )}
+        actions={!blocked && (
           <div className="flex flex-wrap items-center justify-end gap-2" data-testid="explore-toolbar">
             {!signal && offered.length > 1 && (
               <ChoicePicker
@@ -396,10 +406,9 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
               />
             )}
             {!split && (
-              <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" onClick={openSplit} data-testid="explore-split-open">
-                <Columns2 aria-hidden className="h-3.5 w-3.5" />
+              <ActionButton size="small" prefixIcon={<Columns2 aria-hidden className="h-3.5 w-3.5" />} onClick={openSplit} data-testid="explore-split-open">
                 {t('dashboards.explore.split.open')}
-              </button>
+              </ActionButton>
             )}
             <TimeRangePicker
               range={range}
@@ -409,39 +418,38 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
               onTimezone={(zone) => setParam((p) => p.set('tz', zone))}
             />
             <div role="group" aria-label={t('dashboards.view.timeRange')} className="flex items-center gap-1" data-testid="explore-time-nudge">
-              <button type="button" className={NUDGE} disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, -1))} aria-label={t('dashboards.view.shiftBack')} title={t('dashboards.view.shiftBack')} data-testid="explore-range-back">
+              <ActionButton size="small" disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, -1))} aria-label={t('dashboards.view.shiftBack')} title={t('dashboards.view.shiftBack')} data-testid="explore-range-back">
                 <ChevronLeft aria-hidden className="h-4 w-4" />
-              </button>
-              <button type="button" className={NUDGE} disabled={!resolvedRange} onClick={() => moveRange(zoomedOut)} aria-label={t('dashboards.view.zoomOut')} title={t('dashboards.view.zoomOut')} data-testid="explore-range-zoom-out">
+              </ActionButton>
+              <ActionButton size="small" disabled={!resolvedRange} onClick={() => moveRange(zoomedOut)} aria-label={t('dashboards.view.zoomOut')} title={t('dashboards.view.zoomOut')} data-testid="explore-range-zoom-out">
                 <ZoomOut aria-hidden className="h-4 w-4" />
-              </button>
-              <button type="button" className={NUDGE} disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, 1))} aria-label={t('dashboards.view.shiftForward')} title={t('dashboards.view.shiftForward')} data-testid="explore-range-forward">
+              </ActionButton>
+              <ActionButton size="small" disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, 1))} aria-label={t('dashboards.view.shiftForward')} title={t('dashboards.view.shiftForward')} data-testid="explore-range-forward">
                 <ChevronRight aria-hidden className="h-4 w-4" />
-              </button>
+              </ActionButton>
             </div>
           </div>
         )}
-      </div>
+      />
 
       {blocked && (
-        <div className="flex flex-col gap-2" data-testid="explore-store-missing">
-          <p className="text-sm text-slate-400" data-testid="explore-store-missing-text">
-            {nothingHere ? t('dashboards.explore.nothingHere') : t('dashboards.explore.storeMissing', { store: t(STORE_TEXT[store].name) })}
-          </p>
-          {!nothingHere && offered.length > 0 && (
+        <ResultSection
+          data-testid="explore-store-missing"
+          title={<span data-testid="explore-store-missing-text">{nothingHere ? t('dashboards.explore.nothingHere') : t('dashboards.explore.storeMissing', { store: t(STORE_TEXT[store].name) })}</span>}
+          action={!nothingHere && offered.length > 0 && (
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('dashboards.explore.store')}>
               {offered.map((s) => (
-                <button key={s} type="button" className="btn-row" onClick={() => chooseStore(s)} data-testid={`explore-switch-${s}`}>{t(STORE_TEXT[s].name)}</button>
+                <ActionButton key={s} size="xsmall" onClick={() => chooseStore(s)} data-testid={`explore-switch-${s}`}>{t(STORE_TEXT[s].name)}</ActionButton>
               ))}
             </div>
           )}
-        </div>
+        />
       )}
 
       {blocked && drilldown}
 
       {!blocked && (<>
-      <div className={`card p-3 ${QUERY_GRID}`} data-testid="explore-query-card">
+      <Card padding="sm" className={QUERY_GRID} data-testid="explore-query-card">
         <div className="col-span-2 flex items-center justify-between gap-2" data-testid="explore-query-head">
           <QueryTools store={store} source={source} value={draft} onChange={putQuery} keys={t('dashboards.explore.keys')} hint={STORE_TEXT[store].hint ? t(STORE_TEXT[store].hint as string) : undefined} presets={presets} />
           {builder && (
@@ -472,16 +480,16 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
             testId="explore-query"
           />
         ) : (
-          <div role="textbox" aria-readonly="true" aria-label={t('dashboards.explore.query')} className="box flex h-8 min-w-0 items-center px-3 font-mono text-sm text-ink" data-testid="explore-builder-preview">
+          <Box padding="none" role="textbox" aria-readonly="true" aria-label={t('dashboards.explore.query')} className="flex h-8 min-w-0 items-center px-3 font-mono text-sm text-fg-neutral" data-testid="explore-builder-preview">
             <span className={`truncate ${draft ? '' : `font-sans ${HELP}`}`}>{draft || t('dashboards.explore.tools.builderHint')}</span>
-          </div>
+          </Box>
         )}
-        <button type="button" onClick={() => pressRun(source, store, draft, run)} className={`${CTL_PRIMARY} w-full`} data-testid="explore-run">
+        <ActionButton variant="brandSolid" size="small" className="w-full shrink-0" onClick={() => pressRun(source, store, draft, run)} data-testid="explore-run">
           <Play aria-hidden className="h-4 w-4" />
           {t('dashboards.explore.run')}
           <kbd aria-hidden className="rounded-sm border border-current px-1 font-mono text-xs font-normal leading-4">Enter</kbd>
-        </button>
-        {size && <p className="text-xs text-slate-400" data-testid="explore-size" data-heavy={size.heavy ? 'true' : undefined}>{costText(t, size)}</p>}
+        </ActionButton>
+        {size && <p className="text-xs text-fg-neutral-muted" data-testid="explore-size" data-heavy={size.heavy ? 'true' : undefined}>{costText(t, size)}</p>}
         <ExploreAssist
           ref={assist}
           aiOn={obs.ai === 'on'}
@@ -502,19 +510,19 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
         {shownMode === 'builder' && builder === 'tempo' && (
           <TempoBuilderPanel source={source} value={draft} onChange={setDraft} onRun={() => run()} attempted={attempted} />
         )}
-      </div>
+      </Card>
       {(otherLogStore || namespaceRefused || sourceMissing || storeUnreadable || storeWaited || jaegerTraceQL || notice) && (
-        <p className="text-sm text-notice-text-failed" role="alert" data-testid="explore-notice">
+        <p className="text-sm text-fg-critical" role="alert" data-testid="explore-notice">
           {sourceMissing ? t('dashboards.explore.sourceMissing', { source: storeSource }) : namespaceRefused ? t('dashboards.explore.namespaceRefused') : otherLogStore ? t('dashboards.explore.otherLogStore', { store: t(STORE_TEXT[store].name), installed: t(STORE_TEXT[logStore].name) }) : storeWaited ? t('dashboards.explore.storeWaited') : storeUnreadable ? t('dashboards.explore.storeUnreadable') : jaegerTraceQL ?t('dashboards.explore.jaegerTraceQL') : notice}
         </p>
       )}
       {sourceMissing && (
         <div>
-          <button type="button" className="btn-row" onClick={() => chooseSource('')} data-testid="explore-read-default-source">{t('dashboards.explore.readDefaultSource')}</button>
+          <ActionButton size="xsmall" onClick={() => chooseSource('')} data-testid="explore-read-default-source">{t('dashboards.explore.readDefaultSource')}</ActionButton>
         </div>
       )}
 
-      <div className={split ? 'grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2' : 'contents'}>
+      <div className={split ? 'grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2' : 'contents'}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       <div ref={resultRef} className={`flex min-w-0 flex-col gap-2 ${tallResult(ran && panel && ctx ? ran.kind : shownKind) ? 'flex-1' : ''}`} data-testid="explore-result">
         {ran && panel && ctx ? (
@@ -522,22 +530,21 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
             <div className="flex flex-wrap items-center justify-between gap-2" data-testid="explore-result-head">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {kindPicker}
-                <p className="text-xs text-slate-400" data-testid="explore-ran">
+                <p className="text-xs text-fg-neutral-muted" data-testid="explore-ran">
                   {t('dashboards.explore.ranOn', { cluster: clusters.data?.find((c) => c.id === ran.cluster)?.display_name || ran.cluster, from: formatTime(ran.fromMs), to: formatTime(ran.toMs) })}
                   {ran.source ? ` · ${t('dashboards.explore.ranSource', { source: sourceLabel(pickable.find((c) => c.name === ran.source) ?? { name: ran.source, kind: ran.store, default: false, shared: false, nodeGraph: false }) })}` : ''}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {slowRun && read.cancel && <button type="button" className={CTL} onClick={read.cancel} data-testid="explore-cancel">{t('dashboards.explore.cancel')}</button>}
+                {slowRun && read.cancel && <ActionButton size="xsmall" onClick={read.cancel} data-testid="explore-cancel">{t('dashboards.explore.cancel')}</ActionButton>}
                 {canAdd && (
-                  <button type="button" className={`${CTL} flex items-center gap-1.5`} onClick={() => setAdding(true)} data-testid="explore-add">
-                    <LayoutGrid aria-hidden className="h-3.5 w-3.5" />
+                  <ActionButton size="xsmall" prefixIcon={<LayoutGrid aria-hidden className="h-3.5 w-3.5" />} onClick={() => setAdding(true)} data-testid="explore-add">
                     {t('dashboards.explore.addToDashboard')}
-                  </button>
+                  </ActionButton>
                 )}
               </div>
               {ran.namespace && mayWrite(ran.cluster) && (
-                <p className="text-xs text-slate-400" data-testid="explore-add-hidden">{t('dashboards.explore.namespaceNoDashboard', { namespace: ran.namespace })}</p>
+                <p className="text-xs text-fg-neutral-muted" data-testid="explore-add-hidden">{t('dashboards.explore.namespaceNoDashboard', { namespace: ran.namespace })}</p>
               )}
             </div>
             <div className={tallResult(ran.kind) ? 'relative min-h-75 flex-1' : 'h-60'} data-testid="explore-result-box">
@@ -556,7 +563,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           <>
             {kindPicker && <div className="flex flex-wrap items-center gap-2" data-testid="explore-result-head">{kindPicker}</div>}
             <div className="flex flex-col items-start gap-2 py-4" data-testid="explore-empty">
-              <p className="text-sm text-notice-text-empty" data-testid="explore-not-run">{t('dashboards.explore.notRun')}</p>
+              <p className="text-sm text-fg-neutral-muted" data-testid="explore-not-run">{t('dashboards.explore.notRun')}</p>
               {obs.ai === 'on' && obs.write === 'on' && <ExploreQuestions store={store} names={source.cachedMetrics?.() ?? null} onPick={(q) => { setMode('code'); assist.current?.write(q) }} />}
             </div>
           </>

@@ -1,13 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
+import Select from '@/components/ui/Select'
+import { PickerRow } from '@/components/ui/PickerList'
+import Popover from '@/components/ui/Popover'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Clock } from 'lucide-react'
+import { ChevronDown, Clock } from '@/components/ui/icons'
 
-import CustomDropdown from '@/components/CustomDropdown'
-import { useDismiss } from '@/hooks/useDismiss'
 import { useRangeLabel } from './useRangeLabel'
 import { utcOffsetSec } from './layout'
 import { QUICK_RANGES, calendarRanges, loadRecent, offsetText, rangeProblem, saveRecent, withRecent, zoneChoices, type RangeText, type TimeOptions } from './timeRange'
 import { absoluteText, fieldText, instantOfText, isNaiveTime, zoneLabel } from './zoneTime'
+import { ListHeader } from '@/components/ui/ListHeader'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 interface Props {
   range: RangeText
@@ -30,13 +36,12 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
   const { t } = useTranslation()
   const label = useRangeLabel(timezone)
   const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const popupId = useId()
   // the fields show a moment as the zone's clock does; what is typed there is that clock's time
   const [from, setFrom] = useState(() => fieldText(range.from, timezone))
   const [to, setTo] = useState(() => fieldText(range.to, timezone))
   const [recent, setRecent] = useState<RangeText[]>(() => loadRecent())
-  useDismiss(open, box, setOpen)
   useEffect(() => {
     setFrom(fieldText(range.from, timezone))
     setTo(fieldText(range.to, timezone))
@@ -70,87 +75,75 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
   return (
     // not positioned itself: the window opens under the whole head (the view's, which is), right-aligned, so it covers
     // neither the title nor the line under it
-    <div ref={box}>
-      <button
-        type="button"
+    <div>
+      <ActionButton
+        ref={button}
+        size="small"
+        className="h-8! px-3! text-xs!"
         aria-label={`${t('dashboards.view.timeRange')}: ${label(range)}${offsetShown ? ` ${offsetShown}` : ''}`}
         aria-expanded={open}
         aria-controls={popupId}
         onClick={() => setOpen((o) => !o)}
-        className="btn btn-secondary btn-small flex items-center gap-1.5"
         data-testid="dashboard-time-range"
       >
-        <Clock aria-hidden className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <Clock aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-neutral-muted" />
         <span className="truncate">{label(range)}</span>
-        {offsetShown && <span className="shrink-0 text-slate-400" data-testid="dashboard-time-offset">{offsetShown}</span>}
-        <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-      </button>
+        {offsetShown && <span className="shrink-0 text-fg-neutral-muted" data-testid="dashboard-time-offset">{offsetShown}</span>}
+        <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-neutral-muted" />
+      </ActionButton>
       {open && (
-        <div id={popupId} role="dialog" aria-label={t('dashboards.view.timeRange')} className="absolute right-0 top-full z-30 mt-1 grid w-[34rem] max-w-[90vw] grid-cols-[1fr_11rem] menu p-0" data-testid="dashboard-time-popover">
-          <div className="flex min-w-0 flex-col gap-3 border-r border-hairline p-3">
-            <p className="text-xs font-semibold text-slate-400">{t('dashboards.view.absolute')}</p>
-            <label className="flex flex-col gap-1 text-xs text-slate-400">
-              {t('dashboards.view.from')}
-              <input
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                aria-invalid={problem === 'from' || (skipped && skips(from, range.from))}
-                className="field h-8 font-mono text-xs"
-                data-testid="dashboard-time-from"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-slate-400">
-              {t('dashboards.view.to')}
-              <input
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                aria-invalid={problem === 'to' || problem === 'order' || (skipped && skips(to, range.to))}
-                className="field h-8 font-mono text-xs"
-                data-testid="dashboard-time-to"
-              />
-            </label>
-            <p className="min-h-4 text-xs text-notice-text-failed" role="status" data-testid="dashboard-time-problem">{problem ? t(`dashboards.view.problem.${problem}`, { zone: zoneLabel(timezone, nowMs, t('dashboards.view.zoneBrowser')) }) : ''}</p>
-            <button type="button" className="btn btn-secondary h-8 w-fit py-0" disabled={problem !== null} onClick={() => pick(next)} data-testid="dashboard-time-apply">
+        <Popover anchorRef={button} onClose={() => setOpen(false)} align="end" aria-label={t('dashboards.view.timeRange')} className="w-[34rem] max-w-[90vw]" testId="dashboard-time-popover">
+        <div id={popupId} className="grid grid-cols-[1fr_11rem]">
+          <div className="flex min-w-0 flex-col gap-2.5 border-r border-stroke-neutral-muted p-3">
+            <ListHeader className="px-0 py-0 text-xs">{t('dashboards.view.absolute')}</ListHeader>
+            <Field label={t('dashboards.view.from')}>
+              {(ids) => <TextField {...ids} size="small" mono value={from} onChange={(e) => setFrom(e.target.value)} aria-invalid={problem === 'from' || (skipped && skips(from, range.from))} data-testid="dashboard-time-from" />}
+            </Field>
+            <Field label={t('dashboards.view.to')}>
+              {(ids) => <TextField {...ids} size="small" mono value={to} onChange={(e) => setTo(e.target.value)} aria-invalid={problem === 'to' || problem === 'order' || (skipped && skips(to, range.to))} data-testid="dashboard-time-to" />}
+            </Field>
+            <p className="min-h-4 text-xs text-fg-critical" role="status" data-testid="dashboard-time-problem">{problem ? t(`dashboards.view.problem.${problem}`, { zone: zoneLabel(timezone, nowMs, t('dashboards.view.zoneBrowser')) }) : ''}</p>
+            <ActionButton size="small" className="w-fit" disabled={problem !== null} onClick={() => pick(next)} data-testid="dashboard-time-apply">
               {t('dashboards.view.apply')}
-            </button>
+            </ActionButton>
             {recent.length > 0 && (
               <div className="flex flex-col gap-1">
-                <p className="text-xs font-semibold text-slate-400">{t('dashboards.view.recent')}</p>
+                <ListHeader className="px-0 py-0 text-xs">{t('dashboards.view.recent')}</ListHeader>
                 <ul className="flex flex-col">
                   {recent.map((r) => (
                     <li key={`${r.from}|${r.to}`}>
-                      <button type="button" className="menu-item block min-h-7 truncate px-2 py-1 text-xs" onClick={() => pick({ from: absoluteText(r.from, 'browser'), to: absoluteText(r.to, 'browser') })} data-testid="dashboard-time-recent">
-                        {label(r)}
-                      </button>
+                      <PickerRow onClick={() => pick({ from: absoluteText(r.from, 'browser'), to: absoluteText(r.to, 'browser') })} className="min-h-[24px] px-2 py-1 text-xs" title={label(r)} data-testid="dashboard-time-recent">
+                        <span className="truncate">{label(r)}</span>
+                      </PickerRow>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
             <div className="flex flex-col gap-1">
-              <p className="text-xs font-semibold text-slate-400">{t('dashboards.view.zone')}</p>
-              <CustomDropdown size="sm" options={zones} value={timezone || 'browser'} onChange={onTimezone} ariaLabel={t('dashboards.view.zone')} testId="dashboard-time-zone" />
+              <ListHeader className="px-0 py-0 text-xs">{t('dashboards.view.zone')}</ListHeader>
+              <Select size="small" options={zones} value={timezone || 'browser'} onChange={onTimezone} ariaLabel={t('dashboards.view.zone')} testId="dashboard-time-zone" />
             </div>
           </div>
-          <ul className="flex max-h-80 flex-col overflow-y-auto p-1.5" aria-label={t('dashboards.view.quick')}>
+          <ScrollFog as="ul" className="flex max-h-80 flex-col p-1.5" aria-label={t('dashboards.view.quick')}>
             {[...calendarRanges(timeOpts?.fiscalYearStartMonth).map((q) => ({ ...q, cal: true })), ...QUICK_RANGES.map((q) => ({ ...q, cal: false }))].map((q) => {
               const on = q.from === range.from && q.to === range.to
               return (
                 <li key={q.key}>
-                  <button
-                    type="button"
+                  <PickerRow
                     aria-pressed={on}
-                    className="menu-item min-h-7 px-2 py-1 text-xs"
                     onClick={() => pick({ from: q.from, to: q.to })}
+                    className="min-h-[24px] px-2 py-1 text-xs"
                     data-testid={q.cal ? `dashboard-calendar-${q.key}` : `dashboard-quick-${q.key}`}
                   >
                     {q.cal ? t(`dashboards.view.calendar.${q.key}`) : t('dashboards.view.last', { span: q.key })}
-                  </button>
+                  </PickerRow>
                 </li>
               )
             })}
-          </ul>
+          </ScrollFog>
         </div>
+        </Popover>
       )}
     </div>
   )

@@ -8,7 +8,6 @@ import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('@/hooks/useLogFilesAvailable', () => ({ useLogFilesAvailable: () => false }))
 vi.mock('@/hooks/useLogSearchAvailable', () => ({ useLogSearchAvailable: () => false }))
-vi.mock('@/hooks/useDismiss', () => ({ useDismiss: () => {} }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
 import PodLogView from '@/components/logs/PodLogView'

@@ -63,7 +63,7 @@ type Dropdown = {
   onChange: (value: string) => void
 }
 const shown = vi.hoisted(() => ({ dropdowns: new Map<string, unknown>(), catalog: {} as unknown, english: true }))
-vi.mock('@/components/CustomDropdown', () => ({
+vi.mock('@/components/ui/Select', () => ({
   default: (props: Dropdown) => { shown.dropdowns.set(props.testId, props); return null },
 }))
 const fill = (text: string, o: Record<string, unknown> = {}) => text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(o[name]))
@@ -309,7 +309,7 @@ describe('a use the chart decides', () => {
     uses = [CHART]
     await open()
     expect(field('investigation').options[0].label).toBe('차트에서 정함: chat')
-    expect(byId('model-use-investigation-kept')[0].childNodes[0].textContent).toBe('여기서 고른 "strong" 모델은 차트가 모델을 정하지 않으면 적용됩니다.')
+    expect(byId('model-use-investigation-kept')[0].childNodes[0].textContent).toBe('여기서 고른 \'strong\' 모델은 차트가 모델을 정하지 않으면 적용됩니다.')
     expect(textOf('model-use-investigation-take-away')).toBe(ko.admin.aiModels.perUse.takeAway)
     await press('model-use-investigation-take-away')
     expect(asked[0].title).toBe('모델 바꾸기')

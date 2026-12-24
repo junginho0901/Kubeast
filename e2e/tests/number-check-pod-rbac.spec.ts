@@ -195,12 +195,12 @@ async function openRbacTab(page: Page, podName: string, namespace?: string) {
   await expect(page.getByTestId('cluster-view-map')).toBeVisible({ timeout: 20_000 })
   if (namespace) {
     await page.getByRole('button', { name: /All namespaces|전체 네임스페이스|모든 Namespace/i }).first().click()
-    await page.getByRole('button', { name: namespace, exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: namespace, exact: true }).click()
   }
   const card = page.locator('[data-testid="cluster-view-node"] button').filter({ hasText: podName }).first()
   await expect(card).toBeVisible({ timeout: 20_000 })
   await card.click()
-  await page.getByRole('button', { name: 'RBAC', exact: true }).click()
+  await page.getByRole('tab', { name: 'RBAC', exact: true }).click()
   await expect(page.getByTestId('pod-rbac-summary')).toBeVisible({ timeout: 20_000 })
 }
 

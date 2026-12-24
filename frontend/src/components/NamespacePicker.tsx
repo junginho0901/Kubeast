@@ -1,8 +1,12 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Check } from 'lucide-react'
+import { Check } from '@/components/ui/icons'
+import { FieldButton } from '@/components/ui/FieldButton'
+import type { FieldSize } from '@/components/ui/fieldSize'
 import { useDismiss } from '@/hooks/useDismiss'
 import { MAX_NAMESPACES } from '@/hooks/useNamespaceParam'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { PickerPanel, PickerRow } from '@/components/ui/PickerList'
 
 interface Props {
   namespaces: { name: string }[] | undefined
@@ -10,8 +14,8 @@ interface Props {
   selected: string[]
   onChange: (next: string[]) => void
   allLabel: string
-  /** The height class of the button, as the screen's search box has it. */
-  heightClass?: string
+  /** The size of the button, as the screen's search box has it. */
+  size?: FieldSize
   /** data-testid of the button; the options are `<testId>-opt-all` and `<testId>-opt-<name>` */
   testId?: string
 }
@@ -20,7 +24,7 @@ interface Props {
  * The namespace choice of a list screen: a name pressed is that one alone (the list closes), the box before it adds or
  * takes it off (the list stays), All namespaces clears. At most 20 at once.
  */
-export function NamespacePicker({ namespaces, selected, onChange, allLabel, heightClass = 'h-9', testId }: Props) {
+export function NamespacePicker({ namespaces, selected, onChange, allLabel, size = 'small', testId }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -36,59 +40,52 @@ export function NamespacePicker({ namespaces, selected, onChange, allLabel, heig
   }
   return (
     <div className="relative" ref={ref}>
-      <button
-        type="button"
+      <FieldButton
+        size={size}
         onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+        open={open}
         data-testid={testId}
         title={selected.length > 1 ? selected.join(', ') : undefined}
-        className={`${heightClass} field w-full flex items-center justify-between gap-2`}
-      >
-        <span className="text-sm font-medium truncate min-w-0">{label}</span>
-        <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
-      </button>
+        value={label}
+      />
       {open && (
-        <div className="absolute top-full left-0 mt-2 w-full menu z-100 max-h-[240px] overflow-y-auto">
-          <button
-            type="button"
+        <PickerPanel className="absolute top-full left-0 mt-2 w-full z-100 max-h-[240px] overflow-y-auto">
+          <PickerRow
             data-testid={testId ? `${testId}-opt-all` : undefined}
             onClick={() => {
               onChange([])
               setOpen(false)
             }}
-            className="menu-item"
           >
             <span className={selected.length === 0 ? 'font-bold break-all' : 'font-normal break-all'}>{allLabel}</span>
-            {selected.length === 0 && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
-          </button>
+            {selected.length === 0 && <Check className="ml-auto h-4 w-4 shrink-0 text-fg-brand" />}
+          </PickerRow>
           {(namespaces || []).map((ns) => {
             const on = selected.includes(ns.name)
             return (
-              <div key={ns.name} className="flex items-center rounded-lg hover:bg-slate-700/50">
-                <input
-                  type="checkbox"
+              <div key={ns.name} className="flex items-center rounded-lg hover:bg-bg-neutral-weak/50">
+                <Checkbox
                   checked={on}
                   disabled={!on && full}
-                  onChange={() => toggle(ns.name)}
+                  onCheckedChange={() => toggle(ns.name)}
                   aria-label={ns.name}
                   title={!on && full ? t('bulk.max', { defaultValue: 'Up to {{max}} at a time', max: MAX_NAMESPACES }) : undefined}
                   className="ml-3 shrink-0"
                 />
-                <button
-                  type="button"
+                <PickerRow
                   data-testid={testId ? `${testId}-opt-${ns.name}` : undefined}
                   onClick={() => {
                     onChange([ns.name])
                     setOpen(false)
                   }}
-                  className="menu-item flex-1 min-w-0"
+                  className="flex-1 min-w-0"
                 >
                   <span className={on ? 'font-bold break-all' : 'font-normal break-all'}>{ns.name}</span>
-                </button>
+                </PickerRow>
               </div>
             )
           })}
-        </div>
+        </PickerPanel>
       )}
     </div>
   )

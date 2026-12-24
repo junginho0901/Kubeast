@@ -121,9 +121,9 @@ describe('table columns and cell layout', () => {
     const l = tableLayoutOf(p)
     expect([l.rowNumbers, l.zebra, l.typeIcons, l.hoverOverflow]).toEqual([true, true, true, true])
     expect(rowClassOf(l, 0)).toBe('')
-    // the stripe is not the card's own face (bg-slate-800), or it cannot be seen
-    expect(rowClassOf(l, 1)).toBe('bg-slate-700/40')
-    expect(rowClassOf(l, 1)).not.toMatch(/bg-slate-800/)
+    // the stripe is not the card's own face (bg-bg-layer-default), or it cannot be seen
+    expect(rowClassOf(l, 1)).toBe('bg-bg-neutral-weak/40')
+    expect(rowClassOf(l, 1)).not.toMatch(/bg-bg-layer-default/)
     expect(rowClassOf(tableLayoutOf({ kind: 'table', queries: [] }), 1)).toBe('')
     expect(rowNumberOf(0, 0)).toBe(1)
     expect(rowNumberOf(50, 2)).toBe(53)

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -151,7 +151,7 @@ describe('the layout tab', () => {
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0])
     expect(buttons).toHaveLength(12)
     for (const b of buttons) {
-      expect(b).toContain('h-[24px] w-[24px]')
+      expect(b).toContain('btn-icon btn-small')
       expect(b).toMatch(/aria-label="[^"]+"/)
     }
     expect(html).not.toMatch(/\btransition\b|\banimate-/)

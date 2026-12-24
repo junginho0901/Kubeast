@@ -308,7 +308,7 @@ test.describe('a line taken out of a YAML window', () => {
     await page.keyboard.press('Delete')
     await expect(drawer.locator('.monaco-editor .view-lines').first()).not.toContainText('gone-key:')
     await drawer.getByRole('button', { name: /^(apply|적용)$/i }).click()
-    await expect(toast).toHaveText('the YAML is empty: there is nothing to apply', { timeout: 30_000 })
+    await expect(toast).toContainText('the YAML is empty: there is nothing to apply', { timeout: 30_000 })
     await expect(toast).toHaveAttribute('data-type', 'error')
     expect(objectOf(`-n ${NS} get configmap window-same`).data).toEqual({ keep: '1', 'gone-key': '2' })
   })

@@ -133,7 +133,7 @@ function probeControls({ max, drawer }: { max: number; drawer: string }) {
     el.textContent || el.getAttribute('title') || el.getAttribute('placeholder') || '').slice(0, 120)
   const iconOf = (el: Element) => {
     const svg = el.querySelector('svg')
-    return svg ? ([...svg.classList].find((c) => c.startsWith('lucide-')) || '') : ''
+    return svg?.getAttribute('data-icon') || ''
   }
   const hits = (el: Element, x: number, y: number) => {
     if (x < 0 || y < 0 || x >= vw || y >= vh) return false
@@ -215,7 +215,7 @@ function describeTargets(selectors: (string | null)[]) {
       tag: el.tagName.toLowerCase(),
       testid: el.getAttribute('data-testid') || (owner ? owner.getAttribute('data-testid') || '' : ''),
       name: clean(el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || ''),
-      icon: svg ? ([...svg.classList].find((c) => c.startsWith('lucide-')) || '') : '',
+      icon: svg?.getAttribute('data-icon') || '',
     }
   })
 }

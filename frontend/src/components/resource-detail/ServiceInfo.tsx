@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, NoneText, StatusBadge, SummaryBadge, Th, Tx } from './DetailCommon'
+import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, NoneText, StatusBadge, SummaryBadge, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { useNamespacePodTable } from './useNamespacePodTable'
 import { podsCount } from './useServerPods'
@@ -15,9 +15,11 @@ import { SET_POD_TABLE_WATCH_MAX } from './namespacePodTable'
 import { usePrometheusQueries, useServiceBackendUsage } from '@/hooks/usePrometheusQuery'
 import { PrometheusSection, MetricCard } from './PrometheusMetrics'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale, ListReadFailure } from './DescribeFailure'
 import { promString } from '@/utils/promString'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
 
 // The API server applies the selector to the whole read: every row it gives is a match.
 const keepEvery = () => true
@@ -111,13 +113,13 @@ function AddressList({ label, addresses, testId }: { label: string; addresses: s
   const { items: paged, nav } = usePagination(addresses, 10)
   return (
     <div data-testid={testId}>
-      <p className="text-xs text-slate-400 mb-1"><Tx>{label}</Tx></p>
+      <p className="text-xs text-fg-neutral-muted mb-1"><Tx>{label}</Tx></p>
       {addresses.length === 0 ? (
         <NoneText />
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {paged.map((ip, i) => (
-            <span key={`${ip}-${i}`} data-detail-chip="" className="value-chip break-all font-mono" data-testid="service-address">{ip}</span>
+            <ValueChip mono key={`${ip}-${i}`} data-detail-chip="" className="break-all" data-testid="service-address">{ip}</ValueChip>
           ))}
         </div>
       )}
@@ -232,7 +234,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
       {/* Prometheus Backend Pod Metrics */}
       <PrometheusSection available={backendSection.available} failure={backendSection.failure} title="Backend Pod resource usage">
         {podsPastQuery && serverSums.data?.past_queries ? (
-          <p className="text-xs text-slate-400" data-testid="service-backend-pods-past-query">
+          <p className="text-xs text-fg-neutral-muted" data-testid="service-backend-pods-past-query">
             <Tx text="Not shown: the {{n}} pods behind this Service would take {{queries}} Prometheus queries." values={{ n: serverSums.data.pods, queries: serverSums.data.queries }} />
           </p>
         ) : (
@@ -251,7 +253,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
       </PrometheusSection>
 
       <InfoSection title="Service info">
-        {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading service details...</Tx></p>}
+        {isLoading && <SectionLoading label={<Tx>Loading service details...</Tx>} />}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
@@ -289,8 +291,8 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Summary" value={toPortDisplay(ports)} />
           {ports.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs table-fixed min-w-[640px]" data-list-bounded="ports of one Service">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[640px]" data-list-bounded="ports of one Service">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-2 w-[18%]">Name</Th>
                     <Th className="text-left py-2 w-[14%]">Protocol</Th>
@@ -299,10 +301,10 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
                     <Th className="text-left py-2 w-[14%]">NodePort</Th>
                     <Th className="text-left py-2 w-[20%]">AppProtocol</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {ports.map((port, idx) => (
-                    <tr key={`${port.name || 'port'}-${idx}`} className="text-slate-200">
+                    <tr key={`${port.name || 'port'}-${idx}`} className="text-fg-neutral">
                       <td className="py-2 pr-2 wrap-break-word">{port.name || '-'}</td>
                       <td className="py-2 pr-2">{port.protocol || 'TCP'}</td>
                       <td className="py-2 pr-2 font-mono">{port.port ?? '-'}</td>
@@ -311,8 +313,8 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
                       <td className="py-2 pr-2 wrap-break-word">{port.app_protocol || '-'}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </div>
@@ -321,16 +323,16 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
       <InfoSection title="Endpoint status">
         {/* the endpoints come from the describe answer only: not read is not 0 Ready and no addresses */}
         {describeError && !describe ? (
-          <p className="text-xs text-notice-text-muted" data-testid="service-endpoints-unread">—</p>
+          <p className="text-xs text-fg-neutral-subtle" data-testid="service-endpoints-unread">—</p>
         ) : describe?.endpoints_error ? (
           <ListReadFailure error={describe.endpoints_error} testId="service-endpoints-failed" list="Endpoint status" />
         ) : (
           <>
-            <div className="flex flex-wrap gap-2 mb-3">
+            <SummaryRow className="mb-3">
               <SummaryBadge label="Ready" value={endpointSummary?.ready_count ?? 0} color="green" />
               <SummaryBadge label="Not ready" value={endpointSummary?.not_ready_count ?? 0} color="amber" />
               <SummaryBadge label="Slices" value={endpointSlices.length} color="default" />
-            </div>
+            </SummaryRow>
             <div className="space-y-3">
               <AddressList label="Ready addresses" addresses={endpointSummary?.ready_addresses ?? []} testId="service-ready-addresses" />
               <AddressList label="Not ready addresses" addresses={endpointSummary?.not_ready_addresses ?? []} testId="service-not-ready-addresses" />
@@ -342,8 +344,8 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
       {endpointSlices.length > 0 && (
         <InfoSection title="EndpointSlices">
           <div className="overflow-x-auto" data-testid="service-endpoint-slices">
-            <table className="w-full text-xs table-fixed min-w-[640px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[28%]">Name</Th>
                   <Th className="text-left py-2 w-[18%]">Address type</Th>
@@ -351,14 +353,14 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
                   <Th className="text-left py-2 w-[14%]">Total</Th>
                   <Th className="text-left py-2 w-[26%]">Ports</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedSlices.map((slice, idx) => {
                   const portsText = (slice.ports || [])
                     .map((p) => `${p.name || '-'}:${p.port ?? '-'}${p.protocol ? `/${p.protocol}` : ''}`)
                     .join(', ')
                   return (
-                    <tr key={`${slice.name || 'slice'}-${idx}`} className="text-slate-200">
+                    <tr key={`${slice.name || 'slice'}-${idx}`} className="text-fg-neutral">
                       <td className="py-2 pr-2 wrap-break-word">{slice.name || '-'}</td>
                       <td className="py-2 pr-2">{slice.address_type || '-'}</td>
                       <td className="py-2 pr-2 font-mono">{slice.endpoints_ready ?? 0}</td>
@@ -367,8 +369,8 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {slicesNav}
           </div>
         </InfoSection>
@@ -385,11 +387,11 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
           {matchingPods.note}
           <PodsReadNote pods={matchingPods} list="Matching Pods" />
           {matchingPods.unread ? null : matchingPods.total === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No pods match this selector.</Tx></p>
+            <SectionEmpty><Tx>No pods match this selector.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Pod</Th>
                     <Th className="text-left py-1">Status</Th>
@@ -398,24 +400,24 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
                     <Th className="text-left py-1">Node</Th>
                     <Th className="text-left py-1">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {matchingPods.items.map((p) => (
                     <tr
                       key={`${p.namespace}/${p.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{p.name}</td>
-                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p as any)} /></td>
+                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p as any)} tone={podStatusTone(p as any)} /></td>
                       <td className="py-1 pr-2">{(p as any).ready ?? '-'}</td>
                       <td className="py-1 pr-2">{String((p as any).restart_count ?? 0)}</td>
                       <td className="py-1 pr-2 truncate max-w-[160px]">{(p as any).node_name || '-'}</td>
-                      <td className="py-1 pr-2 text-slate-400">{fmtRel((p as any).created_at)}</td>
+                      <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel((p as any).created_at)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {matchingPods.nav}
             </div>
           )}

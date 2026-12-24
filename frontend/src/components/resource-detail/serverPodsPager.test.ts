@@ -6,11 +6,12 @@ vi.mock('react', async (o) => { const { fakeHooks } = await import('@/testing/fa
 vi.mock('@tanstack/react-query', async (o) => ({ ...(await o() as any), useQueryClient: () => ({}), useQuery: (q: any) => s.answer(q.queryKey[2]) }))
 import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 import { useServerPods } from '@/components/resource-detail/useServerPods'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 // A window that reads the server's pages (PriorityClass, RuntimeClass, ClusterRoleBinding): a page that failed still has the pager,
 // so the pages that did answer can be asked again; the count and the rows are not drawn for it.
 const status = (n: number) => Object.assign(new Error(`HTTP ${n}`), { response: { status: n } })
-const buttons = (n: unknown) => elementsOf(n, (_p, t) => t === 'button')
+const buttons = (n: unknown) => elementsOf(n, (_p, t) => t === ActionButton)
 
 describe('the pager of a window whose second page failed', () => {
   afterEach(() => fakeUnmount())

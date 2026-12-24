@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import type { CostAggregate, CostRow, CostWindow } from '@/services/api/types'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
+import { SearchInput } from '@/components/ui/SearchInput'
+import Select from '@/components/ui/Select'
+import { Stat } from '@/components/ui/Stat'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
-import CustomDropdown from '@/components/CustomDropdown'
 import { useAIContext } from '@/hooks/useAIContext'
 import { refreshList, useRefresh, type RefreshFailed } from '@/hooks/useRefresh'
 import { useHeldRead } from '@/hooks/useHeldRead'
@@ -19,9 +27,8 @@ import { formatMoney, formatPercent } from '@/utils/money'
 import { costOutsideCards, hasCostOutside, type CostOutside } from '@/utils/costParts'
 import { formatTime } from '@/utils/time'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
-import { Loader2, ChevronDown, ChevronUp, RefreshCw, Search } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 
 // Workload kinds the detail drawer opens; OpenCost's other rows (no controller, a ReplicationController) stay plain.
 const DRAWER_KINDS = new Set(['Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Job', 'CronJob', 'Pod'])
@@ -104,13 +111,6 @@ export default function Cost() {
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   const sorted = useMemo(() => {
     if (!sortKey) return filtered
     const list = [...filtered]
@@ -208,70 +208,63 @@ export default function Cost() {
   }
   const columnCount = byWorkload ? 8 : 7
   const windowOptions = WINDOWS.map((w) => ({ value: w, label: tr(`cost.windows.${w}`, w), testId: `cost-window-opt-${w}` }))
-  const tab = (value: CostAggregate, label: string) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={aggregate === value}
-      data-testid={`cost-aggregate-${value}`}
-      onClick={() => setAggregate(value)}
-    >
-      {label}
-    </button>
-  )
-
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('cost.title', 'Cost')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('cost.subtitle', "What each namespace or workload cost over the window, as OpenCost allocates it from the cluster's Prometheus. Prices come from the cloud provider's price list, or OpenCost's default on-prem prices.")}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          title={tr('cost.refreshTitle', 'Force refresh')}
-          className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          {tr('cost.refresh', 'Refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('cost.title', 'Cost')}
+        description={tr('cost.subtitle', "What each namespace or workload cost over the window, as OpenCost allocates it from the cluster's Prometheus. Prices come from the cloud provider's price list, or OpenCost's default on-prem prices.")}
+        actions={
+          <ActionButton
+            hcPrimary
+            loading={isRefreshing}
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            title={tr('cost.refreshTitle', 'Force refresh')}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {tr('cost.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure ?? heldStatusFailure ?? costRead.failure} />
 
       {statusFailure ? (
-        <div className="card p-6" data-testid={statusFailure.refused ? 'cost-status-refused' : 'cost-status-failed'}>
-          <p className="text-slate-200">{statusFailure.byConsole
-            ? tr('cost.statusConsoleRefused', "The console's read account was refused the Services list of this cluster, so it could not check whether OpenCost is installed: {{reason}}", { reason: statusFailure.reason })
+        <Card data-testid={statusFailure.refused ? 'cost-status-refused' : 'cost-status-failed'}>
+          <p className="text-fg-neutral">{statusFailure.byConsole
+            ? tr('cost.statusConsoleRefused', "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}", { reason: statusFailure.reason })
             : tr(statusFailure.refused ? 'cost.statusRefused' : 'cost.statusFailed', statusFailure.refused ? 'You may not check for OpenCost in this cluster: {{reason}}' : 'Could not check for OpenCost in this cluster: {{reason}}', { reason: statusFailure.reason })}</p>
-        </div>
+        </Card>
       ) : notInstalled ? (
-        <div className="card p-6" data-testid="cost-not-installed">
-          <p className="text-slate-200">
-            {tr('cost.notInstalled', "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself; this page then fills in.")}
+        <Card data-testid="cost-not-installed">
+          <p className="text-fg-neutral">
+            {tr('cost.notInstalled', "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation). Have that Prometheus scrape OpenCost itself. This page then fills in.")}
           </p>
-          {status.data?.message && <p className="mt-2 text-xs text-slate-500">{status.data.message}</p>}
-        </div>
+          {status.data?.message && <p className="mt-2 text-xs text-fg-neutral-subtle">{status.data.message}</p>}
+        </Card>
       ) : status.isLoading ? (
-        <div className="card p-6 text-slate-400">
+        <Card className="text-fg-neutral-muted">
           <span className="inline-flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            {tr('cost.checking', 'Looking for OpenCost in this cluster...')}
+            <ProgressCircle />
+            {tr('cost.checking', 'Looking for OpenCost in this cluster…')}
           </span>
-        </div>
+        </Card>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="seg" role="tablist">
-              {tab('namespace', tr('cost.aggregate.namespace', 'By namespace'))}
-              {tab('controller', tr('cost.aggregate.controller', 'By workload'))}
-            </div>
-            <CustomDropdown
-              size="sm"
+            <SegmentedControl
+              activation="manual"
+              aria-label={tr('cost.title', 'Cost')}
+              value={aggregate}
+              onValueChange={setAggregate}
+              options={[
+                { value: 'namespace', label: tr('cost.aggregate.namespace', 'By namespace'), testId: 'cost-aggregate-namespace' },
+                { value: 'controller', label: tr('cost.aggregate.controller', 'By workload'), testId: 'cost-aggregate-controller' },
+              ]}
+            />
+            <Select
+              size="small"
               testId="cost-window"
               value={win}
               onChange={(v) => setWin(v as CostWindow)}
@@ -279,7 +272,7 @@ export default function Cost() {
               className="w-44"
             />
             {cost.data && (
-              <p className="text-xs text-slate-400" data-testid="cost-source">
+              <p className="text-xs text-fg-neutral-muted" data-testid="cost-source">
                 {tr('cost.source', 'OpenCost {{endpoint}} · {{currency}} · window {{start}} – {{end}}', {
                   endpoint: `${cost.data.source.namespace}/${cost.data.source.service}:${cost.data.source.port}`,
                   currency,
@@ -291,17 +284,13 @@ export default function Cost() {
           </div>
 
           <div className="shrink-0">
-            <div className="search-field">
-              <Search />
-              <input
-                type="text"
-                placeholder={tr('cost.searchPlaceholder', 'Search by name, namespace or kind...')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                data-testid="cost-search"
-                className="field"
-              />
-            </div>
+            <SearchInput size="small"
+              placeholder={tr('cost.searchPlaceholder', 'Search by name, namespace or kind…')}
+              aria-label={tr('cost.searchPlaceholder', 'Search by name, namespace or kind…')}
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              data-testid="cost-search"
+            />
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 shrink-0">
@@ -312,75 +301,44 @@ export default function Cost() {
               ['pv', tr('cost.stats.pv', 'Storage (PV)'), totals?.pv_cost],
               ['network', tr('cost.stats.network', 'Network'), totals?.network_cost],
             ] as [string, string, number | undefined][]).map(([key, label, value]) => (
-              <div key={key} className="tile px-4 py-3">
-                <p className="text-[11px] sm:text-xs leading-4 whitespace-nowrap text-slate-400">{label}</p>
-                <p className="text-lg text-ink font-semibold mt-1 whitespace-nowrap" data-testid={`cost-${key}`}>{totals ? money(value) : '-'}</p>
-              </div>
+              <Stat key={key} label={label} value={<span data-testid={`cost-${key}`}>{totals ? money(value) : '-'}</span>} />
             ))}
           </div>
 
           {totalsOutside && hasCostOutside(totalsOutside) && (
-            <p className="text-sm text-slate-400 shrink-0" data-testid="cost-outside-cards">
+            <p className="text-sm text-fg-neutral-muted shrink-0" data-testid="cost-outside-cards">
               {tr('cost.outsideCards', 'The total also has {{parts}}.', { parts: outsideText(totalsOutside) })}
             </p>
           )}
 
           {cost.data?.scoped && (
-            <p className="text-sm text-amber-300 shrink-0" data-testid="cost-scoped">
+            <p className="text-sm text-fg-warning-contrast shrink-0" data-testid="cost-scoped">
               {tr('cost.scoped', 'Only the namespaces of your grant are shown; the totals add up those rows.')}
             </p>
           )}
 
           {searchQuery && (
-            <p className="text-sm text-slate-400 shrink-0">
+            <p className="text-sm text-fg-neutral-muted shrink-0">
               {tr('cost.matchCount', '{{count}} rows match.', { count: filtered.length })}
             </p>
           )}
 
-          <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+          <Card ref={tableContainerRef} fill>
             <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-              <table className="w-full text-sm min-w-[760px] table-fixed" data-testid="cost-table">
-                <thead ref={theadRef} className="text-slate-400">
+              <Table minWidth={760} fixed data-testid="cost-table">
+                <TableHead ref={theadRef}>
                   <tr>
-                    <th className="text-left py-3 px-4 w-[300px] cursor-pointer" {...sortHead('name')}>
-                      <SortButton>
-                        {tr('cost.table.name', 'Name')}{renderSortIcon('name')}
-                      </SortButton>
-                    </th>
-                    {byWorkload && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[160px]">{tr('cost.table.namespace', 'Namespace')}</th>}
-                    <th className="text-right py-3 px-4 w-[110px] cursor-pointer" {...sortHead('cpu')}>
-                      <SortButton>
-                        {tr('cost.table.cpu', 'CPU')}{renderSortIcon('cpu')}
-                      </SortButton>
-                    </th>
-                    <th className="text-right py-3 px-4 w-[110px] cursor-pointer" {...sortHead('ram')}>
-                      <SortButton>
-                        {tr('cost.table.ram', 'Memory')}{renderSortIcon('ram')}
-                      </SortButton>
-                    </th>
-                    <th className="col-optional text-right py-3 px-4 w-[110px] cursor-pointer" {...sortHead('pv')}>
-                      <SortButton>
-                        {tr('cost.table.pv', 'PV')}{renderSortIcon('pv')}
-                      </SortButton>
-                    </th>
-                    <th className="col-optional text-right py-3 px-4 w-[110px] cursor-pointer" {...sortHead('network')}>
-                      <SortButton>
-                        {tr('cost.table.network', 'Network')}{renderSortIcon('network')}
-                      </SortButton>
-                    </th>
-                    <th className="text-right py-3 px-4 w-[120px] cursor-pointer" {...sortHead('total')}>
-                      <SortButton>
-                        {tr('cost.table.total', 'Total')}{renderSortIcon('total')}
-                      </SortButton>
-                    </th>
-                    <th className="col-optional text-right py-3 px-4 w-[100px] cursor-pointer" {...sortHead('efficiency')}>
-                      <SortButton>
-                        {tr('cost.table.efficiency', 'Efficiency')}{renderSortIcon('efficiency')}
-                      </SortButton>
-                    </th>
+                    <Th width={300} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('cost.table.name', 'Name')}</Th>
+                    {byWorkload && <Th data-col="namespace" low width={160}>{tr('cost.table.namespace', 'Namespace')}</Th>}
+                    <Th align="right" width={110} {...sortHead('cpu')} sort={sortKey === 'cpu' && sortDir}>{tr('cost.table.cpu', 'CPU')}</Th>
+                    <Th align="right" width={110} {...sortHead('ram')} sort={sortKey === 'ram' && sortDir}>{tr('cost.table.ram', 'Memory')}</Th>
+                    <Th className="col-optional" align="right" width={110} {...sortHead('pv')} sort={sortKey === 'pv' && sortDir}>{tr('cost.table.pv', 'PV')}</Th>
+                    <Th className="col-optional" align="right" width={110} {...sortHead('network')} sort={sortKey === 'network' && sortDir}>{tr('cost.table.network', 'Network')}</Th>
+                    <Th align="right" width={120} {...sortHead('total')} sort={sortKey === 'total' && sortDir}>{tr('cost.table.total', 'Total')}</Th>
+                    <Th className="col-optional" align="right" width={100} {...sortHead('efficiency')} sort={sortKey === 'efficiency' && sortDir}>{tr('cost.table.efficiency', 'Efficiency')}</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-700">
+                </TableHead>
+                <TableBody>
                   {paged.map((row, idx) => {
                     const onOpen = openRow(row)
                     return (
@@ -390,11 +348,11 @@ export default function Cost() {
                       data-testid="cost-row"
                       data-openable={onOpen ? 'true' : 'false'}
                       {...(onOpen ? openOnPress(onOpen) : {})}
-                      className={`text-slate-200 hover:bg-slate-800/60 ${onOpen ? 'cursor-pointer' : ''}`}
+                      className={`text-fg-neutral hover:bg-bg-layer-default/60 ${onOpen ? 'cursor-pointer' : ''}`}
                     >
-                      <td className="py-3 px-4 font-medium text-ink">
+                      <td className="py-3 px-4 font-medium text-fg-neutral">
                         <span className="block truncate" title={`${row.kind ? `${row.kind}/` : ''}${row.name}`}>
-                          {row.kind && <span className="text-slate-400">{row.kind}/</span>}
+                          {row.kind && <span className="text-fg-neutral-muted">{row.kind}/</span>}
                           {rowName(row)}
                         </span>
                       </td>
@@ -404,7 +362,7 @@ export default function Cost() {
                       <td className="col-optional py-3 px-4 text-right text-xs font-mono whitespace-nowrap">{money(row.pv_cost)}</td>
                       <td className="col-optional py-3 px-4 text-right text-xs font-mono whitespace-nowrap">{money(row.network_cost)}</td>
                       <td
-                        className="py-3 px-4 text-right text-xs font-mono text-ink whitespace-nowrap"
+                        className="py-3 px-4 text-right text-xs font-mono text-fg-neutral whitespace-nowrap"
                         data-testid="cost-row-total"
                         title={hasCostOutside(costOutsideCards(row)) ? tr('cost.outsideCards', 'The total also has {{parts}}.', { parts: outsideText(costOutsideCards(row)) }) : undefined}
                       >
@@ -414,33 +372,24 @@ export default function Cost() {
                     </tr>
                     )
                   })}
-                  {cost.isLoading && (
-                    <tr>
-                      <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
-                        <div className="inline-flex items-center gap-2">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <Trans i18nKey="common.loading" />
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                  {cost.isLoading && <TableSkeletonRows columns={columnCount} label={tr('common.loading', 'Loading…')} />}
                   {cost.isError && !cost.data && (
                     <TableEmptyRow colSpan={columnCount} resource="cost">
-                      <span data-testid="cost-load-error">{tr('cost.loadError', 'Could not load the cost table')}</span>
-                      {errorDetail && <span className="block mt-1 text-xs text-slate-500">{errorDetail}</span>}
+                      <span data-testid="cost-load-error">{tr('cost.loadError', 'Could not load the cost table. Try again.')}</span>
+                      {errorDetail && <span className="block mt-1 text-xs text-fg-neutral-subtle">{errorDetail}</span>}
                     </TableEmptyRow>
                   )}
                   {sorted.length === 0 && !cost.isLoading && !(cost.isError && !cost.data) && (
                     <TableEmptyRow colSpan={columnCount} resource="cost" searching={!!searchQuery.trim()} />
                   )}
-                </tbody>
-                <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
-              </table>
+                </TableBody>
+                <TableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
+              </Table>
             </div>
             <ListPager columnsId="cost" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-          </div>
+          </Card>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

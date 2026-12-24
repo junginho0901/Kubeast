@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { useTranslation } from 'react-i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { Dialog } from '@/components/ui/Dialog'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { FieldSelect, Segmented, Toggle } from './edit/controls'
-import { Field } from './edit/fields'
-import { inputClass, problemOf } from './edit/formText'
+import { problemOf } from './edit/formText'
 import KindOptionControls from './edit/panel/KindOptionControls'
 import { readPresets } from './edit/panelClip'
 import UnitPicker from './edit/unit/UnitPicker'
@@ -55,35 +56,35 @@ export default function QuickEditDialog({ panel, title, initial, clashed, onPrev
     else setFailed(out.reason)
   }
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={t('dashboards.quick.edit.title', { title })}
       onClose={onClose}
       busy={busy}
       testId="quick-edit-dialog"
-      footerStart={failed ? <span role="alert" className="text-notice-text-failed">{t('dashboards.edit.saveFailed', { reason: failed })}</span> : undefined}
+      footerStart={failed ? <span role="alert" className="text-fg-critical">{t('dashboards.edit.saveFailed', { reason: failed })}</span> : undefined}
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={busy}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={modalButton.primary} onClick={() => void save()} disabled={busy || !!conflict || problems.length > 0 || !changed} data-testid="quick-edit-save">{busy ? t('dashboards.edit.saving') : t('dashboards.edit.save')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={busy}>{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton variant="brandSolid" size="small" onClick={() => void save()} disabled={busy || !!conflict || problems.length > 0 || !changed} loading={busy} data-testid="quick-edit-save">{t('dashboards.edit.save')}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-slate-400">{t('dashboards.quick.edit.hint')}</p>
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.quick.edit.hint')}</p>
         {conflict && (
           <div role="alert" className="flex flex-col gap-2 text-xs" data-testid="quick-edit-conflict">
-            <p className="text-notice-text-failed">{t('dashboards.edit.conflict', { reason: conflict })}</p>
+            <p className="text-fg-critical">{t('dashboards.edit.conflict', { reason: conflict })}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary" onClick={() => onReadAgain(patch)} data-testid="quick-edit-read-keep">{t('dashboards.quick.edit.readKeep')}</button>
-              <button type="button" className="btn btn-secondary" onClick={() => onReadAgain(null)} data-testid="quick-edit-read-drop">{t('dashboards.quick.edit.readDrop')}</button>
+              <ActionButton onClick={() => onReadAgain(patch)} data-testid="quick-edit-read-keep">{t('dashboards.quick.edit.readKeep')}</ActionButton>
+              <ActionButton onClick={() => onReadAgain(null)} data-testid="quick-edit-read-drop">{t('dashboards.quick.edit.readDrop')}</ActionButton>
             </div>
           </div>
         )}
         {clashed && clashed.length > 0 && (
-          <p role="status" className="text-xs text-notice-text-warning" data-testid="quick-edit-clashed">{t('dashboards.quick.edit.clashed', { names: clashed.join(', ') })}</p>
+          <p role="status" className="text-xs text-fg-warning-contrast" data-testid="quick-edit-clashed">{t('dashboards.quick.edit.clashed', { names: clashed.join(', ') })}</p>
         )}
-        {presets.length === 0 && <p className="text-xs text-slate-400" data-testid="quick-edit-presets-empty">{t('dashboards.quick.edit.noPresets')}</p>}
+        {presets.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="quick-edit-presets-empty">{t('dashboards.quick.edit.noPresets')}</p>}
         {presets.length > 0 && (
           <Field label={t('dashboards.quick.edit.preset')} hint={t('dashboards.quick.edit.presetHint')}>
             {(ids) => (
@@ -103,10 +104,10 @@ export default function QuickEditDialog({ panel, title, initial, clashed, onPrev
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('dashboards.edit.panel.min')} problem={p('min')}>
-            {(ids) => <input {...ids} type="text" inputMode="decimal" value={form.min} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ min: e.target.value })} className={inputClass} data-testid="quick-edit-min" />}
+            {(ids) => <TextField {...ids} inputMode="decimal" value={form.min} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ min: e.target.value })} className="w-full min-w-0" data-testid="quick-edit-min" />}
           </Field>
           <Field label={t('dashboards.edit.panel.max')} problem={p('max')}>
-            {(ids) => <input {...ids} type="text" inputMode="decimal" value={form.max} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ max: e.target.value })} className={inputClass} data-testid="quick-edit-max" />}
+            {(ids) => <TextField {...ids} inputMode="decimal" value={form.max} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ max: e.target.value })} className="w-full min-w-0" data-testid="quick-edit-max" />}
           </Field>
         </div>
         <Toggle on={form.thresholds} onChange={(on) => update({ thresholds: on })} testId="quick-edit-thresholds">{t('dashboards.edit.panel.useThresholds')}</Toggle>
@@ -120,7 +121,7 @@ export default function QuickEditDialog({ panel, title, initial, clashed, onPrev
             />
             {form.steps.map((s, i) => i > 0 && (
               <Field key={i} label={t('dashboards.edit.panel.stepValue', { n: i })} problem={p(`steps.${i}.value`)}>
-                {(ids) => <input {...ids} type="text" inputMode="decimal" value={s.value} onChange={(e) => update({ steps: form.steps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} className={inputClass} data-testid={`quick-edit-step-${i}`} />}
+                {(ids) => <TextField {...ids} inputMode="decimal" value={s.value} onChange={(e) => update({ steps: form.steps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} className="w-full min-w-0" data-testid={`quick-edit-step-${i}`} />}
               </Field>
             ))}
           </div>
@@ -131,6 +132,6 @@ export default function QuickEditDialog({ panel, title, initial, clashed, onPrev
           </div>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

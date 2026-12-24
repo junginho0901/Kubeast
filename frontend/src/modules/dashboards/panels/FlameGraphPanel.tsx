@@ -1,3 +1,10 @@
+import { Badge } from '@/components/ui/Badge'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { Table } from '@/components/ui/Table'
+import { TextField } from '@/components/ui/TextField'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -136,44 +143,41 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
     <>
       {sand && callers && callees && (
         <section className="flex flex-col gap-1" data-testid="flame-sandwich">
-          <h3 className="text-xs font-semibold text-ink">{t('dashboards.flame.sandwich', { name: sandwich, total: text(sand.total), self: text(sand.self) })}</h3>
-          <p className="text-xs text-slate-400">{t('dashboards.flame.callers')}</p>
+          <h3 className="text-label-title text-fg-neutral">{t('dashboards.flame.sandwich', { name: sandwich, total: text(sand.total), self: text(sand.self) })}</h3>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.flame.callers')}</p>
           {drawing(callers, callersRoving, 'callers', (e, path) => (e.shiftKey ? undefined : setSandwich(path[path.length - 1] ?? sandwich)), '', 'flame-callers', (r) => t('dashboards.flame.row', { name: r.node.name, total: text(r.node.total), self: text(r.node.self), share: `${(shareOf(r.node, sand.total) * 100).toFixed(1)}%` }))}
-          <p className="text-xs text-slate-400">{t('dashboards.flame.callees')}</p>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.flame.callees')}</p>
           {drawing(callees, calleesRoving, 'callees', (e, path) => (e.shiftKey ? undefined : setSandwich(path[path.length - 1] ?? sandwich)), '', 'flame-callees', (r) => t('dashboards.flame.row', { name: r.node.name, total: text(r.node.total), self: text(r.node.self), share: `${(shareOf(r.node, sand.total) * 100).toFixed(1)}%` }))}
-          <button type="button" className="btn-row self-start" onClick={() => setSandwich('')} data-testid="flame-sandwich-close">{t('dashboards.flame.closeSandwich')}</button>
+          <ActionButton size="xsmall" className="self-start" onClick={() => setSandwich('')} data-testid="flame-sandwich-close">{t('dashboards.flame.closeSandwich')}</ActionButton>
         </section>
       )}
-      {sandwich && !sand && <p className="text-xs text-slate-400" data-testid="flame-sandwich-gone">{t('dashboards.flame.sandwichGone', { name: sandwich })}</p>}
+      {sandwich && !sand && <p className="text-xs text-fg-neutral-muted" data-testid="flame-sandwich-gone">{t('dashboards.flame.sandwichGone', { name: sandwich })}</p>}
     </>
   )
   if (tableView) return <div ref={box} className="flex h-full min-h-0 flex-col gap-1 overflow-auto" data-testid="flame-table-view">{topTable}{sandwichBlock}</div>
   return (
     <div ref={box} className="flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]" data-testid="flame-panel" data-rects={layout.rects.length}>
       <div className="flex flex-wrap items-center gap-2 text-xs [@container(max-height:7.5rem)]:hidden">
-        <input
+        <TextField
+          size="tiny"
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           aria-label={t('dashboards.flame.search')}
           placeholder={t('dashboards.flame.search')}
-          className="field h-7 min-h-7 w-40 text-xs"
+          className="w-40"
           data-testid="flame-search"
         />
-        <div role="group" aria-label={t('dashboards.flame.view')} className="seg" data-testid="flame-views">
-          {(['flame', 'table', 'tree', 'split'] as const).map((v) => (
-            <button key={v} type="button" className="min-h-6 text-xs" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`flame-view-${v}`}>{t(`dashboards.flame.views.${v}`)}</button>
-          ))}
-        </div>
-        <button type="button" className="btn-row" aria-pressed={byPackage} onClick={() => setByPackage(!byPackage)} data-testid="flame-colour">{t('dashboards.flame.byPackage')}</button>
-        <button type="button" className="btn-row" aria-pressed={foldAll} onClick={() => setAll(!foldAll)} data-testid="flame-fold-all">{t(foldAll ? 'dashboards.flame.expandAll' : 'dashboards.flame.collapseAll')}</button>
+        <SegmentedControl aria-label={t('dashboards.flame.view')} className="[&>button]:min-h-6 [&>button]:px-3 [&>button]:text-xs" value={view} onValueChange={setView} data-testid="flame-views" options={(['flame', 'table', 'tree', 'split'] as const).map((v) => ({ value: v, label: t(`dashboards.flame.views.${v}`), testId: `flame-view-${v}` }))} />
+        <ActionButton size="xsmall" aria-pressed={byPackage} onClick={() => setByPackage(!byPackage)} data-testid="flame-colour">{t('dashboards.flame.byPackage')}</ActionButton>
+        <ActionButton size="xsmall" aria-pressed={foldAll} onClick={() => setAll(!foldAll)} data-testid="flame-fold-all">{t(foldAll ? 'dashboards.flame.expandAll' : 'dashboards.flame.collapseAll')}</ActionButton>
         {focus.length > 0 && (
-          <button type="button" onClick={() => setFocus([])} className="btn-row" data-testid="flame-reset">
+          <ActionButton size="xsmall" onClick={() => setFocus([])} data-testid="flame-reset">
             {t('dashboards.flame.reset')}
-          </button>
+          </ActionButton>
         )}
         {zoomed && <FlameBasisButton basis={basis} onChange={setBasis} />}
-        <span className="truncate text-slate-400" data-testid="flame-top">{t('dashboards.flame.top', { name: top.name, total: text(top.total) })}</span>
+        <span className="truncate text-fg-neutral-muted" data-testid="flame-top">{t('dashboards.flame.top', { name: top.name, total: text(top.total) })}</span>
       </div>
       {(zoomed || sandwich || foldAll || folded.size > 0 || search !== '' || (byPackage && pkgFilter)) && (
         <div className="flex flex-wrap items-center gap-1 text-xs" role="group" aria-label={t('dashboards.flame.status')} data-testid="flame-status">
@@ -191,10 +195,12 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
             const only = pkgFilter?.group === p.group && pkgFilter.mode === 'only'
             const out = pkgFilter?.group === p.group && pkgFilter.mode === 'out'
             return (
-              <li key={p.group} className="badge badge-neutral gap-1" data-testid="flame-legend-item" data-group={p.group}>
+              <li key={p.group} data-testid="flame-legend-item" data-group={p.group}>
+                <Badge className="gap-1">
                 <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: tokenColor(nameToken(p.group)) }} />
-                <button type="button" aria-pressed={only} className="-my-1.5 min-h-6 min-w-6 max-w-[12rem] truncate" title={t('dashboards.flame.legendOnly', { group: p.group })} onClick={() => setPkgFilter(only ? null : { mode: 'only', group: p.group })} data-testid="flame-legend-only">{p.group}</button>
-                <button type="button" aria-pressed={out} className="-my-1.5 min-h-6 min-w-6" aria-label={t('dashboards.flame.legendOut', { group: p.group })} title={t('dashboards.flame.legendOut', { group: p.group })} onClick={() => setPkgFilter(out ? null : { mode: 'out', group: p.group })} data-testid="flame-legend-out">⊘</button>
+                <ActionButton variant="ghost" size="tiny" pressed={only} className="-my-1.5 min-w-6 max-w-[12rem] px-0" title={t('dashboards.flame.legendOnly', { group: p.group })} onClick={() => setPkgFilter(only ? null : { mode: 'only', group: p.group })} data-testid="flame-legend-only"><span className="truncate">{p.group}</span></ActionButton>
+                <IconButton size="tiny" pressed={out} className="-my-1.5" icon="⊘" aria-label={t('dashboards.flame.legendOut', { group: p.group })} title={t('dashboards.flame.legendOut', { group: p.group })} onClick={() => setPkgFilter(out ? null : { mode: 'out', group: p.group })} data-testid="flame-legend-out" />
+                </Badge>
               </li>
             )
           })}
@@ -207,7 +213,7 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
       {mode === 'tree' && callTree}
       {mode === 'split' && topTable}
       {sandwichBlock}
-      {layout.folded > 0 && <p className="text-xs text-slate-400" data-testid="flame-more">{t('dashboards.flame.more', { count: layout.folded })}</p>}
+      {layout.folded > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="flame-more">{t('dashboards.flame.more', { count: layout.folded })}</p>}
     </div>
   )
 }
@@ -218,10 +224,10 @@ function clip(s: string, max: number): string {
 
 function Pill({ text, clear, onClear, testId }: { text: string; clear: string; onClear: () => void; testId: string }) {
   return (
-    <span className="badge badge-neutral gap-1" data-testid={testId}>
+    <Badge className="gap-1" data-testid={testId}>
       {text}
-      <button type="button" className="-my-1.5 -mr-1.5 min-h-6 min-w-6" aria-label={`${clear}: ${text}`} onClick={onClear} data-testid={`${testId}-clear`}>×</button>
-    </span>
+      <IconButton size="tiny" className="-my-1.5 -mr-1.5" icon="×" aria-label={`${clear}: ${text}`} onClick={onClear} data-testid={`${testId}-clear`} />
+    </Badge>
   )
 }
 
@@ -234,23 +240,23 @@ function TopTable({ rows, total, text, sortBy, onSort, search, onPick }: { rows:
     .sort((a, b) => (sortBy === 'name' ? (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : sortBy === 'total' ? b.total - a.total || b.self - a.self : b.self - a.self || b.total - a.total))
   const head = (by: SortBy, key: string) => (
     <th scope="col" aria-sort={sortBy === by ? (by === 'name' ? 'ascending' : 'descending') : 'none'} className="px-1 text-left font-medium">
-      <button type="button" className="btn-row" onClick={() => onSort(by)} data-testid={`flame-sort-${by}`}>{t(key)}</button>
+      <ActionButton size="xsmall" onClick={() => onSort(by)} data-testid={`flame-sort-${by}`}>{t(key)}</ActionButton>
     </th>
   )
   return (
     <div className="min-h-0 flex-1 overflow-auto text-xs" data-testid="flame-table" data-sort={sortBy}>
-      <table className="w-full">
+      <Table size="dense">
         <thead><tr>{head('name', 'dashboards.flame.col.name')}{head('self', 'dashboards.flame.col.self')}{head('total', 'dashboards.flame.col.total')}</tr></thead>
         <tbody>
           {shown.map((r) => (
             <tr key={r.name} data-testid="flame-table-row">
-              <td className="max-w-0 truncate px-1"><button type="button" className="truncate text-left underline-offset-2 hover:underline" onClick={() => onPick(r.name)} data-testid="flame-table-pick">{r.name}</button></td>
+              <td className="max-w-0 truncate px-1"><LinkButton tone="neutral" className="text-fg-neutral min-w-0 max-w-full truncate text-left" onClick={() => onPick(r.name)} data-testid="flame-table-pick">{r.name}</LinkButton></td>
               <td className="px-1 tabular-nums">{text(r.self)}</td>
               <td className="px-1 tabular-nums">{text(r.total)}{total > 0 ? ` (${((r.total / total) * 100).toFixed(1)}%)` : ''}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   )
 }

@@ -1,11 +1,18 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
-import { ModalFrame } from '@/components/ModalFrame'
+import { Activity, Pencil, Plus, Trash2 } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Dialog } from '@/components/ui/Dialog'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { Field } from '@/components/ui/Field'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
-import { modalButton } from '@/components/modalStyles'
 import { api, type ClusterFeatures } from '@/services/api'
 import type { LogSearchStatus } from '@/services/api/types'
 import { clusterStoresApi, type ClusterStore } from '@/services/api/clusterStores'
@@ -17,9 +24,6 @@ import { urlProblem } from '@/utils/urlField'
 import StoreFinder from './StoreFinder'
 import { FINDER_SIGNALS } from './storeCandidates'
 import { createBody, emptyStoreForm, formOfStore, kindsOf, signalsOf, storeProblem, storesOf, updateBody, type StoreAuthType, type StoreFormValue, type StoreProblem, canEditStores, installStoreOf, noStoreText } from './clusterStoresService'
-
-const inputClass = 'field mt-1 w-full'
-const labelClass = 'field-label'
 
 // Admin → Clusters → Stores: the stores one cluster reads its metrics, logs, traces and profiles from — add, change,
 // delete, make one the default, and (for a log store) check that it answers. The signals and what each may hold come
@@ -66,7 +70,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const address = (s: ClusterStore) => s.url || s.service || ''
   return (
     <>
-      <ModalFrame
+      <Dialog
         title={tr('cluster.stores.title', 'Stores of {{name}}', { name: cluster.display_name })}
         subtitle={tr('cluster.stores.subtitle', 'Log and trace stores only this cluster reads, in place of the install-wide store; a store added here is not read by other clusters. The default of a signal is read when a screen names no store. Metrics and profiles are listed once this cluster has a store for them; its Prometheus (Admin > Clusters > Edit) is its metrics store.')}
         size="lg"
@@ -74,79 +78,78 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
         onClose={onClose}
         busy={remove.isPending || makeDefault.isPending}
         testId="cluster-stores"
-        footer={<button type="button" onClick={onClose} className={modalButton.cancel}>{tr('common.close', 'Close')}</button>}
+        footer={<ActionButton size="small" className="hit-area-40" onClick={onClose}>{tr('common.close', 'Close')}</ActionButton>}
       >
-        {list.isLoading && <p className="text-sm text-slate-400">{tr('cluster.stores.loading', 'Loading...')}</p>}
-        {list.isError && <p data-testid="cluster-stores-error" className="text-sm text-red-400">{failureText(list.error)}</p>}
-        {error && <p data-testid="cluster-stores-action-error" className="mb-3 text-sm text-red-400">{error}</p>}
+        {list.isLoading && <LoadingSection size={24} label={tr('cluster.stores.loading', 'Loading...')} />}
+        {list.isError && <ResultSection size="small" tone="critical" data-testid="cluster-stores-error" title={failureText(list.error)} />}
+        {error && <p data-testid="cluster-stores-action-error" className="mb-3 text-sm text-fg-critical">{error}</p>}
         {list.data && signalsOf(items).map((signal) => {
           const rows = storesOf(items, signal)
           const full = max > 0 && rows.length >= max
           return (
             <section key={signal} className="mb-5" data-testid={`cluster-stores-${signal}`}>
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-ink">{tr(`cluster.stores.signal.${signal}`, signal)}</h3>
-                {canEdit && <button
-                  type="button"
+                <h3 className="text-subsection-title text-fg-neutral">{tr(`cluster.stores.signal.${signal}`, signal)}</h3>
+                {canEdit && <ActionButton
+                  size="xsmall"
                   data-testid={`cluster-stores-add-${signal}`}
                   disabled={full}
                   title={full ? tr('cluster.stores.full', 'This signal has the most stores a cluster may have ({{max}}).', { max }) : undefined}
                   onClick={() => { setError(null); setEditing({ signal, store: null }) }}
-                  className="btn-row disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {tr('cluster.stores.add', 'Add a store for this cluster')}
-                </button>}
+                </ActionButton>}
               </div>
               {rows.length === 0 ? (
-                <p data-testid={`cluster-stores-none-${signal}`} className="mt-2 text-xs text-slate-500">{noStoreText(tr, installStoreOf(signal, obs, features.data))}</p>
+                <p data-testid={`cluster-stores-none-${signal}`} className="mt-2 text-xs text-fg-neutral-subtle">{noStoreText(tr, installStoreOf(signal, obs, features.data))}</p>
               ) : (
-                <ul className="editor-frame mt-2 divide-y divide-slate-700">
+                <EditorFrame className="mt-2"><ul className="divide-y divide-stroke-neutral-subtle">
                   {rows.map((s) => {
                     const id = `${s.signal}/${s.name}`
                     const result = checks[id]
                     return (
                       <li key={id} className="flex flex-wrap items-center gap-2 px-3 py-2" data-testid={`cluster-store-${id}`}>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm text-ink">
+                          <p className="truncate text-sm text-fg-neutral">
                             {s.display_name || s.name}
-                            {s.is_default && <span className="badge badge-info ml-2">{tr('cluster.stores.default', 'Default')}</span>}
+                            {s.is_default && <Badge tone="informative" className="ml-2">{tr('cluster.stores.default', 'Default')}</Badge>}
                           </p>
-                          <p className="truncate text-[11px] text-slate-500">{[s.name, s.kind, address(s), s.auth ? tr('cluster.stores.hasAuth', 'credentials set') : ''].filter(Boolean).join(' · ')}</p>
+                          <p className="truncate text-t1 text-fg-neutral-subtle">{[s.name, s.kind, address(s), s.auth ? tr('cluster.stores.hasAuth', 'credentials set') : ''].filter(Boolean).join(' · ')}</p>
                           {result && result !== 'busy' && (
-                            <p data-testid={`cluster-store-status-${id}`} className={`text-[11px] ${result !== 'failed' && result.available ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            <p data-testid={`cluster-store-status-${id}`} className={`text-t1 ${result !== 'failed' && result.available ? 'text-fg-positive-contrast' : 'text-fg-warning-contrast'}`}>
                               {result === 'failed' ? tr('cluster.stores.checkFailed', 'The check could not be made.') : result.available ? tr('cluster.stores.checkOk', 'Answers.') : result.message || tr('cluster.stores.checkNo', 'Does not answer.')}
                             </p>
                           )}
                         </div>
                         {s.signal === 'logs' && (
-                          <button type="button" data-testid={`cluster-store-check-${id}`} onClick={() => check(s)} disabled={result === 'busy'} className="btn-row disabled:opacity-50">
-                            {result === 'busy' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
+                          <ActionButton size="xsmall" data-testid={`cluster-store-check-${id}`} onClick={() => check(s)} disabled={result === 'busy'} loading={result === 'busy'}>
+                            <Activity className="h-3.5 w-3.5" />
                             {tr('cluster.stores.check', 'Check connection')}
-                          </button>
+                          </ActionButton>
                         )}
                         {canEdit && !s.is_default && (
-                          <button type="button" data-testid={`cluster-store-default-${id}`} onClick={() => makeDefault.mutate(s)} disabled={makeDefault.isPending} className="btn-row disabled:opacity-50">
+                          <ActionButton size="xsmall" data-testid={`cluster-store-default-${id}`} onClick={() => makeDefault.mutate(s)} disabled={makeDefault.isPending}>
                             {tr('cluster.stores.makeDefault', 'Make default')}
-                          </button>
+                          </ActionButton>
                         )}
-                        {canEdit && <button type="button" data-testid={`cluster-store-edit-${id}`} onClick={() => { setError(null); setEditing({ signal, store: s }) }} className="btn-row">
+                        {canEdit && <ActionButton size="xsmall" data-testid={`cluster-store-edit-${id}`} onClick={() => { setError(null); setEditing({ signal, store: s }) }}>
                           <Pencil className="h-3.5 w-3.5" />
                           {tr('cluster.stores.edit', 'Edit')}
-                        </button>}
-                        {canEdit && <button type="button" data-testid={`cluster-store-delete-${id}`} onClick={() => { remove.reset(); setError(null); setDeleting(s) }} className="btn-row-danger">
+                        </ActionButton>}
+                        {canEdit && <ActionButton size="xsmall" variant="criticalWeak" data-testid={`cluster-store-delete-${id}`} onClick={() => { remove.reset(); setError(null); setDeleting(s) }}>
                           <Trash2 className="h-3.5 w-3.5" />
                           {tr('cluster.stores.delete', 'Delete')}
-                        </button>}
+                        </ActionButton>}
                       </li>
                     )
                   })}
-                </ul>
+                </ul></EditorFrame>
               )}
             </section>
           )
         })}
-      </ModalFrame>
+      </Dialog>
 
       {editing && (
         <StoreForm
@@ -161,7 +164,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
       )}
 
       {deleting && (
-        <ModalFrame
+        <Dialog
           title={tr('cluster.stores.deleteTitle', 'Delete store')}
           size="sm"
           busy={remove.isPending}
@@ -169,17 +172,17 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
           testId="cluster-store-delete-confirm"
           footer={
             <>
-              <button type="button" onClick={() => setDeleting(null)} disabled={remove.isPending} className={modalButton.cancel}>{tr('common.cancel', 'Cancel')}</button>
-              <button type="button" data-testid="cluster-store-delete-go" onClick={() => remove.mutate(deleting)} disabled={remove.isPending} className={modalButton.danger}>{tr('cluster.stores.delete', 'Delete')}</button>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleting(null)} disabled={remove.isPending}>{tr('common.cancel', 'Cancel')}</ActionButton>
+              <ActionButton size="small" variant="criticalSolid" data-testid="cluster-store-delete-go" onClick={() => remove.mutate(deleting)} disabled={remove.isPending} loading={remove.isPending}>{tr('cluster.stores.delete', 'Delete')}</ActionButton>
             </>
           }
         >
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-fg-neutral-muted">
             {tr('cluster.stores.deleteBody', 'Delete {{name}}? Its stored credentials go with it. Dashboards that name it show a notice until a store is picked.', { name: deleting.display_name || deleting.name })}
           </p>
-          {deleting.is_default && <p className="mt-2 text-xs text-amber-300">{tr('cluster.stores.deleteDefault', "It is the default: the signal reads the install's store afterwards.")}</p>}
-          {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
-        </ModalFrame>
+          {deleting.is_default && <p className="mt-2 text-xs text-fg-warning-contrast">{tr('cluster.stores.deleteDefault', "It is the default: the signal reads the install's store afterwards.")}</p>}
+          {error && <p className="mt-2 text-sm text-fg-critical">{error}</p>}
+        </Dialog>
       )}
     </>
   )
@@ -229,7 +232,7 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
   })
   const urlWrong = urlProblem(f.url, { noQuery: true })
   return (
-    <ModalFrame
+    <Dialog
       title={store ? tr('cluster.stores.editTitle', 'Edit store {{name}}', { name: store.name }) : tr('cluster.stores.addTitle', 'Add a {{signal}} store', { signal: tr(`cluster.stores.signal.${signal}`, signal) })}
       size="md"
       body="scroll"
@@ -238,30 +241,39 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
       testId="cluster-store-form"
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={save.isPending} className={modalButton.cancel}>{tr('common.cancel', 'Cancel')}</button>
-          <button type="button" data-testid="cluster-store-save" onClick={() => { setError(null); save.mutate() }} disabled={problem !== null || !dirty || save.isPending} className={modalButton.primary}>{tr('common.save', 'Save')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={save.isPending}>{tr('common.cancel', 'Cancel')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" data-testid="cluster-store-save" onClick={() => { setError(null); save.mutate() }} disabled={problem !== null || !dirty || save.isPending} loading={save.isPending}>{tr('common.save', 'Save')}</ActionButton>
         </>
       }
     >
-      <label className={labelClass}>{tr('cluster.stores.name', 'Name')}</label>
-      <input data-testid="cluster-store-name" value={f.name} disabled={!!store} onChange={(e) => set('name', e.target.value)} className={inputClass} />
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.displayName', 'Display name')}</label>
-      <input data-testid="cluster-store-display" value={f.displayName} onChange={(e) => set('displayName', e.target.value)} className={inputClass} />
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.kind', 'Kind')}</label>
-      <CustomDropdown
-        className="mt-1"
-        placement="auto"
-        testId="cluster-store-kind"
-        ariaLabel={tr('cluster.stores.kind', 'Kind')}
-        value={kinds.includes(f.kind) ? f.kind : ''}
-        onChange={(v) => set('kind', v)}
-        options={[...(kinds.includes(f.kind) ? [] : [{ value: '', label: tr('cluster.stores.kindPick', 'Pick a kind') }]), ...kinds.map((k) => ({ value: k, label: k }))]}
-      />
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.url', 'URL')}</label>
-      <input data-testid="cluster-store-url" value={f.url} onChange={(e) => set('url', e.target.value)} className={inputClass} />
-      <UrlFieldProblem problem={urlWrong} testId="cluster-store-url-problem" />
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.service', 'Or a Service in the cluster')}</label>
-      <input data-testid="cluster-store-service" value={f.service} onChange={(e) => set('service', e.target.value)} placeholder="namespace/service:port" className={inputClass} />
+      <Field label={tr('cluster.stores.name', 'Name')}>
+        {(ids) => <TextField {...ids} data-testid="cluster-store-name" value={f.name} disabled={!!store} onChange={(e) => set('name', e.target.value)} className="w-full" />}
+      </Field>
+      <Field className="mt-3" label={tr('cluster.stores.displayName', 'Display name')}>
+        {(ids) => <TextField {...ids} data-testid="cluster-store-display" value={f.displayName} onChange={(e) => set('displayName', e.target.value)} className="w-full" />}
+      </Field>
+      <Field className="mt-3" label={tr('cluster.stores.kind', 'Kind')}>
+        {(ids) => (
+          <Select
+            id={ids.id}
+            placement="auto"
+            testId="cluster-store-kind"
+            ariaLabel={tr('cluster.stores.kind', 'Kind')}
+            value={kinds.includes(f.kind) ? f.kind : ''}
+            onChange={(v) => set('kind', v)}
+            options={[...(kinds.includes(f.kind) ? [] : [{ value: '', label: tr('cluster.stores.kindPick', 'Pick a kind') }]), ...kinds.map((k) => ({ value: k, label: k }))]}
+          />
+        )}
+      </Field>
+      <Field className="mt-3" label={tr('cluster.stores.url', 'URL')}>
+        {(ids) => <>
+          <TextField {...ids} data-testid="cluster-store-url" value={f.url} onChange={(e) => set('url', e.target.value)} className="w-full" />
+          <UrlFieldProblem problem={urlWrong} testId="cluster-store-url-problem" />
+        </>}
+      </Field>
+      <Field className="mt-3" label={tr('cluster.stores.service', 'Or a Service in the cluster')}>
+        {(ids) => <TextField {...ids} data-testid="cluster-store-service" value={f.service} onChange={(e) => set('service', e.target.value)} placeholder="namespace/service:port" className="w-full" />}
+      </Field>
       {!store && FINDER_SIGNALS.includes(signal) && (
         <StoreFinder
           cluster={cluster.id}
@@ -271,39 +283,47 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
           onPick={(c) => setF((p) => ({ ...p, kind: c.kind, service: c.service, url: '', authType: 'none', token: '', username: '', password: '' }))}
         />
       )}
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.tenant', 'Tenant')}</label>
-      <input data-testid="cluster-store-tenant" value={f.tenant} onChange={(e) => set('tenant', e.target.value)} className={inputClass} />
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.clusterValue', 'Cluster value')}</label>
-      <input data-testid="cluster-store-value" value={f.clusterValue} onChange={(e) => set('clusterValue', e.target.value)} className={inputClass} />
-      <label className={`${labelClass} mt-3`}>{tr('cluster.stores.auth', 'Authentication')}</label>
-      <CustomDropdown
-        className="mt-1"
-        wrap
-        placement="auto"
-        testId="cluster-store-auth"
-        ariaLabel={tr('cluster.stores.auth', 'Authentication')}
-        value={f.authType}
-        onChange={(v) => set('authType', v as StoreAuthType)}
-        options={[
-          ...(store?.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed') }] : []),
-          { value: 'none', label: store?.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
-          { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
-          { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
-        ]}
-      />
-      {f.authType === 'bearer' && <input data-testid="cluster-store-token" type="password" autoComplete="off" value={f.token} onChange={(e) => set('token', e.target.value)} className={inputClass} />}
+      <Field className="mt-3" label={tr('cluster.stores.tenant', 'Tenant')}>
+        {(ids) => <TextField {...ids} data-testid="cluster-store-tenant" value={f.tenant} onChange={(e) => set('tenant', e.target.value)} className="w-full" />}
+      </Field>
+      <Field className="mt-3" label={tr('cluster.stores.clusterValue', 'Cluster value')}>
+        {(ids) => <TextField {...ids} data-testid="cluster-store-value" value={f.clusterValue} onChange={(e) => set('clusterValue', e.target.value)} className="w-full" />}
+      </Field>
+      <Field className="mt-3" label={tr('cluster.stores.auth', 'Authentication')}>
+        {(ids) => (
+          <Select
+            id={ids.id}
+            wrap
+            placement="auto"
+            testId="cluster-store-auth"
+            ariaLabel={tr('cluster.stores.auth', 'Authentication')}
+            value={f.authType}
+            onChange={(v) => set('authType', v as StoreAuthType)}
+            options={[
+              ...(store?.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed') }] : []),
+              { value: 'none', label: store?.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
+              { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
+              { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
+            ]}
+          />
+        )}
+      </Field>
+      {f.authType === 'bearer' && <TextField data-testid="cluster-store-token" type="password" autoComplete="off" value={f.token} onChange={(e) => set('token', e.target.value)} className="mt-1 w-full" />}
       {f.authType === 'basic' && (
         <div className="grid grid-cols-2 gap-3">
-          <input data-testid="cluster-store-username" autoComplete="off" value={f.username} onChange={(e) => set('username', e.target.value)} className={inputClass} />
-          <input data-testid="cluster-store-password" type="password" autoComplete="new-password" value={f.password} onChange={(e) => set('password', e.target.value)} className={inputClass} />
+          <TextField data-testid="cluster-store-username" autoComplete="off" value={f.username} onChange={(e) => set('username', e.target.value)} className="mt-1 w-full" />
+          <TextField data-testid="cluster-store-password" type="password" autoComplete="new-password" value={f.password} onChange={(e) => set('password', e.target.value)} className="mt-1 w-full" />
         </div>
       )}
-      <label className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-        <input data-testid="cluster-store-isdefault" type="checkbox" checked={f.isDefault} onChange={(e) => set('isDefault', e.target.checked)} />
-        {tr('cluster.stores.isDefault', 'Default for this signal')}
-      </label>
-      {problem && <p data-testid="cluster-store-problem" className="mt-3 text-[11px] text-amber-300">{tr(`cluster.stores.problem.${PROBLEM_TEXT[problem][0]}`, PROBLEM_TEXT[problem][1])}</p>}
-      {error && <p data-testid="cluster-store-error" className="mt-3 text-sm text-red-400">{error}</p>}
-    </ModalFrame>
+      <Checkbox
+        className="mt-3"
+        data-testid="cluster-store-isdefault"
+        checked={f.isDefault}
+        onCheckedChange={(on) => set('isDefault', on)}
+        label={tr('cluster.stores.isDefault', 'Default for this signal')}
+      />
+      {problem && <p data-testid="cluster-store-problem" className="mt-3 text-t1 text-fg-warning-contrast">{tr(`cluster.stores.problem.${PROBLEM_TEXT[problem][0]}`, PROBLEM_TEXT[problem][1])}</p>}
+      {error && <p data-testid="cluster-store-error" className="mt-3 text-sm text-fg-critical">{error}</p>}
+    </Dialog>
   )
 }

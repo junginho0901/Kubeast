@@ -4,7 +4,7 @@ export const SERVER_SHUTDOWN_CLOSE_CODE = 1001
 export const SERVER_SHUTDOWN_REASON = 'server_shutdown'
 export const SERVER_SHUTDOWN_EVENT = 'server-shutdown'
 
-// RFC 6455 §7.1.5: the socket closed without a close frame — the server or the way to it went away without saying so.
+// RFC 6455 7.1.5: the socket closed without a close frame — the server or the way to it went away without saying so.
 const ABNORMAL_CLOSE = 1006
 
 // A k8s-service that could not check a terminal's session for a while ends it with 1013 (auth.SessionRetryCloseCode) and
@@ -67,7 +67,7 @@ export function terminalEndText(end: TerminalEnd, t: (key: string, fallback: str
 // account's.
 export function followLimitText(t: (key: string, fallback: string) => string, reason?: string): string {
   if (reason === SERVER_STREAM_LIMIT) {
-    return t('serverShutdown.followServerLimit', 'Not followed: this server already has as many terminals and followed logs open as it may, for all accounts together. Open this one again in a while.')
+    return t('serverShutdown.followServerLimit', 'Not followed. This server already has as many terminals and followed logs open as it may, for all accounts together. Open this one again in a while.')
   }
   return t('serverShutdown.followLimit', 'Not followed: this account already follows as many logs on this server as it may. Stop one it follows elsewhere, then open this one again.')
 }

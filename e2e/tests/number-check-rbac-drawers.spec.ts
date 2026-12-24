@@ -55,7 +55,7 @@ async function readDrawer(page: Page): Promise<View> {
     })
     // "Label: value": a div whose first element is the grey label ending in ":"
     const isLabel = (el: Element | null): el is Element =>
-      !!el && el.tagName === 'SPAN' && (has(el, 'text-slate-400') || has(el, 'text-slate-500')) && txt(el).endsWith(':')
+      !!el && el.tagName === 'SPAN' && (has(el, 'text-fg-neutral-muted') || has(el, 'text-fg-neutral-subtle')) && txt(el).endsWith(':')
     const linesOf = (els: Element[]) => {
       const out: Record<string, string> = {}
       for (const d of els) {

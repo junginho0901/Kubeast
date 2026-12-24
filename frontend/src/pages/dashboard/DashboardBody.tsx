@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Server, Box, Database, HardDrive, TrendingUp } from 'lucide-react'
+import { Server, Box, Database, HardDrive, TrendingUp } from '@/components/ui/icons'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useClusterFeatures, usePrometheusQueries } from '@/hooks/usePrometheusQuery'

@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
 import { WorkloadActionDialog, type WorkloadActionTarget } from './WorkloadActionDialog'
 import { workloadActionsFor, type WorkloadAction } from './workloadActions'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 
 // One confirm window and the line that says what the server took, for the buttons of a drawer or of a list's rows.
 export function useWorkloadActions(): { open: (action: WorkloadAction, target: WorkloadActionTarget) => void; element: ReactNode } {
-  const { t } = useTranslation()
   const [opened, setOpened] = useState<{ action: WorkloadAction; target: WorkloadActionTarget } | null>(null)
   const [done, setDone] = useState<string | null>(null)
 
@@ -21,16 +20,7 @@ export function useWorkloadActions(): { open: (action: WorkloadAction, target: W
           onDone={(message) => { setOpened(null); setDone(message) }}
         />
       )}
-      {done && (
-        <div
-          role="status"
-          data-testid="workload-action-done"
-          className="fixed bottom-20 right-4 z-50 max-w-md snackbar bg-emerald-700 text-white"
-        >
-          <span className="break-words">{done}</span>
-          <button type="button" onClick={() => setDone(null)} aria-label={t('common.close', { defaultValue: 'Close' })} className="shrink-0 opacity-80 hover:opacity-100 hit-area-40">✕</button>
-        </div>
-      )}
+      {done && <SnackbarNotice message={done} tone="positive" testId="workload-action-done" onShown={() => setDone(null)} />}
     </>
   )
   return { open: (action, target) => setOpened({ action, target }), element }

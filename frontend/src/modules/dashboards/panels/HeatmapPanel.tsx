@@ -177,7 +177,7 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
   return (
     <div className="flex h-full min-h-0 flex-col gap-1" data-testid="heatmap-panel" data-rows={rows} data-cols={cols} data-from-le={grid.fromLe ? 'true' : 'false'}>
       <div className="grid min-h-0 flex-1 gap-1" style={{ gridTemplateColumns: `min(${axisChars(ticks.map(rowLabel))}ch, 40%) 1fr${showLegend && legendRight ? ' auto' : ''}` }} data-testid="heatmap-body">
-        <div className="relative text-right text-xs text-slate-400 tabular-nums" aria-hidden data-testid="heatmap-ticks">
+        <div className="relative text-right text-xs text-fg-neutral-muted tabular-nums" aria-hidden data-testid="heatmap-ticks">
           {ticks.map((r) => (
             <span key={r} className="absolute left-0 right-0 -translate-y-1/2 truncate" title={rowLabel(r)} style={{ top: `${tickTop(r, rows, spans) * 100}%` }}>{rowLabel(r)}</span>
           ))}
@@ -226,14 +226,14 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
         {richTip && hover && !drag && (
           <HeatmapTooltip at={hover} grid={grid} yHistogram={tipExtra.yHistogram} colorScale={tipExtra.colorScale} lo={color.min ?? 0} hi={color.max ?? grid.max} token={field.token} stops={stops} rowLabel={rowLabel} cellText={cellText} />
         )}
-        {sharedCol !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-slate-400" style={{ left: `${columnCentre(sharedCol, cols) * 100}%` }} data-testid="heatmap-shared-cursor" />}
-        {shown && <div className="pointer-events-none absolute border border-primary-400 bg-primary-400/10" style={boxStyle(shown)} data-testid="heatmap-selection" />}
-        {here && <div aria-hidden className="pointer-events-none absolute border-2 border-slate-100" style={boxStyle({ c0: here.c, c1: here.c, r0: here.r, r1: here.r })} data-testid="heatmap-cursor" />}
+        {sharedCol !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-bg-neutral-solid" style={{ left: `${columnCentre(sharedCol, cols) * 100}%` }} data-testid="heatmap-shared-cursor" />}
+        {shown && <div className="pointer-events-none absolute border border-fg-brand bg-fg-brand/10" style={boxStyle(shown)} data-testid="heatmap-selection" />}
+        {here && <div aria-hidden className="pointer-events-none absolute border-2 border-fg-neutral" style={boxStyle({ c0: here.c, c1: here.c, r0: here.r, r1: here.r })} data-testid="heatmap-cursor" />}
         <span className="sr-only" role="status" data-testid="heatmap-said">{here ? said : ''}</span>
         </div>
         {showLegend && legendRight && legendBar}
       </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+      <div className="flex items-center justify-between gap-2 text-xs text-fg-neutral-muted">
         <span>{cols > 0 ? formatTime(grid.times[0] * 1000) : ''}</span>
         {showLegend && !legendRight && legendBar}
         <span>{cols > 0 ? formatTime(grid.times[cols - 1] * 1000) : ''}</span>
@@ -242,8 +242,8 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
         <HeatmapSelectBar panel={panel} cluster={cluster} grid={grid} frames={result.frames} unit={rowUnit} selection={sel} fromMs={fromMs} toMs={toMs} openTrace={openTrace} onZoom={onZoom} onClose={() => { choose(null); areaRef.current?.focus() }} />
       )}
       {click.menu}
-      <p className="text-xs text-slate-400" data-testid="heatmap-summary">{notes.join(' ')}</p>
-      {keyFocus && <p aria-hidden className="text-xs text-slate-400" data-testid="heatmap-key-hint">{t('dashboards.chart.heatmapKeys')}</p>}
+      <p className="text-xs text-fg-neutral-muted" data-testid="heatmap-summary">{notes.join(' ')}</p>
+      {keyFocus && <p aria-hidden className="text-xs text-fg-neutral-muted" data-testid="heatmap-key-hint">{t('dashboards.chart.heatmapKeys')}</p>}
     </div>
   )
 }

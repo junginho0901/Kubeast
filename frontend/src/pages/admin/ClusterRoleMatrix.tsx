@@ -1,16 +1,22 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ShieldCheck, Loader2 } from 'lucide-react'
+import { ShieldCheck } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { clustersApi } from '@/services/api/clusters'
-import CustomDropdown from '@/components/CustomDropdown'
+import { Badge } from '@/components/ui/Badge'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
+import { ResultSection } from '@/components/ui/ResultSection'
+import Select from '@/components/ui/Select'
 import NamespaceScopeInput from '@/components/NamespaceScopeInput'
 import { usePermission } from '@/hooks/usePermission'
 import { givesChartBoundRole } from '@/utils/adminAccess'
 import { refusalText } from './clusterAccessRefusal'
 import { sameGroupRefusal } from '@/utils/roleGroup'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   userID: string
@@ -84,7 +90,7 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   const removeMutation = useMutation({
     mutationFn: (clusterId: string) => api.removeUserClusterRole(userID, clusterId),
     onMutate: () => { setRefusal(null); setChanged(null) },
-    onSuccess: (_, clusterId) => { invalidate(); setChanged(tr('admin.userClusterRoles.removed', 'Removed access to {{cluster}}', { cluster: clusterName(clusterId) })) },
+    onSuccess: (_, clusterId) => { invalidate(); setChanged(tr('admin.userClusterRoles.removed', 'Removed access to {{cluster}}.', { cluster: clusterName(clusterId) })) },
     onError: (err) => setRefusal(refusalText(err)),
   })
   const pending = setMutation.isPending || removeMutation.isPending
@@ -95,65 +101,60 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
   }
 
   return (
-    <div className="border-t border-hairline pt-3">
+    <div>
+      <Divider className="mb-3" />
       <div className="flex items-center gap-2 mb-1">
-        <ShieldCheck className="w-4 h-4 text-slate-400" />
-        <h4 className="text-sm font-semibold text-ink">
+        <ShieldCheck className="w-4 h-4 text-fg-neutral-muted" />
+        <h4 className="text-subsection-title text-fg-neutral">
           {tr('admin.userClusterRoles.title', 'Cluster access')}
         </h4>
-        {pending && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />}
+        {pending && <ProgressCircle size={14} tone="neutral" />}
       </div>
-      <p className="text-xs text-slate-400 mb-3">
+      <p className="text-xs text-fg-neutral-muted mb-3">
         {tr(
           'admin.userClusterRoles.denyNote',
-          'The user only sees clusters you grant a role on; ungranted clusters are denied. Changes apply after the user logs in again.',
+          'The user sees only the clusters you give a role on. Changes apply after the user signs in again.',
         )}{' '}
         {tr('admin.userClusterRoles.namespacesNote', 'A role can be limited to namespaces (the box next to it; empty = the whole cluster).')}
       </p>
       {isSelf && (
-        <p className="text-xs text-amber-200 mb-3" data-testid="cluster-role-matrix-self">
+        <p className="text-xs text-fg-warning-strong mb-3" data-testid="cluster-role-matrix-self">
           {tr('admin.userClusterRoles.self', 'This is your own account: your cluster access is changed by another admin or through an access request.')}
         </p>
       )}
 
       {refusal && (
-        <p className="text-xs text-red-300 mb-3" role="alert" data-testid="cluster-role-matrix-refusal">
+        <p className="text-xs text-fg-critical-contrast mb-3" role="alert" data-testid="cluster-role-matrix-refusal">
           {tr('admin.userClusterRoles.changeError', 'Not changed: {{reason}}', { reason: refusal })}
         </p>
       )}
-      {changed && (
-        <p className="text-xs text-notice-text-succeeded mb-3 break-words" role="status" data-testid="cluster-role-matrix-changed">{changed}</p>
-      )}
+      {changed && <SnackbarNotice message={changed} tone="positive" testId="cluster-role-matrix-changed" onShown={() => setChanged(null)} />}
       {!userIsGlobalAdmin && !readRefusal && rolesRefusal && (
-        <p className="text-xs text-red-300 mb-3" role="alert" data-testid="cluster-role-matrix-error">
+        <p className="text-xs text-fg-critical-contrast mb-3" role="alert" data-testid="cluster-role-matrix-error">
           {tr('admin.userClusterRoles.rolesError', 'Could not read the roles, so none can be chosen: {{reason}}', { reason: rolesRefusal })}
         </p>
       )}
 
       {userIsGlobalAdmin ? (
-        <p className="text-sm text-slate-300 py-2">
-          {tr('admin.userClusterRoles.adminAll', 'Global admin — reaches every cluster automatically.')}
+        <p className="text-sm text-fg-neutral-muted py-2">
+          {tr('admin.userClusterRoles.adminAll', 'Global admin: reaches every cluster automatically.')}
         </p>
       ) : isLoading ? (
-        <div className="text-xs text-slate-400 py-2">…</div>
+        <LoadingSection size={24} />
       ) : readRefusal ? (
-        <p className="text-xs text-red-300 py-2" role="alert" data-testid="cluster-role-matrix-error">
-          {tr('admin.userClusterRoles.readError', "Could not read this user's cluster access: {{reason}}", { reason: readRefusal })}
-        </p>
+        <ResultSection size="small" tone="critical" data-testid="cluster-role-matrix-error" title={tr('admin.userClusterRoles.readError', "Could not read this user's cluster access: {{reason}}", { reason: readRefusal })} />
       ) : clusters.length === 0 ? (
-        <div className="text-xs text-slate-400 py-2">
-          {tr('admin.userClusterRoles.noClusters', 'No clusters registered.')}
-        </div>
+        <ResultSection size="small" title={tr('admin.userClusterRoles.noClusters', 'No clusters registered.')} />
       ) : (
         <div className="space-y-1.5" data-testid="cluster-role-matrix">
           {clusters.map((c) => {
             const current = userRoles[c.id] ?? ''
             return (
               <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-1.5">
-                <span className="min-w-40 flex-1 text-sm text-slate-200 break-all">
+                <span className="min-w-40 flex-1 text-sm text-fg-neutral break-all">
                   {c.display_name}
                   {c.is_self_cluster && (
-                    <span className="badge badge-neutral ml-2">self</span>
+                    <Badge className="ml-2">self</Badge>
                   )}
                 </span>
                 {current && (
@@ -162,12 +163,13 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
                     value={namespacesOf(c.id)}
                     disabled={!canEdit || pending}
                     onCommit={(namespaces) => setMutation.mutate({ clusterId: c.id, role: current, namespaces })}
-                    className="w-44 shrink-0"
+                    className="w-52 shrink-0"
                   />
                 )}
                 {/* Pending/Member are account-level (no cluster perms), so only
                     the access roles are offered per cluster. */}
-                <CustomDropdown
+                <Select
+                  size="small"
                   testId={`cluster-role-${c.id}`}
                   value={current}
                   disabled={!canEdit || pending}

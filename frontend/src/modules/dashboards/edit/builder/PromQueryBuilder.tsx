@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, X } from '@/components/ui/icons'
 
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { Chip } from '@/components/ui/Chip'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import Select from '@/components/ui/Select'
+import { Switch } from '@/components/ui/Switch'
+import { TextField } from '@/components/ui/TextField'
 import type { MetricInfo } from '../../api'
 import QueryEditor from '../../explore/QueryEditor'
 import type { CompletionSource } from '../../explore/source'
@@ -52,13 +58,11 @@ interface Props {
   testId?: string
 }
 
-const inputClass = 'field h-8 px-2 text-xs'
-
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold text-slate-400">{title}</h4>
+        <h4 className="text-label-title text-fg-neutral-muted">{title}</h4>
         {action}
       </div>
       {children}
@@ -98,9 +102,9 @@ function LabelRow({ filter, state, index, onChange, source, disabled, testId }: 
         note={listNote(t, names.answer)}
         onOpen={names.request} loading={names.loading} disabled={disabled} className="w-40" testId={`${testId}-label-name`}
       />
-      <CustomDropdown
+      <Select
         options={MATCH_OPS.map((o) => ({ value: o, label: o, listHint: t(`dashboards.builder.matchOp.${o === '=' ? 'eq' : o === '!=' ? 'ne' : o === '=~' ? 're' : 'nre'}`) }))}
-        value={filter.op} onChange={(v) => set({ op: v as MatchOp })} size="sm" disabled={disabled} className="w-20" testId={`${testId}-label-op`} ariaLabel={t('dashboards.builder.matcher')}
+        value={filter.op} onChange={(v) => set({ op: v as MatchOp })} size="small" disabled={disabled} className="w-20" testId={`${testId}-label-op`} ariaLabel={t('dashboards.builder.matcher')}
       />
       <SearchPicker
         items={valueItems} value={filter.value} onPick={(v) => set({ value: v })}
@@ -110,9 +114,9 @@ function LabelRow({ filter, state, index, onChange, source, disabled, testId }: 
         custom={(text) => ({ value: text, label: text, hint: t('dashboards.builder.useTyped') })}
         onOpen={() => { if (filter.label) values.request() }} loading={values.loading} disabled={disabled || !filter.label} className="w-48" testId={`${testId}-label-value`}
       />
-      <button type="button" onClick={() => onChange(removeLabel(state, index))} disabled={disabled} className="btn-row" aria-label={t('dashboards.builder.removeLabel')} data-testid={`${testId}-label-remove`}>
+      <ActionButton size="xsmall" onClick={() => onChange(removeLabel(state, index))} disabled={disabled} aria-label={t('dashboards.builder.removeLabel')} data-testid={`${testId}-label-remove`}>
         <X className="h-3.5 w-3.5" />
-      </button>
+      </ActionButton>
     </div>
   )
 }
@@ -121,7 +125,7 @@ function ParamField({ spec, value, onChange, disabled }: { spec: { name: string;
   const { t } = useTranslation()
   const label = t(`dashboards.builder.param.${spec.name}`)
   if (spec.type === 'operator') {
-    return <CustomDropdown options={SCALAR_OPERATORS.map((o) => ({ value: o, label: o }))} value={value} onChange={onChange} size="sm" disabled={disabled} className="w-20" ariaLabel={label} />
+    return <Select options={SCALAR_OPERATORS.map((o) => ({ value: o, label: o }))} value={value} onChange={onChange} size="small" disabled={disabled} className="w-20" ariaLabel={label} />
   }
   if (spec.type === 'range') {
     return (
@@ -135,9 +139,9 @@ function ParamField({ spec, value, onChange, disabled }: { spec: { name: string;
   }
   const bad = value !== '' && !NUMBER_TEXT.test(value)
   return (
-    <input
-      value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} aria-invalid={bad || undefined} disabled={disabled} spellCheck={false}
-      className={`${inputClass} w-24 ${bad ? 'border-notice-text-failed' : ''}`}
+    <TextField
+      size="small" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} invalid={bad} disabled={disabled} spellCheck={false}
+      className="w-24"
     />
   )
 }
@@ -153,20 +157,20 @@ function OperationCard({ op, index, count, state, onChange, source, disabled, te
   const groupLabels = op.labels ?? []
   const swaps = swapChoices(op.id)
   return (
-    <div className="card space-y-2 p-3!" data-testid={`${testId}-op`} data-op={op.id}>
+    <Card padding="sm" className="space-y-2" data-testid={`${testId}-op`} data-op={op.id}>
       <div className="flex items-center justify-between gap-2">
         {swaps.length > 1 ? (
-          <CustomDropdown
-            options={swaps.map((id) => ({ value: id, label: id }))} value={op.id} onChange={(v) => set(swapOperation(op, v))} size="sm" disabled={disabled}
+          <Select
+            options={swaps.map((id) => ({ value: id, label: id }))} value={op.id} onChange={(v) => set(swapOperation(op, v))} size="small" disabled={disabled}
             className="w-52" ariaLabel={t('dashboards.builder.swapOperation', { name: op.id })} testId={`${testId}-op-swap`}
           />
         ) : (
-          <span className="font-mono text-xs font-semibold text-ink">{title}</span>
+          <span className="font-mono text-xs font-semibold text-fg-neutral">{title}</span>
         )}
         <span className="flex items-center gap-1">
-          <button type="button" className="btn-row" disabled={disabled || index === 0} onClick={() => onChange(moveOperation(state, index, -1))} aria-label={t('dashboards.builder.moveUp')}><ArrowUp className="h-3.5 w-3.5" /></button>
-          <button type="button" className="btn-row" disabled={disabled || index === count - 1} onClick={() => onChange(moveOperation(state, index, 1))} aria-label={t('dashboards.builder.moveDown')}><ArrowDown className="h-3.5 w-3.5" /></button>
-          <button type="button" className="btn-row" disabled={disabled} onClick={() => onChange(removeOperation(state, index))} aria-label={t('dashboards.builder.removeOperation', { name: title })} data-testid={`${testId}-op-remove`}><X className="h-3.5 w-3.5" /></button>
+          <ActionButton size="xsmall" disabled={disabled || index === 0} onClick={() => onChange(moveOperation(state, index, -1))} aria-label={t('dashboards.builder.moveUp')}><ArrowUp className="h-3.5 w-3.5" /></ActionButton>
+          <ActionButton size="xsmall" disabled={disabled || index === count - 1} onClick={() => onChange(moveOperation(state, index, 1))} aria-label={t('dashboards.builder.moveDown')}><ArrowDown className="h-3.5 w-3.5" /></ActionButton>
+          <ActionButton size="xsmall" disabled={disabled} onClick={() => onChange(removeOperation(state, index))} aria-label={t('dashboards.builder.removeOperation', { name: title })} data-testid={`${testId}-op-remove`}><X className="h-3.5 w-3.5" /></ActionButton>
         </span>
       </div>
       {spec.params.length > 0 && (
@@ -178,15 +182,14 @@ function OperationCard({ op, index, count, state, onChange, source, disabled, te
       )}
       {grouping && (
         <div className="flex flex-wrap items-center gap-2">
-          <CustomDropdown
-            options={[{ value: 'by', label: 'by' }, { value: 'without', label: 'without' }]} value={op.without ? 'without' : 'by'} size="sm" disabled={disabled} className="w-28" ariaLabel={t('dashboards.builder.grouping')}
+          <Select
+            options={[{ value: 'by', label: 'by' }, { value: 'without', label: 'without' }]} value={op.without ? 'without' : 'by'} size="small" disabled={disabled} className="w-28" ariaLabel={t('dashboards.builder.grouping')}
             onChange={(v) => set({ ...op, without: v === 'without' ? true : undefined })}
           />
           {groupLabels.map((l) => (
-            <span key={l} className="badge badge-neutral h-7 gap-1 pl-2 font-mono">
+            <Chip key={l} className="font-mono" disabled={disabled} onRemove={() => set({ ...op, labels: groupLabels.filter((x) => x !== l) })} removeLabel={t('dashboards.builder.removeGroupLabel', { label: l })}>
               {l}
-              <button type="button" className="btn-icon h-[24px] w-[24px]" disabled={disabled} onClick={() => set({ ...op, labels: groupLabels.filter((x) => x !== l) })} aria-label={t('dashboards.builder.removeGroupLabel', { label: l })}><X className="h-3 w-3" /></button>
-            </span>
+            </Chip>
           ))}
           <SearchPicker
             items={names.answer.items.filter((n) => !groupLabels.includes(n)).map((n) => ({ value: n, label: n }))} value="" onPick={(v) => set({ ...op, labels: [...groupLabels, v] })}
@@ -199,11 +202,11 @@ function OperationCard({ op, index, count, state, onChange, source, disabled, te
         </div>
       )}
       {spec.kind === 'query' && op.nested && (
-        <div className="border-l-2 border-hairline pl-3">
+        <div className="border-l-2 border-stroke-neutral-muted pl-3">
           <StateEditor state={op.nested} onChange={(nested) => set({ ...op, nested })} source={source} depth={1} disabled={disabled} testId={`${testId}-nested`} />
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -279,15 +282,15 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
           <Toggle on={bySeries} onChange={setBySeries} hint={t('dashboards.builder.bySeriesHint')} testId={`${testId}-by-series`}>{t('dashboards.builder.bySeries')}</Toggle>
         )}
         {state.metric && (info?.help || info?.type) && (
-          <p className="text-xs text-slate-400" data-testid={`${testId}-metric-info`}>{[info?.type ? t(`dashboards.builder.kind.${kind}`) : '', info?.help].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-fg-neutral-muted" data-testid={`${testId}-metric-info`}>{[info?.type ? t(`dashboards.builder.kind.${kind}`) : '', info?.help].filter(Boolean).join(' · ')}</p>
         )}
       </Section>
 
       <Section
         title={t('dashboards.builder.labels')}
-        action={<button type="button" className="btn-row" disabled={disabled || !state.metric} onClick={() => onChange(addLabel(state))} data-testid={`${testId}-add-label`}><Plus className="mr-1 inline h-3.5 w-3.5" />{t('dashboards.builder.addLabel')}</button>}
+        action={<ActionButton size="xsmall" disabled={disabled || !state.metric} onClick={() => onChange(addLabel(state))} data-testid={`${testId}-add-label`}><Plus className="h-3.5 w-3.5" />{t('dashboards.builder.addLabel')}</ActionButton>}
       >
-        {state.labels.length === 0 && <p className="text-xs text-slate-400">{t('dashboards.builder.noLabels')}</p>}
+        {state.labels.length === 0 && <p className="text-xs text-fg-neutral-muted">{t('dashboards.builder.noLabels')}</p>}
         {state.labels.map((l, i) => <LabelRow key={i} filter={l} state={state} index={i} onChange={onChange} source={source} disabled={disabled} testId={testId} />)}
       </Section>
 
@@ -301,13 +304,13 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
           />
         }
       >
-        {state.operations.length === 0 && <p className="text-xs text-slate-400">{t('dashboards.builder.noOperationsYet')}</p>}
+        {state.operations.length === 0 && <p className="text-xs text-fg-neutral-muted">{t('dashboards.builder.noOperationsYet')}</p>}
         {state.operations.map((op, i) => <OperationCard key={`${i}:${op.id}`} op={op} index={i} count={state.operations.length} state={state} onChange={onChange} source={source} disabled={disabled} testId={testId} />)}
       </Section>
 
       {warns.length > 0 && (
         <ul className="space-y-1" data-testid={`${testId}-warnings`}>
-          {warns.map((w, i) => <li key={i} className="text-xs text-notice-text-warning">{t(`dashboards.builder.warning.${w.code}`)}</li>)}
+          {warns.map((w, i) => <li key={i} className="text-xs text-fg-warning-contrast">{t(`dashboards.builder.warning.${w.code}`)}</li>)}
         </ul>
       )}
     </div>
@@ -325,7 +328,7 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
   // each answer is of the query text it was asked for, asked only by the step's button; a query that changes asks nothing
   const [answers, setAnswers] = useState<Record<string, PreviewAnswer | 'loading'>>({})
   const steps = explain(state)
-  if (!steps.length) return <p className="text-xs text-slate-400">{t('dashboards.builder.explainEmpty')}</p>
+  if (!steps.length) return <p className="text-xs text-fg-neutral-muted">{t('dashboards.builder.explainEmpty')}</p>
   const sends = stepQueries(state, resolve)
   const preview = source?.preview
   const ask = (query: string) => {
@@ -335,7 +338,7 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
   }
   return (
     <>
-    <ol className="list-decimal space-y-1 pl-5 text-xs text-ink" data-testid="prom-builder-explain">
+    <ol className="list-decimal space-y-1 pl-5 text-xs text-fg-neutral" data-testid="prom-builder-explain">
       {steps.map((s, i) => {
         const query = preview ? sends[i] ?? '' : ''
         const answer = query ? answers[query] : undefined
@@ -346,11 +349,11 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
             {query && (
               <span className="ml-2 inline-flex items-center gap-2">
                 {answer === 'loading' ? (
-                  <span className="text-slate-400" role="status">{t('dashboards.builder.previewLoading')}</span>
+                  <span className="text-fg-neutral-muted" role="status">{t('dashboards.builder.previewLoading')}</span>
                 ) : (
-                  <button type="button" className="btn-row" onClick={() => ask(query)} data-testid={`prom-builder-explain-preview-${i}`}>{t('dashboards.builder.previewStep')}</button>
+                  <ActionButton size="xsmall" onClick={() => ask(query)} data-testid={`prom-builder-explain-preview-${i}`}>{t('dashboards.builder.previewStep')}</ActionButton>
                 )}
-                {answer && answer !== 'loading' && <span className="text-slate-300" role="status" data-testid={`prom-builder-explain-answer-${i}`}>{previewText(answer, t as never)}</span>}
+                {answer && answer !== 'loading' && <span className="text-fg-neutral" role="status" data-testid={`prom-builder-explain-answer-${i}`}>{previewText(answer, t as never)}</span>}
               </span>
             )}
           </li>
@@ -412,24 +415,23 @@ export default function PromQueryBuilder({ value, onChange, onRun, source, compl
   return (
     <div className="space-y-3" data-testid={testId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label={t('dashboards.builder.mode')} className="seg">
-          <button type="button" aria-pressed={effective === 'builder'} disabled={disabled || !held} title={!held ? t('dashboards.builder.cannotBuild') : undefined} onClick={() => setMode('builder')} className="min-h-7 text-xs disabled:cursor-not-allowed disabled:opacity-50" data-testid={`${testId}-mode-builder`}>
-            {t('dashboards.builder.modeBuilder')}
-          </button>
-          <button type="button" aria-pressed={effective === 'code'} disabled={disabled} onClick={() => setMode('code')} className="min-h-7 text-xs disabled:opacity-50" data-testid={`${testId}-mode-code`}>
-            {t('dashboards.builder.modeCode')}
-          </button>
-        </div>
+        <SegmentedControl<BuilderMode>
+          activation="manual"
+          aria-label={t('dashboards.builder.mode')}
+          value={effective}
+          onValueChange={setMode}
+          options={[
+            { value: 'builder', label: t('dashboards.builder.modeBuilder'), disabled: disabled || !held, title: !held ? t('dashboards.builder.cannotBuild') : undefined, testId: `${testId}-mode-builder` },
+            { value: 'code', label: t('dashboards.builder.modeCode'), disabled, testId: `${testId}-mode-code` },
+          ]}
+        />
         {held && (
-          <button type="button" role="switch" aria-checked={explaining} onClick={() => setExplaining(!explaining)} className="inline-flex min-h-[24px] items-center gap-2 text-xs text-ink" data-testid={`${testId}-explain-toggle`}>
-            <span className="switch"><span /></span>
-            {t('dashboards.builder.explainToggle')}
-          </button>
+          <Switch checked={explaining} onCheckedChange={setExplaining} label={t('dashboards.builder.explainToggle')} data-testid={`${testId}-explain-toggle`} />
         )}
       </div>
 
       {reason && (
-        <p role="note" className="text-xs text-ink" data-testid={`${testId}-unsupported`} data-code={reason.code}>
+        <p role="note" className="text-xs text-fg-neutral" data-testid={`${testId}-unsupported`} data-code={reason.code}>
           {t(`dashboards.builder.unsupported.${reason.code}`, { detail: reason.detail ?? '' })}
         </p>
       )}
@@ -437,10 +439,10 @@ export default function PromQueryBuilder({ value, onChange, onRun, source, compl
       {effective === 'builder' && held ? (
         <>
           <StateEditor state={held} onChange={edit} source={source} depth={0} onMetric={onMetric} seriesCounts={seriesCounts} disabled={disabled} testId={`${testId}-form`} />
-          <div className="card px-3! py-2!">
-            <div className="mb-1 text-xs font-semibold text-slate-400">{t('dashboards.builder.query')}</div>
-            <code className="block break-all font-mono text-xs text-ink" data-testid={`${testId}-query`}>{isComplete(held) ? render(held) || '—' : value || '—'}</code>
-          </div>
+          <Card padding="sm">
+            <div className="mb-1 text-xs font-semibold text-fg-neutral-muted">{t('dashboards.builder.query')}</div>
+            <code className="block break-all font-mono text-xs text-fg-neutral" data-testid={`${testId}-query`}>{isComplete(held) ? render(held) || '—' : value || '—'}</code>
+          </Card>
           {explaining && <Explain state={held} source={source} resolve={resolve} />}
         </>
       ) : (

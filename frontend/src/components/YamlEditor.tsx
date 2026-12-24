@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import Editor, { type OnMount } from '@/components/monaco/CodeEditor'
 import { followTabMovesFocus } from '@/components/monaco/tabMovesFocus'
 import { isMacPlatform } from '@/hooks/useChatShortcut'
@@ -9,10 +9,15 @@ import { refocusIfDropped } from '@/utils/focusDrop'
 import { tabFocusKeyNames } from '@/utils/terminalTabFocus'
 import { lookupFieldDoc } from '@/utils/fieldDocs/lookup'
 import { placeOf } from '@/utils/fieldDocs/yamlPath'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 // Where the focus goes once the buttons have changed: the editor after Edit, Edit after a save or Cancel, Apply when
 // nothing was saved.
 export type YamlFocusNext = 'editor' | 'edit' | 'apply'
+
+// a toast the snackbar has said already is not said again when the editor is drawn again
+const said = new WeakSet<object>()
+const keep = () => {}
 
 type Labels = {
   title: string
@@ -49,6 +54,8 @@ type YamlEditorProps = {
   onDirtyChange?: (dirty: boolean) => void
   toast?: { type: 'success' | 'error'; message: string } | null
   showInlineApplied?: boolean
+  /** the snackbar key of this object's Apply */
+  noticeKey?: string
   labels: Labels
   // One line under the hint, for what a save of this object does beyond what the text says.
   note?: string
@@ -69,6 +76,7 @@ export default function YamlEditor({
   onApplyError,
   onDirtyChange,
   toast,
+  noticeKey,
   showInlineApplied = true,
   labels,
   note,
@@ -217,86 +225,83 @@ export default function YamlEditor({
     <div className="flex min-w-0 flex-col h-full">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-3">
-        <p className="min-w-0 text-xs text-slate-400 [overflow-wrap:anywhere]">{labels.title}</p>
+        <p className="min-w-0 text-xs text-fg-neutral-muted [overflow-wrap:anywhere]">{labels.title}</p>
         <div className="flex flex-wrap items-center gap-2">
           {/* aria-disabled during a read, not disabled: a disabled button drops the focus it had to the page */}
-          <button
-            type="button"
+          <ActionButton
+            size="xsmall"
             onClick={() => { if (!isRefreshing) onRefresh?.() }}
             disabled={!isReady}
             aria-disabled={isRefreshing || undefined}
-            className="btn btn-secondary btn-small aria-disabled:opacity-50"
+            className="aria-disabled:opacity-50"
           >
             {labels.refresh}
-          </button>
-          <button
-            type="button"
+          </ActionButton>
+          <ActionButton
+            size="xsmall"
             onClick={handleCopy}
             disabled={!isReady || !draft}
-            className={`btn btn-secondary btn-small relative justify-center min-w-[52px] ${
-              copied ? 'text-emerald-300' : copyFailed ? 'text-red-400' : ''
+            className={`relative justify-center min-w-[52px] ${
+              copied ? 'text-fg-positive-contrast' : copyFailed ? 'text-fg-critical' : ''
             }`}
             title={copyFailed ? t('common.copyFailed', { defaultValue: 'Not copied: the browser did not take it. Select the text and copy it yourself.' }) : undefined}
             data-testid="yaml-copy"
           >
             {copied ? t('common.copied', { defaultValue: 'Copied' }) : copyFailed ? t('common.notCopied', { defaultValue: 'Not copied' }) : labels.copy}
-          </button>
+          </ActionButton>
           {canEdit && (
             <>
               {/* keyed, so Apply never takes over the pressed Edit and its focus */}
               {isEditing ? (
                 <>
                   {renderPreview && (
-                    <button
+                    <ActionButton
+            size="xsmall"
                       key="preview"
-                      type="button"
                       onClick={() => setPreviewing(true)}
                       disabled={isApplying || !isReady || sentText === opened}
-                      className="btn btn-secondary btn-small"
                       data-testid="yaml-preview-open"
                     >
                       {t('yamlPreview.button', { defaultValue: 'Preview changes' })}
-                    </button>
+                    </ActionButton>
                   )}
-                  <button
+                  <ActionButton
+            size="xsmall"
                     key="apply"
                     ref={applyButtonRef}
-                    type="button"
                     onClick={handleApply}
                     disabled={isApplying || !isReady}
-                    className="btn btn-primary btn-small"
+                    variant="brandSolid"
                   >
                     {isApplying ? labels.applying : labels.apply}
-                  </button>
-                  <button
+                  </ActionButton>
+                  <ActionButton
+            size="xsmall"
                     key="cancel"
-                    type="button"
                     onClick={() => {
                       setIsEditing(false)
                       setDraft(value || '')
                       setFocusNext('edit')
                     }}
                     disabled={!isReady}
-                    className="btn btn-secondary btn-small"
                   >
                     {labels.cancel}
-                  </button>
+                  </ActionButton>
                 </>
               ) : (
-                <button
+                <ActionButton
+            size="xsmall"
                   key="edit"
                   ref={editButtonRef}
-                  type="button"
                   onClick={() => {
                     setOpened(draft)
                     setIsEditing(true)
                     setFocusNext('editor')
                   }}
                   disabled={!isReady}
-                  className="btn btn-secondary btn-small"
                 >
                   {labels.edit}
-                </button>
+                </ActionButton>
               )}
             </>
           )}
@@ -307,23 +312,12 @@ export default function YamlEditor({
 
       {/* Editor */}
       {isLoading && !value ? (
-        <div className="px-5 py-8 text-slate-400 text-sm">{labels.loading}</div>
+        <div className="px-5 py-8 text-fg-neutral-muted text-sm">{labels.loading}</div>
       ) : error ? (
-        <div className="px-5 py-8 text-red-400 text-sm break-words" role="alert" data-testid="yaml-read-error">{error || labels.error}</div>
+        <div className="px-5 py-8 text-fg-critical text-sm break-words" role="alert" data-testid="yaml-read-error">{error || labels.error}</div>
       ) : (
         <div className="relative min-w-0 flex-1 min-h-[520px]">
-          {toast && (
-            <div
-              data-testid="yaml-apply-toast"
-              data-type={toast.type}
-              aria-hidden="true"
-              className={`snackbar ${toast.type === 'success' ? 'bg-emerald-700' : 'bg-red-600'} text-white pointer-events-none absolute right-3 top-3 z-10 max-w-[calc(100%-1.5rem)] text-xs [overflow-wrap:anywhere]`}
-            >
-              {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
-              {toast.message}
-            </div>
-          )}
-          <div className="h-full min-h-[520px] border-y border-hairline overflow-hidden">
+          <div className="h-full min-h-[520px] border-y border-stroke-neutral-muted overflow-hidden">
             <Editor
               height="100%"
               theme="vs-dark"
@@ -332,7 +326,7 @@ export default function YamlEditor({
               onChange={handleEditorChange}
               onMount={handleEditorMount}
               options={editorOptions}
-              loading={<div className="p-3 text-xs text-slate-400">{labels.loading}</div>}
+              loading={<div className="p-3 text-xs text-fg-neutral-muted">{labels.loading}</div>}
             />
           </div>
         </div>
@@ -341,24 +335,23 @@ export default function YamlEditor({
       {/* Footer hints */}
       <div className="px-5 py-3 space-y-1 [overflow-wrap:anywhere]">
         {isRefreshing && (
-          <p className="text-xs text-slate-400">{labels.refreshing}</p>
+          <p className="text-xs text-fg-neutral-muted">{labels.refreshing}</p>
         )}
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-fg-neutral-muted">
           {canEdit && isEditing ? labels.editHint : labels.readonly}
         </p>
         {canEdit && isEditing && (
-          <p className="text-xs text-slate-400" data-testid="yaml-editor-tab-hint" data-tab-moves-focus={tabMovesFocus ? 'true' : 'false'}>
+          <p className="text-xs text-fg-neutral-muted" data-testid="yaml-editor-tab-hint" data-tab-moves-focus={tabMovesFocus ? 'true' : 'false'}>
             {tabMovesFocus
               ? t('keyboardHelp.editorTabMovesFocus', { key: tabFocusKeyNames(isMacPlatform()).label, defaultValue: 'Tab moves the focus out of the editor. Press {{key}} to indent with Tab again.' })
               : t('keyboardHelp.editorTab', { key: tabFocusKeyNames(isMacPlatform()).label, defaultValue: 'Tab indents. Press {{key}} to move the focus with Tab instead.' })}
           </p>
         )}
-        {note && <p className="text-xs text-slate-400" data-testid="yaml-editor-note">{note}</p>}
-        {applyError && <p className="text-xs text-red-400" aria-hidden="true">{applyError}</p>}
-        {showInlineApplied && applySuccess && !toast && (
-          <p className="text-xs text-emerald-300" aria-hidden="true">{labels.applied}</p>
-        )}
-        {/* The lines above and the toast are hidden from assistive technology: these two regions say them. They are
+        {note && <p className="text-xs text-fg-neutral-muted" data-testid="yaml-editor-note">{note}</p>}
+        {applyError && <p className="text-xs text-fg-critical" aria-hidden="true">{applyError}</p>}
+        {toast && !said.has(toast) && <SnackbarNotice message={toast.message} tone={toast.type === 'success' ? 'positive' : 'critical'} testId="yaml-apply-toast" noticeKey={noticeKey} silent onShown={() => said.add(toast)} />}
+        {showInlineApplied && applySuccess && !toast && <SnackbarNotice message={labels.applied} tone="positive" testId="yaml-applied" noticeKey={noticeKey} silent onShown={keep} />}
+        {/* The refusal line above is hidden from assistive technology: these two regions say what an Apply came to. They are
             there before their words, and take them once the focus has moved to Edit or back to Apply, since words in a
             region made with them, or set while the focus moves, went unsaid (VoiceOver). */}
         <p className="sr-only" role="status" data-testid="yaml-result-status">{settled && result?.type === 'success' ? result.message : ''}</p>

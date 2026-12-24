@@ -1,6 +1,15 @@
 /* The editor under forced colours (Windows contrast themes): a held or dragged panel's dashed outline in the system's
-   highlight, the pointer's resize corner in the text colour, and only the selected tab underlined (a transparent border
-   shows there), so each still shows. Loaded with the editor. */
+   highlight and the pointer's resize corner in the text colour, so each still shows. Loaded with the editor. */
+/* The editor window packs many sections: its folding heads are one 32px line with a bold title */
+.dialog[data-size='editor'] .accordion > summary {
+  min-height: calc(var(--spacing) * 8);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+  font-weight: 700;
+}
+.dialog[data-size='editor'] .accordion > .accordion-body {
+  padding-inline: calc(var(--spacing) * 3);
+}
+
 /* What is held, dragged or resized: the panel's own radius, a dashed outline and the drop's place in the brand colour */
 .dash-edit-box,
 .dash-edit-ghost {
@@ -51,13 +60,5 @@
 
   .dash-edit-resize {
     border-color: CanvasText;
-  }
-
-  .dash-edit-tab {
-    border-bottom-color: Canvas;
-  }
-
-  .dash-edit-tab[aria-selected='true'] {
-    border-bottom-color: Highlight;
   }
 }

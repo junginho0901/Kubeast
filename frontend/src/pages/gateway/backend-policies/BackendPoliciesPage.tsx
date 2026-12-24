@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useTranslation, Trans } from 'react-i18next'
-import { Loader2, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import {
@@ -19,8 +19,12 @@ import { useBackendPoliciesData, type BackendPolicyConfig } from './useBackendPo
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { NamespacePicker } from '@/components/NamespacePicker'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Card } from '@/components/ui/Card'
 
 interface PageStrings {
   title: string
@@ -107,14 +111,6 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   const createYamlTemplate = useMemo(() => {
     const ns = selectedNamespace !== 'all' ? selectedNamespace : 'default'
     return `apiVersion: ${apiVersion}
@@ -128,43 +124,45 @@ ${yamlBodyTemplate}`
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{strings.title}</h1>
-          <p className="mt-1 text-sm text-slate-400">{strings.subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={strings.title}
+        description={strings.subtitle}
+        actions={<>
           {canCreate && (
-            <button type="button" onClick={() => setCreateDialogOpen(true)} className="btn btn-primary flex items-center gap-2">
-              <Plus className="w-4 h-4" />
+            <ActionButton
+              variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}
+              prefixIcon={<Plus className="w-4 h-4" />}
+            >
               {strings.createButton}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button" onClick={handleRefresh} disabled={isRefreshing}
+          <ActionButton
+            onClick={handleRefresh}
+            disabled={isRefreshing}
             title={strings.refreshTitle}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr(`${i18nPrefix}.refresh`, 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 shrink-0">
-        <div className="xl:col-span-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder={strings.searchPlaceholder}
-              value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="field w-full pl-10 pr-4"
-            />
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 shrink-0">
+        <div className="lg:col-span-2">
+          <SearchInput
+            size="small"
+            className="w-full"
+            placeholder={strings.searchPlaceholder}
+            aria-label={strings.searchPlaceholder}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+          />
         </div>
 
         <NamespacePicker
@@ -172,61 +170,51 @@ ${yamlBodyTemplate}`
           selected={selectedNamespaces}
           onChange={setSelectedNamespace}
           allLabel={strings.allNamespaces}
-          heightClass="h-9"
         />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label break-words">{strings.statsTotal}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words text-emerald-300!">{strings.statsAccepted}</p>
-          <p className="stat-value">{cards.accepted}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{strings.statsWithTargets}</p>
-          <p className="stat-value">{cards.withTargetRefs}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+        <Stat label={strings.statsTotal} value={cards.total} />
+        <Stat label={strings.statsAccepted} tone="positive" value={cards.accepted} />
+        <Stat label={strings.statsWithTargets} value={cards.withTargetRefs} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {strings.matchCount(filteredPolicies.length)}
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[700px] table-fixed">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table minWidth={700} fixed>
+            <TableHead ref={theadRef}>
               <tr>
                 {showNamespaceColumn && (
-                  <th className="col-low text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('namespace')}>
-                    <SortButton>{strings.tableNamespace}{renderSortIcon('namespace')}</SortButton>
-                  </th>
+                  <Th low className="w-[170px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                    {strings.tableNamespace}
+                  </Th>
                 )}
-                <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{strings.tableName}{renderSortIcon('name')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[280px] cursor-pointer" {...sortHead('targetRef')}>
-                  <SortButton>{strings.tableTargetRef}{renderSortIcon('targetRef')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[140px]">
+                <Th className="w-[220px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                  {strings.tableName}
+                </Th>
+                <Th className="w-[280px]" data-col="targetRef" sort={sortKey === 'targetRef' && sortDir} onSort={() => handleSort('targetRef')}>
+                  {strings.tableTargetRef}
+                </Th>
+                <Th className="w-[140px]">
                   {strings.tableStatus}
-                </th>
-                <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>{strings.tableAge}{renderSortIcon('age')}</SortButton>
-                </th>
+                </Th>
+                <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                  {strings.tableAge}
+                </Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {pagedPolicies.map((item, idx) => (
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={`${item.namespace}/${item.name}`}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail({
                     kind: config.kind,
                     name: item.name,
@@ -235,34 +223,24 @@ ${yamlBodyTemplate}`
                   }))}
                 >
                   {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={item.namespace}><span className="block truncate">{item.namespace}</span></td>}
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                   <td className="py-3 px-4 text-xs"><span className="block truncate">{formatTargetRefs(item)}</span></td>
                   <td className="py-3 px-4 text-xs"><span className="block truncate">{formatConditionStatus(item)}</span></td>
                   <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
                 </tr>
               ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={showNamespaceColumn ? 5 : 4} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 5 : 4} label={tr('common.loading', 'Loading…')} />}
 
               {sortedPolicies.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={showNamespaceColumn ? 5 : 4} resource="backendtlspolicies" searching={!!searchQuery.trim()} />
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedPolicies.length} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedPolicies.length - (isLoading ? 5 : 0)} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
+          </Table>
         </div>
 
         <ListPager columnsId="gateway/backend-policies" currentPage={currentPage} totalPages={totalPages} total={sortedPolicies.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
+      </Card>
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
@@ -273,6 +251,6 @@ ${yamlBodyTemplate}`
           onCreated={() => { queryClient.invalidateQueries({ queryKey: [...config.queryKeyPrefix] }) }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

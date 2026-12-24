@@ -1,13 +1,19 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Upload, CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { CheckCircle, XCircle } from '@/components/ui/icons'
 
-import { ModalFrame } from '@/components/ModalFrame'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import FilePicker from '@/components/ui/FilePicker'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Tabs } from '@/components/ui/Tabs'
+import { Textarea, TextField } from '@/components/ui/TextField'
 import { clearCreated } from '@/services/createdNoticeStore'
 import { SaveFailure } from '@/components/SaveFailure'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
-import { modalButton } from '@/components/modalStyles'
 import { clustersApi, type ConnectionResult } from '@/services/api/clusters'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
@@ -38,7 +44,6 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
   const [testing, setTesting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const { data: deployment } = useQuery({
     queryKey: ['deployment-mode'],
@@ -52,9 +57,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
   const [nameLocked, setNameLocked] = useState(false)
   const activeTab: Tab = tab === 'cli' && !codesOn ? 'external' : tab
 
-  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const onPickFile = (file: File) => {
     file.text().then((txt) => {
       setKubeconfig(txt)
       setTest(null)
@@ -103,7 +106,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
 
 
   return (
-    <ModalFrame
+    <Dialog
       size="md"
       body="scroll"
       title={tr('cluster.register.title', 'Register cluster')}
@@ -113,123 +116,115 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
       footerStart={error ? <SaveFailure text={error} /> : undefined}
       footer={
         <>
-          <button type="button" onClick={onClose} className={modalButton.cancel} disabled={submitting}>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={submitting}>
             {tr('common.cancel', 'Cancel')}
-          </button>
+          </ActionButton>
           {activeTab !== 'cli' && (
-            <button type="button" data-testid="register-submit" onClick={register} disabled={!canRegister || submitting} className={modalButton.primary}>
-              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+            <ActionButton size="small" variant="brandSolid" data-testid="register-submit" onClick={register} disabled={!canRegister || submitting} loading={submitting}>
               {tr('cluster.register.submit', 'Register')}
-            </button>
+            </ActionButton>
           )}
         </>
       }
     >
-        <div className="tabs">
-          <button type="button" data-testid="register-tab-external" data-on={activeTab === 'external'} onClick={() => setTab('external')} disabled={nameLocked}>
-            {tr('cluster.register.external', 'External')}
-          </button>
-          <button
-            type="button"
-            data-testid="register-tab-self"
-            data-on={tab === 'self'}
-            onClick={() => !selfDisabled && setTab('self')}
-            disabled={selfDisabled || nameLocked}
-            title={selfDisabled ? tr('cluster.register.selfDockerDisabled', 'Not available in docker mode') : ''}
-          >
-            {tr('cluster.register.self', 'This cluster (self)')}
-          </button>
-          {codesOn && (
-            <button type="button" data-testid="register-tab-cli" data-on={activeTab === 'cli'} onClick={() => setTab('cli')}>
-              {tr('cluster.register.cli.tab', 'CLI')}
-            </button>
-          )}
-        </div>
+        <Tabs<Tab>
+          activation="manual"
+          aria-label={tr('cluster.register.title', 'Register cluster')}
+          semantics="pressed"
+          value={activeTab}
+          onValueChange={setTab}
+          tabs={[
+            { value: 'external', testId: 'register-tab-external', label: tr('cluster.register.external', 'External'), disabled: nameLocked },
+            {
+              value: 'self',
+              testId: 'register-tab-self',
+              label: tr('cluster.register.self', 'This cluster (self)'),
+              disabled: selfDisabled || nameLocked,
+              title: selfDisabled ? tr('cluster.register.selfDockerDisabled', 'Not available in docker mode.') : '',
+            },
+            ...(codesOn ? [{ value: 'cli' as const, testId: 'register-tab-cli', label: tr('cluster.register.cli.tab', 'CLI') }] : []),
+          ]}
+        />
 
         <div className="py-4 space-y-4">
-          <div>
-            <label className="field-label">
-              {tr('cluster.register.displayName', 'Display name')}
-            </label>
-            <input
-              data-testid="register-name"
-              value={displayName}
-              maxLength={NAME_MAX}
-              onChange={(e) => setDisplayName(e.target.value)}
-              disabled={nameLocked}
-              placeholder="prod-seoul"
-              className="field w-full"
-            />
-          </div>
+          <Field label={tr('cluster.register.displayName', 'Display name')}>
+            {(ids) => (
+              <TextField
+                {...ids}
+                data-testid="register-name"
+                value={displayName}
+                maxLength={NAME_MAX}
+                onChange={(e) => setDisplayName(e.target.value)}
+                disabled={nameLocked}
+                placeholder="prod-seoul"
+                className="w-full"
+              />
+            )}
+          </Field>
 
           {activeTab === 'cli' ? (
             <RegisterCodeTab displayName={displayName} onLocked={setNameLocked} onRegistered={onRegistered} />
           ) : activeTab === 'external' ? (
             <>
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="field-label">kubeconfig</label>
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="flex items-center gap-1 text-xs link-button min-h-6"
-                  >
-                    <Upload className="w-3 h-3" />
-                    {tr('cluster.register.upload', 'Upload')}
-                  </button>
-                  <input ref={fileRef} type="file" accept=".yaml,.yml,.conf" className="hidden" onChange={onPickFile} />
-                </div>
-                <textarea
-                  value={kubeconfig}
-                  onChange={(e) => {
-                    setKubeconfig(e.target.value)
-                    setTest(null)
-                  }}
-                  rows={8}
-                  placeholder="apiVersion: v1&#10;kind: Config&#10;..."
-                  className="field w-full font-mono text-xs"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {tr(
-                    'cluster.register.execHint',
-                    'EKS: register an exec kubeconfig (aws-iam-authenticator) with no static credentials; only allow-listed plugins run.',
-                  )}
-                </p>
-              </div>
-              <div>
-                <label className="field-label">
-                  {tr('cluster.register.apiServerOptional', 'API server URL (optional)')}
-                </label>
-                <input
-                  data-testid="register-api-server"
-                  value={apiServerURL}
-                  onChange={(e) => setApiServerURL(e.target.value)}
-                  placeholder={tr('cluster.register.apiServerPlaceholder', 'Empty = the server in the kubeconfig')}
-                  className="field w-full"
-                />
-                <UrlFieldProblem problem={apiServerProblem} testId="register-api-server-problem" />
-              </div>
+              <Field
+                className="relative"
+                label="kubeconfig"
+                hint={tr(
+                  'cluster.register.execHint',
+                  'EKS: register an exec kubeconfig (aws-iam-authenticator) with no static credentials; only allow-listed plugins run.',
+                )}
+              >
+                {(ids) => <>
+                  <div className="absolute -top-1 right-0">
+                    <FilePicker kind="kubeconfig" variant="button" label={tr('cluster.register.upload', 'Upload')} onFile={onPickFile} />
+                  </div>
+                  <Textarea
+                    {...ids}
+                    mono
+                    value={kubeconfig}
+                    onChange={(e) => {
+                      setKubeconfig(e.target.value)
+                      setTest(null)
+                    }}
+                    rows={8}
+                    placeholder="apiVersion: v1&#10;kind: Config&#10;..."
+                    className="w-full"
+                  />
+                </>}
+              </Field>
+              <Field label={tr('cluster.register.apiServerOptional', 'API server URL (optional)')}>
+                {(ids) => <>
+                  <TextField
+                    {...ids}
+                    data-testid="register-api-server"
+                    value={apiServerURL}
+                    onChange={(e) => setApiServerURL(e.target.value)}
+                    placeholder={tr('cluster.register.apiServerPlaceholder', 'Empty = the server in the kubeconfig')}
+                    className="w-full"
+                  />
+                  <UrlFieldProblem problem={apiServerProblem} testId="register-api-server-problem" />
+                </>}
+              </Field>
               <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
+                <ActionButton
+                  size="xsmall"
                   onClick={runTest}
                   disabled={kubeconfig.trim() === '' || testing}
-                  className="btn-row flex items-center gap-2"
+                  loading={testing}
                 >
-                  {testing && <Loader2 className="w-4 h-4 animate-spin" />}
                   {tr('cluster.register.test', 'Test connection')}
-                </button>
+                </ActionButton>
                 {test && (
-                  <span role="status" data-testid="register-test-result" className={`flex items-center gap-1 text-sm min-w-0 break-all ${test.healthy ? 'text-green-400' : 'text-red-400'}`}>
+                  <span role="status" data-testid="register-test-result" className={`flex items-center gap-1 text-sm min-w-0 break-all ${test.healthy ? 'text-fg-positive' : 'text-fg-critical'}`}>
                     {test.healthy ? <CheckCircle className="w-4 h-4 shrink-0" /> : <XCircle className="w-4 h-4 shrink-0" />}
                     <span className="break-words">{test.healthy ? test.server_version || 'OK' : test.message || tr('cluster.register.testFailed', 'Failed')}</span>
                   </span>
                 )}
               </div>
               <div>
-                <button type="button" data-testid="register-prepare-toggle" aria-expanded={showPrepare} onClick={() => setShowPrepare((v) => !v)} className="text-xs link-button min-h-6">
+                <LinkButton size="xs" data-testid="register-prepare-toggle" aria-expanded={showPrepare} onClick={() => setShowPrepare((v) => !v)} className="min-h-6">
                   {tr('cluster.register.prepare.title', 'Prepare the cluster')}
-                </button>
+                </LinkButton>
                 {showPrepare && (
                   <div className="mt-2">
                     <PrepareClusterPanel eks={test} idPrefix="register-prepare" />
@@ -239,19 +234,19 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
             </>
           ) : (
             <>
-              <p className="callout callout-warning block">
+              <Callout tone="warning">
                 {tr(
                   'cluster.register.selfWarning',
-                  'Registers the in-cluster ServiceAccount as a managed cluster — this may be a production cluster. Confirm the ServiceAccount permissions.',
+                  'Registers the in-cluster ServiceAccount as a managed cluster: this may be a production cluster. Confirm the ServiceAccount permissions.',
                 )}
-              </p>
-              <p className="text-[11px] text-slate-500" data-testid="register-self-rbac-note">
+              </Callout>
+              <p className="text-t1 text-fg-neutral-subtle" data-testid="register-self-rbac-note">
                 {tr('cluster.register.prepare.selfNote', 'The chart applies the RBAC to the cluster Kubeast runs in; there is nothing to prepare here.')}
               </p>
             </>
           )}
 
         </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

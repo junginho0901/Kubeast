@@ -1,7 +1,10 @@
 import { memo, useState } from 'react'
-import { User, Check, Copy } from 'lucide-react'
+import { User, Check, Copy } from '@/components/ui/icons'
 import { fallbackText, turnUsageText } from '@/utils/turnUsage'
 import { AnswerFeedback } from '@/components/AnswerFeedback'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Card } from '@/components/ui/Card'
 import { onToolBlockKey } from '@/utils/toolBlockKeys'
 import type { TFunction } from 'i18next'
 import type { Message } from './types'
@@ -46,19 +49,20 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
   const notCopied = copyResult?.key === messageKey && !copyResult.ok
   // the ZIP being made, then what came of it until the next press: why none was made, or that some results are cut
   const [zip, setZip] = useState<{ busy: boolean; outcome: ExportOutcome | null }>({ busy: false, outcome: null })
+  const Bubble = message.role === 'user' ? Box : Card
   return (
     <div data-testid="chat-message" data-message-role={message.role} className={`flex gap-3 p-4 sm:p-5 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}>
       {message.role === 'user' ? (
-        <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-slate-700">
-          <User className="w-5 h-5 text-slate-300" />
+        <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-bg-neutral-weak">
+          <User className="w-5 h-5 text-fg-neutral-muted" />
         </div>
       ) : (
         <BrandIcon className="shrink-0 w-8 h-8" data-testid="assistant-avatar" />
       )}
-      <div
+      <Bubble
         onKeyDown={onToolBlockKey}
-        className={`min-w-0 flex-1 p-4 prose prose-invert prose-sm max-w-3xl overflow-x-auto ${
-          message.role === 'user' ? 'box bg-primary-600/15 border border-primary-400 text-ink' : 'card text-slate-100'
+        className={`min-w-0 flex-1 p-4 prose prose-invert prose-sm max-w-3xl overflow-x-auto text-fg-neutral ${
+          message.role === 'user' ? 'bg-bg-brand-solid/15 border border-fg-brand' : 'text-article-body'
         }`}
       >
         {(() => {
@@ -102,13 +106,13 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
                     ))}
                 {hasToolCalls && isWaitingForAnswer && (
                   <div className="flex gap-2 items-center py-3 mt-4">
-                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce motion-reduce:animate-none" />
+                    <div className="w-2 h-2 bg-bg-neutral-solid rounded-full animate-bounce motion-reduce:animate-none" />
                     <div
-                      className="w-2 h-2 bg-slate-400 rounded-full animate-bounce motion-reduce:animate-none"
+                      className="w-2 h-2 bg-bg-neutral-solid rounded-full animate-bounce motion-reduce:animate-none"
                       style={{ animationDelay: '0.1s' }}
                     />
                     <div
-                      className="w-2 h-2 bg-slate-400 rounded-full animate-bounce motion-reduce:animate-none"
+                      className="w-2 h-2 bg-bg-neutral-solid rounded-full animate-bounce motion-reduce:animate-none"
                       style={{ animationDelay: '0.2s' }}
                     />
                   </div>
@@ -118,18 +122,18 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
           } else if (message.role === 'assistant') {
             return (
               <div className="flex gap-2 items-center py-1">
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce motion-reduce:animate-none" />
+                <div className="w-2 h-2 bg-bg-neutral-solid rounded-full animate-bounce motion-reduce:animate-none" />
                 <div
-                  className="w-2 h-2 bg-slate-400 rounded-full animate-bounce motion-reduce:animate-none"
+                  className="w-2 h-2 bg-bg-neutral-solid rounded-full animate-bounce motion-reduce:animate-none"
                   style={{ animationDelay: '0.1s' }}
                 />
                 <div
-                  className="w-2 h-2 bg-slate-400 rounded-full animate-bounce motion-reduce:animate-none"
+                  className="w-2 h-2 bg-bg-neutral-solid rounded-full animate-bounce motion-reduce:animate-none"
                   style={{ animationDelay: '0.2s' }}
                 />
                 {message.isTemporary && message.queued && (
-                  <span className="ml-1 text-sm text-notice-text-waiting" role="status" data-testid="chat-waiting-turn">
-                    {t('aiChat.waitingTurn', { defaultValue: 'Waiting for a turn — another question is running' })}
+                  <span className="ml-1 text-sm text-fg-neutral-muted" role="status" data-testid="chat-waiting-turn">
+                    {t('aiChat.waitingTurn', { defaultValue: 'Waiting for a turn: another question is running' })}
                   </span>
                 )}
               </div>
@@ -147,7 +151,7 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
           >
             <div className="min-h-0 overflow-hidden">
               {fallback && (
-                <p className="mt-2 text-[11px] text-slate-400" data-testid="turn-fallback">{fallback}</p>
+                <p className="mt-2 text-t1 text-fg-neutral-muted" data-testid="turn-fallback">{fallback}</p>
               )}
               <div
                 className={`mt-3 flex min-h-7 flex-wrap justify-end gap-2 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
@@ -157,30 +161,29 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
                 data-testid="message-actions"
               >
                 {usage && (
-                  <span className="mr-auto self-center text-[11px] text-slate-400" title={usage.title} data-testid="turn-usage">
+                  <span className="mr-auto self-center text-t1 text-fg-neutral-muted" title={usage.title} data-testid="turn-usage">
                     {usage.text}
                   </span>
                 )}
                 {markable && <AnswerFeedback sessionId={sessionId!} messageId={message.id!} />}
                 {showCopyButton && (
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
                       onCopy(message, messageKey)
                     }}
-                    className="btn-row flex items-center gap-1 px-2.5 py-1 text-xs"
+                    prefixIcon={isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     title={isCopied ? t('aiChat.copied') : notCopied ? t('common.copyFailed') : t('aiChat.copyMessage')}
                     data-testid="chat-copy"
                   >
-                    {isCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{isCopied ? t('aiChat.copied') : notCopied ? t('common.notCopied') : t('aiChat.copyMessage')}</span>
-                  </button>
+                  </ActionButton>
                 )}
                 {message.content && message.toolCalls && message.toolCalls.length > 0 && (
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
@@ -188,26 +191,25 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
                       void onDownloadJson(message).then((outcome) => setZip({ busy: false, outcome }))
                     }}
                     disabled={zip.busy}
-                    aria-busy={zip.busy}
-                    className="btn-row px-2.5 py-1 text-xs disabled:opacity-60 disabled:cursor-wait"
+                    loading={zip.busy}
                     data-testid="result-zip-download"
                   >
                     {t('aiChat.resultZipDownload')}
-                  </button>
+                  </ActionButton>
                 )}
               </div>
               {zip.outcome?.kind === 'failed' && (
                 <ActionFailure error={zip.outcome.error} action="download" testId="result-zip-failed" className="mt-1 text-right text-xs" />
               )}
               {zip.outcome?.kind === 'cut' && (
-                <p className="mt-1 text-right text-xs text-amber-400" data-testid="result-zip-cut">
+                <p className="mt-1 text-right text-xs text-fg-warning" data-testid="result-zip-cut">
                   {t('aiChat.resultZipCut')}
                 </p>
               )}
             </div>
           </div>
         )}
-      </div>
+      </Bubble>
     </div>
   )
 })

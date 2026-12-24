@@ -28,8 +28,8 @@ describe('node status', () => {
   })
 
   it('draws each part as the Nodes list does', () => {
-    expect(nodeStatusParts('Ready,SchedulingDisabled').map(nodeStatusBadge)).toEqual(['badge-success', 'badge-warning'])
-    expect(nodeStatusParts('NotReady').map(nodeStatusBadge)).toEqual(['badge-error'])
-    expect(nodeStatusParts('Unknown,SchedulingDisabled').map(nodeStatusBadge)).toEqual(['badge-error', 'badge-warning'])
+    expect(nodeStatusParts('Ready,SchedulingDisabled').map(nodeStatusBadge)).toEqual(['positive', 'warning'])
+    expect(nodeStatusParts('NotReady').map(nodeStatusBadge)).toEqual(['critical'])
+    expect(nodeStatusParts('Unknown,SchedulingDisabled').map(nodeStatusBadge)).toEqual(['critical', 'warning'])
   })
 })

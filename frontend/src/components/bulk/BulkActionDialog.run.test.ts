@@ -37,13 +37,15 @@ function find(n: Node, id: string): Record<string, unknown> | null {
   if (!n || typeof n !== 'object') return null
   const p = n.props ?? {}
   if (p['data-testid'] === id) return p
-  return find(p.children as Node, id) ?? find(p.footer as Node, id)
+  const children = typeof p.children === 'function' ? (p.children as (ids: object) => Node)({ id: 'f' }) : (p.children as Node)
+  return find(children, id) ?? find(p.footer as Node, id)
 }
 function texts(n: Node): string {
   return Array.isArray(n) ? n.map(texts).join(' ') : n && typeof n === 'object' ? texts((n.props ?? {}).children as Node) : typeof n === 'string' || typeof n === 'number' ? String(n) : ''
 }
 const call = (p: Record<string, unknown> | null, name: string, arg?: unknown) => (p![name] as (a?: unknown) => void)(arg)
-const type = (tree: Node, id: string, value: string) => call(find(tree, id), 'onChange', { target: { value } })
+// the quantity picker hands over the text, a text box the event
+const type = (tree: Node, id: string, value: string) => call(find(tree, id), 'onChange', id === 'bulk-replicas' ? value : { target: { value } })
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms))
 
 const sent: { method?: string; url?: string; params?: Record<string, unknown> }[] = []

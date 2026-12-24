@@ -1,9 +1,15 @@
 import { useState, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Check, Search } from 'lucide-react'
+import { Search, ChevronDown } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Checkbox } from '@/components/ui/Checkbox'
+import Popover from '@/components/ui/Popover'
+import { SearchInput } from '@/components/ui/SearchInput'
 import { NON_LISTABLE } from './nonListable'
 import { withSearchTypes } from './apiResources'
-import { usePanelEscape } from '@/hooks/useDismiss'
+import { Divider } from '@/components/ui/Divider'
+import { ListHeader } from '@/components/ui/ListHeader'
 
 export interface ResourceTypeOption {
   name: string
@@ -45,7 +51,6 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const buttonRef = useRef<HTMLButtonElement>(null)
-  usePanelEscape(open, buttonRef, setOpen)
 
   const allResources = useMemo(() => {
     const extra = (extraResources ?? []).filter(r => !NON_LISTABLE.has(r.name) && (!r.verbs || r.verbs.includes('list')))
@@ -87,82 +92,70 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
 
   return (
     <div className="relative">
-      <button
+      <ActionButton
         ref={buttonRef}
+        size="small"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="btn btn-secondary h-9 flex items-center gap-2 text-sm"
+        prefixIcon={<Search className="w-4 h-4" />}
+        suffixIcon={<ChevronDown className={`w-4 h-4 text-fg-neutral-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />}
       >
-        <Search className="w-4 h-4 text-slate-400" />
         {t('advancedSearch.selectResources', 'Select resources')}
-        {selected.size > 0 && (
-          <span className="ml-1 px-1.5 py-0.5 badge badge-info">
-            {selected.size}
-          </span>
-        )}
-        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
-      </button>
+        {selected.size > 0 && <Badge tone="informative" className="ml-1">{selected.size}</Badge>}
+      </ActionButton>
 
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full left-0 mt-2 z-50 w-[22rem] max-w-[calc(100vw-2rem)] max-h-[70vh] menu p-0 overflow-hidden flex flex-col">
-            <div className="p-3 border-b border-slate-700">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder={t('advancedSearch.filterResources', 'Filter resources...')}
-                  value={filter}
-                  onChange={e => setFilter(e.target.value)}
-                  className="field w-full pl-9 pr-3 py-2"
-                  autoFocus
+      <Popover
+        open={open}
+        anchorRef={buttonRef}
+        onClose={() => setOpen(false)}
+        aria-label={t('advancedSearch.selectResources', 'Select resources')}
+        className="w-[22rem] max-w-[calc(100vw-2rem)]"
+      >
+        <div className="space-y-2 px-3 pb-2">
+          <SearchInput
+            size="small"
+            aria-label={t('advancedSearch.filterResources', 'Filter resources…')}
+            placeholder={t('advancedSearch.filterResources', 'Filter resources…')}
+            value={filter}
+            onValueChange={setFilter}
+            className="w-full"
+            autoFocus
+          />
+          <div className="flex gap-2">
+            <ActionButton size="xsmall" onClick={selectAll} className="flex-1 justify-center">
+              {t('advancedSearch.selectAll', 'Select all')}
+            </ActionButton>
+            <ActionButton size="xsmall" onClick={clearAll} className="flex-1 justify-center">
+              {t('advancedSearch.clearAll', 'Clear all')}
+            </ActionButton>
+          </div>
+        </div>
+        <div className="space-y-1 px-2">
+          <Divider tone="subtle" className="mb-2" />
+          {grouped.map(([group, resources]) => (
+            <div key={group}>
+              <ListHeader as="h4" className="px-2 py-1.5 text-xs [overflow-wrap:anywhere]">
+                {group}
+              </ListHeader>
+              {resources.map(r => (
+                <Checkbox
+                  key={r.type}
+                  data-testid={`search-type-${r.type}`}
+                  checked={selected.has(r.type)}
+                  onCheckedChange={() => toggle(r.type)}
+                  className="w-full px-2 py-1.5"
+                  label={
+                    <span className="flex w-full items-center gap-2">
+                      <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{r.kind}</span>
+                      {!r.namespaced && <Badge className="ml-auto shrink-0">{t('advancedSearch.clusterScoped', 'cluster')}</Badge>}
+                    </span>
+                  }
                 />
-              </div>
-              <div className="flex gap-2 mt-2">
-                <button onClick={selectAll} className="btn-row flex-1 justify-center">
-                  {t('advancedSearch.selectAll', 'Select all')}
-                </button>
-                <button onClick={clearAll} className="btn-row flex-1 justify-center">
-                  {t('advancedSearch.clearAll', 'Clear all')}
-                </button>
-              </div>
-            </div>
-            <div className="overflow-y-auto p-2 space-y-1">
-              {grouped.map(([group, resources]) => (
-                <div key={group}>
-                  <div className="px-2 py-1.5 text-xs font-semibold text-slate-500 [overflow-wrap:anywhere]">
-                    {group}
-                  </div>
-                  {resources.map(r => {
-                    const checked = selected.has(r.type)
-                    return (
-                      <button
-                        key={r.type}
-                        data-testid={`search-type-${r.type}`}
-                        onClick={() => toggle(r.type)}
-                        className={`menu-item py-1.5 ${checked ? 'bg-slate-700/50' : ''}`}
-                      >
-                        <div className={`w-4 h-4 shrink-0 rounded-(--seed-radius-r1) border-[1.5px] flex items-center justify-center ${
-                          checked ? 'border-transparent bg-[var(--acc-switch,var(--ui-brand))] text-(--ui-on-brand)' : 'border-slate-500 bg-(--ui-layer)'
-                        }`}>
-                          {checked && <Check className="w-3 h-3" />}
-                        </div>
-                        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{r.kind}</span>
-                        {!r.namespaced && (
-                          <span className="badge badge-neutral ml-auto shrink-0 px-1.5 py-0.5 text-[10px]">
-                            {t('advancedSearch.clusterScoped', 'cluster')}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
               ))}
             </div>
-          </div>
-        </>
-      )}
+          ))}
+        </div>
+      </Popover>
     </div>
   )
 }

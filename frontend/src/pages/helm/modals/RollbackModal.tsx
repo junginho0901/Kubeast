@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
-import { DialogClose } from '@/components/DialogClose'
-import { modalButton } from '@/components/modalStyles'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Box } from '@/components/ui/Box'
+import { Callout } from '@/components/ui/Callout'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
 import { announceDone, clearDone } from '@/services/createdNoticeStore'
@@ -16,9 +17,9 @@ import DiffView from './DiffView'
 export function NoManifestDiff({ canReveal }: { canReveal: boolean }) {
   const { t } = useTranslation()
   return (
-    <div className="box px-3 py-4 text-sm text-slate-300 break-words" data-testid="helm-rollback-no-diff">
+    <Box padding="none" className="px-3 py-4 text-sm text-fg-neutral-muted break-words" data-testid="helm-rollback-no-diff">
       {t(canReveal ? 'helmReleaseDetail.rollback.noChange' : 'helmReleaseDetail.rollback.noChangeMasked')}
-    </div>
+    </Box>
   )
 }
 
@@ -55,7 +56,7 @@ export default function RollbackModal({
       setError(null)
     },
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.dryRunFailed', 'dry-run failed'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.dryRunFailed', 'The preview (dry run) failed. Try again.'))
     },
   })
 
@@ -75,7 +76,7 @@ export default function RollbackModal({
       onClose()
     },
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.rollbackFailed', 'rollback failed'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.rollbackFailed', 'The rollback failed. Check the release history.'))
     },
   })
 
@@ -92,56 +93,40 @@ export default function RollbackModal({
   const applying = applyMutation.isPending
 
   return (
-    <ModalOverlay onClose={applying ? () => undefined : onClose}>
-      <div
-        className="dialog relative p-6 w-full max-w-3xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="dialog-title mb-1 pr-10">
-          {t('helmReleaseDetail.rollback.title', { rev: targetRevision })}
-        </h3>
-        <p className="text-sm text-slate-400 mb-4 break-words">
-          {t('helmReleaseDetail.rollback.subtitle', { namespace, name })}
-        </p>
-
-        {loading ? (
-          <div className="flex items-center justify-center py-10 text-slate-400">
-            <Loader2 className="w-5 h-5 animate-spin" />
-          </div>
-        ) : error ? (
-          <div className="callout callout-critical block px-3 py-2 break-words">
-            {error}
-          </div>
-        ) : noChange ? (
-          <NoManifestDiff canReveal={has('resource.secret.reveal')} />
-        ) : (
-          <DiffView diff={diff} />
-        )}
-
-        <div className="flex flex-wrap justify-end gap-2 mt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={applying}
-            className={modalButton.cancel}
-          >
-            {t('helmReleaseDetail.rollback.cancel')}
-          </button>
-          <button
-            type="button"
-            data-testid="helm-rollback-confirm"
-            onClick={() => applyMutation.mutate()}
-            disabled={loading || applying || !!error}
-            className={modalButton.danger}
-          >
-            {applying && <Loader2 className="w-4 h-4 animate-spin" />}
-            {applying
-              ? t('helmReleaseDetail.rollback.applying')
-              : t('helmReleaseDetail.rollback.apply')}
-          </button>
-        </div>
-        <DialogClose onClose={onClose} disabled={applying} />
-      </div>
-    </ModalOverlay>
+    <Dialog
+      title={t('helmReleaseDetail.rollback.title', { rev: targetRevision })}
+      subtitle={t('helmReleaseDetail.rollback.subtitle', { namespace, name })}
+      size="lgs"
+      body="scroll"
+      onClose={onClose}
+      busy={applying}
+      footer={<>
+        <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={applying}>
+          {t('helmReleaseDetail.rollback.cancel')}
+        </ActionButton>
+        <ActionButton
+          size="small"
+          variant="criticalSolid"
+          data-testid="helm-rollback-confirm"
+          onClick={() => applyMutation.mutate()}
+          disabled={loading || applying || !!error}
+          progressWords loading={applying}
+        >
+          {applying
+            ? t('helmReleaseDetail.rollback.applying')
+            : t('helmReleaseDetail.rollback.apply')}
+        </ActionButton>
+      </>}
+    >
+      {loading ? (
+        <LoadingSection size={24} />
+      ) : error ? (
+        <Callout tone="critical">{error}</Callout>
+      ) : noChange ? (
+        <NoManifestDiff canReveal={has('resource.secret.reveal')} />
+      ) : (
+        <DiffView diff={diff} />
+      )}
+    </Dialog>
   )
 }

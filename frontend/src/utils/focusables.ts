@@ -4,9 +4,10 @@ const FOCUSABLE = [
 ].join(',')
 
 // The visible elements Tab can reach inside root, in order. A control with a negative tabIndex is one the browser's Tab
-// skips, such as the hidden input Monaco puts after its editor, so it is not counted as a place Tab goes next.
+// skips, such as the hidden input Monaco puts after its editor, and one inside an inert box (a folded menu group), so
+// neither is counted as a place Tab goes next.
 export function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0)
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest?.('[inert]'))
 }
 
 // Where a window's focus goes as it opens: the Tab stop marked `data-initial-focus` (a confirm's Cancel, its least

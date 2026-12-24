@@ -2,9 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
+import { Search } from '@/components/ui/icons'
 
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { DialogOverlay } from '@/components/ui/Dialog'
 import { useCluster } from '@/contexts/ClusterContext'
 import { isImeKey } from '@/utils/ime'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
@@ -20,6 +20,7 @@ import { readPods } from './podSearch'
 import { readRecent, rememberRecent } from './recent'
 import { fromParam } from '../detailParam'
 import type { GoToAction, GoToGroup, GoToItem } from './types'
+import { DialogSurface } from '@/components/ui/DialogSurface'
 
 // The Go to window (Ctrl+K, ⌘K on a Mac): one box that finds a screen, a cluster, a kind, a dashboard or a pod and goes
 // there. A choice only goes; nothing here deletes, restarts or changes. What is typed reads one thing: the pods' index (from
@@ -154,10 +155,10 @@ export default function GoToWindow({ screens, moduleSources, onClose }: {
 
   let index = -1
   return (
-    <ModalOverlay onClose={onClose} label="Go to">
-      <div role="dialog" aria-modal="true" aria-label="Go to" data-testid="goto-window" className="flex max-h-[min(34rem,calc(100vh-2rem))] w-full max-w-xl flex-col dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
-          <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
+    <DialogOverlay onClose={onClose} label="Go to">
+      <DialogSurface role="dialog" aria-modal="true" aria-label="Go to" data-testid="goto-window" className="flex max-h-[min(34rem,calc(100vh-2rem))] w-full max-w-xl flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 border-b border-stroke-neutral-muted px-4 py-3">
+          <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-fg-neutral-muted" />
           <input
             data-initial-focus=""
             data-testid="goto-input"
@@ -173,19 +174,19 @@ export default function GoToWindow({ screens, moduleSources, onClose }: {
             placeholder={t('goto.placeholder')}
             onChange={(e) => { setQuery(e.target.value); setChosen({ index: 0, id: null }) }}
             onKeyDown={onKeyDown}
-            className="w-full bg-transparent text-sm text-ink placeholder:text-slate-400 focus:outline-hidden"
+            className="w-full bg-transparent text-sm text-fg-neutral placeholder:text-fg-neutral-muted focus:outline-hidden"
           />
         </div>
         <div ref={listRef} id={listId} role="listbox" aria-label="Go to" data-testid="goto-list" className="min-h-0 flex-1 overflow-y-auto py-1">
           {groups.map((g) => (
             <div key={g.id} role="group" aria-label={g.title} data-testid={`goto-group-${g.id}`}>
-              <div aria-hidden="true" className="px-4 pb-1 pt-2 text-[11px] font-semibold text-slate-400">{g.title}</div>
+              <div aria-hidden="true" className="px-4 pb-1 pt-2 text-t1 font-semibold text-fg-neutral-muted">{g.title}</div>
               {g.items.map((item) => {
                 index += 1
                 const i = index
                 return <Row key={item.id} id={`${listId}-${i}`} item={item} selected={i === at} onHover={() => setActive(i)} onPick={() => run(item.action)} />
               })}
-              {g.note && <p aria-hidden="true" data-testid={`goto-note-${g.id}`} className={`px-4 py-1.5 text-xs ${g.note.kind === 'failed' || g.note.kind === 'refused' || g.note.kind === 'partial' ? 'text-amber-300' : 'text-slate-400'}`}>{g.note.text}</p>}
+              {g.note && <p aria-hidden="true" data-testid={`goto-note-${g.id}`} className={`px-4 py-1.5 text-xs ${g.note.kind === 'failed' || g.note.kind === 'refused' || g.note.kind === 'partial' ? 'text-fg-warning-contrast' : 'text-fg-neutral-muted'}`}>{g.note.text}</p>}
             </div>
           ))}
           {advanced && (() => {
@@ -197,14 +198,14 @@ export default function GoToWindow({ screens, moduleSources, onClose }: {
               </div>
             )
           })()}
-          {groups.length === 0 && !advanced && <p aria-hidden="true" className="px-4 py-3 text-sm text-slate-400">{t('goto.nothing', { defaultValue: 'Nothing to go to.' })}</p>}
+          {groups.length === 0 && !advanced && <p aria-hidden="true" className="px-4 py-3 text-sm text-fg-neutral-muted">{t('goto.nothing', { defaultValue: 'Nothing to go to.' })}</p>}
         </div>
         {/* a listbox holds only options and groups, so what is said about the list is said beside it */}
         <p role="status" className="sr-only" data-testid="goto-said">
           {groups.length === 0 && !advanced ? t('goto.nothing', { defaultValue: 'Nothing to go to.' }) : groups.flatMap((g) => (g.note ? [`${g.title}: ${g.note.text}`] : [])).join('. ')}
         </p>
-      </div>
-    </ModalOverlay>
+      </DialogSurface>
+    </DialogOverlay>
   )
 }
 
@@ -217,10 +218,10 @@ function Row({ id, item, selected, onHover, onPick }: { id: string; item: GoToIt
       data-testid="goto-option"
       onMouseMove={onHover}
       onClick={onPick}
-      className={`flex cursor-pointer items-baseline gap-3 px-4 py-2 text-sm ${selected ? 'bg-slate-700 text-ink' : 'text-slate-200'}`}
+      className={`flex cursor-pointer items-baseline gap-3 px-4 py-2 text-sm ${selected ? 'bg-bg-neutral-weak text-fg-neutral' : 'text-fg-neutral'}`}
     >
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.detail && <span className="max-w-[45%] shrink-0 truncate text-xs text-slate-400">{item.detail}</span>}
+      {item.detail && <span className="max-w-[45%] shrink-0 truncate text-xs text-fg-neutral-muted">{item.detail}</span>}
     </div>
   )
 }

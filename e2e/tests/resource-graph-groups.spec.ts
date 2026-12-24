@@ -237,9 +237,9 @@ test.describe('Resource Graph — pod groups', () => {
     const groups = page.getByTestId('graph-group')
     await expect(groups).toHaveCount(4, { timeout: 30_000 })
     const web = podsOf('ReplicaSet', 'web-', healthy)
-    await page.getByPlaceholder('Search resources...').fill(web[5])
+    await page.getByPlaceholder('Search resources…').fill(web[5])
     await expect(groups.filter({ hasText: 'ReplicaSet' })).toContainText('1 match')
-    await page.getByPlaceholder('Search resources...').fill('')
+    await page.getByPlaceholder('Search resources…').fill('')
 
     await groups.filter({ hasText: 'ReplicaSet' }).click()
     await page.getByTestId('pod-group-expand').click()

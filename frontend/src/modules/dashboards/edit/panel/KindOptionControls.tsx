@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { TextField } from '@/components/ui/TextField'
+
 import type { PanelForm } from '../draft'
 import { FieldSelect, Toggle } from '../controls'
 import { Field, type FieldIds } from '../fields'
-import { inputClass } from '../formText'
 import { isActive, optionsBag, rawIn, shownValue, typedNumber, valueToWrite, withOption, type OptionDef } from './optionTable'
 
 // The controls of one group of a panel kind's options (legend, tooltip, draw style, axes, …), made from the table in
@@ -17,7 +19,7 @@ import { isActive, optionsBag, rawIn, shownValue, typedNumber, valueToWrite, wit
 function NumberBox({ ids, def, shown, disabled, placeholder, write, testId }: { ids: FieldIds; def: OptionDef; shown: string; disabled: boolean; placeholder: string; write: (v: unknown) => void; testId: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   return (
-    <input
+    <TextField size="small"
       {...ids}
       type="text"
       inputMode="decimal"
@@ -33,7 +35,7 @@ function NumberBox({ ids, def, shown, disabled, placeholder, write, testId }: { 
         if (draft !== null) write(valueToWrite(def, draft))
         setDraft(null)
       }}
-      className={inputClass}
+      className="w-full min-w-0"
       data-testid={testId}
     />
   )
@@ -43,7 +45,7 @@ function NumberBox({ ids, def, shown, disabled, placeholder, write, testId }: { 
 function NamesBox({ ids, shown, disabled, placeholder, write, testId }: { ids: FieldIds; shown: string; disabled: boolean; placeholder: string; write: (v: string) => void; testId: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   return (
-    <input
+    <TextField size="small"
       {...ids}
       type="text"
       disabled={disabled}
@@ -51,7 +53,7 @@ function NamesBox({ ids, shown, disabled, placeholder, write, testId }: { ids: F
       placeholder={placeholder}
       onChange={(e) => { setDraft(e.target.value); write(e.target.value) }}
       onBlur={() => setDraft(null)}
-      className={inputClass}
+      className="w-full min-w-0"
       data-testid={testId}
     />
   )
@@ -83,21 +85,19 @@ export default function KindOptions({ form, defs, update }: { form: PanelForm; d
           return (
             <Field key={def.id} label={label(def)} hint={held.length === 0 ? t('dashboards.edit.wb.autoValue', { value: t(`dashboards.edit.opt.${def.id}Empty`, { defaultValue: def.fallback === '' ? t('dashboards.edit.optv.none') : word(String(def.fallback)) }) }) : undefined}>
               {() => (
-                <div className="flex flex-wrap gap-1" role="group" aria-label={label(def)} data-testid={testId}>
+                <ChipGroup aria-label={label(def)} data-testid={testId}>
                   {[...new Set([...(def.choices ?? []), ...held])].map((c) => (
-                    <button
+                    <Chip
                       key={c}
-                      type="button"
-                      aria-pressed={held.includes(c)}
+                      selected={held.includes(c)}
                       disabled={off}
                       onClick={() => write(def, valueToWrite(def, held.includes(c) ? held.filter((x) => x !== c) : [...held, c]))}
-                      className="chip px-2.5 text-xs"
                       data-testid={`${testId}-${c}`}
                     >
                       {word(c)}
-                    </button>
+                    </Chip>
                   ))}
-                </div>
+                </ChipGroup>
               )}
             </Field>
           )
@@ -130,14 +130,14 @@ export default function KindOptions({ form, defs, update }: { form: PanelForm; d
           return (
             <Field key={def.id} label={label(def)}>
               {(ids) => (
-                <input
+                <TextField size="small"
                   {...ids}
                   type="text"
                   disabled={off}
                   value={shown as string}
                   placeholder={t('dashboards.edit.wb.autoValue', { value: String(def.fallback === '' ? t('dashboards.edit.wb.auto') : def.fallback) })}
                   onChange={(e) => write(def, valueToWrite(def, e.target.value))}
-                  className={inputClass}
+                  className="w-full min-w-0"
                   data-testid={testId}
                 />
               )}
@@ -151,7 +151,7 @@ export default function KindOptions({ form, defs, update }: { form: PanelForm; d
           <div key={def.id} className="flex flex-col gap-2">
             <Field label={label(def)} hint={def.type === 'nullsGap' ? t('dashboards.edit.opt.draw.nullsHint') : undefined}>
               {(ids) => (
-                <FieldSelect
+                <FieldSelect size="small"
                   ids={ids}
                   value={value}
                   disabled={off}
@@ -164,13 +164,13 @@ export default function KindOptions({ form, defs, update }: { form: PanelForm; d
             {def.type === 'nullsGap' && value === 'gap' && (
               <Field label={t('dashboards.edit.opt.draw.nullsGap')}>
                 {(ids) => (
-                  <input
+                  <TextField size="small"
                     {...ids}
                     type="text"
                     inputMode="numeric"
                     value={typeof raw === 'number' ? String(raw) : ''}
                     onChange={(e) => write(def, valueToWrite(def, 'gap', Number(e.target.value)))}
-                    className={inputClass}
+                    className="w-full min-w-0"
                     data-testid={`${testId}-gap`}
                   />
                 )}

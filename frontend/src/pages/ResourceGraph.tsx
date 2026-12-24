@@ -12,7 +12,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Info, ShieldAlert } from 'lucide-react'
+import { Info, ShieldAlert } from '@/components/ui/icons'
 import { api, isForbiddenError, ResourceGraphNode, type TrafficEnd, type TrafficLine, type TrafficResult } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useConfirm } from '@/services/confirm'
@@ -54,6 +54,11 @@ import { pathTo, type PathStep } from './resource-graph/graphPath'
 import { TimingsPanel } from './resource-graph/TimingsPanel'
 import { now, recordTiming } from './resource-graph/graphTimings'
 import { isPeer, lineColorFor, metricsFailure, openableEnd, pickedLine, trafficParams, trafficSources, type GraphView, type LineCheck, type TrafficSource } from './resource-graph/traffic'
+import { ActionButton } from '@/components/ui/ActionButton'
+import HoverCard from '@/components/ui/HoverCard'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Divider } from '@/components/ui/Divider'
 
 const edgeTypes = { routed: RoutedEdge }
 
@@ -535,7 +540,7 @@ export default function ResourceGraph() {
     // every pod a box: past a few thousand the layout takes long, said once
     if (podCounts.pods > 2000 && !(await confirm({
       title: t('resourceGraph.group.expandAllTitle', 'Draw every pod'),
-      message: t('resourceGraph.group.expandAllMessage', { defaultValue: 'The graph will draw {{n}} pods one by one, which can be slow.', n: podCounts.pods }),
+      message: t('resourceGraph.group.expandAllMessage', { defaultValue: 'Pods the graph will draw one by one: {{n}}. This can be slow.', n: podCounts.pods }),
       confirmLabel: t('resourceGraph.group.expandAllConfirm', 'Draw them'),
     }))) return
     setGroupPods(false)
@@ -606,83 +611,75 @@ export default function ResourceGraph() {
       <div className="flex-1 relative" style={{ minHeight: 0 }}>
         {timingsOpen && <TimingsPanel onClose={() => setTimingsOpen(false)} />}
         {!hasSelection ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400">
+          <div className="w-full h-full flex flex-col items-center justify-center text-fg-neutral-muted">
             <div className="w-full max-w-lg px-5 py-6 text-center">
               <div className="text-6xl mb-6 opacity-30">🔗</div>
-              <h2 className="text-3xl font-semibold text-ink mb-3">{t('resourceGraph.title', 'Resource Graph')}</h2>
-              <p className="text-sm text-slate-400 mb-6 leading-relaxed">
+              <h2 className="text-screen-title text-fg-neutral mb-3">{t('resourceGraph.title', 'Resource Graph')}</h2>
+              <p className="text-sm text-fg-neutral-muted mb-6 leading-relaxed">
                 {t('resourceGraph.emptyDesc1')}<br />
                 {t('resourceGraph.emptyDesc2')}<br />
                 {t('resourceGraph.emptyDesc3')}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8 text-xs">
-                <div className="p-3 border-t border-hairline">
+                <div className="p-3 border-t border-stroke-neutral-muted">
                   <div className="text-lg mb-1">📊</div>
-                  <div className="text-slate-300 font-medium">{t('resourceGraph.featureGroupingTitle')}</div>
-                  <div className="text-slate-500 mt-1 whitespace-pre-line">{t('resourceGraph.featureGroupingDesc')}</div>
+                  <div className="text-fg-neutral font-medium">{t('resourceGraph.featureGroupingTitle')}</div>
+                  <div className="text-fg-neutral-subtle mt-1 whitespace-pre-line">{t('resourceGraph.featureGroupingDesc')}</div>
                 </div>
-                <div className="p-3 border-t border-hairline">
+                <div className="p-3 border-t border-stroke-neutral-muted">
                   <div className="text-lg mb-1">🔍</div>
-                  <div className="text-slate-300 font-medium">{t('resourceGraph.featureFilteringTitle')}</div>
-                  <div className="text-slate-500 mt-1 whitespace-pre-line">{t('resourceGraph.featureFilteringDesc')}</div>
+                  <div className="text-fg-neutral font-medium">{t('resourceGraph.featureFilteringTitle')}</div>
+                  <div className="text-fg-neutral-subtle mt-1 whitespace-pre-line">{t('resourceGraph.featureFilteringDesc')}</div>
                 </div>
-                <div className="p-3 border-t border-hairline">
+                <div className="p-3 border-t border-stroke-neutral-muted">
                   <div className="text-lg mb-1">👆</div>
-                  <div className="text-slate-300 font-medium">{t('resourceGraph.featureInteractionTitle')}</div>
-                  <div className="text-slate-500 mt-1 whitespace-pre-line">{t('resourceGraph.featureInteractionDesc')}</div>
+                  <div className="text-fg-neutral font-medium">{t('resourceGraph.featureInteractionTitle')}</div>
+                  <div className="text-fg-neutral-subtle mt-1 whitespace-pre-line">{t('resourceGraph.featureInteractionDesc')}</div>
                 </div>
               </div>
               {namespacesFailed && (
-                <p className="mb-3 text-sm text-notice-text-failed break-words" data-testid="resource-graph-namespaces-failed">
+                <p className="mb-3 text-sm text-fg-critical break-words" data-testid="resource-graph-namespaces-failed">
                   {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: namespacesFailed })}
                 </p>
               )}
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-fg-neutral-subtle">
                 {t('resourceGraph.selectNamespaceHint')}
               </p>
             </div>
           </div>
         ) : graphError && !graphData ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid={graphRefused ? 'resource-graph-refused' : 'resource-graph-error'}>
-            <Info className="w-12 h-12 mb-3" />
-            <p className="text-sm">
-              {graphErrorText}
-            </p>
-            <button
-              type="button"
-              onClick={() => void refetchGraph()}
-              className="btn btn-secondary mt-3 text-sm"
-            >
-              {t('common.retry', { defaultValue: 'Retry' })}
-            </button>
-          </div>
+          <ResultSection
+            size="large"
+            className="h-full justify-center"
+            data-testid={graphRefused ? 'resource-graph-refused' : 'resource-graph-error'}
+            icon={<Info />}
+            title={graphErrorText}
+            action={
+              <ActionButton onClick={() => void refetchGraph()}>
+                {t('common.retry', { defaultValue: 'Retry' })}
+              </ActionButton>
+            }
+          />
         ) : isLoading || !layoutReady || (view !== 'structure' && trafficQuery.isLoading) ? (
-          <div className="w-full h-full flex items-center justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
-          </div>
+          <LoadingSection className="h-full justify-center" />
         ) : relatedOn && relatedDrawn && relatedDrawn.counts.matched === 0 ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid="related-none">
-            <Info className="w-12 h-12 mb-3" />
-            <p className="text-sm">{t('resourceGraph.noMatch', 'Nothing matched, so there is nothing to show with related boxes.')}</p>
-          </div>
+          <ResultSection size="large" className="h-full justify-center" data-testid="related-none" icon={<Info />} title={t('resourceGraph.noMatch', 'Nothing matched, so there is nothing to show with related boxes.')} />
         ) : view === 'traffic' && nodes.length === 0 ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid="traffic-empty">
-            <Info className="w-12 h-12 mb-3" />
-            <p className="text-sm max-w-md text-center">
-              {trafficErrorText
-                ? trafficErrorText
-                : !source && metricsDownText
-                  ? metricsDownText
-                  : trafficQuery.data && !trafficQuery.data.available
-                    ? t(`resourceGraph.traffic.unavailable.${trafficQuery.data.reason}`, unavailableText[trafficQuery.data.reason ?? 'no_metrics'])
-                    : t('resourceGraph.traffic.none', 'No traffic between these namespaces’ workloads in what was read.')}
-            </p>
-          </div>
+          <ResultSection
+            size="large"
+            className="h-full justify-center"
+            data-testid="traffic-empty"
+            icon={<Info />}
+            title={trafficErrorText
+              ? trafficErrorText
+              : !source && metricsDownText
+                ? metricsDownText
+                : trafficQuery.data && !trafficQuery.data.available
+                  ? t(`resourceGraph.traffic.unavailable.${trafficQuery.data.reason}`, unavailableText[trafficQuery.data.reason ?? 'no_metrics'])
+                  : t('resourceGraph.traffic.none', 'No traffic between these namespaces’ workloads in what was read.')}
+          />
         ) : nodeCount === 0 ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400">
-            <Info className="w-12 h-12 mb-3" />
-            <p className="text-sm">{t('resourceGraph.noData', 'No resources found')}</p>
-          </div>
+          <ResultSection size="large" className="h-full justify-center" icon={<Info />} title={t('resourceGraph.noData', 'No resources found.')} />
         ) : (
           <div style={{ width: '100%', height: '100%' }} className="[&_.react-flow\_\_attribution]:hidden!">
             <ReactFlow
@@ -716,7 +713,7 @@ export default function ResourceGraph() {
             >
               <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--color-slate-700)" />
               {/* bottom centre: the legend holds the bottom-left corner and the traffic panel the right edge */}
-              <Controls position="bottom-center" orientation="horizontal" className="overflow-hidden rounded-full! px-1! border! border-control! bg-slate-800! [&>button]:bg-slate-800! [&>button]:border-hairline! [&>button]:text-ink! [&>button:hover]:bg-slate-700!" />
+              <Controls position="bottom-center" orientation="horizontal" className="overflow-hidden rounded-full! px-1! border! border-stroke-neutral-weak! bg-bg-layer-default! [&>button]:bg-bg-layer-default! [&>button]:border-stroke-neutral-muted! [&>button]:text-fg-neutral! [&>button:hover]:bg-bg-neutral-weak!" />
               <MiniMap
                 className="max-md:hidden!"
                 nodeColor={node => {
@@ -731,13 +728,17 @@ export default function ResourceGraph() {
         )}
 
         {hasSelection && forbiddenKinds.length > 0 && (
-          <div
-            className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 max-w-[calc(100%-24px)] hovercard px-3 py-1.5 text-amber-300 break-words shadow-sm"
+          <HoverCard
+            interactive
+            x={0}
+            y={12}
+            style={{ left: '50%' }}
+            className="!z-10 -translate-x-1/2 flex items-center gap-2 w-max max-w-[calc(100%-24px)] px-3 py-1.5 text-fg-warning-contrast break-words shadow-sm"
             data-testid="resource-graph-forbidden"
           >
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
+            <ShieldAlert className="h-4 w-4 shrink-0 text-fg-warning-contrast" />
             {t('common.forbiddenEmpty', { resource: forbiddenKinds.join(', '), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })}
-          </div>
+          </HoverCard>
         )}
 
         {/* Traffic: what was read and what the lines leave out */}
@@ -775,16 +776,17 @@ export default function ResourceGraph() {
             has nothing to decode and the panel overlapped its cards at 1024px),
             and collapsible to a single line */}
         {(graphData?.nodes?.length ?? 0) > 0 && (
-        <div className="hovercard absolute bottom-4 left-4 p-3 text-xs space-y-1.5 z-10 max-h-[calc(100%-32px)] overflow-y-auto">
-          <button
-            type="button"
+        <HoverCard interactive className="!z-10 bottom-4 left-4 p-3 text-xs space-y-1.5 z-10 max-h-[calc(100%-32px)] overflow-y-auto">
+          <ActionButton
+            variant="ghost"
+            size="tiny"
             onClick={() => setLegendOpen((v) => !v)}
-            className="w-full min-h-7 flex items-center justify-between gap-3 rounded-sm font-medium text-slate-300 hover:text-ink"
+            className="w-full min-h-7 justify-between gap-3 px-0!"
             aria-expanded={legendOpen}
           >
             <span>{t('resourceGraph.legend', 'Legend')}</span>
-            <span className="text-slate-500">{legendOpen ? '−' : '+'}</span>
-          </button>
+            <span>{legendOpen ? '−' : '+'}</span>
+          </ActionButton>
           {legendOpen && view !== 'traffic' && ALL_EDGE_TYPES.filter(type => edgeTypeFilters.has(type)).slice(0, 7).map(type => {
             const style = edgeStyles[type]
             const stroke = edgeStroke(type, colorMode)
@@ -794,26 +796,27 @@ export default function ResourceGraph() {
                   <line x1="0" y1="4" x2="20" y2="4" stroke={stroke} strokeWidth="2" strokeDasharray={style.strokeDasharray || ''} />
                   <polygon points="20,1 24,4 20,7" fill={stroke} />
                 </svg>
-                <span className="text-slate-400">{edgeLabel(type, (k, f) => t(k, f))}</span>
+                <span className="text-fg-neutral-muted">{edgeLabel(type, (k, f) => t(k, f))}</span>
               </div>
             )
           })}
           {legendOpen && traffic && (
-          <div className="border-t border-hairline pt-1.5 mt-1.5 space-y-1" data-testid="traffic-legend">
+          <div className="mt-1.5 space-y-1" data-testid="traffic-legend">
+            <Divider className="mb-1.5" />
             {(['allowed', 'mixed', 'dropped'] as const).map((st) => (
               <div key={st} className="flex items-center gap-2">
                 <svg width="24" height="8" className="shrink-0">
                   <line x1="0" y1="4" x2="20" y2="4" stroke={lineColorFor(st, colorMode)} strokeWidth="2.5" strokeDasharray={st === 'dropped' ? '6 4' : ''} />
                   <polygon points="20,1 24,4 20,7" fill={lineColorFor(st, colorMode)} />
                 </svg>
-                <span className="text-slate-400">{t(`resourceGraph.traffic.legend.${st}`, legendText[st])}</span>
+                <span className="text-fg-neutral-muted">{t(`resourceGraph.traffic.legend.${st}`, legendText[st])}</span>
               </div>
             ))}
             <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm border-2 border-dashed border-slate-500" />
-              <span className="text-slate-400">{t('resourceGraph.traffic.legend.peer', 'not in this graph')}</span>
+              <span className="w-3 h-3 rounded-sm border-2 border-dashed border-stroke-neutral-contrast" />
+              <span className="text-fg-neutral-muted">{t('resourceGraph.traffic.legend.peer', 'not in this graph')}</span>
             </div>
-            <div className="text-slate-500 max-w-[160px]">
+            <div className="text-fg-neutral-subtle max-w-[160px]">
               {traffic.source === 'relay'
                 ? t('resourceGraph.traffic.legend.unitRelay', 'port · number of flows')
                 : t('resourceGraph.traffic.legend.unitMetrics', 'number = TCP connections · ✕ dropped packets')}
@@ -821,28 +824,29 @@ export default function ResourceGraph() {
           </div>
           )}
           {legendOpen && (
-          <div className="border-t border-hairline pt-1.5 mt-1.5 space-y-1">
+          <div className="mt-1.5 space-y-1">
+            <Divider className="mb-1.5" />
             {podCounts.groups > 0 && (
               <div className="flex items-center gap-2" data-testid="legend-group">
-                <span className="flex w-3 flex-wrap gap-px">{[0, 1, 2, 3].map((i) => <span key={i} className="block h-[3px] w-[5px] bg-green-500" />)}</span>
-                <span className="text-slate-400 max-w-[160px]">{t('resourceGraph.group.legend', 'Pod group (healthy, same lines)')}</span>
+                <span className="flex w-3 flex-wrap gap-px">{[0, 1, 2, 3].map((i) => <span key={i} className="block h-[3px] w-[5px] bg-bg-positive-solid" />)}</span>
+                <span className="text-fg-neutral-muted max-w-[160px]">{t('resourceGraph.group.legend', 'Pod group (healthy, same lines)')}</span>
               </div>
             )}
             <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm border-2 border-green-500" />
-              <span className="text-slate-400">{t('resourceGraph.legendRunning', 'Running / Active')}</span>
+              <span className="w-3 h-3 rounded-sm border-2 border-stroke-positive-solid" />
+              <span className="text-fg-neutral-muted">{t('resourceGraph.legendRunning', 'Running / Active')}</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm border-2 border-yellow-500" />
-              <span className="text-slate-400">{t('resourceGraph.legendPending', 'Pending')}</span>
+              <span className="w-3 h-3 rounded-sm border-2 border-stroke-warning-solid" />
+              <span className="text-fg-neutral-muted">{t('resourceGraph.legendPending', 'Pending')}</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm border-2 border-red-500" />
-              <span className="text-slate-400">{t('resourceGraph.legendFailed', 'Failed / Error')}</span>
+              <span className="w-3 h-3 rounded-sm border-2 border-stroke-critical-solid" />
+              <span className="text-fg-neutral-muted">{t('resourceGraph.legendFailed', 'Failed / Error')}</span>
             </div>
           </div>
           )}
-        </div>
+        </HoverCard>
         )}
       </div>
     </div>
@@ -882,9 +886,9 @@ function TrafficStatus({ error, result, selfLoops }: { error?: string; result?: 
   }
   if (lines.length === 0) return null
   return (
-    <div className="absolute top-3 left-3 z-10 max-w-[min(28rem,calc(100%-24px))] hovercard px-3 py-2 space-y-0.5 break-words shadow-sm" data-testid="traffic-status">
-      {lines.map((l) => <p key={l.key} className={l.warn ? 'text-amber-300' : 'text-slate-300'} data-testid={`traffic-status-${l.key}`}>{l.text}</p>)}
-    </div>
+    <HoverCard interactive x={12} y={12} className="!z-10 w-max max-w-[min(28rem,calc(100%-24px))] px-3 py-2 space-y-0.5 break-words shadow-sm" data-testid="traffic-status">
+      {lines.map((l) => <p key={l.key} className={l.warn ? 'text-fg-warning-contrast' : 'text-fg-neutral'} data-testid={`traffic-status-${l.key}`}>{l.text}</p>)}
+    </HoverCard>
   )
 }
 

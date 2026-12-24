@@ -1,9 +1,13 @@
 import { exploreKeyTarget, listenExplore, listenInspect } from './viewWiring'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
+import { Accordion } from '@/components/ui/Accordion'
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { placesVersion, subscribePlaces } from './transforms/places'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { CircleAlert, Funnel, Info, Library, LoaderCircle, Timer, TriangleAlert, X } from 'lucide-react'
+import { CircleAlert, Funnel, Info, Library, Timer, TriangleAlert, X } from '@/components/ui/icons'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
 
 import { isDrawn, type Panel } from './model'
 import { variablesKey } from './bigPicture'
@@ -65,6 +69,7 @@ import { drawnSeries, readWriting } from './ai/analysis/units'
 import { HealthStrip } from './ai/analysis/AnalysisLayer'
 import { healthBands, healthOffered, healthSegments } from './ai/analysis/health'
 import { customOf, thresholdsShownOf } from './panels/timeseries'
+import HelpBubble from '@/components/ui/HelpBubble'
 
 // The kinds a drawing stands for, whose values the panel menu can show as a table instead (the drawing's text).
 const DRAWINGS = new Set(['timeseries'])
@@ -305,10 +310,10 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   let body
   if (panel.libraryPanel?.missing || panel.libraryPanel?.tooLarge) {
     // the library panel's content was not given: the panel says why, not "No data", which would say a query ran
-    body = <p className="text-xs text-slate-400" data-testid="panel-library-unread">{panel.libraryPanel.tooLarge ? t('dashboards.library.panelTooLarge') : t('dashboards.library.panelMissing')}</p>
+    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-library-unread">{panel.libraryPanel.tooLarge ? t('dashboards.library.panelTooLarge') : t('dashboards.library.panelMissing')}</p>
   } else if (!drawn) {
     const plugin = (panel.ext ?? {}).type
-    body = <p className="text-xs text-slate-400" data-testid="panel-not-drawn">{panel.kind === 'unsupported' ? t('dashboards.panel.plugin', { id: typeof plugin === 'string' ? plugin : '-' }) : t('dashboards.panel.notDrawn', { kind: panel.kind })}</p>
+    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-not-drawn">{panel.kind === 'unsupported' ? t('dashboards.panel.plugin', { id: typeof plugin === 'string' ? plugin : '-' }) : t('dashboards.panel.notDrawn', { kind: panel.kind })}</p>
   } else if (panel.kind === 'text') {
     body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} writeText={writeText} />
   } else if (selfRead) {
@@ -317,13 +322,13 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // a canvas of fixed shapes and texts has no query to wait for (none, or only the empty one Grafana leaves): it draws its elements, not "No data"
     body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} cluster={ctx.cluster} rowEnv={actions?.rowEnv} />
   } else if (!drawable || width === 0 || waitingStores) {
-    body = <p className="text-xs text-slate-400" data-testid="panel-waiting" />
+    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting" />
   } else if (far && !near && !dirty && visible === undefined) {
     // the chart's canvas is let go; the answer stays in the read's cache and the body below it keeps its size
     body = <div className="h-full" data-testid="panel-far" />
   } else if (transformed?.run?.waiting && !stale) {
     // the place table its transformations need is still on the way: no result half made is drawn
-    body = <p className="text-xs text-slate-400" data-testid="panel-waiting">{t('dashboards.panel.loading')}</p>
+    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{t('dashboards.panel.loading')}</p>
   } else if (stale || (read.result && panelState(read, storeAbsent) === 'shown' && !allNull)) {
     const kept = stale ? stale.result : read.result as PanelResult
     const drawnResult = topSeriesOf(resultToDraw(kept, read.result, transformed), Number((panel.ext ?? {}).topSeries) || 0)
@@ -351,55 +356,53 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     <section
       ref={nearRef}
       {...(headless ? { 'aria-label': name } : { 'aria-labelledby': titleId })}
-      className={`group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border ${(panel.ext ?? {}).transparent === true ? 'border-transparent bg-transparent' : 'border-(--ui-card-border) bg-slate-800'}${dim ? ' opacity-40 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none' : ''}`}
+      className={`group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border ${(panel.ext ?? {}).transparent === true ? 'border-transparent bg-transparent' : 'border-(--ui-card-border) bg-bg-layer-default'}${dim ? ' opacity-40 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none' : ''}`}
       data-alarm={alarmOnly ? alarm : undefined}
       data-transparent={(panel.ext ?? {}).transparent === true ? 'true' : undefined}
       data-testid="dashboard-panel"
       data-panel={name}
       data-kind={panel.kind}
     >
-      <header className={headless ? 'absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-slate-800/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100' : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
-        <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-ink'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
-        {description && !subtitle && <span className="shrink-0 text-slate-400" title={description} data-testid="panel-description-icon"><Info aria-hidden className="h-3.5 w-3.5" /></span>}
+      <header className={headless ? 'absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100' : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
+        <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-fg-neutral'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
+        {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
         <span className="flex-1" />
         {panel.libraryPanel && (
-          <span className="shrink-0 text-slate-400" title={t('dashboards.library.badge', { name: panel.libraryPanel.name ?? '', count: panel.libraryPanel.uses ?? 0 })} data-testid="panel-library-icon"><Library aria-hidden className="h-3.5 w-3.5" /></span>
+          <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.library.badge', { name: panel.libraryPanel.name ?? '', count: panel.libraryPanel.uses ?? 0 })} data-testid="panel-library-icon"><Library aria-hidden className="h-3.5 w-3.5" /></span>
         )}
         {actions?.filterBadge && (
-          <span className="flex shrink-0 items-center gap-0.5 text-xs text-slate-400" title={actions.filterBadge.text} data-testid="panel-filter-badge" data-count={actions.filterBadge.count}>
+          <span className="flex shrink-0 items-center gap-0.5 text-xs text-fg-neutral-muted" title={actions.filterBadge.text} data-testid="panel-filter-badge" data-count={actions.filterBadge.count}>
             <Funnel aria-hidden className="h-3.5 w-3.5" />
             {actions.filterBadge.count}
             <span className="sr-only">{actions.filterBadge.text}</span>
           </span>
         )}
         {statusIcon && (
-          <span className={`shrink-0 ${statusIcon.warn ? 'text-notice-text-warning' : 'text-notice-text-failed'}`} title={statusIcon.text} data-testid="panel-status-icon" data-state={statusIcon.state}>
+          <span className={`shrink-0 ${statusIcon.warn ? 'text-fg-warning-contrast' : 'text-fg-critical'}`} title={statusIcon.text} data-testid="panel-status-icon" data-state={statusIcon.state}>
             {statusIcon.warn ? <TriangleAlert aria-hidden className="h-3.5 w-3.5" /> : <CircleAlert aria-hidden className="h-3.5 w-3.5" />}
           </span>
         )}
         {storeWarnings.length > 0 && (
-          <span className="shrink-0 text-notice-text-warning" title={t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })} data-testid="panel-warnings-icon" data-count={storeWarnings.length}>
+          <span className="shrink-0 text-fg-warning-contrast" title={t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })} data-testid="panel-warnings-icon" data-count={storeWarnings.length}>
             <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
             <span className="sr-only">{t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })}</span>
           </span>
         )}
         {cutAll !== undefined && cutAll.length > 0 && (
-          <span className="shrink-0 text-notice-text-warning" title={t('dashboards.panel.valuesCut', { names: cutAll.join(', ') })} data-testid="panel-values-cut" data-names={cutAll.join(',')}>
+          <span className="shrink-0 text-fg-warning-contrast" title={t('dashboards.panel.valuesCut', { names: cutAll.join(', ') })} data-testid="panel-values-cut" data-names={cutAll.join(',')}>
             <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
             <span className="sr-only">{t('dashboards.panel.valuesCut', { names: cutAll.join(', ') })}</span>
           </span>
         )}
         {heavy.length > 0 && (
-          <span className="shrink-0 text-notice-text-warning" title={t('dashboards.panel.heavy', { seconds: secondsText(heavy[0].ms), points: heavy[0].points, series: heavy[0].series })} data-testid="panel-heavy" data-ms={heavy[0].ms} data-points={heavy[0].points}>
+          <span className="shrink-0 text-fg-warning-contrast" title={t('dashboards.panel.heavy', { seconds: secondsText(heavy[0].ms), points: heavy[0].points, series: heavy[0].series })} data-testid="panel-heavy" data-ms={heavy[0].ms} data-points={heavy[0].points}>
             <Timer aria-hidden className="h-3.5 w-3.5" />
             <span className="sr-only">{t('dashboards.panel.heavy', { seconds: secondsText(heavy[0].ms), points: heavy[0].points, series: heavy[0].series })}</span>
           </span>
         )}
-        {read.refreshing && <LoaderCircle aria-hidden className="h-3.5 w-3.5 animate-spin text-slate-400 motion-reduce:animate-none" data-testid="panel-refreshing" />}
+        {read.refreshing && <ProgressCircle aria-hidden size={14} tone="neutral" data-testid="panel-refreshing" />}
         {slowRead && read.cancel && (
-          <button type="button" className="btn-row shrink-0 px-1.5" onClick={read.cancel} title={t('dashboards.panel.cancel')} aria-label={t('dashboards.panel.cancel')} data-testid="panel-cancel">
-            <X aria-hidden className="h-3.5 w-3.5" />
-          </button>
+          <IconButton size="tiny" className="shrink-0" onClick={read.cancel} title={t('dashboards.panel.cancel')} aria-label={t('dashboards.panel.cancel')} data-testid="panel-cancel" icon={<X aria-hidden className="h-3.5 w-3.5" />} />
         )}
         <PanelMenu
           tableView={tableView}
@@ -415,14 +418,14 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
         />
       </header>
       {description && (subtitle
-        ? <p className="truncate px-3 text-xs text-slate-400" title={description} data-testid="panel-subtitle">{description}</p>
+        ? <p className="truncate px-3 text-xs text-fg-neutral-muted" title={description} data-testid="panel-subtitle">{description}</p>
         : <p className="sr-only">{description}</p>)}
       {stale && <StaleNote read={read} readAt={stale.readAt} />}
       <div ref={bodyRef} className="min-h-0 flex-1 px-3 pb-2 pt-1" data-panel-body="">{body}</div>
       {missingNames.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs text-slate-400" data-testid="panel-source-missing" data-default-read={defaultRead ? 'true' : undefined}>
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs text-fg-neutral-muted" data-testid="panel-source-missing" data-default-read={defaultRead ? 'true' : undefined}>
           <span>{t(defaultRead ? 'dashboards.panel.sourceDefaultRead' : storesListed === '' ? 'dashboards.panel.sourceMissingNoList' : 'dashboards.panel.sourceMissing', { sources: [...new Set(missingNames.values())].join(', '), there: storesListed })}</span>
-          <button type="button" className="btn-row" onClick={() => setDefaultReadOn(defaultRead ? null : missingKey)} data-testid="panel-read-default-source">{t(defaultRead ? 'dashboards.panel.sourceUndoDefault' : 'dashboards.panel.readDefaultSource')}</button>
+          <ActionButton size="xsmall" onClick={() => setDefaultReadOn(defaultRead ? null : missingKey)} data-testid="panel-read-default-source">{t(defaultRead ? 'dashboards.panel.sourceUndoDefault' : 'dashboards.panel.readDefaultSource')}</ActionButton>
         </div>
       )}
       {healthOffer && healthOn && healthSegs.length > 0 && (
@@ -431,15 +434,15 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
         </div>
       )}
       {(notes.length > 0 || showQueries) && (
-        <div className="max-h-[40%] overflow-auto border-t border-hairline px-3 py-1 text-xs text-slate-400 [[data-fit-height]_&]:max-h-48" data-testid="panel-notes">
+        <div className="max-h-[40%] overflow-auto border-t border-stroke-neutral-muted px-3 py-1 text-xs text-fg-neutral-muted [[data-fit-height]_&]:max-h-48" data-testid="panel-notes">
           {notes.map((n) => <p key={n}>{n}</p>)}
-          {(allValuesEmpty(read.result) || noNumbers || noTime) && DRAWINGS.has(panel.kind) && !tableView && <button type="button" className="btn-row" onClick={() => setTableView(true)} data-testid="panel-empty-table">{t('dashboards.panel.showTable')}</button>}
-          {noNumbers && actions?.suggest && <button type="button" className="btn-row" onClick={actions.suggest} data-testid="panel-empty-suggest">{t('dashboards.panel.openSuggestions')}</button>}
+          {(allValuesEmpty(read.result) || noNumbers || noTime) && DRAWINGS.has(panel.kind) && !tableView && <ActionButton size="xsmall" onClick={() => setTableView(true)} data-testid="panel-empty-table">{t('dashboards.panel.showTable')}</ActionButton>}
+          {noNumbers && actions?.suggest && <ActionButton size="xsmall" onClick={actions.suggest} data-testid="panel-empty-suggest">{t('dashboards.panel.openSuggestions')}</ActionButton>}
           {showQueries && requests.map((r) => (
             <Fragment key={r.refId}>
               <p className="font-mono [overflow-wrap:anywhere]" data-testid="panel-query">
                 {r.refId}: {'expr' in r ? r.expr : '-'}{r.kind === 'prometheus' || r.kind === 'traceMetric' || (r.kind === 'logMetric' && !r.instant) ? ` (step ${r.step}s)` : ''}
-                {costOf(r.refId) && <span className="block text-slate-400" data-testid="panel-query-cost">{queryCostText(t, costOf(r.refId) as ReadCost)}</span>}
+                {costOf(r.refId) && <span className="block text-fg-neutral-muted" data-testid="panel-query-cost">{queryCostText(t, costOf(r.refId) as ReadCost)}</span>}
               </p>
               {r.kind === 'prometheus' && heavy.some((c) => c.refId === r.refId) && (
                 <div className="mb-1">
@@ -490,17 +493,17 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
   const left = useCountdown(wait !== null && read.errorAt ? read.errorAt + wait * 1000 : null)
   // the reason the dashboard's head already says is not said again: the panel keeps its buttons
   const said = reason !== '' && reason === common
-  const fix = onFix ? <button type="button" className="btn-row" onClick={onFix} data-testid="panel-fix-ai">{t('dashboards.ai.fix')}</button> : null
+  const fix = onFix ? <ActionButton size="xsmall" onClick={onFix} data-testid="panel-fix-ai">{t('dashboards.ai.fix')}</ActionButton> : null
   const block = (tone: 'failed' | 'quiet', text: string, testId: string, extra: Record<string, string | number> = {}, retry = false, foot: ReactNode = null) => (
     <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2" data-testid="panel-notice">
-      <p className={`flex items-start justify-center gap-1.5 text-center text-xs [overflow-wrap:anywhere] ${tone === 'failed' ? 'text-notice-text-failed' : 'text-slate-400'}`} data-testid={testId} {...extra}>
+      <p className={`flex items-start justify-center gap-1.5 text-center text-xs [overflow-wrap:anywhere] ${tone === 'failed' ? 'text-fg-critical' : 'text-fg-neutral-muted'}`} data-testid={testId} {...extra}>
         {tone === 'failed' && <CircleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
         {text}
       </p>
       {(retry || onQueries || foot) && (
         <div className="flex flex-wrap items-start justify-center gap-2 [&>[data-testid=panel-empty-why]]:-order-1 [&>[data-testid=panel-empty-why]]:w-full [&>p]:w-full">
-          {retry && read.retry && <button type="button" className="btn-row" disabled={left > 0} onClick={read.retry} data-testid="panel-retry">{left > 0 ? t('dashboards.issue.retryIn', { seconds: left }) : t('dashboards.issue.retry')}</button>}
-          {onQueries && <button type="button" className="btn-row" onClick={onQueries} data-testid="panel-notice-queries">{t('dashboards.panel.showQueries')}</button>}
+          {retry && read.retry && <ActionButton size="xsmall" disabled={left > 0} onClick={read.retry} data-testid="panel-retry">{left > 0 ? t('dashboards.issue.retryIn', { seconds: left }) : t('dashboards.issue.retry')}</ActionButton>}
+          {onQueries && <ActionButton size="xsmall" onClick={onQueries} data-testid="panel-notice-queries">{t('dashboards.panel.showQueries')}</ActionButton>}
           {foot}
         </div>
       )}
@@ -509,15 +512,14 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
   // the status the server answered with and the queries sent, folded under an error (nothing of the answer's body)
   const status = statusOf(read.error)
   const errorDetail = sentQueries.length > 0 || status !== undefined ? (
-    <details className="disclosure w-full text-center text-xs text-slate-400" data-testid="panel-error-detail">
-      <summary className="min-h-8 py-1.5">{t('dashboards.panel.errorDetail')}</summary>
+    <Accordion title={t('dashboards.panel.errorDetail')} className="w-full text-center text-xs text-fg-neutral-muted [&>summary]:min-h-8 [&>summary]:py-1.5" data-testid="panel-error-detail">
       {status !== undefined && <p data-testid="panel-error-status">{t('dashboards.panel.errorStatus', { status })}</p>}
       {sentQueries.map((q) => <p key={q.refId} className="font-mono [overflow-wrap:anywhere]" data-testid="panel-error-query">{q.refId}: {q.expr}</p>)}
-    </details>
+    </Accordion>
   ) : null
   // an empty log or trace search says what may be behind it and what to try; the span it searched comes with it
   const emptyWhy = storeEmpty ? (
-    <div className="text-center text-xs text-slate-400" data-testid="panel-empty-why" data-kind={storeEmpty}>
+    <div className="text-center text-xs text-fg-neutral-muted" data-testid="panel-empty-why" data-kind={storeEmpty}>
       <p>{t(`dashboards.panel.empty.${storeEmpty}`)}</p>
       {range && <p data-testid="panel-empty-range">{t('dashboards.panel.empty.range', { from: dataTime(range.fromMs), to: dataTime(range.toMs) })}</p>}
     </div>
@@ -549,10 +551,10 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
       // the metric names are the query pool's (outOfScope): none the server did not send
       return block('quiet', t('dashboards.panel.outOfScope', { metrics: (read.result?.outOfScope ?? []).join(', ') }), 'panel-out-of-scope')
     case 'loading':
-      return <p className="text-xs text-slate-400" data-testid="panel-waiting">{read.loading ? t('dashboards.panel.loading') : ''}</p>
+      return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{read.loading ? t('dashboards.panel.loading') : ''}</p>
     default:
       if (allNull) return block('quiet', panel.fieldDefaults?.noValue || t('dashboards.panel.allNullBody'), 'panel-all-null', {}, false, <>{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</>)
-      return block('quiet', panel.fieldDefaults?.noValue || (sent > 0 ? t('dashboards.panel.noDataSent', { count: sent }) : t('dashboards.panel.noData')), 'panel-no-data', {}, false, state === 'no_data' ? <>{limited && why ? <p className="text-center text-xs text-slate-400" data-testid="panel-no-data-limited">{t('dashboards.panel.noDataLimited')}</p> : null}{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</> : null)
+      return block('quiet', panel.fieldDefaults?.noValue || (sent > 0 ? t('dashboards.panel.noDataSent', { count: sent }) : t('dashboards.panel.noData')), 'panel-no-data', {}, false, state === 'no_data' ? <>{limited && why ? <p className="text-center text-xs text-fg-neutral-muted" data-testid="panel-no-data-limited">{t('dashboards.panel.noDataLimited')}</p> : null}{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</> : null)
   }
 }
 
@@ -574,7 +576,7 @@ export function StaleNote({ read, readAt }: { read: PanelRead; readAt: number })
   const wait = limited ? retryAfterSeconds(read.error) : null
   return (
     <p
-      className="px-3 text-xs text-notice-text-warning break-words"
+      className="px-3 text-xs text-fg-warning-contrast break-words"
       data-testid="panel-stale"
       data-state={limited ? 'limited' : 'refresh_failed'}
       data-read-at={new Date(readAt).toISOString()}

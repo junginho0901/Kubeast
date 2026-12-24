@@ -1,3 +1,4 @@
+import { EditorFrame } from '@/components/ui/EditorFrame'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type * as MonacoApi from 'monaco-editor'
@@ -103,9 +104,10 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
 
   return (
     <div className="relative min-w-0 flex-1">
-      <div
-        className={`field overflow-hidden px-0 ${focused ? 'outline-2 -outline-offset-1 outline-(--ui-focus)' : ''}`}
-        style={{ height: boxHeight(height) }}
+      <EditorFrame
+        kind="field"
+        className={focused ? 'outline-2 -outline-offset-1 outline-(--ui-focus)' : ''}
+        height={boxHeight(height)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         data-testid={testId}
@@ -113,7 +115,7 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
         data-store={store}
       >
         {!value && (
-          <div className="pointer-events-none absolute inset-x-3 top-0 flex h-8 items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm text-slate-400" aria-hidden>
+          <div className="pointer-events-none absolute inset-x-3 top-0 flex h-8 items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm text-fg-neutral-muted" aria-hidden>
             <span className="shrink-0">{placeholderLead}</span>
             <span className="min-w-0 truncate font-mono">{placeholderExample}</span>
           </div>
@@ -125,7 +127,7 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
           theme={themeOf(colorMode)}
           value={value}
           onChange={(v) => onChange(v ?? '')}
-          loading={<div className="h-7.5 px-3 py-1.25 font-mono text-sm leading-5 text-ink">{value}</div>}
+          loading={<div className="h-7.5 px-3 py-1.25 font-mono text-sm leading-5 text-fg-neutral">{value}</div>}
           beforeMount={(m) => registerQueryLanguages(m as unknown as typeof MonacoApi, colour)}
           onMount={(editor, m) => {
             setMonaco(m)
@@ -200,19 +202,19 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
             stickyScroll: { enabled: false },
           }}
         />
-      </div>
+      </EditorFrame>
       <p className="sr-only">{hint}</p>
       {/* one line kept for the check's state, so "checking" and a problem never push what is below */}
       <div className="mt-1 h-[1rem] overflow-hidden text-xs leading-4" role="status">
         {checking
-          ? <p className="truncate text-slate-400" data-testid="explore-query-checking">{t('dashboards.explore.check.checking')}</p>
+          ? <p className="truncate text-fg-neutral-muted" data-testid="explore-query-checking">{t('dashboards.explore.check.checking')}</p>
           : problems.length > 0 && (
-            <p className="truncate text-notice-text-failed" data-testid="explore-query-problem">
+            <p className="truncate text-fg-critical" data-testid="explore-query-problem">
               {t(`dashboards.explore.check.${problems[0].key}`, problems[0].params)}
             </p>
           )}
       </div>
-      {failed && <p className="mt-1 text-xs text-notice-text-failed" data-testid="explore-suggestions-failed">{t('dashboards.explore.suggestionsFailed', { reason: failed })}</p>}
+      {failed && <p className="mt-1 text-xs text-fg-critical" data-testid="explore-suggestions-failed">{t('dashboards.explore.suggestionsFailed', { reason: failed })}</p>}
     </div>
   )
 }

@@ -5,8 +5,8 @@ import { PodRbacTab } from './PodRbacTab'
 import { DescribeFailure } from '@/components/resource-detail/DescribeFailure'
 import { PodExecPanel } from './PodExecPanel'
 import { useClusterView } from './ClusterViewContext'
-import { Loader2 } from 'lucide-react'
 import type { PodReadShown } from './podDetailRead'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 
 // 활성 탭에 해당하는 본문을 렌더. PodLogsTab 은 selectedPod 변경 시 강제 remount
 // (key) — dev/StrictMode/HMR 조합에서 'No logs available.' stuck 회피.
@@ -37,12 +37,9 @@ export function PodDetailTabBody({ manifest, describeData, describeError, podRea
   const waits = podRead !== 'none' && (activeTab === 'summary' || activeTab === 'logs' || activeTab === 'exec')
   if (waits) {
     return (
-      <div className="flex-1 p-6 overflow-y-auto" data-testid="cluster-view-pod-read">
+      <div className="flex-1 pt-6 overflow-y-auto" data-testid="cluster-view-pod-read">
         {podRead === 'reading' ? (
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            {tr('common.loading', 'Loading...')}
-          </div>
+          <LoadingSection size={24} label={tr('common.loading', 'Loading…')} />
         ) : (
           <DescribeFailure error={podRead.error} className="py-4" about={{ kind: 'Pod', name: selectedPod.name, namespace: selectedPod.namespace }} />
         )}
@@ -50,8 +47,9 @@ export function PodDetailTabBody({ manifest, describeData, describeError, podRea
     )
   }
 
+  // the scroll box reaches the window's edge; its own padding stands in for the body's
   return (
-    <div className={`flex-1 min-h-0 p-5 ${showExec ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+    <div className={`flex-1 min-h-0 pt-5 -mb-6 pb-6 ${showExec ? 'overflow-hidden' : 'overflow-y-auto'}`}>
       {activeTab === 'summary' && (
         <PodSummaryTab
           pod={selectedPod}
@@ -89,8 +87,8 @@ export function PodDetailTabBody({ manifest, describeData, describeError, podRea
       {activeTab === 'rbac' && <PodRbacTab pod={selectedPod} tr={tr} />}
 
       {activeTab === 'manifest' && (
-        <div className="h-full bg-slate-900 rounded-lg p-4 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto">
-          <pre>{manifest || tr('clusterView.manifest.loading', 'Loading...')}</pre>
+        <div className="h-full bg-bg-layer-basement rounded-lg p-4 font-mono text-sm text-fg-neutral overflow-x-auto overflow-y-auto">
+          <pre>{manifest || tr('clusterView.manifest.loading', 'Loading…')}</pre>
         </div>
       )}
 

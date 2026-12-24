@@ -1,4 +1,7 @@
 import { useTranslation } from 'react-i18next'
+import { Box } from '@/components/ui/Box'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table, TableHead } from '@/components/ui/Table'
 
 import { useAIContext } from '@/hooks/useAIContext'
 import { useModulesOn } from '@/modules/useModulesOn'
@@ -13,17 +16,17 @@ const STORE_NAMES: Record<string, string> = { prometheus: 'Prometheus', loki: 'L
 // the table scrolls inside its own region, which the keyboard reaches.
 
 const checkClass = (check: string) =>
-  check === 'ok' ? 'text-notice-text-succeeded' : PROBLEM_CHECKS.has(check) ? 'text-notice-text-failed' : 'text-notice-text-muted'
+  check === 'ok' ? 'text-fg-positive-contrast' : PROBLEM_CHECKS.has(check) ? 'text-fg-critical' : 'text-fg-neutral-subtle'
 
 function CheckCell({ query }: { query: PlanQuery }) {
   const { t } = useTranslation()
   const word = query.check === 'ok'
-    ? t('aiChat.plan.series', { count: query.series, defaultValue: '{{count}} series' })
+    ? t('aiChat.plan.series', { count: query.series, defaultValue: 'Data: {{count}} series' })
     : t(`aiChat.plan.checks.${query.check}`, query.check)
   return (
     <td className={`px-2 py-1 align-top ${checkClass(query.check)}`} data-check={query.check}>
       <span className="font-medium">{PROBLEM_CHECKS.has(query.check) ? '✗ ' : query.check === 'ok' ? '✓ ' : ''}{word}</span>
-      {query.message && <span className="block text-slate-300 [overflow-wrap:anywhere]">{query.message}</span>}
+      {query.message && <span className="block text-fg-neutral [overflow-wrap:anywhere]">{query.message}</span>}
     </td>
   )
 }
@@ -33,9 +36,9 @@ function FieldValue({ value }: { value: PlanValue }) {
   const { t } = useTranslation()
   return (
     <>
-      <code className="text-slate-100">{value.text || '-'}</code>
-      {value.cut ? <span className="text-slate-400"> {t('aiChat.plan.cut', { count: value.cut, defaultValue: 'and {{count}} more characters' })}</span> : null}
-      {value.more ? <span className="text-slate-400"> {t('aiChat.plan.moreItems', { count: value.more, defaultValue: 'and {{count}} more' })}</span> : null}
+      <code className="text-fg-neutral">{value.text || '-'}</code>
+      {value.cut ? <span className="text-fg-neutral-muted"> {t('aiChat.plan.cut', { count: value.cut, defaultValue: 'and {{count}} more characters' })}</span> : null}
+      {value.more ? <span className="text-fg-neutral-muted"> {t('aiChat.plan.moreItems', { count: value.more, defaultValue: 'and {{count}} more' })}</span> : null}
     </>
   )
 }
@@ -46,11 +49,11 @@ function FieldRow({ field }: { field: PlanField }) {
   const { t } = useTranslation()
   return (
     <li className="[overflow-wrap:anywhere]" data-field={field.field}>
-      <span className="text-slate-300">{FIELD_NAMES.includes(field.field) ? t(`aiChat.plan.fields.${field.field}`, field.field) : <code>{field.field}</code>}</span>
+      <span className="text-fg-neutral-muted">{FIELD_NAMES.includes(field.field) ? t(`aiChat.plan.fields.${field.field}`, field.field) : <code>{field.field}</code>}</span>
       {': '}
       {field.after ? <FieldValue value={field.after} /> : '-'}
-      {field.before && <span className="text-slate-400"> ({t('aiChat.plan.was', 'was')} <FieldValue value={field.before} />)</span>}
-      {field.change && <span className="text-slate-300"> · {t(`aiChat.plan.changes.${field.change}`, field.change)}</span>}
+      {field.before && <span className="text-fg-neutral-muted"> ({t('aiChat.plan.was', 'was')} <FieldValue value={field.before} />)</span>}
+      {field.change && <span className="text-fg-neutral-muted"> · {t(`aiChat.plan.changes.${field.change}`, field.change)}</span>}
     </li>
   )
 }
@@ -64,21 +67,21 @@ function ImportReportBlock({ report }: { report: NonNullable<DashboardPlan['repo
   const { t } = useTranslation()
   return (
     <div data-testid="dashboard-plan-report">
-      <h4 className="font-medium text-ink">{t('aiChat.plan.report.title', 'Conversion report')}</h4>
-      <p className="text-slate-300">{t('aiChat.plan.report.panels', { count: report.panels, defaultValue: '{{count}} panels converted. Their queries are not run before the import.' })}</p>
+      <h4 className="font-medium text-fg-neutral">{t('aiChat.plan.report.title', 'Conversion report')}</h4>
+      <p className="text-fg-neutral-muted">{t('aiChat.plan.report.panels', { count: report.panels, defaultValue: 'Panels converted: {{count}}. Their queries are not run before the import.' })}</p>
       <ul className="mt-1 flex flex-col gap-0.5">
         {REPORT_LISTS.map((k) => (
           <li key={k} data-report={k} className="[overflow-wrap:anywhere]">
-            <span className="text-slate-300">{t(`aiChat.plan.report.${k}`, k)}</span>: {report.counts[k]}
-            {report[k].length > 0 && <> <code className="text-slate-100">{report[k].join(', ')}</code></>}
-            {report.counts[k] > report[k].length && <span className="text-slate-400"> {t('aiChat.plan.moreItems', { count: report.counts[k] - report[k].length, defaultValue: 'and {{count}} more' })}</span>}
+            <span className="text-fg-neutral-muted">{t(`aiChat.plan.report.${k}`, k)}</span>: {report.counts[k]}
+            {report[k].length > 0 && <> <code className="text-fg-neutral">{report[k].join(', ')}</code></>}
+            {report.counts[k] > report[k].length && <span className="text-fg-neutral-muted"> {t('aiChat.plan.moreItems', { count: report.counts[k] - report[k].length, defaultValue: 'and {{count}} more' })}</span>}
           </li>
         ))}
         {REPORT_FINDINGS.map((k) => (
           <li key={k} data-report={k} className="[overflow-wrap:anywhere]">
-            <span className="text-slate-300">{t(`aiChat.plan.report.${k}`, k)}</span>: {report.counts[k]}
-            {report[k].map((f) => <span key={f.path} className="block pl-3"><code className="text-slate-100">{f.path}</code> {f.reason}</span>)}
-            {report.counts[k] > report[k].length && <span className="block pl-3 text-slate-400">{t('aiChat.plan.moreItems', { count: report.counts[k] - report[k].length, defaultValue: 'and {{count}} more' })}</span>}
+            <span className="text-fg-neutral-muted">{t(`aiChat.plan.report.${k}`, k)}</span>: {report.counts[k]}
+            {report[k].map((f) => <span key={f.path} className="block pl-3"><code className="text-fg-neutral">{f.path}</code> {f.reason}</span>)}
+            {report.counts[k] > report[k].length && <span className="block pl-3 text-fg-neutral-muted">{t('aiChat.plan.moreItems', { count: report.counts[k] - report[k].length, defaultValue: 'and {{count}} more' })}</span>}
           </li>
         ))}
       </ul>
@@ -93,14 +96,14 @@ function TemplatesNote({ templates }: { templates: DashboardPlan['templates'] })
   const modules = useModulesOn()
   if (!modules.known || !modules.names.includes('dashboards')) return null
   return (
-    <p className="text-slate-300" data-testid="dashboard-plan-templates">
+    <p className="text-fg-neutral-muted" data-testid="dashboard-plan-templates">
       {t('aiChat.plan.templates', { names: templates.map((x) => x.title).join(', '), defaultValue: "A template already draws this from the cluster's metrics: {{names}}. Open it from the Templates tab of Dashboards." })}
       {templates.map((x) => (
         <span key={x.id}>
           {' '}
-          <a href={`/dashboards?tab=templates&template=${encodeURIComponent(x.id)}`} target="_blank" rel="noopener noreferrer" className="text-primary-400 hover:underline" data-testid="dashboard-plan-template-link">
+          <LinkButton href={`/dashboards?tab=templates&template=${encodeURIComponent(x.id)}`} target="_blank" rel="noopener noreferrer" data-testid="dashboard-plan-template-link">
             {t('aiChat.plan.templateOpen', { title: x.title, defaultValue: 'Open {{title}}' })}
-          </a>
+          </LinkButton>
         </span>
       ))}
     </p>
@@ -114,25 +117,25 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
   const changes = plan.panels.some((p) => p.change) || (plan.removed?.length ?? 0) > 0
   const held = plan.problems > 0
   return (
-    <section aria-label={t('aiChat.plan.label', { title: name, defaultValue: 'Dashboard plan: {{title}}' })} data-testid="dashboard-plan" data-plan-problems={plan.problems}
-      className="not-prose mt-3 flex flex-col gap-2 box p-3 text-xs text-slate-200">
+    <Box role="region" padding="sm" aria-label={t('aiChat.plan.label', { title: name, defaultValue: 'Dashboard plan: {{title}}' })} data-testid="dashboard-plan" data-plan-problems={plan.problems}
+      className="not-prose mt-3 flex flex-col gap-2 text-xs text-fg-neutral">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h3 className="text-sm font-semibold text-ink">{t('aiChat.plan.title', 'Dashboard plan')}: {name}</h3>
-        <span className="text-slate-300">
-          {t('aiChat.plan.cluster', 'cluster')} <code className="text-slate-100">{plan.cluster || '-'}</code>
-          {plan.time.from && <> · {t('aiChat.plan.time', { from: plan.time.from, to: plan.time.to || 'now', defaultValue: '{{from}} to {{to}}' })}</>}
+        <h3 className="text-subsection-title text-fg-neutral">{t('aiChat.plan.title', 'Dashboard plan')}: {name}</h3>
+        <span className="text-fg-neutral-muted">
+          {t('aiChat.plan.cluster', 'cluster')} <code className="text-fg-neutral">{plan.cluster || '-'}</code>
+          {plan.time.from && <span className="text-fg-neutral"> · {t('aiChat.plan.time', { from: plan.time.from, to: plan.time.to || 'now', defaultValue: '{{from}} to {{to}}' })}</span>}
         </span>
       </div>
-      <p className={held ? 'text-notice-text-warning' : 'text-slate-300'} data-testid="dashboard-plan-verdict">
+      <p className={held ? 'text-fg-warning-contrast' : 'text-fg-neutral'} data-testid="dashboard-plan-verdict">
         {held
-          ? t('aiChat.plan.held', { count: plan.problems, defaultValue: 'Not saved: the check found {{count}} problems.' })
+          ? t('aiChat.plan.held', { count: plan.problems, defaultValue: 'Not saved: the check found {{count}} problems, so no card was made. The AI is told what to fix.' })
           : plan.report
             ? t('aiChat.plan.convertedPassed', { count: plan.report.panels, defaultValue: 'Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.' })
-            : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.queries ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries.' })}
+            : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.queries ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
       </p>
       {plan.report && <ImportReportBlock report={plan.report} />}
       {plan.shortened.map((s) => (
-        <p key={s.store} className="text-slate-300" data-testid="dashboard-plan-shortened">
+        <p key={s.store} className="text-fg-neutral-muted" data-testid="dashboard-plan-shortened">
           {t('aiChat.plan.shortened', {
             store: STORE_NAMES[s.store] ?? s.store, read: spanText(s.read_seconds), time: spanText(s.time_seconds),
             defaultValue: "The check read the last {{read}} of the dashboard's {{time}} for its {{store}} queries, the longest it reads.",
@@ -142,22 +145,22 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
       {plan.templates.length > 0 && <TemplatesNote templates={plan.templates} />}
       {plan.schema.length > 0 && (
         <div data-testid="dashboard-plan-schema">
-          <h4 className="font-medium text-ink">{t('aiChat.plan.schema', 'Schema problems')}</h4>
+          <h4 className="font-medium text-fg-neutral">{t('aiChat.plan.schema', 'Schema problems')}</h4>
           <ul className="mt-1 flex flex-col gap-0.5">
             {plan.schema.map((p, i) => (
-              <li key={`${p.path}-${i}`} className="text-notice-text-failed [overflow-wrap:anywhere]"><code className="text-slate-100">{p.path || '/'}</code> {p.message}</li>
+              <li key={`${p.path}-${i}`} className="text-fg-critical [overflow-wrap:anywhere]"><code className="text-fg-neutral">{p.path || '/'}</code> {p.message}</li>
             ))}
           </ul>
         </div>
       )}
       {plan.variables.length > 0 && (
         <div data-testid="dashboard-plan-variables">
-          <h4 className="font-medium text-ink">{t('aiChat.plan.variables', 'Variables')}</h4>
+          <h4 className="font-medium text-fg-neutral">{t('aiChat.plan.variables', 'Variables')}</h4>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
             {plan.variables.map((v) => (
               <li key={v.name} className="[overflow-wrap:anywhere]">
-                <code className="text-slate-100">${v.name}</code> = {v.value || '-'} <span className="text-slate-400">({v.kind})</span>
-                {v.change && <span className="text-slate-300"> · {t(`aiChat.plan.changes.${v.change}`, v.change)}</span>}
+                <code className="text-fg-neutral">${v.name}</code> = {v.value || '-'} <span className="text-fg-neutral-muted">({v.kind})</span>
+                {v.change && <span className="text-fg-neutral-muted"> · {t(`aiChat.plan.changes.${v.change}`, v.change)}</span>}
               </li>
             ))}
           </ul>
@@ -165,18 +168,18 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
       )}
       {plan.fields.length > 0 && (
         <div data-testid="dashboard-plan-fields">
-          <h4 className="font-medium text-ink">{t('aiChat.plan.settings', 'Settings')}</h4>
+          <h4 className="font-medium text-fg-neutral">{t('aiChat.plan.settings', 'Settings')}</h4>
           <ul className="mt-1 flex flex-col gap-0.5">
             {plan.fields.map((f) => <FieldRow key={f.field} field={f} />)}
           </ul>
-          {plan.more_fields ? <p className="text-slate-300">{t('aiChat.plan.moreFields', { count: plan.more_fields, defaultValue: '{{count}} more fields are not shown' })}</p> : null}
+          {plan.more_fields ? <p className="text-fg-neutral-muted">{t('aiChat.plan.moreFields', { count: plan.more_fields, defaultValue: '{{count}} more fields are not shown' })}</p> : null}
         </div>
       )}
       <div role="region" tabIndex={0} aria-label={t('aiChat.plan.panels', 'Panels and their queries')} data-testid="dashboard-plan-panels"
-        className="max-h-80 overflow-auto rounded-md border border-hairline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">
-        <table data-list-bounded className="w-full border-collapse text-left">
+        className="max-h-80 overflow-auto rounded-md border border-stroke-neutral-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus-ring">
+        <Table size="dense" data-list-bounded className="border-collapse text-left">
           <caption className="sr-only">{t('aiChat.plan.caption', { title: name, defaultValue: 'The panels of {{title}}, each query and what the check found' })}</caption>
-          <thead className="text-slate-300">
+          <TableHead>
             <tr>
               <th scope="col" className="px-2 py-1 font-medium">{t('aiChat.plan.panel', 'Panel')}</th>
               <th scope="col" className="px-2 py-1 font-medium">{t('aiChat.plan.kind', 'Kind')}</th>
@@ -185,43 +188,43 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
               <th scope="col" className="px-2 py-1 font-medium">{t('aiChat.plan.check', 'Check')}</th>
               {changes && <th scope="col" className="px-2 py-1 font-medium">{t('aiChat.plan.change', 'Change')}</th>}
             </tr>
-          </thead>
+          </TableHead>
           <tbody>
             {plan.panels.map((p) => {
               const rows: (PlanQuery | null)[] = p.queries.length > 0 ? p.queries : [null]
               return rows.map((q, i) => (
-                <tr key={`${p.id}-${q?.refId ?? ''}-${i}`} className="border-t border-hairline" data-panel={p.id}>
+                <tr key={`${p.id}-${q?.refId ?? ''}-${i}`} className="border-t border-stroke-neutral-muted" data-panel={p.id}>
                   {i === 0 && (
                     <th scope="row" rowSpan={rows.length} className="px-2 py-1 align-top font-normal [overflow-wrap:anywhere]">
-                      <span className="block font-medium text-ink">{p.title || p.id}</span>
-                      <code className="text-slate-400">{p.id}</code>
-                      {p.problem && <span className="block text-notice-text-failed" data-testid="dashboard-plan-panel-problem">✗ {p.problem}</span>}
-                      {p.tries ? <span className="block text-notice-text-warning">{t('aiChat.plan.tries', { count: p.tries, defaultValue: 'failed {{count}} checks' })}</span> : null}
+                      <span className="block font-medium text-fg-neutral">{p.title || p.id}</span>
+                      <code className="text-fg-neutral-muted">{p.id}</code>
+                      {p.problem && <span className="block text-fg-critical" data-testid="dashboard-plan-panel-problem">✗ {p.problem}</span>}
+                      {p.tries ? <span className="block text-fg-warning-contrast">{t('aiChat.plan.tries', { count: p.tries, defaultValue: 'Failed {{count}} checks' })}</span> : null}
                     </th>
                   )}
                   {i === 0 && <td rowSpan={rows.length} className="px-2 py-1 align-top">{p.kind}</td>}
                   <td className="px-2 py-1 align-top">
                     {q
-                      ? <><span className="text-slate-400">{q.refId}{q.store && q.store !== 'prometheus' ? ` · ${q.store}` : ''}{q.source ? ` · ${q.source}` : ''} </span><code className="font-mono text-slate-100 [overflow-wrap:anywhere]">{q.expr}</code></>
-                      : <span className="text-slate-400">{t('aiChat.plan.noQuery', 'No query')}</span>}
+                      ? <><span className="text-fg-neutral-muted">{q.refId}{q.store && q.store !== 'prometheus' ? ` · ${q.store}` : ''}{q.source ? ` · ${q.source}` : ''} </span><code className="font-mono text-fg-neutral [overflow-wrap:anywhere]">{q.expr}</code></>
+                      : <span className="text-fg-neutral-muted">{t('aiChat.plan.noQuery', 'No query')}</span>}
                   </td>
                   {i === 0 && <td rowSpan={rows.length} className="px-2 py-1 align-top">{p.unit || '-'}</td>}
-                  {q ? <CheckCell query={q} /> : <td className="px-2 py-1 align-top text-slate-400">-</td>}
+                  {q ? <CheckCell query={q} /> : <td className="px-2 py-1 align-top text-fg-neutral-muted">-</td>}
                   {changes && i === 0 && <td rowSpan={rows.length} className="px-2 py-1 align-top">{p.change ? t(`aiChat.plan.changes.${p.change}`, p.change) : '-'}</td>}
                 </tr>
               ))
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
       {plan.removed && plan.removed.length > 0 && (
         <p data-testid="dashboard-plan-removed">
-          <span className="font-medium text-ink">{t('aiChat.plan.removed', 'Removed panels')}:</span>{' '}
+          <span className="font-medium text-fg-neutral">{t('aiChat.plan.removed', 'Removed panels')}:</span>{' '}
           {plan.removed.map((r) => r.title || r.id).join(', ')}
         </p>
       )}
-      {plan.more_panels ? <p className="text-slate-300">{t('aiChat.plan.morePanels', { count: plan.more_panels, defaultValue: '{{count}} more panels are not shown' })}</p> : null}
-    </section>
+      {plan.more_panels ? <p className="text-fg-neutral-muted">{t('aiChat.plan.morePanels', { count: plan.more_panels, defaultValue: '{{count}} more panels are not shown' })}</p> : null}
+    </Box>
   )
 }
 

@@ -6,12 +6,29 @@
 
 @layer components {
   /* ── buttons: .btn with one tone; .btn-small, .btn-large; .btn-icon for an icon alone ── */
+  /* before the sizes below, so a size's padding and corners win; nowrap: page-header actions broke into two lines at 1024px */
+  .btn {
+    @apply px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap;
+  }
+  /* a .btn given no size is SEED's medium (36px, 14px); a button in a table row keeps its height */
+  .btn:where(:not(.btn-small, .btn-large, .btn-icon, .text-xs, [class*='text-['], [class^='h-'], [class*=' h-'], [class^='py-'], [class*=' py-'], td *)) {
+    @apply inline-flex items-center justify-center gap-1.5 text-sm;
+    min-height: calc(var(--spacing) * 10);
+  }
   .btn-danger {
-    @apply bg-red-600 hover:bg-red-700 text-white;
+    @apply bg-bg-critical-solid-pressed hover:bg-bg-critical-solid-strong text-white;
   }
   /* the pair of a neutral button where the action removes something: a pale red, not the filled danger */
   .btn.btn-weak-danger {
-    @apply bg-red-950/20 hover:bg-red-950/40 text-red-200;
+    @apply bg-bg-critical-weak hover:bg-bg-critical-weak-pressed text-fg-critical-contrast;
+  }
+  /* SEED's neutralSolid: the main button of a confirm window */
+  .btn-neutral {
+    background-color: var(--ui-solid);
+    color: var(--ui-inverted);
+  }
+  .btn-neutral:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in oklab, var(--ui-solid) 88%, var(--ui-floating));
   }
   .btn-ghost {
     background-color: transparent;
@@ -21,13 +38,24 @@
     background-color: var(--ui-weak);
   }
   .btn-small {
-    @apply h-8 px-3 text-xs;
+    @apply h-8 rounded-full px-3.5 text-[13px] leading-[18px];
+  }
+  .btn-pad-small {
+    @apply px-3.5;
+  }
+  .btn-tiny {
+    @apply h-[24px] px-2 text-xs;
+  }
+  /* a button in a table row keeps its 12px */
+  td .btn-small {
+    @apply text-xs;
   }
   .btn-large {
-    @apply h-12 px-5 text-base rounded-xl;
+    @apply h-13 px-5 text-lg;
+    border-radius: var(--seed-radius-r3);
   }
   .btn-icon {
-    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg disabled:opacity-50;
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full disabled:opacity-50;
   }
   /* a filled icon button (.btn-primary, .btn-danger) keeps its own ground and words */
   .btn-icon:where(:not(.btn-primary, .btn-danger)) {
@@ -40,91 +68,314 @@
   .btn,
   .btn-icon,
   .chip,
-  .seg > * {
+  .seg > *,
+  .floating-button,
+  .reaction-button {
     @apply focus-visible:outline-2 focus-visible:outline-offset-2;
     outline-color: var(--ui-focus);
   }
 
+  /* loading: the pressed ground and a circle over words that keep their width and stay the name */
+  :is(.btn, .btn-row, .btn-row-danger, .btn-icon, .chip, .link-button, .floating-button)[aria-busy='true'] {
+    background-image: linear-gradient(var(--ui-busy-shade), var(--ui-busy-shade));
+    cursor: progress;
+  }
+  :is(.btn, .btn-row, .btn-row-danger, .chip, .link-button, .floating-button)[aria-busy='true'] {
+    position: relative;
+  }
+  :is(.btn, .btn-row, .btn-row-danger, .chip, .link-button, .floating-button, .switch) {
+    --ui-busy-shade: color-mix(in oklab, var(--ui-fg) 12%, transparent);
+  }
+  .btn-icon {
+    --ui-busy-shade: var(--ui-weak);
+  }
+  .btn-content {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+    opacity: 0;
+  }
+  .btn-busy {
+    @apply absolute inset-0 flex items-center justify-center;
+  }
+
+  /* ── floating: the screen's one action (brand, 48px) and a control floating near its content (44px) ── */
+  .floating-button {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm font-bold;
+    box-shadow: var(--seed-shadow-s3);
+  }
+  .floating-button-layer {
+    background-color: var(--ui-floating);
+    color: var(--ui-fg);
+  }
+  .floating-button-layer:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--ui-floating-pressed);
+  }
+  .floating-button-solid {
+    background-color: var(--ui-solid);
+    color: var(--ui-inverted);
+  }
+  .floating-button-brand {
+    @apply h-[3rem] w-[3rem];
+    background-color: var(--acc-switch, var(--ui-brand));
+    color: var(--ui-on-brand);
+  }
+  .floating-button-brand:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--ui-brand-pressed);
+  }
+  .floating-button-extended {
+    @apply h-9 w-auto gap-1 px-3.5 font-medium;
+  }
+  .floating-button-brand.floating-button-extended {
+    @apply h-[3rem] gap-1.5 px-4 text-base font-bold;
+  }
+  .floating-button:is(:disabled, [aria-disabled='true']) {
+    background-color: var(--ui-weak);
+    color: var(--color-fg-disabled);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  :root[data-color-mode='hc'] .floating-button {
+    border: 1px solid var(--ui-stroke);
+  }
+
   /* ── fields: text input, textarea, select trigger, search ── */
   .field {
-    @apply rounded-lg border px-3 text-sm font-normal disabled:opacity-50;
+    @apply rounded-lg border px-3 text-sm font-normal;
     background-color: var(--ui-layer);
     border-color: var(--ui-stroke);
     color: var(--ui-fg);
   }
   input.field,
-  button.field {
-    @apply h-9;
+  button.field,
+  .field.field-box {
+    @apply h-10;
   }
   textarea.field {
     @apply py-2;
   }
-  .field:focus-visible {
+  .field:focus-visible,
+  .field-box:has(.field-input:focus-visible) {
     border-color: var(--ui-focus);
     outline: 2px solid transparent;
     box-shadow: inset 0 0 0 1px var(--ui-focus);
   }
-  .field[aria-invalid='true'] {
-    border-color: var(--color-red-500);
+  /* wrong: a 2px line (the border and one inside it) */
+  .field[aria-invalid='true'],
+  .field-box:has([aria-invalid='true']) {
+    @apply border-stroke-critical-solid;
+    box-shadow: inset 0 0 0 1px var(--color-stroke-critical-solid);
+  }
+  .field[aria-invalid='true']:focus-visible,
+  .field-box:has([aria-invalid='true']:focus-visible) {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 1px;
+  }
+  /* read only and off: their own ground, never paled as a whole (:read-only would match every button) */
+  input.field[readonly],
+  textarea.field[readonly],
+  .field:is([data-readonly='true'], [aria-readonly='true']) {
+    @apply bg-bg-disabled;
+  }
+  .field:is(:disabled, [aria-disabled='true'], [data-disabled='true']) {
+    @apply bg-bg-disabled text-fg-disabled cursor-not-allowed;
   }
   select.field {
-    @apply h-9 pr-8;
+    @apply h-10 pr-8;
   }
-  /* a search field: <span class="search-field"><Search /><input type="search" class="field"></span> */
-  .search-field {
-    @apply relative flex items-center;
+  /* a field with words or buttons inside: <div class="field field-box"><input class="field-input"></div> */
+  .field-box {
+    @apply flex min-w-0 items-center gap-2;
   }
+  .field-input {
+    @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 outline-hidden;
+    color: inherit;
+  }
+  .field-input:disabled {
+    @apply cursor-not-allowed;
+  }
+  .field-affix {
+    @apply shrink-0 text-fg-neutral-muted;
+  }
+  /* a search field: a field box holding <Search />, the input and the clear button, parted by gaps, so none lies over the words */
   .search-field > svg {
-    @apply pointer-events-none absolute left-3 h-4 w-4;
-    color: var(--color-slate-400);
+    @apply h-4 w-4 shrink-0 text-fg-neutral-muted;
   }
-  .search-field > .field {
-    @apply w-full pl-9;
+  /* the clear button is ours, in every browser */
+  .search-field > .search-clear {
+    @apply shrink-0;
+  }
+  .search-field > input[type='search']:has(~ .search-clear)::-webkit-search-cancel-button {
+    appearance: none;
   }
   .field-label {
     @apply mb-1.5 block text-sm font-bold;
     color: var(--ui-fg);
   }
 
+  /* ── selection: a box or radio with its words, the calendar, the time lists ── */
+  .check-label {
+    @apply flex min-h-8 cursor-pointer items-center gap-2;
+  }
+  .check-label:has(:disabled) {
+    @apply cursor-default text-fg-disabled;
+  }
+  .tag-remove {
+    @apply inline-flex h-4 w-4 items-center justify-center rounded-full;
+  }
+  .popover-panel {
+    @apply absolute z-200 text-sm font-normal text-fg-neutral;
+  }
+  .calendar-weekday,
+  .calendar-blank,
+  .calendar-cell {
+    @apply inline-flex h-9 w-9 items-center justify-center;
+  }
+  .calendar [role='row'] {
+    @apply flex;
+  }
+  .calendar-weekday {
+    @apply text-xs text-fg-neutral-muted;
+  }
+  .calendar-cell[data-in-range] {
+    @apply bg-bg-neutral-weak;
+  }
+  .calendar-day {
+    @apply h-9 w-9 rounded-full tabular-nums hover:bg-bg-neutral-weak;
+  }
+  .calendar-day:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: -2px;
+  }
+  .calendar-day[aria-current='date'] {
+    @apply font-bold text-fg-brand;
+  }
+  .calendar-day[data-chosen] {
+    background-color: var(--ui-solid);
+    color: var(--ui-inverted);
+    @apply font-bold;
+  }
+  .calendar-day[aria-disabled='true'] {
+    @apply cursor-not-allowed text-fg-disabled;
+  }
+  :root[data-color-mode='hc'] .calendar-cell[data-in-range] {
+    box-shadow: inset 0 1px var(--ui-stroke), inset 0 -1px var(--ui-stroke);
+  }
+  @media (forced-colors: active) {
+    .calendar-day[data-chosen] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    .field[aria-invalid='true'],
+    .field-box:has([aria-invalid='true']) {
+      border-width: 2px;
+    }
+  }
+  .time-list {
+    @apply flex max-h-56 w-16 flex-col overflow-y-auto;
+  }
+  .time-list > [aria-selected='true'] {
+    background-color: var(--ui-weak);
+  }
+
   /* ── segmented control: a pill track, the chosen segment raised ── */
   .seg {
-    @apply inline-flex flex-wrap items-center gap-1 rounded-full border p-1;
-    border-color: var(--ui-edge);
+    @apply relative inline-flex flex-wrap items-center gap-1 rounded-full p-1;
     background-color: var(--ui-weak-alpha);
   }
-  .seg > * {
-    @apply rounded-full px-3 py-1 text-sm font-medium;
-    color: var(--color-slate-400);
+  :root[data-color-mode='hc'] .seg {
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
   }
-  .seg > :is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [data-on='true'], .is-on) {
+  .seg > * {
+    @apply relative min-h-8.5 rounded-full px-6 py-1 text-sm font-medium;
+    z-index: 1;
+    color: var(--color-fg-neutral-muted);
+  }
+  .seg-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+  .seg > :is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [data-on='true']) {
     background-color: var(--ui-seg-on);
     color: var(--ui-fg);
     font-weight: 700;
     box-shadow: inset 0 0 0 1px var(--ui-stroke);
   }
+  /* the travelling mark takes the chosen segment's ground once it is measured */
+  .seg > .seg-indicator {
+    @apply pointer-events-none absolute left-0 top-0 hidden min-h-0 p-0;
+    z-index: 0;
+    background-color: var(--ui-seg-on);
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+  }
+  .seg[data-indicator] > .seg-indicator {
+    display: block;
+  }
+  .seg[data-indicator] > :is([aria-checked='true'], [aria-pressed='true']) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .seg[data-indicator='moving'] > .seg-indicator,
+    .tabs[data-indicator='moving'] > .tabs-indicator {
+      transition: transform 200ms var(--seed-timing-function-easing, ease), width 200ms var(--seed-timing-function-easing, ease);
+    }
+  }
 
   /* ── underline tabs ── */
   .tabs {
-    @apply flex items-end gap-1 overflow-x-auto;
+    @apply relative flex items-end gap-1 overflow-x-auto;
     box-shadow: inset 0 -1px var(--ui-stroke-muted);
   }
   .tabs > * {
-    @apply shrink-0 border-b-2 border-transparent px-2.5 py-2 text-sm font-bold;
-    color: var(--color-slate-400);
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 border-b-2 border-transparent px-2.5 py-2 text-sm font-bold;
+    color: var(--color-fg-neutral-muted);
   }
-  .tabs > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page'], [data-on='true'], .is-on) {
+  /* a tab and a switch mean something by their colour, so a press only shrinks them */
+  .tabs > *:active,
+  .switch:active {
+    background-image: none;
+  }
+  .tabs > .tabs-indicator {
+    @apply pointer-events-none absolute left-0 top-0 hidden border-0 p-0;
+    border-bottom: 2px solid var(--ui-fg);
+  }
+  .tabs[data-indicator] > .tabs-indicator {
+    display: block;
+  }
+  .tabs[data-indicator] > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page']) {
+    border-color: transparent;
+  }
+  .tabs-count {
+    color: var(--color-fg-neutral-muted);
+  }
+  .tabs > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page'], [data-on='true']) {
     border-color: var(--ui-fg);
     color: var(--ui-fg);
+  }
+  /* forced colours paint a transparent border, so only the selected tab may keep its underline */
+  @media (forced-colors: active) {
+    .tabs > *,
+    .tabs[data-indicator] > * {
+      border-bottom-color: Canvas;
+    }
+    .tabs > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page']),
+    .tabs[data-indicator] > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page']) {
+      border-bottom-color: Highlight;
+    }
   }
 
   /* ── chips: filters; the chosen one is solid neutral ── */
   .chip {
-    @apply inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium disabled:opacity-50;
+    @apply inline-flex h-8 items-center rounded-full px-1.5 text-sm font-medium disabled:opacity-50;
     background-color: var(--ui-layer);
     box-shadow: inset 0 0 0 1px var(--ui-stroke);
     color: var(--ui-fg);
   }
-  .chip:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [data-on='true'], .is-on) {
+  .chip:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [data-on='true']) {
     background-color: var(--ui-solid);
     box-shadow: none;
     color: var(--ui-inverted);
@@ -132,7 +383,33 @@
   }
 
   .chip-small {
-    @apply h-7 px-2.5 text-xs;
+    @apply h-7 px-1 text-xs;
+  }
+  .chip-medium {
+    @apply h-9 px-2;
+  }
+  /* the chip's padding and its words' padding add up to the side space */
+  .chip-label {
+    @apply inline-flex min-w-0 items-center gap-1.5 px-1.5;
+  }
+  .chip-prefix {
+    @apply inline-flex pl-1.5;
+  }
+  .chip:hover:not(:disabled, [aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [data-on='true'], [data-static], [aria-disabled='true']) {
+    background-color: var(--ui-weak);
+  }
+  .chip-count {
+    @apply tabular-nums font-bold;
+  }
+  .chip-remove {
+    @apply -mr-0.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full;
+  }
+  .chip[data-tone='critical'] {
+    @apply h-auto min-h-8 py-0.5 text-left whitespace-normal;
+    box-shadow: inset 0 0 0 1px var(--color-stroke-critical-weak);
+  }
+  .chip-group {
+    @apply flex flex-wrap items-center gap-1.5;
   }
   /* a chip standing for several: some of them on */
   .chip[data-some='true'] {
@@ -141,12 +418,29 @@
 
   /* ── switch: <button role="switch" aria-checked class="switch"> with one <span> thumb ── */
   .switch {
-    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 disabled:opacity-50;
-    background-color: var(--color-slate-500);
+    @apply relative inline-flex h-6 w-9.5 shrink-0 items-center rounded-full p-0.5;
+    background-color: var(--color-bg-neutral-solid-muted);
     box-shadow: inset 0 0 0 1px var(--ui-edge);
   }
   .switch > span {
-    @apply h-4 w-4 rounded-full bg-white transition-transform motion-reduce:transition-none;
+    @apply flex h-5 w-5 items-center justify-center rounded-full bg-white transition-transform motion-reduce:transition-none;
+    color: var(--color-bg-neutral-solid-muted);
+  }
+  .switch-small {
+    @apply h-4 w-6.5;
+  }
+  .switch-small > span {
+    @apply h-3 w-3;
+  }
+  .switch:disabled,
+  .switch-field:disabled > .switch {
+    opacity: 0.38;
+  }
+  .switch-field:disabled > .switch-label {
+    opacity: 0.58;
+  }
+  .switch-hint {
+    padding-left: calc(var(--spacing) * 9.5 + 0.5rem);
   }
   .switch[aria-checked='true'],
   [aria-checked='true'] > .switch {
@@ -154,24 +448,61 @@
   }
   .switch[aria-checked='true'] > span,
   [aria-checked='true'] > .switch > span {
-    @apply translate-x-4;
+    @apply translate-x-3.5;
     background-color: var(--ui-on-brand);
+    color: var(--ui-brand);
+  }
+  .switch-small[aria-checked='true'] > span,
+  [aria-checked='true'] > .switch-small > span {
+    @apply translate-x-2.5;
   }
 
-  /* ── badges: .badge with .badge-success/warning/error/info/neutral ── */
-  .badge {
-    @apply rounded-md font-bold;
-  }
+  /* ── badges: .badge with .badge-success/warning/error/info/neutral/brand; 12px, weak is 500 (index.css) ── */
   .badge-neutral {
     box-shadow: inset 0 0 0 1px var(--ui-stroke);
+  }
+  .badge-brand {
+    @apply bg-bg-brand-weak text-fg-brand-contrast;
+  }
+  .badge.badge-wrap {
+    @apply max-w-full whitespace-normal rounded-r2 leading-4 [overflow-wrap:anywhere];
+  }
+  .badge-link {
+    @apply min-h-6 cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2;
+    outline-color: var(--ui-focus);
+  }
+  /* a point colour takes the switch's darker fill, shaded, so the white count reads at 4.5:1 */
+  .notification-badge-brand {
+    @apply bg-bg-brand-solid text-fg-on-brand-solid;
+  }
+  :root[data-accent] .notification-badge-brand {
+    background-color: color-mix(in srgb, var(--acc-switch) 90%, #000);
+  }
+  .notification-badge {
+    @apply inline-flex min-w-[16.2px] shrink-0 items-center justify-center rounded-full px-1 text-[11px] leading-[16.2px] font-bold tabular-nums;
   }
 
   /* ── menus and popups ── */
   .menu {
-    @apply rounded-2xl border p-1.5 shadow-xl;
+    @apply rounded-2xl border p-1.5;
     background-color: var(--ui-floating);
     border-color: var(--ui-stroke-muted);
     color: var(--ui-fg);
+    box-shadow: var(--seed-shadow-s3);
+  }
+  /* a picker's list: as tall as a Menu may be before it scrolls; a screen's own max-h still wins */
+  .picker-panel {
+    max-height: min(480px, calc(100dvh - 10rem - var(--app-bar-h, 0px)));
+    overflow-y: auto;
+  }
+  /* a Menu or Popover part: SEED's small size, 200 wide unless the screen sizes it */
+  .menu-float {
+    @apply py-2;
+    min-width: calc(var(--spacing) * 50);
+    max-width: calc(100vw - 16px);
+  }
+  .menu-float > .menu-item {
+    @apply px-4 py-2.5;
   }
   .menu-item {
     @apply flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm disabled:opacity-50;
@@ -186,90 +517,221 @@
     background-color: var(--ui-weak);
   }
   .menu-item-danger {
-    @apply text-red-400;
+    @apply text-fg-critical;
   }
   .menu-label {
-    @apply px-3 py-1.5 text-xs font-medium;
-    color: var(--color-slate-400);
+    @apply px-4 py-2 text-[0.8125rem] leading-[1.125rem] font-normal text-fg-neutral-subtle;
   }
   .menu-divider {
-    @apply my-1.5 h-px;
+    @apply mx-4 my-1.5 h-px;
     background-color: var(--ui-stroke-muted);
   }
 
   /* ── dialog and side panel ── */
   .dialog {
-    @apply rounded-2xl border shadow-2xl;
+    @apply rounded-2xl border;
     background-color: var(--ui-floating);
     border-color: var(--ui-card-border);
     color: var(--ui-fg);
+    box-shadow: var(--seed-shadow-s3);
   }
   .dialog-header {
-    @apply flex shrink-0 items-start justify-between gap-4 px-6 pt-6 pb-4;
+    @apply flex shrink-0 items-start justify-between gap-1.5 px-6 pt-6 pb-4;
+    border-bottom: 1px solid transparent;
+  }
+  .dialog:has(> .dialog-body[data-fog-before]) > .dialog-header {
+    border-bottom-color: var(--ui-stroke-muted);
+  }
+  /* the pod window keeps its height for the log: a shorter header */
+  .dialog[data-size='xwide'] > .dialog-header {
+    @apply py-4;
   }
   .dialog-title {
-    @apply text-xl font-bold [overflow-wrap:anywhere];
+    @apply text-[1.375rem] leading-[1.875rem] font-bold [overflow-wrap:anywhere];
+  }
+  .dialog[role='alertdialog'] .dialog-title {
+    @apply text-xl;
   }
   .dialog-description {
-    @apply mt-1.5 text-sm [overflow-wrap:anywhere];
-    color: var(--color-slate-400);
+    @apply mt-1.5 text-base text-fg-neutral-muted [overflow-wrap:anywhere];
+  }
+  .dialog:is([data-size='sm'], [data-size='smd']) .dialog-description {
+    @apply text-sm;
   }
   .dialog-body {
     @apply min-w-0 px-6 pb-1;
+  }
+  /* no footer: the body keeps the window's bottom padding. Not :last-child: a menu opened in the window is drawn after it */
+  .dialog-body:not(:has(~ .dialog-footer)) {
+    @apply pb-6;
+  }
+  .dialog-body[data-overflow] {
+    overflow-y: auto;
+  }
+  /* a scrolling body ends with room as tall as the fade, so its last row can be scrolled clear of it */
+  .dialog-body:is([data-overflow], .overflow-y-auto) {
+    padding-bottom: 40px;
+  }
+  /* more below the body: it fades into the footer. Only while it scrolls, so no dropdown is cut by the mask */
+  .dialog-body:is([data-overflow], .overflow-y-auto)[data-fog-after] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
   }
   .dialog-footer {
     @apply flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 pt-4 pb-6;
   }
   .side-panel {
-    @apply border-l shadow-2xl;
+    @apply border-l;
     background-color: var(--ui-floating);
     border-color: var(--ui-stroke-muted);
     color: var(--ui-fg);
+    box-shadow: var(--seed-shadow-s3);
+  }
+  .side-panel-header {
+    @apply flex shrink-0 items-start justify-between gap-1.5 px-6 pt-6 pb-4;
+    border-bottom: 1px solid transparent;
+  }
+  .side-panel:has(> .side-panel-body[data-fog-before]) > .side-panel-header {
+    border-bottom-color: var(--ui-stroke-muted);
+  }
+  .side-panel-title {
+    @apply text-[1.375rem] leading-[1.875rem] font-bold [overflow-wrap:anywhere];
+  }
+  .side-panel-body {
+    @apply min-h-0 flex-1 overflow-y-auto px-6 pb-12;
+  }
+
+  /* ── a box whose edges fade while more lies beyond them ── */
+  .scroll-fog {
+    --fog-before: 0px;
+    --fog-after: 0px;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fog-before), #000 calc(100% - var(--fog-after)), transparent);
+    scroll-padding-block: 20px 40px;
+  }
+  .scroll-fog[data-axis='x'] {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fog-before), #000 calc(100% - var(--fog-after)), transparent);
+    scroll-padding-inline: 20px;
+  }
+  .scroll-fog[data-fog-before] {
+    --fog-before: 20px;
+  }
+  .scroll-fog[data-fog-after] {
+    --fog-after: 40px;
+  }
+  .scroll-fog[data-axis='x'][data-fog-after] {
+    --fog-after: 20px;
   }
 
   /* ── a chart's readout: the floating ground, since it carries series colours and muted words ── */
   .hovercard {
-    @apply rounded-xl border px-2.5 py-1.5 text-xs shadow-lg;
+    @apply rounded-xl border px-2.5 py-1.5 text-xs;
     background-color: var(--ui-floating);
     border-color: var(--ui-stroke-muted);
     color: var(--ui-fg);
+    box-shadow: var(--seed-shadow-s2);
   }
 
-  /* ── tooltip and toast: the solid neutral ground ── */
+  /* ── tooltip, help bubble and snackbar: the solid neutral ground ── */
   .tooltip {
-    @apply rounded-lg px-2.5 py-1.5 text-xs shadow-lg;
+    @apply rounded-xl px-3 py-2.5 text-[0.8125rem] leading-[1.125rem];
     background-color: var(--ui-solid);
     color: var(--ui-inverted);
+    box-shadow: var(--seed-shadow-s2);
+  }
+  .help-bubble {
+    @apply flex items-start gap-2 rounded-r3 px-3 py-2.5 text-[0.8125rem] leading-[1.125rem];
+    max-width: min(280px, calc(100vw - 16px));
+    background-color: var(--ui-solid);
+    color: var(--ui-inverted);
+    box-shadow: var(--seed-shadow-s2);
+  }
+  .help-bubble-close {
+    @apply inline-flex shrink-0 items-center justify-center rounded;
+  }
+  /* 12 by 8, on the edge that faces the mark */
+  .help-bubble-arrow {
+    position: absolute;
+    width: 12px;
+    height: 8px;
+    margin-left: -6px;
+    background-color: inherit;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    top: 100%;
+  }
+  .help-bubble[data-side='bottom'] > .help-bubble-arrow {
+    top: auto;
+    bottom: 100%;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .snackbar-region {
+    position: fixed;
+    right: 1rem;
+    /* above the chat button */
+    bottom: 5rem;
+    z-index: 1400;
+    width: min(464px, calc(100vw - 2rem));
+    display: flex;
+    justify-content: flex-end;
   }
   .snackbar {
-    @apply flex min-h-11 items-center gap-2.5 rounded-lg px-4 py-2.5 text-sm shadow-xl;
+    @apply flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm;
     background-color: var(--ui-solid);
     color: var(--ui-inverted);
+    box-shadow: var(--seed-shadow-s3);
+  }
+  /* the bar's ground is the mode's inverse: a tone keeps 45% of its hue so that the icon stays 3:1 on it */
+  .snackbar[data-tone='positive'] > svg {
+    color: color-mix(in srgb, var(--color-fg-positive) 45%, var(--ui-inverted));
+  }
+  .snackbar[data-tone='critical'] > svg {
+    color: color-mix(in srgb, var(--color-fg-critical) 45%, var(--ui-inverted));
+  }
+  .snackbar :focus-visible {
+    outline-color: currentColor;
+  }
+  .snackbar-action {
+    @apply shrink-0 rounded font-bold underline underline-offset-2;
+  }
+  .snackbar-close {
+    @apply inline-flex shrink-0 items-center justify-center rounded;
   }
 
   /* ── callout: a tinted box without a line; the tone is a state, never the accent ── */
   .callout {
-    @apply flex items-start gap-3 rounded-xl border p-3.5 text-sm;
+    @apply flex items-start gap-3 rounded-[10px] border px-3.5 py-[12px] text-sm;
     border-color: var(--ui-edge);
     background-color: var(--ui-weak);
     color: var(--ui-fg);
   }
   /* a callout with no tone is the colour of the page ground: outside high contrast it takes a line to be seen */
-  :root:not([data-color-mode='hc']) .callout:not(.callout-info, .callout-positive, .callout-warning, .callout-critical, [class*='bg-']) {
+  :root:not([data-color-mode='hc']) .callout:not(.callout-info, .callout-positive, .callout-warning, .callout-critical, .callout-magic, [class*='bg-']) {
     border-color: var(--ui-stroke-muted);
   }
   /* information to notice (a report of the past is open): the info tint and its line */
   .callout-info {
-    @apply bg-primary-500/10 text-primary-200 border-primary-400;
+    @apply bg-bg-informative-weak text-fg-informative-contrast border-fg-informative;
   }
   .callout-positive {
-    @apply bg-green-500/10 text-green-300;
+    @apply bg-bg-positive-weak text-fg-positive-contrast;
   }
   .callout-warning {
-    @apply bg-yellow-500/10 text-yellow-300;
+    @apply bg-bg-warning-weak text-fg-warning-contrast;
   }
   .callout-critical {
-    @apply bg-red-500/10 text-red-300;
+    @apply bg-bg-critical-weak text-fg-critical-contrast;
+  }
+  .callout-title {
+    @apply font-bold;
+  }
+  /* magic (AI places) is a neutral box; the gradient is Carrot's alone, its orange being a second accent elsewhere */
+  :root[data-accent='carrot'] .callout-magic {
+    background-image: linear-gradient(90deg, color-mix(in oklab, #ff6600 14%, var(--ui-floating)), color-mix(in oklab, #d25aca 14%, var(--ui-floating)));
+  }
+  /* a band across the top of a page: the callout's colours, no box */
+  .callout.page-banner {
+    @apply rounded-none border-x-0 border-t-0 px-4 py-2.5;
+  }
+  .callout.page-banner-solid {
+    @apply bg-bg-critical-solid text-fg-on-critical-solid;
   }
 
   /* ── list row ── */
@@ -278,7 +740,40 @@
     border-radius: 0;
   }
   .list-row {
-    @apply flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm;
+    @apply flex w-full items-center gap-3 rounded-[10px] px-4 py-3 text-left text-sm;
+  }
+  .list-row[data-align='top'] {
+    @apply items-start;
+  }
+  .list-row[data-new] {
+    background-color: var(--seed-color-bg-brand-weak);
+  }
+  .list-header {
+    @apply flex items-center justify-between gap-2.5 px-4 py-2 text-sm font-medium text-fg-neutral-muted;
+  }
+  .list-header-bold {
+    @apply font-bold text-fg-neutral;
+  }
+  .tag-group {
+    @apply inline-flex min-w-0 flex-wrap items-center gap-x-1.5;
+  }
+  .avatar {
+    @apply inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-fg-neutral-subtle;
+    background-color: var(--ui-weak);
+    box-shadow: inset 0 0 0 1px var(--ui-stroke-muted);
+  }
+  .divider {
+    @apply m-0 h-px w-full border-0;
+    background-color: var(--ui-stroke-muted);
+  }
+  .divider-subtle {
+    background-color: var(--seed-color-stroke-neutral-subtle);
+  }
+  .divider-v {
+    @apply h-auto w-px self-stretch;
+  }
+  .section-head {
+    @apply flex flex-wrap items-center justify-between gap-3;
   }
   button.list-row:hover:not(:disabled, [aria-disabled='true']),
   a.list-row:hover:not([aria-disabled='true']),
@@ -297,7 +792,9 @@
   }
   .stat-label {
     @apply block text-xs leading-4;
-    color: var(--color-slate-400);
+  }
+  .stat-label:not([class*='text-fg-']) {
+    @apply text-fg-neutral-muted;
   }
   .stat-value {
     @apply mt-1 block text-xl font-bold tabular-nums;
@@ -340,12 +837,16 @@
   .choice-card:hover:not(:disabled, [aria-disabled='true']) {
     background-color: var(--ui-weak);
   }
+  .choice-card:is(:disabled, [aria-disabled='true']) {
+    opacity: 0.5;
+    cursor: default;
+  }
   .choice-card:is([aria-pressed='true'], [data-chosen='true']) {
     border-color: var(--ui-fg);
     box-shadow: inset 0 0 0 1px var(--ui-fg);
     background-color: var(--ui-weak-pressed);
   }
-  .choice-card:has(button:focus-visible),
+  .choice-card:has(button:focus-visible, input:focus-visible),
   :is(.choice-card, .tile):focus-visible {
     outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
@@ -353,8 +854,54 @@
 
   /* ── a button or anchor that reads as a text link ── */
   .link-button {
-    @apply min-h-6 rounded-sm text-primary-400 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50;
+    @apply min-h-6 rounded-sm text-fg-brand underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50;
     outline-color: var(--ui-focus);
+  }
+  .link-button-neutral {
+    @apply text-fg-neutral-muted;
+  }
+  .link-button-critical {
+    @apply text-fg-critical;
+  }
+  .link-button[aria-disabled='true'] {
+    opacity: 0.5;
+  }
+  .link-button[aria-busy='true'] {
+    background-image: none;
+  }
+  .link-button[aria-busy='true'] > .btn-busy {
+    color: inherit;
+  }
+
+  /* drawn smaller than 24px: the pressed area is not (WCAG 2.5.8) */
+  .tag-remove,
+  .chip-remove,
+  .link-button {
+    position: relative;
+  }
+  :is(.tag-remove, .chip-remove, .switch, .link-button)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    translate: -50% -50%;
+  }
+
+  /* ── reaction: a pill that answers with a line of its tone, not with a filled ground ── */
+  /* over .btn-row, which comes later and is bold */
+  :root .btn-row.reaction-button {
+    @apply h-8 gap-1 px-3 py-0 text-[13px] leading-[18px];
+  }
+  :root .btn-row.reaction-button.reaction-small {
+    @apply px-3.5;
+  }
+  td .btn-row.reaction-button {
+    @apply text-xs;
+  }
+  .reaction-count {
+    @apply font-bold tabular-nums;
   }
 
   .btn-secondary[aria-pressed='true'] {
@@ -385,21 +932,59 @@
     background-color: var(--ui-on-weak);
   }
   .progress > * {
-    @apply h-full rounded-full;
-    background-color: var(--color-primary-bright);
+    @apply h-full rounded-full bg-bg-informative-solid;
+  }
+  /* SEED's shimmer, 1.5 s; a first read's rows stay unseen for 1 s so a quick answer does not flash them */
+  .skeleton {
+    @apply inline-block overflow-hidden;
+    /* a tint of the words' colour: it shows on the page ground as on a card */
+    background-color: color-mix(in oklab, var(--ui-fg) 8%, transparent);
+    background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--ui-fg) 9%, transparent) 46% 54%, transparent 100%);
+    background-repeat: no-repeat;
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.5s cubic-bezier(0.35, 0, 0.35, 1) infinite;
+  }
+  .skeleton-row {
+    animation: skeleton-appear 0s linear 1s backwards;
+  }
+  @keyframes skeleton-shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes skeleton-appear {
+    from { visibility: hidden; }
+    to { visibility: visible; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+      background-image: none;
+    }
   }
 
   /* ── empty and error states ── */
   .state {
-    @apply flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-sm;
-    color: var(--color-slate-400);
+    @apply flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-sm text-fg-neutral-muted;
+  }
+  .state[data-size='large'] {
+    @apply py-16;
   }
   .state-title {
-    @apply text-base font-bold;
+    @apply text-base font-bold [overflow-wrap:anywhere];
     color: var(--ui-fg);
   }
+  .state[data-size='large'] > .state-title {
+    @apply text-xl;
+  }
+  .state[data-size='small'] {
+    @apply py-2;
+  }
+  .state[data-size='small'] > .state-title {
+    @apply text-sm font-normal;
+    color: inherit;
+  }
   .state-error {
-    @apply text-red-400;
+    @apply text-fg-critical;
   }
 
   /* ── disclosure, editor and terminal frames ── */
@@ -409,6 +994,40 @@
   }
   .disclosure > summary {
     @apply cursor-pointer rounded-xl px-3 py-2.5 text-sm font-bold;
+  }
+  .accordion.disclosure > summary {
+    @apply px-4 py-4;
+  }
+  .accordion.disclosure > .accordion-body {
+    @apply px-4;
+  }
+  /* Accordion: prefix, title and description, the chevron at the right end */
+  .accordion > summary {
+    @apply flex cursor-pointer items-center gap-2 text-sm font-medium;
+  }
+  .accordion > summary::-webkit-details-marker {
+    display: none;
+  }
+  .accordion > summary:active {
+    background-color: var(--ui-weak);
+  }
+  .accordion > summary[aria-disabled='true'] {
+    @apply cursor-default text-fg-neutral-subtle;
+  }
+  .accordion-inline {
+    border-bottom: 1px solid var(--seed-color-stroke-neutral-subtle);
+  }
+  .accordion-inline > summary {
+    @apply py-4;
+  }
+  .accordion-chevron {
+    @apply transition-transform motion-reduce:transition-none;
+  }
+  .accordion[open] > summary .accordion-chevron {
+    @apply rotate-180;
+  }
+  .accordion-body {
+    @apply px-3 pb-3 text-sm;
   }
   .editor-frame,
   .terminal-frame {
@@ -455,7 +1074,7 @@
   --vscode-editorHoverWidget-border: var(--ui-stroke-muted);
 }
 /* a query field's editor lets the field's ground and its placeholder, drawn behind it, show through */
-:root .field .monaco-editor {
+:root :is(.field, [data-monaco-clear]) .monaco-editor {
   --vscode-editor-background: transparent;
   --vscode-editorGutter-background: transparent;
 }
@@ -470,7 +1089,26 @@
   box-shadow: none;
 }
 :root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-secondary, .btn.seed-secondary, .btn-row, .btn-icon:not(:has(.switch)), .badge button, .menu-item, .list-row, .chip, .seed-chip):is([aria-pressed='true'], [data-on='true']) {
-  box-shadow: inset 0 0 0 3px var(--color-primary-400);
+  box-shadow: inset 0 0 0 3px var(--color-fg-brand);
+}
+/* a pressed reaction keeps its own ground, over the solid rule above (high contrast keeps the 3px ring) */
+/* outside the layers, as ui-theme's bold row button is */
+:root .btn-row.reaction-button {
+  font-weight: 500;
+}
+:root:root:root:root:root:root:root .btn-row.reaction-button[aria-pressed='true'] {
+  background-color: transparent;
+  border-color: currentColor;
+  color: var(--color-fg-brand);
+}
+:root:root:root:root:root:root:root:not([data-color-mode='hc']) .btn-row.reaction-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+:root:root:root:root:root:root:root .btn-row.reaction-positive[aria-pressed='true'] {
+  color: var(--color-fg-positive);
+}
+:root:root:root:root:root:root:root .btn-row.reaction-critical[aria-pressed='true'] {
+  color: var(--color-fg-critical);
 }
 /* a pressed word that picks a value (a panel's row or legend name, a log line's context) */
 :root:root:root :is(.link-button, [data-testid='table-row-select'], [data-testid='piechart-select'], [data-testid='barchart-select'])[aria-pressed='true'] {
@@ -479,8 +1117,29 @@
   text-decoration: underline 2px;
 }
 
+/* ── badge solid and outline: unlayered, over the accent modes' weak tints ── */
+:root .badge.badge-solid {
+  @apply bg-bg-neutral-inverted text-fg-neutral-inverted font-bold;
+}
+:root .badge.badge-solid:is(.badge-brand, .badge-info) {
+  @apply bg-bg-brand-solid-pressed text-fg-on-brand-solid;
+}
+:root .badge.badge-solid.badge-success {
+  @apply bg-bg-positive-solid-strong text-fg-on-positive-solid;
+}
+:root .badge.badge-solid.badge-warning {
+  @apply bg-bg-warning-solid-strong text-fg-on-warning-solid;
+}
+:root .badge.badge-solid.badge-error {
+  @apply bg-bg-critical-solid-strong text-fg-on-critical-solid;
+}
+:root .badge.badge-outline {
+  @apply bg-transparent font-bold;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
 /* ── markdown code box: an edge, since its ground can be the window's own white ── */
-:root .prose pre:not(.callout) {
+:root .prose pre:not(.callout, .callout pre) {
   box-shadow: inset 0 0 0 1px var(--ui-stroke);
 }
 
@@ -545,13 +1204,195 @@ summary:not(.list-none, .md-summary)::-webkit-details-marker {
   :root :is(.switch[aria-checked='true'], [aria-checked='true'] > .switch) > span {
     background-color: HighlightText;
   }
-  :root :is(.btn, .btn-primary, .btn-row, .btn-row-danger, .chip, .seed-chip, button.bg-primary-600):not(:focus-visible) {
+  :root :is(.btn, .btn-primary, .btn-row, .btn-row-danger, .chip, .seed-chip):not(:focus-visible) {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }
-  :root :is(.seg > *, .seed-segmented > button, .tabs > *, .chip, .seed-chip, .btn-row, .btn-secondary, .btn-icon, .tile):is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current='page'], [data-on='true'], .is-on) {
+  :root :is(.seg > *, .tabs > *, .chip, .seed-chip, .btn-row, .btn-secondary, .btn-icon, .tile):is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current='page'], [data-on='true']) {
     forced-color-adjust: none;
     background-color: Highlight !important;
     color: HighlightText !important;
+  }
+}
+
+/* ── side navigation ── */
+@layer components {
+  /* a list beside the bar stands over the page */
+  .sidenav-panel:has(.sidenav-flyout, .sidenav-picker-list) {
+    z-index: 40;
+  }
+  .sidenav-moves {
+    transition: width 200ms, padding-left 200ms;
+  }
+  .sidenav-content[data-scrolled] {
+    box-shadow: inset 0 1px 0 0 var(--color-stroke-neutral-muted);
+  }
+  .sidenav-rail-item {
+    @apply relative flex h-10 w-full items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-stroke-focus-ring;
+  }
+  .sidenav-rail-item:not(:disabled):hover {
+    background-color: var(--color-bg-neutral-weak);
+    color: var(--color-fg-neutral);
+  }
+  .sidenav-flyout {
+    position: fixed;
+    left: calc(3.15rem + var(--spacing));
+    width: 14rem;
+    max-height: calc(100vh - var(--spacing) * 4);
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidenav-moves {
+    transition: none;
+  }
+}
+
+/* ── floating parts: a narrow window's sheet, and how they arrive and leave (SEED timings).
+   Outside the layer: these win over the placing utilities on the same element ── */
+@media (max-width: 767px) {
+  [data-overlay='center']:has(> .dialog) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  [data-overlay='center'] > .dialog {
+    width: 100%;
+    max-width: none;
+    max-height: 90vh;
+    border-radius: var(--seed-radius-r6) var(--seed-radius-r6) 0 0;
+    border-bottom-width: 0;
+  }
+}
+
+/* a narrow window has no room beside a question's buttons: the chat button steps aside, as for a dialog */
+@media (max-width: 1023px) {
+  :root body:has(.dialog[role='alertdialog']) [data-testid='floating-chat-toggle'] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-overlay]:has(> .dialog, > .side-panel) {
+    animation: ui-fade-in var(--seed-duration-d2, 100ms) cubic-bezier(0, 0, 0.15, 1) backwards;
+  }
+  /* up to 480 wide from 1.3; wider windows from closer, so they never start beyond the screen */
+  .dialog {
+    --enter-scale: 1.08;
+    animation: ui-pop-in var(--seed-duration-d4, 200ms) cubic-bezier(0.03, 0.4, 0.1, 1) backwards;
+  }
+  .dialog:is([data-size='sm'], .max-w-sm, .max-w-md) {
+    --enter-scale: 1.3;
+  }
+  .dialog[data-size='full'] {
+    --enter-scale: 1.02;
+  }
+  /* the floating chat opens with its own transition */
+  .dialog[data-panel='float'] {
+    animation: none;
+  }
+  .side-panel {
+    --slide: 100%;
+    animation: ui-slide-in var(--seed-duration-d6, 300ms) cubic-bezier(0.03, 0.4, 0.1, 1) backwards;
+  }
+  .side-panel[data-side='left'] {
+    --slide: -100%;
+  }
+  [data-overlay]:has(> .side-panel) {
+    animation-duration: var(--seed-duration-d6, 300ms);
+  }
+  @media (max-width: 767px) {
+    [data-overlay='center'] > .dialog {
+      animation-name: ui-sheet-in;
+      animation-duration: var(--seed-duration-d6, 300ms);
+    }
+  }
+  .menu {
+    --enter-scale: 0.95;
+    animation: ui-pop-in var(--seed-duration-d3, 150ms) cubic-bezier(0, 0, 0.15, 1) backwards;
+  }
+  .menu[data-side='bottom'] {
+    transform-origin: top;
+  }
+  .menu[data-side='top'] {
+    transform-origin: bottom;
+  }
+  .tooltip,
+  .help-bubble {
+    --enter-scale: 0.9;
+    animation: ui-pop-in var(--seed-duration-d4, 200ms) cubic-bezier(0, 0, 0.15, 1) backwards;
+  }
+  .snackbar {
+    --enter-scale: 0.8;
+    animation: ui-pop-in var(--seed-duration-d3, 150ms) cubic-bezier(0, 0, 0.15, 1) backwards;
+  }
+
+  /* leaving: nothing under the pointer can be pressed (the part is inert too) */
+  [data-closing] {
+    pointer-events: none;
+  }
+  [data-overlay][data-closing] {
+    animation: ui-fade-out var(--seed-duration-d2, 100ms) cubic-bezier(0.35, 0, 1, 1) forwards;
+  }
+  [data-overlay][data-closing]:has(> .side-panel) {
+    animation-duration: var(--seed-duration-d6, 300ms);
+  }
+  .side-panel[data-closing],
+  [data-overlay][data-closing] > .side-panel {
+    animation: ui-slide-out var(--seed-duration-d6, 300ms) cubic-bezier(0.35, 0, 0.95, 0.55) forwards;
+  }
+  .menu[data-closing],
+  .snackbar[data-closing],
+  .help-bubble[data-closing] {
+    animation: ui-fade-out var(--seed-duration-d2, 100ms) cubic-bezier(0.35, 0, 1, 1) forwards;
+  }
+  .help-bubble[data-closing] {
+    animation-duration: var(--seed-duration-d4, 200ms);
+  }
+}
+
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+}
+@keyframes ui-fade-out {
+  to { opacity: 0; }
+}
+@keyframes ui-pop-in {
+  from { opacity: 0; scale: var(--enter-scale, 1); }
+}
+@keyframes ui-slide-in {
+  from { translate: var(--slide, 100%) 0; }
+}
+@keyframes ui-slide-out {
+  to { translate: var(--slide, 100%) 0; }
+}
+@keyframes ui-sheet-in {
+  from { opacity: 0; translate: 0 100%; }
+}
+
+/* SEED menu sheet: on a narrow screen a floating menu comes up from the bottom edge, over the place the anchor gave it */
+@media (max-width: 767px) {
+  .menu.menu-float {
+    top: auto !important;
+    bottom: 0;
+    left: 0 !important;
+    width: 100%;
+    max-width: none;
+    max-height: 70vh !important;
+    border-radius: var(--seed-radius-r6) var(--seed-radius-r6) 0 0;
+    border-width: 1px 0 0;
+  }
+}
+
+/* forced colours drop grounds: the row of a suggestion list and a bar's fill are drawn in Highlight */
+@media (forced-colors: active) {
+  :root [role='option']:is([aria-selected='true'], [data-active]),
+  .progress > * {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  :root [role='option']:is([aria-selected='true'], [data-active]) * {
+    color: HighlightText;
   }
 }

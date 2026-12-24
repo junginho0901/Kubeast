@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useAIContext, type AIContextInput } from '@/hooks/useAIContext'
 import { isForbiddenError } from '@/services/api'
 import { useForbidden } from '@/services/forbiddenStore'
@@ -10,8 +11,9 @@ import { forbiddenResourceFromUrl, isBuiltinApi } from '@/utils/forbiddenResourc
 
 interface Props {
   colSpan: number
-  /** API path segment of the list ("pods", "vpas", "rolebindings") — the one the request was for */
-  resource: string
+  /** API path segment of the list ("pods", "vpas", "rolebindings") — the one the request was for. Left out by a screen that
+   *  words its own states: the row then shows its text and testid whatever the page was refused or failed to load */
+  resource?: string
   /** A search box has text: the row says no row matched instead of the list being empty */
   searching?: boolean
   /** Replaces the shared empty text (tables that are not a plain list) */
@@ -20,6 +22,8 @@ interface Props {
   /** The list's own read failed — a read outside /cluster/, which the list status does not follow: its reason, with a retry */
   error?: unknown
   onRetry?: () => void
+  /** The cell's data-testid while the row has no state of its own to name */
+  testId?: string
 }
 
 // The empty row of a list table. "No items" would read as "the cluster has
@@ -31,7 +35,7 @@ interface Props {
 // A failed list and a kind the cluster does not have are told to the floating
 // chat in the row's words (a refusal is the ForbiddenBanner's to tell), so the
 // chat does not read the empty table as a list with nothing in it.
-export function TableEmptyRow({ colSpan, resource, searching = false, children, className = 'py-6 px-4 text-center text-notice-text-empty', error, onRetry }: Props) {
+export function TableEmptyRow({ colSpan, resource = '', searching = false, children, className = 'py-6 px-4 text-center text-fg-neutral-muted', error, onRetry, testId: ownTestId }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const forbidden = useForbidden(resource)
@@ -42,14 +46,14 @@ export function TableEmptyRow({ colSpan, resource, searching = false, children, 
     children ?? (searching ? t('common.noSearchResults', 'No results found.') : t('common.listEmpty', 'No items.'))
   let testId: string | undefined
   const retry = (
-    <button
-      type="button"
+    <ActionButton
+      size="xsmall"
       onClick={() => (onRetry ? onRetry() : void queryClient.refetchQueries({ type: 'active' }))}
-      className="btn-row ml-3"
+      className="ml-3"
       data-testid="table-load-error-retry"
     >
       {t('common.retry', { defaultValue: 'Retry' })}
-    </button>
+    </ActionButton>
   )
   let told: AIContextInput | null = null
   if (error && isForbiddenError(error)) {
@@ -107,7 +111,7 @@ export function TableEmptyRow({ colSpan, resource, searching = false, children, 
   useAIContext(told, [told?.summary, told?.data?.notice, kind])
   return (
     <tr>
-      <td colSpan={colSpan} className={className} data-testid={testId}>
+      <td colSpan={colSpan} className={className} data-testid={testId ?? ownTestId}>
         {body}
       </td>
     </tr>

@@ -4,11 +4,15 @@
 // that are not Ready come first, then cordoned ones, and the card shows at
 // most SHOWN; the Nodes page lists them all.
 
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, Info, XCircle } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { CheckCircle, Info, XCircle } from '@/components/ui/icons'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { ListItem } from '@/components/ui/ListItem'
 
 import { nodeCordoned, nodeReadiness, nodeStatusBadge, nodeStatusParts } from '@/utils/nodeStatus'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 const SHOWN = 8
 
@@ -29,58 +33,59 @@ export function DashboardNodeList({ nodes, onNodeClick }: Props) {
   const shown = [...nodes].sort((a, b) => attention(a.status) - attention(b.status)).slice(0, SHOWN)
 
   return (
-    <div className="card">
+    <Card>
       <div className="flex items-center justify-between gap-4 mb-4">
-        <h2 className="text-lg font-semibold text-ink">{tr('dashboard.nodes.title', 'Nodes')}</h2>
+        <h2 className="text-section-title text-fg-neutral">{tr('dashboard.nodes.title', 'Nodes')}</h2>
         {nodes.length > SHOWN && (
-          <Link to="/cluster/nodes" data-testid="dashboard-nodes-all" className="text-sm text-primary-400 hover:text-primary-300">
+          <LinkButton to="/cluster/nodes" data-testid="dashboard-nodes-all" size="sm">
             {tr('dashboard.nodes.viewAll', 'View all {{count}} nodes', { count: nodes.length })}
-          </Link>
+          </LinkButton>
         )}
       </div>
-      <div className="divide-y divide-hairline max-h-[400px] overflow-y-auto">
+      <ScrollFog className="divide-y divide-stroke-neutral-muted max-h-[400px]">
         {shown.map((node) => (
-          <button
+          <ListItem
             key={node.name}
-            onClick={() => onNodeClick(node)}
-            className="grid w-full grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.8fr)_auto] items-center gap-x-6 gap-y-2 list-row cursor-pointer min-w-0"
+            onPress={() => onNodeClick(node)}
           >
+            <div className="grid w-full min-w-0 grid-cols-1 items-center gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.8fr)_auto]">
             <div className="flex items-start gap-2 min-w-0">
               {nodeReadiness(node.status) === 'Ready' ? (
-                <CheckCircle className="w-4 h-4 text-green-400 shrink-0 mt-0.5" />
+                <CheckCircle className="w-4 h-4 text-fg-positive shrink-0 mt-0.5" />
               ) : (
-                <XCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <XCircle className="w-4 h-4 text-fg-critical shrink-0 mt-0.5" />
               )}
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-ink truncate" title={node.name}>
+                <p className="text-sm font-medium text-fg-neutral truncate" title={node.name}>
                   {node.name}
                 </p>
               </div>
-              <Info className="w-4 h-4 text-slate-400 shrink-0" />
+              <Info className="w-4 h-4 text-fg-neutral-muted shrink-0" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 min-w-0 [&>p]:min-w-0 [&>p]:[overflow-wrap:anywhere]">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-fg-neutral-muted">
                 <span className="font-medium">{tr('dashboard.nodeCard.versionLabel', 'Version')}:</span> {node.version || empty}
               </p>
               {node.roles && node.roles.length > 0 && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-fg-neutral-muted">
                   <span className="font-medium">{tr('dashboard.nodeCard.rolesLabel', 'Roles')}:</span> {node.roles.join(', ')}
                 </p>
               )}
               {node.internal_ip && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-fg-neutral-muted">
                   <span className="font-medium">{tr('dashboard.nodeCard.ipLabel', 'IP')}:</span> {node.internal_ip}
                 </p>
               )}
             </div>
             <div className="flex flex-wrap gap-y-1" data-testid="dashboard-node-status">
               {nodeStatusParts(node.status).map((part) => (
-                <span key={part} className={`badge text-xs mr-1 last:mr-0 ${nodeStatusBadge(part)}`}>{part}</span>
+                <Badge key={part} tone={nodeStatusBadge(part)} className="mr-1 last:mr-0">{part}</Badge>
               ))}
             </div>
-          </button>
+            </div>
+          </ListItem>
         ))}
-      </div>
-    </div>
+      </ScrollFog>
+    </Card>
   )
 }

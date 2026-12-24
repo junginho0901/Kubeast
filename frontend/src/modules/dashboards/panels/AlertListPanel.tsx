@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { ListItem } from '@/components/ui/ListItem'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { api, type ClusterFeatures } from '@/services/api'
 import type { AlertInboxItem } from '@/services/api/alertInbox'
 import { useCluster } from '@/contexts/ClusterContext'
@@ -14,10 +17,10 @@ import { ALERT_LIST_EVERY_MS, alertListFilters, alertListOptions, type SelfShown
 import { SelfNote } from './selfRead'
 import { listEvery, readState, useTell } from './selfState'
 
-const STATUS_CLASS: Record<string, string> = {
-  firing: 'badge-error',
-  stale: 'badge-warning',
-  resolved: 'badge-success',
+const STATUS_TONE: Record<string, Tone> = {
+  firing: 'critical',
+  stale: 'warning',
+  resolved: 'positive',
 }
 
 // An alert list panel: the console's alert inbox for the panel's cluster, newest first, at most maxItems of it, each
@@ -61,11 +64,11 @@ export default function AlertListPanel({ panel, cluster, active = false, live, o
     const refused = shown.state === 'refused'
     return (
       <SelfNote tone={shown.state === 'limited' ? 'quiet' : 'failed'} text={refused ? t('dashboards.lists.refused', { reason: shown.reason }) : t('dashboards.lists.failed', { reason: shown.reason })} testId="alertlist-error">
-        {!refused && <button type="button" className="btn-row" onClick={() => void list.refetch()} data-testid="alertlist-retry">{t('dashboards.issue.retry')}</button>}
+        {!refused && <ActionButton size="xsmall" onClick={() => void list.refetch()} data-testid="alertlist-retry">{t('dashboards.issue.retry')}</ActionButton>}
       </SelfNote>
     )
   }
-  if (!items) return <p className="text-xs text-slate-400" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
+  if (!items) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   if (items.length === 0) return <SelfNote tone="quiet" text={panel.fieldDefaults?.noValue || t('dashboards.lists.alerts.none')} testId="alertlist-none" />
   return <AlertRows items={items} total={list.data?.total ?? items.length} />
 }
@@ -75,21 +78,23 @@ export function AlertRows({ items, total }: { items: AlertInboxItem[]; total: nu
   const { t } = useTranslation()
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="alertlist-panel">
-      <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-auto text-xs">
+      <ul className="min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs">
         {items.map((a) => (
           <li key={a.id} data-testid="alertlist-row" data-status={a.status}>
-            <Link to={inboxAlertHref(a)} className="list-row grid min-h-8 grid-cols-[5rem_minmax(0,1fr)_auto] gap-2 px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-(--ui-focus)">
-              <span className={`badge justify-self-start ${STATUS_CLASS[a.status] ?? 'badge-neutral'}`}>{t(`dashboards.lists.alerts.status.${a.status}`, { defaultValue: a.status })}</span>
-              <span className="min-w-0 truncate text-ink" title={a.summary || a.alertname}>
+            <ListItem to={inboxAlertHref(a)} className="min-h-8 px-2 py-1 text-xs">
+              <span className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2">
+              <Badge tone={STATUS_TONE[a.status] ?? 'neutral'} className="justify-self-start">{t(`dashboards.lists.alerts.status.${a.status}`, { defaultValue: a.status })}</Badge>
+              <span className="min-w-0 truncate text-fg-neutral" title={a.summary || a.alertname}>
                 {a.alertname}
-                <span className="text-slate-400">{[a.severity, a.namespace].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
+                <span className="text-fg-neutral-muted">{[a.severity, a.namespace].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
               </span>
-              <span className="text-slate-400">{formatAge(a.status === 'resolved' && a.resolved_at ? a.resolved_at : a.starts_at)}</span>
-            </Link>
+              <span className="text-fg-neutral-muted">{formatAge(a.status === 'resolved' && a.resolved_at ? a.resolved_at : a.starts_at)}</span>
+              </span>
+            </ListItem>
           </li>
         ))}
       </ul>
-      {total > items.length && <p className="pt-1 text-xs text-slate-400" data-testid="alertlist-more">{t('dashboards.lists.more', { shown: items.length, total })}</p>}
+      {total > items.length && <p className="pt-1 text-xs text-fg-neutral-muted" data-testid="alertlist-more">{t('dashboards.lists.more', { shown: items.length, total })}</p>}
     </div>
   )
 }

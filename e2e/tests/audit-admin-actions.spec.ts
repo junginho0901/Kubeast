@@ -87,7 +87,7 @@ test.describe('audit — admin actions (M15, M27)', () => {
       await expect(failed).toContainText(new RegExp(`${taken}: (this email already has an account|이미 계정이 있는 이메일입니다)`))
       await expect(failed).toContainText(new RegExp(`${odd}: (no such role|없는 역할입니다): NoSuchRole${stamp}`))
       await expect(failed).toContainText(new RegExp(`${empty}: (name, email and password are required|이름, 이메일, 비밀번호가 필요합니다)`))
-      await expect(page.getByText(/1 user created\.|1명의 사용자가 생성되었습니다\./)).toHaveCount(1)
+      await expect(page.getByText(/1 user created\.|사용자 1명을 만들었습니다\./)).toHaveCount(1)
       const users: any[] = []
       for (let offset = 0, more = true; more; offset += 200) {
         const onePage = await (await request.get(`/api/v1/auth/admin/users?limit=200&offset=${offset}`, { headers: admin })).json()
@@ -128,7 +128,7 @@ test.describe('audit — admin actions (M15, M27)', () => {
       const lines = buffer.toString('utf8').split('\n')
       await expect(page.getByTestId('admin-users-bulk-format')).toHaveText(lines.filter((l) => !l.includes('#'))[0])
       await page.locator('input[type="file"][accept=".csv"]').setInputFiles({ name: 'user_template.csv', mimeType: 'text/csv', buffer })
-      await expect(page.getByText(/1 user created\.|1명의 사용자가 생성되었습니다\./)).toHaveCount(1, { timeout: 15_000 })
+      await expect(page.getByText(/1 user created\.|사용자 1명을 만들었습니다\./)).toHaveCount(1, { timeout: 15_000 })
       await expect(page.getByTestId('admin-users-bulk-create-failed')).toHaveCount(0)
       const made = (await allUsers()).filter((u) => u.email === example)
       expect(made.map((u) => u.role?.name)).toEqual(['Member'])
@@ -187,7 +187,7 @@ test.describe('audit — admin actions (M15, M27)', () => {
       await page.getByTestId('create-user-role').click()
       await dialog.getByRole('option', { name: 'Member', exact: true }).click()
       await dialog.locator('button[type="submit"]').click()
-      await expect(page.getByTestId('create-user-error')).toHaveText(/(Failed to create user: this email already has an account|사용자 생성에 실패했습니다: 이미 계정이 있는 이메일입니다)/, { timeout: 15_000 })
+      await expect(page.getByTestId('create-user-error')).toHaveText(/(Could not create the user: this email already has an account|사용자를 만들지 못했습니다: 이미 계정이 있는 이메일입니다)/, { timeout: 15_000 })
       await expect(dialog.locator('input[type="email"]'), 'what was typed stays').toHaveValue(taken)
 
       await dialog.getByRole('button', { name: /^(Cancel|취소)$/ }).click()

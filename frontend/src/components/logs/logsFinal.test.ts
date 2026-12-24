@@ -11,6 +11,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/services/clusterRef', () => ({ getCurrentClusterID: () => 'c1' }))
 
 import PodLogView from './PodLogView'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 class ES {
   static CLOSED = 2
@@ -187,7 +188,7 @@ describe('the choice of pods', () => {
     es.fire('pods', JSON.stringify({ pods: Array.from({ length: 10 }, (_, i) => ({ i, name: 'db-0' })), total: 2, all: ['db-0', 'db-1'] }))
     const open = elementsOf(r(), (p) => typeof p.onClick === 'function' && text(p.children) === 'Choose pods')
     ;(open[0].props.onClick as () => void)()
-    const boxes = elementsOf(r(), (p) => p.type === 'checkbox' && 'disabled' in p && !p['data-testid'])
+    const boxes = elementsOf(r(), (p, type) => type === Checkbox && !p['data-testid'])
     expect(boxes.map((b) => [b.props.checked, b.props.disabled])).toEqual([[true, true], [false, false]])
   })
 })

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement, type ReactElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
@@ -13,7 +13,7 @@ import { refusalText } from './clusterAccessRefusal'
 import type { ClusterMeta } from '@/services/api/clusters'
 
 // the window's overlay is a portal into the page, which a static render has not got
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 
 const REFUSED = { response: { status: 403, data: { detail: 'permission ceiling: you do not hold what this role grants' } }, message: 'Request failed with status code 403' }
 

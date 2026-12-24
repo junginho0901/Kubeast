@@ -1,6 +1,14 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bot, ChevronRight } from 'lucide-react'
+import { Bot, ChevronRight } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Chip } from '@/components/ui/Chip'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { ListItem } from '@/components/ui/ListItem'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { Table, TableBody, TableHead, Td, Th } from '@/components/ui/Table'
 
 import { formatTime } from '../zoneTime'
 import { formattedText, formatValue, SERIES_TOKENS, tokenColor } from '../format'
@@ -206,66 +214,61 @@ export function TraceWaterfall({ trace, cluster, renderSpanActions, maxSpans = W
         {t('dashboards.traces.summary', { id: trace.traceId, count: trace.spans.length, services: fall.services.length, duration: duration(fall.durationMs) })}
         {longest ? ` ${t('dashboards.traces.longest', { name: longest.name, service: longest.service || '-', duration: duration(longest.durationMs) })}` : ''}
       </p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-400 [@container(max-height:10rem)]:hidden" aria-hidden>
-        <span className="font-mono text-slate-400">{trace.traceId}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-neutral-muted [@container(max-height:10rem)]:hidden" aria-hidden>
+        <span className="font-mono text-fg-neutral-muted">{trace.traceId}</span>
         <span>{t('dashboards.traces.spans', { count: trace.spans.length })}</span>
         <span>{t('dashboards.traces.services', { count: fall.services.length })}</span>
         <span>{duration(fall.durationMs)}</span>
       </div>
-      {trace.hidden > 0 && <p className="text-slate-400" data-testid="trace-hidden">{t('dashboards.traces.hidden', { count: trace.hidden })}</p>}
-      {trace.truncated && <p className="text-slate-400" data-testid="trace-truncated">{t(trace.source === 'file' ? 'dashboards.traces.truncatedFile' : 'dashboards.traces.truncated', { count: trace.spans.length, total: trace.total - trace.hidden })}</p>}
-      {trace.partial && <p className="text-slate-400" data-testid="trace-partial">{t('dashboards.traces.partial')}</p>}
-      {repeatedIds(trace) > 0 && <p className="text-slate-400" data-testid="trace-duplicate-ids">{t('dashboards.traces.duplicateIds', { count: repeatedIds(trace) })}</p>}
-      {(trace.attributesCut ?? 0) > 0 && <p className="text-slate-400" data-testid="trace-attributes-cut">{t('dashboards.traces.attributesCut', { count: trace.attributesCut })}</p>}
+      {trace.hidden > 0 && <p className="text-fg-neutral-muted" data-testid="trace-hidden">{t('dashboards.traces.hidden', { count: trace.hidden })}</p>}
+      {trace.truncated && <p className="text-fg-neutral-muted" data-testid="trace-truncated">{t(trace.source === 'file' ? 'dashboards.traces.truncatedFile' : 'dashboards.traces.truncated', { count: trace.spans.length, total: trace.total - trace.hidden })}</p>}
+      {trace.partial && <p className="text-fg-neutral-muted" data-testid="trace-partial">{t('dashboards.traces.partial')}</p>}
+      {repeatedIds(trace) > 0 && <p className="text-fg-neutral-muted" data-testid="trace-duplicate-ids">{t('dashboards.traces.duplicateIds', { count: repeatedIds(trace) })}</p>}
+      {(trace.attributesCut ?? 0) > 0 && <p className="text-fg-neutral-muted" data-testid="trace-attributes-cut">{t('dashboards.traces.attributesCut', { count: trace.attributesCut })}</p>}
       <div className="flex items-center gap-2 [@container(max-height:7.5rem)]:hidden">
-        <input
-          type="search"
+        <SearchInput
+          size="xsmall"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onValueChange={setQuery}
           placeholder={t('dashboards.traces.searchSpans')}
           aria-label={t('dashboards.traces.searchSpans')}
-          className="field h-8 min-w-0 flex-1 px-2 text-xs"
+          className="min-w-0 flex-1"
           data-testid="trace-span-search"
         />
-        {searching && <span className="shrink-0 text-slate-400" role="status" data-testid="trace-span-matches">{t('dashboards.traces.matches', { count: matched.size, total: fall.rows.length })}{matchPlace > 0 ? ` ·${t('dashboards.traces.matchAt', { place: matchPlace, count: matched.size })}` : ''}</span>}
+        {searching && <span className="shrink-0 text-fg-neutral-muted" role="status" data-testid="trace-span-matches">{t('dashboards.traces.matches', { count: matched.size, total: fall.rows.length })}{matchPlace > 0 ? ` ·${t('dashboards.traces.matchAt', { place: matchPlace, count: matched.size })}` : ''}</span>}
         {searching && matched.size > 0 && view === 'waterfall' && (
           <>
-            <button type="button" className="btn-row h-8 shrink-0" data-testid="trace-match-prev" onClick={() => stepSearch(-1)}>{t('dashboards.traces.matchPrev')}</button>
-            <button type="button" className="btn-row h-8 shrink-0" data-testid="trace-match-next" onClick={() => stepSearch(1)}>{t('dashboards.traces.matchNext')}</button>
+            <ActionButton size="xsmall" className="shrink-0" data-testid="trace-match-prev" onClick={() => stepSearch(-1)}>{t('dashboards.traces.matchPrev')}</ActionButton>
+            <ActionButton size="xsmall" className="shrink-0" data-testid="trace-match-next" onClick={() => stepSearch(1)}>{t('dashboards.traces.matchNext')}</ActionButton>
           </>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 [@container(max-height:7.5rem)]:hidden [@container(max-height:10rem)]:flex-nowrap [@container(max-height:10rem)]:overflow-x-auto [@container(max-height:10rem)]:[&>*]:shrink-0 [@container(max-height:10rem)]:shrink-0" data-testid="trace-toolbar">
-        <div role="group" aria-label={t('dashboards.traces.views')} className="seg">
-          {(['waterfall', 'table', 'stats', 'flame'] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`trace-view-${v}`}
-              className="min-h-6 text-xs">{t(`dashboards.traces.view.${v}`)}</button>
-          ))}
-        </div>
+        <SegmentedControl aria-label={t('dashboards.traces.views')} className="[&>button]:min-h-6 [&>button]:px-3 [&>button]:text-xs" value={view} onValueChange={setView}
+          options={(['waterfall', 'table', 'stats', 'flame'] as const).map((v) => ({ value: v, label: t(`dashboards.traces.view.${v}`), testId: `trace-view-${v}` }))} />
         {view === 'waterfall' && (
           <>
-            <button type="button" className="btn-row" data-testid="trace-collapse-all"
-              onClick={() => setCollapsed(new Set(fall.rows.filter((r) => r.parent).map((r) => r.span.spanId)))}>{t('dashboards.traces.collapseAll')}</button>
-            <button type="button" className="btn-row" data-testid="trace-expand-all"
-              onClick={() => setCollapsed(new Set())}>{t('dashboards.traces.expandAll')}</button>
-            <button type="button" className="btn-row" data-testid="trace-expand-level"
-              disabled={collapsed.size === 0} onClick={() => setCollapsed((c) => expandOneLevel(fall.rows, c))}>{t('dashboards.traces.expandLevel')}</button>
-            <div role="group" aria-label={t('dashboards.traces.colorBy')} className="flex min-w-0 flex-wrap items-center gap-1 text-slate-400 [@container(max-height:10rem)]:flex-nowrap" data-testid="trace-color-basis">
+            <ActionButton size="xsmall" data-testid="trace-collapse-all"
+              onClick={() => setCollapsed(new Set(fall.rows.filter((r) => r.parent).map((r) => r.span.spanId)))}>{t('dashboards.traces.collapseAll')}</ActionButton>
+            <ActionButton size="xsmall" data-testid="trace-expand-all"
+              onClick={() => setCollapsed(new Set())}>{t('dashboards.traces.expandAll')}</ActionButton>
+            <ActionButton size="xsmall" data-testid="trace-expand-level"
+              disabled={collapsed.size === 0} onClick={() => setCollapsed((c) => expandOneLevel(fall.rows, c))}>{t('dashboards.traces.expandLevel')}</ActionButton>
+            <div role="group" aria-label={t('dashboards.traces.colorBy')} className="flex min-w-0 flex-wrap items-center gap-1 text-fg-neutral-muted [@container(max-height:10rem)]:flex-nowrap" data-testid="trace-color-basis">
               {t('dashboards.traces.colorBy')}
               {COLOR_BASES.map((b) => (
-                <button key={b} type="button" aria-pressed={basis === b} onClick={() => setBasis(b)} data-testid={`trace-color-${b}`}
-                  className="chip chip-small">{t(`dashboards.traces.colorBasis.${b}`)}</button>
+                <Chip key={b} size="tiny" selected={basis === b} onClick={() => setBasis(b)} data-testid={`trace-color-${b}`}>{t(`dashboards.traces.colorBasis.${b}`)}</Chip>
               ))}
             </div>
             <Toggle on={matchesOnly} onChange={setMatchesOnly} testId="trace-matches-only">{t('dashboards.traces.matchesOnly')}</Toggle>
             <Toggle on={showPath} onChange={setShowPath} testId="trace-critical-path">{t('dashboards.traces.criticalPath')}</Toggle>
           </>
         )}
-        <button type="button" className="btn-row ml-auto" data-testid="trace-download-jaeger" onClick={() => download('jaeger')}>{t('dashboards.traces.downloadJaeger')}</button>
-        <button type="button" className="btn-row" data-testid="trace-download-otlp" onClick={() => download('otlp')}>{t('dashboards.traces.downloadOtlp')}</button>
+        <ActionButton size="xsmall" className="ml-auto" data-testid="trace-download-jaeger" onClick={() => download('jaeger')}>{t('dashboards.traces.downloadJaeger')}</ActionButton>
+        <ActionButton size="xsmall" data-testid="trace-download-otlp" onClick={() => download('otlp')}>{t('dashboards.traces.downloadOtlp')}</ActionButton>
       </div>
       {view === 'waterfall' && basis !== 'service' && (
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-400" aria-label={t('dashboards.traces.legend')} data-testid="trace-color-legend">
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fg-neutral-muted" aria-label={t('dashboards.traces.legend')} data-testid="trace-color-legend">
           {legend(basis, tokens, trace.spans ?? [], t('dashboards.traces.legendUnset')).map((e) => (
             <li key={e.label} className="flex items-center gap-1" data-token={e.token}>
               <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm forced-color-adjust-none" style={{ background: tokenColor(e.token) }} />{e.label}
@@ -273,10 +276,10 @@ export function TraceWaterfall({ trace, cluster, renderSpanActions, maxSpans = W
           ))}
         </ul>
       )}
-      {view === 'waterfall' && path && <p className="text-slate-400" data-testid="trace-critical-note">{t('dashboards.traces.criticalNote', { count: path.size })}</p>}
+      {view === 'waterfall' && path && <p className="text-fg-neutral-muted" data-testid="trace-critical-note">{t('dashboards.traces.criticalNote', { count: path.size })}</p>}
       {view === 'waterfall' && (
         <>
-          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem] gap-2 px-1 text-slate-400 [@container(max-height:10rem)]:hidden" aria-hidden data-testid="trace-axis">
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem] gap-2 px-1 text-fg-neutral-muted [@container(max-height:10rem)]:hidden" aria-hidden data-testid="trace-axis">
             <span />
             <span className="@container relative h-4">
               {ticks.map((k, i) => (
@@ -299,90 +302,88 @@ export function TraceWaterfall({ trace, cluster, renderSpanActions, maxSpans = W
       )}
       {view === 'table' && (
         <div className="min-h-0 flex-1 overflow-auto" data-testid="trace-span-table-wrap">
-          <table className="w-full text-left" data-testid="trace-span-table">
+          <Table size="compact" className="text-left" data-testid="trace-span-table">
             <caption className="sr-only">{t('dashboards.traces.tableCaption', { count: fall.rows.length })}</caption>
-            <thead className="text-slate-400">
+            <TableHead>
               <tr>
-                <th scope="col" className="px-1 py-0.5 font-normal">{t('dashboards.traces.service')}</th>
-                <th scope="col" className="px-1 py-0.5 font-normal">{t('dashboards.traces.name')}</th>
-                <th scope="col" className="px-1 py-0.5 font-normal">{t('dashboards.traces.start')}</th>
-                <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.duration')}</th>
-                <th scope="col" className="px-1 py-0.5 font-normal">{t('dashboards.traces.status')}</th>
-                {genai && <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.tokens')}</th>}
+                <Th scope="col" className="font-normal">{t('dashboards.traces.service')}</Th>
+                <Th scope="col" className="font-normal">{t('dashboards.traces.name')}</Th>
+                <Th scope="col" className="font-normal">{t('dashboards.traces.start')}</Th>
+                <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.duration')}</Th>
+                <Th scope="col" className="font-normal">{t('dashboards.traces.status')}</Th>
+                {genai && <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.tokens')}</Th>}
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {tableRows.slice(0, TABLE_ROWS_MAX).map((r) => {
                 const g = genAIOf(r.span)
                 return (
-                  <tr key={r.span.spanId} className={`border-t border-hairline ${open === r.span.spanId ? 'bg-slate-700' : ''}`} data-testid="trace-table-row">
-                    <td className="px-1 py-0.5 text-slate-400">{r.span.service || '-'}</td>
-                    <td className="px-1 py-0.5"><button type="button" className="link-button text-left text-ink" data-span-id={r.span.spanId} aria-expanded={open === r.span.spanId} aria-controls={open === r.span.spanId ? paneId : undefined} onClick={() => toggle(r.span.spanId)}>{r.span.name}</button></td>
-                    <td className="px-1 py-0.5 font-mono text-slate-400">{formatTime(r.span.start)}</td>
-                    <td className="px-1 py-0.5 text-right font-mono text-slate-400">{duration(r.span.durationMs)}</td>
-                    <td className="px-1 py-0.5 text-slate-400">{r.span.status || '-'}</td>
-                    {genai && <td className="px-1 py-0.5 text-right font-mono text-slate-400">{g ? tokensText(g.inputTokens, g.outputTokens) : ''}</td>}
+                  <tr key={r.span.spanId} className={`border-t border-stroke-neutral-muted ${open === r.span.spanId ? 'bg-bg-neutral-weak' : ''}`} data-testid="trace-table-row">
+                    <Td className="text-fg-neutral-muted">{r.span.service || '-'}</Td>
+                    <Td><LinkButton tone="neutral" className="text-fg-neutral text-left" data-span-id={r.span.spanId} aria-expanded={open === r.span.spanId} aria-controls={open === r.span.spanId ? paneId : undefined} onClick={() => toggle(r.span.spanId)}>{r.span.name}</LinkButton></Td>
+                    <Td className="font-mono text-fg-neutral-muted">{formatTime(r.span.start)}</Td>
+                    <Td align="right" className="font-mono text-fg-neutral-muted">{duration(r.span.durationMs)}</Td>
+                    <Td className="text-fg-neutral-muted">{r.span.status || '-'}</Td>
+                    {genai && <Td align="right" className="font-mono text-fg-neutral-muted">{g ? tokensText(g.inputTokens, g.outputTokens) : ''}</Td>}
                   </tr>
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
-      {view === 'table' && tableRows.length > TABLE_ROWS_MAX && <p className="text-slate-400" data-testid="trace-table-cut">{t('dashboards.traces.tableCut', { count: TABLE_ROWS_MAX })} · {t('dashboards.traces.more', { count: tableRows.length - TABLE_ROWS_MAX })}</p>}
+      {view === 'table' && tableRows.length > TABLE_ROWS_MAX && <p className="text-fg-neutral-muted" data-testid="trace-table-cut">{t('dashboards.traces.tableCut', { count: TABLE_ROWS_MAX })} · {t('dashboards.traces.more', { count: tableRows.length - TABLE_ROWS_MAX })}</p>}
       {view === 'flame' && <TraceFlame spans={trace.spans} />}
       {view === 'stats' && (
         <div className="min-h-0 flex-1 overflow-auto" data-testid="trace-stats-wrap">
           <div role="group" aria-label={t('dashboards.traces.statsBy')} className="mb-1 flex gap-1">
             {(['service', 'name'] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={by === k} onClick={() => setBy(k)} data-testid={`trace-stats-by-${k}`}
-                className="chip chip-small">{t(`dashboards.traces.by.${k}`)}</button>
+              <Chip key={k} size="tiny" selected={by === k} onClick={() => setBy(k)} data-testid={`trace-stats-by-${k}`}>{t(`dashboards.traces.by.${k}`)}</Chip>
             ))}
           </div>
-          <table className="w-full text-left" data-testid="trace-stats">
+          <Table size="compact" className="text-left" data-testid="trace-stats">
             <caption className="sr-only">{t('dashboards.traces.statsCaption', { count: trace.spans.length })}</caption>
-            <thead className="text-slate-400">
+            <TableHead>
               <tr>
-                <th scope="col" className="px-1 py-0.5 font-normal">{t(`dashboards.traces.by.${by}`)}</th>
-                <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.count')}</th>
-                <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.total')}</th>
-                <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.self')}</th>
-                <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.max')}</th>
-                <th scope="col" className="px-1 py-0.5 text-right font-normal">{t('dashboards.traces.errors')}</th>
+                <Th scope="col" className="font-normal">{t(`dashboards.traces.by.${by}`)}</Th>
+                <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.count')}</Th>
+                <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.total')}</Th>
+                <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.self')}</Th>
+                <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.max')}</Th>
+                <Th scope="col" align="right" className="font-normal">{t('dashboards.traces.errors')}</Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {stats.map((r) => (
-                <tr key={r.key} className="border-t border-hairline" data-testid="trace-stats-row">
-                  <th scope="row" className="px-1 py-0.5 font-normal text-ink [overflow-wrap:anywhere]">{r.key}</th>
-                  <td className="px-1 py-0.5 text-right font-mono text-slate-400">{r.count}</td>
-                  <td className="px-1 py-0.5 text-right font-mono text-slate-400">{duration(r.totalMs)}</td>
-                  <td className="px-1 py-0.5 text-right font-mono text-slate-400">{duration(r.selfMs)}</td>
-                  <td className="px-1 py-0.5 text-right font-mono text-slate-400">{duration(r.maxMs)}</td>
-                  <td className="px-1 py-0.5 text-right font-mono text-slate-400">{r.errors}</td>
+                <tr key={r.key} className="border-t border-stroke-neutral-muted" data-testid="trace-stats-row">
+                  <Th scope="row" className="font-normal text-fg-neutral [overflow-wrap:anywhere]">{r.key}</Th>
+                  <Td align="right" className="font-mono text-fg-neutral-muted">{r.count}</Td>
+                  <Td align="right" className="font-mono text-fg-neutral-muted">{duration(r.totalMs)}</Td>
+                  <Td align="right" className="font-mono text-fg-neutral-muted">{duration(r.selfMs)}</Td>
+                  <Td align="right" className="font-mono text-fg-neutral-muted">{duration(r.maxMs)}</Td>
+                  <Td align="right" className="font-mono text-fg-neutral-muted">{r.errors}</Td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
-      {fall.more > 0 && <p className="text-slate-400" data-testid="trace-more">{t('dashboards.traces.more', { count: fall.more })}</p>}
+      {fall.more > 0 && <p className="text-fg-neutral-muted" data-testid="trace-more">{t('dashboards.traces.more', { count: fall.more })}</p>}
       {opened && (
-        <section id={paneId} className="box max-h-[45%] shrink-0 overflow-auto p-2" data-testid="trace-span-pane" aria-label={t('dashboards.traces.pane', { name: opened.name })}>
+        <Box id={paneId} role="region" padding="sm" className="max-h-[45%] shrink-0 overflow-auto" data-testid="trace-span-pane" aria-label={t('dashboards.traces.pane', { name: opened.name })}>
           <div className="mb-1 flex gap-2" data-testid="trace-span-steps">
-            {view === 'waterfall' && rowAbove && <button type="button" className={paneButton} data-testid="trace-span-above" onClick={() => goTo(rowAbove.span.spanId)}>{t('dashboards.traces.spanAbove')}</button>}
-            {view === 'waterfall' && rowBelow && <button type="button" className={paneButton} data-testid="trace-span-below" onClick={() => goTo(rowBelow.span.spanId)}>{t('dashboards.traces.spanBelow')}</button>}
-            <button type="button" className={`${paneButton} ml-auto`} data-testid="trace-span-close" aria-label={t('dashboards.traces.paneCloseFor', { name: opened.name })} onClick={() => closePane(opened.spanId)}>{t('dashboards.traces.paneClose')}</button>
+            {view === 'waterfall' && rowAbove && <ActionButton size="xsmall" data-testid="trace-span-above" onClick={() => goTo(rowAbove.span.spanId)}>{t('dashboards.traces.spanAbove')}</ActionButton>}
+            {view === 'waterfall' && rowBelow && <ActionButton size="xsmall" data-testid="trace-span-below" onClick={() => goTo(rowBelow.span.spanId)}>{t('dashboards.traces.spanBelow')}</ActionButton>}
+            <ActionButton size="xsmall" className="ml-auto" data-testid="trace-span-close" aria-label={t('dashboards.traces.paneCloseFor', { name: opened.name })} onClick={() => closePane(opened.spanId)}>{t('dashboards.traces.paneClose')}</ActionButton>
           </div>
           <SpanPane span={opened} spans={trace.spans} cluster={cluster} fromFile={trace.source === 'file'} store={store} onFilter={setQuery} onCopy={copy} copied={copied} />
           {renderSpanActions && <div className="mt-2 flex flex-wrap items-start gap-2" data-testid="trace-span-actions">{renderSpanActions(opened)}</div>}
-        </section>
+        </Box>
       )}
     </div>
   )
 }
 
-const paneButton = 'btn-row h-8'
 
 const tokensText = (i?: number, o?: number) => (i === undefined && o === undefined ? '' : `${i ?? '-'} / ${o ?? '-'}`)
 
@@ -411,7 +412,7 @@ const SpanRow = memo(function SpanRow({ row, token, open, paneId, onToggle, foun
   const collapsed = hidden !== undefined
   // A search marks the rows it found (a band and a bold name); no row is faded, so every row keeps its text contrast.
   return (
-    <li className={`border-t border-l-2 border-hairline first:border-t-0 ${found ? 'border-l-primary-400' : 'border-l-transparent'}`} data-testid="trace-span-row" aria-posinset={pos?.at} aria-setsize={pos?.of} data-span={span.spanId} data-depth={depth} data-match={found === undefined ? undefined : String(found)} data-critical={critical === undefined ? undefined : String(critical)}>
+    <li className={`border-t border-l-2 border-stroke-neutral-muted first:border-t-0 ${found ? 'border-l-fg-brand' : 'border-l-transparent'}`} data-testid="trace-span-row" aria-posinset={pos?.at} aria-setsize={pos?.of} data-span={span.spanId} data-depth={depth} data-match={found === undefined ? undefined : String(found)} data-critical={critical === undefined ? undefined : String(critical)}>
       <button
         type="button"
         className={`list-row grid min-h-6 w-full ${genai ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem_5rem]' : 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)_5rem] [@container(max-width:16rem)]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'} items-center gap-2 px-1 py-0 text-xs focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-expanded:bg-(--ui-weak)`}
@@ -422,24 +423,24 @@ const SpanRow = memo(function SpanRow({ row, token, open, paneId, onToggle, foun
         onClick={() => onToggle(span.spanId)}
       >
         <span className="flex min-w-0 items-center gap-1" style={{ paddingLeft: `${Math.min(depth, 24) * 10}px` }}>
-          <ChevronRight aria-hidden className={`h-3 w-3 shrink-0 text-slate-400 transition-transform ${collapsed ? '' : row.parent ? 'rotate-90' : 'invisible'}`} />
-          {g && <Bot aria-hidden className="h-3 w-3 shrink-0 text-slate-400" data-testid="trace-genai-icon" />}
-          <span className="truncate text-slate-400 [@container(max-width:16rem)]:hidden">{span.service || '-'}</span>
-          <span className={`truncate text-ink ${found ? 'font-semibold' : ''}`} title={span.name}>{span.name}</span>
-          {collapsed && <span className="shrink-0 text-slate-400" data-testid="trace-collapsed-count">{t('dashboards.traces.collapsedCount', { count: hidden })}</span>}
+          <ChevronRight aria-hidden className={`h-3 w-3 shrink-0 text-fg-neutral-muted transition-transform ${collapsed ? '' : row.parent ? 'rotate-90' : 'invisible'}`} />
+          {g && <Bot aria-hidden className="h-3 w-3 shrink-0 text-fg-neutral-muted" data-testid="trace-genai-icon" />}
+          <span className="truncate text-fg-neutral-muted [@container(max-width:16rem)]:hidden">{span.service || '-'}</span>
+          <span className={`truncate text-fg-neutral ${found ? 'font-semibold' : ''}`} title={span.name}>{span.name}</span>
+          {collapsed && <span className="shrink-0 text-fg-neutral-muted" data-testid="trace-collapsed-count">{t('dashboards.traces.collapsedCount', { count: hidden })}</span>}
           {critical && <span className="sr-only">{t('dashboards.traces.onCriticalPath')}</span>}
         </span>
-        <span aria-hidden className="relative h-2.5 rounded-full bg-slate-700">
-          <span className={`absolute inset-y-0 rounded-full forced-color-adjust-none ${critical ? 'ring-1 ring-ink' : ''}`} style={{ left: `${row.left}%`, width: `${Math.min(row.width, 100 - row.left)}%`, background: tokenColor(token) }} />
-          {stretches?.map((s, k) => <span key={k} className="absolute inset-y-0 rounded-full bg-ink forced-color-adjust-none" style={{ left: `${s.left}%`, width: `${Math.min(s.width, 100 - s.left)}%`, height: '40%', top: '30%' }} data-testid="trace-critical-stretch" />)}
+        <span aria-hidden className="relative h-2.5 rounded-full bg-bg-neutral-weak">
+          <span className={`absolute inset-y-0 rounded-full forced-color-adjust-none ${critical ? 'ring-1 ring-fg-neutral' : ''}`} style={{ left: `${row.left}%`, width: `${Math.min(row.width, 100 - row.left)}%`, background: tokenColor(token) }} />
+          {stretches?.map((s, k) => <span key={k} className="absolute inset-y-0 rounded-full bg-bg-neutral-inverted forced-color-adjust-none" style={{ left: `${s.left}%`, width: `${Math.min(s.width, 100 - s.left)}%`, height: '40%', top: '30%' }} data-testid="trace-critical-stretch" />)}
         </span>
-        <span className="text-right font-mono text-slate-400 [@container(max-width:16rem)]:hidden">{duration(span.durationMs)}{span.status === 'ERROR' ? ' !' : ''}</span>
-        {genai && <span className="text-right font-mono text-slate-400" data-testid="trace-tokens">{g ? tokensText(g.inputTokens, g.outputTokens) : ''}</span>}
+        <span className="text-right font-mono text-fg-neutral-muted [@container(max-width:16rem)]:hidden">{duration(span.durationMs)}{span.status === 'ERROR' ? ' !' : ''}</span>
+        {genai && <span className="text-right font-mono text-fg-neutral-muted" data-testid="trace-tokens">{g ? tokensText(g.inputTokens, g.outputTokens) : ''}</span>}
       </button>
       {row.parent && (
-        <button type="button" className="sr-only focus-visible:not-sr-only focus-visible:outline-2 focus-visible:outline-primary-400" aria-expanded={!collapsed} data-testid="trace-fold" onClick={() => onFold(span.spanId, !collapsed)}>
+        <LinkButton className="sr-only focus-visible:not-sr-only" aria-expanded={!collapsed} data-testid="trace-fold" onClick={() => onFold(span.spanId, !collapsed)}>
           {t(collapsed ? 'dashboards.traces.expandChildren' : 'dashboards.traces.collapseChildren', { name: span.name })}
-        </button>
+        </LinkButton>
       )}
     </li>
   )
@@ -448,11 +449,12 @@ const SpanRow = memo(function SpanRow({ row, token, open, paneId, onToggle, foun
 // One part of the span's pane, as an accordion section: a button in a heading opens and closes it.
 function Section({ id, title, open, onToggle, children, testId }: { id: string; title: string; open: boolean; onToggle: () => void; children: ReactNode; testId: string }) {
   return (
-    <section className="border-t border-hairline first:border-t-0" data-testid={testId}>
+    <section className="border-t border-stroke-neutral-muted first:border-t-0" data-testid={testId}>
       <h3 className="m-0 text-xs font-normal">
-        <button type="button" className="list-row gap-1 px-1 py-1 text-xs text-slate-100 focus-visible:outline-2 focus-visible:outline-(--ui-focus)" aria-expanded={open} aria-controls={id} onClick={onToggle}>
-          <ChevronRight aria-hidden className={`h-3 w-3 shrink-0 text-slate-400 ${open ? 'rotate-90' : ''}`} />{title}
-        </button>
+        <ListItem className="gap-1 px-1 py-1 text-xs" aria-expanded={open} aria-controls={id} onPress={onToggle}
+          prefix={<ChevronRight aria-hidden className={`h-3 w-3 shrink-0 text-fg-neutral-muted ${open ? 'rotate-90' : ''}`} />}>
+          {title}
+        </ListItem>
       </h3>
       <div id={id} hidden={!open}>{children}</div>
     </section>
@@ -527,53 +529,53 @@ function SpanPane({ span, spans, cluster, fromFile, store, onFilter, onCopy, cop
     <div>
       <p className="sr-only">{t('dashboards.traces.pane', { name: span.name })}</p>
       <Section id={`${base}-span`} testId="trace-section-span" title={t('dashboards.traces.sectionSpan')} open={sections.span} onToggle={() => flip('span')}>
-        <table className="w-full text-left">
+        <Table size="compact" className="text-left">
           <caption className="sr-only">{t('dashboards.traces.pane', { name: span.name })}</caption>
-          <tbody>
+          <TableBody divided={false}>
             {[...facts, ...genFacts].map(([k, v], i) => (
               <tr key={`${k}-${i}`}>
-                <th scope="row" className="w-1/3 px-1 py-0.5 align-top font-normal text-slate-400 [overflow-wrap:anywhere]">{k}</th>
-                <td className="px-1 py-0.5 font-mono text-slate-100 [overflow-wrap:anywhere]">{v}</td>
+                <Th scope="row" className="w-1/3 align-top font-normal text-fg-neutral-muted [overflow-wrap:anywhere]">{k}</Th>
+                <Td className="font-mono text-fg-neutral [overflow-wrap:anywhere]">{v}</Td>
               </tr>
             ))}
-          </tbody>
-        </table>
-        {!fromFile && store === null && <p className="px-1 py-1 text-slate-400" data-testid="trace-store-mixed">{t('dashboards.traces.storeMixed')}</p>}
+          </TableBody>
+        </Table>
+        {!fromFile && store === null && <p className="px-1 py-1 text-fg-neutral-muted" data-testid="trace-store-mixed">{t('dashboards.traces.storeMixed')}</p>}
         {canCompare(fromFile, store) && (
           <div className="flex flex-wrap items-center gap-2 px-1 py-1" data-testid="trace-store-rank">
-            <button type="button" className="btn-row h-8" onClick={readStore} data-testid="trace-store-compare">{t('dashboards.traces.storeCompare')}</button>
-            {storeText && <span className={storeRank.state === 'failed' ? 'text-notice-text-failed' : 'text-slate-300'} role={storeRank.state === 'failed' ? 'alert' : 'status'} data-testid="trace-store-result">{storeText}</span>}
+            <ActionButton size="xsmall" onClick={readStore} data-testid="trace-store-compare">{t('dashboards.traces.storeCompare')}</ActionButton>
+            {storeText && <span className={storeRank.state === 'failed' ? 'text-fg-critical' : 'text-fg-neutral-muted'} role={storeRank.state === 'failed' ? 'alert' : 'status'} data-testid="trace-store-result">{storeText}</span>}
           </div>
         )}
       </Section>
       {g && g.input !== '' && (
         <Section id={`${base}-in`} testId="trace-section-input" title={t('dashboards.traces.genaiInput')} open={sections.input} onToggle={() => flip('input')}>
-          <pre className="m-0 whitespace-pre-wrap px-1 py-0.5 font-mono text-slate-100 [overflow-wrap:anywhere]" data-testid="trace-genai-input">{g.input}</pre>
+          <pre className="m-0 whitespace-pre-wrap px-1 py-0.5 font-mono text-fg-neutral [overflow-wrap:anywhere]" data-testid="trace-genai-input">{g.input}</pre>
         </Section>
       )}
       {g && g.output !== '' && (
         <Section id={`${base}-out`} testId="trace-section-output" title={t('dashboards.traces.genaiOutput')} open={sections.output} onToggle={() => flip('output')}>
-          <pre className="m-0 whitespace-pre-wrap px-1 py-0.5 font-mono text-slate-100 [overflow-wrap:anywhere]" data-testid="trace-genai-output">{g.output}</pre>
+          <pre className="m-0 whitespace-pre-wrap px-1 py-0.5 font-mono text-fg-neutral [overflow-wrap:anywhere]" data-testid="trace-genai-output">{g.output}</pre>
         </Section>
       )}
       {attributes.length > 0 && (
         <Section id={`${base}-attrs`} testId="trace-section-attributes" title={t('dashboards.traces.sectionAttributes', { count: attributes.length })} open={sections.attributes} onToggle={() => flip('attributes')}>
-          <table className="w-full text-left">
+          <Table size="compact" className="text-left">
             <caption className="sr-only">{t('dashboards.traces.sectionAttributes', { count: attributes.length })}</caption>
-            <tbody>
+            <TableBody divided={false}>
               {attributes.map(([k, v]) => (
                 <tr key={k} data-testid="trace-span-attribute">
-                  <th scope="row" className="w-1/3 px-1 py-0.5 align-top font-normal text-slate-400 [overflow-wrap:anywhere]">{k}</th>
-                  <td className="px-1 py-0.5 font-mono text-slate-100 [overflow-wrap:anywhere]">{v}</td>
-                  <td className="whitespace-nowrap px-1 py-0.5 text-right">
-                    <button type="button" className={paneButton} data-testid="trace-attribute-filter" aria-label={t('dashboards.traces.attributeFilterFor', { key: k })} onClick={() => onFilter(attributeFilter(k, v))}>{t('dashboards.traces.attributeFilter')}</button>
+                  <Th scope="row" className="w-1/3 align-top font-normal text-fg-neutral-muted [overflow-wrap:anywhere]">{k}</Th>
+                  <Td className="font-mono text-fg-neutral [overflow-wrap:anywhere]">{v}</Td>
+                  <Td align="right" className="whitespace-nowrap">
+                    <ActionButton size="xsmall" data-testid="trace-attribute-filter" aria-label={t('dashboards.traces.attributeFilterFor', { key: k })} onClick={() => onFilter(attributeFilter(k, v))}>{t('dashboards.traces.attributeFilter')}</ActionButton>
                     {' '}
-                    <button type="button" className={paneButton} data-testid="trace-attribute-copy" aria-label={t('dashboards.traces.attributeCopyFor', { key: k })} onClick={() => onCopy(`${k}=${v}`)}>{copied === `${k}=${v}` ? t('dashboards.traces.copied') : t('dashboards.traces.attributeCopy')}</button>
-                  </td>
+                    <ActionButton size="xsmall" data-testid="trace-attribute-copy" aria-label={t('dashboards.traces.attributeCopyFor', { key: k })} onClick={() => onCopy(`${k}=${v}`)}>{copied === `${k}=${v}` ? t('dashboards.traces.copied') : t('dashboards.traces.attributeCopy')}</ActionButton>
+                  </Td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Section>
       )}
     </div>

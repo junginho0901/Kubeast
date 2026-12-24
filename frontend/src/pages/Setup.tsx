@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { clustersApi } from '@/services/api/clusters'
 import { useTranslation } from 'react-i18next'
-import { Bot, Check, ChevronRight, Database } from 'lucide-react'
+import { Bot, Check, ChevronRight, Database } from '@/components/ui/icons'
 import SetupClusterPage from './setup/SetupClusterPage'
 import SetupAIModelPage from './setup/SetupAIModelPage'
 import SetupApplyingOverlay from './setup/SetupApplyingOverlay'
 import { useClusterSubmit } from './setup/useClusterSubmit'
 import type { SetupMode, WizardPage } from './setup/types'
+import { Badge } from '@/components/ui/Badge'
 
 export default function Setup() {
   const { t } = useTranslation()
@@ -70,23 +71,13 @@ export default function Setup() {
 
       {/* ───── wizard indicator ───── */}
       <div className="relative z-10 flex items-center justify-center gap-3 pt-8">
-        <div
-          className={`badge gap-1.5 ${page === 'cluster' ? 'bg-primary-600/10 text-primary-400' : 'badge-success'}`}
-        >
-          {page !== 'cluster' ? (
-            <Check className="h-3.5 w-3.5 text-emerald-400" />
-          ) : (
-            <Database className="h-3.5 w-3.5" />
-          )}
+        <Badge tone={page === 'cluster' ? 'brand' : 'positive'} icon={page !== 'cluster' ? <Check /> : <Database />}>
           {tr('setup.wizard.cluster', 'Cluster')}
-        </div>
-        <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
-        <div
-          className={`badge gap-1.5 ${page === 'ai-model' ? 'bg-primary-600/10 text-primary-400' : 'badge-neutral'}`}
-        >
-          <Bot className="h-3.5 w-3.5" />
+        </Badge>
+        <ChevronRight className="h-3.5 w-3.5 text-fg-neutral-subtle" />
+        <Badge tone={page === 'ai-model' ? 'brand' : 'neutral'} icon={<Bot />}>
           {tr('setup.wizard.ai', 'AI model')}
-        </div>
+        </Badge>
       </div>
 
       <div className="relative mx-auto flex min-h-[calc(100vh-80px)] w-[min(92vw,1200px)] items-center px-6 py-8">

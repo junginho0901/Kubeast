@@ -20,7 +20,7 @@ vi.mock('./screenHooks', async () => {
 })
 
 import { createElement, createRef } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 

@@ -3,6 +3,7 @@
 // Status 열과 요약 카드 숫자는 k8s-service 가 계산해 보낸다 (pods_page.go, podrow 의 ListView).
 
 import { failureText } from '@/utils/failureText'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export type SortKey = null | 'name' | 'ready' | 'status' | 'restarts' | 'pod_ip' | 'node_name' | 'age'
 export type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
@@ -43,6 +44,12 @@ export function podTableStatus(pod: { status?: unknown; phase?: unknown } | null
   return String(pod?.status || pod?.phase || '-')
 }
 
+/** The colour of a pod's Status as the Pods list draws it */
+export function podStatusTone(pod: { status?: unknown; phase?: unknown; ready?: unknown } | null | undefined): Tone {
+  const status = podTableStatus(pod)
+  return runningNotReady({ status, ready: typeof pod?.ready === 'string' ? pod.ready : null }) ? 'warning' : getStatusColor(status)
+}
+
 export interface PodLastState {
   container: string
   reason: string
@@ -75,9 +82,9 @@ export function podLastStateText(
   return states.map((s) => `${s.container}: ${one(s)}`).join(', ')
 }
 
-export function getStatusColor(status: string): string {
+export function getStatusColor(status: string): Tone {
   const lower = (status || '').toLowerCase()
-  if (lower.includes('running') || lower.includes('succeeded') || lower.includes('completed')) return 'badge-success'
+  if (lower.includes('running') || lower.includes('succeeded') || lower.includes('completed')) return 'positive'
   // before the waiting words: Init:Error is in the Error card, as any status naming an error is
   if (
     lower.includes('error') ||
@@ -87,14 +94,15 @@ export function getStatusColor(status: string): string {
     lower.includes('errimagepull') ||
     lower.startsWith('signal:') ||
     /^exitcode:[1-9]/.test(lower)
-  ) return 'badge-error'
+  ) return 'critical'
   if (
     lower.includes('pending') ||
     lower.includes('init') ||
     lower.includes('creating') ||
     lower.includes('notready') ||
     lower.includes('terminating') ||
-    lower.includes('gated')
-  ) return 'badge-warning'
-  return 'badge-info'
+    lower.includes('gated') ||
+    lower.includes('unknown')
+  ) return 'warning'
+  return 'informative'
 }

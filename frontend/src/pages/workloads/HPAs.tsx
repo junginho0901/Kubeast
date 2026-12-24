@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { parseAgeSeconds, type SortKey } from './hpas/hpaHelpers'
 import { applyHPAWatchEvent } from './hpas/hpaWatchNormalize'
 import { HPAFilters } from './hpas/HPAFilters'
@@ -21,6 +21,9 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
 
 export default function HPAs() {
   const queryClient = useQueryClient()
@@ -203,36 +206,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('hpas.title', 'HorizontalPodAutoscalers')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('hpas.subtitle', 'Manage horizontal pod autoscaling policies across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('hpas.title', 'HorizontalPodAutoscalers')}
+        description={tr('hpas.subtitle', 'Manage horizontal pod autoscaling policies across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('hpas.create', 'Create HPA')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('hpas.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('hpas.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('hpas.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -243,27 +237,18 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('hpas.searchPlaceholder', 'Search HPAs by name, namespace or target...')}
+        searchPlaceholder={tr('hpas.searchPlaceholder', 'Search HPAs by name, namespace or target…')}
         allNamespacesLabel={tr('hpas.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('hpas.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap text-emerald-300">{tr('hpas.stats.active', 'Active')}</p>
-          <p className="stat-value">{cards.active}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('hpas.stats.inactive', 'Inactive')}</p>
-          <p className="stat-value">{cards.inactive}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+        <Stat className="whitespace-nowrap" label={tr('hpas.stats.total', 'Total')} value={cards.total} />
+        <Stat className="whitespace-nowrap" tone="positive" label={tr('hpas.stats.active', 'Active')} value={cards.active} />
+        <Stat className="whitespace-nowrap" label={tr('hpas.stats.inactive', 'Inactive')} value={cards.inactive} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('hpas.matchCount', '{{count}} HPA{{suffix}} match.', {
             count: filteredHPAs.length,
             suffix: filteredHPAs.length === 1 ? '' : 's',

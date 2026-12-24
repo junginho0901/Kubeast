@@ -7,20 +7,17 @@
 // addresses + age) 모두 sortable. min-w-[1120px].
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { GatewayInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import {
   formatAge,
   gatewayToRawJson,
   type SortKey,
 } from './gatewayHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -85,54 +82,46 @@ export function GatewayTable({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1120px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1120} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('gatewaysPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
+                <Th low className="w-[170px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                  {tr('gatewaysPage.table.namespace', 'Namespace')}
+                </Th>
               )}
-              <th className="text-left py-3 px-4 w-[250px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('gatewaysPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('class')}>
-                <SortButton>{tr('gatewaysPage.table.class', 'Class name')}{renderSortIcon('class')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('gatewaysPage.table.status', 'Conditions')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('listeners')}>
-                <SortButton>{tr('gatewaysPage.table.listeners', 'Listeners')}{renderSortIcon('listeners')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('routes')}>
-                <SortButton>{tr('gatewaysPage.table.attachedRoutes', 'Attached routes')}{renderSortIcon('routes')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('addresses')}>
-                <SortButton>{tr('gatewaysPage.table.addresses', 'Addresses')}{renderSortIcon('addresses')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('gatewaysPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th className="w-[250px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                {tr('gatewaysPage.table.name', 'Name')}
+              </Th>
+              <Th className="w-[170px]" data-col="class" sort={sortKey === 'class' && sortDir} onSort={() => handleSort('class')}>
+                {tr('gatewaysPage.table.class', 'Class name')}
+              </Th>
+              <Th className="w-[160px]" data-col="status" sort={sortKey === 'status' && sortDir} onSort={() => handleSort('status')}>
+                {tr('gatewaysPage.table.status', 'Conditions')}
+              </Th>
+              <Th className="w-[120px]" data-col="listeners" sort={sortKey === 'listeners' && sortDir} onSort={() => handleSort('listeners')}>
+                {tr('gatewaysPage.table.listeners', 'Listeners')}
+              </Th>
+              <Th className="w-[140px]" data-col="routes" sort={sortKey === 'routes' && sortDir} onSort={() => handleSort('routes')}>
+                {tr('gatewaysPage.table.attachedRoutes', 'Attached routes')}
+              </Th>
+              <Th className="col-optional w-[120px]" data-col="addresses" sort={sortKey === 'addresses' && sortDir} onSort={() => handleSort('addresses')}>
+                {tr('gatewaysPage.table.addresses', 'Addresses')}
+              </Th>
+              <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                {tr('gatewaysPage.table.age', 'Age')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedGateways.map((gateway, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${gateway.namespace}/${gateway.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'Gateway',
                   name: gateway.name,
@@ -141,7 +130,7 @@ export function GatewayTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={gateway.namespace}><span className="block truncate">{gateway.namespace}</span></td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{gateway.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{gateway.name}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{gateway.gateway_class_name || '-'}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{gateway.status || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{gateway.listeners_count || 0}</td>
@@ -150,27 +139,17 @@ export function GatewayTable({
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(gateway.created_at)}</td>
               </tr>
             ))}
-            {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 8 : 7} label={tr('common.loading', 'Loading…')} />}
 
             {sortedGatewaysLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="gateways" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedGateways.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedGateways.length - (isLoading ? 5 : 0)} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="gateway/gateways" currentPage={currentPage} totalPages={totalPages} total={sortedGatewaysLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

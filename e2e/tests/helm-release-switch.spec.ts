@@ -71,8 +71,8 @@ test.describe('a Helm release page moved to another release', () => {
     await expect(page.locator('h1')).toHaveText('second', { timeout: 30_000 })
     await expect(uninstallOf('first'), 'no Uninstall window of the first release').toHaveCount(0)
     await expect(uninstallOf('second'), 'nor one the second release did not open').toHaveCount(0)
-    await expect(tab('overview')).toHaveAttribute('data-on', 'true')
-    await expect(tab('values')).toHaveAttribute('data-on', 'false')
+    await expect(tab('overview')).toHaveAttribute('aria-pressed', 'true')
+    await expect(tab('values')).toHaveAttribute('aria-pressed', 'false')
     await expect(editing, 'no edit of the first release\'s values').toHaveCount(0)
 
     await tab('values').click()

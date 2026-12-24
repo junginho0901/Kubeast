@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { GitopsStage } from '@/services/api'
+import { Chip } from '@/components/ui/Chip'
 
 export interface StatusFacet {
   value: string
@@ -18,10 +19,10 @@ interface Props {
 }
 
 const DOT: Record<GitopsStage, string> = {
-  ok: 'bg-green-400',
-  warning: 'bg-yellow-400',
-  critical: 'bg-red-400',
-  unknown: 'bg-slate-400',
+  ok: 'bg-fg-positive',
+  warning: 'bg-fg-warning',
+  critical: 'bg-fg-critical',
+  unknown: 'bg-bg-neutral-solid',
 }
 
 // One row of status chips: a light, the status in words and how many objects it holds among those the other filters leave.
@@ -31,24 +32,23 @@ export function StatusFacets({ id, label, facets, chosen, onChoose }: Props) {
   const { t } = useTranslation()
   return (
     <div role="group" aria-label={label} data-testid={`facets-${id}`} className="flex flex-wrap items-center gap-2">
-      <span className="text-xs text-slate-400">{label}</span>
+      <span className="text-xs text-fg-neutral-muted">{label}</span>
       {facets.map((f) => {
         const on = chosen === f.value
         return (
-          <button
+          <Chip
             key={f.value}
-            type="button"
-            aria-pressed={on}
+            selected={on}
             data-testid={`facet-${id}-${f.value}`}
             data-stage={f.stage}
             title={t(`statusFacets.stage.${f.stage}`, { defaultValue: f.stage })}
             onClick={() => onChoose(on ? undefined : f.value)}
-            className={`chip ${f.count === 0 && !on ? 'opacity-50' : ''}`}
+            className={f.count === 0 && !on ? 'opacity-50' : undefined}
+            prefixIcon={<span aria-hidden className={`h-2 w-2 rounded-full ${DOT[f.stage]}`} />}
+            count={f.count}
           >
-            <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[f.stage]}`} />
             <span>{f.value}</span>
-            <span className="font-mono text-xs opacity-70">{f.count}</span>
-          </button>
+          </Chip>
         )
       })}
     </div>

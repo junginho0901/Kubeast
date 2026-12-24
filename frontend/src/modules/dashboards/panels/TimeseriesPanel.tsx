@@ -10,6 +10,10 @@ import { clickOrDouble, panByAxis, pickedRange, zoomedOut } from '../zoom'
 import { formatValue, formattedText, isPositionMode, reduce, tokenColor } from '../format'
 import { formatTime } from '../zoneTime'
 import { resolveColor, useForcedColors } from '../screenHooks'
+import HoverCard from '@/components/ui/HoverCard'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table } from '@/components/ui/Table'
+import { TextField } from '@/components/ui/TextField'
 import { useColorMode } from '@/utils/colorMode'
 import { hitExemplar, otherLabels, type ExemplarPoint } from '../exemplars'
 import { fieldFor, mergedCustom, optionsOf, seriesByToken, type PanelProps } from './common'
@@ -706,7 +710,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const sortHead = (key: SortKey, label: string, align: string) => (
     <button
       type="button"
-      className={`-my-0.5 flex min-h-6 w-full items-center gap-0.5 rounded-sm font-medium hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) ${align}`}
+      className={`-my-0.5 flex min-h-6 w-full items-center gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) ${align}`}
       title={t('dashboards.chart.sortBy', { name: label })}
       data-testid="timeseries-legend-sort"
       onClick={() => setClicked(nextSort(sort, key))}
@@ -721,19 +725,20 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const limited = limitRows(legendRows, layout.limit, legendAll)
   const nameClass = layout.wrap ? 'whitespace-normal [overflow-wrap:anywhere] text-left' : 'truncate'
   const moreButton = layout.limit !== null && (limited.more > 0 || legendAll) && (
-    <button type="button" className="link-button self-start px-1 text-xs" data-testid="timeseries-legend-more" aria-expanded={legendAll} onClick={() => setLegendAll((v) => !v)}>
+    <LinkButton size="xs" className="self-start px-1" data-testid="timeseries-legend-more" aria-expanded={legendAll} onClick={() => setLegendAll((v) => !v)}>
       {legendAll ? t('dashboards.chart.legendFewer', { count: layout.limit }) : t('dashboards.chart.legendMore', { count: limited.more })}
-    </button>
+    </LinkButton>
   )
   const searchBar = searching && (
     <div className="flex flex-wrap items-center gap-2 px-1 py-0.5">
-      <input
+      <TextField
+        size="xsmall"
         type="search"
         value={legendQuery}
         onChange={(e) => setLegendQuery(e.target.value)}
         placeholder={t('dashboards.chart.legendSearch')}
         aria-label={t('dashboards.chart.legendSearch')}
-        className="field h-8 min-h-8 min-w-32 flex-1 px-2 text-xs"
+        className="min-w-32 flex-1"
         data-testid="timeseries-legend-search"
       />
       <LegendSetButtons onAll={() => setPick(ALL_SHOWN)} onInvert={() => setPick((before) => legendInvert(before, keys, inLegend))} canInvert={canInvert(pick, keys, inLegend)} prefix="timeseries" />
@@ -748,7 +753,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const nameButton = (f: (typeof fields)[number], i: number, spacing: string) => (
     <div className="flex min-w-0 max-w-full items-center" onMouseEnter={() => setFocused(i)} onMouseLeave={() => setFocused(null)} onFocus={() => setFocused(i)} onBlur={() => setFocused(null)}>
       <span
-        className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-slate-700/40${drawHidden.has(i) ? ' opacity-50' : ''}`}
+        className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40${drawHidden.has(i) ? ' opacity-50' : ''}`}
         title={t(vizOff.has(i) ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleOne', { name: f.name })}
         data-testid="timeseries-legend-dot"
         onClick={() => { if (!vizOff.has(i)) setPick((before) => legendToggle(before, keys, i, inLegend)) }}
@@ -757,7 +762,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       </span>
     <button
       type="button"
-      className={`flex min-h-6 min-w-6 max-w-full items-center rounded-sm ${spacing}hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50`}
+      className={`flex min-h-6 min-w-6 max-w-full items-center rounded-sm ${spacing}hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50`}
       aria-pressed={!drawHidden.has(i)}
       aria-disabled={vizOff.has(i) || undefined}
       title={t(vizOff.has(i) ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleSeries', { name: f.name })}
@@ -803,9 +808,11 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
         data-testid="timeseries-plot"
       >
         {at !== null && readout.length > 0 && !ex && (
-          <div
+          <HoverCard
             ref={tipBox}
-            className={`${pin ? 'select-text overflow-auto' : 'pointer-events-none'} fixed z-30 w-max hovercard focus-visible:outline-2 focus-visible:outline-(--ui-focus)`}
+            interactive={!!pin}
+            fixed
+            className={`${pin ? 'select-text overflow-auto' : ''} z-30! w-max focus-visible:outline-2 focus-visible:outline-(--ui-focus)`}
             style={{ left: 0, top: 0, maxWidth: tip.maxWidth ?? 'min(28rem, calc(100vw - 10px))', ...(pin ? { maxHeight: tip.maxHeight ?? 'min(50vh, 320px)', overflowY: 'auto' as const } : tip.maxHeight ? { maxHeight: tip.maxHeight, overflowY: 'auto' as const } : {}) }}
             {...(pin ? {
               tabIndex: 0,
@@ -817,41 +824,43 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
             data-testid="timeseries-readout"
             data-pinned={pin ? 'true' : undefined}
           >
-            <div className="text-slate-400">{atTime(drawTimes[at] * 1000)}</div>
+            <div className="text-fg-neutral-muted">{atTime(drawTimes[at] * 1000)}</div>
             {readout.map((r) => (
               <div key={r.i} className={`flex items-center gap-1.5 whitespace-nowrap ${r.i === hoverSeries ? 'font-semibold' : ''}`} data-series={r.i} data-pointed={r.i === hoverSeries ? 'true' : undefined}>
                 <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: tokenColor(r.f.token) }} />
                 <span className="truncate">{r.f.name}</span>
                 <span className="ml-auto pl-2 font-mono">{formattedText(formatValue(r.v, r.f.unit, r.f.decimals))}</span>
-                {sums && tip.showPercent && <span className="w-12 text-right font-mono text-slate-400" data-testid="timeseries-readout-share">{`${shareOf(r.i).toFixed(1)}%`}</span>}
+                {sums && tip.showPercent && <span className="w-12 text-right font-mono text-fg-neutral-muted" data-testid="timeseries-readout-share">{`${shareOf(r.i).toFixed(1)}%`}</span>}
               </div>
             ))}
-            {capped.more > 0 && <div className="text-slate-400" data-testid="timeseries-readout-more">{t('dashboards.chart.tooltipMore', { count: capped.more })}</div>}
-            {sumsShort && tip.mode === 'multi' && (tip.showTotal || tip.showPercent) && <div className="text-slate-400" data-testid="timeseries-readout-no-total">{t('dashboards.chart.tooltipNoTotal')}</div>}
+            {capped.more > 0 && <div className="text-fg-neutral-muted" data-testid="timeseries-readout-more">{t('dashboards.chart.tooltipMore', { count: capped.more })}</div>}
+            {sumsShort && tip.mode === 'multi' && (tip.showTotal || tip.showPercent) && <div className="text-fg-neutral-muted" data-testid="timeseries-readout-no-total">{t('dashboards.chart.tooltipNoTotal')}</div>}
             {sums && tip.showTotal && (
-              <div className="flex items-center gap-1.5 border-t border-control pt-0.5 font-semibold" data-testid="timeseries-readout-total">
+              <div className="flex items-center gap-1.5 border-t border-stroke-neutral-weak pt-0.5 font-semibold" data-testid="timeseries-readout-total">
                 <span>{t('dashboards.chart.tooltipTotal')}</span>
                 <span className="ml-auto pl-2 font-mono">{formattedText(formatValue(sums.total, fields[sumRows[0].i]?.unit, fields[sumRows[0].i]?.decimals))}</span>
               </div>
             )}
-            {pin && <div className="text-slate-400" data-testid="timeseries-pinned-note">{t('dashboards.chart.tooltipPinned')}</div>}
-            {hoverLinks && <div className="text-slate-400" data-testid="timeseries-point-hint">{t('dashboards.links.pointHint')}</div>}
-          </div>
+            {pin && <div className="text-fg-neutral-muted" data-testid="timeseries-pinned-note">{t('dashboards.chart.tooltipPinned')}</div>}
+            {hoverLinks && <div className="text-fg-neutral-muted" data-testid="timeseries-point-hint">{t('dashboards.links.pointHint')}</div>}
+          </HoverCard>
         )}
         {ex && (
-          <div
-            className="hovercard pointer-events-none absolute z-10 max-w-[70%] text-slate-100"
-            style={exAt ? { left: exAt.left, top: exAt.top } : { right: 4, top: 4 }}
+          <HoverCard
+            className="max-w-[70%] text-fg-neutral"
+            x={exAt?.left ?? 0}
+            y={exAt?.top ?? 4}
+            style={exAt ? undefined : { left: 'auto', right: 4 }}
             data-testid="exemplar-box"
             data-trace={ex.traceId ?? ''}
           >
-            <div className="text-slate-400">{atTime(ex.t * 1000)}</div>
+            <div className="text-fg-neutral-muted">{atTime(ex.t * 1000)}</div>
             <div className="truncate">{ex.seriesName}</div>
             <div className="font-mono">{exValue}</div>
             <div className="font-mono [overflow-wrap:anywhere]">{ex.traceId ? t('dashboards.exemplars.trace', { id: ex.traceId }) : t('dashboards.exemplars.noTrace')}</div>
-            {otherLabels(ex) && <div className="text-slate-400 [overflow-wrap:anywhere]">{otherLabels(ex)}</div>}
-            {exHow && ex.traceId && <div className="text-slate-400">{exHow}</div>}
-          </div>
+            {otherLabels(ex) && <div className="text-fg-neutral-muted [overflow-wrap:anywhere]">{otherLabels(ex)}</div>}
+            {exHow && ex.traceId && <div className="text-fg-neutral-muted">{exHow}</div>}
+          </HoverCard>
         )}
       </div>
       {pointMenu && (
@@ -867,7 +876,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       )}
       <p className="sr-only" aria-live="polite">{keyboard ? (ex && keyboardOn.current ? `${exLine} ${exHow}` : readoutText) : ''}</p>
       {legend.show && legend.table && listed.length > 0 && (
-        <div className={`overflow-auto text-xs text-slate-400 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus) ${right ? 'shrink-0' : 'max-h-[calc(40%-0.5rem)]'}`}
+        <div className={`overflow-auto text-xs text-fg-neutral-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus) ${right ? 'shrink-0' : 'max-h-[calc(40%-0.5rem)]'}`}
           // on the right the legend is as wide as its longest name (24ch at most) and its value columns, and the name
           // column (which takes what is left and cuts to fit) gives way where that is more than the legend's most
           style={right ? (layout.width ? { width: layout.width, maxWidth: legendMax } : { width: `min(${legendMax}, calc(${nameChars + 3}ch + ${valuesRem}rem))`, maxWidth: legendMax }) : undefined}
@@ -876,7 +885,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
           tabIndex={0}
           data-testid="timeseries-legend">
           {searchBar}
-          <table className={`w-full text-left ${right ? 'table-fixed' : ''}`} style={right ? { minWidth: `calc(8ch + ${valuesRem}rem)` } : undefined}>
+          <Table size="dense" fixed={right} className="text-left" style={right ? { minWidth: `calc(8ch + ${valuesRem}rem)` } : undefined}>
             {right && <colgroup><col />{legend.calcs.map((c, j) => <col key={c} className="font-mono" style={{ width: `calc(${valueChars[j]}ch + 0.5rem)` }} />)}{legendItems && <col style={{ width: '1.75rem' }} />}</colgroup>}
             <thead>
               <tr>
@@ -889,24 +898,24 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
             </thead>
             <tbody>
               {limited.rows.map((i) => { const f = fields[i]; return (
-                <tr key={`${f.name}-${i}`} className="group/vrow border-t border-hairline aria-[pressed=false]:opacity-50">
+                <tr key={`${f.name}-${i}`} className="group/vrow border-t border-stroke-neutral-muted aria-[pressed=false]:opacity-50">
                   <td className="w-full min-w-[8ch] max-w-0 px-1">
                     {nameButton(f, i, '')}
                   </td>
                   {legend.calcs.map((c, j) => {
                     const shown = j === cursorCol ? cursorValue(i) : legendValues[i][j]
-                    return <td key={c} className={`pl-1.5 pr-0.5 text-right font-mono tabular-nums text-slate-100${right ? ' overflow-hidden text-ellipsis whitespace-nowrap' : ''}`} title={shown} data-testid="timeseries-legend-value" data-at-cursor={j === cursorCol ? 'true' : undefined} style={j === cursorCol && !right ? { minWidth: `${valueChars[j]}ch` } : undefined}>{shown}</td>
+                    return <td key={c} className={`pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral${right ? ' overflow-hidden text-ellipsis whitespace-nowrap' : ''}`} title={shown} data-testid="timeseries-legend-value" data-at-cursor={j === cursorCol ? 'true' : undefined} style={j === cursorCol && !right ? { minWidth: `${valueChars[j]}ch` } : undefined}>{shown}</td>
                   })}
                   {legendItems && <td className="w-7 px-0 text-right"><ValueMenuButton name={f.name} items={seriesItems[i]} testId="timeseries-row-menu" chipTestId="timeseries-row-chip" linkTestId="timeseries-row-link" /></td>}
                 </tr>
               )})}
             </tbody>
-          </table>
+          </Table>
           {moreButton}
         </div>
       )}
       {legend.show && !legend.table && listed.length > 0 && (
-        <div className={`flex min-h-0 flex-col text-xs text-slate-400 ${right ? 'max-w-[40%]' : 'max-h-[35%]'}`} data-testid="timeseries-legend-box">
+        <div className={`flex min-h-0 flex-col text-xs text-fg-neutral-muted ${right ? 'max-w-[40%]' : 'max-h-[35%]'}`} data-testid="timeseries-legend-box">
           {searchBar}
           <ul className={`flex gap-x-3 gap-y-0.5 overflow-auto ${right ? 'flex-col' : 'flex-wrap'}`} data-testid="timeseries-legend">
             {limited.rows.map((i) => { const f = fields[i]; return (

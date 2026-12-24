@@ -7,13 +7,16 @@
 
 import type { ReactNode, RefObject } from 'react'
 import type { TFunction } from 'i18next'
-import { ArrowLeft, X, Trash2 } from 'lucide-react'
+import { ArrowLeft, X, Trash2 } from '@/components/ui/icons'
 import { kindIconComponent } from '@/components/kindIcons'
 import type { DrawerTab } from '@/modules/contract'
 import { TabId } from './utils'
 import { HelmReleaseBadge } from './HelmReleaseBadge'
 import { ArgoBadge } from './ArgoBadge'
 import type { ArgoManaged } from './gitops'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
+import { Tabs } from '@/components/ui/Tabs'
 
 interface Props {
   kind: string
@@ -62,30 +65,30 @@ export function ResourceDetailHeader({
 }: Props) {
   const KindIcon = kindIconComponent(kind)
   const deleteButton = (
-    <button
-      type="button"
+    <ActionButton
+      size="xsmall"
+      variant="criticalWeak"
       onClick={onDeleteClick}
-      className="btn-row-danger"
+      prefixIcon={<Trash2 className="w-3.5 h-3.5" />}
     >
-      <Trash2 className="w-3.5 h-3.5" />
       {t('common.deleteKind', { kind: displayKind, defaultValue: 'Delete {{kind}}' })}
-    </button>
+    </ActionButton>
   )
   return (
     <>
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-hairline shrink-0">
+      <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-stroke-neutral-muted shrink-0">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <KindIcon className="w-4 h-4 text-slate-400 shrink-0" aria-hidden />
-            <span id={labelId && `${labelId}-kind`} className="text-xs text-slate-300 font-medium">{displayKind}</span>
-            {ns && <span className="text-xs text-slate-500 break-all">{ns}</span>}
+            <KindIcon className="w-4 h-4 text-fg-neutral-muted shrink-0" aria-hidden />
+            <span id={labelId && `${labelId}-kind`} className="text-xs text-fg-neutral-muted font-medium">{displayKind}</span>
+            {ns && <span className="text-xs text-fg-neutral-subtle break-all">{ns}</span>}
           </div>
           <h2
             ref={titleRef}
             id={labelId && `${labelId}-title`}
             tabIndex={-1}
-            className="text-lg font-semibold text-ink truncate rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+            className="text-section-title text-fg-neutral truncate rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus-ring"
             title={name}
           >
             {name}
@@ -95,37 +98,36 @@ export function ResourceDetailHeader({
         </div>
         <div className="flex items-center gap-5 shrink-0">
           {canGoBack && (
-            <button
+            <IconButton
+              size="tiny"
+              hitArea
               onClick={onGoBack}
-              className="btn-icon btn-small hit-area-40"
+              aria-label={t('common.back', { defaultValue: 'Back' })}
               title={t('common.back', { defaultValue: 'Back' })}
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
+              icon={<ArrowLeft className="w-4 h-4" />}
+            />
           )}
-          <button onClick={onClose} className="btn-icon btn-small hit-area-40" aria-label={t('common.close', { defaultValue: 'Close' })}>
-            <X className="w-4 h-4" />
-          </button>
+          <IconButton size="tiny" hitArea onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} icon={<X className="w-4 h-4" />} />
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between px-5 py-2 border-b border-hairline text-xs shrink-0 gap-2">
+      <div className="flex flex-wrap items-center justify-between px-5 py-2 border-b border-stroke-neutral-muted text-xs shrink-0 gap-2">
         {/* as tall as the Delete button and the row's padding, so the row does not move while the cluster is asked or when it is hidden;
-            the tabs take the row's padding too, so the chosen one's line sits on the row's own */}
-        <div className="tabs shadow-none min-h-12 -my-2 self-stretch items-stretch">
-          {tabs.map(({ id, label, defaultLabel, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => onTabChange(id)}
-              aria-pressed={tab === id}
-              className="flex items-center gap-1.5 py-1! text-xs!"
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {label ? t(label, { defaultValue: defaultLabel }) : defaultLabel}
-            </button>
-          ))}
-        </div>
+            the tabs take the row's padding and its line, so the chosen one's line sits on it and they draw none of their own */}
+        <Tabs
+          activation="manual"
+          semantics="pressed"
+          aria-label={displayKind}
+          className="min-h-12 -my-2 -mb-[calc(var(--spacing)*2+1px)] self-stretch items-stretch shadow-none"
+          value={tab}
+          onValueChange={onTabChange}
+          tabs={tabs.map(({ id, label, defaultLabel, icon: Icon }) => ({
+            value: id,
+            label: label ? t(label, { defaultValue: defaultLabel }) : defaultLabel,
+            icon: <Icon className="w-3.5 h-3.5" />,
+          }))}
+        />
         {/* a drawer without buttons of its own keeps Delete where it was */}
         {actions ? (
           <div className="flex flex-wrap items-center gap-2">

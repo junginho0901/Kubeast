@@ -2,7 +2,8 @@
 // splitQuestion), and, for the files this tab does not hold, that only the tab that sent them keeps them.
 
 import { useTranslation } from 'react-i18next'
-import { FileText, Image as ImageIcon } from 'lucide-react'
+import { FileText, Image as ImageIcon } from '@/components/ui/icons'
+import { ValueChip } from '@/components/ui/ValueChip'
 import { keptFile, type MarkedFile } from '@/services/chatAttachments'
 import { FileName } from './FileName'
 
@@ -17,18 +18,18 @@ export function MessageFiles({ files }: { files: MarkedFile[] }) {
           const detail = f.kind === 'text' && /^[0-9]+ lines$/.test(f.detail)
             ? t('aiChat.attachments.lines', { count: Number(f.detail.split(' ')[0]), defaultValue: '{{count}} lines' })
             : f.detail
+          const kept = keptFile(f.sha12)
           return (
-            <li
-              key={f.sha12}
-              data-testid="chat-message-file"
-              data-kept={keptFile(f.sha12) ? 'true' : 'false'}
-              className="chip h-6 max-w-full gap-1 px-2 text-xs"
-            >
-              {f.kind === 'image'
-                ? <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.image', { defaultValue: 'Image' })} />
-                : <FileText className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.file', { defaultValue: 'File' })} />}
-              <FileName name={f.name} />
-              {detail && <span className="opacity-75">· {detail}</span>}
+            <li key={f.sha12} className="flex min-w-0 max-w-full">
+              <ValueChip data-testid="chat-message-file" data-kept={kept ? 'true' : 'false'} className="min-w-0 max-w-full gap-1">
+                {f.kind !== 'image'
+                  ? <FileText className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.file', { defaultValue: 'File' })} />
+                  : kept
+                    ? <img src={`data:${kept.mediaType};base64,${kept.data}`} alt={t('aiChat.attachments.image', { defaultValue: 'Image' })} className="h-6 w-6 shrink-0 rounded-sm object-cover" data-testid="chat-message-thumbnail" />
+                    : <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.image', { defaultValue: 'Image' })} />}
+                <FileName name={f.name} />
+                {detail && <span className="opacity-75">· {detail}</span>}
+              </ValueChip>
             </li>
           )
         })}

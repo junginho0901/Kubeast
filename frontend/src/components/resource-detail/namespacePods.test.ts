@@ -9,7 +9,7 @@ const row = (name: string, status: string, phase = 'Running', ready = '1/1') => 
 // The Namespace window's Pods table says what the Pods list says of a pod, in its colour.
 describe('namespacePodBadge', () => {
   it('draws a crashing pod in red with kubectl\'s word and keeps the phase on hover', () => {
-    expect(namespacePodBadge(row('a', 'CrashLoopBackOff', 'Running', '0/1'))).toEqual({ text: 'CrashLoopBackOff', badge: 'badge-error', title: 'Phase: Running' })
+    expect(namespacePodBadge(row('a', 'CrashLoopBackOff', 'Running', '0/1'))).toEqual({ text: 'CrashLoopBackOff', badge: 'critical', title: 'Phase: Running' })
   })
 
   it('has the Pods list\'s colour for every word kubectl prints', () => {
@@ -19,8 +19,8 @@ describe('namespacePodBadge', () => {
   })
 
   it('draws a running pod that is not ready yellow, as the Pods list does', () => {
-    expect(namespacePodBadge(row('a', 'Running', 'Running', '0/1')).badge).toBe('badge-warning')
-    expect(namespacePodBadge(row('a', 'Running', 'Running', '1/1')).badge).toBe('badge-success')
+    expect(namespacePodBadge(row('a', 'Running', 'Running', '0/1')).badge).toBe('warning')
+    expect(namespacePodBadge(row('a', 'Running', 'Running', '1/1')).badge).toBe('positive')
   })
 
   it('says a dash for a row with no word', () => {

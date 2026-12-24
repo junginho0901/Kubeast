@@ -3,10 +3,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
-import { DialogClose } from '@/components/DialogClose'
-import { modalButton } from '@/components/modalStyles'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Callout } from '@/components/ui/Callout'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Field } from '@/components/ui/Field'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUninstallResponse, type HelmReleaseResource } from '@/services/api'
 
@@ -40,7 +44,7 @@ export default function UninstallModal({
       setError(null)
     },
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.uninstall.dryRunFailed', 'dry-run failed'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.uninstall.dryRunFailed', 'The preview (dry run) failed. Try again.'))
     },
   })
 
@@ -58,7 +62,7 @@ export default function UninstallModal({
       navigate('/helm/releases')
     },
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.uninstall.uninstallFailed', 'uninstall failed'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.uninstall.uninstallFailed', 'Could not uninstall. Check the release status.'))
     },
   })
 
@@ -75,110 +79,91 @@ export default function UninstallModal({
   const nameMatches = typed === name
 
   return (
-    <ModalOverlay onClose={applying ? () => undefined : onClose}>
-      <div
-        className="dialog relative p-6 w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="dialog-title mb-1 pr-10 break-words">
-          {t('helmReleaseDetail.uninstall.title', { name })}
-        </h3>
-        <p className="text-sm text-red-300 mb-4 break-words">
-          {t('helmReleaseDetail.uninstall.warning', { count: resources.length })}
-        </p>
-
-        {loading ? (
-          <div className="flex items-center justify-center py-6 text-slate-400">
-            <Loader2 className="w-5 h-5 animate-spin" />
-          </div>
-        ) : error && !preview ? (
-          <div className="callout callout-critical block px-3 py-2 break-words">
-            {error}
-          </div>
-        ) : (
-          <div className="max-h-[40vh] overflow-auto rounded-lg border border-hairline bg-slate-900 text-xs">
-            <table className="w-full">
-              <thead className="bg-slate-800 text-slate-300 text-left sticky top-0">
-                <tr>
-                  <th className="px-2 py-1">{t('helmReleaseDetail.resources.col.kind', 'Kind')}</th>
-                  <th className="px-2 py-1">{t('helmReleaseDetail.resources.col.name', 'Name')}</th>
-                  <th className="px-2 py-1">{t('helmReleaseDetail.resources.col.namespace', 'Namespace')}</th>
+    <Dialog
+      size="mdl"
+      title={t('helmReleaseDetail.uninstall.title', { name })}
+      subtitle={<span className="text-fg-critical-contrast">{t('helmReleaseDetail.uninstall.warning', { count: resources.length })}</span>}
+      body="scroll"
+      onClose={onClose}
+      busy={applying}
+      footer={<>
+        <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={applying}>
+          {t('helmReleaseDetail.uninstall.cancel')}
+        </ActionButton>
+        <ActionButton
+          size="small"
+          variant="criticalSolid"
+          data-testid="helm-uninstall-confirm"
+          onClick={() => applyMutation.mutate()}
+          disabled={!nameMatches || applying || loading}
+          progressWords loading={applying}
+        >
+          {applying
+            ? t('helmReleaseDetail.uninstall.applying')
+            : t('helmReleaseDetail.uninstall.apply')}
+        </ActionButton>
+      </>}
+    >
+      {loading ? (
+        <LoadingSection size={24} />
+      ) : error && !preview ? (
+        <Callout tone="critical">{error}</Callout>
+      ) : (
+        <div className="max-h-[40vh] overflow-auto rounded-lg border border-stroke-neutral-muted bg-bg-layer-basement">
+          <Table size="dense">
+            <TableHead sticky className="text-left">
+              <tr>
+                <th className="px-2 py-1">{t('helmReleaseDetail.resources.col.kind', 'Kind')}</th>
+                <th className="px-2 py-1">{t('helmReleaseDetail.resources.col.name', 'Name')}</th>
+                <th className="px-2 py-1">{t('helmReleaseDetail.resources.col.namespace', 'Namespace')}</th>
+              </tr>
+            </TableHead>
+            <TableBody className="text-fg-neutral">
+              {resources.map((r, i) => (
+                <tr key={`${r.kind}/${r.namespace ?? ''}/${r.name}/${i}`}>
+                  <td className="px-2 py-1">{r.kind}</td>
+                  <td className="px-2 py-1">{r.name}</td>
+                  <td className="px-2 py-1 text-fg-neutral-muted">{r.namespace ?? '-'}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-slate-300">
-                {resources.map((r, i) => (
-                  <tr key={`${r.kind}/${r.namespace ?? ''}/${r.name}/${i}`}>
-                    <td className="px-2 py-1">{r.kind}</td>
-                    <td className="px-2 py-1">{r.name}</td>
-                    <td className="px-2 py-1 text-slate-400">{r.namespace ?? '-'}</td>
-                  </tr>
-                ))}
-                {resources.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-2 py-2 text-center text-slate-500">
-                      —
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ))}
+              {resources.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="px-2 py-2 text-center text-fg-neutral-subtle">
+                    —
+                  </td>
+                </tr>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
-        <label className="mt-4 flex items-center gap-2 text-sm text-slate-300">
-          <input
-            type="checkbox"
-            checked={keepHistory}
-            disabled={applying}
-            onChange={(e) => setKeepHistory(e.target.checked)}
-           
-          />
-          {t('helmReleaseDetail.uninstall.keepHistory')}
-        </label>
+      <div className="mt-4">
+        <Checkbox
+          checked={keepHistory}
+          disabled={applying}
+          onCheckedChange={setKeepHistory}
+          label={t('helmReleaseDetail.uninstall.keepHistory')}
+        />
+      </div>
 
-        <div className="mt-4">
-          <label className="block text-xs font-semibold text-slate-400 mb-1">
-            {t('helmReleaseDetail.uninstall.confirmLabel', { name })}
-          </label>
-          <input
-            type="text"
+      <Field className="mt-4" label={t('helmReleaseDetail.uninstall.confirmLabel', { name })}>
+        {(ids) => (
+          <TextField
+            {...ids}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             disabled={applying}
             placeholder={name}
-            className="field w-full"
+            className="w-full"
             autoFocus
           />
-        </div>
-
-        {error && preview && (
-          <p className="mt-3 text-sm text-red-300 break-words">{error}</p>
         )}
+      </Field>
 
-        <div className="flex flex-wrap justify-end gap-2 mt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={applying}
-            className={modalButton.cancel}
-          >
-            {t('helmReleaseDetail.uninstall.cancel')}
-          </button>
-          <button
-            type="button"
-            data-testid="helm-uninstall-confirm"
-            onClick={() => applyMutation.mutate()}
-            disabled={!nameMatches || applying || loading}
-            className={modalButton.danger}
-          >
-            {applying && <Loader2 className="w-4 h-4 animate-spin" />}
-            {applying
-              ? t('helmReleaseDetail.uninstall.applying')
-              : t('helmReleaseDetail.uninstall.apply')}
-          </button>
-        </div>
-        <DialogClose onClose={onClose} disabled={applying} />
-      </div>
-    </ModalOverlay>
+      {error && preview && (
+        <p className="mt-3 text-sm text-fg-critical-contrast break-words">{error}</p>
+      )}
+    </Dialog>
   )
 }

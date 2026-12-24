@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
@@ -25,7 +25,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
   }
 })
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: read.cluster }) }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
@@ -100,7 +100,7 @@ function windowOf(result: { isLoading: boolean; data?: PodPage }) {
     serverPage: { total: result.data?.total ?? 0, page: 1, setPage: () => {} },
   })))
 }
-const rowNames = (html: string) => [...html.matchAll(/<h3 class="font-medium text-ink">([^<]*)<\/h3>/g)].map((m) => m[1])
+const rowNames = (html: string) => [...html.matchAll(/<h3 class="font-medium text-fg-neutral">([^<]*)<\/h3>/g)].map((m) => m[1])
 const totalLine = (html: string) => html.match(/data-testid="resource-modal-total">([^<]*)</)?.[1]
 
 describe('the Dashboard Pods window chosen by phase', () => {
@@ -112,7 +112,7 @@ describe('the Dashboard Pods window chosen by phase', () => {
 
     const waiting = d.open({ status: 'Failed' })
     const html = windowOf(waiting)
-    expect({ rows: rowNames(html), total: totalLine(html), loading: html.includes(en.dashboard.loading), pending: waiting.isLoading },
+    expect({ rows: rowNames(html), total: totalLine(html), loading: html.includes('data-stage="quiet"'), pending: waiting.isLoading },
       'while the Failed answer is held').toEqual({ rows: [], total: en.dashboard.resourceModal.loading, loading: true, pending: true })
 
     await d.answer({ status: 'Failed' }, FAILED)

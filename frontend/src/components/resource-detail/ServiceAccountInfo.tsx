@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { InfoSection, InfoRow, KeyValueTags, EventsSection, StatusBadge, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, EventsSection, StatusBadge, Th, Tx, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { ResourceLink } from './ResourceLink'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { useEffectivePermissions } from './service-account-info/useEffectivePermissions'
 import { RULE_TABLE_COLUMNS, ruleRowNote, ruleTableCells } from './service-account-info/ruleTable'
 import { useNamespacePodTable } from './useNamespacePodTable'
@@ -16,6 +16,8 @@ import { podsCount } from './useServerPods'
 import { PodsReadNote } from './PodsReadNote'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   name: string
@@ -59,7 +61,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
   const imagePullSecrets = Array.isArray(describe?.image_pull_secrets) ? describe.image_pull_secrets as string[] : []
   const automount = describe?.automount_service_account_token
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // nothing below was read: the bindings, keys and versions come from the describe answer only
   if (describeError && !describe) return <DescribeFailure error={describeError} className="py-4" />
 
@@ -86,7 +88,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
 
       {secretsList.length > 0 && (
         <InfoSection title="Secrets">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {secretsList.map((s: string) => (
               <div key={s}><ResourceLink kind="Secret" name={s} namespace={namespace} /></div>
             ))}
@@ -96,7 +98,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
 
       {imagePullSecrets.length > 0 && (
         <InfoSection title="Image pull Secrets">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {imagePullSecrets.map((s: string) => (
               <div key={s} className="font-mono break-all">{s}</div>
             ))}
@@ -109,7 +111,7 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
         titleValues={{ n: effectivePerms.length }}
       >
         {unreadable.kinds.length > 0 && (
-          <p className="mb-2 text-xs text-amber-300" data-testid="sa-bindings-unreadable">
+          <p className="mb-2 text-xs text-fg-warning-contrast" data-testid="sa-bindings-unreadable">
             <Tx
               text={unreadable.forbidden
                 ? 'You may not list {{kinds}} here, so the bindings of this ServiceAccount cannot all be checked.'
@@ -120,20 +122,21 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
         )}
         {effectivePerms.length === 0 ? (
           unreadable.kinds.length > 0 ? null : (
-            <p className="text-xs text-slate-400"><Tx>No RoleBinding or ClusterRoleBinding binds this ServiceAccount.</Tx></p>
+            <SectionEmpty><Tx>No RoleBinding or ClusterRoleBinding binds this ServiceAccount.</Tx></SectionEmpty>
           )
         ) : (
           <div className="space-y-3">
             {pagedEffectivePerms.map((b, i) => (
-              <div key={`${b.binding_kind}/${b.binding_namespace ?? ''}/${b.binding_name}/${i}`} data-detail-card="" className="border-t border-hairline pt-3">
+              <div key={`${b.binding_kind}/${b.binding_namespace ?? ''}/${b.binding_name}/${i}`} data-detail-card="">
+                <Divider className="mb-3" />
                 <div className="flex flex-wrap items-center gap-2 text-xs mb-1">
-                  <span className="text-slate-400"><Tx>via</Tx></span>
+                  <span className="text-fg-neutral-muted"><Tx>via</Tx></span>
                   <ResourceLink
                     kind={b.binding_kind}
                     name={b.binding_name}
                     namespace={b.binding_kind === 'RoleBinding' ? b.binding_namespace : undefined}
                   />
-                  <span className="text-slate-500">→</span>
+                  <span className="text-fg-neutral-subtle">→</span>
                   <ResourceLink
                     kind={b.role_kind}
                     name={b.role_name}
@@ -141,44 +144,44 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
                   />
                 </div>
                 {b.matched_by.length > 0 && (
-                  <p className="mb-1 text-xs text-slate-400" data-testid="sa-binding-matched-by">
+                  <p className="mb-1 text-xs text-fg-neutral-muted" data-testid="sa-binding-matched-by">
                     <Tx text="Applies through {{subjects}}" values={{ subjects: b.matched_by.join(' · ') }} />
                   </p>
                 )}
                 {b.error ? (
-                  <p className="text-xs text-amber-300"><Tx text="Failed to load rules: {{error}}" values={{ error: String(b.error) }} /></p>
+                  <p className="text-xs text-fg-warning-contrast"><Tx text="Failed to load rules: {{error}}" values={{ error: String(b.error) }} /></p>
                 ) : b.loading ? (
-                  <p className="text-xs text-slate-500"><Tx>Loading rules...</Tx></p>
+                  <SectionLoading label={<Tx>Loading rules...</Tx>} />
                 ) : b.rules.length === 0 ? (
-                  <p className="text-xs text-slate-500"><Tx>No rules.</Tx></p>
+                  <SectionEmpty><Tx>No rules.</Tx></SectionEmpty>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead className="text-slate-400">
+                    <Table size="dense">
+                      <TableHead>
                         <tr>
                           {RULE_TABLE_COLUMNS.map((column) => (
                             <Th key={column} className="text-left py-1 pr-2">{column}</Th>
                           ))}
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800">
+                      </TableHead>
+                      <TableBody>
                         {b.rules.map((r, ri) => {
                           const note = ruleRowNote(b.binding_kind, r)
                           return (
-                            <tr key={ri} className="text-slate-200">
+                            <tr key={ri} className="text-fg-neutral">
                               {ruleTableCells(r).map((cell, ci) => (
-                                <td key={RULE_TABLE_COLUMNS[ci]} className={`py-1 pr-2 font-mono${RULE_TABLE_COLUMNS[ci] === 'Resource names' ? ' text-slate-400' : ''}`}>
+                                <td key={RULE_TABLE_COLUMNS[ci]} className={`py-1 pr-2 font-mono${RULE_TABLE_COLUMNS[ci] === 'Resource names' ? ' text-fg-neutral-muted' : ''}`}>
                                   {cell}
                                   {note && RULE_TABLE_COLUMNS[ci] === 'Non-resource URLs' && (
-                                    <span className="block mt-0.5 font-sans text-xs leading-4 text-amber-300" data-testid="sa-rule-url-note"><Tx text={note} /></span>
+                                    <span className="block mt-0.5 font-sans text-xs leading-4 text-fg-warning-contrast" data-testid="sa-rule-url-note"><Tx text={note} /></span>
                                   )}
                                 </td>
                               ))}
                             </tr>
                           )
                         })}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
               </div>
@@ -192,11 +195,11 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
         {usingPods.note}
         <PodsReadNote pods={usingPods} />
         {usingPods.unread ? null : usingPods.total === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No pod in this namespace uses this ServiceAccount.</Tx></p>
+          <SectionEmpty><Tx>No pod in this namespace uses this ServiceAccount.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Pod</Th>
                   <Th className="text-left py-1">Status</Th>
@@ -204,23 +207,23 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
                   <Th className="text-left py-1">Node</Th>
                   <Th className="text-left py-1">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {usingPods.items.map((p) => (
                   <tr
                     key={`${p.namespace}/${p.name}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{p.name}</td>
-                    <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                    <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                     <td className="py-1 pr-2">{p.ready ?? '-'}</td>
                     <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
-                    <td className="py-1 pr-2 text-slate-400">{fmtRel(p.created_at)}</td>
+                    <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel(p.created_at)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {usingPods.nav}
           </div>
         )}

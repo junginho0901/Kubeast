@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
@@ -71,7 +71,7 @@ describe('the Explore screen', () => {
     expect(html).toContain('data-testid="explore-not-run"')
     expect(html).not.toContain('Cluster:')
     expect(html).not.toContain('border-dashed')
-    expect(html).not.toContain('lucide-sparkles')
+    expect(html).not.toContain('data-icon="sparkles"')
     expect(html).not.toContain('data-testid="explore-add"')
     expect(Object.values(api).map((f) => f.mock.calls.length)).toEqual([0, 0, 0, 0, 0, 0])
   })

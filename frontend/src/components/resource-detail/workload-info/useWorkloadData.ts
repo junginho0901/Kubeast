@@ -159,7 +159,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
     mutationFn: () => api.triggerCronJob(namespace as string, name),
     onSuccess: (data) => {
       setTriggerDialogOpen(false)
-      setTriggerToast({ type: 'success', message: tr('cronjob.runNowSuccess', 'Job {{name}} created', { name: data.job_name }) })
+      setTriggerToast({ type: 'success', message: tr('cronjob.runNowSuccess', 'Created Job {{name}}', { name: data.job_name }) })
       qc.invalidateQueries({ queryKey: ['cronjob-owned-jobs', namespace, name] })
       qc.invalidateQueries({ queryKey: ['workload-describe', kind, namespace, name] })
     },
@@ -183,7 +183,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
     onSuccess: (_data, revision) => {
       setRollbackDialogOpen(false)
       setSelectedRevision(null)
-      setTriggerToast({ type: 'success', message: tr('rollback.success', 'Rollback to revision {{revision}} initiated', { revision }) })
+      setTriggerToast({ type: 'success', message: tr('rollback.success', 'Started the rollback to revision {{revision}}', { revision }) })
       qc.invalidateQueries({ queryKey: ['workload-describe', kind, namespace, name] })
     },
   })

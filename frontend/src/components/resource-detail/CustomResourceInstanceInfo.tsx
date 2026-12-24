@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import { api, isForbiddenError } from '@/services/api'
-import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, ObjectUnreadable } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, ObjectUnreadable, SectionLoading } from './DetailCommon'
 import { podsCount } from './useServerPods'
 import { PodsReadNote } from './PodsReadNote'
 import { fmtRel, fmtTs } from './detailFormat'
@@ -19,6 +19,9 @@ import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { LIVE_ROWS_MAX, useWatchChanges } from '@/services/useWatchChanges'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { ListItem } from '@/components/ui/ListItem'
 
 interface Props {
   name: string
@@ -36,17 +39,16 @@ function CollapsibleJson({ label, data }: { label: string; data: unknown }) {
     : json
 
   return (
-    <div data-detail-card="" className="rounded-lg bg-slate-800">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="list-row flex-wrap justify-between gap-2 rounded-none px-3 py-2 text-xs"
+    <div data-detail-card="" className="rounded-lg bg-bg-layer-default">
+      <ListItem
+        onPress={() => setOpen(!open)}
+        className="px-3 py-2 text-xs"
+        suffix={<span className="inline-flex items-center gap-1 text-fg-neutral-subtle text-xs">{open ? <ChevronDown className="w-3 h-3" aria-hidden /> : <ChevronRight className="w-3 h-3" aria-hidden />}<Tx>{open ? 'collapse' : 'expand'}</Tx></span>}
       >
-        <span className="text-slate-400 font-medium">{label} <span className="text-slate-400 ml-1"><Tx text="({{n}} keys)" values={{ n: typeof data === 'object' && data ? Object.keys(data as object).length : 0 }} /></span></span>
-        <span className="inline-flex items-center gap-1 text-slate-500 text-xs">{open ? <ChevronDown className="w-3 h-3" aria-hidden /> : <ChevronRight className="w-3 h-3" aria-hidden />}<Tx>{open ? 'collapse' : 'expand'}</Tx></span>
-      </button>
+        <span className="text-fg-neutral-muted font-medium">{label} <span className="text-fg-neutral-muted ml-1"><Tx text="({{n}} keys)" values={{ n: typeof data === 'object' && data ? Object.keys(data as object).length : 0 }} /></span></span>
+      </ListItem>
       <div className="px-3 pb-2">
-        <pre className="text-xs font-mono text-slate-300 whitespace-pre-wrap break-all max-h-[400px] overflow-y-auto">
+        <pre className="text-xs font-mono text-fg-neutral whitespace-pre-wrap break-all max-h-[400px] overflow-y-auto">
           {open ? json : preview}
         </pre>
       </div>
@@ -55,7 +57,7 @@ function CollapsibleJson({ label, data }: { label: string; data: unknown }) {
 }
 
 function renderValue(value: unknown, depth = 0): React.ReactNode {
-  if (value === null || value === undefined) return <span className="text-slate-500">-</span>
+  if (value === null || value === undefined) return <span className="text-fg-neutral-subtle">-</span>
   if (typeof value === 'boolean') return <span className="font-mono text-xs">{value.toString()}</span>
   if (typeof value === 'number') return <span className="font-mono text-xs">{value}</span>
   if (typeof value === 'string') {
@@ -70,14 +72,14 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
   }
 
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-slate-500">[]</span>
+    if (value.length === 0) return <span className="text-fg-neutral-subtle">[]</span>
     if (value.every(v => typeof v === 'string' || typeof v === 'number')) {
       return (
         <div className="inline-flex flex-wrap gap-1">
           {value.map((v, i) => (
-            <span key={i} data-detail-chip="" className="value-chip break-all font-mono">
+            <ValueChip mono key={i} data-detail-chip="" className="break-all">
               {String(v)}
-            </span>
+            </ValueChip>
           ))}
         </div>
       )
@@ -89,7 +91,7 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
     return (
       <div className="space-y-1.5 mt-1">
         {value.map((item, i) => (
-          <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
+          <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2">
             {renderValue(item, depth + 1)}
           </div>
         ))}
@@ -99,7 +101,7 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
 
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
-    if (entries.length === 0) return <span className="text-slate-500">{'{}'}</span>
+    if (entries.length === 0) return <span className="text-fg-neutral-subtle">{'{}'}</span>
 
     // Large objects or nested depth → full-width collapsible JSON block
     if (entries.length > 6 || depth >= 2) {
@@ -111,8 +113,8 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
       <div className="space-y-1 mt-1">
         {entries.map(([k, v]) => (
           <div key={k} className="text-xs">
-            <span className="text-slate-500 mr-2">{k}:</span>
-            <span className="text-slate-200 font-mono">{renderValue(v, depth + 1)}</span>
+            <span className="text-fg-neutral-subtle mr-2">{k}:</span>
+            <span className="text-fg-neutral font-mono">{renderValue(v, depth + 1)}</span>
           </div>
         ))}
       </div>
@@ -199,7 +201,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
   // the description of a field, from the CRD's schema, once that is read
   const crdField = (path: string) => (crdName && group && version ? { apiVersion: `${group}/${version}`, kind: crKind, path, crd: crdName } : undefined)
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // refused or gone: the drawers' notice; any other failure draws what it has, as before
   const gone = (error as { response?: { status?: number } } | null)?.response?.status === 404
   if (isForbiddenError(error) || gone) return <ObjectUnreadable kind={crKind} name={name} namespace={namespace} notFound={gone} />
@@ -283,9 +285,9 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.ownerReferences', 'Owner references')}>
           <div className="space-y-2">
             {ownerRefs.map((ref: any, idx: number) => (
-              <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 break-words text-xs text-slate-300 space-y-1">
-                <div><span className="text-slate-500 mr-2"><Tx>Kind:</Tx></span>{ref.kind}</div>
-                <div><span className="text-slate-500 mr-2"><Tx>Name:</Tx></span>{ref.name}</div>
+              <div key={idx} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-3 break-words text-xs text-fg-neutral space-y-1">
+                <div><span className="text-fg-neutral-subtle mr-2"><Tx>Kind:</Tx></span>{ref.kind}</div>
+                <div><span className="text-fg-neutral-subtle mr-2"><Tx>Name:</Tx></span>{ref.name}</div>
               </div>
             ))}
           </div>
@@ -297,7 +299,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.finalizers', 'Finalizers')}>
           <div className="inline-flex flex-wrap gap-1">
             {finalizers.map((f: string) => (
-              <span key={f} data-detail-chip="" className="value-chip break-all font-mono break-all">{f}</span>
+              <ValueChip mono key={f} data-detail-chip="" className="break-all">{f}</ValueChip>
             ))}
           </div>
         </InfoSection>
@@ -307,26 +309,26 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
       {Array.isArray(describe?.managed_fields) && describe.managed_fields.length > 0 && (
         <InfoSection title="Managed fields ({{n}})" titleValues={{ n: describe.managed_fields.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Manager</Th>
                   <Th className="text-left py-1">Operation</Th>
                   <Th className="text-left py-1">Subresource</Th>
                   <Th className="text-left py-1">Time</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {(describe.managed_fields as Array<Record<string, unknown>>).map((mf, i) => (
-                  <tr key={i} className="text-slate-200">
+                  <tr key={i} className="text-fg-neutral">
                     <td className="py-1 pr-2 font-mono">{String(mf?.manager || '-')}</td>
                     <td className="py-1 pr-2">{String(mf?.operation || '-')}</td>
                     <td className="py-1 pr-2">{String(mf?.subresource || '-')}</td>
-                    <td className="py-1 pr-2 text-slate-400">{mf?.time ? fmtRel(String(mf.time)) : '-'}</td>
+                    <td className="py-1 pr-2 text-fg-neutral-muted">{mf?.time ? fmtRel(String(mf.time)) : '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -338,21 +340,21 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title="Peer instances ({{n}})" titleValues={{ n: podsCount({ unread: !Array.isArray(allInstances), total: peerInstances.length }) }}>
           <PodsReadNote pods={{ unread: !Array.isArray(allInstances), error: peersError }} list="Peer instances" />
           {Array.isArray(allInstances) && !followsPeers && (
-            <p className="mb-2 text-xs text-slate-400">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
+            <p className="mb-2 text-xs text-fg-neutral-muted">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
           )}
           {!Array.isArray(allInstances) ? null : peerInstances.length === 0 ? (
-            <p className="text-xs text-slate-400"><Tx text="No other instance of {{kind}} in the cluster." values={{ kind: crKind }} /></p>
+            <p className="text-xs text-fg-neutral-muted"><Tx text="No other instance of {{kind}} in the cluster." values={{ kind: crKind }} /></p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Namespace</Th>
                     <Th className="text-left py-1">Name</Th>
                     <Th className="text-left py-1">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {pagedPeerInstances.map((it: any) => {
                     const itName = it?.name ?? it?.metadata?.name
                     const itNs = it?.namespace ?? it?.metadata?.namespace ?? ''
@@ -360,17 +362,17 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
                     return (
                       <tr
                         key={`${itNs}/${itName}`}
-                        className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                        className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                         {...openOnPress(() => openDetail({ kind: 'CustomResourceInstance', name: itName, namespace: itNs, rawJson: { ...it, kind: crKind, group, version, crd_name: crdName } as any }))}
                       >
                         <td className="py-1 pr-2 font-mono">{itNs || '-'}</td>
                         <td className="py-1 pr-2 font-mono">{itName}</td>
-                        <td className="py-1 pr-2 text-slate-400">{itCreated ? fmtRel(itCreated) : '-'}</td>
+                        <td className="py-1 pr-2 text-fg-neutral-muted">{itCreated ? fmtRel(itCreated) : '-'}</td>
                       </tr>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {peerInstancesNav}
             </div>
           )}

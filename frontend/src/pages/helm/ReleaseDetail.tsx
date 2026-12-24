@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, FlaskConical, Loader2, Trash2 } from 'lucide-react'
+import { ArrowLeft, FlaskConical, Trash2 } from '@/components/ui/icons'
 import { api } from '@/services/api'
 import { usePermission } from '@/hooks/usePermission'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -22,6 +22,12 @@ import TestResultModal from './modals/TestResultModal'
 import { isProtectedNamespaceError } from '@/utils/protectedNamespace'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { releaseEventReads, shownRelease, type ReleaseEventReads } from './releaseDetailEvents'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Tabs } from '@/components/ui/Tabs'
 
 type TabKey = 'overview' | 'values' | 'manifest' | 'notes' | 'history' | 'resources'
 
@@ -191,18 +197,14 @@ function HelmReleaseDetail() {
   useAIContext(aiSnapshot, [aiSnapshot])
 
   if (detailQuery.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-16 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
-      </div>
-    )
+    return <LoadingSection size={24} />
   }
 
   const backToReleases = (
     <div className="flex items-center gap-3 shrink-0">
       <Link
         to="/helm/releases"
-        className="-my-[2px] inline-flex min-h-[24px] items-center gap-1 rounded-sm text-sm text-slate-400 hover:text-ink"
+        className="-my-[2px] inline-flex min-h-[24px] items-center gap-1 rounded-sm text-sm text-fg-neutral-muted hover:text-fg-neutral"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('helmReleases.title', 'Helm Releases')}
@@ -216,9 +218,9 @@ function HelmReleaseDetail() {
     const status = detailCode
     const key = status === 403 ? 'forbidden' : !detailQuery.isError || status === 404 ? 'notFound' : 'loadFailed'
     return (
-      <div className="space-y-4">
+      <PageShell className="gap-4">
         {backToReleases}
-        <div className="callout callout-critical flex flex-col items-start gap-3 px-4 py-3" data-testid={`helm-release-${key}`}>
+        <Callout tone="critical" data-testid={`helm-release-${key}`}>
           <p>
             {key === 'forbidden'
               ? t(isProtectedNamespaceError(detailQuery.error) ? 'helmReleaseDetail.error.protected' : 'helmReleaseDetail.error.forbidden')
@@ -227,12 +229,12 @@ function HelmReleaseDetail() {
                 : t('helmReleaseDetail.error.loadFailed', { code: status ?? '-', defaultValue: 'Could not load the release (server error {{code}}).' })}
           </p>
           {key === 'notFound' && (
-            <Link to="/helm/releases" className="btn btn-secondary" data-testid="helm-release-notFound-list">
+            <LinkActionButton to="/helm/releases" className="mt-3" data-testid="helm-release-notFound-list">
               {t('helmReleaseDetail.error.openList', { cluster: currentCluster || 'default' })}
-            </Link>
+            </LinkActionButton>
           )}
-        </div>
-      </div>
+        </Callout>
+      </PageShell>
     )
   }
 
@@ -241,7 +243,7 @@ function HelmReleaseDetail() {
   const listTab = tab === 'history' || tab === 'resources'
 
   return (
-    <div className={listTab ? 'flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4' : 'space-y-4'}>
+    <PageShell className={listTab ? 'h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4' : 'gap-4'}>
       {backToReleases}
       <RefreshFailure
         failure={detailQuery.isError ? failureOf(detailQuery.error, detailQuery.errorUpdatedAt) : null}
@@ -250,50 +252,43 @@ function HelmReleaseDetail() {
         retrying={detailQuery.isFetching}
       />
 
-      <div className="page-head items-start gap-4 shrink-0">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold text-ink break-words">{rel.name}</h1>
-          <p className="text-slate-400 text-sm mt-1 break-words">
-            {rel.namespace} · {rel.chart}@{rel.chartVersion} · rev {rel.revision}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHead
+        className="items-start gap-4 shrink-0"
+        title={<span className="break-words">{rel.name}</span>}
+        description={<span className="break-words">{rel.namespace} · {rel.chart}@{rel.chartVersion} · rev {rel.revision}</span>}
+        actions={<>
           {has('resource.helm.test') && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               data-testid="helm-test"
               onClick={() => setTestOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<FlaskConical className="w-4 h-4" />}
             >
-              <FlaskConical className="w-4 h-4" />
               {t('helmReleaseDetail.test.button')}
-            </button>
+            </ActionButton>
           )}
           {has('resource.helm.uninstall') && (
-            <button
-              type="button"
+            <ActionButton
+              variant="criticalSolid"
               data-testid="helm-uninstall"
               onClick={() => setUninstallOpen(true)}
-              className="btn btn-danger flex items-center gap-2"
+              prefixIcon={<Trash2 className="w-4 h-4" />}
             >
-              <Trash2 className="w-4 h-4" />
               {t('helmReleaseDetail.uninstall.button')}
-            </button>
+            </ActionButton>
           )}
-        </div>
-      </div>
+        </>}
+      />
 
-      <div className="tabs flex-wrap shrink-0">
-        {(['overview', 'values', 'manifest', 'notes', 'history', 'resources'] as TabKey[]).map((k) => (
-          <button
-            key={k}
-            onClick={() => setTab(k)}
-            data-on={tab === k}
-          >
-            {t(`helmReleaseDetail.tabs.${k}`)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        activation="manual"
+        aria-label={rel.name}
+        semantics="pressed"
+        className="flex-wrap shrink-0"
+        value={tab}
+        onValueChange={setTab}
+        tabs={(['overview', 'values', 'manifest', 'notes', 'history', 'resources'] as TabKey[]).map((k) => ({ value: k, label: t(`helmReleaseDetail.tabs.${k}`) }))}
+      />
 
       {tab === 'overview' && <OverviewTab detail={rel} />}
       {tab === 'values' && <ValuesTab namespace={namespace} name={name} />}
@@ -317,6 +312,6 @@ function HelmReleaseDetail() {
           onClose={() => setTestOpen(false)}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

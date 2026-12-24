@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { BULK_MAX } from '@/utils/bulkRun'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 export type BulkAction = 'delete' | 'restart' | 'scale'
 
@@ -32,34 +33,34 @@ export function BulkBar({ count, buttons, onAction, onClear, offScreen = 0 }: Pr
     <div className="-my-2 flex min-h-8 flex-wrap items-center gap-2 shrink-0 text-sm" data-testid="bulk-bar">
       {count > 0 && (
         <>
-          <span className="font-medium text-ink tabular-nums" role="status">
+          <span className="font-medium text-fg-neutral tabular-nums" role="status">
             {t('bulk.selected', { defaultValue: '{{count}} selected', count })}
           </span>
           {offScreen > 0 && (
-            <span className="text-xs text-slate-400" data-testid="bulk-off-screen">
+            <span className="text-xs text-fg-neutral-muted" data-testid="bulk-off-screen">
               {t('bulk.offScreen', { defaultValue: '{{count}} not in the rows read now', count: offScreen })}
             </span>
           )}
-          {full && <span className="text-amber-300">{t('bulk.max', { defaultValue: 'Up to {{max}} at a time', max: BULK_MAX })}</span>}
+          {full && <span className="text-fg-warning-contrast">{t('bulk.max', { defaultValue: 'Up to {{max}} at a time', max: BULK_MAX })}</span>}
           {buttons.map((b) => (
-            <button
+            <ActionButton
               key={b.action}
-              type="button"
               disabled={!b.allowed}
               title={b.allowed ? undefined : b.reason}
               onClick={() => onAction(b.action)}
               data-testid={`bulk-${b.action}`}
-              className={b.action === 'delete' ? 'btn-row-danger' : 'btn-row'}
+              size="xsmall"
+              variant={b.action === 'delete' ? 'criticalWeak' : 'neutralWeak'}
             >
               {b.label}
-            </button>
+            </ActionButton>
           ))}
           {buttons.some((b) => !b.allowed) && (
-            <span className="text-xs text-slate-400">{buttons.find((b) => !b.allowed)?.reason}</span>
+            <span className="text-xs text-fg-neutral-muted">{buttons.find((b) => !b.allowed)?.reason}</span>
           )}
-          <button type="button" onClick={onClear} className="btn-row" data-testid="bulk-clear">
+          <ActionButton onClick={onClear} size="xsmall" data-testid="bulk-clear">
             {t('bulk.clear', { defaultValue: 'Clear' })}
-          </button>
+          </ActionButton>
         </>
       )}
     </div>

@@ -1,12 +1,22 @@
 import { useId, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { PageHead } from '@/components/ui/PageHead'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Card } from '@/components/ui/Card'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
+import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { History, RefreshCw } from 'lucide-react'
+import { History, RefreshCw } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { Dialog } from '@/components/ui/Dialog'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { formatTime, utcTitle } from '@/utils/time'
 import './strings'
 import { dashboardsApi } from './api'
@@ -18,6 +28,8 @@ import { MAX_MESSAGE, restoreVersion, saveDashboard, type RestoreOutcome, type S
 import { backToTemplate, templateIdsOf, templatesApi, type Template } from './templates'
 import { historyLayer, unreadableLayer, unreadableState, versionUnreadableLayer } from './screenLayers'
 import { useAIContext } from '@/hooks/useAIContext'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
+import { Avatar } from '@/components/ui/Avatar'
 
 // /dashboards/:id/history: the versions the service keeps of a dashboard, newest first, each with who saved it, when
 // and its note. A version can be viewed, read only: its JSON and what differs from the current one. An older one can be
@@ -43,6 +55,7 @@ export interface HistoryViewProps {
 
 export function HistoryView({ id, envelope, oneError, versions, versionsError, loading, refreshing, onRefresh }: HistoryViewProps) {
   const { t } = useTranslation()
+  const [told, tell] = useState<{ message: string; testId: string } | null>(null)
   const queryClient = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
   const [restoring, setRestoring] = useState<number | null>(null)
@@ -77,96 +90,105 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
   const backed = async (outcome: SaveOutcome) => {
     setBackDone(outcome)
     setBacking(false)
+    if (outcome.kind === 'saved') tell({ message: t('dashboards.templates.backDone', { version: outcome.envelope.dashboard.metadata.version ?? 0 }), testId: 'history-back-done' })
     if (outcome.kind === 'saved') await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
   }
 
   const restored = async (outcome: RestoreOutcome) => {
     setDone(outcome)
     setRestoring(null)
+    if (outcome.kind === 'restored') tell({ message: t('dashboards.history.restored', { from: outcome.from, version: outcome.envelope.dashboard.metadata.version ?? 0 }), testId: 'history-restored' })
     if (outcome.kind === 'restored') await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
   }
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-4" data-testid="dashboard-history">
-      <Link to={view} className="link-button w-fit text-xs" data-testid="history-back">
+      <LinkButton to={view} size="xs" className="w-fit" data-testid="history-back">
         {t('dashboards.edit.backToDashboard')}
-      </Link>
-      <div className="page-head items-center">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <History aria-hidden className="h-7 w-7 shrink-0 text-slate-400" />
-            <span className="truncate">{d ? t('dashboards.history.title', { title: d.metadata.title }) : t('dashboards.history.titlePlain')}</span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{t('dashboards.history.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {template && d && (
-            <button type="button" onClick={() => { setBackDone(null); setBacking(true) }} className="btn btn-primary" data-testid="history-back-to-template" aria-label={t('dashboards.templates.backTitle', { title: d.metadata.title })}>
-              {t('dashboards.templates.back')}
-            </button>
-          )}
-          <button type="button" onClick={onRefresh} disabled={refreshing} className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" data-testid="history-refresh">
-            <RefreshCw aria-hidden className={`h-4 w-4 ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`} />
-            {t('dashboards.view.refresh')}
-          </button>
-        </div>
-      </div>
+      </LinkButton>
+      <PageHead
+        className="items-center"
+        title={(
+          <span className="flex items-center gap-3">
+            <History aria-hidden className="h-7 w-7 shrink-0 text-fg-neutral-muted" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{d ? t('dashboards.history.title', { title: d.metadata.title }) : t('dashboards.history.titlePlain')}</span>
+          </span>
+        )}
+        description={t('dashboards.history.subtitle')}
+        actions={(
+          <>
+            {template && d && (
+              <ActionButton variant="brandSolid" onClick={() => { setBackDone(null); setBacking(true) }} data-testid="history-back-to-template" aria-label={t('dashboards.templates.backTitle', { title: d.metadata.title })}>
+                {t('dashboards.templates.back')}
+              </ActionButton>
+            )}
+            <ActionButton variant="brandSolid" hcPrimary onClick={onRefresh} loading={refreshing} disabled={refreshing} prefixIcon={<RefreshCw aria-hidden className="h-4 w-4" />} data-testid="history-refresh">
+              {t('dashboards.view.refresh')}
+            </ActionButton>
+          </>
+        )}
+      />
 
-      {backDone?.kind === 'saved' && <p role="status" className="text-sm text-notice-text-succeeded" data-testid="history-back-done">{t('dashboards.templates.backDone', { version: backDone.envelope.dashboard.metadata.version ?? 0 })}</p>}
-      {backDone && backDone.kind !== 'saved' && <p role="alert" className="text-sm text-notice-text-failed" data-testid="history-back-failed">{t('dashboards.templates.backFailed', { reason: backDone.kind === 'invalid' ? backDone.problems.map((p) => `${p.path} ${p.message}`).join('; ') : backDone.reason })}</p>}
+      {backDone && backDone.kind !== 'saved' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-back-failed">{t('dashboards.templates.backFailed', { reason: backDone.kind === 'invalid' ? backDone.problems.map((p) => `${p.path} ${p.message}`).join('; ') : backDone.reason })}</p>}
 
-      {mayChange && locked && <p role="status" className="text-sm text-notice-text-warning" data-testid="history-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
-      {done?.kind === 'restored' && <p role="status" className="text-sm text-notice-text-succeeded" data-testid="history-restored">{t('dashboards.history.restored', { from: done.from, version: done.envelope.dashboard.metadata.version ?? 0 })}</p>}
-      {done && done.kind !== 'restored' && <p role="alert" className="text-sm text-notice-text-failed" data-testid="history-restore-failed">{done.kind === 'refused' && done.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : done.kind === 'missing' ? t('dashboards.history.missing', { reason: done.reason }) : t('dashboards.history.restoreFailed', { reason: done.reason })}</p>}
+      {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
+      {mayChange && locked && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="history-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
+      {done && done.kind !== 'restored' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-restore-failed">{done.kind === 'refused' && done.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : done.kind === 'missing' ? t('dashboards.history.missing', { reason: done.reason }) : t('dashboards.history.restoreFailed', { reason: done.reason })}</p>}
 
       {loading ? (
-        <p className="text-sm text-notice-text-waiting">{t('dashboards.history.loading')}</p>
+        <LoadingSection label={t('dashboards.history.loading')} />
       ) : error ? (
-        <p className="text-sm text-notice-text-failed" data-testid="history-unreadable">
-          {status === 404 ? t('dashboards.error.notFound') : status === 403 ? t('dashboards.error.refused', { reason: errorText(error) }) : t('dashboards.error.failed', { reason: errorText(error) })}
-        </p>
+        <ResultSection
+          tone="critical"
+          title={status === 404 ? t('dashboards.error.notFound') : status === 403 ? t('dashboards.error.refused', { reason: errorText(error) }) : t('dashboards.error.failed', { reason: errorText(error) })}
+          action={status !== 404 && status !== 403 ? <ActionButton size="small" onClick={onRefresh}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton> : undefined}
+          data-testid="history-unreadable"
+        />
       ) : (
-        <div className="card overflow-x-auto p-0!">
-          <table className="w-full text-sm" data-list-bounded="" data-testid="history-table">
+        <Card padding="none" scrollX>
+          <Table data-list-bounded="" data-testid="history-table">
             <caption className="sr-only">{t('dashboards.history.caption')}</caption>
-            <thead className="text-slate-400">
-              <tr className="text-left">
-                <th scope="col" className="px-4 py-3">{t('dashboards.history.version')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.history.saved')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.history.by')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.history.note')}</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">{t('dashboards.edit.actions')}</span></th>
+            <TableHead>
+              <tr>
+                <Th scope="col">{t('dashboards.history.version')}</Th>
+                <Th scope="col">{t('dashboards.history.saved')}</Th>
+                <Th scope="col">{t('dashboards.history.by')}</Th>
+                <Th scope="col">{t('dashboards.history.note')}</Th>
+                <Th scope="col"><span className="sr-only">{t('dashboards.edit.actions')}</span></Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {(versions ?? []).map((v) => (
-                <tr key={v.version} className="border-t border-slate-700 text-slate-100" data-testid="history-row" data-version={v.version}>
+                <tr key={v.version} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="history-row" data-version={v.version}>
                   <td className="px-4 py-3 font-medium">{v.version}</td>
-                  <td className="px-4 py-3 text-slate-400" title={utcTitle(v.created_at)}>{formatTime(v.created_at)}</td>
-                  <td className="px-4 py-3 text-slate-400">
-                    {v.author_user_id && v.author_user_id === me.data?.id ? t('dashboards.history.you') : <span className="font-mono text-xs [overflow-wrap:anywhere]">{v.author_user_id || '-'}</span>}
+                  <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(v.created_at)}>{formatTime(v.created_at)}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted">
+                    <span className="flex items-center gap-2">
+                      {v.author_user_id && <Avatar size={20} />}
+                      {v.author_user_id && v.author_user_id === me.data?.id ? t('dashboards.history.you') : <span className="font-mono text-xs [overflow-wrap:anywhere]">{v.author_user_id || '-'}</span>}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-400 [overflow-wrap:anywhere]">{v.message || '-'}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted [overflow-wrap:anywhere]">{v.message || '-'}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-2">
-                      <button type="button" className="btn-row" aria-pressed={viewing === v.version} onClick={() => setViewing(viewing === v.version ? null : v.version)} aria-label={t('dashboards.history.viewVersion', { version: v.version })} data-testid="history-view">
+                      <ActionButton size="xsmall" pressed={viewing === v.version} onClick={() => setViewing(viewing === v.version ? null : v.version)} aria-label={t('dashboards.history.viewVersion', { version: v.version })} data-testid="history-view">
                         {t('dashboards.history.view')}
-                      </button>
+                      </ActionButton>
                       {v.version === current
-                        ? <span className="text-xs text-slate-400" data-testid="history-current">{t('dashboards.history.current')}</span>
+                        ? <span className="text-xs text-fg-neutral-muted" data-testid="history-current">{t('dashboards.history.current')}</span>
                         : mayWrite && (
-                          <button type="button" className="btn-row" onClick={() => { setDone(null); setRestoring(v.version) }} aria-label={t('dashboards.history.restoreVersion', { version: v.version })} data-testid="history-restore">
+                          <ActionButton size="xsmall" onClick={() => { setDone(null); setRestoring(v.version) }} aria-label={t('dashboards.history.restoreVersion', { version: v.version })} data-testid="history-restore">
                             {t('dashboards.history.restore')}
-                          </button>
+                          </ActionButton>
                         )}
                     </div>
                   </td>
                 </tr>
               ))}
-              {(versions ?? []).length === 0 && <tr><td colSpan={5} className="px-4 py-4 text-center text-slate-400">{t('common.none', 'None')}</td></tr>}
-            </tbody>
-          </table>
-        </div>
+              {(versions ?? []).length === 0 && <TableEmptyRow colSpan={5} resource="versions">{t('common.none', 'None')}</TableEmptyRow>}
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
       {viewing !== null && d && <VersionPanel key={viewing} id={id} version={viewing} current={d} onClose={() => setViewing(null)} />}
@@ -202,40 +224,40 @@ export function VersionView({ version, current, answer, error, loading, onClose 
   const diff = useMemo(() => (answer ? versionDiff(answer.dashboard, current) : null), [answer, current])
   const status = (error as { response?: { status?: number } } | null | undefined)?.response?.status
   const json = t('dashboards.history.json', { version })
-  const cell = 'px-3 py-2 align-top font-mono [overflow-wrap:anywhere]'
+  const cell = 'px-2 py-2 align-top font-mono [overflow-wrap:anywhere]'
   return (
-    <section aria-labelledby={headingId} className="card flex flex-col gap-3 p-4!" data-testid="history-version" data-version={version}>
+    <Card as="section" aria-labelledby={headingId} className="flex flex-col gap-3" data-testid="history-version" data-version={version}>
       <div className="flex items-center justify-between gap-2">
-        <h2 id={headingId} className="text-lg font-semibold text-ink">{t('dashboards.history.shown', { version })}</h2>
-        <button type="button" className="btn-row" onClick={onClose} data-testid="history-version-close">{t('dashboards.history.close')}</button>
+        <h2 id={headingId} className="text-section-title text-fg-neutral">{t('dashboards.history.shown', { version })}</h2>
+        <ActionButton size="xsmall" onClick={onClose} data-testid="history-version-close">{t('dashboards.history.close')}</ActionButton>
       </div>
       {loading ? (
-        <p role="status" className="text-sm text-notice-text-waiting">{t('dashboards.history.versionLoading', { version })}</p>
+        <LoadingSection size={24} label={t('dashboards.history.versionLoading', { version })} />
       ) : error || !answer || !diff ? (
-        <p role="alert" className="text-sm text-notice-text-failed" data-testid={status === 403 ? 'history-version-refused' : 'history-version-failed'}>
+        <p role="alert" className="text-sm text-fg-critical" data-testid={status === 403 ? 'history-version-refused' : 'history-version-failed'}>
           {status === 404 ? t('dashboards.history.versionMissing') : t(status === 403 ? 'dashboards.history.versionRefused' : 'dashboards.history.versionFailed', { reason: errorText(error) })}
         </p>
       ) : (
         <>
-          <h3 className="text-sm font-medium text-slate-100">{t('dashboards.history.diff', { current: current.metadata.version ?? 0 })}</h3>
+          <h3 className="text-subsection-title text-fg-neutral">{t('dashboards.history.diff', { current: current.metadata.version ?? 0 })}</h3>
           {diff.total === 0 ? (
-            <p className="text-sm text-slate-400" data-testid="history-diff-same">{t('dashboards.history.same')}</p>
+            <p className="text-sm text-fg-neutral-muted" data-testid="history-diff-same">{t('dashboards.history.same')}</p>
           ) : (
-            <div className="editor-frame overflow-x-auto">
-              <table className="w-full text-xs" data-list-bounded="" data-testid="history-diff">
+            <EditorFrame className="overflow-x-auto">
+              <Table size="dense" data-list-bounded="" data-testid="history-diff">
                 <caption className="sr-only">{t('dashboards.history.diffCaption', { version })}</caption>
-                <thead className="text-slate-400">
-                  <tr className="text-left">
-                    <th scope="col" className="px-3 py-2">{t('dashboards.history.change')}</th>
-                    <th scope="col" className="px-3 py-2">{t('dashboards.history.path')}</th>
-                    <th scope="col" className="px-3 py-2">{t('dashboards.history.inVersion', { version })}</th>
-                    <th scope="col" className="px-3 py-2">{t('dashboards.history.inCurrent')}</th>
+                <TableHead>
+                  <tr>
+                    <Th scope="col">{t('dashboards.history.change')}</Th>
+                    <Th scope="col">{t('dashboards.history.path')}</Th>
+                    <Th scope="col">{t('dashboards.history.inVersion', { version })}</Th>
+                    <Th scope="col">{t('dashboards.history.inCurrent')}</Th>
                   </tr>
-                </thead>
-                <tbody>
+                </TableHead>
+                <TableBody divided={false}>
                   {diff.rows.map((r) => (
-                    <tr key={r.path} className="border-t border-slate-700 text-slate-100" data-testid="history-diff-row" data-kind={r.kind}>
-                      <td className="whitespace-nowrap px-3 py-2 align-top">
+                    <tr key={r.path} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="history-diff-row" data-kind={r.kind}>
+                      <td className="whitespace-nowrap px-2 py-2 align-top">
                         {r.kind === 'added' ? t('dashboards.history.added') : r.kind === 'removed' ? t('dashboards.history.removed') : t('dashboards.history.changed')}
                       </td>
                       <td className={cell}>{r.path}</td>
@@ -243,18 +265,20 @@ export function VersionView({ version, current, answer, error, loading, onClose 
                       <td className={cell}>{r.current ?? '-'}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+            </EditorFrame>
           )}
-          {diff.total > diff.rows.length && <p className="text-xs text-slate-400" data-testid="history-diff-more">{t('dashboards.history.diffMore', { count: diff.total - diff.rows.length })}</p>}
-          <h3 className="text-sm font-medium text-slate-100">{json}</h3>
-          <pre tabIndex={0} aria-label={json} className="editor-frame max-h-96 overflow-auto bg-slate-900 p-3 font-mono text-xs text-slate-100" data-testid="history-version-json">
-            {JSON.stringify(answer.dashboard, null, 2)}
-          </pre>
+          {diff.total > diff.rows.length && <p className="text-xs text-fg-neutral-muted" data-testid="history-diff-more">{t('dashboards.history.diffMore', { count: diff.total - diff.rows.length })}</p>}
+          <h3 className="text-subsection-title text-fg-neutral">{json}</h3>
+          <EditorFrame>
+            <pre tabIndex={0} aria-label={json} className="max-h-96 overflow-auto bg-bg-layer-basement p-3 font-mono text-xs text-fg-neutral" data-testid="history-version-json">
+              {JSON.stringify(answer.dashboard, null, 2)}
+            </pre>
+          </EditorFrame>
         </>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -263,7 +287,7 @@ export function VersionView({ version, current, answer, error, loading, onClose 
 export function RestoreNote({ id, version, next, keeps }: { id: string; version: number; next: number; keeps: boolean }) {
   const { t } = useTranslation()
   return (
-    <p id={id} className="mb-3 text-sm text-slate-400" data-testid="history-restore-note">
+    <p id={id} className="mb-3 text-sm text-fg-neutral-muted" data-testid="history-restore-note">
       {t('dashboards.history.restoreMessage', { version, next })}
       {keeps && ` ${t('dashboards.history.restoreKeeps')}`}
     </p>
@@ -282,7 +306,7 @@ function RestoreDialog({ id, version, next, keeps, onDone, onClose }: { id: stri
     onDone(outcome)
   }
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={t('dashboards.history.restoreTitle', { version })}
       onClose={onClose}
@@ -291,25 +315,16 @@ function RestoreDialog({ id, version, next, keeps, onDone, onClose }: { id: stri
       testId="history-restore-dialog"
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={busy} data-initial-focus="">{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={modalButton.primary} onClick={() => void run()} disabled={busy} data-testid="history-restore-confirm">{busy ? t('dashboards.history.restoring') : t('dashboards.history.restore')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={busy} data-initial-focus="">{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton variant="brandSolid" size="small" onClick={() => void run()} disabled={busy} loading={busy} data-testid="history-restore-confirm">{t('dashboards.history.restore')}</ActionButton>
         </>
       )}
     >
       <RestoreNote id={messageId} version={version} next={next} keeps={keeps} />
-      <label className="flex flex-col gap-1 text-xs font-medium text-slate-400">
-        {t('dashboards.edit.message')}
-        <input
-          type="text"
-          value={message}
-          maxLength={MAX_MESSAGE}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder={t('dashboards.history.defaultNote', { version })}
-          className="field h-8 w-full text-xs"
-          data-testid="history-restore-message"
-        />
-      </label>
-    </ModalFrame>
+      <Field label={t('dashboards.edit.message')}>
+        {(ids) => <TextField {...ids} value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} placeholder={t('dashboards.history.defaultNote', { version })} className="w-full" data-testid="history-restore-message" />}
+      </Field>
+    </Dialog>
   )
 }
 
@@ -328,7 +343,7 @@ function BackDialog({ id, template, current, onDone, onClose }: { id: string; te
     onDone(outcome)
   }
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={t('dashboards.templates.backTitle', { title: current.metadata.title })}
       onClose={onClose}
@@ -337,24 +352,15 @@ function BackDialog({ id, template, current, onDone, onClose }: { id: string; te
       testId="history-back-dialog"
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={busy} data-initial-focus="">{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={modalButton.primary} onClick={() => void run()} disabled={busy} data-testid="history-back-confirm">{busy ? t('dashboards.history.restoring') : t('dashboards.templates.back')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={busy} data-initial-focus="">{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton variant="brandSolid" size="small" onClick={() => void run()} disabled={busy} loading={busy} data-testid="history-back-confirm">{t('dashboards.templates.back')}</ActionButton>
         </>
       )}
     >
-      <p id={messageId} className="mb-3 text-sm text-slate-400" data-testid="history-back-note">{t('dashboards.templates.backMessage', { template: template.title, next })}</p>
-      <label className="flex flex-col gap-1 text-xs font-medium text-slate-400">
-        {t('dashboards.edit.message')}
-        <input
-          type="text"
-          value={message}
-          maxLength={MAX_MESSAGE}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder={t('dashboards.templates.backNote', { template: template.title })}
-          className="field h-8 w-full text-xs"
-          data-testid="history-back-message"
-        />
-      </label>
-    </ModalFrame>
+      <p id={messageId} className="mb-3 text-sm text-fg-neutral-muted" data-testid="history-back-note">{t('dashboards.templates.backMessage', { template: template.title, next })}</p>
+      <Field label={t('dashboards.edit.message')}>
+        {(ids) => <TextField {...ids} value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} placeholder={t('dashboards.templates.backNote', { template: template.title })} className="w-full" data-testid="history-back-message" />}
+      </Field>
+    </Dialog>
   )
 }

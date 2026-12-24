@@ -6,15 +6,16 @@
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trans, useTranslation } from 'react-i18next'
-import { ModalFrame } from '@/components/ModalFrame'
+import { Dialog } from '@/components/ui/Dialog'
 import CurrentClusterMark from '@/components/CurrentClusterMark'
-import { modalButton } from '@/components/modalStyles'
-import { TypeToConfirm, WarningBox } from '@/components/TypeToConfirm'
+import { TypeToConfirm, WarningBox } from '@/components/ui/AlertDialog'
 import { PodDeleteChoice } from '@/components/resource-detail/PodDeleteChoice'
 import { allowedMode, createdSecondsOf, graceIsOver, hasNoController, isTerminating, removalShut, seenState, type PdbBlock, type PodRemovalMode } from '@/components/resource-detail/podRemoval'
 import { systemObject } from '@/components/resource-detail/systemObject'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type NodeBoxRow } from '@/services/api'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
 
 interface Props {
   pod: NodeBoxRow | null
@@ -72,7 +73,7 @@ export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onCl
   // a system object asks for the name, and so does a pod the API server is made to forget at once
   const needsName = system.reasons.length > 0 || mode === 'force'
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={t('podDeleteModal.title')}
       subtitle={<CurrentClusterMark />}
@@ -82,23 +83,23 @@ export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onCl
       describedBy={questionId}
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={isDeleting} data-initial-focus="">
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={isDeleting} data-initial-focus="">
             {t('common.cancel')}
-          </button>
-          <button type="button" className={modalButton.danger} onClick={() => onConfirm(mode)} disabled={isDeleting || shut || (needsName && typed !== pod.name)} data-testid="pod-delete-confirm">
+          </ActionButton>
+          <ActionButton size="small" variant="criticalSolid" onClick={() => onConfirm(mode)} loading={isDeleting} disabled={isDeleting || shut || (needsName && typed !== pod.name)} data-testid="pod-delete-confirm">
             {mode === 'evict' ? t('podDelete.modeEvict', { defaultValue: 'Evict' }) : mode === 'force' ? t('podDelete.modeForce', { defaultValue: 'Force delete' }) : t('podDeleteModal.confirm')}
-          </button>
+          </ActionButton>
         </>
       }
     >
-      <p id={questionId} className="text-sm text-slate-300 leading-relaxed break-keep">
+      <p id={questionId} className="text-sm text-fg-neutral-muted leading-relaxed break-keep">
         <Trans
           i18nKey="podDeleteModal.question"
           values={{ name: pod.name }}
-          components={{ kbd: <kbd className="badge badge-neutral whitespace-normal break-all" /> }}
+          components={{ kbd: <Badge className="whitespace-normal break-all" /> }}
         />
       </p>
-      <p className="text-sm text-slate-400 mt-3 break-keep">
+      <p className="text-sm text-fg-neutral-muted mt-3 break-keep">
         {t('podDeleteModal.warning')}
       </p>
 
@@ -130,8 +131,8 @@ export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onCl
       )}
 
       {error && (
-        <div className="mt-4 text-sm text-red-400 break-words">{error}</div>
+        <div className="mt-4 text-sm text-fg-critical break-words">{error}</div>
       )}
-    </ModalFrame>
+    </Dialog>
   )
 }

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Columns3 } from 'lucide-react'
+import { Columns3 } from '@/components/ui/icons'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useDismiss } from '@/hooks/useDismiss'
 import { applyHidden, hiddenColumnsSummary, listColumns, setHidden, useHiddenColumns, type ColumnInfo } from '@/utils/tableColumns'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { PickerLine, PickerPanel, PickerRow, PickerTrigger } from '@/components/ui/PickerList'
+import { Divider } from '@/components/ui/Divider'
 
 // The Columns choice in a list's footer: which columns of the table above it show, kept in this browser per table
 // (utils/tableColumns). The table is the one in the footer's card, found where the footer stands; the choice is written
@@ -62,42 +65,41 @@ export function ColumnsMenu({ columnsId, anchorRef }: { columnsId: string; ancho
   return (
     <div ref={boxRef} className="relative" data-testid="columns-menu">
       {shownHidden.length > 0 && <HiddenColumnsLayer labels={shownHidden} />}
-      <button
-        type="button"
+      <PickerTrigger
         onClick={toggle}
         aria-haspopup="true"
         aria-expanded={open}
         data-testid="columns-button"
-        className="btn-row btn-field px-3"
+        className="px-3"
       >
         <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
         {label}
-      </button>
+      </PickerTrigger>
       {open && (
-        <div role="group" aria-label={t('common.columns.button', 'Columns')} className="absolute bottom-full left-0 z-30 mb-1 max-h-72 w-max min-w-[12rem] overflow-auto menu">
+        <PickerPanel role="group" aria-label={t('common.columns.button', 'Columns')} className="absolute bottom-full left-0 z-30 mb-1 w-max min-w-[12rem]">
           {columns.map((c) => {
-            const why = c.locked === 'name' ? t('common.columns.name', 'This column always shows') : c.locked === 'sorted' ? t('common.columns.sorted', 'The list is sorted by this column') : undefined
+            const why = c.locked === 'name' ? t('common.columns.name', 'This column always shows.') : c.locked === 'sorted' ? t('common.columns.sorted', 'The list is sorted by this column.') : undefined
             return (
-              <label
+              <PickerLine
                 key={c.key}
                 title={why}
-                className={`menu-item py-1.5 text-xs ${c.locked ? 'opacity-50 cursor-default' : 'cursor-pointer'}`}
+                className={`py-1.5 text-xs ${c.locked ? 'opacity-50 cursor-default' : 'cursor-pointer'}`}
               >
-                <input type="checkbox" data-testid={`column-${c.key}`} checked={c.locked ? true : !hiddenNow.has(c.key)} disabled={!!c.locked} onChange={() => flip(c.key)} />
-                <span className="text-ink">{c.label}</span>
-              </label>
+                <Checkbox data-testid={`column-${c.key}`} checked={c.locked ? true : !hiddenNow.has(c.key)} disabled={!!c.locked} onCheckedChange={() => flip(c.key)} />
+                <span className="text-fg-neutral">{c.label}</span>
+              </PickerLine>
             )
           })}
-          <button
-            type="button"
+          <Divider className="mt-1" />
+          <PickerRow
             data-testid="columns-show-all"
             disabled={stored.length === 0}
             onClick={() => setHidden(columnsId, [])}
-            className="menu-item mt-1 border-t border-hairline py-1.5 text-xs disabled:cursor-not-allowed"
+            className="py-1.5 text-xs disabled:cursor-not-allowed"
           >
             {t('common.columns.showAll', 'Show all')}
-          </button>
-        </div>
+          </PickerRow>
+        </PickerPanel>
       )}
     </div>
   )

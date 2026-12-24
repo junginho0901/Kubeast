@@ -141,18 +141,18 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
       title={hover || undefined}
     >
       {spark && <Sparkline values={values} token={token} widthPx={box.width} />}
-      {name && <span className={`relative truncate text-xs text-slate-400 ${centered && !sideBySide ? 'text-center' : ''}`} title={nameTitle(name, hover, shown !== null)} data-testid="stat-name">{name}</span>}
+      {name && <span className={`relative truncate text-xs text-fg-neutral-muted ${centered && !sideBySide ? 'text-center' : ''}`} title={nameTitle(name, hover, shown !== null)} data-testid="stat-name">{name}</span>}
       <div className={`relative flex min-h-0 min-w-0 flex-1 items-center ${alignLeft ? 'justify-start' : 'justify-center'} ${change !== null ? 'flex-col' : ''}`}>
         {shown && (
-          <span className="flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-ink" style={{ fontSize: px }} title={hover || shown.prefix + shown.text + shown.suffix} data-testid="stat-figure">
+          <span className="flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-semibold tabular-nums leading-none text-fg-neutral" style={{ fontSize: px }} title={hover || shown.prefix + shown.text + shown.suffix} data-testid="stat-figure">
             {shown.prefix && <span style={{ fontSize: statUnitPx(px) }}>{shown.prefix}</span>}
             <span ref={number} className="max-w-full shrink-0 truncate" style={coloured ? { color: figureColour(tokenColor(token), px) } : undefined} data-testid="stat-number" title={hover || shown.prefix + shown.text + shown.suffix}>{shown.text}</span>
             {shown.suffix && <span className="min-w-0 truncate font-medium" style={{ fontSize: statUnitPx(px) }}>{shown.suffix}</span>}
           </span>
         )}
         {change !== null && (
-          <span className="relative flex items-center gap-1 text-xs tabular-nums text-ink" data-testid="stat-change" data-direction={Math.round(change * 10) === 0 ? 'flat' : change > 0 ? 'up' : 'down'} data-token={changeToken} title={t('dashboards.chart.percentChange', { change: percentChangeText(change) })}>
-            <span aria-hidden className="text-[10px]" style={{ color: tokenColor(changeToken) }}>{Math.round(change * 10) === 0 ? '–' : change > 0 ? '▲' : '▼'}</span>
+          <span className="relative flex items-center gap-1 text-xs tabular-nums text-fg-neutral" data-testid="stat-change" data-direction={Math.round(change * 10) === 0 ? 'flat' : change > 0 ? 'up' : 'down'} data-token={changeToken} title={t('dashboards.chart.percentChange', { change: percentChangeText(change) })}>
+            <span aria-hidden className="text-xs" style={{ color: tokenColor(changeToken) }}>{Math.round(change * 10) === 0 ? '–' : change > 0 ? '▲' : '▼'}</span>
             {percentChangeText(change)}
           </span>
         )}

@@ -5,11 +5,8 @@
 // 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { DeploymentInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   formatAge,
   computeDeploymentStatus,
@@ -18,13 +15,15 @@ import {
   type SortKey,
 } from './deploymentHelpers'
 import { workloadStatusLabel, workloadStatusTitle } from '@/utils/workloadStatus'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 import { WorkloadRowMenu, WorkloadRowMenuHead } from '@/components/resource-detail/workload-actions/WorkloadRowMenu'
 import { useWorkloadRowActions } from '@/components/resource-detail/workload-actions/useWorkloadActions'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -95,67 +94,32 @@ export function DeploymentTable({
   const rowActions = useWorkloadRowActions('Deployment')
   const columnCount = 7 + (showNamespaceColumn ? 1 : 0) + (rowActions.column ? 1 : 0) + (bulk ? 1 : 0)
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1040px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1040} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {bulk && <BulkHeadCell column={bulk} />}
               {showNamespaceColumn && (
-                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('deployments.table.namespace', 'Namespace')}</th>
+                <Th data-col="namespace" low width={150}>{tr('deployments.table.namespace', 'Namespace')}</Th>
               )}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>
-                  {tr('deployments.table.name', 'Name')}{renderSortIcon('name')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('ready')}>
-                <SortButton>
-                  {tr('deployments.table.ready', 'Ready')}{renderSortIcon('ready')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('updated')}>
-                <SortButton>
-                  {tr('deployments.table.updated', 'Up to date')}{renderSortIcon('updated')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('available')}>
-                <SortButton>
-                  {tr('deployments.table.available', 'Available')}{renderSortIcon('available')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>
-                  {tr('deployments.table.status', 'Status')}{renderSortIcon('status')}
-                </SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('image')}>
-                <SortButton>
-                  {tr('deployments.table.image', 'Image')}{renderSortIcon('image')}
-                </SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>
-                  {tr('deployments.table.age', 'Age')}{renderSortIcon('age')}
-                </SortButton>
-              </th>
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('deployments.table.name', 'Name')}</Th>
+              <Th width={100} {...sortHead('ready')} sort={sortKey === 'ready' && sortDir}>{tr('deployments.table.ready', 'Ready')}</Th>
+              <Th width={120} {...sortHead('updated')} sort={sortKey === 'updated' && sortDir}>{tr('deployments.table.updated', 'Up to date')}</Th>
+              <Th width={110} {...sortHead('available')} sort={sortKey === 'available' && sortDir}>{tr('deployments.table.available', 'Available')}</Th>
+              <Th width={130} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('deployments.table.status', 'Status')}</Th>
+              <Th width={240} className="col-optional" {...sortHead('image')} sort={sortKey === 'image' && sortDir}>{tr('deployments.table.image', 'Image')}</Th>
+              <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('deployments.table.age', 'Age')}</Th>
               {rowActions.column && <WorkloadRowMenuHead />}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedDeployments.map((dep, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${dep.namespace}/${dep.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'Deployment',
                   name: dep.name,
@@ -165,17 +129,15 @@ export function DeploymentTable({
               >
                 {bulk && <BulkCell column={bulk} row={dep} />}
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={dep.namespace}>{dep.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{dep.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{dep.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{dep.ready_replicas}/{dep.replicas}</td>
                 <td className="py-3 px-4 text-xs font-mono">{dep.updated_replicas ?? 0}</td>
                 <td className="py-3 px-4 text-xs font-mono">{dep.available_replicas ?? 0}</td>
                 <td className="py-3 px-4">
-                  <span
-                    className={`badge ${getDeploymentStatusColor(dep.status || computeDeploymentStatus(dep.replicas || 0, dep.ready_replicas || 0), dep)}`}
-                    title={workloadStatusTitle(dep.status, dep.progressing_reason)}
-                  >
+                  <Badge tone={getDeploymentStatusColor(dep.status || computeDeploymentStatus(dep.replicas || 0, dep.ready_replicas || 0), dep)}
+                    title={workloadStatusTitle(dep.status, dep.progressing_reason)}>
                     {workloadStatusLabel(tr, dep.status || computeDeploymentStatus(dep.replicas || 0, dep.ready_replicas || 0))}
-                  </span>
+                  </Badge>
                 </td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{dep.image || '-'}</span></td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(dep.created_at)}</td>
@@ -187,26 +149,18 @@ export function DeploymentTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={columnCount} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedDeploymentsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={columnCount} resource="deployments" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedDeployments.length} columnCount={columnCount} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedDeployments.length} columnCount={columnCount} />
+        </Table>
       {rowActions.element}
       </div>
       <ListPager columnsId="workloads/deployments" currentPage={currentPage} totalPages={totalPages} total={sortedDeploymentsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

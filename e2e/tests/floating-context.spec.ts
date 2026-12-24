@@ -117,7 +117,7 @@ test.describe('floating chat screen data', () => {
     const sent = await captureFloating(page)
     await page.goto('/?cluster=self')
     await page.getByTestId('stat-namespaces').click()
-    const modal = page.locator('div.fixed.inset-0.bg-black\\/50').first()
+    const modal = page.locator('div.fixed.inset-0.bg-bg-overlay').first()
     await expect(modal).toBeVisible()
 
     const toggle = page.getByTestId('floating-chat-toggle')

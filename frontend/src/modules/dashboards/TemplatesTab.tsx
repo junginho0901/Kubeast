@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Card } from '@/components/ui/Card'
+import { Badge } from '@/components/ui/Badge'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
@@ -18,11 +24,11 @@ import { fromTemplate, missingMetrics, shownTemplates, stateOf, templateIdsOf, t
 // How many missing metric names a card lists before "and N more".
 const MISSING_SHOWN = 3
 
-const BADGE: Record<TemplateState, string> = {
-  have: 'text-notice-text-succeeded',
-  none: 'text-notice-text-failed',
-  inUse: 'text-notice-text-waiting',
-  unknown: 'text-slate-400',
+const BADGE: Record<TemplateState, 'positive' | 'critical' | 'neutral'> = {
+  have: 'positive',
+  none: 'critical',
+  inUse: 'neutral',
+  unknown: 'neutral',
 }
 
 // The templates Kubeast ships, each with what this cluster has of the data it draws: "has data" (every metric its panels
@@ -76,57 +82,57 @@ export default function TemplatesTab() {
     : null
   useAIContext(told, [list.error, noPrometheus, list.isSuccess, cluster, JSON.stringify(cards)])
 
-  if (list.isLoading) return <p className="text-sm text-notice-text-waiting" data-testid="templates-loading">{t('dashboards.templates.loading')}</p>
-  if (list.error) return <p className="text-sm text-notice-text-failed" data-testid="templates-failed">{t('dashboards.templates.failed', { reason: errorText(list.error) })}</p>
+  if (list.isLoading) return <LoadingSection label={t('dashboards.templates.loading')} testId="templates-loading" />
+  if (list.error) return <ResultSection tone="critical" title={t('dashboards.templates.failed', { reason: errorText(list.error) })} action={<ActionButton size="small" onClick={() => void list.refetch()}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>} data-testid="templates-failed" />
 
-  if (noPrometheus) return <p className="text-sm text-slate-400" data-testid="templates-no-prometheus">{t('dashboards.templates.noPrometheus')}</p>
+  if (noPrometheus) return <ResultSection size="small" title={t('dashboards.templates.noPrometheus')} data-testid="templates-no-prometheus" />
 
   return (
     <div className="page-scrolls flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-testid="templates-tab">
-      <p className="text-sm text-slate-400">{cluster ? t('dashboards.templates.intro', { cluster }) : t('dashboards.templates.noCluster')}</p>
-      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <p className="text-sm text-fg-neutral-muted">{cluster ? t('dashboards.templates.intro', { cluster }) : t('dashboards.templates.noCluster')}</p>
+      <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {shownTemplates(list.data?.items ?? [], stateFor).map((tpl) => {
           const state = stateFor(tpl)
           const missing = have ? missingMetrics(tpl, have) : []
           const mineHere = (mine.data?.items ?? []).filter((d) => templateIdsOf(d.tags).includes(tpl.id))
           return (
-            <li key={tpl.id} className={`card flex flex-col gap-2 p-4! ${wanted === tpl.id ? 'ring-2 ring-primary-500' : ''}`} aria-current={wanted === tpl.id ? 'true' : undefined} data-testid="template-card" data-template={tpl.id} data-state={state}>
+            <Card as="li" key={tpl.id} className={`flex flex-col gap-2 ${wanted === tpl.id ? 'ring-2 ring-stroke-brand-solid' : ''}`} aria-current={wanted === tpl.id ? 'true' : undefined} data-testid="template-card" data-template={tpl.id} data-state={state}>
               <div className="flex items-start justify-between gap-2">
-                <h2 className="text-base font-medium text-ink">{tpl.title}</h2>
-                <span className={`shrink-0 text-xs font-medium ${BADGE[state]}`} data-testid="template-state">{t(`dashboards.templates.state.${state}`)}</span>
+                <h2 className="text-card-title text-fg-neutral">{tpl.title}</h2>
+                <Badge tone={BADGE[state]} className="shrink-0" data-testid="template-state">{t(`dashboards.templates.state.${state}`)}</Badge>
               </div>
-              <p className="text-sm text-slate-300">{tpl.description}</p>
-              <p className="text-xs text-slate-400">{t('dashboards.templates.panels', { count: tpl.panels })}</p>
+              <p className="text-sm text-fg-neutral-muted">{tpl.description}</p>
+              <p className="text-xs text-fg-neutral-muted">{t('dashboards.templates.panels', { count: tpl.panels })}</p>
               {state === 'none' && (
-                <p className="text-xs text-slate-400" data-testid="template-missing">
+                <p className="text-xs text-fg-neutral-muted" data-testid="template-missing">
                   {t('dashboards.templates.missing', { names: missing.slice(0, MISSING_SHOWN).join(', ') })}
                   {missing.length > MISSING_SHOWN ? ` ${t('dashboards.templates.moreMissing', { count: missing.length - MISSING_SHOWN })}` : ''}
                 </p>
               )}
               {mineHere.length > 0 && (
-                <p className="text-xs text-slate-400" data-testid="template-mine">
+                <p className="text-xs text-fg-neutral-muted" data-testid="template-mine">
                   {t('dashboards.templates.madeFrom')}{' '}
                   {mineHere.slice(0, 3).map((d, i) => (
-                    <span key={d.id}>{i > 0 ? ', ' : ''}<Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="link-button">{d.title}</Link></span>
+                    <span key={d.id}>{i > 0 ? ', ' : ''}<LinkButton to={`/dashboards/${encodeURIComponent(d.id)}`}>{d.title}</LinkButton></span>
                   ))}
                 </p>
               )}
-              {failed?.id === tpl.id && <p role="alert" className="text-xs text-notice-text-failed" data-testid="template-failed">{t('dashboards.templates.useFailed', { reason: failed.reason })}</p>}
+              {failed?.id === tpl.id && <p role="alert" className="text-xs text-fg-critical" data-testid="template-failed">{t('dashboards.templates.useFailed', { reason: failed.reason })}</p>}
               {mayWrite && (
                 <div className="mt-auto pt-1">
-                  <button
-                    type="button"
-                    className="btn-row"
+                  <ActionButton
+                    size="xsmall"
+                    loading={making === tpl.id}
                     disabled={!usable(state) || making !== null}
                     onClick={() => void use(tpl)}
                     aria-label={t('dashboards.templates.useNamed', { title: tpl.title })}
                     data-testid="template-use"
                   >
-                    {making === tpl.id ? t('dashboards.templates.making') : t('dashboards.templates.use')}
-                  </button>
+                    {t('dashboards.templates.use')}
+                  </ActionButton>
                 </div>
               )}
-            </li>
+            </Card>
           )
         })}
       </ul>

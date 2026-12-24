@@ -42,7 +42,7 @@ test.describe('Helm Releases', () => {
     })
     await page.goto('/helm/releases')
     await page.waitForLoadState('domcontentloaded')
-    await expect(page.locator('h1.text-3xl').first()).toContainText(/helm/i)
+    await expect(page.locator('h1.text-screen-title').first()).toContainText(/helm/i)
 
     await sidebarStill(page)
     await expect(page).toHaveScreenshot('helm-releases-list.png', {
@@ -63,7 +63,7 @@ test.describe('Helm Releases', () => {
     expect(deployed, 'one deployed revision').toHaveLength(1)
     const release = JSON.parse(zlib.gunzipSync(Buffer.from(Buffer.from(deployed[0].data.release, 'base64').toString(), 'base64')).toString())
     await page.goto('/helm/releases/kubeast/kubeast?cluster=self')
-    const title = page.locator('h1.text-3xl').first()
+    const title = page.locator('h1.text-screen-title').first()
     await expect(title).toHaveText('kubeast', { timeout: 30_000 })
     await expect(title.locator('xpath=following-sibling::p[1]'))
       .toHaveText(`kubeast · ${release.chart.metadata.name}@${release.chart.metadata.version} · rev ${release.version}`)

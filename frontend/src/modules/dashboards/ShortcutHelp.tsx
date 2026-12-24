@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody } from '@/components/ui/Table'
 import { isMacPlatform } from '@/hooks/useChatShortcut'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { Dialog } from '@/components/ui/Dialog'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { helpRows, type Scope, type Shortcut } from './shortcuts'
 
 // The keys a screen answers to, from the one table (shortcuts.ts), in a window the "?" key or the menu opens.
@@ -11,24 +13,24 @@ export default function ShortcutHelp({ scopes, off, onClose }: { scopes: Scope[]
   const rows = helpRows(scopes, off)
   const mac = isMacPlatform()
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       body="scroll"
       title={t('dashboards.shortcuts.title')}
       onClose={onClose}
       testId="dashboard-shortcuts"
-      footer={<button type="button" className={modalButton.cancel} onClick={onClose}>{t('dashboards.shortcuts.close')}</button>}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('dashboards.shortcuts.close')}</ActionButton>}
     >
-      <table className="w-full text-sm">
-        <tbody>
+      <Table>
+        <TableBody divided={false}>
           {rows.map((s) => (
-            <tr key={s.id} className="border-t border-hairline first:border-t-0">
-              <th scope="row" className="py-2 pr-4 text-left font-normal text-ink">{t(`dashboards.shortcuts.${s.id}`, { defaultValue: s.id === 'goTo' ? 'Go to (screens, clusters, pods, dashboards)' : s.id })}</th>
-              <td className="py-2 text-right"><kbd className="badge badge-neutral px-1.5 font-mono">{mac ? s.keys.replace('Ctrl+', '⌘') : s.keys}</kbd></td>
+            <tr key={s.id} className="border-t border-stroke-neutral-muted first:border-t-0">
+              <th scope="row" className="py-2 pr-4 text-left font-normal text-fg-neutral">{t(`dashboards.shortcuts.${s.id}`, { defaultValue: s.id === 'goTo' ? 'Go to (screens, clusters, pods, dashboards)' : s.id })}</th>
+              <td className="py-2 text-right"><kbd><Badge className="font-mono">{mac ? s.keys.replace('Ctrl+', '⌘') : s.keys}</Badge></kbd></td>
             </tr>
           ))}
-        </tbody>
-      </table>
-    </ModalFrame>
+        </TableBody>
+      </Table>
+    </Dialog>
   )
 }

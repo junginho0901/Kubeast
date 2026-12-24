@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
 import type { QuestionScope } from './questionScope'
 
 const ViewExplain = lazy(() => import('./ViewAssist'))
@@ -16,16 +17,16 @@ export default function QuestionChips({ questions, ask }: { questions: string[] 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-slate-400" data-testid="author-questions-label">{t('dashboards.ai.authorAsk')}</span>
+        <span className="text-xs text-fg-neutral-muted" data-testid="author-questions-label">{t('dashboards.ai.authorAsk')}</span>
         <ul className="flex flex-wrap gap-2" aria-label={t('dashboards.ai.authorQuestions')} data-testid="author-questions">
           {questions.map((question, i) => (
             <li key={`${i}:${question}`} className="max-w-full">
-              <button type="button" className="btn-row h-auto min-h-8 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]" onClick={() => setAsked({ ...ask(question), question })} data-testid="author-question">{question}</button>
+              <ActionButton size="xsmall" className="h-auto min-h-8 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]" onClick={() => setAsked({ ...ask(question), question })} data-testid="author-question">{question}</ActionButton>
             </li>
           ))}
         </ul>
       </div>
-      {asked && asked.sent === 0 && <p className="text-xs text-slate-400" role="status" data-testid="author-nothing">{t(asked.total > 0 ? 'dashboards.ai.authorUnfilled' : asked.ownTime > 0 ? 'dashboards.ai.authorOnlyOwnTime' : 'dashboards.ai.authorNothing')}</p>}
+      {asked && asked.sent === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="author-nothing">{t(asked.total > 0 ? 'dashboards.ai.authorUnfilled' : asked.ownTime > 0 ? 'dashboards.ai.authorOnlyOwnTime' : 'dashboards.ai.authorNothing')}</p>}
       {asked && asked.sent > 0 && (
         <Suspense fallback={null}>
           <ViewExplain

@@ -2,11 +2,15 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Network, RefreshCw } from 'lucide-react'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { PageHead } from '@/components/ui/PageHead'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Network, RefreshCw } from '@/components/ui/icons'
 
 import { api, isForbiddenError } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import { useAIContext } from '@/hooks/useAIContext'
 import '../strings'
 import { GraphDrawing } from '../panels/NodeGraphPanel'
@@ -68,23 +72,19 @@ export default function ServiceMapPage() {
   }, [cluster, namespace, range, state, failedNote, viewer])
   return (
     <div className="flex flex-col gap-4" data-testid="service-map-page">
-      <div className="page-head items-center">
-        <div>
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <Network aria-hidden className="h-7 w-7 text-slate-400" />
-            {t('dashboards.serviceMap.title')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{t('dashboards.serviceMap.about')}</p>
-        </div>
-        {askable && (
-          <button type="button" className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" onClick={reread} disabled={read.isFetching} data-testid="service-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>
+      <PageHead
+        className="items-center"
+        title={<span className="flex items-center gap-3"><Network aria-hidden className="h-7 w-7 text-fg-neutral-muted" />{t('dashboards.serviceMap.title')}</span>}
+        description={t('dashboards.serviceMap.about')}
+        actions={askable && (
+          <ActionButton hcPrimary onClick={reread} loading={read.isFetching} disabled={read.isFetching} prefixIcon={<RefreshCw size={14} aria-hidden />} data-testid="service-map-refresh">{t('dashboards.serviceMap.refresh')}</ActionButton>
         )}
-      </div>
+      />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <div className="flex items-center gap-2">
           <span>{t('dashboards.serviceMap.namespace')}</span>
-          <CustomDropdown
-            size="sm"
+          <Select
+            size="xsmall"
             className="w-48"
             value={namespace}
             onChange={(v) => set('namespace', v)}
@@ -99,8 +99,8 @@ export default function ServiceMapPage() {
         </div>
         <div className="flex items-center gap-2">
           <span>{t('dashboards.serviceMap.range')}</span>
-          <CustomDropdown
-            size="sm"
+          <Select
+            size="xsmall"
             className="w-[9rem]"
             value={range}
             onChange={(v) => set('range', v === '1h' ? '' : v)}
@@ -111,17 +111,17 @@ export default function ServiceMapPage() {
         </div>
       </div>
       {namespaces.isError && (isForbiddenError(namespaces.error)
-        ? <p className="text-xs text-notice-text-failed" data-testid="service-map-namespaces-refused">{t('dashboards.serviceMap.namespacesRefused', { reason: errorText(namespaces.error) })}</p>
-        : <p className="text-xs text-notice-text-failed" data-testid="service-map-namespaces-failed">{t('dashboards.serviceMap.namespacesFailed', { reason: errorText(namespaces.error) })}</p>)}
+        ? <p className="text-xs text-fg-critical" data-testid="service-map-namespaces-refused">{t('dashboards.serviceMap.namespacesRefused', { reason: errorText(namespaces.error) })}</p>
+        : <p className="text-xs text-fg-critical" data-testid="service-map-namespaces-failed">{t('dashboards.serviceMap.namespacesFailed', { reason: errorText(namespaces.error) })}</p>)}
       <div className="min-h-[24rem] flex-1" data-testid="service-map-body">
         {!askable ? (
-          <p className="text-sm text-slate-400" data-testid="service-map-pick">{t('dashboards.serviceMap.pick')}</p>
+          <ResultSection size="small" title={t('dashboards.serviceMap.pick')} data-testid="service-map-pick" />
         ) : read.error ? (
           <SelfNote tone={shown.state === 'limited' ? 'quiet' : 'failed'} text={shown.state === 'refused' ? t('dashboards.lists.refused', { reason: shown.reason }) : t('dashboards.lists.failed', { reason: shown.reason })} testId="service-map-error">
-            {shown.state !== 'refused' && <button type="button" className="btn-row" onClick={reread} data-testid="service-map-retry">{t('dashboards.issue.retry')}</button>}
+            {shown.state !== 'refused' && <ActionButton size="xsmall" onClick={reread} data-testid="service-map-retry">{t('dashboards.issue.retry')}</ActionButton>}
           </SelfNote>
         ) : !calls ? (
-          <p className="text-xs text-slate-400" data-testid="service-map-loading">{t('dashboards.panel.loading')}</p>
+          <LoadingSection label={t('dashboards.panel.loading')} testId="service-map-loading" />
         ) : !calls.available ? (
           <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="service-map-unavailable" />
         ) : !layout || layout.nodes.length === 0 ? (

@@ -16,6 +16,7 @@ export type SortKey =
   | 'age'
 
 import { humanDuration } from '@/utils/time'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
 
@@ -142,12 +143,12 @@ export function jobLayerNeedsALook(info: JobDrawerInfo): boolean {
 }
 
 // Green as a Pod's Running and the Resource Graph's: a running Job asks nothing, and yellow is the Issues filter's.
-export function getJobStatusColor(status: string): string {
+export function getJobStatusColor(status: string): Tone {
   const lower = String(status || '').toLowerCase()
-  if (lower.includes('complete') || lower.includes('succeeded') || lower.includes('successcriteriamet') || lower.includes('running')) return 'badge-success'
-  if (lower.includes('pending') || lower.includes('suspend') || lower.includes('terminating')) return 'badge-warning'
-  if (lower.includes('fail') || lower.includes('error')) return 'badge-error'
-  return 'badge-info'
+  if (lower.includes('complete') || lower.includes('succeeded') || lower.includes('successcriteriamet') || lower.includes('running')) return 'positive'
+  if (lower.includes('pending') || lower.includes('suspend') || lower.includes('terminating')) return 'warning'
+  if (lower.includes('fail') || lower.includes('error')) return 'critical'
+  return 'informative'
 }
 
 export function jobToWorkloadRawJson(job: JobInfo): Record<string, unknown> {

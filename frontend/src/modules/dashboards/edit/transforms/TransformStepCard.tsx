@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Trash2 } from '@/components/ui/icons'
+
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Textarea } from '@/components/ui/TextField'
 
 import type { TransformRun } from '../../transforms'
 import { fieldName, type Table } from '../../transforms/types'
 import { FieldSelect, Toggle } from '../controls'
 import type { TransformRow } from '../draft'
-import { areaClass, iconButtonClass } from '../formText'
 import { useSettledText } from './useSettledText'
 import { visibleFields } from '../../transforms/nested'
 import StepTables from './StepTables'
@@ -22,7 +27,7 @@ const FORMS: Record<string, (p: FormProps) => React.ReactNode> = {
 /** The options as JSON text, written to the form 300 ms after the typing stops so a key does not run the steps again. */
 function JsonBox({ value, invalid, label, onCommit }: { value: string; invalid: boolean; label: string; onCommit: (text: string) => void }) {
   const { text, setText, flush } = useSettledText(value, onCommit)
-  return <textarea rows={6} spellCheck={false} aria-label={label} aria-invalid={invalid ? true : undefined} value={text} onChange={(e) => setText(e.target.value)} onBlur={flush} className={areaClass} data-testid="xform-options-json" />
+  return <Textarea size="small" mono rows={6} spellCheck={false} aria-label={label} invalid={invalid} value={text} onChange={(e) => setText(e.target.value)} onBlur={flush} className="w-full min-w-0" data-testid="xform-options-json" />
 }
 
 interface Props {
@@ -60,28 +65,28 @@ export default function TransformStepCard({ row, at, count, run, input, refIds, 
   const Form = FORMS[row.id]
   const pair = io ? stepIO(run, at) : null
   return (
-    <div className="card flex flex-col gap-2 p-3!" data-testid="xform-step" data-ai-changed={changed ? 'true' : undefined}>
+    <Card padding="sm" className="flex flex-col gap-2" data-testid="xform-step" data-ai-changed={changed ? 'true' : undefined}>
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className={`min-w-0 text-xs font-semibold ${row.disabled ? 'text-slate-400' : 'text-ink'}`} data-testid="xform-step-name">{at + 1}. {nameOfTransform(row.id)}</h4>
-        {status && <span className="text-xs text-slate-400" data-testid="xform-step-status">{status}</span>}
-        {step?.capped && <span className="text-xs text-slate-400" data-testid="xform-step-capped">{t('dashboards.edit.xform.smoothCap', step.capped)}</span>}
-        {step?.outside && <span className="text-xs text-slate-400" data-testid="xform-step-outside">{t('dashboards.edit.xform.outside', { rows: step.outside.rows, total: step.outside.total, codes: step.outside.codes.join(', '), interpolation: { escapeValue: false } })}</span>}
-        {step?.unused && <span className="text-xs text-slate-400" data-testid="xform-step-unused">{t('dashboards.edit.xform.unused', { keys: step.unused.join(', '), interpolation: { escapeValue: false } })}</span>}
+        <h4 className={`min-w-0 text-label-title ${row.disabled ? 'text-fg-neutral-muted' : 'text-fg-neutral'}`} data-testid="xform-step-name">{at + 1}. {nameOfTransform(row.id)}</h4>
+        {status && <span className="text-xs text-fg-neutral-muted" data-testid="xform-step-status">{status}</span>}
+        {step?.capped && <span className="text-xs text-fg-neutral-muted" data-testid="xform-step-capped">{t('dashboards.edit.xform.smoothCap', step.capped)}</span>}
+        {step?.outside && <span className="text-xs text-fg-neutral-muted" data-testid="xform-step-outside">{t('dashboards.edit.xform.outside', { rows: step.outside.rows, total: step.outside.total, codes: step.outside.codes.join(', '), interpolation: { escapeValue: false } })}</span>}
+        {step?.unused && <span className="text-xs text-fg-neutral-muted" data-testid="xform-step-unused">{t('dashboards.edit.xform.unused', { keys: step.unused.join(', '), interpolation: { escapeValue: false } })}</span>}
         <span className="flex-1" />
-        <FieldSelect value={applied} onChange={(v) => onChange(withAppliesTo(row, v))} ariaLabel={t('dashboards.edit.xform.applyTo')} testId="xform-apply-to" options={choices} />
+        <FieldSelect size="xsmall" value={applied} onChange={(v) => onChange(withAppliesTo(row, v))} ariaLabel={t('dashboards.edit.xform.applyTo')} testId="xform-apply-to" options={choices} />
         <Toggle on={row.disabled} onChange={(on) => onChange({ ...row, disabled: on })} testId="xform-off">{t('dashboards.edit.xform.off')}</Toggle>
-        <button type="button" className="btn-row" aria-pressed={io} onClick={() => setIo((v) => !v)} data-testid="xform-before-after-toggle">{t('dashboards.edit.xform.beforeAfter')}</button>
-        {onExplain && step && <button type="button" className="btn-row" onClick={() => !busy && onExplain()} data-testid="xform-explain">{busy ? t('dashboards.edit.xform.working') : t('dashboards.edit.xform.explain')}</button>}
-        {at > 0 && <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.moveUp')} onClick={() => onMove(-1)}><ArrowUp aria-hidden className="h-4 w-4" /></button>}
-        {at < count - 1 && <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.moveDown')} onClick={() => onMove(1)}><ArrowDown aria-hidden className="h-4 w-4" /></button>}
-        <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.delete')} onClick={onRemove} data-testid="xform-delete"><Trash2 aria-hidden className="h-4 w-4" /></button>
+        <ActionButton size="xsmall" pressed={io} onClick={() => setIo((v) => !v)} data-testid="xform-before-after-toggle">{t('dashboards.edit.xform.beforeAfter')}</ActionButton>
+        {onExplain && step && <ActionButton size="xsmall" loading={busy} onClick={() => !busy && onExplain()} data-testid="xform-explain">{t('dashboards.edit.xform.explain')}</ActionButton>}
+        {at > 0 && <IconButton size="tiny" aria-label={t('dashboards.edit.xform.moveUp')} onClick={() => onMove(-1)} icon={<ArrowUp aria-hidden className="h-4 w-4" />} />}
+        {at < count - 1 && <IconButton size="tiny" aria-label={t('dashboards.edit.xform.moveDown')} onClick={() => onMove(1)} icon={<ArrowDown aria-hidden className="h-4 w-4" />} />}
+        <IconButton size="tiny" aria-label={t('dashboards.edit.xform.delete')} onClick={onRemove} data-testid="xform-delete" icon={<Trash2 aria-hidden className="h-4 w-4" />} />
       </div>
       {hasForm && !json && valid && Form ? <Form row={row} onChange={onChange} fields={names} input={input} refIds={refIds} /> : (
         <JsonBox value={row.options} invalid={!valid} label={t('dashboards.edit.xform.options')} onCommit={(options) => onChange({ ...row, options })} />
       )}
-      {problem && <p className="text-xs text-notice-text-failed" data-testid="field-problem">{problem}</p>}
-      {hasForm && valid && <button type="button" className="link-button self-start text-xs underline" onClick={() => setJson((v) => !v)} data-testid="xform-edit-json">{json ? t('dashboards.edit.xform.editAsForm') : t('dashboards.edit.xform.editAsJson')}</button>}
-      {io && (pair ? <StepTables before={pair.before} after={pair.after} /> : <p className="text-xs text-slate-400" data-testid="xform-io-none">{t('dashboards.edit.xform.ioNone')}</p>)}
-    </div>
+      {problem && <p className="text-xs text-fg-critical" data-testid="field-problem">{problem}</p>}
+      {hasForm && valid && <LinkButton size="xs" className="self-start underline" onClick={() => setJson((v) => !v)} data-testid="xform-edit-json">{json ? t('dashboards.edit.xform.editAsForm') : t('dashboards.edit.xform.editAsJson')}</LinkButton>}
+      {io && (pair ? <StepTables before={pair.before} after={pair.after} /> : <p className="text-xs text-fg-neutral-muted" data-testid="xform-io-none">{t('dashboards.edit.xform.ioNone')}</p>)}
+    </Card>
   )
 }

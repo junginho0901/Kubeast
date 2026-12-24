@@ -36,7 +36,7 @@ export default function StatTileMenu({ name, value, items, style }: { name: stri
       <button
         ref={button}
         type="button"
-        className="absolute inset-0 z-10 rounded-lg hover:bg-slate-700/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus)"
+        className="absolute inset-0 z-10 rounded-lg hover:bg-bg-neutral-weak/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus)"
         aria-label={t('dashboards.links.statTile', { name, value })}
         title={`${name} ${value}`}
         {...(sole ? {} : { 'aria-haspopup': 'menu' as const, 'aria-expanded': !!anchor })}

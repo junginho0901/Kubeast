@@ -1,11 +1,17 @@
 import { useId, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid } from '@/components/ui/icons'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field, Fieldset } from '@/components/ui/Field'
+import { ListItem } from '@/components/ui/ListItem'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { TextField } from '@/components/ui/TextField'
 import { Segmented } from '../edit/controls'
 import { readList } from '../api'
 import { errorText } from '../variableState'
@@ -57,7 +63,6 @@ export default function AddToDashboardDialog({ panel, cluster, range, defaultTit
   const [title, setTitle] = useState(defaultTitle)
   const [newTitle, setNewTitle] = useState('')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
-  const radios = useId()
   const describedBy = useId()
   const words: AddTexts = texts ?? {
     title: t('dashboards.explore.add.title'),
@@ -92,101 +97,92 @@ export default function AddToDashboardDialog({ panel, cluster, range, defaultTit
     }
   }
 
-  const label = 'field-label'
-  const input = 'field h-9 w-full'
-  const choice = 'list-row min-h-6 cursor-pointer gap-2 px-2 py-1 text-ink focus-visible:outline-2 focus-visible:outline-(--ui-focus)'
-
   if (status.kind === 'done') {
     return (
-      <ModalFrame
+      <Dialog
         title={words.title}
-        icon={<LayoutGrid aria-hidden className="h-5 w-5 text-slate-400" />}
+        icon={<LayoutGrid aria-hidden className="h-5 w-5 text-fg-neutral-muted" />}
         onClose={onClose}
         describedBy={describedBy}
         testId={`${testId}-dialog`}
         zIndex={zIndex}
-        footer={<button type="button" className={modalButton.primary} onClick={onClose} data-testid={`${testId}-close`}>{t('common.close')}</button>}
+        footer={<ActionButton variant="brandSolid" size="small" onClick={onClose} data-testid={`${testId}-close`}>{t('common.close')}</ActionButton>}
       >
-        <p id={describedBy} className="text-sm text-ink" data-testid={`${testId}-done`}>{t('dashboards.explore.add.added', { title: status.added.title })}</p>
-        <Link to={`/dashboards/${encodeURIComponent(status.added.id)}`} className="link-button mt-2 inline-block text-sm" data-testid={`${testId}-open`}>
+        <p id={describedBy} className="text-sm text-fg-neutral" data-testid={`${testId}-done`}>{t('dashboards.explore.add.added', { title: status.added.title })}</p>
+        <LinkButton to={`/dashboards/${encodeURIComponent(status.added.id)}`} size="sm" className="mt-2 inline-block" data-testid={`${testId}-open`}>
           {t('dashboards.explore.add.open')}
-        </Link>
-      </ModalFrame>
+        </LinkButton>
+      </Dialog>
     )
   }
 
   return (
-    <ModalFrame
+    <Dialog
       title={words.title}
       subtitle={<span id={describedBy}>{words.subtitle}</span>}
-      icon={<LayoutGrid aria-hidden className="h-5 w-5 text-slate-400" />}
+      icon={<LayoutGrid aria-hidden className="h-5 w-5 text-fg-neutral-muted" />}
       onClose={onClose}
       busy={busy}
       describedBy={describedBy}
       testId={`${testId}-dialog`}
       zIndex={zIndex}
-      footerStart={status.kind === 'failed' ? <span className="text-notice-text-failed" role="alert" data-testid={`${testId}-failed`}>{t('dashboards.explore.add.failed', { reason: status.reason })}</span> : undefined}
+      footerStart={status.kind === 'failed' ? <span className="text-fg-critical" role="alert" data-testid={`${testId}-failed`}>{t('dashboards.explore.add.failed', { reason: status.reason })}</span> : undefined}
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={busy} data-testid={`${testId}-cancel`}>{t('common.cancel')}</button>
-          <button type="button" className={modalButton.primary} onClick={() => void save()} disabled={!ready || busy} data-testid={`${testId}-save`}>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={busy} data-testid={`${testId}-cancel`}>{t('common.cancel')}</ActionButton>
+          <ActionButton variant="brandSolid" size="small" onClick={() => void save()} disabled={!ready || busy} progressWords loading={busy} data-testid={`${testId}-save`}>
             {busy ? words.adding : words.save}
-          </button>
+          </ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-4">
-        {note && <p className="text-xs text-ink" data-testid={`${testId}-note`}>{note}</p>}
-        <div>
-          <label className={label} htmlFor={`${radios}-title`}>{t('dashboards.explore.add.panelTitle')}</label>
-          <input id={`${radios}-title`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} className={input} data-testid={`${testId}-panel-title`} data-initial-focus />
-        </div>
+        {note && <p className="text-xs text-fg-neutral" data-testid={`${testId}-note`}>{note}</p>}
+        <Field label={t('dashboards.explore.add.panelTitle')}>
+          {(ids) => <TextField {...ids} size="small" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} data-testid={`${testId}-panel-title`} data-initial-focus />}
+        </Field>
 
-        <fieldset>
-          <legend className={label}>{t('dashboards.explore.add.target')}</legend>
+        <Fieldset label={t('dashboards.explore.add.target')}>
           <Segmented
             label={t('dashboards.explore.add.target')}
             value={mode}
             onChange={(m) => setMode(m as typeof mode)}
             options={(['existing', 'new'] as const).map((m) => ({ value: m, label: t(m === 'existing' ? 'dashboards.explore.add.existing' : 'dashboards.explore.add.new'), testId: `${testId}-mode-${m}` }))}
           />
-        </fieldset>
+        </Fieldset>
 
         {mode === 'existing' ? (
           <div className="flex flex-col gap-2">
-            <p className="text-xs text-slate-400">{t('dashboards.explore.add.listNote', { cluster })}</p>
-            <input
-              type="search"
+            <p className="text-xs text-fg-neutral-muted">{t('dashboards.explore.add.listNote', { cluster })}</p>
+            <SearchInput
+              size="small"
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onValueChange={setFilter}
               placeholder={t('dashboards.explore.add.filter')}
               aria-label={t('dashboards.explore.add.filter')}
-              className={input}
               data-testid={`${testId}-filter`}
             />
-            {list.isPending && <p className="text-xs text-slate-400" data-testid={`${testId}-list-loading`}>{t('dashboards.explore.add.listLoading')}</p>}
-            {list.isError && <p className="text-xs text-notice-text-failed" data-testid={`${testId}-list-failed`}>{t('dashboards.explore.add.listFailed', { reason: errorText(list.error) })}</p>}
+            {list.isPending && <LoadingSection size={24} label={t('dashboards.explore.add.listLoading')} testId={`${testId}-list-loading`} />}
+            {list.isError && <p className="text-xs text-fg-critical" data-testid={`${testId}-list-failed`}>{t('dashboards.explore.add.listFailed', { reason: errorText(list.error) })}</p>}
             {list.data && (
-              <fieldset className="box max-h-60 overflow-y-auto p-1" data-list-bounded="the dashboards of one cluster the person may change, of at most 50000 read" data-testid={`${testId}-targets`}>
-                <legend className="sr-only">{t('dashboards.explore.add.target')}</legend>
+              <Box padding="none" role="group" aria-label={t('dashboards.explore.add.target')} className="max-h-60 overflow-y-auto p-1" data-list-bounded="the dashboards of one cluster the person may change, of at most 50000 read" data-testid={`${testId}-targets`}>
                 {shown.map((d) => (
-                  <button key={d.id} type="button" aria-pressed={picked === d.id} onClick={() => setPicked(d.id)} className={`${choice}`} data-testid={`${testId}-target`}>
-                    <span className="min-w-0 flex-1 truncate">{d.title}</span>
-                    <span className="shrink-0 text-xs text-slate-400">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>
-                  </button>
+                  <ListItem key={d.id} selected={picked === d.id} onPress={() => setPicked(d.id)} data-testid={`${testId}-target`}
+                    suffix={<span className="text-xs text-fg-neutral-muted">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>}>
+                    <span className="block truncate">{d.title}</span>
+                  </ListItem>
                 ))}
-                {shown.length === 0 && <p className="px-2 py-1 text-xs text-slate-400" data-testid={`${testId}-no-targets`}>{targets.length === 0 ? t('dashboards.explore.add.noDashboards') : t('common.none')}</p>}
-              </fieldset>
+                {shown.length === 0 && <p className="px-2 py-1 text-xs text-fg-neutral-muted" data-testid={`${testId}-no-targets`}>{targets.length === 0 ? t('dashboards.explore.add.noDashboards') : t('common.none')}</p>}
+              </Box>
             )}
-            {list.data?.more && <p className="text-xs text-slate-400" data-testid={`${testId}-more`}>{t('dashboards.explore.add.more', { rows: list.data.items.length.toLocaleString() })}</p>}
+            {list.data?.more && <p className="text-xs text-fg-neutral-muted" data-testid={`${testId}-more`}>{t('dashboards.explore.add.more', { rows: list.data.items.length.toLocaleString() })}</p>}
           </div>
         ) : (
-          <div>
-            <label className={label} htmlFor={`${radios}-new`}>{t('dashboards.explore.add.newTitle')}</label>
-            <input id={`${radios}-new`} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} maxLength={100} className={input} data-testid={`${testId}-new-title`} />
-          </div>
+          <Field label={t('dashboards.explore.add.newTitle')}>
+            {(ids) => <TextField {...ids} size="small" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} maxLength={100} data-testid={`${testId}-new-title`} />}
+          </Field>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

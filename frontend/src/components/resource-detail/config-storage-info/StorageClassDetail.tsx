@@ -9,6 +9,11 @@ import { allowedTopologyLines } from '../netstoreDetail'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { Badge } from '@/components/ui/Badge'
+import { statusBadgeTone as pvTone } from '@/pages/storage/pvs/pvHelpers'
+import { statusBadgeTone as pvcTone } from '@/pages/storage/pvcs/pvcHelpers'
 
 interface StorageClassRelatedPV {
   name?: string | null
@@ -99,13 +104,13 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
   const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : '-'
   const pvcRatio = pvcCount > 0 ? `${pvcBoundCount}/${pvcCount}` : '-'
   const successRate = pvCount > 0 ? Math.round((pvBoundCount / pvCount) * 100) : null
-  const successCls = successRate == null
-    ? ''
+  const successTone = successRate == null
+    ? 'neutral'
     : successRate >= 90
-      ? 'badge-success'
+      ? 'positive'
       : successRate >= 70
-        ? 'badge-warning'
-        : 'badge-error'
+        ? 'warning'
+        : 'critical'
 
   return (
     <>
@@ -122,7 +127,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
           {successRate !== null && (
             <InfoRow
               label="Provisioning success rate"
-              value={<span className={`badge ${successCls}`}>{successRate}%</span>}
+              value={<Badge tone={successTone}>{successRate}%</Badge>}
             />
           )}
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{String(describe.uid)}</span>} />}
@@ -130,7 +135,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
-      {isLoading && <p className="text-xs text-slate-400"><Tx>Loading details...</Tx></p>}
+      {isLoading && <p className="text-xs text-fg-neutral-muted"><Tx>Loading details...</Tx></p>}
       <DescribeFailure error={describe ? null : describeError} showingRow />
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
 
@@ -143,14 +148,14 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
         <InfoSection title="Mount options">
           <div className="flex flex-wrap gap-2">
             {mountOptions.map((opt, idx) => (
-              <span key={`${opt}-${idx}`} data-detail-tag="" className="value-chip break-all">{String(opt)}</span>
+              <ValueChip key={`${opt}-${idx}`} data-detail-tag="" className="break-all">{String(opt)}</ValueChip>
             ))}
           </div>
         </InfoSection>
       )}
       {allowedTopologies.length > 0 && (
         <InfoSection title="Allowed topologies">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {allowedTopologies.map((line) => (
               <div key={line} className="font-mono text-xs wrap-break-word">{line}</div>
             ))}
@@ -160,8 +165,8 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
       {relatedPVs.length > 0 && (
         <InfoSection title="Related PersistentVolumes ({{n}})" titleValues={{ n: relatedPVs.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[620px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[620px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[34%]">Name</Th>
                   <Th className="text-left py-2 w-[14%]">Status</Th>
@@ -169,8 +174,8 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
                   <Th className="text-left py-2 w-[22%]">Claim</Th>
                   <Th className="text-left py-2 w-[16%]">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedPVs.map((pv, idx) => {
                   const claimText = pv.claim_ref?.name
                     ? `${pv.claim_ref?.namespace || '-'}/${pv.claim_ref?.name}`
@@ -178,7 +183,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
                   return (
                     <tr
                       key={`${pv.name || '-'}-${idx}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => {
                         if (!pv.name) return
                         openDetail({ kind: 'PersistentVolume', name: String(pv.name) })
@@ -187,15 +192,15 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
                       <td className="py-2 pr-2">
                         <span className="block truncate font-mono" title={String(pv.name || '-')}>{String(pv.name || '-')}</span>
                       </td>
-                      <td className="py-2 pr-2"><StatusBadge status={String(pv.status || '-')} /></td>
+                      <td className="py-2 pr-2"><StatusBadge status={String(pv.status || '-')} tone={pvTone(String(pv.status || '-'))} /></td>
                       <td className="py-2 pr-2">{String(pv.capacity || '-')}</td>
                       <td className="py-2 pr-2"><span className="block truncate">{claimText}</span></td>
                       <td className="py-2 pr-2">{fmtRel(pv.created_at)}</td>
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {pvsNav}
           </div>
         </InfoSection>
@@ -203,8 +208,8 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
       {relatedPVCs.length > 0 && (
         <InfoSection title="Related PersistentVolumeClaims ({{n}})" titleValues={{ n: relatedPVCs.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[26%]">PVC</Th>
                   <Th className="text-left py-2 w-[12%]">Status</Th>
@@ -213,12 +218,12 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
                   <Th className="text-left py-2 w-[20%]">Volume</Th>
                   <Th className="text-left py-2 w-[14%]">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedPVCs.map((pvc, idx) => (
                   <tr
                     key={`${pvc.namespace || '-'}-${pvc.name || '-'}-${idx}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => {
                       if (!pvc.name || !pvc.namespace) return
                       openDetail({ kind: 'PersistentVolumeClaim', name: String(pvc.name), namespace: String(pvc.namespace) })
@@ -229,22 +234,22 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
                         {`${pvc.namespace || '-'}/${pvc.name || '-'}`}
                       </span>
                     </td>
-                    <td className="py-2 pr-2"><StatusBadge status={String(pvc.status || '-')} /></td>
+                    <td className="py-2 pr-2"><StatusBadge status={String(pvc.status || '-')} tone={pvcTone(String(pvc.status || '-'))} /></td>
                     <td className="py-2 pr-2">{String(pvc.requested || '-')}</td>
                     <td className="py-2 pr-2">{String(pvc.capacity || '-')}</td>
                     <td className="py-2 pr-2"><span className="block truncate" title={pvc.volume_name ? String(pvc.volume_name) : undefined}>{String(pvc.volume_name || '-')}</span></td>
                     <td className="py-2 pr-2">{fmtRel(pvc.created_at)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {pvcsNav}
           </div>
         </InfoSection>
       )}
       {finalizers.length > 0 && (
         <InfoSection title="Finalizers">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {finalizers.map((finalizer: string, idx: number) => (
               <div key={`${finalizer}-${idx}`} className="font-mono break-all">{finalizer}</div>
             ))}

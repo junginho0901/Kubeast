@@ -1,5 +1,7 @@
 import { Fragment, memo, useState, type ReactNode } from 'react'
-import { Check, Copy, X } from 'lucide-react'
+import { Check, Copy, X } from '@/components/ui/icons'
+import { Callout } from '@/components/ui/Callout'
+import { IconButton } from '@/components/ui/IconButton'
 import { copyText } from '@/utils/clipboard'
 import { useTranslation } from 'react-i18next'
 import { stripToolDetails } from '@/services/chatTextUtils'
@@ -59,7 +61,7 @@ export function MessageList({ messages, emptyExtras, sessionId }: MessageListPro
   if (messages.length === 0) {
     return (
       <div className="flex h-full flex-col">
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-6 text-center text-sm text-slate-500">
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-6 text-center text-sm text-fg-neutral-subtle">
           <p>{t('floatingChat.emptyHint', { defaultValue: 'Ask a question about the current page.' })}</p>
           <p className="mt-1 text-xs">
             {t('floatingChat.emptyExamples', {
@@ -75,18 +77,18 @@ export function MessageList({ messages, emptyExtras, sessionId }: MessageListPro
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       {messages.map((msg, position) => (msg.role === 'error' ? (
-        <div key={position} className="callout callout-critical px-3 py-2 text-xs [overflow-wrap:anywhere]">
+        <Callout key={position} tone="critical" className="text-xs">
           {msg.content}
-        </div>
+        </Callout>
       ) : (
         <Fragment key={position}>
           <MessageBubble role={msg.role} content={msg.content} pending={msg.pending} queued={msg.queued} toolCalls={msg.toolCalls}
             values={msg.maskValues ?? maskValuesOf(msg.id)} usage={msg.usage} id={msg.id} sessionId={sessionId} createdAt={msg.createdAt} />
           {/* the error itself is not saved: once this page is read again, this is what is left of it */}
           {msg.failed && messages[position + 1]?.role !== 'error' && (
-            <div className="callout callout-critical px-3 py-2 text-xs [overflow-wrap:anywhere]" data-testid="floating-answer-failed">
+            <Callout tone="critical" className="text-xs" data-testid="floating-answer-failed">
               {t('aiChat.turnUsage.failedTitle', { defaultValue: 'The answer ended here because of an error. What came before it is kept.' })}
-            </div>
+            </Callout>
           )}
         </Fragment>
       )))}
@@ -113,7 +115,7 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
   if (role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className={`max-w-[85%] rounded-lg bg-slate-700 px-3 py-2 text-sm text-ink ${pending ? 'opacity-90' : ''}`}>
+        <div className={`max-w-[85%] rounded-lg bg-bg-neutral-weak px-3 py-2 text-sm text-fg-neutral ${pending ? 'opacity-90' : ''}`}>
           <UserQuestion content={content} className="whitespace-pre-wrap wrap-break-word" />
         </div>
       </div>
@@ -122,7 +124,7 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
   return (
     <div className="flex items-end gap-1.5" data-testid="floating-answer">
       <BrandIcon className="mb-auto mt-1 h-5 w-5 shrink-0" data-testid="floating-assistant-avatar" />
-      <div className={`min-w-0 max-w-[80%] rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-100 ${pending ? 'opacity-90' : ''}`}>
+      <div className={`min-w-0 max-w-[80%] rounded-lg bg-bg-layer-default px-3 py-2 text-sm text-fg-neutral ${pending ? 'opacity-90' : ''}`}>
         {content ? (
           <div onKeyDown={onToolBlockKey} className="chat-md floating-md prose prose-invert prose-sm max-w-none wrap-break-word">
             <ChatAnswerClusterContext.Provider value={answerCluster(toolCalls)}>
@@ -132,7 +134,7 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
             <ChatCalls toolCalls={toolCalls} capturedAt={createdAt} />
             <ChatExploreLinks toolCalls={toolCalls} />
             {!pending && fallbackText(t, usage) && (
-              <p className="not-prose mt-2 text-[11px] text-slate-400" data-testid="floating-fallback">{fallbackText(t, usage)}</p>
+              <p className="not-prose mt-2 text-t1 text-fg-neutral-muted" data-testid="floating-fallback">{fallbackText(t, usage)}</p>
             )}
             {!pending && typeof id === 'number' && !!sessionId && !sessionId.startsWith('temp:') && (
               <div className="not-prose mt-2"><AnswerFeedback sessionId={sessionId} messageId={id} /></div>
@@ -140,12 +142,12 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
           </div>
         ) : (
           <div className="flex items-center gap-2 py-1" data-testid="floating-waiting">
-            <div className="h-2 w-2 animate-bounce motion-reduce:animate-none rounded-full bg-slate-400" />
-            <div className="h-2 w-2 animate-bounce motion-reduce:animate-none rounded-full bg-slate-400" style={{ animationDelay: '0.1s' }} />
-            <div className="h-2 w-2 animate-bounce motion-reduce:animate-none rounded-full bg-slate-400" style={{ animationDelay: '0.2s' }} />
+            <div className="h-2 w-2 animate-bounce motion-reduce:animate-none rounded-full bg-bg-neutral-solid" />
+            <div className="h-2 w-2 animate-bounce motion-reduce:animate-none rounded-full bg-bg-neutral-solid" style={{ animationDelay: '0.1s' }} />
+            <div className="h-2 w-2 animate-bounce motion-reduce:animate-none rounded-full bg-bg-neutral-solid" style={{ animationDelay: '0.2s' }} />
             {queued && (
-              <span className="text-xs text-slate-400" role="status" data-testid="floating-waiting-turn">
-                {t('aiChat.waitingTurn', { defaultValue: 'Waiting for a turn — another question is running' })}
+              <span className="text-xs text-fg-neutral-muted" role="status" data-testid="floating-waiting-turn">
+                {t('aiChat.waitingTurn', { defaultValue: 'Waiting for a turn: another question is running' })}
               </span>
             )}
           </div>
@@ -166,8 +168,9 @@ function CopyAnswer({ content }: { content: string }) {
     : copied === false ? t('common.notCopied', { defaultValue: 'Not copied' }) : t('floatingChat.copy', { defaultValue: 'Copy' })
   return (
     <>
-    <button
-      type="button"
+    <IconButton
+      size="tiny"
+      hitArea
       onClick={async () => {
         // the result stays until the next press, as a pressed button's result does on every screen
         setCopied(await copyText(stripToolDetails(content)))
@@ -175,12 +178,11 @@ function CopyAnswer({ content }: { content: string }) {
       aria-label={label}
       title={label}
       data-testid="floating-copy"
-      className="btn-icon btn-small opacity-50 starting:opacity-0 hit-area-40"
-    >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : copied === false ? <X className="h-3.5 w-3.5 text-red-400" /> : <Copy className="h-3.5 w-3.5" />}
-    </button>
+      className="opacity-50 starting:opacity-0"
+      icon={copied ? <Check className="h-3.5 w-3.5 text-fg-positive" /> : copied === false ? <X className="h-3.5 w-3.5 text-fg-critical" /> : <Copy className="h-3.5 w-3.5" />}
+    />
     {copied !== null && (
-      <span role="status" data-testid="floating-copy-result" className={`text-[10px] ${copied ? 'text-emerald-300' : 'text-red-400'}`}>{label}</span>
+      <span role="status" data-testid="floating-copy-result" className={`text-t1 ${copied ? 'text-fg-positive-contrast' : 'text-fg-critical'}`}>{label}</span>
     )}
     </>
   )

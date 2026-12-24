@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,7 +12,7 @@ import { PodDeleteModal } from './PodDeleteModal'
 // confirm window did before it opened on Cancel. It now opens on Cancel, the action that changes nothing, and names its
 // question as its description (W3C APG Dialog: a screen reader says it with the title and the focused button).
 
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
 const i18n = i18next.createInstance()

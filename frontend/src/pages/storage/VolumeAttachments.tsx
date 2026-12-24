@@ -14,7 +14,7 @@ import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   hasAttachmentError,
   parseAgeSeconds,
@@ -27,6 +27,11 @@ import { VolumeAttachmentFilters } from './volumeattachments/VolumeAttachmentFil
 import { VolumeAttachmentTable } from './volumeattachments/VolumeAttachmentTable'
 import { failureText } from '@/utils/failureText'
 import { countsOf } from '@/utils/listCounts'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
+import { summaryTone } from '@/pages/workloads/summaryTone'
+import { Card } from '@/components/ui/Card'
 
 export default function VolumeAttachments() {
   const queryClient = useQueryClient()
@@ -103,10 +108,10 @@ export default function VolumeAttachments() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('volumeattachments.stats.total', 'Total'), cards.total, 'border-slate-700/70', 'text-slate-400'],
-      [tr('volumeattachments.stats.attached', 'Attached'), cards.attached, 'border-slate-700/70', 'text-emerald-300'],
-      [tr('volumeattachments.stats.detached', 'Detached'), cards.detached, 'border-slate-700/70', 'text-amber-300'],
-      [tr('volumeattachments.stats.errors', 'Errors'), cards.errors, 'border-slate-700/70', 'text-summary-text-error'],
+      [tr('volumeattachments.stats.total', 'Total'), cards.total, 'border-stroke-neutral-subtle/70', 'text-fg-neutral-muted'],
+      [tr('volumeattachments.stats.attached', 'Attached'), cards.attached, 'border-stroke-neutral-subtle/70', 'text-fg-positive-contrast'],
+      [tr('volumeattachments.stats.detached', 'Detached'), cards.detached, 'border-stroke-neutral-subtle/70', 'text-fg-warning-contrast'],
+      [tr('volumeattachments.stats.errors', 'Errors'), cards.errors, 'border-stroke-neutral-subtle/70', 'text-summary-text-error'],
     ],
     [cards.attached, cards.detached, cards.errors, cards.total, tr],
   )
@@ -216,64 +221,54 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('volumeattachments.title', 'VolumeAttachments')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('volumeattachments.subtitle', 'Inspect cluster-wide volume attachment state and troubleshooting signals.')}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
+      <PageHead className="items-center shrink-0"
+        title={tr('volumeattachments.title', 'VolumeAttachments')}
+        description={<>
+          {tr('volumeattachments.subtitle', 'Inspect cluster-wide volume attachment state and troubleshooting signals.')}
+          <span className="mt-1 block text-xs">
             {tr('storage.volumeAttachment.infoLine1', 'VolumeAttachments are created for CSI volumes that require attach/detach.')}{' '}
             {tr('storage.volumeAttachment.infoLine2', '(e.g., NFS may not create them)')}
-          </p>
-        </div>
-        <div className="flex max-w-full flex-wrap items-center gap-2 shrink-0">
+          </span>
+        </>}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself')}
-            >
+              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself.')}>
               <Plus className="w-4 h-4" />
               {tr('volumeattachments.create', 'Create VolumeAttachment')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            title={tr('volumeattachments.refreshTitle', 'Force refresh')}
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('volumeattachments.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('volumeattachments.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <VolumeAttachmentFilters
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        searchPlaceholder={tr('volumeattachments.searchPlaceholder', 'Search VolumeAttachments by name, PV, node, attacher, status or error...')}
+        searchPlaceholder={tr('volumeattachments.searchPlaceholder', 'Search VolumeAttachments by name, PV, node, attacher, status or error…')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
         {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelClass : 'text-slate-400'}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+          <Stat key={label} className="whitespace-nowrap" label={label} value={value} tone={typeof value === 'number' && value > 0 ? summaryTone(labelClass) : undefined} />
         ))}
       </div>
 
-      <div className="card flex-1 min-h-0 flex flex-col" ref={tableContainerRef}>
+      <Card ref={tableContainerRef} fill>
         {/* a list not read says why once, under the header; a refusal is the banner's and the table's to say, not a failure */}
         {isError && volumeAttachments === undefined && !isForbiddenError(readError) && (
-          <div className="px-4 py-3 border-b border-hairline">
-            <p className="text-xs text-amber-300 break-words" data-testid="volumeattachments-read-failed">
+          <div className="px-4 py-3 border-b border-stroke-neutral-muted">
+            <p className="text-xs text-fg-warning-contrast break-words" data-testid="volumeattachments-read-failed">
               {tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(readError) })}
             </p>
           </div>
@@ -298,7 +293,7 @@ spec:
           openDetail={openDetail}
           tr={tr}
         />
-      </div>
+      </Card>
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

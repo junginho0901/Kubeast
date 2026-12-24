@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { ModelConfigResponse } from '@/services/api'
 import { getProvider, getModelLabel, providerLabel } from '@/constants/modelCatalog'
-import { Check, Pencil, Trash2, X, Radio } from 'lucide-react'
+import { Check, Pencil, Trash2, X, Radio } from '@/components/ui/icons'
 import type { UseMutationResult } from '@tanstack/react-query'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
 import { useConfirm } from '@/services/confirm'
 
 interface Props {
@@ -35,14 +38,12 @@ export default function ModelConfigCard({
   const isActive = usedFor.includes('chat')
 
   return (
-    <div
-      className="card group relative overflow-hidden"
-    >
+    <Card className="group relative overflow-hidden">
       {isActive && !isEditing && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500" />
+        <div className="absolute left-0 top-0 bottom-0 w-1 bg-bg-positive-solid" />
       )}
       {isEditing && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary-500" />
+        <div className="absolute left-0 top-0 bottom-0 w-1 bg-bg-brand-solid-muted" />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -50,37 +51,36 @@ export default function ModelConfigCard({
           <span className="text-lg">{provDef?.icon || '⚙️'}</span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="break-all text-sm font-semibold text-slate-200">{cfg.name}</span>
+              <span className="break-all text-sm font-semibold text-fg-neutral">{cfg.name}</span>
 
               {isActive && (
-                <span className="badge badge-success gap-1">
-                  <Check className="h-2.5 w-2.5" />
+                <Badge tone="positive" icon={<Check />}>
                   {tr('admin.aiModels.active', 'Active')}
-                </span>
+                </Badge>
               )}
 
               {cfg.tier === 'economy' && (
-                <span className="badge badge-neutral" data-testid="tier-economy">
+                <Badge data-testid="tier-economy">
                   {tr('admin.aiModels.tierEconomy', 'Economy')}
-                </span>
+                </Badge>
               )}
 
               {!cfg.enabled && (
-                <span className="badge badge-neutral">
+                <Badge>
                   {tr('admin.aiModels.disabled', 'Disabled')}
-                </span>
+                </Badge>
               )}
             </div>
-            <div className="break-all text-xs text-slate-500 mt-0.5">
-              {(provDef && providerLabel(provDef, tr)) || cfg.provider} · <code className="text-slate-400">{getModelLabel(cfg.provider, cfg.model)}</code>
+            <div className="break-all text-xs text-fg-neutral-subtle mt-0.5">
+              {(provDef && providerLabel(provDef, tr)) || cfg.provider} · <code className="text-fg-neutral-muted">{getModelLabel(cfg.provider, cfg.model)}</code>
               {keyVariable
-                ? <span className="text-emerald-400 ml-1">· 🔑 {tr('admin.aiModels.keyEnv', 'env: {{name}}', { name: keyVariable })}</span>
+                ? <span className="text-fg-positive ml-1">· 🔑 {tr('admin.aiModels.keyEnv', 'env: {{name}}', { name: keyVariable })}</span>
                 : provDef?.needsApiKey === false
                   ? null
-                  : <span className="text-red-400 ml-1">· ⚠ {tr('admin.aiModels.noKeyEnv', 'No key env')}</span>}
-              {cfg.base_url && <span className="text-slate-500"> · {cfg.base_url}</span>}
+                  : <span className="text-fg-critical ml-1">· ⚠ {tr('admin.aiModels.noKeyEnv', 'No key env')}</span>}
+              {cfg.base_url && <span className="text-fg-neutral-subtle"> · {cfg.base_url}</span>}
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5" data-testid="model-used-for">
+            <div className="text-t1 text-fg-neutral-subtle mt-0.5" data-testid="model-used-for">
               {usedFor.length
                 ? `${tr('admin.aiModels.usedFor', 'Used for')}: ${usedFor.map((u) => tr(`admin.aiModels.use.${u}`, u)).join(' · ')}`
                 : tr('admin.aiModels.usedForNone', 'Not used now')}
@@ -91,7 +91,8 @@ export default function ModelConfigCard({
         {/* the shared row buttons, at the card's small size (an icon button's border comes out of its padding) */}
         <div className="flex flex-wrap items-center gap-1">
           {cfg.enabled && !isActive && (
-            <button
+            <ActionButton
+              size="xsmall"
               onClick={async () => {
                 // it changes the model every chat uses: say so before it runs
                 const ok = await confirm({
@@ -101,22 +102,26 @@ export default function ModelConfigCard({
                 })
                 if (ok) activateMutation.mutate(cfg.id)
               }}
+              loading={activateMutation.isPending}
               disabled={activateMutation.isPending}
-              className="btn-row gap-1 px-2 py-1 text-[11px] font-medium"
               title={tr('admin.aiModels.setActive', 'Set as active')}
+              prefixIcon={<Radio className="h-3 w-3" />}
             >
-              <Radio className="h-3 w-3" />
               {tr('admin.aiModels.activate', 'Activate')}
-            </button>
+            </ActionButton>
           )}
-          <button
+          <ActionButton
+            size="xsmall"
             onClick={() => isEditing ? onCancelEdit() : onEdit(cfg)}
-            className={isEditing ? 'btn-row p-[5px] bg-primary-500/10 text-primary-300' : 'btn-row p-[5px]'}
+            pressed={isEditing}
             title={isEditing ? tr('admin.aiModels.closeEdit', 'Close edit') : tr('admin.aiModels.editTitle', 'Edit')}
+            aria-label={isEditing ? tr('admin.aiModels.closeEdit', 'Close edit') : tr('admin.aiModels.editTitle', 'Edit')}
           >
             {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
+            size="xsmall"
+            variant="criticalWeak"
             onClick={async () => {
               const ok = await confirm({
                 title: tr('admin.aiModels.deleteTitle', 'Delete model'),
@@ -126,15 +131,15 @@ export default function ModelConfigCard({
               })
               if (ok) onDelete(cfg.id)
             }}
+            loading={deleting}
             disabled={deleting}
-            aria-busy={deleting || undefined}
-            className="btn-row-danger p-[5px]"
             title={tr('common.delete', 'Delete')}
+            aria-label={tr('common.delete', 'Delete')}
           >
             <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </ActionButton>
         </div>
       </div>
-    </div>
+    </Card>
   )
 }

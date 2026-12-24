@@ -4,10 +4,12 @@
 // 두 카드: ① 노드별 GPU 사용량 전부 (totalGpu 내림차순) ②
 // status 분포 전부 (count 내림차순) — bar 색상 status 별 분기.
 
-import { Box } from 'lucide-react'
-import { ListPager } from '@/components/ListPager'
+import { Box } from '@/components/ui/icons'
+import { ListPager } from '@/components/ui/TablePagination'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { gpuPodStatusBar } from '../gpuNumbers'
+import { Card } from '@/components/ui/Card'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 
 // Nodes per page of GPU Usage by Node: the panel sits above the table, so a fixed count (as the drawers' tables)
 const NODE_USAGE_PER_PAGE = 10
@@ -34,25 +36,25 @@ export function GPUPodsCharts({
   if (nodeGpuUsage.length === 0 && topStatuses.length === 0) return null
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 shrink-0">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 shrink-0">
       {nodeGpuUsage.length > 0 && (
-        <div className="card">
+        <Card>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-ink">
+            <h2 className="text-section-title text-fg-neutral">
               {tr('gpuPods.nodeUsage', 'GPU usage by Node')}
             </h2>
-            <Box className="w-4 h-4 text-slate-400" />
+            <Box className="w-4 h-4 text-fg-neutral-muted" />
           </div>
-          <div className="divide-y divide-slate-700/50" data-list="GPU nodes">
+          <div className="divide-y divide-stroke-neutral-subtle/50" data-list="GPU nodes">
             {pagedNodes.map(([node, info]) => (
               <div key={node} className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-testid="gpu-pods-node-usage" data-node={node}>
                 <div className="min-w-0 break-words">
-                  <span className="text-sm font-medium text-ink">{node || tr('gpuPods.noNode', 'Not scheduled')}</span>
-                  <span className="ml-2 text-xs text-slate-400">
+                  <span className="text-sm font-medium text-fg-neutral">{node || tr('gpuPods.noNode', 'Not scheduled')}</span>
+                  <span className="ml-2 text-xs text-fg-neutral-muted">
                     {info.podCount === 1 ? tr('gpuPods.podCountOne', '{{n}} pod', { n: info.podCount }) : tr('gpuPods.podCount', '{{n}} pods', { n: info.podCount })}
                   </span>
                 </div>
-                <span className="text-sm font-semibold text-slate-200">
+                <span className="text-sm font-semibold text-fg-neutral">
                   {info.totalGpu} GPU{info.totalGpu !== 1 ? 's' : ''}
                 </span>
               </div>
@@ -61,13 +63,13 @@ export function GPUPodsCharts({
           <div className="mt-3">
             <ListPager currentPage={page} totalPages={totalPages} total={nodeTotal} rowsPerPage={NODE_USAGE_PER_PAGE} onPageChange={setPage} showPageSize={false} testId="gpu-pods-node-usage-pager" />
           </div>
-        </div>
+        </Card>
       )}
 
       {topStatuses.length > 0 && (
-        <div className="card">
+        <Card>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-ink">
+            <h2 className="text-section-title text-fg-neutral">
               {tr('gpuPods.statusDistribution', 'Status distribution')}
             </h2>
           </div>
@@ -77,20 +79,15 @@ export function GPUPodsCharts({
               return (
                 <div key={status} data-testid="gpu-pods-status-row">
                   <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="text-slate-300">{status}</span>
-                    <span className="text-xs text-slate-400">{count} ({pct}%)</span>
+                    <span className="text-fg-neutral">{status}</span>
+                    <span className="text-xs text-fg-neutral-muted">{count} ({pct}%)</span>
                   </div>
-                  <div className="progress w-full h-2">
-                    <div
-                      className={`h-full rounded-full ${gpuPodStatusBar(status, 'bg-slate-500')}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
+                  <ProgressBar aria-label={status} className="w-full h-2" value={pct} tone={gpuPodStatusBar(status, 'neutral')} />
                 </div>
               )
             })}
           </div>
-        </div>
+        </Card>
       )}
     </div>
   )

@@ -26,8 +26,8 @@ describe('chatErrorText', () => {
   })
 
   it('has the waiting line of both chats in both languages', () => {
-    expect(en.aiChat.waitingTurn).toBe('Waiting for a turn — another question is running')
-    expect(ko.aiChat.waitingTurn).toBe('차례를 기다립니다 — 다른 질문을 처리하고 있습니다.')
+    expect(en.aiChat.waitingTurn).toBe('Waiting for a turn: another question is running')
+    expect(ko.aiChat.waitingTurn).toBe('차례를 기다립니다. 다른 질문을 처리하고 있습니다.')
   })
 
   it('says a conversation that is gone in the screen language', async () => {
@@ -45,7 +45,7 @@ describe('chatErrorText', () => {
   it('names the provider of a failed model call in the screen language, the same wording on every provider', async () => {
     const args = { provider: 'Claude subscription', detail: 'Claude Code failed: timeout' }
     expect(chatErrorText(await tFor('ko'), 'AI model call failed (Claude subscription): Claude Code failed: timeout', 'modelCall', args))
-      .toBe('AI 모델을 호출하지 못했습니다 (Claude subscription): Claude Code failed: timeout')
+      .toBe('AI 모델을 호출하지 못했습니다(Claude subscription): Claude Code failed: timeout')
     expect(chatErrorText(await tFor('en'), 'x', 'modelCall', { provider: 'Anthropic', detail: '529 overloaded' }))
       .toBe('AI model call failed (Anthropic): 529 overloaded')
   })
@@ -54,7 +54,7 @@ describe('chatErrorText', () => {
     const ko_t = await tFor('ko')
     const args = { provider: 'OpenAI', detail: '429 insufficient_quota' }
     expect(chatErrorText(ko_t, 'x', 'modelCredit', args)).toBe(
-      'AI 모델을 호출하지 못했습니다 (OpenAI): 공급자 계정의 크레딧이나 사용 한도가 다 떨어졌습니다. 관리자가 Admin → AI Models에서 확인하거나 다른 모델을 고르세요. (429 insufficient_quota)')
+      'AI 모델을 호출하지 못했습니다(OpenAI). 공급자 계정의 크레딧이나 사용 한도가 다 떨어졌습니다. 관리자가 Admin → AI Models에서 확인하거나 다른 모델을 고르세요. (429 insufficient_quota)')
     expect(chatErrorText(ko_t, 'x', 'modelUsageWindow', { provider: 'Claude subscription', detail: 'rate_limit', retry_at: '2026-10-19T12:00:00Z' }))
       .toContain('2026-10-19T12:00:00Z(UTC)에 풀립니다')
     const en_t = await tFor('en')
@@ -66,15 +66,15 @@ describe('chatErrorText', () => {
   it('says a refused model address sent nothing, without the address, and who looks at it', async () => {
     const args = { provider: 'OpenAI-compatible', detail: "the model's address is not allowed, so nothing was sent" }
     expect(chatErrorText(await tFor('ko'), 'x', 'modelAddress', args)).toBe(
-      'AI 모델을 호출하지 못했습니다 (OpenAI-compatible): 모델 주소가 허용되지 않아 아무것도 보내지 않았습니다. 관리자가 Admin → AI Models에서 이 모델의 연결 테스트로 이유를 확인하세요.')
+      'AI 모델을 호출하지 못했습니다(OpenAI-compatible). 모델 주소가 허용되지 않아 아무것도 보내지 않았습니다. 관리자가 Admin → AI Models에서 이 모델의 연결 테스트로 이유를 확인하세요.')
     expect(chatErrorText(await tFor('en'), 'x', 'modelAddress', args)).toBe(
       "AI model call failed (OpenAI-compatible): the model's address is not allowed, so nothing was sent. An administrator runs Test on this model in Admin → AI Models to see why.")
   })
 
   it('says in the screen language how a stream ended without an answer', async () => {
     const ko_t = await tFor('ko')
-    expect(chatErrorText(ko_t, 'x', 'streamHttp', { status: 503, detail: 'audit unavailable' })).toBe('채팅 요청이 실패했습니다 (HTTP 503): audit unavailable')
-    expect(chatErrorText(ko_t, 'x', 'streamHttpStatus', { status: 502 })).toBe('채팅 요청이 실패했습니다 (HTTP 502).')
+    expect(chatErrorText(ko_t, 'x', 'streamHttp', { status: 503, detail: 'audit unavailable' })).toBe('채팅 요청이 실패했습니다(HTTP 503): audit unavailable')
+    expect(chatErrorText(ko_t, 'x', 'streamHttpStatus', { status: 502 })).toBe('채팅 요청이 실패했습니다(HTTP 502).')
     expect(chatErrorText(ko_t, 'x', 'streamCut')).toBe('답변이 끝나기 전에 연결이 끊겼습니다. 위 내용은 일부일 수 있습니다. 전체 답변이 필요하면 다시 질문하세요.')
     expect(chatErrorText(ko_t, 'x', 'streamEmpty')).toBe('답변 없이 연결이 끊겼습니다. 다시 질문하세요.')
     const en_t = await tFor('en')

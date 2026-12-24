@@ -193,13 +193,20 @@ describe('a table tells the frame about each choice on its own', () => {
     const told = vi.fn()
     // the window's close button takes the focus when it opens
     ;(FakeNode.prototype as unknown as { focus: () => void }).focus = () => {}
+    // the window is drawn on the page's body and hears Esc on the document
+    ;(FakeNode.prototype as unknown as { contains: (n: FakeNode) => boolean }).contains = function (this: FakeNode, n: FakeNode) { return walk(this).includes(n) }
+    const page = document as unknown as { body: FakeNode; container: () => FakeNode; addEventListener: (type: string, fn: (e: unknown) => void) => void }
+    page.body = page.container()
+    const heard: Record<string, (e: unknown) => void> = {}
+    page.addEventListener = (type, fn) => { heard[type] = fn }
     await show(tablePanel({}, { inspect: true }), [], told, TablePanel, [flat])
     expect(lastTold(told)).toBe(false)
     const open = byTestId(container, 'table-cell-inspect')
     expect(open).toBeDefined()
     await act(async () => { propsOf(open!).onClick({ stopPropagation() {} }) })
     expect(lastTold(told)).toBe(true)
-    await act(async () => { propsOf(byTestId(container, 'table-inspect')!).onKeyDown({ key: 'Escape', stopPropagation() {} }) })
+    expect(byTestId(page.body, 'table-inspect')).toBeDefined()
+    await act(async () => { heard.keydown({ key: 'Escape', stopPropagation() {} }) })
     expect(lastTold(told)).toBe(false)
   })
 })

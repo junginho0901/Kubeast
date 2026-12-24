@@ -115,10 +115,10 @@ test.describe('Prometheus Service named or found by label', () => {
 
     const field = page.getByTestId('edit-prometheus-service')
     await field.fill('monitoring/prom-alt')
-    await expect(page.getByTestId('edit-prometheus-service-hint')).toHaveClass(/text-red-400/)
+    await expect(page.getByTestId('edit-prometheus-service-hint')).toHaveClass(/text-fg-critical/)
     await expect(page.getByTestId('edit-submit')).toBeDisabled()
     await field.fill(ALT)
-    await expect(page.getByTestId('edit-prometheus-service-hint')).not.toHaveClass(/text-red-400/)
+    await expect(page.getByTestId('edit-prometheus-service-hint')).not.toHaveClass(/text-fg-critical/)
     await page.getByTestId('edit-submit').click()
 
     await expect(row.getByTestId('cluster-prometheus-service')).toHaveAttribute('title', ALT, { timeout: 15000 })

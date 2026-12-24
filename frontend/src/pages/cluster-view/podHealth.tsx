@@ -7,8 +7,9 @@
 // getHealthIcon 은 React 컴포넌트 반환이라 .tsx — ClusterView 본체와 Pod 상세
 // 모달 (Summary 탭) 양쪽에서 사용.
 
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
 import i18next from 'i18next'
-import { CheckCircle, XCircle, AlertCircle } from 'lucide-react'
+import { CheckCircle, XCircle, AlertCircle } from '@/components/ui/icons'
 
 export const pickReason = (reasons: string[], priority: string[]) => {
   for (const p of priority) {
@@ -166,25 +167,19 @@ export const boxPodHealth = (pod: any): PodHealth => {
 export const getHealthIcon = (level: 'ok' | 'warn' | 'error', reason?: string) => {
   if (reason === 'Terminating') {
     return (
-      <span
-        className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent"
-        aria-label={i18next.t('clusterView.health.terminating', 'terminating')}
-      />
+      <ProgressCircle size={20} tone="warning" aria-label={i18next.t('clusterView.health.terminating', 'terminating')} />
     )
   }
   if (reason === 'PodInitializing' || reason === 'ContainerCreating') {
     return (
-      <span
-        className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-primary-400 border-t-transparent"
-        aria-label={i18next.t('common.loading', 'loading')}
-      />
+      <ProgressCircle size={20} tone="brand" aria-label={i18next.t('common.loading', 'Loading…')} />
     )
   }
   if (level === 'ok') {
-    return <CheckCircle className="w-5 h-5 text-green-400" />
+    return <CheckCircle className="w-5 h-5 text-fg-positive" />
   }
   if (level === 'error') {
-    return <XCircle className="w-5 h-5 text-red-400" />
+    return <XCircle className="w-5 h-5 text-fg-critical" />
   }
-  return <AlertCircle className="w-5 h-5 text-yellow-400" />
+  return <AlertCircle className="w-5 h-5 text-fg-warning" />
 }

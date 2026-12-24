@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 // as a function of the same file, names Enter. A handler from another module (useChatTextarea, explore/keys) has its own test.
 
 const root = join(__dirname, '..')
-const FIELDS = new Set(['input', 'textarea', 'SuggestInput'])
+const FIELDS = new Set(['input', 'textarea', 'SuggestInput', 'TextField', 'Textarea', 'SearchInput', 'QuantityPicker', 'TagInput', 'DateTextInput'])
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? files(join(dir, e.name)) : /\.tsx$/.test(e.name) && !/\.test\./.test(e.name) ? [join(dir, e.name)] : [])
 

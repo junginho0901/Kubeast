@@ -46,7 +46,7 @@ test.describe('Escape closes an open list', () => {
   test('Advanced Search Settings: Escape closes the panel, its refresh list first, and the focus goes back to Settings', async ({ page }) => {
     await page.goto('/cluster/search?cluster=self')
     const settings = page.locator('main').getByRole('button', { name: EN.advancedSearch.settings, exact: true })
-    const panel = openList(settings)
+    const panel = page.getByRole('dialog', { name: EN.advancedSearch.settings, exact: true })
     const maxItems = panel.locator('input[type="number"]')
     await settings.click()
     await maxItems.focus()
@@ -71,7 +71,7 @@ test.describe('Escape closes an open list', () => {
   test('Advanced Search Select Resources: Escape in the filter closes the panel and the focus goes back to the button', async ({ page }) => {
     await page.goto('/cluster/search?cluster=self')
     const picker = page.locator('main button').filter({ hasText: EN.advancedSearch.selectResources }).first()
-    const panel = openList(picker)
+    const panel = page.getByRole('dialog', { name: EN.advancedSearch.selectResources, exact: true })
     const filter = panel.getByPlaceholder(EN.advancedSearch.filterResources)
     await picker.click()
     await expect(filter).toBeFocused()

@@ -60,7 +60,7 @@ export function tableLayoutOf(panel: Panel): TableLayout {
 
 /** The classes of a body row: tinted on every second row when zebra is on (the first row stays plain). */
 export function rowClassOf(layout: TableLayout, index: number): string {
-  return layout.zebra && index % 2 === 1 ? 'bg-slate-700/40' : ''
+  return layout.zebra && index % 2 === 1 ? 'bg-bg-neutral-weak/40' : ''
 }
 
 /** The rows before page `page` (from 0) when pages hold `pageSize` rows; none for a table with no pages. */

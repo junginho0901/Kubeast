@@ -141,7 +141,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
           const check = () => {
             const rows = body.querySelectorAll('tr')
             const text = (body as HTMLElement).innerText
-            if (rows.length === 0 || /Loading\.\.\.|No results found\./.test(text)) w.__auditFlash.push(rows.length === 0 ? '(no rows)' : text.slice(0, 40))
+            if (rows.length === 0 || /Loading…|No results found\./.test(text)) w.__auditFlash.push(rows.length === 0 ? '(no rows)' : text.slice(0, 40))
           }
           new MutationObserver(check).observe(body, { subtree: true, childList: true, characterData: true })
         })
@@ -371,7 +371,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
       await expect(testButton('default')).toHaveAttribute('aria-busy', 'true')
       release()
       await expect(line('default')).toHaveText(a.want, { timeout: 15_000 })
-      await expect(line('default').locator('span')).toHaveClass(/text-red-400/)
+      await expect(line('default').locator('span')).toHaveClass(/text-fg-critical/)
       await expect(testButton('default'), 'done').toBeEnabled()
       await page.unroute(testPath)
     }

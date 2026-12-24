@@ -100,7 +100,7 @@ test.describe('AdminAudit — custom dropdown + 가로 스크롤', () => {
 
   test('AdminAudit 페이지 mount + 3 custom dropdown 보임', async ({ page }) => {
     await page.goto('/admin/audit')
-    const filters = page.locator('main label').filter({ has: page.locator('button:has(svg.lucide-chevron-down)') })
+    const filters = page.locator('main label').filter({ has: page.locator('button:has(svg[data-icon="chevron-down"])') })
     await expect(filters.first()).toBeVisible({ timeout: 15000 })
     expect(await filters.count()).toBeGreaterThanOrEqual(3)
     // the first one opens its options and closes on Escape

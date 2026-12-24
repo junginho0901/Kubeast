@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { everyUntilRefused, retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, KeyValueTags, EventsSection, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, KeyValueTags, EventsSection, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { leaseHolderState } from './clusterDetail'
 import { useDetailLabel } from './useDetailLabel'
 import { humanDuration } from '@/utils/time'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Badge } from '@/components/ui/Badge'
 
 interface Props {
   name: string
@@ -36,13 +37,13 @@ export default function LeaseInfo({ name, namespace }: Props) {
   useResourceDetailOverlay({ kind: 'Lease', name, namespace, describe: desc })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const holderIdentity = desc.holder_identity || '-'
@@ -63,7 +64,7 @@ export default function LeaseInfo({ name, namespace }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Holder" value={dl(holder)} color={holder === 'Active' ? 'green' : holder === 'Expired' ? 'amber' : 'default'} />
         {leaseDuration != null && (
           <SummaryBadge label="Lease time" value={`${leaseDuration}s`} color="default" />
@@ -71,7 +72,7 @@ export default function LeaseInfo({ name, namespace }: Props) {
         {leaseTransitions != null && (
           <SummaryBadge label="Transitions" value={String(leaseTransitions)} color={leaseTransitions > 0 ? 'amber' : 'default'} />
         )}
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -96,9 +97,9 @@ export default function LeaseInfo({ name, namespace }: Props) {
             <InfoRow
               label="Expires in"
               value={
-                <span className={`badge ${expiresInSeconds < 0 ? 'badge-error' : (expiresInSeconds < 10 ? 'badge-warning' : 'badge-success')}`}>
+                <Badge tone={expiresInSeconds < 0 ? 'critical' : (expiresInSeconds < 10 ? 'warning' : 'positive')}>
                   {fmtDur(expiresInSeconds)}
-                </span>
+                </Badge>
               }
             />
           )}

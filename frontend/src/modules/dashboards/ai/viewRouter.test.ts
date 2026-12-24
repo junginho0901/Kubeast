@@ -33,7 +33,7 @@ vi.mock('./../VariablesBar', () => ({ default: (props: NonNullable<typeof seen.b
 vi.mock('./../RefreshControls', () => ({ default: () => null }))
 vi.mock('./../TimeRangePicker', () => ({ default: () => null }))
 vi.mock('./../ViewMenu', () => ({ default: () => null }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { children?: unknown }) => props.children ?? null }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./../ExportDialog', () => ({ default: () => null }))
 vi.mock('./../AlertLaneStrip', () => ({ default: () => null }))
 vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: [], known: true }) }))
@@ -46,7 +46,7 @@ vi.mock('./../api', () => ({
 vi.mock('@/services/api', () => ({
   api: { me: async () => ({ email: 'a@b.c', permissions_matrix: { 'kind-a': ['ai.tool.dashboards_assist', 'resource.dashboard.read', 'resource.dashboard.write'] } }) },
 }))
-vi.mock('@/services/api/client', () => ({ client: { post } }))
+vi.mock('@/services/api/client', () => ({ FORBIDDEN_EVENT: 'api:forbidden', LIST_STATUS_EVENT: 'api:list-status', READ_ANSWERED_EVENT: 'api:read-answered', client: { post } }))
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'kind-a' }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [], isFetched: true }) }))

@@ -1,7 +1,8 @@
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Star } from 'lucide-react'
+import { ListItem } from '@/components/ui/ListItem'
+import { Star } from '@/components/ui/icons'
 
 import type { MenuBelowProps } from '@/modules/contract'
 import '../strings'
@@ -30,30 +31,23 @@ export default function StarredNav({ open }: MenuBelowProps) {
   const unread = open && stars.isError && status !== 404 ? (status === 403 ? 'refused' : 'failed') : null
   if (!open || (lines.length === 0 && !unread)) return null
   return (
-    <ul className="ml-8 space-y-0.5 border-l border-hairline pl-2" aria-label={t('dashboards.nav.starredList')} data-testid="nav-starred">
-      {unread && <li className="px-3 py-1 text-xs text-notice-text-failed" data-testid={`nav-starred-${unread}`}>{t(`dashboards.nav.starred${unread === 'refused' ? 'Refused' : 'Failed'}`)}</li>}
+    <ul className="ml-8 space-y-0.5 border-l border-stroke-neutral-muted pl-2" aria-label={t('dashboards.nav.starredList')} data-testid="nav-starred">
+      {unread && <li className="px-3 py-1 text-xs text-fg-critical" data-testid={`nav-starred-${unread}`}>{t(`dashboards.nav.starred${unread === 'refused' ? 'Refused' : 'Failed'}`)}</li>}
       {lines.map((d) => {
         const href = `/dashboards/${encodeURIComponent(d.id)}`
         const here = pathname === href
         return (
           <li key={d.id}>
-            <Link
-              to={href}
-              title={d.title}
-              aria-current={here ? 'page' : undefined}
-              data-testid="nav-starred-item"
-              className="list-row gap-2 px-3 py-1.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus)"
-            >
-              <Star aria-hidden className="h-3 w-3 shrink-0 fill-current" />
-              <span className="min-w-0 truncate">{d.title}</span>
-            </Link>
+            <ListItem to={href} title={d.title} aria-current={here ? 'page' : undefined} data-testid="nav-starred-item" className="gap-2 px-3 py-1.5 text-xs" prefix={<Star on className="h-3 w-3 shrink-0" />}>
+              <span className="block truncate">{d.title}</span>
+            </ListItem>
           </li>
         )
       })}
       <li>
-        <Link to="/dashboards?starred=1" data-testid="nav-starred-all" className="list-row px-3 py-1.5 text-xs text-slate-400 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus)">
+        <ListItem to="/dashboards?starred=1" data-testid="nav-starred-all" className="px-3 py-1.5 text-xs text-fg-neutral-muted">
           {t('dashboards.nav.allStarred')}{more ? ' …' : ''}
-        </Link>
+        </ListItem>
       </li>
     </ul>
   )

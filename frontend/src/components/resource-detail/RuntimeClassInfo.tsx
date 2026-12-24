@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, StatusBadge, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, StatusBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
@@ -13,8 +13,9 @@ import { ResourceLink } from './ResourceLink'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -64,13 +65,13 @@ export default function RuntimeClassInfo({ name }: Props) {
   const { items: pagedNodes, nav: nodesNav } = usePagination(schedulableNodes ?? [], 20)
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const handler = desc.handler || '-'
@@ -84,11 +85,11 @@ export default function RuntimeClassInfo({ name }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Handler" value={handler} color="green" />
         <SummaryBadge label="Overhead" value={hasOverhead ? dl('Configured') : '-'} color={hasOverhead ? 'amber' : 'default'} />
         <SummaryBadge label="Scheduling" value={hasScheduling ? dl('Configured') : '-'} color={hasScheduling ? 'amber' : 'default'} />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -122,16 +123,16 @@ export default function RuntimeClassInfo({ name }: Props) {
         <InfoSection title="Scheduling">
           {scheduling.node_selector && (
             <div className="mb-2">
-              <p className="text-xs text-slate-400 mb-1"><Tx>Node selector</Tx></p>
+              <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Node selector</Tx></p>
               <KeyValueTags data={scheduling.node_selector as Record<string, string>} />
             </div>
           )}
           {Array.isArray(scheduling.tolerations) && scheduling.tolerations.length > 0 && (
             <div>
-              <p className="text-xs text-slate-400 mb-1"><Tx>Tolerations</Tx></p>
+              <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Tolerations</Tx></p>
               <div className="space-y-1">
                 {(scheduling.tolerations as any[]).map((tol: any, i: number) => (
-                  <div key={i} className="text-xs text-slate-200 border-b border-hairline py-2 break-words">
+                  <div key={i} className="text-xs text-fg-neutral border-b border-stroke-neutral-muted py-2 break-words">
                     {tol.key}{tol.operator === 'Equal' ? `=${tol.value}` : ''} : {tol.effect || '*'}
                     {tol.toleration_seconds != null && ` (${tol.toleration_seconds}s)`}
                   </div>
@@ -146,7 +147,7 @@ export default function RuntimeClassInfo({ name }: Props) {
         <InfoSection title="Nodes matching scheduling.nodeSelector ({{n}})" titleValues={{ n: podsCount({ unread: !Array.isArray(allNodes), total: schedulableNodes.length }) }}>
           <PodsReadNote pods={{ unread: !Array.isArray(allNodes), error: nodesError }} list="Nodes matching scheduling.nodeSelector" />
           {!Array.isArray(allNodes) ? null : schedulableNodes.length === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No Node matches scheduling.nodeSelector.</Tx></p>
+            <SectionEmpty><Tx>No Node matches scheduling.nodeSelector.</Tx></SectionEmpty>
           ) : (
             <>
               <div className="flex flex-wrap gap-1.5">
@@ -163,33 +164,33 @@ export default function RuntimeClassInfo({ name }: Props) {
       <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount({ unread: usingPods.unread, total: usingTotal }) }}>
         <PodsReadNote pods={usingPods} />
         {usingPods.unread ? null : usingTotal === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No pod in the cluster uses this RuntimeClass.</Tx></p>
+          <SectionEmpty><Tx>No pod in the cluster uses this RuntimeClass.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Namespace</Th>
                   <Th className="text-left py-1">Pod</Th>
                   <Th className="text-left py-1">Status</Th>
                   <Th className="text-left py-1">Node</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedPods.map((p: any) => (
                   <tr
                     key={`${p.namespace}/${p.name}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{p.namespace}</td>
                     <td className="py-1 pr-2 font-mono">{p.name}</td>
-                    <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                    <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                     <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {podsNav}
           </div>
         )}

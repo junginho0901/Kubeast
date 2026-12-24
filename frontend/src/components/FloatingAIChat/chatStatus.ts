@@ -14,8 +14,8 @@ export type ChatStatusState = {
  * coming, an answer that came. Empty while nothing is under way, so a polite live region reads each change once.
  */
 export function chatStatusText(t: TFunction, s: ChatStatusState): string {
-  if (s.starting) return t('floatingChat.sessionLoading', { defaultValue: 'Preparing session...' })
-  if (s.answering) return t('floatingChat.statusAnswering', { defaultValue: 'Writing the answer...' })
+  if (s.starting) return t('floatingChat.sessionLoading', { defaultValue: 'Preparing session…' })
+  if (s.answering) return t('floatingChat.statusAnswering', { defaultValue: 'Writing the answer…' })
   if (s.streamStatus === 'completed') return t('floatingChat.statusAnswered', { defaultValue: 'The answer is complete.' })
   return ''
 }

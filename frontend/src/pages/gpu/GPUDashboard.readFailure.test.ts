@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -33,8 +33,8 @@ function open(status: number, detail: string) {
 describe('GPU Dashboard read failure layer', () => {
   it('a failed read says what the page says and why', () => {
     const { html, layer } = open(500, 'nodes timed out')
-    expect(html).toContain('Failed to load GPU data')
-    expect(layer?.summary).toContain('Failed to load GPU data')
+    expect(html).toContain('Could not load GPU data')
+    expect(layer?.summary).toContain('Could not load GPU data')
     expect(layer?.data).toMatchObject({ failed: { status: 500, reason: 'nodes timed out' } })
   })
 
@@ -52,7 +52,7 @@ describe('GPU Dashboard read failure layer', () => {
     q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status: 502, data: { detail: 'cluster unreachable' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
     layers.length = 0
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(GPUDashboard)))))
-    expect(html).not.toContain('Failed to load GPU data')
+    expect(html).not.toContain('Could not load GPU data')
     expect(html).toContain('refresh-failed')
     expect(html).toContain('cluster unreachable')
     expect(layers.some((l) => (l.source ?? 'base') === 'base' && l.summary?.includes('GPU 1/4'))).toBe(true)

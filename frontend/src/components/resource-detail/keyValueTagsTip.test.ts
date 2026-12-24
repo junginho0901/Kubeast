@@ -64,8 +64,8 @@ describe('a drawer tag’s whole value', () => {
     const parts = (tags(draw())[0].children as unknown[]).filter(Boolean) as { type: string; props: Props }[]
     expect(textsOf(parts[1].props.children)).toEqual([':'])
     const classes = String(parts[1].props.className).split(/\s+/)
-    expect(classes, 'muted text holds 4.5:1 on the tag in every colour mode (token-pairs.json)').toContain('text-slate-400')
-    expect(classes).not.toContain('text-slate-500')
+    expect(classes, 'muted text holds 4.5:1 on the tag in every colour mode (token-pairs.json)').toContain('text-fg-neutral-muted')
+    expect(classes).not.toContain('text-fg-neutral-subtle')
     expect(parts[1].props['aria-hidden'], 'a screen reader reads the key and the value').toBe('true')
   })
 

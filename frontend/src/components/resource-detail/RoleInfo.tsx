@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { InfoSection, InfoRow, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, EventsSection, Th, Tx, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { ResourceLink } from './ResourceLink'
@@ -11,6 +11,9 @@ import { useReverseRoleBindings } from './role-info/useReverseRoleBindings'
 import { subjectsText, unreadableText } from './role-info/referencedBy'
 import { ruleApiGroupsText } from './role-info/ruleText'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { Callout } from '@/components/ui/Callout'
 
 interface Props {
   name: string
@@ -68,7 +71,7 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
     return out
   })()
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
 
   return (
     <div className="space-y-4">
@@ -95,29 +98,29 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
               const resourceNames = Array.isArray(rule.resourceNames) ? rule.resourceNames : []
 
               return (
-                <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-2">
-                  <div className="text-xs text-slate-300 space-y-1.5 break-words">
+                <div key={idx} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-3 space-y-2">
+                  <div className="text-xs text-fg-neutral space-y-1.5 break-words">
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>API groups:</Tx></span>
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>API groups:</Tx></span>
                       <span className="font-mono">{ruleApiGroupsText(rule.apiGroups)}</span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>Resources:</Tx></span>
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Resources:</Tx></span>
                       <span className="font-mono">{resources.join(', ') || '-'}</span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>Verbs:</Tx></span>
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Verbs:</Tx></span>
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {verbs.map((verb: string) => (
-                          <span key={verb} data-detail-chip="" className="value-chip break-all font-mono">
+                          <ValueChip mono key={verb} data-detail-chip="" className="break-all">
                             {verb}
-                          </span>
+                          </ValueChip>
                         ))}
                       </div>
                     </div>
                     {resourceNames.length > 0 && (
                       <div>
-                        <span className="text-xs text-slate-500 mr-2"><Tx>Resource names:</Tx></span>
+                        <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Resource names:</Tx></span>
                         <span className="font-mono">{resourceNames.join(', ')}</span>
                       </div>
                     )}
@@ -131,56 +134,56 @@ export default function RoleInfo({ name, namespace, rawJson }: Props) {
 
       {ruleConflicts.length > 0 && (
         <InfoSection title="Rule conflict warnings ({{n}})" titleValues={{ n: ruleConflicts.length }}>
-          <p className="text-xs text-amber-300 mb-2">
+          <p className="text-xs text-fg-warning-contrast mb-2">
             <Tx>Same (apiGroup, resource) is covered by multiple rules — verbs are unioned at evaluation time but the duplication may be unintentional.</Tx></p>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">API group</Th>
                   <Th className="text-left py-1">Resource</Th>
                   <Th className="text-left py-1">Rules</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {ruleConflicts.map((c, i) => (
-                  <tr key={i} className="text-slate-200">
+                  <tr key={i} className="text-fg-neutral">
                     <td className="py-1 pr-2 font-mono">{c.apiGroup || '""'}</td>
                     <td className="py-1 pr-2 font-mono">{c.resource}</td>
                     <td className="py-1 pr-2 font-mono">#{c.rules.map((r) => r + 1).join(', #')}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
 
       <InfoSection title={rbError ? 'Referenced by RoleBindings' : 'Referenced by RoleBindings ({{n}})'} titleValues={{ n: referencedBy.length }}>
         {rbError ? (
-          <p role="alert" data-testid="referenced-by-read-failed" className="text-xs text-amber-300 break-words"><Tx text={unreadableText(rbError.forbidden)} values={{ kind: 'RoleBindings', role: 'Role', reason: rbError.message }} /></p>
+          <Callout tone="warning" role="alert" data-testid="referenced-by-read-failed"><Tx text={unreadableText(rbError.forbidden)} values={{ kind: 'RoleBindings', role: 'Role', reason: rbError.message }} /></Callout>
         ) : referencedBy.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No RoleBinding in this namespace references this Role.</Tx></p>
+          <SectionEmpty><Tx>No RoleBinding in this namespace references this Role.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">RoleBinding</Th>
                   <Th className="text-left py-1">Subjects</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedReferencedBy.map((b) => (
-                  <tr key={`${b.namespace}/${b.name}`} className="text-slate-200">
+                  <tr key={`${b.namespace}/${b.name}`} className="text-fg-neutral">
                     <td className="py-1 pr-2">
                       <ResourceLink kind="RoleBinding" name={b.name} namespace={b.namespace} />
                     </td>
-                    <td className="py-1 pr-2 text-slate-300">{subjectsText(b.subjects)}</td>
+                    <td className="py-1 pr-2 text-fg-neutral">{subjectsText(b.subjects)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {referencedByNav}
           </div>
         )}

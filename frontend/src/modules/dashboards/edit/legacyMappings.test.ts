@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -84,7 +84,7 @@ describe('an old panel with mappings the table did not make', () => {
       form: f, update: () => {}, problem: () => 'Fix this', problemFields: fields, autoTitle: '', autoUnit: null, autoRange: null,
       place: { section: '', x: '', y: '', w: '', h: '' } as never, setPlace: () => {}, placeNumbers: false, sections: [],
     })))
-    const opened = (html: string, id: string) => new RegExp(`<details[^>]*\\bopen=""[^>]*data-testid="panel-group-${id}"`).test(html)
+    const opened = (html: string, id: string) => (html.match(/<details[^>]*>/g) ?? []).some((tag) => tag.includes(`data-testid="panel-group-${id}"`) && tag.includes(' open=""'))
     expect(opened(draw([]), 'mappings')).toBe(false)
     expect(opened(draw(['mappings.0.from']), 'mappings')).toBe(true)
     expect(opened(draw(['mappings.0.from']), 'thresholds')).toBe(false)

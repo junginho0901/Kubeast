@@ -16,6 +16,9 @@ export interface AttachmentState {
   clear: () => void
   // from a pick, paste or drop until its files are in items: the question is not sent meanwhile
   reading: boolean
+  // the names of the files being read, one chip each; hold lists some and returns what takes them off again
+  readingFiles?: { id: number; name: string }[]
+  hold?: (names: string[]) => () => void
   // the same as a handler reads it, before the next draw
   busy: () => boolean
   // runs the reads one after another, so each counts against the files the one before added
@@ -49,6 +52,13 @@ export function useAttachmentState(): AttachmentState {
   const [reads] = useState(() => serialReads((count) => setReading(count > 0)))
   const ref = useRef<PendingAttachment[]>([])
   const asked = useRef(0)
+  const [readingFiles, setReadingFiles] = useState<{ id: number; name: string }[]>([])
+  const held = useRef(0)
+  const hold = useCallback((names: string[]) => {
+    const mine = names.map((name) => ({ id: ++held.current, name }))
+    setReadingFiles((now) => [...now, ...mine])
+    return () => setReadingFiles((now) => now.filter((f) => !mine.includes(f)))
+  }, [])
   const setItems = useCallback((next: PendingAttachment[]) => {
     ref.current = next
     setItemsState(next)
@@ -61,7 +71,7 @@ export function useAttachmentState(): AttachmentState {
     setRefusals([])
   }, [])
   const question = useCallback(() => asked.current, [])
-  return { items, setItems, refusals, setRefusals, latest, clear, reading, busy: reads.busy, queue: reads.queue, question }
+  return { items, setItems, refusals, setRefusals, latest, clear, reading, readingFiles, hold, busy: reads.busy, queue: reads.queue, question }
 }
 
 export const LazyAttachButton = lazy(() => import('./AttachmentControls').then((m) => ({ default: m.AttachButton })))

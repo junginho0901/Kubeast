@@ -72,7 +72,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 
 - Account → Color mode에 네 번째 모드 **High contrast**가 생깁니다. 검은 바탕에 글자 7:1(큰 글자 4.5:1, 컨트롤과 그래픽 3:1)입니다. values도 모듈도 필요 없고 서버로 보내는 것도 없습니다. 고른 값은 다른 모드처럼 브라우저에 남습니다.
 - 아무것도 고르지 않은 브라우저는 시스템이 더 높은 대비를 요청하면(`prefers-contrast: more`) High contrast로 시작하고, 콘솔을 열어 둔 동안 시스템 설정이 바뀌면 따라갑니다. 고른 값이 있으면 항상 그 값이 이깁니다.
-- **Default도 이제 선택으로 저장됩니다**(`kubeast.colorMode` = `default`, 전에는 키를 지웠습니다). 이전 릴리스에서 Default를 고른 브라우저는 키가 없어 "고르지 않음"으로 읽히므로, 높은 대비를 요청하는 시스템에서는 Account 화면에서 Default를 다시 고를 때까지 High contrast로 보입니다. 색 선택 자체로는 그 밖에 달라지는 것이 없지만, 0.9.0에서는 모든 화면의 모양과 간격이 바뀌고 Light와 Dark에서 Carrot이나 Green 포인트 색을 고를 수 있으며(Default와 High contrast는 파랑 그대로) 로그인 화면은 고른 모드를 따릅니다.
+- **Default도 이제 선택으로 저장됩니다**(`kubeast.colorMode` = `default`, 전에는 키를 지웠습니다). 이전 릴리스에서 Default를 고른 브라우저는 키가 없어 "고르지 않음"으로 읽히므로, 높은 대비를 요청하는 시스템에서는 Account 화면에서 Default를 다시 고를 때까지 High contrast로 보입니다. 색 선택 자체로는 그 밖에 달라지는 것이 없지만, 0.9.0에서는 모든 화면의 모양과 간격이 바뀌고 Light와 Dark에서 Carrot이나 Broccoli 포인트 색을 고를 수 있으며(Default와 High contrast는 파랑(Blueberry) 그대로) 로그인 화면은 고른 모드를 따릅니다.
 - 정적 서버는 `color-mode.js`를 `Cache-Control: no-cache`로 답해서, 브라우저가 앞 릴리스의 스크립트를 붙들지 않습니다.
 
 ### 1.7 대시보드: 잠금, 값을 채운 가져오기, 이주 더 없음
@@ -84,7 +84,9 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 ### 1.8 값이 필요 없는 콘솔 변경
 
 - **저장한 검색.** Advanced Search의 저장한 검색은 이제 로그인한 사람별로 남깁니다. 업그레이드 전에 브라우저에 저장한 것은 그 뒤 그 브라우저에서 처음 로그인한 사람에게 옮겨지고, 같은 브라우저를 쓰는 다른 사람에게는 보이지 않습니다.
-- 1024px보다 좁으면 사이드바가 접히고, 위쪽 막대의 단추로 메뉴를 엽니다.
+- **메뉴 폭.** 1280px부터는 전체 사이드바, 768~1279px은 아이콘만 남는 좁은 막대(**메뉴 펴기**로 펴며 고른 값은 브라우저에 남습니다), 768px보다 좁으면 위쪽 막대의 단추로 메뉴를 엽니다. 화면 배치는 480, 768, 1280, 1440px에서 바뀝니다.
+- **모양과 부품.** Windows와 Linux에서는 Pretendard를 씁니다(Apple 기기는 시스템 글꼴 그대로이고, 콘솔이 직접 내보내므로 폐쇄망에서도 됩니다). 아이콘도 바뀝니다. 확인 창은 X가 없는 alert dialog이며 답을 고르거나 Escape를 누릅니다. 읽는 중 표시는 1초 뒤에 나오고, 작업 결과는 스낵바로 알리며, 검색 칸의 role은 `searchbox`입니다.
+- **단추 이름.** 스크립트나 사내 안내서가 인용할 수 있는 이름입니다. **확인**(새 API 키, 비밀번호 초기화) → **닫기** 또는 **다시 로그인**, 로그인 확인의 **확인** → **다시 로그인**, 사용자 **생성** → **추가**, **확인** → **연결 확인**, **JSON 확인**, **가져오기 확인**.
 - **Ctrl+K**(Mac은 ⌘K)가 모든 화면에서 새 [Go to 창](features.md#go-to-창)을 엽니다. 대시보드 보기에서도 마찬가지이며, 그곳에서 **F**는 대시보드 목록으로 갑니다.
 - Pod의 **Force delete**는 Terminating이 아니면 호출자가 무엇을 보내든 서버가 거절(409)합니다. 전에는 어떤 Pod든 강제로 지울 수 있었습니다. Cluster View의 강제 체크 상자는 없어졌고, 창은 Delete, Evict, 종료 유예 시간이 지난 Terminating Pod의 Force delete를 보입니다. `DELETE …/pods/{name}?force=true`를 부르는 클라이언트는 409를 예상해야 합니다. `created=<unix seconds>`를 붙인 delete는 그 생성 시각의 Pod만 건드립니다.
 - **Evict**(`POST /api/v1/namespaces/{namespace}/pods/{name}/evict`, 키 `resource.pod.delete`)는 클러스터가 그 사람에게 `pods/eviction`의 `create`를 허용해야 합니다. [클러스터 요구 사항](cluster-requirements.md#1-권한rbac--모든-대상-클러스터)을 보세요. 허용하지 않는 클러스터에서는 Evict 선택만 닫힙니다.

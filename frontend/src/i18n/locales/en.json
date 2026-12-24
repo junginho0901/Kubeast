@@ -49,8 +49,8 @@
     "ceilingHintWrite": "A Write ceiling also opens the MCP write tools.",
     "issue": "Issue key",
     "cancel": "Cancel",
-    "onceWarning": "Copy the key now — it is shown only this once.",
-    "done": "Done",
+    "onceWarning": "Copy the key now. It is shown only this once.",
+    "done": "Close",
     "empty": "No keys yet.",
     "revoke": "Revoke",
     "revoked": "Revoked: {{name}}",
@@ -66,7 +66,7 @@
     "mcp": {
       "title": "Connect an AI agent (MCP)",
       "body": "Agents such as Claude Code and Cursor connect with this API key instead of a kubeconfig. They get read-only tools within your permissions, and every call is audited.",
-      "writeBody": "A key with a Write ceiling also gets the write tools — no approval step, your own or a temporarily granted role (access request) applies, and Argo CD-managed objects are refused or flagged by the guard.",
+      "writeBody": "A key with a Write ceiling also gets the write tools. There is no approval step: your own or a temporarily granted role (access request) applies. The guard refuses or flags Argo CD-managed objects.",
       "command": "Registration command (replace the key with the value shown when it was created)",
       "aiOff": "Connecting an AI agent (MCP) needs AI, which is off on this installation (ai.enabled).",
       "readFailed": "Could not read whether AI agents (MCP) can connect: {{reason}}"
@@ -74,16 +74,16 @@
   },
   "clusterHygiene": {
     "title": "Cluster Hygiene",
-    "subtitle": "Configuration risks read from the cluster as you: Pod Security Standards, image tags, resources, Namespace policy, ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.",
+    "subtitle": "Configuration risks read from the cluster as you. It covers Pod Security Standards, image tags, resources and Namespace policy. It also covers ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.",
     "cluster": "Cluster",
     "refresh": "Scan again",
-    "scanning": "Scanning...",
-    "loading": "Loading...",
+    "scanning": "Scanning…",
+    "loading": "Loading…",
     "empty": "Nothing to show.",
     "exempt": "Exempt",
     "exemptReason": "Exempt: {{reason}}",
     "pods": "{{count}} Pods",
-    "search": "Search Namespace, name, message, kind, container, exemption reason...",
+    "search": "Search Namespace, name, message, kind, container, exemption reason…",
     "truncated": "Only the {{shown}} most severe of the {{total}} findings are listed; the cards and the Checks tab count all of them.",
     "collectors": "Could not read these lists, so their checks were skipped:",
     "lastReview": "Last sign-off {{when}} by {{who}}",
@@ -240,8 +240,8 @@
       "crdStoredVersion": "stored version {{versions}} is no longer served: migrate the stored objects before the version is dropped",
       "deprecatedAPIRemoved": "clients still request {{api}}, removed in {{removed}}: they break after the upgrade",
       "deprecatedAPIRequested": "clients still request deprecated {{api}} (removed in {{removed}})",
-      "webhookNoService": "fail-closed webhook with no backend: Service {{service}} does not exist — API writes it matches are refused",
-      "webhookNoEndpoints": "fail-closed webhook with no ready endpoint behind Service {{service}} — API writes it matches are refused",
+      "webhookNoService": "Fail-closed webhook with no backend (Service {{service}} does not exist): API writes it matches are refused",
+      "webhookNoEndpoints": "Fail-closed webhook with no ready endpoint behind Service {{service}}: API writes it matches are refused",
       "webhookCatchAll": "fail-closed webhook matching every resource: an outage of its backend stops all API writes during the upgrade",
       "webhookNoCA": "fail-closed webhook without a caBundle: the API server cannot trust its backend",
       "pdbBlocksDrain": "allows 0 disruptions ({{expected}} pods, {{healthy}} healthy): a node drain waits on it",
@@ -249,7 +249,7 @@
       "nodeKubeletBehind": "kubelet {{kubelet}} would be more than three minors behind {{target}}: upgrade the node before the control plane",
       "kubeProxyIPVS": "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
       "serviceExternalIPs": "uses spec.externalIPs ({{ips}}), deprecated in v1.36: prefer a LoadBalancer or Ingress",
-      "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 object: v1.37 drops the version — delete or recreate it as v1alpha3/v1beta1 before upgrading",
+      "schedulingV1alpha2": "scheduling.k8s.io/v1alpha2 object: v1.37 drops the version: delete or recreate it as v1alpha3/v1beta1 before upgrading",
       "noPDB": "no PodDisruptionBudget selects its pods: a drain may take every replica at once",
       "noTopologySpread": "three or more replicas with no topology spread constraint or pod anti-affinity of their own: only the scheduler's soft default spread applies",
       "orphanConfigMap": "no pod, workload template, CronJob or Ingress names it",
@@ -270,9 +270,9 @@
     "title": "Access Review",
     "subtitle": "Who can do what right now: accounts, per-cluster grants, API keys, temporary grants since the last review, roles. Review, export, sign off.",
     "refresh": "Refresh",
-    "loading": "Loading...",
+    "loading": "Loading…",
     "empty": "Nothing to show.",
-    "search": "Search...",
+    "search": "Search…",
     "never": "never",
     "allClusters": "all",
     "wholeCluster": "whole cluster",
@@ -280,7 +280,7 @@
     "open": "Open",
     "noHistory": "No review has been signed off yet.",
     "lastReview": "Last review {{when}} by {{who}}",
-    "noReview": "No review signed off yet",
+    "noReview": "No review signed off yet.",
     "nextDue": "Next due {{when}}",
     "overdue": "Overdue since {{when}}",
     "intervalHint": "A review is due every {{days}} days.",
@@ -306,7 +306,7 @@
       "fullAdmins": "{{count}} global admins",
       "fullAdmins_one": "{{count}} global admin",
       "dormant": "Dormant",
-      "dormantHint": "No sign-in or API key use for {{days}} days — the activity the dormant lock checks",
+      "dormantHint": "No sign-in or API key use for {{days}} days: the activity the dormant lock checks",
       "neverLoggedIn": "Never signed in",
       "clusterGrants": "Cluster grants",
       "temporaryGrants": "Temporary",
@@ -420,7 +420,7 @@
       "approve": "Approve",
       "reject": "Reject",
       "notePlaceholder": "Note (optional)",
-      "own": "Your own request — another admin must decide.",
+      "own": "Another admin must decide your own request.",
       "chartBound": "The chart binds this role on the cluster: only a global admin or an Admin of this cluster can approve it.",
       "approved": "Approved {{who}}",
       "rejected": "Rejected {{who}}"
@@ -428,7 +428,7 @@
     "mine": {
       "title": "Cluster access",
       "subtitle": "Your role on each cluster. Ask for a higher role for a limited time when you need it; an admin approves.",
-      "globalAdmin": "Global admin — you reach every cluster already; nothing to request.",
+      "globalAdmin": "Global admin: you reach every cluster already; nothing to request.",
       "noClusters": "You have no cluster access yet. Ask an admin for a grant first.",
       "noRole": "No role",
       "request": "Request temporary access",
@@ -448,14 +448,14 @@
       "cancel": "Cancel",
       "submit": "Send request",
       "namespaces": "Namespaces",
-      "namespacesPlaceholder": "Empty = the whole cluster — or list some, comma-separated",
+      "namespacesPlaceholder": "Empty = the whole cluster, or list some, comma-separated",
       "namespacesScoped": "Your access here is limited to {{namespaces}}; a request stays within them.",
       "namespacesHint": "The temporary role applies to the listed namespaces only."
     },
     "durationMin": "{{m}} min",
     "durationH": "{{h}} h",
     "durationHMin": "{{h}} h {{m}} min",
-    "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer..."
+    "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer…"
   },
   "nav": {
     "relatedPanels": "Related panels",
@@ -580,8 +580,8 @@
       "title": "No permission",
       "body": "You do not have permission to view {{resources}} in this cluster. Ask an administrator for a role that includes it.",
       "customRole": "Your role \"{{role}}\" acts on this cluster as the Kubernetes group {{group}}. If every page shows this notice, the cluster has not allowed and bound that group yet (chart auth.impersonation.customRoles).",
-      "builtinName": "Your role \"{{role}}\" has a built-in role's name in other capitals or with spaces, so on this cluster it acts as no role group and the cluster refuses what it reads. Ask an administrator for a built-in role here, or to rename this one.",
-      "readPermission": "Your role on this cluster holds neither resource.objects.read (lists and details) nor resource.*.read (All resources: read), so Kubeast reads no list for it. Ask an administrator to add one.",
+      "builtinName": "Your role \"{{role}}\" has a built-in role's name in other capitals or with spaces. So on this cluster it acts as no role group, and the cluster refuses what it reads. Ask an administrator for a built-in role here, or to rename this one.",
+      "readPermission": "Your role on this cluster has no permission to read lists, so Kubeast reads none for it. Ask an administrator to add resource.objects.read (lists and details) or resource.*.read (All resources: read).",
       "namespaces": "Your access to this cluster is limited to the namespaces {{namespaces}}; cluster-wide pages and other namespaces are not shown."
     },
     "watchProblem": {
@@ -594,24 +594,25 @@
       "scope": "Your access is limited to namespaces, so objects of the whole cluster on this page do not update live. Rows may be out of date; refresh to read them again.",
       "serverOpening": "Many live lists are opening, a few at a time, so live updates for this page wait for their turn. They start by themselves shortly and read the rows again then."
     },
-    "clusterChecking": "Checking connection...",
+    "clusterChecking": "Checking connection…",
     "clusterConnected": "Cluster connected",
     "clusterDisconnected": "Cluster disconnected",
     "noAccessibleCluster": "No accessible cluster",
-    "screenFailed": "This screen stopped on an error and is not shown.",
-    "detailsFailed": "These details stopped on an error and are not shown."
+    "screenFailed": "This screen could not be drawn. Reload the page.",
+    "detailsFailed": "These details could not be drawn. Reload the page."
   },
   "pods": {
-    "noSeveralNamespaces": "This server does not filter by several namespaces",
+    "noSeveralNamespaces": "This server does not filter by several namespaces.",
     "labelSelector": "Label selector",
     "title": "Pods",
     "subtitle": "Inspect pod health and placement across namespaces.",
     "topStatusReasons": "Top status reasons",
-    "searchPlaceholder": "Search pods by name, namespace, node or IP...",
+    "searchPlaceholder": "Search pods by name, namespace, node or IP…",
     "refresh": "Refresh",
     "forceRefreshTitle": "Force refresh",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} pod{{suffix}} match.",
+    "matchCount_one": "{{count}} pod matches.",
     "topReasonTitle": "Top reason summary",
     "podsCount": "pods: {{count}}",
     "table": {
@@ -637,13 +638,13 @@
       "completed": "Completed"
     },
     "exec": {
-      "connectingTo": "Connecting to {{pod}}/{{container}}...",
-      "noShell": "This container has no \"{{command}}\" — the image ships no shell (distroless) or it lives elsewhere. Pick another shell (bash, ash) or another container of the pod.",
+      "connectingTo": "Connecting to {{pod}}/{{container}}…",
+      "noShell": "This container has no \"{{command}}\": the image ships no shell (distroless) or it lives elsewhere. Pick another shell (bash, ash) or another container of the pod.",
       "connected": "Connected.",
-      "connectionError": "Connection error.",
+      "connectionError": "Connection error. Reconnect.",
       "disconnected": "Disconnected.",
       "title": "Exec: {{pod}} / {{container}}",
-      "statusConnecting": "Connecting...",
+      "statusConnecting": "Connecting…",
       "statusConnected": "Connected",
       "statusError": "Connection error",
       "statusClosed": "Disconnected",
@@ -662,7 +663,7 @@
         "resized": "Applied.",
         "pending": "Pending at the kubelet.",
         "skipped": "Skipped.",
-        "error": "Failed."
+        "error": "Could not change the resources. Check the pod's events."
       }
     },
     "create": "Create Pod",
@@ -677,9 +678,10 @@
     "createTitle": "Create Deployment from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search deployments by name, namespace, image or status...",
+    "searchPlaceholder": "Search deployments by name, namespace, image or status…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} deployment{{suffix}} match.",
+    "matchCount_one": "{{count}} deployment matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -708,9 +710,10 @@
     "createTitle": "Create Service from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search services by name, namespace, type, IP, port or selector...",
+    "searchPlaceholder": "Search services by name, namespace, type, IP, port or selector…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} service{{suffix}} match.",
+    "matchCount_one": "{{count}} service matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -740,9 +743,10 @@
     "createTitle": "Create Endpoints from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search endpoints by name, namespace, address, port or ready or not-ready count...",
+    "searchPlaceholder": "Search endpoints by name, namespace, address, port or ready or not-ready count…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} endpoint{{suffix}} match.",
+    "matchCount_one": "{{count}} endpoint matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -770,9 +774,10 @@
     "createTitle": "Create EndpointSlice from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search endpoint slices by name, namespace, service, address type, endpoint, port or count...",
+    "searchPlaceholder": "Search endpoint slices by name, namespace, service, address type, endpoint, port or count…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} endpoint slice{{suffix}} match.",
+    "matchCount_one": "{{count}} endpoint slice matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -803,9 +808,10 @@
     "createTitle": "Create Ingress from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search ingresses by name, namespace, class, host, backend, address or rule...",
+    "searchPlaceholder": "Search ingresses by name, namespace, class, host, backend, address or rule…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} ingress{{suffix}} match.",
+    "matchCount_one": "{{count}} ingress matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -833,8 +839,9 @@
     "createTitle": "Create IngressClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search ingress classes by name, controller or parameters...",
+    "searchPlaceholder": "Search ingress classes by name, controller or parameters…",
     "matchCount": "{{count}} ingress class{{suffix}} match.",
+    "matchCount_one": "{{count}} ingress class matches.",
     "table": {
       "name": "Name",
       "controller": "Controller",
@@ -860,9 +867,10 @@
     "createTitle": "Create NetworkPolicy from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search network policies by name, namespace, pod selector, policy type, rule count or default deny...",
+    "searchPlaceholder": "Search network policies by name, namespace, pod selector, policy type, rule count or default deny…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} network polic{{suffix}} match.",
+    "matchCount_one": "{{count}} network policy matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -891,9 +899,10 @@
     "createTitle": "Create Gateway from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search gateways by name, namespace, class, status or count...",
+    "searchPlaceholder": "Search gateways by name, namespace, class, status or count…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} gateway{{suffix}} match.",
+    "matchCount_one": "{{count}} gateway matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -922,8 +931,9 @@
     "createTitle": "Create GatewayClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search gateway classes by name, controller, status or parameters...",
+    "searchPlaceholder": "Search gateway classes by name, controller, status or parameters…",
     "matchCount": "{{count}} gateway class{{suffix}} match.",
+    "matchCount_one": "{{count}} gateway class matches.",
     "table": {
       "name": "Name",
       "controller": "Controller",
@@ -949,9 +959,10 @@
     "createTitle": "Create HTTPRoute from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search HTTPRoutes by name, namespace, hostname, status or count...",
+    "searchPlaceholder": "Search HTTPRoutes by name, namespace, hostname, status or count…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} HTTPRoute{{suffix}} match.",
+    "matchCount_one": "{{count}} HTTPRoute matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -980,9 +991,10 @@
     "createTitle": "Create GRPCRoute from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search GRPCRoutes by name, namespace, hostname or status...",
+    "searchPlaceholder": "Search GRPCRoutes by name, namespace, hostname or status…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} GRPCRoute{{suffix}} match.",
+    "matchCount_one": "{{count}} GRPCRoute matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1011,9 +1023,10 @@
     "createTitle": "Create ReferenceGrant from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search ReferenceGrants by name, namespace, from or to...",
+    "searchPlaceholder": "Search ReferenceGrants by name, namespace, from or to…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} ReferenceGrant{{suffix}} match.",
+    "matchCount_one": "{{count}} ReferenceGrant matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1039,9 +1052,10 @@
     "createTitle": "Create BackendTLSPolicy from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search BackendTLSPolicies by name, namespace or target...",
+    "searchPlaceholder": "Search BackendTLSPolicies by name, namespace or target…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} BackendTLSPolic{{suffix}} match.",
+    "matchCount_one": "{{count}} BackendTLSPolicy matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1064,10 +1078,11 @@
     "subtitle": "Policies attached to Gateway API objects, from every implementation installed on the cluster.",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by name, namespace, kind, group, or target...",
+    "searchPlaceholder": "Search by name, namespace, kind, group, or target…",
     "allKinds": "All kinds",
     "allNamespaces": "All namespaces",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "table": {
       "kind": "Kind",
       "name": "Name",
@@ -1103,7 +1118,7 @@
     "createTitle": "Create StatefulSet from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search StatefulSets by name or namespace...",
+    "searchPlaceholder": "Search StatefulSets by name or namespace…",
     "allNamespaces": "All namespaces",
     "table": {
       "namespace": "Namespace",
@@ -1134,9 +1149,10 @@
     "createTitle": "Create DaemonSet from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search daemonsets by name, namespace, status, selector or image...",
+    "searchPlaceholder": "Search daemonsets by name, namespace, status, selector or image…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} daemonset{{suffix}} match.",
+    "matchCount_one": "{{count}} daemonset matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1169,9 +1185,10 @@
     "createTitle": "Create ReplicaSet from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search replicasets by name, namespace, owner, status, image, container or selector...",
+    "searchPlaceholder": "Search replicasets by name, namespace, owner, status, image, container or selector…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} replicaset{{suffix}} match.",
+    "matchCount_one": "{{count}} replicaset matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1205,9 +1222,10 @@
     "createTitle": "Create Job from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search jobs by name, namespace, status, container or image...",
+    "searchPlaceholder": "Search jobs by name, namespace, status, container or image…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} job{{suffix}} match.",
+    "matchCount_one": "{{count}} job matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1237,9 +1255,10 @@
     "createTitle": "Create CronJob from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search cronjobs by name, namespace, schedule, concurrency policy, container or image...",
+    "searchPlaceholder": "Search cronjobs by name, namespace, schedule, concurrency policy, container or image…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} cronjob{{suffix}} match.",
+    "matchCount_one": "{{count}} cronjob matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1273,9 +1292,10 @@
     "createTitle": "Create HPA from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search HPAs by name, namespace or target...",
+    "searchPlaceholder": "Search HPAs by name, namespace or target…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} HPA{{suffix}} match.",
+    "matchCount_one": "{{count}} HPA matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1302,9 +1322,10 @@
     "createTitle": "Create VPA from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search VPAs by name, namespace or target...",
+    "searchPlaceholder": "Search VPAs by name, namespace or target…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} VPA{{suffix}} match.",
+    "matchCount_one": "{{count}} VPA matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1334,9 +1355,10 @@
     "createTitle": "Create PDB from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search PDBs by name or namespace...",
+    "searchPlaceholder": "Search PDBs by name or namespace…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} PDB{{suffix}} match.",
+    "matchCount_one": "{{count}} PDB matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1364,8 +1386,9 @@
     "createTitle": "Create PriorityClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search priority classes by name, description or preemption policy...",
+    "searchPlaceholder": "Search priority classes by name, description or preemption policy…",
     "matchCount": "{{count}} priority class{{suffix}} match.",
+    "matchCount_one": "{{count}} priority class matches.",
     "table": {
       "name": "Name",
       "value": "Value",
@@ -1390,8 +1413,9 @@
     "createTitle": "Create RuntimeClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search runtime classes by name or handler...",
+    "searchPlaceholder": "Search runtime classes by name or handler…",
     "matchCount": "{{count}} runtime class{{suffix}} match.",
+    "matchCount_one": "{{count}} runtime class matches.",
     "table": {
       "name": "Name",
       "handler": "Handler",
@@ -1413,8 +1437,9 @@
     "createTitle": "Create MutatingWebhookConfiguration from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by name...",
+    "searchPlaceholder": "Search by name…",
     "matchCount": "{{count}} configuration{{suffix}} match.",
+    "matchCount_one": "{{count}} configuration matches.",
     "table": {
       "name": "Name",
       "webhooks": "Webhooks",
@@ -1432,8 +1457,9 @@
     "createTitle": "Create ValidatingWebhookConfiguration from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by name...",
+    "searchPlaceholder": "Search by name…",
     "matchCount": "{{count}} configuration{{suffix}} match.",
+    "matchCount_one": "{{count}} configuration matches.",
     "table": {
       "name": "Name",
       "webhooks": "Webhooks",
@@ -1451,9 +1477,10 @@
     "createTitle": "Create Lease from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search leases by name, namespace or holder...",
+    "searchPlaceholder": "Search leases by name, namespace or holder…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} lease{{suffix}} match.",
+    "matchCount_one": "{{count}} lease matches.",
     "table": {
       "name": "Name",
       "namespace": "Namespace",
@@ -1478,9 +1505,10 @@
     "createTitle": "Create ResourceQuota from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search resource quotas by name or namespace...",
+    "searchPlaceholder": "Search resource quotas by name or namespace…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} resource quota{{suffix}} match.",
+    "matchCount_one": "{{count}} resource quota matches.",
     "table": {
       "name": "Name",
       "namespace": "Namespace",
@@ -1504,9 +1532,10 @@
     "createTitle": "Create LimitRange from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search limit ranges by name or namespace...",
+    "searchPlaceholder": "Search limit ranges by name or namespace…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} limit range{{suffix}} match.",
+    "matchCount_one": "{{count}} limit range matches.",
     "table": {
       "name": "Name",
       "namespace": "Namespace",
@@ -1530,9 +1559,10 @@
     "createTitle": "Create PersistentVolumeClaim from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search PVCs by name, namespace, status, StorageClass, volume, size or access mode...",
+    "searchPlaceholder": "Search PVCs by name, namespace, status, StorageClass, volume, size or access mode…",
     "allNamespaces": "All namespaces",
     "matchCount": "{{count}} pvc{{suffix}} match.",
+    "matchCount_one": "{{count}} pvc matches.",
     "table": {
       "namespace": "Namespace",
       "name": "Name",
@@ -1562,8 +1592,9 @@
     "createTitle": "Create PersistentVolume from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search PVs by name, status, StorageClass, reclaim policy, capacity, volume mode, source, driver, node affinity, claim or access mode...",
+    "searchPlaceholder": "Search PVs by name, status, StorageClass, reclaim policy, capacity, volume mode, source, driver, node affinity, claim or access mode…",
     "matchCount": "{{count}} pv{{suffix}} match.",
+    "matchCount_one": "{{count}} pv matches.",
     "table": {
       "name": "Name",
       "status": "Status",
@@ -1596,8 +1627,9 @@
     "createTitle": "Create StorageClass from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search StorageClasses by name, provisioner, reclaim policy, binding mode, parameter or mount option...",
+    "searchPlaceholder": "Search StorageClasses by name, provisioner, reclaim policy, binding mode, parameter or mount option…",
     "matchCount": "{{count}} storage class{{suffix}} match.",
+    "matchCount_one": "{{count}} storage class matches.",
     "table": {
       "name": "Name",
       "provisioner": "Provisioner",
@@ -1626,9 +1658,9 @@
     "createTitle": "Create VolumeAttachment from YAML",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search VolumeAttachments by name, PV, node, attacher, status or error...",
+    "searchPlaceholder": "Search VolumeAttachments by name, PV, node, attacher, status or error…",
     "matchCount": "{{count}} volume attachment{{suffix}} match.",
-    "podsNotListed": "The pods of this claim were not listed",
+    "podsNotListed": "The pods of this claim were not listed.",
     "table": {
       "name": "Name",
       "attacher": "Attacher",
@@ -1658,15 +1690,15 @@
   "nodes": {
     "title": "Nodes",
     "subtitle": "Inspect cluster node status and capacity.",
-    "searchPlaceholder": "Search nodes by name...",
+    "searchPlaceholder": "Search nodes by name…",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "top": {
       "title": "Top nodes by resource usage",
-      "loading": "Loading metrics...",
+      "loading": "Loading metrics…",
       "error": "Metrics unavailable",
       "empty": "No metrics available.",
-      "unavailable": "Metrics server not available for this cluster"
+      "unavailable": "Metrics server not available for this cluster."
     },
     "table": {
       "name": "Name",
@@ -1682,13 +1714,10 @@
     "actions": {
       "cordon": "Cordon",
       "uncordon": "Uncordon",
-      "cordoning": "Cordoning...",
-      "uncordoning": "Uncordoning...",
       "drain": "Drain",
-      "draining": "Draining...",
-      "drainSuccess": "Drained successfully.",
-      "schedulingDisabled": "Action disabled while another operation is running.",
-      "drainDisabled": "Drain is disabled while another operation is running.",
+      "drainSuccess": "Drained the node.",
+      "schedulingDisabled": "Another operation is running. Try again when it ends.",
+      "drainDisabled": "You cannot drain while another operation is running. Try again when it ends.",
       "drainInProgress": "Drain in progress. Actions are temporarily disabled.",
       "schedulingInProgress": "Scheduling update in progress. Actions are temporarily disabled.",
       "debug": "Debug",
@@ -1701,19 +1730,19 @@
     },
     "drain": {
       "title": "Drain node",
-      "confirm": "Are you sure you want to drain node {{name}}?",
+      "confirm": "Drain node {{name}}?",
       "warning": "Draining will evict pods from this node. Be sure you understand the impact before continuing.",
       "confirmButton": "Drain",
-      "error": "Failed to drain node.",
+      "error": "Could not drain the node. Try again in a moment.",
       "status": {
         "title": "Drain status",
         "id": "ID",
         "pending": "Queued",
-        "pendingMessage": "Drain request accepted. Waiting to start...",
+        "pendingMessage": "Drain request accepted. Waiting to start…",
         "draining": "Draining",
-        "progressMessage": "Evicting pods from the node...",
+        "progressMessage": "Evicting pods from the node…",
         "success": "Completed",
-        "doneMessage": "Node drain completed.",
+        "doneMessage": "Drained the node.",
         "error": "Failed",
         "interrupted": "Interrupted",
         "interruptedMessage": "The server running this drain stopped before it finished. Pods may still be on the node.",
@@ -1743,18 +1772,18 @@
         "copy": "Copy",
         "edit": "Edit",
         "apply": "Apply",
-        "applying": "Applying...",
+        "applying": "Applying…",
         "applied": "Applied.",
         "cancel": "Cancel",
-        "loading": "Loading YAML...",
-        "error": "Failed to load YAML.",
+        "loading": "Loading YAML…",
+        "error": "Could not load the YAML. Try again.",
         "readonly": "Read-only for read-only users.",
         "editHint": "Edit is available for admin users only.",
-        "applyError": "Failed to apply YAML.",
-        "refreshing": "Refreshing...",
+        "applyError": "Could not apply the YAML. Check it and apply again.",
+        "refreshing": "Refreshing…",
         "unsaved": "You have unsaved YAML changes. Discard them?"
       },
-      "loading": "Loading node details...",
+      "loading": "Loading node details…",
       "notFound": "Node details not found.",
       "cpuUsage": "CPU usage",
       "memoryUsage": "Memory usage",
@@ -1787,7 +1816,7 @@
       "eventsTitle": "Events"
     },
     "pods": {
-      "search": "Filter pods...",
+      "search": "Filter pods…",
       "prev": "Prev",
       "next": "Next",
       "table": {
@@ -1811,19 +1840,19 @@
     },
     "shell": {
       "title": "Shell: {{node}}",
-      "connectingTo": "Connecting to {{node}}...",
+      "connectingTo": "Connecting to {{node}}…",
       "connected": "Connected.",
-      "connectionError": "Connection error.",
+      "connectionError": "Connection error. Reconnect.",
       "disconnected": "Disconnected.",
-      "statusConnecting": "Connecting...",
+      "statusConnecting": "Connecting…",
       "statusConnected": "Connected",
       "statusError": "Connection error",
-      "statusStarting": "Starting the debug Pod...",
+      "statusStarting": "Starting the debug Pod…",
       "statusClosed": "Disconnected",
       "status": {
-        "waiting": "Waiting for the debug Pod to start...",
+        "waiting": "Waiting for the debug Pod to start…",
         "waitingReason": "Waiting: {{detail}}",
-        "starting": "The debug Pod is running. Attaching...",
+        "starting": "The debug Pod is running. Attaching…",
         "timeout": "The debug Pod did not start within {{seconds}} s.",
         "lastState": "Last state: {{detail}}",
         "exited": "The debug Pod ended before the shell opened: {{detail}}",
@@ -1853,8 +1882,8 @@
     "selectAll": "Select all",
     "deselectAll": "Clear selection",
     "deleteWithCount": "Delete ({{count}})",
-    "loading": "Loading...",
-    "loadMoreLoading": "Loading more...",
+    "loading": "Loading…",
+    "loadMoreLoading": "Loading more…",
     "loadMore": "Load more",
     "endOfHistory": "End of history.",
     "messageCount": "{{count}} messages",
@@ -1887,9 +1916,9 @@
       "reasonPlaceholder": "Why reject? (optional)",
       "rejectConfirm": "Reject",
       "rejectBack": "Back",
-      "requestFailed": "request failed",
+      "requestFailed": "The request failed. Reload to check its state.",
       "preview": "Preview",
-      "previewHint": "Open the draft as a dashboard that is not saved, before you approve it",
+      "previewHint": "Open the draft as a dashboard that is not saved, before you approve it.",
       "status": {
         "pending": "awaiting approval",
         "approved": "running",
@@ -1913,9 +1942,10 @@
       "time": "{{from}} to {{to}}",
       "passed": "Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.",
       "convertedPassed": "Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.",
+      "convertedPassed_one": "Converted from Grafana: {{count}} panel. The queries were not run. Approve the card to import it.",
       "report": {
         "title": "Conversion report",
-        "panels": "{{count}} panels converted. Their queries are not run before the import.",
+        "panels": "Panels converted: {{count}}. Their queries are not run before the import.",
         "preserved": "Kept as they are",
         "dropped": "Dropped",
         "adjusted": "Adjusted",
@@ -1989,11 +2019,11 @@
       }
     },
     "copied": "Copied",
-    "inputPlaceholder": "Type a message...",
+    "inputPlaceholder": "Type a message…",
     "stop": "Stop",
-    "waitingTurn": "Waiting for a turn — another question is running",
+    "waitingTurn": "Waiting for a turn: another question is running",
     "send": "Send",
-    "confirmDeleteStreaming": "An answer is still generating. Stop and delete this chat?",
+    "confirmDeleteStreaming": "An answer is still being written. Stop it and delete this chat?",
     "confirmDelete": "Delete this chat?",
     "deleteTitle": "Delete chat",
     "confirmDeleteSelectedWithStreaming": "Delete {{count}} selected chats?\\n(A chat that is currently generating will be stopped and removed.)",
@@ -2008,7 +2038,7 @@
       "modelRateLimit": "AI model call failed ({{provider}}): too many requests for now. Try again in a minute. ({{detail}})",
       "modelUsageWindow": "AI model call failed ({{provider}}): the usage limit is reached until {{retry_at}} (UTC). ({{detail}})",
       "modelAuth": "AI model call failed ({{provider}}): the provider refused the key or token. An administrator checks it in Admin → AI Models. ({{detail}})",
-      "modelAuthNoKey": "AI model call failed ({{provider}}): no key was sent, since this model setting names no key variable. An administrator names the variable that holds its key in Admin → AI Models. ({{detail}})",
+      "modelAuthNoKey": "AI model call failed ({{provider}}). No key was sent, since this model setting names no key variable. An administrator names the variable that holds its key in Admin → AI Models. ({{detail}})",
       "modelUnavailable": "AI model call failed ({{provider}}): the provider is overloaded or did not answer. Try again later. ({{detail}})",
       "modelAddress": "AI model call failed ({{provider}}): the model's address is not allowed, so nothing was sent. An administrator runs Test on this model in Admin → AI Models to see why.",
       "streamHttp": "The chat request failed (HTTP {{status}}): {{detail}}",
@@ -2025,8 +2055,8 @@
       "attachmentNotUtf8": "{{name}}: the file is not UTF-8 text.",
       "attachmentImageTooLarge": "{{name}}: an image may be {{mb}} MB at most.",
       "attachmentTextTooLarge": "{{name}}: a text file may be {{mb}} MB at most.",
-      "attachmentTooManyImages": "A question may carry {{count}} images at most.",
-      "attachmentTooManyFiles": "A question may carry {{count}} text files at most.",
+      "attachmentTooManyImages": "Images a question may carry at most: {{count}}.",
+      "attachmentTooManyFiles": "Text files a question may carry at most: {{count}}.",
       "modelNoImages": "This model setting cannot read images. An administrator picks a model that can in Admin → AI Models, or ask without the images.",
       "modelImageTooLarge": "An image is larger than the model takes. Ask again with a smaller image (fewer pixels or bytes) or fewer images."
     },
@@ -2047,15 +2077,15 @@
         "imageTooLarge": "{{name}}: an image may be {{mb}} MB at most.",
         "textTooLarge": "{{name}}: a text file may be {{mb}} MB at most.",
         "notUtf8": "{{name}}: the file is not UTF-8 text.",
-        "tooManyImages": "{{name}}: a question may carry {{count}} images at most.",
-        "tooManyFiles": "{{name}}: a question may carry {{count}} text files at most.",
+        "tooManyImages": "{{name}}: images a question may carry at most: {{count}}.",
+        "tooManyFiles": "{{name}}: text files a question may carry at most: {{count}}.",
         "request": "{{name}}: the files of one question may be {{mb}} MB at most in all.",
         "unreadable": "{{name}}: the image could not be read.",
         "late": "{{name}}: the question was sent before the file was read. Attach it again to send it with the next question."
       }
     },
-    "errorAnswer": "Sorry, an error occurred while generating the answer: {{error}}",
-    "errorSessionCreate": "Failed to create session: {{error}}",
+    "errorAnswer": "Could not write the answer: {{error}}",
+    "errorSessionCreate": "Could not create the session: {{error}}",
     "notSent": "Not sent: {{reason}}",
     "quickQuestions": [
       "Show pods using the most memory",
@@ -2082,7 +2112,7 @@
       "saveNote": "Save note"
     },
     "fallback": {
-      "line": "Answered by {{to}} — {{from}} failed ({{reason}})",
+      "line": "Answered by {{to}}. {{from}} failed ({{reason}})",
       "kind": {
         "rate": "rate limited",
         "unavailable": "unavailable",
@@ -2096,7 +2126,7 @@
       "meterTitle": "The last model call took {{used}} of {{limit}} tokens.",
       "compacted": "Older messages were summarized to make room: {{count}} folded, {{notes}} notes kept.",
       "merged": "Older notes were merged.",
-      "divider": "Messages above are summarized for the model"
+      "divider": "Messages above are summarized for the model."
     },
     "toolResults": {
       "wrap": "Wrap lines",
@@ -2107,6 +2137,7 @@
     "call": {
       "storedValue": "Stored value",
       "more": "+{{count}} more rows kept in the answer",
+      "more_one": "+{{count}} more row kept in the answer",
       "head": {
         "series": "Series",
         "value": "Value",
@@ -2132,7 +2163,7 @@
       "namespace": "By namespace",
       "controller": "By workload"
     },
-    "searchPlaceholder": "Search by name, namespace or kind...",
+    "searchPlaceholder": "Search by name, namespace or kind…",
     "stats": {
       "total": "Total cost",
       "cpu": "CPU",
@@ -2151,14 +2182,14 @@
       "efficiency": "Efficiency"
     },
     "noController": "No controller",
-    "checking": "Looking for OpenCost in this cluster...",
-    "notInstalled": "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself; this page then fills in.",
+    "checking": "Looking for OpenCost in this cluster…",
+    "notInstalled": "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation). Have that Prometheus scrape OpenCost itself. This page then fills in.",
     "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
-    "statusConsoleRefused": "The console's read account was refused the Services list of this cluster, so it could not check whether OpenCost is installed: {{reason}}",
+    "statusConsoleRefused": "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}",
     "statusFailed": "Could not check for OpenCost in this cluster: {{reason}}",
     "scoped": "Only the namespaces of your grant are shown; the totals add up those rows.",
     "source": "OpenCost {{endpoint}} · {{currency}} · window {{start}} – {{end}}",
-    "loadError": "Could not load the cost table",
+    "loadError": "Could not load the cost table. Try again.",
     "matchCount": "{{count}} rows match.",
     "matchCount_one": "{{count}} row matches.",
     "outsideCards": "The total also has {{parts}}.",
@@ -2239,7 +2270,7 @@
     "zones": "Zones",
     "truncated": "Network Flow Monitor gave as many rows as were asked in a category: this {{kind}} may have more than these.",
     "redacted": "Peers in namespaces whose pods you cannot list show their namespace and address only.",
-    "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once, as the end that opened it measured it."
+    "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once. The value is from the end that opened it."
   },
   "networkPath": {
     "featuresError": "Could not read which features are on: {{reason}}",
@@ -2276,8 +2307,8 @@
       "service_port_missing": "The Service has no port {{port}}.",
       "external_name": "ExternalName Service: it points to {{external_name}}, not to pods.",
       "no_ready_endpoints": "No ready endpoint for this port ({{ready}} ready, {{not_ready}} not ready).",
-      "endpoint_ports_unlisted": "{{unlisted}} ready address(es) are not listed for this port, so which port they serve is not known.",
-      "target_port_not_on_pod": "None of the ready pods declares the {{protocol}} container port {{target_port}} that the Service names as its targetPort, so nothing serves this port.",
+      "endpoint_ports_unlisted": "Ready addresses not listed for this port: {{unlisted}}. Which port they serve is not known.",
+      "target_port_not_on_pod": "The Service names the {{protocol}} container port {{target_port}} as its targetPort. None of the ready pods declares it, so nothing serves this port.",
       "backend_port_not_tcp": "This Service port is {{protocol}}, but an Ingress or route backend is carried over TCP.",
       "gateway_not_found": "The Gateway does not exist.",
       "gateway_not_accepted": "The Gateway is not accepted: {{reason}}.",
@@ -2355,14 +2386,13 @@
     "ipAddress": "IP address",
     "name": "Name",
     "pickName": "Choose one",
-    "typePodName": "Type a pod name",
+    "typePodName": "Type a pod name.",
     "manyPods": "This namespace has {{total}} pods, too many to list: type a name, and up to {{shown}} that match it are suggested.",
     "podsUncounted": "The pods of this namespace could not be counted: type a name, and up to {{shown}} that match it are suggested.",
     "port": "Port",
     "portPlaceholder": "Every declared port",
     "protocol": "Protocol",
-    "run": "Check",
-    "running": "Checking…",
+    "run": "Check connection",
     "result": {
       "allowed": "Allowed",
       "denied": "Denied",
@@ -2417,9 +2447,9 @@
       "error": "error",
       "skip": "skip"
     },
-    "searchPlaceholder": "Search by policy or category...",
-    "searchNamespaces": "Search by namespace...",
-    "searchResults": "Search by policy, rule, resource name or selector, namespace or message...",
+    "searchPlaceholder": "Search by policy or category…",
+    "searchNamespaces": "Search by namespace…",
+    "searchResults": "Search by policy, rule, resource name or selector, namespace or message…",
     "source": "{{reports}} reports · {{time}}",
     "table": {
       "policy": "Policy",
@@ -2443,7 +2473,7 @@
       "resource": "Resource"
     },
     "clusterScope": "Cluster-scoped",
-    "checking": "Looking for policy reports in this cluster...",
+    "checking": "Looking for policy reports in this cluster…",
     "notInstalled": "PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.",
     "statusRefused": "You may not check for policy reports in this cluster: {{reason}}",
     "statusFailed": "Could not check for policy reports in this cluster: {{reason}}",
@@ -2451,7 +2481,7 @@
     "summaryFailed": "Could not read the totals: {{reason}}",
     "scoped": "Only the namespaces of your grant are counted.",
     "truncated": "The cluster has more reports than this page reads at once; narrow by namespace or policy to see them all.",
-    "loadError": "Could not load the policy reports",
+    "loadError": "Could not load the policy reports. Try again.",
     "violationsError": "Could not load the policy reports: {{error}}",
     "selectorError": "Results that pick resources by label could not be checked against this object: {{error}}",
     "clusterReportsError": "Results the cluster reports hold about this object are not listed: {{error}}",
@@ -2460,7 +2490,7 @@
   "monitoring": {
     "title": "Monitoring",
     "subtitle": "Monitor real-time resource usage for nodes and pods.",
-    "metricsUnavailable": "Metrics server not available for this cluster",
+    "metricsUnavailable": "Metrics server not available for this cluster.",
     "moreInMetrics": "More in Metrics",
     "tabs": {
       "nodes": "Node resources",
@@ -2470,9 +2500,9 @@
       "title": "Node resource usage",
       "total": "Total {{count}} nodes",
       "total_one": "Total {{count}} node",
-      "unavailable": "Node metrics are not available",
-      "errorTitle": "Failed to load node metrics",
-      "searchPlaceholder": "Search nodes by name..."
+      "unavailable": "Node metrics are not available.",
+      "errorTitle": "Could not load node metrics",
+      "searchPlaceholder": "Search nodes by name…"
     },
     "pods": {
       "title": "Pod resource usage",
@@ -2480,19 +2510,19 @@
       "totalPods": "Pods with metrics",
       "totalCpu": "Total CPU usage",
       "totalMemory": "Total memory usage",
-      "errorTitle": "Failed to load pod metrics",
-      "retrying": "Retrying automatically... (every 5 seconds)",
-      "unavailableAll": "Pod metrics are not available",
+      "errorTitle": "Could not load pod metrics",
+      "retrying": "Retrying automatically… (every 5 seconds)",
+      "unavailableAll": "Pod metrics are not available.",
       "noPodsInNamespace": "No pods in {{namespace}} namespace.",
       "noneInGrant": "No pod metrics in the namespaces you can see.",
       "noneInGrantHint": "Your access to this cluster is limited to the namespaces {{namespaces}}, and no pod in them has metrics now. Choose a namespace to see its pods.",
-      "searchPlaceholder": "Search pods by name..."
+      "searchPlaceholder": "Search pods by name…"
     },
     "autoRefresh": "Auto refresh every 5 seconds",
     "metricTimestamp": "Metrics sampled at: {{time}}",
-    "refreshFailed": "Refresh failed. These values are from {{age}} ago.",
+    "refreshFailed": "Could not refresh. These values are from {{age}} ago.",
     "fetchNote": "* Data fetch can take longer than 5 seconds",
-    "loading": "Loading data...",
+    "loading": "Loading data…",
     "metricsServerHint": "metrics-server is missing or not answering.",
     "namespace": {
       "label": "Select namespace",
@@ -2511,10 +2541,11 @@
       "node": "Node",
       "cpuPercent": "CPU (% of allocatable)",
       "memoryPercent": "Memory (% of allocatable)",
-      "sortByLimitPct": "Sorted by the % of the limit"
+      "sortByLimitPct": "Sorted by the % of the limit."
     }
   },
   "common": {
+    "inProgress": "In progress",
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
     "linkClusterUnknown": "cluster not known: open it from its list",
     "linkGoneCluster": "on cluster {{cluster}}, which is not among your clusters",
@@ -2524,11 +2555,11 @@
       "button": "Columns",
       "hiddenCount": "Columns ({{n}} hidden)",
       "showAll": "Show all",
-      "sorted": "The list is sorted by this column",
-      "name": "This column always shows"
+      "sorted": "The list is sorted by this column.",
+      "name": "This column always shows."
     },
     "notAvailable": "N/A",
-    "controllerManaged": "Kubernetes usually creates this object itself",
+    "controllerManaged": "Kubernetes usually creates this object itself.",
     "none": "None",
     "empty": "-",
     "forbiddenEmpty": "You do not have permission to view {{resource}} in this cluster.",
@@ -2541,9 +2572,9 @@
     "retry": "Retry",
     "deleteKind": "Delete {{kind}}",
     "deleteNotSupported": "Delete is not supported for this resource.",
-    "deleteFailed": "Failed to delete resource.",
-    "deleteKindConfirm": "Are you sure you want to delete {{kind}} \"{{name}}\"?",
-    "deleteKindConfirmNs": "Are you sure you want to delete {{kind}} \"{{name}}\" in \"{{namespace}}\"?",
+    "deleteFailed": "Could not delete the resource. Try again in a moment.",
+    "deleteKindConfirm": "Delete {{kind}} \"{{name}}\"?",
+    "deleteKindConfirmNs": "Delete {{kind}} \"{{name}}\" in \"{{namespace}}\"?",
     "unknown": "Unknown",
     "close": "Close",
     "deletedObjects": "Deleted: {{objects}}",
@@ -2551,17 +2582,17 @@
     "unchanged": "Unchanged: the object is already as this YAML says.",
     "yamlNoCrd": "This custom resource does not name its CustomResourceDefinition, so it cannot be saved here.",
     "apply": "Apply",
-    "applyError": "Failed to apply.",
-    "applying": "Applying...",
+    "applyError": "Could not apply. Check the content and apply again.",
+    "applying": "Applying…",
     "cancel": "Cancel",
     "copy": "Copy",
     "delete": "Delete",
-    "deleting": "Deleting...",
+    "deleting": "Deleting…",
     "edit": "Edit",
     "editHint": "Edit YAML",
     "error": "Error",
     "info": "Info",
-    "loading": "Loading...",
+    "loading": "Loading…",
     "next": "Next",
     "paginationRange": "Showing {{start}}-{{end}} of {{total}}",
     "paginationEmpty": "Showing 0 of 0",
@@ -2569,13 +2600,13 @@
     "prev": "Previous",
     "readonly": "Read-only",
     "refresh": "Refresh",
-    "refreshing": "Refreshing...",
-    "yamlError": "Failed to load YAML.",
+    "refreshing": "Refreshing…",
+    "yamlError": "Could not load the YAML.",
     "yamlUnsaved": "You have unsaved YAML changes. Discard them?",
     "yamlUnsavedTitle": "Unsaved YAML",
     "discard": "Discard",
     "confirm": "Confirm",
-    "typeToConfirm": "Type the name to confirm",
+    "typeToConfirm": "Type the name to confirm.",
     "deleteRefused": "Kubernetes does not allow deleting {{kind}} \"{{name}}\".",
     "systemObject": {
       "title": "This is a system object.",
@@ -2586,14 +2617,14 @@
       "bootstrap": "It is part of the Kubernetes default RBAC (kubernetes.io/bootstrapping).",
       "systemRbac": "It is a system permission (system:*, cluster-admin)."
     },
-    "selectNamespace": "Select a namespace",
+    "selectNamespace": "Select a namespace.",
     "selectOption": "Select…",
     "refreshForce": "Refresh (force refresh)",
     "save": "Save",
     "gitops": {
       "managedBy": "Argo CD · {{app}}",
-      "blocked": "Managed by Argo CD — change it in Git. Writes from the console are refused.",
-      "warn": "Managed by Argo CD — a change made here is reverted on the next sync. Change it in Git.",
+      "blocked": "Managed by Argo CD. Change it in Git. Writes from the console are refused.",
+      "warn": "Managed by Argo CD. A change made here is reverted on the next sync. Change it in Git.",
       "confirm": "Argo CD application \"{{app}}\" manages this object; a change made here is reverted on the next sync. Change it in Git instead. Continue anyway?",
       "confirmTitle": "Managed by Argo CD",
       "applyAnyway": "Apply anyway"
@@ -2623,7 +2654,7 @@
     "copyFailed": "Not copied: the browser did not take it. Select the text and copy it yourself.",
     "notCopied": "Not copied",
     "copied": "Copied",
-    "downloading": "Downloading...",
+    "downloading": "Downloading…",
     "failed": {
       "delete": "Not deleted: {{reason}}",
       "save": "Not saved: {{reason}}",
@@ -2645,7 +2676,7 @@
       "selectNamespace": "Select namespace",
       "noNamespaces": "No namespaces to display.",
       "runTitle": "Ask the AI to explain this table",
-      "running": "Explaining...",
+      "running": "Explaining…",
       "run": "Explain with AI",
       "source": {
         "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak)",
@@ -2680,9 +2711,9 @@
         "no_mem_request": "No memory request",
         "no_mem_limit": "No memory limit"
       },
-      "tableLoading": "Computing the table...",
-      "tableError": "Failed to load the table",
-      "tableRefused": "You may not read the table",
+      "tableLoading": "Computing the table…",
+      "tableError": "Could not load the table.",
+      "tableRefused": "You may not read the table.",
       "tableEmpty": "No running pods in this namespace.",
       "stopTitle": "Stop",
       "stop": "Stop",
@@ -2693,9 +2724,9 @@
       "tokensBadge": "Tokens {{used}}{{max}}",
       "finishReason": "The response did not end with stop and may be truncated ({{reason}})",
       "streamError": "Stream error",
-      "modelLatency": "Model calls can take up to ~1 minute",
-      "generating": "Asking the model to explain the table...",
-      "failed": "Failed to generate the explanation",
+      "modelLatency": "Model calls can take up to ~1 minute.",
+      "generating": "Asking the model to explain the table…",
+      "failed": "Could not write the explanation. Try again.",
       "retry": "Retry",
       "selectPrompt": "Select a namespace to load its table.",
       "promptNote": "“Explain with AI” sends this table to the model and asks why the numbers look like this and what to change first; the numbers stay as they are.",
@@ -2704,7 +2735,7 @@
       "resize": {
         "column": "Apply",
         "button": "Apply",
-        "applying": "Applying...",
+        "applying": "Applying…",
         "title": "Apply without restart",
         "message": "{{workload}} · {{container}}: CPU {{cpu}}, memory {{mem}} on {{pods}} running pods, through the pod resize subresource.",
         "warning": "The workload template is not changed: the next rollout restores its values. Containers whose resizePolicy restarts on this change are skipped, and the QoS class is kept.",
@@ -2718,7 +2749,7 @@
         "guarded": "Kubeast guards this namespace: this cannot be applied here."
       }
     },
-    "loading": "Loading data...",
+    "loading": "Loading data…",
     "stats": {
       "namespaces": "Namespaces",
       "pods": "Pods",
@@ -2770,9 +2801,9 @@
       "windowHint": "Warning events newer than this are attached to their object.",
       "includeRestarts": "Include restart history",
       "includeRestartsHint": "Include past restarts for currently healthy (Running/Ready) pods as Info.",
-      "searchPlaceholder": "Search issues (name/namespace/kind/severity/message)...",
-      "loading": "Collecting issues...",
-      "error": "Failed to collect issues",
+      "searchPlaceholder": "Search issues (name/namespace/kind/severity/message)…",
+      "loading": "Collecting issues…",
+      "error": "Could not collect the issues. Try again in a moment.",
       "none": "No issues detected.",
       "noneHint": "Check your filters/search terms",
       "count": "{{count}}",
@@ -2798,27 +2829,28 @@
     },
     "topPods": {
       "title": "Top 5 pods by resource usage",
-      "metricsError": "Failed to fetch pod metrics"
+      "metricsError": "Could not fetch pod metrics. Try again in a moment."
     },
     "autoRefresh": "Auto refresh every 5 seconds",
     "topResources": {
       "empty": "No resource usage data."
     },
     "metrics": {
-      "unavailable": "Metrics server not available for this cluster"
+      "unavailable": "Metrics server not available for this cluster."
     },
     "cpu": "CPU",
     "memory": "Memory",
-    "metricMissing": "No {{what}} data from Prometheus",
+    "metricMissing": "No {{what}} data from Prometheus.",
     "prometheusNotAnswering": "Prometheus did not answer: {{reason}}",
-    "podsSource": "Pods on nodes and not finished, as the cluster's Prometheus counts them (kube-state-metrics, each namespace/pod once), of the pods the nodes can take (allocatable). The Pods card above counts every pod from the Kubernetes API.",
+    "podsSource": "Pods on nodes and not finished, of the pods the nodes can take (allocatable). The cluster's Prometheus counts the first number (kube-state-metrics, each namespace/pod once). The Pods card above counts every pod from the Kubernetes API.",
     "topNodes": {
       "title": "Top 3 nodes by resource usage",
-      "metricsError": "Failed to fetch node metrics"
+      "metricsError": "Could not fetch node metrics. Try again in a moment."
     },
     "nodes": {
       "title": "Nodes",
-      "viewAll": "View all {{count}} nodes"
+      "viewAll": "View all {{count}} nodes",
+      "viewAll_one": "View {{count}} node"
     },
     "nodeCard": {
       "versionLabel": "Version",
@@ -2850,7 +2882,7 @@
       "subtitle": "PV/PVC status, binding and usage (kubelet volume stats via Prometheus)",
       "usage": "Usage",
       "fillsIn": "Full in {{days}}d",
-      "usageUnavailableHint": "The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet",
+      "usageUnavailableHint": "The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet.",
       "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
@@ -2865,9 +2897,9 @@
       },
       "namespaceFilter": "Namespace filter",
       "allNamespaces": "All namespaces",
-      "searchPlaceholder": "Search (name/namespace/status/StorageClass/volume/capacity)...",
-      "searchPvsPlaceholder": "Search (name/status/capacity/StorageClass/reclaim policy/claim)...",
-      "loading": "Loading storage data...",
+      "searchPlaceholder": "Search (name/namespace/status/StorageClass/volume/capacity)…",
+      "searchPvsPlaceholder": "Search (name/status/capacity/StorageClass/reclaim policy/claim)…",
+      "loading": "Loading storage data…",
       "noPVC": "No PVCs to display.",
       "pvLabel": "PV",
       "noPV": "No PVs to display.",
@@ -2876,15 +2908,15 @@
       "topologyTitle": "Storage topology",
       "topologySummary": "Nodes: {{nodes}} · Edges: {{edges}}",
       "noTopologyEdges": "No topology edges to display.",
-      "topologyLoading": "Loading topology...",
-      "topologyError": "Failed to load topology",
-      "topologyUnavailable": "Topology data is unavailable"
+      "topologyLoading": "Loading topology…",
+      "topologyError": "Could not load the topology. Try again.",
+      "topologyUnavailable": "Topology data is unavailable."
     },
     "resourceModal": {
-      "loading": "Loading...",
+      "loading": "Loading…",
       "total": "Total {{count}}",
       "totalFiltered": "{{shown}} of {{count}}",
-      "searchPlaceholder": "Search...",
+      "searchPlaceholder": "Search…",
       "namespaceSummary": "Pods: {{pods}} | Services: {{services}} | Deployments: {{deployments}}",
       "noNamespaces": "No namespaces.",
       "noPods": "No pods.",
@@ -2941,8 +2973,8 @@
       "tooltipLabel": "Note: RBAC only",
       "includeAuthenticated": "Include broad (system:authenticated)",
       "includeAuthenticatedHint": "When checked, bindings matched by system:authenticated will be included.",
-      "loading": "Loading RBAC data...",
-      "loadError": "Failed to load RBAC data. (This may be due to permissions or API errors.)",
+      "loading": "Loading RBAC data…",
+      "loadError": "Could not load RBAC data. Check your permissions and try again.",
       "listUnreadable": "Could not read this list. The cluster answered:",
       "serviceAccountLabel": "ServiceAccount",
       "defaultLabel": "(default)",
@@ -2990,20 +3022,19 @@
       "broadClusterRoleBindingHint": "This can include all authenticated subjects and may add noise. Use only for troubleshooting."
     },
     "logs": {
-      "streamError": "An error occurred while streaming logs.",
-      "fetchError": "Failed to load logs.",
+      "streamError": "Could not stream the logs. Open them again.",
+      "fetchError": "Could not load the logs. Try again.",
       "errorLabel": "Error",
       "downloadError": "Logs not downloaded: {{reason}}",
       "containerLabel": "Container",
       "selectContainer": "Select container",
-      "containerSearchPlaceholder": "Search containers...",
+      "containerSearchPlaceholder": "Search containers…",
       "noContainers": "No containers.",
       "downloadLines": "Log download lines",
       "linesCount": "{{count}} lines",
       "linesCount_one": "{{count}} line",
       "download": "Download",
-      "downloading": "Downloading...",
-      "loading": "Loading logs..."
+      "loading": "Loading logs…"
     },
     "logFiles": {
       "sourceLabel": "Log source",
@@ -3014,15 +3045,15 @@
       "follow": "Follow",
       "refresh": "Refresh",
       "notice": "File contents are shown as they are, without masking. Each read is recorded in the audit log.",
-      "loadingList": "Loading files...",
-      "loadingContent": "Reading file...",
+      "loadingList": "Loading files…",
+      "loadingContent": "Reading file…",
       "noFiles": "No files at the configured paths: {{patterns}}",
       "emptyFile": "The file is empty.",
       "truncated": "The output is large; only its end is shown.",
-      "waiting": "Waiting for new lines...",
+      "waiting": "Waiting for new lines…",
       "streamEnded": "Following stopped.",
       "streamFailed": "Following stopped: {{reason}}",
-      "reconnecting": "The connection dropped; reconnecting and going on after the last line shown...",
+      "reconnecting": "The connection dropped; reconnecting and going on after the last line shown…",
       "errors": {
         "disabled": "The log files view is turned off.",
         "namespace": "The log files view is not enabled in this namespace.",
@@ -3032,7 +3063,7 @@
         "no_file": "The file does not exist.",
         "tool_missing": "This container has no tail or ls, so its files cannot be read.",
         "unreadable": "The container user cannot read this file.",
-        "protected_namespace": "Kubeast guards this namespace, and reading a file runs a command in the container: in Kubeast's own namespace only a global admin may, in the node shell's namespace only someone holding resource.node.shell.",
+        "protected_namespace": "Kubeast guards this namespace, and reading a file runs a command in the container. In Kubeast's own namespace only a global admin may. In the node shell's namespace only someone holding resource.node.shell may.",
         "generic": "Could not read the file: {{detail}}"
       }
     },
@@ -3048,9 +3079,10 @@
       "search": "Search",
       "summary": "{{count}} lines from the last {{range}} · {{bytes}} scanned.",
       "summaryNoBytes": "{{count}} lines from the last {{range}}.",
+      "summaryNoBytes_one": "{{count}} line from the last {{range}}.",
       "summary_one": "{{count}} line from the last {{range}} · {{bytes}} scanned.",
       "notice": "Lines come from the log store, including pods that are gone. Each search is recorded in the audit log.",
-      "searching": "Searching...",
+      "searching": "Searching…",
       "noLines": "No lines in this range.",
       "warnings": "The store warned about this read:\n{{warnings}}",
       "older": "Load older",
@@ -3084,9 +3116,9 @@
     },
     "title": "Cluster View",
     "subtitle": "Review pod placement across nodes",
-    "searchPlaceholder": "Search pod name, namespace, node or IP...",
+    "searchPlaceholder": "Search pod name, namespace, node or IP…",
     "allNamespaces": "All namespaces",
-    "loading": "Loading data...",
+    "loading": "Loading data…",
     "nodesReadFailed": "Could not read the node list: {{reason}}",
     "searchResults": "Results",
     "countSuffix_one": "item",
@@ -3096,7 +3128,7 @@
     "nodePodsCount": "{{count}} Pods",
     "nodePodsCount_one": "{{count}} Pod",
     "restarts": "Restarts: {{count}}",
-    "podDeleting": "Deleting...",
+    "podDeleting": "Deleting…",
     "unscheduled": "Unscheduled",
     "noPods": "No pods found.",
     "box": {
@@ -3134,7 +3166,7 @@
     },
     "containers": {
       "title": "Container state",
-      "searchPlaceholder": "Search containers...",
+      "searchPlaceholder": "Search containers…",
       "state": {
         "unknown": "Unknown",
         "running": "Running",
@@ -3175,7 +3207,7 @@
       "eventsError": "Could not load the events: {{error}}"
     },
     "manifest": {
-      "loading": "Loading..."
+      "loading": "Loading…"
     },
     "map": {
       "aria": "Node map: {{nodes}}, {{pods}} ({{errors}}, {{warnings}}).",
@@ -3207,11 +3239,11 @@
     }
   },
   "namespaces": {
-    "loading": "Loading data...",
+    "loading": "Loading data…",
     "title": "Namespaces",
     "subtitle": "Review all namespaces in the cluster and manage resources",
     "refresh": "Refresh",
-    "searchPlaceholder": "Search namespaces...",
+    "searchPlaceholder": "Search namespaces…",
     "matchCount": "{{count}} namespaces found",
     "created": "Created",
     "table": {
@@ -3228,7 +3260,7 @@
     "detail": {
       "title": "Namespace details",
       "subtitle": "Details from kubectl describe namespace {{name}}",
-      "loading": "Loading namespace details...",
+      "loading": "Loading namespace details…",
       "notFound": "Namespace details not found.",
       "basicInfo": "Basic information",
       "name": "Name",
@@ -3253,15 +3285,15 @@
         "copy": "Copy",
         "edit": "Edit",
         "apply": "Apply",
-        "applying": "Applying...",
+        "applying": "Applying…",
         "applied": "Applied",
         "cancel": "Cancel",
-        "loading": "Loading YAML...",
-        "error": "Failed to load YAML.",
+        "loading": "Loading YAML…",
+        "error": "Could not load the YAML. Try again.",
         "readonly": "Read-only for read-only users.",
         "editHint": "Edit is available for write or admin users.",
-        "applyError": "Failed to apply YAML.",
-        "refreshing": "Refreshing...",
+        "applyError": "Could not apply the YAML. Check it and apply again.",
+        "refreshing": "Refreshing…",
         "unsaved": "You have unsaved YAML changes. Discard them?"
       },
       "conditions": "Conditions",
@@ -3309,10 +3341,10 @@
       "nameHelp": "Lowercase, numbers, and hyphens only (max 63 chars)",
       "nameInvalid": "Invalid name. Use lowercase letters, numbers, and hyphens only, starting and ending with an alphanumeric character.",
       "nameTooLong": "Name must be 63 characters or less.",
-      "creating": "Creating...",
+      "creating": "Creating…",
       "submit": "Create",
       "cancel": "Cancel",
-      "success": "Namespace '{{name}}' created successfully.",
+      "success": "Created namespace \"{{name}}\".",
       "error": "Namespace not created: {{reason}}",
       "exists": "Namespace already exists."
     },
@@ -3322,8 +3354,8 @@
       "warning": "⚠ All resources (Pods, Services, Deployments, etc.) in this namespace will be permanently deleted.",
       "cancel": "Cancel",
       "submit": "Delete",
-      "deleting": "Deleting...",
-      "error": "Failed to delete namespace."
+      "deleting": "Deleting…",
+      "error": "Could not delete the namespace. Try again in a moment."
     }
   },
   "adminUsers": {
@@ -3332,23 +3364,21 @@
     "lastLogin": "Last login {{when}}",
     "neverLoggedIn": "never signed in",
     "unlock": "Unlock",
-    "unlocking": "Unlocking...",
     "unlockTitle": "Clear the dormant lock and the password lock",
     "unlockConfirm": "Unlock this account?\n\nTarget: {{target}}",
     "unlockDialogTitle": "Unlock account",
     "sweepDormant": "Sweep dormant now",
     "sweepConfirmTitle": "Sweep dormant accounts now",
     "sweepConfirm": "Lock every account with no sign-in or API key use for {{days}} days now? A locked account signs in again only after an admin unlocks it.",
-    "sweeping": "Sweeping...",
     "sweepTitle": "Lock accounts with no sign-in or API key use for {{days}} days (runs daily on its own)",
-    "sweepDone": "Sweep done: {{count}} account(s) locked.",
-    "unlocked": "Unlocked {{user}}",
+    "sweepDone": "Swept accounts and locked {{count}}.",
+    "unlocked": "Unlocked {{user}}.",
     "roleChanged": "Role of {{user}}: {{role}}",
     "userSaved": "Saved {{user}}",
     "sweepFailed": "The sweep failed: {{reason}}",
-    "actionFailed": "The action failed.",
-    "updateFailed": "Failed to update user",
-    "loading": "Loading...",
+    "actionFailed": "The action failed. Try again in a moment.",
+    "updateFailed": "Could not update the user. Try again in a moment.",
+    "loading": "Loading…",
     "title": "User Management",
     "subtitle": "Change account levels (Pending, Member, Admin). Read and Write are granted per cluster.",
     "table": {
@@ -3359,26 +3389,24 @@
       "password": "Password",
       "delete": "Delete"
     },
-    "resetPasswordConfirm": "Generate a new temporary password?\n\nTarget: {{target}}\n\n* The password will be shown only once — copy and share it with the user.",
+    "resetPasswordConfirm": "Generate a new temporary password?\n\nTarget: {{target}}\n\n* The password will be shown only once: copy and share it with the user.",
     "resetPasswordTitle": "Issue temporary password",
     "resetResult": {
       "title": "Password reset",
       "target": "Target: {{target}}",
-      "warning": "Copy this temporary password now — it will not be shown again. Ask the user to change it after signing in.",
+      "warning": "Copy this temporary password now. It will not be shown again. Ask the user to change it after signing in.",
       "copy": "Copy",
       "copied": "Copied",
-      "close": "Done",
+      "close": "Close",
       "self": "This is your own account: closing this window signs you out. Sign in again with this password.",
-      "signIn": "Done — sign in again"
+      "signIn": "Sign in again"
     },
-    "resetting": "Resetting...",
     "reset": "Reset password",
     "resetPasswordSso": "This account signs in with single sign-on and has no password to reset.",
     "ssoAccount": "SSO account",
     "deleteConfirm": "Delete this user?\n\nTarget: {{target}}\n\n* Deletions cannot be easily undone.",
     "deleteSelfBlocked": "You cannot delete your own account.",
     "deleteTitle": "Delete user",
-    "deleting": "Deleting...",
     "delete": "Delete",
     "createUser": "Add user",
     "bulkUpload": "Bulk upload",
@@ -3388,9 +3416,8 @@
     "bulkStep2": "Upload filled CSV file",
     "bulkDownload": "Download",
     "bulkUploadBtn": "Upload",
-    "bulkUploading": "Uploading...",
     "bulkFormat": "CSV format:",
-    "bulkCreated": "{{count}} users created.",
+    "bulkCreated": "Created {{count}} users.",
     "bulkCreated_one": "{{count}} user created.",
     "bulkNotCreated": "Not created: {{failed}} of {{total}} accounts",
     "bulkFailure": {
@@ -3420,6 +3447,7 @@
       "selectPending": "Select all pending users",
       "selectAllPages": "Select all {{count}} pending users, on every page",
       "selectAllFound": "Select all {{count}} pending users the search finds, on every page",
+      "selectAllFound_one": "Select the {{count}} pending user the search finds, on every page",
       "selectAllPages_one": "Select the 1 pending user",
       "selectAccount": "Select {{account}}",
       "selectedEveryPage": "{{count}} selected, on every page",
@@ -3430,8 +3458,8 @@
     },
     "createUserTitle": "Add user",
     "createUserSubtitle": "Create a new user account with a specified role.",
-    "createUserError": "Failed to create user.",
-    "createUserRefused": "Failed to create user: {{detail}}",
+    "createUserError": "Could not create the user. Try again in a moment.",
+    "createUserRefused": "Could not create the user: {{detail}}",
     "form": {
       "name": "Name",
       "namePlaceholder": "Jane Doe",
@@ -3443,28 +3471,27 @@
       "selectTeam": "Select team",
       "role": "Role",
       "cancel": "Cancel",
-      "creating": "Creating...",
-      "create": "Create"
+      "creating": "Adding…",
+      "create": "Add"
     },
     "reauth": {
-      "ariaLabel": "Re-authentication required",
       "title": "Role updated",
-      "subtitle": "For security, please sign in again. You will be taken to the login page.",
-      "confirm": "OK"
+      "subtitle": "For security, sign in again. You will be taken to the login page.",
+      "confirm": "Sign in again"
     },
     "viewDetail": "View details",
     "detail": {
       "title": "User details",
       "edit": "Edit",
       "save": "Save",
-      "saving": "Saving...",
+      "saving": "Saving…",
       "close": "Close",
       "permissions": "Permissions",
       "noPerms": "No permissions assigned."
     },
-    "searchPlaceholder": "Search by name, email or team...",
+    "searchPlaceholder": "Search by name, email or team…",
     "selfAccount": "Your account",
-    "bulkRoleChanged": "Role of {{count}} account(s): {{role}}"
+    "bulkRoleChanged": "Role changed to {{role}}, accounts: {{count}}"
   },
   "account": {
     "timeZone": {
@@ -3488,15 +3515,15 @@
       "hc": "High contrast",
       "brightness": "Brightness",
       "point": "Point color",
-      "blue": "Blue",
+      "blue": "Blueberry",
       "carrot": "Carrot",
-      "green": "Green",
-      "pointFixed": "Default and High contrast keep blue. Choose Dark or Light for another point color."
+      "green": "Broccoli",
+      "pointFixed": "Default and High contrast always use Blueberry. Choose Dark or Light for another point color."
     },
     "password": {
       "changed": "Password updated.",
       "required": "Enter current and new passwords.",
-      "mismatch": "New passwords do not match.",
+      "mismatch": "The new passwords differ. Type the same one twice.",
       "title": "Change password",
       "subtitle": "Verify your current password",
       "failed": "Password not changed: {{reason}}",
@@ -3508,7 +3535,6 @@
       "minLength": "At least 4 characters",
       "confirm": "Confirm new password",
       "confirmPlaceholder": "Type again",
-      "updating": "Updating...",
       "submit": "Update password",
       "wrongCurrent": "The current password is wrong."
     },
@@ -3540,10 +3566,10 @@
   },
   "storage": {
     "search": {
-      "pvcs": "Search PVC name...",
-      "pvs": "Search PV name...",
-      "storageClasses": "Search StorageClass name...",
-      "volumeAttachments": "Search VolumeAttachment name...",
+      "pvcs": "Search PVC name…",
+      "pvs": "Search PV name…",
+      "storageClasses": "Search StorageClass name…",
+      "volumeAttachments": "Search VolumeAttachment name…",
       "action": "Search"
     },
     "title": "Storage",
@@ -3572,7 +3598,7 @@
       "goto": "Go to PV",
       "none": "(no PV)"
     },
-    "loading": "Loading...",
+    "loading": "Loading…",
     "lookupNone": "(not found or failed)",
     "storageClass": {
       "summary": "StorageClass summary",
@@ -3584,7 +3610,7 @@
   "pending": {
     "title": "Waiting for approval",
     "description": "Your account has been created. An administrator needs to approve your account before you can access the service.",
-    "hint": "Please contact your administrator to get your account approved.",
+    "hint": "Ask your administrator to approve your account.",
     "ssoHint": "You signed in with single sign-on. Once an administrator assigns your role, sign out and sign in again.",
     "logout": "Sign out",
     "ssoGroupHint": "You signed in with single sign-on, and your role comes from your groups at the identity provider. Ask an administrator to add you to a group there, then sign out and sign in again."
@@ -3605,18 +3631,19 @@
     "terminalLimit": "This account already has as many terminals open on this server as it may. Close one, then reconnect.",
     "followLimit": "Not followed: this account already follows as many logs on this server as it may. Stop one it follows elsewhere, then open this one again.",
     "terminalServerLimit": "This server already has as many terminals and followed logs open as it may, for all accounts together. Reconnect in a while.",
-    "followServerLimit": "Not followed: this server already has as many terminals and followed logs open as it may, for all accounts together. Open this one again in a while."
+    "followServerLimit": "Not followed. This server already has as many terminals and followed logs open as it may, for all accounts together. Open this one again in a while."
   },
   "login": {
     "sessionEnded": "Your session ended: your account or access may have changed, or the session timed out. Sign in again.",
     "errors": {
-      "passwordMismatch": "Passwords do not match.",
-      "loginFailed": "Failed to sign in.",
+      "passwordMismatch": "The passwords differ. Type the same one twice.",
+      "badCredentials": "Could not sign in. Check your email and password.",
+      "loginFailed": "Could not sign in. Try again in a moment.",
       "lockoutHint": "Repeated failures lock the account for a while. Check the password, then wait a few minutes before trying again.",
-      "registerFailed": "Failed to create account.",
-      "ssoFailed": "Single sign-on failed. Please try again.",
+      "registerFailed": "Could not create the account. Try again in a moment.",
+      "ssoFailed": "Single sign-on failed. Try again.",
       "ssoAccountConflict": "An account with this name already exists and signs in with its password. Ask an administrator.",
-      "ssoDenied": "Sign-in was cancelled or refused by the identity provider.",
+      "ssoDenied": "The identity provider cancelled or refused the sign-in. Try again.",
       "ssoDomain": "This email domain is not allowed to sign in.",
       "ssoEmailUnverified": "The identity provider has not verified this email address.",
       "ssoEmailInvalid": "This name cannot be used for an account: it may not contain a colon, a space or a control character.",
@@ -3646,7 +3673,6 @@
       "password": "Password",
       "selectTeam": "Select team",
       "confirmPassword": "Confirm password",
-      "processing": "Processing...",
       "submitLogin": "Sign in",
       "submitRegister": "Create account"
     },
@@ -3673,10 +3699,10 @@
     "external": {
       "title": "Kubeconfig",
       "upload": "Upload file",
-      "placeholder": "Paste kubeconfig content here..."
+      "placeholder": "Paste kubeconfig content here…"
     },
     "submit": "Continue",
-    "submitLoading": "Applying...",
+    "submitLoading": "Applying…",
     "steps": {
       "validate": "Validate",
       "save": "Save config",
@@ -3685,14 +3711,14 @@
     },
     "applying": {
       "title": "Applying cluster setup",
-      "subtitle": "Waiting for cluster connection...",
-      "waiting": "Waiting for cluster connection...",
-      "retry": "Retrying connection...",
+      "subtitle": "Waiting for cluster connection…",
+      "waiting": "Waiting for cluster connection…",
+      "retry": "Retrying connection…",
       "desc": "This may take up to 2 minutes."
     },
     "errors": {
-      "failed": "Failed to apply setup.",
-      "timeout": "Cluster connection timed out. Please check the kubeconfig and try again.",
+      "failed": "Could not apply the setup. Try again.",
+      "timeout": "The cluster connection timed out. Check the kubeconfig and try again.",
       "timeoutInCluster": "Connecting to this cluster timed out. Check that the Kubeast pods are running, then try again."
     },
     "wizard": {
@@ -3708,9 +3734,9 @@
       "apiKeyHint": "Name of the ai-service environment variable that holds the key (Helm values ai.*ApiKey or a Secret via ai.apiKeysSecret). Keys are never stored in the database.",
       "baseUrl": "Base URL",
       "test": "Test connection",
-      "skip": "Skip — use defaults",
+      "skip": "Skip: use defaults",
       "save": "Save & continue",
-      "saving": "Saving...",
+      "saving": "Saving…",
       "noToolCalling": "This model does not support tool calling (Function Calling)."
     }
   },
@@ -3731,14 +3757,14 @@
       "read": "Read",
       "layout": "Layout",
       "draw": "Draw",
-      "summary": "{{n}} runs · mean {{mean}} · min {{min}} · max {{max}}"
+      "summary": "Runs: {{n}} · mean {{mean}} · min {{min}} · max {{max}}"
     },
     "noMatch": "Nothing matched, so there is nothing to show with related boxes.",
     "pathMore": "{{n}} more",
     "namespacesChosen": "{{first}} +{{more}}",
     "title": "Resource Graph",
     "allNamespaces": "All namespaces",
-    "search": "Search resources...",
+    "search": "Search resources…",
     "filter": "Filter",
     "legend": "Legend",
     "edgeType": {
@@ -3767,7 +3793,7 @@
     "noData": "No resources found.",
     "emptyDesc1": "Visualize relationships between Kubernetes resources as a graph.",
     "emptyDesc2": "Deployment → ReplicaSet → Pod, Service → Pod, Ingress → Service,",
-    "emptyDesc3": "PVC → PV → StorageClass, and more — see all relationships at a glance.",
+    "emptyDesc3": "PVC → PV → StorageClass, and more. See all relationships at a glance.",
     "featureGroupingTitle": "Grouping",
     "featureGroupingDesc": "Group by Namespace /\nNode / Instance",
     "featureFilteringTitle": "Filtering",
@@ -3846,8 +3872,8 @@
         "no_tcp_metric": "The cluster's Hubble TCP metric is missing or has no workload labels: only drops are drawn.",
         "no_drop_metric": "The cluster's Hubble drop metric is missing or has no workload labels: drops are not drawn.",
         "counted_at_both_ends": "The metric has no traffic_direction label: a connection seen at both ends counts twice.",
-        "pods_only_no_outside": "The metric names pods only and cannot tell a Service's address from one outside the pods: connections leaving towards an unnamed address are not drawn.",
-        "drop_peer_unnamed": "The drop metric names one side of a drop only — the pod on the node that saw it (Retina without remote context) — so the other side is shown as not named, not as outside the pods."
+        "pods_only_no_outside": "The metric names pods only and cannot tell a Service's address from one outside the pods. So connections leaving towards an unnamed address are not drawn.",
+        "drop_peer_unnamed": "The drop metric names one side of a drop only: the pod on the node that saw it (Retina without remote context). The other side is shown as not named, not as outside the pods."
       },
       "redacted": "Peers outside your namespaces show their namespace only.",
       "selfLoops": "{{n}} lines inside one workload are not drawn.",
@@ -3870,7 +3896,7 @@
       "hits": "{{n}} match",
       "legend": "Pod group (healthy, same lines)",
       "expandAllTitle": "Draw every pod",
-      "expandAllMessage": "The graph will draw {{n}} pods one by one, which can be slow.",
+      "expandAllMessage": "Pods the graph will draw one by one: {{n}}. This can be slow.",
       "expandAllConfirm": "Draw them",
       "count": "{{pods}} pods ({{groups}} groups · {{apart}} apart)",
       "countPlain": "{{pods}} pods",
@@ -3885,16 +3911,16 @@
     "title": "Advanced Search",
     "subtitle": "Search across Kubernetes resources using JavaScript expressions",
     "selectResources": "Select resources",
-    "filterResources": "Filter resources...",
+    "filterResources": "Filter resources…",
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "allNamespaces": "All namespaces",
-    "queryPlaceholder": "Search resources by JavaScript expression...",
-    "searching": "Searching...",
+    "queryPlaceholder": "Search resources by JavaScript expression…",
+    "searching": "Searching…",
     "resultsCount": "{{count}} results",
     "resultsCount_one": "{{count}} result",
     "outOf": "(out of {{total}})",
-    "loading": "Loading resources...",
+    "loading": "Loading resources…",
     "loaded": "{{count}} items loaded",
     "loaded_one": "{{count}} item loaded",
     "refresh": "Refresh",
@@ -3929,7 +3955,7 @@
     "minute": "minute",
     "minutes": "minutes",
     "save": "Save",
-    "truncated": "{{types}}: the first {{limit}} only — choose a namespace to search the rest",
+    "truncated": "{{types}}: the first {{limit}} only: choose a namespace to search the rest",
     "someErrors": "{{count}} failed",
     "stale": "{{types}}: not read again, showing the objects of the earlier read",
     "stoppedAt": "stopped after {{count}}: {{error}}",
@@ -3940,14 +3966,15 @@
     "copy": "Copy",
     "edit": "Edit",
     "apply": "Apply",
-    "applying": "Applying...",
+    "applying": "Applying…",
     "cancel": "Cancel",
     "error": "Error",
     "readonly": "Read-only",
     "editHint": "Edit YAML",
     "applied": "Applied",
-    "refreshing": "Refreshing... ({{count}} loaded)",
-    "loadingData": "Loading {{count}} resource types...",
+    "refreshing": "Refreshing… ({{count}} loaded)",
+    "loadingData": "Loading {{count}} resource types…",
+    "loadingData_one": "Loading {{count}} resource type…",
     "loadingHint": "This may take a while if there are many resources.",
     "manual": "Manual",
     "examplesAll": "All",
@@ -3968,13 +3995,14 @@
   "serviceAccountsPage": {
     "title": "ServiceAccounts",
     "subtitle": "Manage ServiceAccounts across namespaces.",
-    "searchPlaceholder": "Search by name or namespace...",
+    "searchPlaceholder": "Search by name or namespace…",
     "allNamespaces": "All namespaces",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create ServiceAccount",
     "createTitle": "Create ServiceAccount from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "withPullSecrets": "With image pull Secrets"
@@ -3993,13 +4021,14 @@
   "rolesPage": {
     "title": "Roles",
     "subtitle": "Manage Roles across namespaces.",
-    "searchPlaceholder": "Search by name or namespace...",
+    "searchPlaceholder": "Search by name or namespace…",
     "allNamespaces": "All namespaces",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create Role",
     "createTitle": "Create Role from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "totalRules": "Total rules"
@@ -4018,13 +4047,14 @@
   "roleBindingsPage": {
     "title": "RoleBindings",
     "subtitle": "Manage RoleBindings across namespaces.",
-    "searchPlaceholder": "Search by name, namespace, or role ref...",
+    "searchPlaceholder": "Search by name, namespace, or role ref…",
     "allNamespaces": "All namespaces",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create RoleBinding",
     "createTitle": "Create RoleBinding from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "totalSubjects": "Total subjects"
@@ -4044,12 +4074,13 @@
   "clusterRolesPage": {
     "title": "ClusterRoles",
     "subtitle": "Manage ClusterRoles across the cluster.",
-    "searchPlaceholder": "Search by name...",
+    "searchPlaceholder": "Search by name…",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create ClusterRole",
     "createTitle": "Create ClusterRole from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "totalRules": "Total rules"
@@ -4063,12 +4094,13 @@
   "clusterRoleBindingsPage": {
     "title": "ClusterRoleBindings",
     "subtitle": "Manage ClusterRoleBindings across the cluster.",
-    "searchPlaceholder": "Search by name or role ref...",
+    "searchPlaceholder": "Search by name or role ref…",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create ClusterRoleBinding",
     "createTitle": "Create ClusterRoleBinding from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "totalSubjects": "Total subjects"
@@ -4083,13 +4115,14 @@
   "configMapsPage": {
     "title": "ConfigMaps",
     "subtitle": "Manage ConfigMaps across namespaces.",
-    "searchPlaceholder": "Search by name or namespace...",
+    "searchPlaceholder": "Search by name or namespace…",
     "allNamespaces": "All namespaces",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create ConfigMap",
     "createTitle": "Create ConfigMap from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "totalKeys": "Total data keys"
@@ -4108,15 +4141,16 @@
   "secretsPage": {
     "title": "Secrets",
     "subtitle": "Manage Secrets across namespaces.",
-    "searchPlaceholder": "Search by name, namespace, or type...",
+    "searchPlaceholder": "Search by name, namespace, or type…",
     "allNamespaces": "All namespaces",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create Secret",
     "createTitle": "Create Secret from YAML",
-    "forbidden": "You do not have permission to view Secret in this cluster.",
+    "forbidden": "You do not have permission to view Secrets in this cluster. Ask an administrator for access.",
     "protected": "This namespace holds Kubeast's own credentials, so only a global admin can read its Secrets.",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "opaque": "Opaque"
@@ -4140,7 +4174,7 @@
     "immutable": "Immutable",
     "dataKeys": "Data keys",
     "data": "Data",
-    "searchKeys": "Search keys...",
+    "searchKeys": "Search keys…",
     "ownerReferences": "Owner references",
     "maskedHint": "Values are hidden without the resource.secret.reveal permission.",
     "yamlMaskedNote": "A value shown as *** stays as it is when you save, as long as its line is there. To change one, write the new value over it. To remove one, delete its line.",
@@ -4149,12 +4183,13 @@
   "crdPage": {
     "title": "CustomResourceDefinitions",
     "subtitle": "Manage CustomResourceDefinitions registered in the cluster.",
-    "searchPlaceholder": "Search by name, group, or kind...",
+    "searchPlaceholder": "Search by name, group, or kind…",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "create": "Create CRD",
     "createTitle": "Create CRD from YAML",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "stats": {
       "total": "Total",
       "namespaced": "Namespaced",
@@ -4174,7 +4209,7 @@
     "readNamespaces": "Read only in the namespaces you may use: {{namespaces}}. Objects elsewhere, such as an Argo CD namespace outside them, are not listed.",
     "openInArgo": "Open {{name}} in Argo CD",
     "refresh": "Refresh",
-    "search": "Search by name, namespace or project...",
+    "search": "Search by name, namespace or project…",
     "facet": { "sync": "Sync", "health": "Health", "ready": "Ready", "phase": "Phase" },
     "col": {
       "namespace": "Namespace",
@@ -4203,6 +4238,7 @@
     "refused": "You do not have permission to view this list: {{reason}}",
     "readFailed": "Could not read the list: {{reason}}",
     "truncated": "Only the first {{count}} objects are listed.",
+    "truncated_one": "Only the first {{count}} object is listed.",
     "notLive": "This list does not update by itself past {{max}} objects. Use Refresh."
   },
   "statusFacets": {
@@ -4211,11 +4247,12 @@
   "crInstancesPage": {
     "title": "Custom Resource Instances",
     "subtitle": "Browse all custom resource instances across CRDs.",
-    "searchPlaceholder": "Search by name, namespace, kind, or group...",
+    "searchPlaceholder": "Search by name, namespace, kind, or group…",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
     "allKinds": "All kinds",
-    "matchCount": "{{count}} result(s) match.",
+    "matchCount": "{{count}} results match.",
+    "matchCount_one": "{{count}} result matches.",
     "notLive": "These rows do not update live. Choose a kind of up to {{max}} objects to follow it, or refresh.",
     "stats": {
       "total": "Total instances",
@@ -4246,7 +4283,7 @@
     "storedVersions": "Stored versions",
     "conditions": "Conditions",
     "subresources": "Subresources",
-    "searchInstances": "Search instances..."
+    "searchInstances": "Search instances…"
   },
   "crInstanceInfo": {
     "basicInfo": "Basic info",
@@ -4262,11 +4299,11 @@
   "cronjob": {
     "suspend": "Suspend",
     "resume": "Resume",
-    "suspendSuccess": "CronJob suspended",
-    "resumeSuccess": "CronJob resumed",
+    "suspendSuccess": "Suspended the CronJob.",
+    "resumeSuccess": "Resumed the CronJob.",
     "runNow": "Run now",
-    "runNowConfirm": "Are you sure you want to trigger a manual job from this CronJob?",
-    "runNowSuccess": "Job {{name}} created",
+    "runNowConfirm": "Run a Job from this CronJob now?",
+    "runNowSuccess": "Created Job {{name}}",
     "runNowFailed": "Job not created: {{reason}}",
     "ownedJobs": "Jobs",
     "jobName": "Name",
@@ -4275,7 +4312,7 @@
     "jobDuration": "Duration"
   },
   "revisionDiff": {
-    "loading": "Reading the revisions...",
+    "loading": "Reading the revisions…",
     "failed": "The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.",
     "heading": "Pod template: revision {{from}} to revision {{to}}",
     "identical": "The two pod templates are the same.",
@@ -4295,7 +4332,7 @@
     "current": "Current",
     "confirm": "Rollback",
     "cancel": "Cancel",
-    "success": "Rollback to revision {{revision}} initiated"
+    "success": "Started the rollback to revision {{revision}}"
   },
   "workloadActions": {
     "column": "Actions",
@@ -4304,7 +4341,7 @@
     "restart": {
       "label": "Restart",
       "title": "Restart {{kind}}",
-      "what": "Every pod of {{kind}} {{namespace}}/{{name}} is replaced, as its update strategy rolls them: the pod template gets kubectl.kubernetes.io/restartedAt with the time now, as kubectl rollout restart sets it.",
+      "what": "Every pod of {{kind}} {{namespace}}/{{name}} is replaced, as its update strategy rolls them. The pod template gets kubectl.kubernetes.io/restartedAt with the time now, as kubectl rollout restart sets it.",
       "paused": "This Deployment is paused, so it cannot be restarted. Resume its rollout first.",
       "done": "{{kind}} {{name}} is restarting."
     },
@@ -4356,12 +4393,12 @@
     "warningEvents": "Warning Events",
     "rollouts": "Rollouts",
     "aiSummary": "AI summary",
-    "summarizing": "Summarizing...",
+    "summarizing": "Summarizing…",
     "noEvents": "No events in this period.",
     "noEventsHint": "K8s events typically have a ~1 hour TTL. Older events may not be available.",
     "revision": "Revision",
     "changeCause": "Change cause",
-    "repeated": "{{count}} times",
+    "repeated": "seen {{count}}×",
     "resourceFilter": "Resource kind",
     "refresh": "Refresh",
     "closeSummary": "Close summary",
@@ -4376,8 +4413,8 @@
     "teamTitle": "Team",
     "teamSubtitle": "Teams / Groups",
     "nameLabel": "Team name",
-    "inputPlaceholder": "Enter name...",
-    "searchPlaceholder": "Search teams by name...",
+    "inputPlaceholder": "Enter name…",
+    "searchPlaceholder": "Search teams by name…",
     "add": "Add",
     "addError": "Not added: {{reason}}",
     "nameRequired": "Enter a team name.",
@@ -4394,7 +4431,7 @@
     "ssoTitle": "Made from the sign-in group {{group}}",
     "groupValue": "Sign-in group: {{group}}",
     "membersError": "Could not read the members: {{reason}}",
-    "membersLoading": "Reading the members...",
+    "membersLoading": "Reading the members…",
     "membersTruncated": "Showing {{shown}} of {{total}} members.",
     "close": "Close",
     "col": {
@@ -4443,7 +4480,7 @@
         "admin": "Admin"
       },
       "permission": {
-        "resource_pod_debug": "Debug containers (adds a container to a pod that runs as the target program's user, so it can read that program's environment and files, Secrets included, and stop it; not in Read or Write; Admin holds it)",
+        "resource_pod_debug": "Debug containers. Adds a container to a pod that runs as the target program's user. It can read that program's environment and files, Secrets included, and stop it. Not in Read or Write; Admin holds it.",
         "all": "All permissions",
         "menu_all": "All menus",
         "menu_dashboard": "Core menus (Overview, Cluster View, Monitoring, Alerts, Cost, AI Chat …)",
@@ -4458,8 +4495,8 @@
         "menu_configuration": "Configuration",
         "menu_admin": "Admin",
         "resource_all_all": "All resources, every action",
-        "resource_all_read": "Opens the lists and details of every kind, and Pod logs, log search, Alerts, Helm, Cost, Policy Reports and network reads. The cluster's RBAC still decides what the role's group sees.",
-        "resource_objects_read": "Lists and details of every kind, without Pod logs, log search, Alerts, Helm, Cost, Policy Reports or network reads. Without this or All resources: read a role's screens read nothing.",
+        "resource_all_read": "Opens the lists and details of every kind. Also opens Pod logs, log search, Alerts, Helm, Cost, Policy Reports and network reads. The cluster's RBAC still decides what the role's group sees.",
+        "resource_objects_read": "Lists and details of every kind, without Pod logs, log search, Alerts, Helm, Cost, Policy Reports or network reads. A role's screens need this or All resources: read to read anything.",
         "resource_all_create": "All resources: create",
         "resource_all_edit": "All resources: edit",
         "resource_all_delete": "All resources: delete",
@@ -4500,7 +4537,7 @@
         "ai_tool_dashboards_import_grafana": "Import a Grafana dashboard from the chat once approved (also needs changing the dashboards)",
         "ai_tool_dashboards_assist": "The panel editor's AI help: fix or write a query, change a unit or threshold, explain a panel; it fills the draft and saves nothing (also needs viewing the dashboards, and changing them for the actions)",
         "ai_tool_dashboards_analysis": "Read tool: a panel's chosen range against the range before it, worked out by code with no model call (also needs viewing the dashboards)",
-        "ai_tool_dashboards_guided": "Guided checks: a symptom's steps pressed one at a time from the alert window, each reading at most four queries and asking the model once (also needs viewing the dashboards)",
+        "ai_tool_dashboards_guided": "Guided checks: a symptom's steps are pressed one at a time from the alert window. Each reads at most four queries and asks the model once (also needs viewing the dashboards).",
         "ai_tool_all": "All AI tools (each call also needs the permission its screen asks for)",
         "ai_tool_get_cluster_overview": "Read tool: cluster overview",
         "ai_tool_get_pod_metrics": "Read tool: pod metrics",
@@ -4607,7 +4644,7 @@
       }
     },
     "viewUsers": "View users with this role",
-    "searchPlaceholder": "Search roles by name, description or permission...",
+    "searchPlaceholder": "Search roles by name, description or permission…",
     "sessionNotice": "Saving this ends the sessions and API key tokens of the people holding this role, so they sign in again. You too, if you hold it.",
     "menuNote": "Hides the group in the sidebar. Its screens and the AI's reads stay open: the permissions below and the cluster decide those.",
     "usersWithRole": "Users with this global (account-level) role",
@@ -4630,8 +4667,8 @@
     "subtitle": "Inspect and manage Helm releases installed in the cluster.",
     "refresh": "Refresh",
     "allNamespaces": "All namespaces",
-    "searchPlaceholder": "Search release or chart name...",
-    "matchCount": "{{count}} release(s) match.",
+    "searchPlaceholder": "Search release or chart name…",
+    "matchCount": "{{count}} releases match.",
     "forbidden": "Helm keeps release records in Secrets, and your role in this cluster cannot read Secrets (Read cannot). Viewing releases needs Write or a role that reads Secrets.",
     "protected": "Helm keeps release records in Secrets, and this namespace holds Kubeast's own credentials, so only a global admin can read them.",
     "stats": {
@@ -4700,14 +4737,14 @@
     "rollback": {
       "button": "Rollback",
       "title": "Rollback to revision {{rev}}",
-      "subtitle": "{{namespace}}/{{name}} — review the diff before applying",
+      "subtitle": "{{namespace}}/{{name}}: review the diff before applying",
       "noChange": "The manifests of these two revisions read the same. Rolling back still records a new revision with that revision's values.",
       "noChangeMasked": "The manifests of these two revisions read the same as far as you can see: values hidden from you are not compared here. Rolling back still records a new revision with that revision's values.",
       "cancel": "Cancel",
       "apply": "Apply rollback",
-      "applying": "Rolling back...",
-      "dryRunFailed": "dry-run failed",
-      "rollbackFailed": "rollback failed",
+      "applying": "Rolling back…",
+      "dryRunFailed": "The preview (dry run) failed. Try again.",
+      "rollbackFailed": "The rollback failed. Check the release history.",
       "done": "Rolled back {{name}} to revision {{revision}}"
     },
     "upgrade": {
@@ -4715,27 +4752,27 @@
       "cancel": "Cancel",
       "preview": "Preview changes (dry-run)",
       "title": "Values upgrade preview",
-      "subtitle": "{{namespace}}/{{name}} — chart version unchanged; values only",
+      "subtitle": "{{namespace}}/{{name}}: chart version unchanged; values only",
       "noChange": "No changes will be applied.",
       "apply": "Apply upgrade",
-      "applying": "Upgrading...",
-      "dryRunFailed": "dry-run failed",
-      "upgradeFailed": "upgrade failed",
+      "applying": "Upgrading…",
+      "dryRunFailed": "The preview (dry run) failed. Try again.",
+      "upgradeFailed": "The upgrade failed. Check the release history.",
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",
       "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart.",
-      "done": "Upgraded {{name}}"
+      "done": "Upgraded {{name}}."
     },
     "test": {
       "button": "Run tests",
       "title": "Test release \"{{name}}\"",
       "subtitle": "Executes the chart's helm test hooks (usually Pods).",
-      "running": "Running tests...",
+      "running": "Running tests…",
       "passed": "All tests passed",
-      "failed": "Tests failed — see per-hook details below",
+      "failed": "Tests failed: see per-hook details below",
       "noHooks": "This chart defines no test hooks.",
-      "runFailed": "test failed"
+      "runFailed": "Could not run the test. Try again."
     },
     "uninstall": {
       "button": "Uninstall",
@@ -4746,9 +4783,9 @@
       "confirmLabel": "Type the release name \"{{name}}\" to confirm.",
       "cancel": "Cancel",
       "apply": "Uninstall",
-      "applying": "Uninstalling...",
-      "dryRunFailed": "dry-run failed",
-      "uninstallFailed": "uninstall failed"
+      "applying": "Uninstalling…",
+      "dryRunFailed": "The preview (dry run) failed. Try again.",
+      "uninstallFailed": "Could not uninstall. Check the release status."
     },
     "error": {
       "notFound": "Cluster {{cluster}} has no release {{name}} in namespace {{namespace}}. Pick another cluster or find it in the release list.",
@@ -4760,7 +4797,7 @@
   },
   "floatingChat": {
     "title": "AI Chat",
-    "failed": "AI Chat stopped on an error and is not shown.",
+    "failed": "AI Chat could not be drawn. Reload the page.",
     "openAriaLabel": "Open AI Chat",
     "openTitle": "Open AI Chat ({{shortcut}})",
     "closeAriaLabel": "Close",
@@ -4768,12 +4805,12 @@
     "copied": "Copied",
     "currentPage": "Current page: {{title}}",
     "contextIncluded": "Current page context included",
-    "sessionLoading": "Preparing session...",
-    "statusAnswering": "Writing the answer...",
+    "sessionLoading": "Preparing session…",
+    "statusAnswering": "Writing the answer…",
     "statusAnswered": "The answer is complete.",
     "emptyHint": "Ask a question about the current page.",
     "emptyExamples": "e.g. \"What's this?\", \"Any issues?\", \"Why is this?\"",
-    "inputPlaceholder": "Ask about this page...",
+    "inputPlaceholder": "Ask about this page…",
     "sendAriaLabel": "Send",
     "stopAriaLabel": "Stop",
     "suggestedLabel": "Suggestions",
@@ -4829,7 +4866,7 @@
     "switching": "Switching to {{cluster}}…",
     "stores": {
       "find": "Find in the cluster",
-      "finding": "Reading the cluster's Services...",
+      "finding": "Reading the cluster's Services…",
       "findRefused": "The cluster does not let you list its Services: {{reason}} Type the Service by hand.",
       "findNone": "No Service looks like a store of this signal. Type the Service by hand.",
       "findNote": "Found by name and port only. Nothing was connected to yet: use Check connection after saving.",
@@ -4849,7 +4886,7 @@
       "name": "Name",
       "mode": "Mode",
       "apiServer": "API server",
-      "searchPlaceholder": "Search clusters by name, API server or creator...",
+      "searchPlaceholder": "Search clusters by name, API server or creator…",
       "health": "Health",
       "healthChecked": "Checked {{time}}",
       "testPassed": "Test passed",
@@ -4889,7 +4926,7 @@
       "title": "Register cluster",
       "external": "External",
       "self": "This cluster (self)",
-      "selfDockerDisabled": "Not available in docker mode",
+      "selfDockerDisabled": "Not available in docker mode.",
       "displayName": "Display name",
       "upload": "Upload",
       "apiServerOptional": "API server URL (optional)",
@@ -4897,7 +4934,7 @@
       "execHint": "EKS: register an exec kubeconfig (aws-iam-authenticator) with no static credentials; only allow-listed plugins run.",
       "test": "Test connection",
       "testFailed": "Failed",
-      "selfWarning": "Registers the in-cluster ServiceAccount as a managed cluster — this may be a production cluster. Confirm the ServiceAccount permissions.",
+      "selfWarning": "Registers the in-cluster ServiceAccount as a managed cluster: this may be a production cluster. Confirm the ServiceAccount permissions.",
       "submit": "Register",
       "prepare": {
         "title": "Prepare the cluster",
@@ -4908,7 +4945,7 @@
         "download": "Download",
         "apply": "Then run",
         "credentialHint": "The last command writes kubeast-kubeconfig.yaml; paste it into the kubeconfig box. It holds a token that does not expire: keep the file private.",
-        "eks": "EKS: the access entry for the role this kubeconfig uses, to run with the RBAC",
+        "eks": "EKS: the access entry for the role this kubeconfig uses, to run with the RBAC.",
         "version": "Rendered by chart",
         "selfNote": "The chart applies the RBAC to the cluster Kubeast runs in; there is nothing to prepare here."
       },
@@ -4920,7 +4957,7 @@
         "run": "Run on your computer",
         "once": "The code works once and ends at {{time}}. It is shown here only; make a new command if you lose it.",
         "noCommand": "This address cannot be put in a command. Open Kubeast at its https address.",
-        "waiting": "Waiting for the script...",
+        "waiting": "Waiting for the script…",
         "failed": "Not registered: {{reason}}",
         "failedAgain": "Run the script again with the same command.",
         "receivedLead": "The script handed over this server:",
@@ -4928,10 +4965,11 @@
         "hostChanged": "This is not the server of the earlier try: {{earlier}}",
         "confirm": "Register it only if this is the cluster you meant.",
         "register": "Register this server",
-        "registering": "Registering...",
+        "registering": "Registering…",
         "registered": "Registered.",
         "expired": "The code ended. Make a new command.",
         "pollFailing": "Kubeast did not answer the last {{count}} checks. This window keeps trying; the script may have gone on.",
+        "pollFailing_one": "Kubeast did not answer the last {{count}} check. This window keeps trying; the script may have gone on.",
         "refused404": "Kubeast does not know this code any more. Make a new command.",
         "refused409": "The code is not in the received state now. Wait for the script, or run it again.",
         "refused410": "The code was used or has expired. Make a new command.",
@@ -4960,7 +4998,7 @@
       "usersError": "Could not read the users: {{reason}}",
       "changeError": "Not changed: {{reason}}",
       "roleSet": "Set {{user}}: {{role}}",
-      "removed": "Removed {{user}}"
+      "removed": "Removed {{user}}."
     },
     "edit": {
       "rbac": {
@@ -4972,11 +5010,11 @@
         "url": "URL",
         "urlPlaceholder": "https://metrics.example.com/prometheus",
         "label": "Cluster label value",
-        "labelHint": "The {{name}} label the store puts on this cluster's series — with a URL, here or chart-wide, every query gets {{name}}=\"value\"; a Service is read as it is, without the label. Leave empty when the store holds only this cluster.",
+        "labelHint": "The {{name}} label the store puts on this cluster's series. With a URL, here or chart-wide, every query gets {{name}}=\"value\". A Service is read as it is, without the label. Leave empty when the store holds only this cluster.",
         "tenant": "Tenant (X-Scope-OrgID)",
         "tenantHint": "For a Grafana Mimir with multi-tenancy on, sent with the URL above; tenants joined by | are read together when its tenant federation is on. Leave empty otherwise.",
         "auth": "Authentication",
-        "authKeep": "Set — kept unless changed",
+        "authKeep": "Set: kept unless changed",
         "authNone": "None",
         "authBearer": "Bearer token",
         "authBasic": "Basic (username / password)",
@@ -4985,13 +5023,13 @@
         "username": "Username",
         "password": "Password",
         "check": "Check connection",
-        "checking": "Checking...",
-        "resultExternal": "External store {{endpoint}} — {{state}}",
+        "checking": "Checking…",
+        "resultExternal": "External store {{endpoint}}: {{state}}",
         "service": "Service in the cluster",
-        "serviceHint": "namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus), read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.",
+        "serviceHint": "namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus). It is read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.",
         "serviceInvalid": "Use namespace/service:port[/path], for example monitoring/prometheus:9090.",
         "serviceValue": "A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.",
-        "resultConfigured": "Service {{endpoint}} — {{state}}",
+        "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "Found inside the cluster: {{endpoint}}",
         "resultNone": "No Prometheus: {{message}}",
         "ok": "OK",
@@ -5005,7 +5043,7 @@
       },
       "traceStore": {
         "title": "Trace store",
-        "hint": "Leave everything empty to read the deployment's trace store (features.traceStore). Pick a kind and enter an address when this cluster's traces live in another Tempo, Jaeger or VictoriaTraces — it is used for this cluster only.",
+        "hint": "Leave everything empty to read the deployment's trace store (features.traceStore). When this cluster's traces live in another Tempo, Jaeger or VictoriaTraces, pick a kind and enter an address. It is used for this cluster only.",
         "kind": "Trace store kind",
         "kindNone": "Deployment's store",
         "kindTempo": "Tempo",
@@ -5013,7 +5051,7 @@
         "kindVt": "VictoriaTraces",
         "url": "URL",
         "service": "Or a Service in the cluster",
-        "serviceHint": "namespace/service:port, https: before the name for TLS, read through the cluster's API server as the person reading, who needs get on that Service's services/proxy.",
+        "serviceHint": "namespace/service:port, https: before the name for TLS. It is read through the cluster's API server as the person reading. That person needs get on the Service's services/proxy.",
         "serviceInvalid": "Use namespace/[https:]service:port[/path], for example tracing/tempo:3200.",
         "serviceWithUrl": "Name the store by its URL or by its Service, not both: clear one of them.",
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none.",
@@ -5023,38 +5061,38 @@
         "tenantHintJaeger": "Jaeger takes no tenant: leave it empty.",
         "tenantHintVt": "For VictoriaTraces: AccountID, or AccountID:ProjectID (numbers). Empty = 0:0.",
         "value": "Cluster attribute value",
-        "valueHint": "The value of the cluster attribute (k8s.cluster.name) this cluster's spans carry in that store — every read is limited to it.",
+        "valueHint": "The value of the cluster attribute (k8s.cluster.name) this cluster's spans carry in that store: every read is limited to it.",
         "valueRequired": "Enter the cluster attribute value: every read of this cluster is limited to it.",
         "auth": "Authentication"
       },
       "logSearch": {
         "title": "Log search",
-        "hint": "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki — it is used for this cluster only.",
+        "hint": "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki: it is used for this cluster only.",
         "url": "URL",
         "urlPlaceholder": "https://loki.example.com",
         "urlPlaceholderVl": "https://victorialogs.example.com",
         "servicePlaceholderVl": "victorialogs/victorialogs:9428",
-        "hintVl": "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another VictoriaLogs — it is used for this cluster only.",
+        "hintVl": "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another VictoriaLogs: it is used for this cluster only.",
         "tenantVl": "Tenant (AccountID[:ProjectID])",
         "tenantHintVl": "For VictoriaLogs with tenants: AccountID, or AccountID:ProjectID (numbers). Empty = 0:0.",
         "kind": "Log store kind",
         "kindDefault": "Deployment default ({{kind}})",
         "kindLoki": "Loki",
         "kindVl": "VictoriaLogs",
-        "serviceHintVl": "namespace/service:port, https: before the name for TLS (victorialogs/https:victorialogs:9428), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its VictoriaLogs holds this cluster's logs.",
+        "serviceHintVl": "namespace/service:port, https: before the name for TLS (victorialogs/https:victorialogs:9428). It is read through the cluster's API server as the person searching. That person needs get on the Service's services/proxy. Its VictoriaLogs holds this cluster's logs.",
         "serviceInvalidVl": "Use namespace/[https:]service:port[/path], for example victorialogs/victorialogs:9428.",
         "tenant": "Tenant (X-Scope-OrgID)",
         "tenantHint": "For a multi-tenant Loki. Leave empty otherwise.",
         "label": "Cluster label value",
-        "labelHint": "The {{name}} label this cluster's streams carry in that store — every query gets {{name}}=\"value\". Leave empty when the store holds only this cluster.",
+        "labelHint": "The {{name}} label this cluster's streams carry in that store. Every query gets {{name}}=\"value\". Leave empty when the store holds only this cluster.",
         "auth": "Authentication",
         "check": "Check connection",
-        "resultCluster": "This cluster's store {{endpoint}} — {{state}}",
-        "resultGlobal": "Deployment store {{endpoint}} — {{state}}",
+        "resultCluster": "This cluster's store {{endpoint}}: {{state}}",
+        "resultGlobal": "Deployment store {{endpoint}}: {{state}}",
         "resultNone": "No log store: {{message}}",
-        "resultService": "Service {{endpoint}} through the cluster's API server — {{state}}",
+        "resultService": "Service {{endpoint}} through the cluster's API server: {{state}}",
         "service": "Or a Service in the cluster",
-        "serviceHint": "namespace/service:port, https: before the name for TLS (loki/https:loki-gateway:443), read through the cluster's API server as the person searching, who needs get on that Service's services/proxy. Its Loki holds this cluster's logs.",
+        "serviceHint": "namespace/service:port, https: before the name for TLS (loki/https:loki-gateway:443). It is read through the cluster's API server as the person searching. That person needs get on the Service's services/proxy. Its Loki holds this cluster's logs.",
         "serviceInvalid": "Use namespace/[https:]service:port[/path], for example loki/loki:3100.",
         "serviceWithUrl": "Name the store by its URL or by its Service, not both: clear one of them.",
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
@@ -5063,9 +5101,9 @@
         "name": "Not saved yet: the display name is empty.",
         "promAuth": "Not saved yet: the Prometheus authentication has no credentials.",
         "promService": "Not saved yet: the Prometheus Service is not in namespace/service:port form.",
-        "promUrl": "Not saved yet: the Prometheus URL is not valid.",
+        "promUrl": "Not saved yet: fix the Prometheus URL.",
         "lsAuth": "Not saved yet: the log search authentication has no credentials.",
-        "lsUrl": "Not saved yet: the log search URL is not valid.",
+        "lsUrl": "Not saved yet: fix the log search URL.",
         "lsService": "Not saved yet: the log search Service is wrong (see its hint).",
         "trace": "Not saved yet: the Trace store needs a fix (see its hint).",
         "labelNames": "Not saved yet: a name under Label names is not valid (see its hint)."
@@ -5078,7 +5116,7 @@
         "logsKind": "Store kind",
         "podInMetadata": "Pod in structured metadata",
         "problem": {
-          "chars": "Not a name this store takes: letters, digits and _ only, starting with a letter or _ (VictoriaLogs and trace attributes also take a dot).",
+          "chars": "Not a name this store takes. Use letters, digits and _ only, starting with a letter or _. VictoriaLogs and trace attributes also take a dot.",
           "reserved": "Names starting with __ are reserved.",
           "long": "At most 100 characters.",
           "same": "Another field here has the same name.",
@@ -5095,8 +5133,8 @@
   "admin": {
     "userClusterRoles": {
       "title": "Cluster access",
-      "denyNote": "The user only sees clusters you grant a role on; ungranted clusters are denied. Changes apply after the user logs in again.",
-      "adminAll": "Global admin — reaches every cluster automatically.",
+      "denyNote": "The user sees only the clusters you give a role on. Changes apply after the user signs in again.",
+      "adminAll": "Global admin: reaches every cluster automatically.",
       "none": "No access",
       "noClusters": "No clusters registered.",
       "namespacesNote": "A role can be limited to namespaces (the box next to it; empty = the whole cluster).",
@@ -5106,7 +5144,7 @@
       "changeError": "Not changed: {{reason}}",
       "chartBound": "a global admin or this cluster's Admin grants it",
       "roleSet": "Set {{cluster}}: {{role}}",
-      "removed": "Removed access to {{cluster}}"
+      "removed": "Removed access to {{cluster}}."
     },
     "aiModels": {
       "add": "Add model",
@@ -5127,7 +5165,7 @@
       "contextTokensError": "The context window is a whole number from 1 to 100,000,000.",
       "fallbacks": {
         "title": "When a model fails",
-        "intro": "If a model's provider refuses a call (rate limit, unavailable, no credit, key refused), the call goes to the next model of its list, in order. A request the provider refuses for what it holds is not sent on. A model that failed rests for 30 seconds to 5 minutes; each server learns that for itself. With no list a model fails as it does without this.",
+        "intro": "If a model's provider refuses a call, the call goes to the next model of its list, in order. This covers rate limit, unavailable, no credit and key refused. A request refused for what it holds is not sent on. A model that failed rests for 30 seconds to 5 minutes. Each server learns that for itself. With no list a model fails as it does without this.",
         "none": "No next model: a refused call fails.",
         "add": "Add a next model",
         "choose": "Choose a model",
@@ -5137,7 +5175,7 @@
         "confirmTitle": "Add a next model",
         "confirmAdd": "When \"{{name}}\" refuses a call, send it to \"{{next}}\"? What the call holds then goes to that model, at that model's price.",
         "confirm": "Add",
-        "saved": "{{model}}: next models updated"
+        "saved": "{{model}}: next models updated."
       },
       "limitsError": {
         "max_tokens": "Enter the answer length as a whole number from 1 to 1,000,000.",
@@ -5145,10 +5183,10 @@
         "in_json": "Set max_tokens and tool_result_chars in the fields above, not in the generation options."
       },
       "optionsNotObject": "Options must be a JSON object, e.g. {\"temperature\": 0.7}",
-      "optionsInvalidJson": "Invalid JSON",
+      "optionsInvalidJson": "Invalid JSON. Check the brackets and quotes.",
       "apiKeyEnvMissing": "Enter the name of the env var that holds the API key",
       "apiKeyEnvRefused": "Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).",
-      "testFailed": "Test failed",
+      "testFailed": "The connection test failed. Check the model settings.",
       "note": {
         "deprecated": "deprecated",
         "recommended": "recommended",
@@ -5207,7 +5245,7 @@
       "caCert": "CA certificate (PEM)",
       "caCertHint": "Trust a self-signed CA for HTTPS self-hosted endpoints. Leave empty to use system CAs.",
       "edit": "Edit model",
-      "empty": "No models registered. Until one is added, the AI runs on the chart's ai.* values if they name a key or an address, and otherwise says no model is set up.",
+      "empty": "No models registered. Add a model to answer with it. Until then, the AI uses the chart's ai.* values if they name a key or an address.",
       "new": "New model",
       "options": "Generation options (JSON)",
       "optionsHint": "Standard params (temperature, top_p, seed, max_tokens) are sent to all providers. Provider-specific keys (e.g. num_ctx) are best-effort and may be ignored over OpenAI-compatible endpoints.",
@@ -5215,13 +5253,13 @@
       "title": "AI Models",
       "modelsLoading": "Loading the provider's model list…",
       "modelsFromProvider": "From the provider ({{count}})",
-      "modelsBuiltIn": "Built-in list — the provider's list could not be read.",
-      "modelsBuiltInWhy": "Built-in list — the provider's list could not be read: {{reason}}",
+      "modelsBuiltIn": "Built-in list: the provider's list could not be read.",
+      "modelsBuiltInWhy": "Built-in list: the provider's list could not be read: {{reason}}",
       "modelsListFailed": "The provider's model list could not be read: {{reason}}",
-      "modelsNoList": "Built-in list — Claude Code has no model list.",
+      "modelsNoList": "Built-in list: Claude Code has no model list.",
       "subscriptionTitle": "Personal use only",
       "subscriptionTerms": "A Claude Pro/Max subscription is for its owner's own use (Anthropic's terms). Use it only in a Kubeast that you alone use, not in an install shared with a team or other users.",
-      "subscriptionSetup": "Needs the chart value ai.providers.claudeCode.enabled (it runs the ai-service image with Claude Code) and the claude setup-token value in CLAUDE_CODE_OAUTH_TOKEN (ai.claudeCodeOAuthToken).",
+      "subscriptionSetup": "Two things are needed. Turn on the chart value ai.providers.claudeCode.enabled (it runs the ai-service image with Claude Code). Put the claude setup-token value in CLAUDE_CODE_OAUTH_TOKEN (ai.claudeCodeOAuthToken).",
       "providerNotSetUp": "Not set up",
       "providerUnavailable": "Not available on this install: {{reason}}",
       "tier": "Tier",
@@ -5237,7 +5275,6 @@
     "title": "Audit Logs",
     "subtitle": "Every write and every sensitive read, with who did it",
     "exportCsv": "Export CSV",
-    "refreshing": "Loading...",
     "refresh": "Refresh",
     "integrity": {
       "sealed": "Integrity: sealed through #{{seq}}",
@@ -5246,11 +5283,9 @@
       "noAnchorYet": "no anchor yet ({{sink}})",
       "anchorOff": "anchoring off (no sink)",
       "verify": "Verify",
-      "verifying": "Verifying...",
       "anchorNow": "Anchor now",
-      "anchored": "✓ anchored #{{from}}~#{{to}} ({{rows}} rows) → {{sink}} at {{when}}",
-      "anchoring": "Anchoring...",
-      "ok": "✓ #{{from}}–#{{to}}: {{rows}} rows intact, {{anchors}} anchor(s) match",
+      "anchored": "✓ anchored #{{from}}-#{{to}} ({{rows}} rows) → {{sink}} at {{when}}",
+      "ok": "✓ #{{from}}–#{{to}}: {{rows}} rows intact, anchors matched: {{anchors}}",
       "bad": "✗ #{{from}}–#{{to}}: {{reason}} at #{{seq}}",
       "anchorNowTitle": "Write the head of the hash chain to the anchor sink now (it is also written on its own schedule)",
       "anchorConfirmTitle": "Anchor now",
@@ -5283,7 +5318,7 @@
       "namespace": "Namespace",
       "result": "Result"
     },
-    "loading": "Loading...",
+    "loading": "Loading…",
     "playRecording": "Play recording",
     "rowDetails": "Details",
     "resultValue": {
@@ -5306,7 +5341,7 @@
     "matchCount_one": "{{count}} device class matched.",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by device class name...",
+    "searchPlaceholder": "Search by device class name…",
     "stats": {
       "total": "Total"
     },
@@ -5320,7 +5355,7 @@
   },
   "gpuDashboardPage": {
     "empty": "No GPU resources detected in this cluster.",
-    "error": "Failed to load GPU data. The cluster may be temporarily unreachable.",
+    "error": "Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.",
     "modelDist": {
       "empty": "No GPU models detected.",
       "title": "GPU models"
@@ -5385,7 +5420,7 @@
     "modelDistribution": "GPU model distribution",
     "realtimeMetrics": "Real-time GPU utilization",
     "refresh": "Refresh",
-    "searchPlaceholder": "Search by node name, vendor, GPU model, or driver version...",
+    "searchPlaceholder": "Search by node name, vendor, GPU model, or driver version…",
     "stats": {
       "allocatable": "Allocatable",
       "capacity": "GPU capacity",
@@ -5412,7 +5447,7 @@
     "noNode": "Not scheduled",
     "nodeUsage": "GPU usage by Node",
     "refresh": "Refresh",
-    "searchPlaceholder": "Search by pod name, namespace, node, or vendor...",
+    "searchPlaceholder": "Search by pod name, namespace, node, or vendor…",
     "stats": {
       "failed": "Failed",
       "gpuRequested": "GPUs requested",
@@ -5444,7 +5479,7 @@
     "matchCount_one": "{{count}} ResourceClaimTemplate matched.",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by ResourceClaimTemplate name or namespace...",
+    "searchPlaceholder": "Search by ResourceClaimTemplate name or namespace…",
     "stats": {
       "total": "Total"
     },
@@ -5465,7 +5500,7 @@
     "matchCount_one": "{{count}} ResourceClaim matched.",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by ResourceClaim name, namespace or state...",
+    "searchPlaceholder": "Search by ResourceClaim name, namespace or state…",
     "stats": {
       "allocated": "Allocated",
       "pending": "Pending",
@@ -5487,7 +5522,7 @@
     "matchCount_one": "{{count}} resource slice matched.",
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by resource slice name, node, driver, or pool...",
+    "searchPlaceholder": "Search by resource slice name, node, driver, or pool…",
     "stats": {
       "total": "Total",
       "totalDevices": "Total devices"
@@ -5506,7 +5541,7 @@
   "adminAIUsage": {
     "feedback": "Marks on answers by model (good +, bad −)",
     "title": "AI Usage",
-    "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up — requests, tokens, tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
+    "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up. It shows requests, tokens and tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
     "since": "From",
     "until": "To",
     "groupBy": "Group by",
@@ -5528,8 +5563,8 @@
     "avgDuration": "Avg duration (s)",
     "failures": "Failures",
     "lastAt": "Last",
-    "partialTokens": "{{n}} request(s) had no token usage from the provider and are not in the sum",
-    "partialRuns": "{{n}} run(s) recorded no token count (failed before the end, or the provider sent none) and are not in the sum",
+    "partialTokens": "Requests with no token usage from the provider, not in the sum: {{n}}",
+    "partialRuns": "Runs with no token count (failed before the end, or the provider sent none), not in the sum: {{n}}",
     "runs": "runs",
     "source": {
       "chat": "Chat and Optimization",
@@ -5537,17 +5572,17 @@
       "investigationRow": "Alert investigation"
     },
     "cut": "{{source}} by {{group}}: {{shown}} of {{groups}} listed, most tokens first; the totals count all {{groups}}.",
-    "note": "Token counts are added up only when the provider sends the usage value in its response. The raw records are in the audit log under the actions ai.chat.complete and ai.investigation.run, with CSV export.",
-    "partialLegend": "Some requests have no token count (the provider sent none, or an alert investigation failed before the end); the row total leaves them out."
+    "note": "Token counts are added up only when the provider sends the usage value in its response. The raw records are in the audit log. Filter by the actions ai.chat.complete and ai.investigation.run; CSV export is there.",
+    "partialLegend": "Some requests have no token count, and the row total leaves them out. The provider sent none, or an alert investigation failed before the end."
   },
   "yamlCreate": {
     "clusterScoped": "Cluster-scoped resource: metadata.namespace is not used.",
     "namespaceOverride": "Namespace override: {{namespace}}",
     "namespaceFromYaml": "Namespace is read from YAML metadata.namespace (or default namespace if omitted).",
-    "failed": "Failed to create resource",
+    "failed": "Could not create the resource. Check the YAML and try again.",
     "cancel": "Cancel",
     "create": "Create",
-    "creating": "Creating...",
+    "creating": "Creating…",
     "created": "Created: {{objects}}",
     "createdMore": "and {{count}} more",
     "madeBefore": "Created before it stopped: {{objects}}",
@@ -5586,9 +5621,9 @@
       "status": "Status"
     },
     "loading": "Loading…",
-    "truncated": "Recording stopped at the size limit",
-    "interruptedNothing": "The server stopped before the first part was uploaded: nothing to play",
-    "interruptedPartial": "The server stopped during the recording: only the parts uploaded before are kept",
+    "truncated": "Recording stopped at the size limit.",
+    "interruptedNothing": "The server stopped before the first part was uploaded: nothing to play.",
+    "interruptedPartial": "The server stopped during the recording: only the parts uploaded before are kept.",
     "sizeKept": "{{kept}} kept of {{recorded}} recorded",
     "lastError": "Last error: {{error}}",
     "play": "Play",
@@ -5601,8 +5636,7 @@
     "player": {
       "title": "Session recording",
       "text": "Text",
-      "close": "Close",
-      "loadFailed": "player failed to load"
+      "loadFailed": "Could not load the player. Open it again."
     }
   },
   "alertIncidents": {
@@ -5670,7 +5704,7 @@
         "note_periods_cut": "More periods are not listed; the state counts all of them.",
         "note_not_searched": "The next change was not looked for: this answer's limit for that was reached.",
         "note_store_mark": "Alertmanager marked this group muted by {{names}}. Before 0.35 the mark is from the group's last flush; it may not be sent until the next flush (at most group_interval).",
-        "note_store_differs": "Alertmanager marked this group muted by {{names}}, though the configuration reads the route as not held. Before 0.35 the mark is from the group's last flush, and it may not be sent until the next flush (at most group_interval). From 0.35 it is worked out when asked, so part of the configuration may not have been read here as the store reads it.",
+        "note_store_differs": "Alertmanager marked this group muted by {{names}}, though the configuration reads the route as not held. Before 0.35 the mark is from the group's last flush. It may not be sent until the next flush (at most group_interval). From 0.35 it is worked out when asked. So part of the configuration may not have been read here as the store reads it.",
         "passedState": "may have changed since it was read",
         "wasToChange": "was to change at {{time}}",
         "note_groups_unread": "The store's alert groups could not be read, so its own mark is not given.",
@@ -5735,12 +5769,12 @@
     "subtitle": "Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.",
     "refresh": "Refresh",
     "disabled": "The alert webhook is off on this installation (features.alertInvestigation.enabled), so no alerts come in.",
-    "disabledNoAI": "The alert webhook is part of alert investigation, which needs AI: AI is off on this installation (ai.enabled), so no alerts come in.",
+    "disabledNoAI": "AI is off on this installation (ai.enabled), so no alerts come in. The alert webhook is part of alert investigation, which needs AI.",
     "forbidden": "Alerts cover the whole cluster: they are shown to users who can read this cluster without a namespace limit.",
     "storeLimited": "Alertmanager's state could not be read for now (request limit). Reading again in {{seconds}} s.",
     "storeFailed": "Alertmanager's state could not be read: {{reason}}",
     "storeFailedShown": "Alertmanager's state could not be read: {{reason}}. What it said at {{time}} is shown.",
-    "storeCut": "The alert store sent the first {{listed}} of its {{total}} alerts for this cluster (its limit, alertStore.maxAlerts): for an alert not among them, what Alertmanager says now is not shown.",
+    "storeCut": "The alert store sent the first {{listed}} of its {{total}} alerts for this cluster (its limit, alertStore.maxAlerts). For an alert not among them, what Alertmanager says now is not shown.",
     "status": {
       "firing": "Firing",
       "stale": "Status unknown",
@@ -5756,18 +5790,18 @@
     },
     "liveLabel": "Alertmanager now",
     "liveUnknown": {
-      "cut": "Unknown — the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one",
+      "cut": "Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one",
       "loading": "Asking the alert store…",
-      "failed": "Unknown — the alert store did not answer",
-      "limited": "Unknown — not read for now (request limit), reading again in {{seconds}} s",
-      "none": "Not read — this cluster has no alert store (features.alertStore)"
+      "failed": "Unknown: the alert store did not answer",
+      "limited": "Unknown: not read for now (request limit), reading again in {{seconds}} s",
+      "none": "Not read: this cluster has no alert store (features.alertStore)"
     },
     "filter": {
       "severity": "Severity",
       "mine": "Assigned to me",
       "open": "Not done"
     },
-    "searchPlaceholder": "Search by alert name, namespace, label, annotation or assignee...",
+    "searchPlaceholder": "Search by alert name, namespace, label, annotation or assignee…",
     "col": {
       "status": "Status",
       "alert": "Alert",
@@ -5783,7 +5817,7 @@
       "acknowledged": "Acknowledged"
     },
     "detail": "Alert",
-    "loadFailed": "The alert could not be opened.",
+    "loadFailed": "Could not open the alert. Try again.",
     "resolvedAt": "Resolved",
     "lastReceived": "Last received",
     "staleNote": "No notification for this firing alert for a while: the resolved notification may have been missed (it resolved while silenced, the route changed, or delivery failed).",
@@ -5819,7 +5853,8 @@
       "days": "{{n}} d",
       "comment": "Why (required)",
       "affected": "Alerts it would mute now",
-      "affectedCount": "{{count}} alert(s)",
+      "affectedCount": "{{count}} alerts",
+      "affectedCount_one": "{{count}} alert",
       "previewFailed": "The conditions could not be checked.",
       "failedWith": "The silence was not made: {{reason}}",
       "create": "Silence",
@@ -5844,7 +5879,7 @@
         "all": "This silence has no cluster condition: it mutes the matching alerts of every cluster on this alert store. It was not made for this cluster, so it is ended where it was made.",
         "pattern": "This silence's cluster condition is a pattern this cluster meets: it mutes the matching alerts here and may mute other clusters' too. It was not made for this cluster, so it is ended where it was made."
       },
-      "ended": "Ended silence {{id}}"
+      "ended": "Ended silence {{id}}."
     },
     "ackedBy": "Acknowledged by {{who}} · {{when}}",
     "assignee": "Assignee: {{who}}",
@@ -5888,7 +5923,7 @@
       "cluster": "Cluster",
       "clusterPlaceholder": "cluster ID",
       "apply": "Search",
-      "pending": "Not applied yet — press Search or Enter."
+      "pending": "Not applied yet: press Search or Enter."
     },
     "status": {
       "all": "All",
@@ -5921,7 +5956,7 @@
       "manual_off": "Skipped: Investigate now is off"
     },
     "skipWhy": {
-      "investigation_cap": "one webhook message starts at most {{limit}} new investigations; the rest are kept in the inbox and tried again when Alertmanager sends them again",
+      "investigation_cap": "one webhook message starts at most {{limit}} new investigations. The rest are kept in the inbox and tried again when Alertmanager sends them again",
       "hourly_cap": "at most {{limit}} automatic investigations start in an hour",
       "daily_token_budget": "automatic investigations use at most {{limit}} tokens a day (UTC, counted again from 00:00 UTC)",
       "provider_paused": "the AI model provider refused ({{kind}}) at {{at}}; no investigation starts until {{until}}",
@@ -5930,7 +5965,7 @@
       "manual_off": "Investigate now was turned off (features.alertInvestigation.manual) before it ran"
     },
     "report": "Report",
-    "loadFailed": "The report could not be opened.",
+    "loadFailed": "Could not open the report. Try again.",
     "meta": {
       "status": "Status",
       "severity": "Severity",
@@ -6074,8 +6109,9 @@
     },
     "refresh": "Refresh",
     "refreshTitle": "Force refresh",
-    "searchPlaceholder": "Search by policy or binding name...",
+    "searchPlaceholder": "Search by policy or binding name…",
     "matchCount": "{{count}} polic{{suffix}} match.",
+    "matchCount_one": "{{count}} policy matches.",
     "stats": {
       "total": "Total policies",
       "bindings": "Total bindings"
@@ -6097,7 +6133,7 @@
     }
   },
   "namespaceScope": {
-    "placeholder": "All namespaces — or list some, comma-separated",
+    "placeholder": "All namespaces, or list some, comma-separated",
     "hint": "Empty = the whole cluster. Up to 50 namespaces; the cluster must bind the role in each (chart auth.impersonation.customRoles)."
   },
   "keyboardHelp": {
@@ -6125,6 +6161,7 @@
     "podRetry": "The log of pod {{pod}} cannot be opened for now and is tried again, for up to 6 minutes: {{reason}}",
     "dropped": "Only the last {{kept}} lines are kept here. {{dropped}} earlier lines were dropped.",
     "resume": "Resume (+{{count}} lines)",
+    "resume_one": "Resume (+{{count}} line)",
     "noMatch": "No line here matches. {{hidden}} lines are hidden by the level filter.",
     "podsCut": "Following {{shown}} of {{total}} pods. Choose which ones.",
     "order": "Lines of several pods come in the order they arrive.",
@@ -6176,7 +6213,7 @@
     "offScreen": "{{count}} not in the rows read now",
     "noPermission": "Your role does not allow this.",
     "refusedNamespace": "Changes from the console are refused in this namespace.",
-    "choosePage": "Choose the rows of this page",
+    "choosePage": "Choose the rows of this page.",
     "chooseRow": "Choose {{name}}",
     "clear": "Clear",
     "stop": "Stop",
@@ -6191,7 +6228,7 @@
     "system": "Some of these are in a system namespace. They are listed first.",
     "systemRow": "System namespace",
     "argoWarn": "Argo CD application \"{{app}}\" manages it: the next sync reverts this.",
-    "argoUnknown": "Could not check Argo CD",
+    "argoUnknown": "Could not check Argo CD.",
     "hpa": "HPA \"{{hpa}}\" scales it and may set it back.",
     "replicas": "Replicas for each",
     "selected": "{{count}} selected",
@@ -6199,15 +6236,16 @@
     "typeCount": "Type {{count}} to confirm",
     "result": "{{done}} of {{total}} done",
     "saidFailed": "{{failed}} failed",
-    "noAnswer": "No answer: it may have been done",
+    "noAnswer": "No answer: it may have been done.",
     "notSent": "Not sent",
-    "gone": "Already gone",
+    "gone": "Already gone.",
     "retry": "Try the failed again",
     "stopped": "Stopped: the rest was not sent. {{reason}}",
     "argoBlocked": "Managed by Argo CD application \"{{app}}\". Not sent."
   },
   "ns": {
     "several": "{{count}} namespaces",
+    "several_one": "{{count}} namespace",
     "chooseOne": "Choose one namespace to see what you may read there."
   },
   "goto": {
@@ -6230,7 +6268,7 @@
   "diagnosis": {
     "titleNotes": "Notes",
     "title": "What is wrong",
-    "omitted": "{{n}} more not shown",
+    "omitted": "{{n}} more not shown.",
     "eventsFailed": "Could not read the events: {{reason}}",
     "severity": {
       "critical": "Critical",
@@ -6263,18 +6301,18 @@
       "noPullSecrets": "The Pod names no image pull Secret",
       "exitCode": "Exit code {{code}}",
       "endedAt": "Ended {{at}}",
-      "restarts": "{{n}} restarts",
+      "restarts": "Restarts: {{n}}",
       "memoryLimit": "Memory limit {{limit}}",
       "noMemoryLimit": "The container sets no memory limit",
-      "nodeSelector": "The Pod has a node selector of {{n}} labels",
+      "nodeSelector": "Labels in the Pod's node selector: {{n}}",
       "affinity": "The Pod has affinity rules",
       "claims": "The Pod uses PVCs {{names}}",
       "runningNotReady": "The container is running and not ready",
       "status": "Status {{status}}",
       "terminatingFor": "Past its deletion time for {{age}}",
       "finalizers": "Finalizers {{names}}",
-      "eventCount": "{{n}} times",
-      "eventLast": "last {{at}}",
+      "eventCount": "Seen {{n}}×",
+      "eventLast": "Last {{at}}",
       "condition": "Condition {{type}} is {{status}}",
       "readyOf": "{{ready}} of {{desired}} ready",
       "podStatus": "Pod {{name}} is {{status}}",
@@ -6289,7 +6327,7 @@
   "podDelete": {
     "seenReading": "Reading the pod. Removing it waits until it is read.",
     "seenUnknown": "Could not confirm this is the pod you were looking at.",
-    "evictHint": "Respects PodDisruptionBudgets",
+    "evictHint": "Respects PodDisruptionBudgets.",
     "pdbBlocked": "Not evicted: a PodDisruptionBudget does not allow it now.",
     "deleteSkipsPdb": "Delete does not check PodDisruptionBudgets.",
     "replaced": "This is not the pod you were looking at: another pod now has this name. Nothing was removed.",
@@ -6319,8 +6357,8 @@
     "leftRunning": "This window did not stop the program."
   },
   "podDebug": {
-    "readsAs": "The pod names user {{user}} for the target, so it runs as {{user}} and can read that program's environment and files, Secrets included, and can stop it.",
-    "readsNone": "The pod names no user for the target, so it runs as 65532 and sees that program's files only if the program runs as 65532 too.",
+    "readsAs": "The pod names user {{user}} for the target, so it runs as {{user}}. It can read that program's environment and files, Secrets included, and can stop it.",
+    "readsNone": "The pod names no user for the target, so it runs as 65532. It sees that program's files only if the program runs as 65532 too.",
     "shellEnded": "The shell's connection ended. The container stays in the pod: Kubernetes cannot remove it.",
     "timedOut": "The time limit of debug shells (podDebug.timeoutSeconds) ended this shell. The container stays in the pod.",
     "warning": "This adds a container to the pod. Kubernetes cannot remove it: it stays listed until the pod is replaced.",
@@ -6339,19 +6377,19 @@
       "target": "Target",
       "state": "State"
     },
-    "connectingTo": "Adding a debug container to {{pod}}...",
-    "statusConnecting": "Connecting...",
-    "statusStarting": "Adding the debug container...",
+    "connectingTo": "Adding a debug container to {{pod}}…",
+    "statusConnecting": "Connecting…",
+    "statusStarting": "Adding the debug container…",
     "statusConnected": "Connected",
     "statusClosed": "Disconnected",
     "statusError": "Not opened",
     "connectionError": "Connection error.",
     "disconnected": "Disconnected.",
     "status": {
-      "waiting": "Adding the debug container...",
+      "waiting": "Adding the debug container…",
       "waitingReason": "Waiting: {{detail}}",
       "stays": "The container stays in the pod: Kubernetes cannot remove it.",
-      "starting": "The debug container is running. Attaching...",
+      "starting": "The debug container is running. Attaching…",
       "timeout": "The debug container did not start within {{seconds}} s.",
       "lastState": "Last state: {{detail}}",
       "exited": "The debug container ended before the shell opened: {{detail}}",
@@ -6386,5 +6424,30 @@
     "failed": "The cluster could not preview this: {{reason}}",
     "masked": "Values written or cleared, not shown: {{names}}",
     "back": "Back to editing"
+  },
+  "ui": {
+    "snackbarMore": "+{{count}} more",
+    "optional": "Optional",
+    "clear": "Clear",
+    "openCalendar": "Open calendar",
+    "calendar": "Calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "chooseTime": "Choose time",
+    "hours": "Hour",
+    "minutes": "Minute",
+    "chooseKubeconfig": "Choose kubeconfig",
+    "chooseCsv": "Choose CSV file",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "removeItem": "Remove {{item}}",
+    "loading": {
+      "slow": "This is taking longer than usual."
+    },
+    "sideNav": {
+      "collapse": "Collapse menu",
+      "expand": "Expand menu",
+      "pending": "Access requests waiting: {{count}}"
+    }
   }
 }

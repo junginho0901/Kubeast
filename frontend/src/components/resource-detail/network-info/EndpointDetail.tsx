@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { formatPorts } from '@/pages/network/endpoints/endpointHelpers'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from '../DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx, SectionEmpty } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
 import { endpointsView } from '../netstoreDetail'
 import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
 
 interface Props {
   name: string
@@ -22,16 +25,16 @@ function Targets({ targets, fallbackIps, tone }: { targets: any[]; fallbackIps: 
   const { items: paged, page, nav } = usePagination<any>(withTargets ? targets : (Array.isArray(fallbackIps) ? fallbackIps : []), 10)
   const testId = tone === 'ready' ? 'endpoints-ready-targets' : 'endpoints-not-ready-targets'
   if (!withTargets) {
-    if (paged.length === 0) return <p className="text-xs text-slate-400"><Tx>None</Tx></p>
+    if (paged.length === 0) return <SectionEmpty><Tx>None</Tx></SectionEmpty>
     return (
       <div data-testid={testId}>
-        <p className="text-xs text-slate-200 break-all">{paged.join(', ')}</p>
+        <p className="text-xs text-fg-neutral break-all">{paged.join(', ')}</p>
         {nav}
       </div>
     )
   }
 
-  const toneClass = tone === 'ready' ? 'callout-positive' : 'callout-warning'
+  const calloutTone = tone === 'ready' ? 'positive' : 'warning'
   return (
     <div data-testid={testId}>
       <div className="space-y-1.5">
@@ -40,11 +43,11 @@ function Targets({ targets, fallbackIps, tone }: { targets: any[]; fallbackIps: 
           const refText = ref?.name ? `${ref.kind || 'Target'}:${ref.name}` : 'targetRef: -'
           const nodeText = t?.node_name ? `node=${t.node_name}` : null
           return (
-            <div key={`${tone}-${(page - 1) * 10 + i}`} data-detail-card="" className={`callout ${toneClass} flex-col gap-0 px-2 py-1.5 text-xs`} data-testid="endpoints-target">
-              <p className="text-slate-200 font-mono break-all">{t?.ip || '-'}</p>
-              <p className="text-slate-300 break-all">{refText}</p>
-              {nodeText && <p className="text-slate-400 break-all">{nodeText}</p>}
-            </div>
+            <Callout key={`${tone}-${(page - 1) * 10 + i}`} data-detail-card="" tone={calloutTone} className="text-xs" data-testid="endpoints-target">
+              <p className="text-fg-neutral font-mono break-all">{t?.ip || '-'}</p>
+              <p className="text-fg-neutral break-all">{refText}</p>
+              {nodeText && <p className="text-fg-neutral-muted break-all">{nodeText}</p>}
+            </Callout>
           )
         })}
       </div>
@@ -58,7 +61,7 @@ function SubsetAddresses({ label, addresses, testId }: { label: string; addresse
   const { items: paged, nav } = usePagination(addresses, 10)
   return (
     <div data-testid={testId}>
-      <div><span className="text-slate-400"><Tx>{label}</Tx>:</span> {paged.join(', ') || <Tx>None</Tx>}</div>
+      <div><span className="text-fg-neutral-muted"><Tx>{label}</Tx>:</span> {paged.join(', ') || <Tx>None</Tx>}</div>
       {nav}
     </div>
   )
@@ -97,9 +100,9 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
             <InfoRow
               label="Ready ratio"
               value={
-                <span className={`badge ${notReadyCount === 0 ? 'badge-success' : (readyCount === 0 ? 'badge-error' : 'badge-warning')}`}>
+                <Badge tone={notReadyCount === 0 ? 'positive' : readyCount === 0 ? 'critical' : 'warning'}>
                   {Math.round((readyCount / (readyCount + notReadyCount)) * 100)}% ({readyCount}/{readyCount + notReadyCount})
-                </span>
+                </Badge>
               }
             />
           )}
@@ -107,7 +110,7 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
           {view?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs break-all">{view.resource_version}</span>} />}
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
-        {isLoading && <p className="text-xs text-slate-400 mt-2"><Tx>Loading details...</Tx></p>}
+        {isLoading && <p className="text-xs text-fg-neutral-muted mt-2"><Tx>Loading details...</Tx></p>}
         <DescribeFailure error={describe ? null : describeError} showingRow={!!view} className="mt-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       </InfoSection>
@@ -115,24 +118,24 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
       {ports.length > 0 && (
         <InfoSection title="Ports">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[360px]">
-              <thead className="text-slate-400">
+            <Table size="dense" className="min-w-[360px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Name</Th>
                   <Th className="text-left py-1">Port</Th>
                   <Th className="text-left py-1">Protocol</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {ports.map((p: any, i: number) => (
-                  <tr key={i} className="text-slate-200">
+                  <tr key={i} className="text-fg-neutral">
                     <td className="py-1 pr-2">{p?.name || '-'}</td>
                     <td className="py-1 pr-2">{p?.port ?? '-'}</td>
                     <td className="py-1 pr-2">{p?.protocol || 'TCP'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -154,10 +157,10 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
         <InfoSection title="Subsets">
           <div className="space-y-2 text-xs">
             {subsets.map((s, i) => (
-              <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 break-words space-y-0.5 text-slate-200" data-testid="endpoints-subset">
+              <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 break-words space-y-0.5 text-fg-neutral" data-testid="endpoints-subset">
                 <SubsetAddresses label="Addresses" addresses={s.addresses} testId="endpoints-subset-addresses" />
                 <SubsetAddresses label="Not ready addresses" addresses={s.not_ready_addresses} testId="endpoints-subset-not-ready-addresses" />
-                <div><span className="text-slate-400"><Tx>Ports</Tx>:</span> {s.ports.length ? formatPorts(s.ports) : <Tx>None</Tx>}</div>
+                <div><span className="text-fg-neutral-muted"><Tx>Ports</Tx>:</span> {s.ports.length ? formatPorts(s.ports) : <Tx>None</Tx>}</div>
               </div>
             ))}
           </div>

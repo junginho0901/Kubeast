@@ -232,7 +232,7 @@ describe('the wiring', () => {
   })
 
   it('draws a pressed filter as a checkbox item and a refused one as aria-disabled with its reason shown', () => {
-    expect(menu).toMatch(/role="menuitemcheckbox" aria-checked=\{f\.pressed\} aria-disabled=\{why \? true : undefined\}/)
+    expect(menu).toMatch(/<MenuItem [^\n]*checked=\{!!f\.pressed\} disabled=\{!!why\}/)
     expect(menu).toMatch(/data-testid="value-menu-why"/)
   })
 })

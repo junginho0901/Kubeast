@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -42,7 +42,7 @@ describe('pie legend (N2)', () => {
   })
 
   it('keeps the value and the share from shrinking', () => {
-    expect(html().match(/shrink-0 font-mono text-ink/g)).toHaveLength(4)
+    expect(html().match(/shrink-0 font-mono text-fg-neutral/g)).toHaveLength(4)
   })
 })
 

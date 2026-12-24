@@ -1,16 +1,16 @@
-import { useTranslation, Trans } from 'react-i18next'
-import { Loader2, ChevronUp, ChevronDown } from 'lucide-react'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { useTranslation } from 'react-i18next'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import type { GPUNodeInfo } from '@/services/api'
 import { getStatusColor, type SortKey } from './gpuNodesHelpers'
 import { nodeStatusParts } from '@/utils/nodeStatus'
 import { vendorNames } from '../gpuNumbers'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface Props {
   sortedNodes: GPUNodeInfo[]
@@ -55,56 +55,31 @@ export default function GPUNodesTable({
   const { open: openDetail } = useResourceDetail()
 
   const sortHead = sortHeaderProps(sortKey, sortDir, onSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc' ? (
-      <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-    )
-  }
-
   return (
-    <div ref={tableContainerRef} className={`card flex flex-col ${showCharts ? 'min-h-[420px]' : 'flex-1 min-h-0'}`}>
+    <Card ref={tableContainerRef} fill={!showCharts} className={showCharts ? 'flex min-h-[420px] flex-col' : undefined}>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1090px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1090} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('gpuNodes.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('gpu_vendor')}>
-                <SortButton>{tr('gpuNodes.table.vendor', 'Vendor')}{renderSortIcon('gpu_vendor')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('gpu_model')}>
-                <SortButton>{tr('gpuNodes.table.gpuModel', 'GPU model')}{renderSortIcon('gpu_model')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('gpu_memory')}>
-                <SortButton>{tr('gpuNodes.table.gpuMemory', 'GPU memory')}{renderSortIcon('gpu_memory')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('gpu_capacity')}>
-                <SortButton>{tr('gpuNodes.table.capacity', 'Capacity')}{renderSortIcon('gpu_capacity')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('gpu_allocatable')}>
-                <SortButton>{tr('gpuNodes.table.allocatable', 'Allocatable')}{renderSortIcon('gpu_allocatable')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('gpuNodes.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('mig_strategy')}>
-                <SortButton>{tr('gpuNodes.table.migStrategy', 'MIG strategy')}{renderSortIcon('mig_strategy')}</SortButton>
-              </th>
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('gpuNodes.table.name', 'Name')}</Th>
+              <Th width={110} {...sortHead('gpu_vendor')} sort={sortKey === 'gpu_vendor' && sortDir}>{tr('gpuNodes.table.vendor', 'Vendor')}</Th>
+              <Th width={200} {...sortHead('gpu_model')} sort={sortKey === 'gpu_model' && sortDir}>{tr('gpuNodes.table.gpuModel', 'GPU model')}</Th>
+              <Th width={120} {...sortHead('gpu_memory')} sort={sortKey === 'gpu_memory' && sortDir}>{tr('gpuNodes.table.gpuMemory', 'GPU memory')}</Th>
+              <Th width={110} {...sortHead('gpu_capacity')} sort={sortKey === 'gpu_capacity' && sortDir}>{tr('gpuNodes.table.capacity', 'Capacity')}</Th>
+              <Th width={120} {...sortHead('gpu_allocatable')} sort={sortKey === 'gpu_allocatable' && sortDir}>{tr('gpuNodes.table.allocatable', 'Allocatable')}</Th>
+              <Th width={110} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('gpuNodes.table.status', 'Status')}</Th>
+              <Th width={130} className="col-optional" {...sortHead('mig_strategy')} sort={sortKey === 'mig_strategy' && sortDir}>{tr('gpuNodes.table.migStrategy', 'MIG strategy')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedNodes.map((node, idx) => (
               <tr
                 ref={idx === 0 ? firstRowRef : undefined}
                 key={node.name}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({ kind: 'Node', name: node.name }))}
               >
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{node.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{node.name}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{vendorNames(node.gpu_vendors) || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{node.gpu_model ?? '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{node.gpu_memory ?? '-'}</td>
@@ -113,7 +88,7 @@ export default function GPUNodesTable({
                 <td className="py-3 px-4">
                   <div className="flex flex-wrap gap-1">
                     {nodeStatusParts(node.status).map((part) => (
-                      <span key={part} className={`badge ${getStatusColor(part)}`}>{part}</span>
+                      <Badge key={part} tone={getStatusColor(part)}>{part}</Badge>
                     ))}
                   </div>
                 </td>
@@ -121,24 +96,16 @@ export default function GPUNodesTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={8} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={8} label={tr('common.loading', 'Loading…')} />
             )}
             {sortedNodes.length === 0 && !isLoading && (
               <TableEmptyRow colSpan={8} resource="gpu" searching={searching} />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedNodes.length} columnCount={8} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedNodes.length} columnCount={8} />
+        </Table>
       </div>
       <ListPager columnsId="gpu/nodes" currentPage={currentPage} totalPages={totalPages} total={sortedNodes.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setCurrentPage(() => p)} />
-    </div>
+    </Card>
   )
 }

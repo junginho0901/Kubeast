@@ -1,13 +1,10 @@
 import { useEffect } from 'react'
 import { useClusterView } from '../ClusterViewContext'
-import { useDismiss } from '@/hooks/useDismiss'
 import { scrollMovesButton } from '@/components/resource-detail/workload-actions/workloadActions'
 
-// ClusterView 의 5 useEffect 묶음:
+// ClusterView 의 useEffect 묶음 (드롭다운의 바깥 누름·Esc 는 Menu 가 맡음):
 // 1) ESC → 메뉴 → delete 모달 → detail 모달 순서로 close
 // 2) context-menu 가 떠 있을 때 resize/scroll 발생하면 close
-// 3) namespace dropdown 외부 클릭 close
-// 4) exec container/shell dropdown 외부 클릭 close
 // (deletingPods 재조정은 노드 상자마다 — PodNodeGrid NodeBox: 그 노드 목록에서 사라진 pod 의 키 제거)
 
 export function useClusterEffects() {
@@ -15,11 +12,6 @@ export function useClusterEffects() {
     podContextMenu, setPodContextMenu,
     deleteTargetPod, closeDeleteModal,
     selectedPod, closeDetailModal,
-    isNamespaceDropdownOpen, setIsNamespaceDropdownOpen,
-    namespaceDropdownRef,
-    isExecContainerDropdownOpen, setIsExecContainerDropdownOpen,
-    isExecShellDropdownOpen, setIsExecShellDropdownOpen,
-    execContainerDropdownRef, execShellDropdownRef,
   } = useClusterView()
 
   // 1) ESC 키 — 메뉴 → 삭제 모달 → 상세 모달 순으로 닫는다.
@@ -50,11 +42,4 @@ export function useClusterEffects() {
       window.removeEventListener('scroll', handleScroll, true)
     }
   }, [podContextMenu, setPodContextMenu])
-
-  // 3) namespace dropdown 외부 클릭 close
-  useDismiss(isNamespaceDropdownOpen, namespaceDropdownRef, setIsNamespaceDropdownOpen)
-
-  // 4) exec container/shell dropdown 외부 클릭 close
-  useDismiss(isExecContainerDropdownOpen, execContainerDropdownRef, setIsExecContainerDropdownOpen)
-  useDismiss(isExecShellDropdownOpen, execShellDropdownRef, setIsExecShellDropdownOpen)
 }

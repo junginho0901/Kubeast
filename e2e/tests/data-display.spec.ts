@@ -166,9 +166,9 @@ test.describe('data display matches the cluster', () => {
     await page.goto(`/cluster/search?cluster=${CLUSTER}`)
     const picker = page.getByRole('button', { name: /Select resources/ })
     await picker.click()
-    await page.getByPlaceholder('Filter resources...').fill('autoscaling')
+    await page.getByPlaceholder('Filter resources…').fill('autoscaling')
     await expect(page.getByText('HorizontalPodAutoscaler', { exact: true })).toBeVisible()
-    await page.getByPlaceholder('Filter resources...').fill('ai.kubeast.io')
+    await page.getByPlaceholder('Filter resources…').fill('ai.kubeast.io')
     await expect(page.getByText('ModelConfig', { exact: true })).toBeVisible()
     // they can be picked: the picker counts one more
     const before = Number((await picker.innerText()).match(/\d+/)?.[0] ?? '0')

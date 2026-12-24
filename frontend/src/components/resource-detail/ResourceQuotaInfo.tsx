@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, NoneText, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { quotaPercent } from '@/utils/resourceQuantity'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import { ValueChip } from '@/components/ui/ValueChip'
+import type { Tone } from '@/components/ui/badgeTone'
 
 interface Props {
   name: string
@@ -33,13 +37,13 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
   useResourceDetailOverlay({ kind: 'ResourceQuota', name, namespace, describe: desc })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const statusHard: Record<string, string> = desc.status_hard || {}
@@ -52,12 +56,12 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Resources" value={resourceKeys.length} color={resourceKeys.length > 0 ? 'green' : 'default'} />
         {scopes.length > 0 && (
           <SummaryBadge label="Scopes" value={scopes.length} color="default" />
         )}
-      </div>
+      </SummaryRow>
 
       {/* Summary */}
       <InfoSection title="Summary">
@@ -72,37 +76,37 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
       {/* Resource Usage */}
       <InfoSection title="Resource usage">
         {resourceKeys.length === 0 ? (
-          <NoneText />
+          <SectionEmpty />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[480px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[480px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[35%]">Resource</Th>
                   <Th className="text-left py-2 w-[20%]">Used</Th>
                   <Th className="text-left py-2 w-[20%]">Hard</Th>
                   <Th className="text-left py-2 w-[25%]">Usage %</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {resourceKeys.map((key) => {
                   const used = statusUsed[key]
                   const hard = statusHard[key]
                   const pct = quotaPercent(used, hard)
-                  const cls = pct == null ? '' : pct > 90 ? 'badge-error' : pct > 70 ? 'badge-warning' : 'badge-success'
+                  const tone: Tone = pct == null ? 'neutral' : pct > 90 ? 'critical' : pct > 70 ? 'warning' : 'positive'
                   return (
-                    <tr key={key} className="text-slate-200">
+                    <tr key={key} className="text-fg-neutral">
                       <td className="py-2 pr-2 font-medium break-all whitespace-normal align-top">{key}</td>
                       <td className="py-2 pr-2 align-top">{used ?? '-'}</td>
                       <td className="py-2 pr-2 align-top">{hard ?? '-'}</td>
                       <td className="py-2 pr-2 align-top">
-                        {pct == null ? <span className="text-slate-500">-</span> : <span className={`badge ${cls}`}>{pct}%</span>}
+                        {pct == null ? <span className="text-fg-neutral-subtle">-</span> : <Badge tone={tone}>{pct}%</Badge>}
                       </td>
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </InfoSection>
@@ -110,11 +114,11 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
       {/* Scopes */}
       {scopes.length > 0 && (
         <InfoSection title="Scopes">
-          <div className="flex flex-wrap gap-2 text-xs text-slate-200">
+          <div className="flex flex-wrap gap-2 text-xs text-fg-neutral">
             {scopes.map((scope, idx) => (
-              <span key={`${scope}-${idx}`} data-detail-tag="" className="value-chip break-all items-center">
+              <ValueChip key={`${scope}-${idx}`} data-detail-tag="" className="break-all items-center">
                 {scope}
-              </span>
+              </ValueChip>
             ))}
           </div>
         </InfoSection>
@@ -125,7 +129,7 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
         <InfoSection title="Scope selector">
           <div className="space-y-2">
             {scopeSelector.map((expr: any, idx: number) => (
-              <div key={idx} data-detail-card="" className="text-xs text-slate-200 border-t border-hairline py-2">
+              <div key={idx} data-detail-card="" className="text-xs text-fg-neutral border-t border-stroke-neutral-muted py-2">
                 <InfoRow label="Scope name" value={expr.scope_name || expr.scopeName || '-'} />
                 <InfoRow label="Operator" value={expr.operator || '-'} />
                 {(expr.values || []).length > 0 && (

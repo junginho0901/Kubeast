@@ -1,5 +1,5 @@
 import { createElement, createRef } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -54,7 +54,9 @@ describe('VPA list', () => {
 
   it('the loading and the empty row span every column, the namespace one too', () => {
     const spans = (isLoading: boolean) => render([], isLoading, true).match(/colSpan="\d+"/gi)
-    expect(spans(true)).toEqual(['colSpan="10"'])
+    const rows = render([], true, true).match(/<tr[^>]*class="skeleton-row"[^>]*>.*?<\/tr>/g) ?? []
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(row.match(/<td[ >]/g)).toHaveLength(10)
     expect(spans(false)).toEqual(['colSpan="10"'])
     expect(table([vpa('a')], true).heads).toHaveLength(10)
   })

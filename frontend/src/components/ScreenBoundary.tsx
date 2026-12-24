@@ -1,15 +1,18 @@
 import { Component, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import PanelFrame from '@/components/ui/PanelFrame'
 import { failureText } from '@/utils/failureText'
 import { useResourceDetail } from './ResourceDetailContext'
 
 type Place = 'screen' | 'drawer' | 'chat'
 
 const SAID: Record<Place, { key: string; defaultValue: string }> = {
-  screen: { key: 'layout.screenFailed', defaultValue: 'This screen stopped on an error and is not shown.' },
-  drawer: { key: 'layout.detailsFailed', defaultValue: 'These details stopped on an error and are not shown.' },
-  chat: { key: 'floatingChat.failed', defaultValue: 'AI Chat stopped on an error and is not shown.' },
+  screen: { key: 'layout.screenFailed', defaultValue: 'This screen could not be drawn. Reload the page.' },
+  drawer: { key: 'layout.detailsFailed', defaultValue: 'These details could not be drawn. Reload the page.' },
+  chat: { key: 'floatingChat.failed', defaultValue: 'AI Chat could not be drawn. Reload the page.' },
 }
 
 // What a screen, the detail drawer or the floating chat that threw while drawing shows in its place: a line, the error's
@@ -22,34 +25,34 @@ function Failure({ place, error, onRetry, onDismiss }: { place: Place; error: un
   const closer = place === 'drawer' ? close : place === 'chat' ? onDismiss : null
   const body = (
     <>
-      <p className="text-sm text-ink">{t(said.key, { defaultValue: said.defaultValue })}</p>
-      <p className="mt-1 text-sm text-slate-400 break-words" data-testid="screen-boundary-reason">{failureText(error)}</p>
+      <p className="text-sm text-fg-neutral">{t(said.key, { defaultValue: said.defaultValue })}</p>
+      <p className="mt-1 text-sm text-fg-neutral-muted break-words" data-testid="screen-boundary-reason">{failureText(error)}</p>
       <div className="mt-3 flex gap-2">
-        <button type="button" className="btn-row" onClick={onRetry}>{t('common.retry', { defaultValue: 'Retry' })}</button>
+        <ActionButton size="xsmall" onClick={onRetry}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>
         {closer && (
-          <button type="button" className="btn-row" onClick={closer}>{t('common.close', { defaultValue: 'Close' })}</button>
+          <ActionButton size="xsmall" onClick={closer}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
         )}
       </div>
     </>
   )
   if (place === 'drawer') {
     return (
-      <div role="alert" data-testid="screen-boundary-drawer" className="fixed inset-y-0 right-0 z-50 w-full max-w-[740px] side-panel rounded-l-2xl p-6">
+      <PanelFrame place="side" role="alert" data-testid="screen-boundary-drawer" className="z-50 p-6">
         {body}
-      </div>
+      </PanelFrame>
     )
   }
   if (place === 'chat') {
     return (
-      <div role="alert" data-testid="screen-boundary-chat" className="fixed bottom-6 right-6 z-1300 w-[min(92vw,440px)] dialog p-4">
+      <PanelFrame place="float" role="alert" data-testid="screen-boundary-chat" className="p-4">
         {body}
-      </div>
+      </PanelFrame>
     )
   }
   return (
-    <div role="alert" data-testid="screen-boundary" className="rounded-xl bg-slate-800 border border-hairline p-4">
+    <Card role="alert" data-testid="screen-boundary" padding="none" className="p-4">
       {body}
-    </div>
+    </Card>
   )
 }
 

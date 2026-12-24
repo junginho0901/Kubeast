@@ -98,9 +98,9 @@ describe('the example questions', () => {
   })
 
   it('lays 4 out as 2 and 2 and 5 as 3 and 2, 6 as 3 and 3', () => {
-    expect(chipGridClass(6)).toContain('xl:grid-cols-3')
-    expect(chipGridClass(5)).toContain('xl:grid-cols-3')
-    expect(chipGridClass(4)).not.toContain('xl:grid-cols-3')
+    expect(chipGridClass(6)).toContain('lg:grid-cols-3')
+    expect(chipGridClass(5)).toContain('lg:grid-cols-3')
+    expect(chipGridClass(4)).not.toContain('lg:grid-cols-3')
     expect(chipGridClass(4)).toContain('sm:grid-cols-2')
     expect(chipGridClass(1)).toBe('grid-cols-1')
   })

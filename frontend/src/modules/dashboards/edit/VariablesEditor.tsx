@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@/components/ui/icons'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
 import type { Variable } from '../model'
 import { moveVariable } from './draft'
-import { iconButtonClass } from './formText'
 import VariableEditor from './VariableEditor'
 import VariableImpactDialog from './VariableImpactDialog'
 import VariableDeps from './VariableDeps'
@@ -34,51 +38,42 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
   return (
     <div className="flex flex-col gap-3" data-testid="variables-editor">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-400">{t('dashboards.edit.variables.hint')}</p>
-        <button type="button" className="btn btn-secondary flex items-center gap-2 text-sm" onClick={() => setEditing('new')} data-testid="variable-add">
-          <Plus aria-hidden className="h-4 w-4" />
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.variables.hint')}</p>
+        <ActionButton prefixIcon={<Plus aria-hidden className="h-4 w-4" />} onClick={() => setEditing('new')} data-testid="variable-add">
           {t('dashboards.edit.variables.add')}
-        </button>
+        </ActionButton>
       </div>
-      <div className="card overflow-x-auto p-0!">
-        <table className="w-full text-sm" data-list-bounded="" data-testid="variables-table">
+      <Card padding="none" scrollX>
+        <Table data-list-bounded="" data-testid="variables-table">
           <caption className="sr-only">{t('dashboards.variables.label')}</caption>
-          <thead className="text-slate-400">
+          <TableHead>
             <tr className="text-left">
-              <th scope="col" className="px-4 py-2">{t('dashboards.edit.variables.name')}</th>
-              <th scope="col" className="px-4 py-2">{t('dashboards.edit.variables.kind')}</th>
-              <th scope="col" className="px-4 py-2">{t('dashboards.edit.variables.label')}</th>
-              <th scope="col" className="px-4 py-2"><span className="sr-only">{t('dashboards.edit.actions')}</span></th>
+              <Th scope="col">{t('dashboards.edit.variables.name')}</Th>
+              <Th scope="col">{t('dashboards.edit.variables.kind')}</Th>
+              <Th scope="col">{t('dashboards.edit.variables.label')}</Th>
+              <Th scope="col"><span className="sr-only">{t('dashboards.edit.actions')}</span></Th>
             </tr>
-          </thead>
-          <tbody>
+          </TableHead>
+          <TableBody divided={false}>
             {variables.map((v, i) => (
-              <tr key={`${v.name}-${i}`} className="border-t border-slate-700 text-ink" data-testid="variable-row">
+              <tr key={`${v.name}-${i}`} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="variable-row">
                 <td className="px-4 py-2 font-mono text-xs">{v.name}</td>
-                <td className="px-4 py-2 text-ink">{v.kind}</td>
-                <td className="px-4 py-2 text-ink">{v.label || '-'}</td>
+                <td className="px-4 py-2 text-fg-neutral">{v.kind}</td>
+                <td className="px-4 py-2 text-fg-neutral">{v.label || '-'}</td>
                 <td className="px-4 py-2">
                   <div className="flex justify-end gap-1">
-                    <button type="button" className={iconButtonClass} disabled={i === 0} aria-label={t('dashboards.edit.variables.up', { name: v.name })} onClick={() => onChange(moveVariable(variables, i, -1))} data-testid="variable-up">
-                      <ArrowUp aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className={iconButtonClass} disabled={i === variables.length - 1} aria-label={t('dashboards.edit.variables.down', { name: v.name })} onClick={() => onChange(moveVariable(variables, i, 1))} data-testid="variable-down">
-                      <ArrowDown aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.variables.edit', { name: v.name })} onClick={() => setEditing(i)} data-testid="variable-edit">
-                      <Pencil aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.variables.remove', { name: v.name })} onClick={() => { const uses = usesOf(v.name, i); if (uses.length > 0) setImpact({ mode: 'remove', index: i, uses }); else onChange(variables.filter((_, j) => j !== i)) }} data-testid="variable-remove">
-                      <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                    </button>
+                    <IconButton size="tiny" disabled={i === 0} aria-label={t('dashboards.edit.variables.up', { name: v.name })} onClick={() => onChange(moveVariable(variables, i, -1))} data-testid="variable-up" icon={<ArrowUp aria-hidden className="h-3.5 w-3.5" />} />
+                    <IconButton size="tiny" disabled={i === variables.length - 1} aria-label={t('dashboards.edit.variables.down', { name: v.name })} onClick={() => onChange(moveVariable(variables, i, 1))} data-testid="variable-down" icon={<ArrowDown aria-hidden className="h-3.5 w-3.5" />} />
+                    <IconButton size="tiny" aria-label={t('dashboards.edit.variables.edit', { name: v.name })} onClick={() => setEditing(i)} data-testid="variable-edit" icon={<Pencil aria-hidden className="h-3.5 w-3.5" />} />
+                    <IconButton size="tiny" aria-label={t('dashboards.edit.variables.remove', { name: v.name })} onClick={() => { const uses = usesOf(v.name, i); if (uses.length > 0) setImpact({ mode: 'remove', index: i, uses }); else onChange(variables.filter((_, j) => j !== i)) }} data-testid="variable-remove" icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
                   </div>
                 </td>
               </tr>
             ))}
-            {variables.length === 0 && <tr><td colSpan={4} className="px-4 py-4 text-center text-slate-400">{t('common.none', 'None')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+            {variables.length === 0 && <tr><td colSpan={4}><ResultSection size="small" title={t('common.none', 'None')} /></td></tr>}
+          </TableBody>
+        </Table>
+      </Card>
       {editing !== null && (
         <VariableEditor
           variable={editing === 'new' ? undefined : variables[editing]}

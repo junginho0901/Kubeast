@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bot } from 'lucide-react'
+import { Bot } from '@/components/ui/icons'
 import { useAIState } from '@/hooks/usePrometheusQuery'
+import { Card } from '@/components/ui/Card'
 import RouteFallback from './RouteFallback'
 
 // Wraps the AI pages (chat, AI models, AI usage): with chart ai.enabled off the
@@ -13,12 +14,12 @@ export default function AIGate({ children }: { children: ReactNode }) {
   if (ai === 'wait') return <RouteFallback />
   if (ai === 'on') return <>{children}</>
   return (
-    <div className="card m-6 text-slate-300 flex items-start gap-3" data-testid="ai-disabled-notice">
-      <Bot className="w-5 h-5 mt-0.5 text-slate-400 shrink-0" />
+    <Card className="m-6 flex items-start gap-3" data-testid="ai-disabled-notice">
+      <Bot className="w-5 h-5 mt-0.5 text-fg-neutral-muted shrink-0" />
       <div className="min-w-0 [overflow-wrap:anywhere]">
-        <div className="font-semibold text-ink">{t('ai.disabled.title', { defaultValue: 'AI is off in this installation' })}</div>
-        <p className="mt-1 text-sm">{t('ai.disabled.body', { defaultValue: 'The chart was installed with ai.enabled: false, so there is no AI service, no AI tools and no MCP server here.' })}</p>
+        <div className="font-semibold text-fg-neutral">{t('ai.disabled.title', { defaultValue: 'AI is off in this installation' })}</div>
+        <p className="mt-1 text-sm text-fg-neutral-muted">{t('ai.disabled.body', { defaultValue: 'The chart was installed with ai.enabled: false, so there is no AI service, no AI tools and no MCP server here.' })}</p>
       </div>
-    </div>
+    </Card>
   )
 }

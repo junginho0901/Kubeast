@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink } from '@/components/ui/icons'
 
 import { linkHost, textOf } from '@/utils/linkHost'
 import { safeHttpHref } from '@/utils/safeHttpHref'
@@ -9,10 +9,10 @@ import { safeHttpHref } from '@/utils/safeHttpHref'
 export function ExternalHttpLink({ url, children }: { url: string; children: ReactNode }) {
   const href = safeHttpHref(url)
   if (!href) {
-    return <span className="inline-flex max-w-full items-center gap-1 text-notice-text-empty [overflow-wrap:anywhere]" title={url} data-testid="address-as-text">{children}</span>
+    return <span className="inline-flex max-w-full items-center gap-1 text-fg-neutral-muted [overflow-wrap:anywhere]" title={url} data-testid="address-as-text">{children}</span>
   }
   const link = (
-    <a href={href} target="_blank" rel="noreferrer noopener" className="inline-flex max-w-full items-center gap-1 rounded-sm text-primary-400 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">
+    <a href={href} target="_blank" rel="noreferrer noopener" className="inline-flex max-w-full items-center gap-1 rounded-sm text-fg-brand [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus-ring">
       <ExternalLink className="w-3.5 h-3.5 shrink-0" /> {children}
     </a>
   )
@@ -21,7 +21,7 @@ export function ExternalHttpLink({ url, children }: { url: string; children: Rea
   return (
     <span className="inline-flex items-center gap-1">
       {link}
-      <span className="text-xs text-slate-400" data-testid="link-host">({host})</span>
+      <span className="text-xs text-fg-neutral-muted" data-testid="link-host">({host})</span>
     </span>
   )
 }

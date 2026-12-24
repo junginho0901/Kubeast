@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { SelectBox } from '@/components/ui/SelectBox'
 
 import { commonOf, gallerySections, nextFocus, sectionOf } from './kindList'
 import KindSketch from './KindSketch'
@@ -63,53 +65,48 @@ export default function KindGallery({ kinds, kind, onPick }: Props) {
 
   const card = (k: string, where: string) => (
     <li key={`${where}-${k}`}>
-      <button
-        type="button"
-        aria-pressed={kind === k}
+      <SelectBox
+        selected={kind === k}
+        onSelect={() => { setActive(k); onPick(k) }}
         tabIndex={tabStop === k && (where === 'common' || !common.includes(k)) ? 0 : -1}
         data-kind-card={k}
-        onClick={() => { setActive(k); onPick(k) }}
         onFocus={() => setActive(k)}
-        className="choice-card flex h-full w-full flex-col gap-1 p-2 text-left"
-        data-testid={`gallery-${where}-${k}`}
-      >
-        <KindSketch kind={k} />
-        <span className="text-xs font-medium text-ink">{name(k)}</span>
-        {where === 'all' && line(k) && <span className={`text-xs ${kind === k ? 'text-slate-200' : 'text-slate-400'}`}>{line(k)}</span>}
-      </button>
+        media={<KindSketch kind={k} />}
+        title={name(k)}
+        description={where === 'all' && line(k) ? <span className={kind === k ? 'text-fg-neutral' : undefined}>{line(k)}</span> : undefined}
+        className="h-full w-full flex-col"
+        testId={`gallery-${where}-${k}`}
+      />
     </li>
   )
-  const grid = 'grid grid-cols-2 gap-2 xl:grid-cols-3'
+  const grid = 'grid grid-cols-2 gap-2 lg:grid-cols-3'
 
   return (
     <div ref={root} onKeyDown={onKeyDown} className="flex flex-col gap-3" data-testid="kind-gallery">
       <section aria-label={t('dashboards.edit.gallery.common')}>
-        <h4 className="mb-1.5 text-xs font-semibold text-slate-400">{t('dashboards.edit.gallery.common')}</h4>
+        <h4 className="mb-1.5 text-label-title text-fg-neutral-muted">{t('dashboards.edit.gallery.common')}</h4>
         <ul className={grid} data-testid="gallery-common">{common.map((k) => card(k, 'common'))}</ul>
       </section>
       <div className="flex items-center gap-2">
-        <label className="search-field min-w-0 flex-1">
-          <span className="sr-only">{t('dashboards.edit.gallery.search')}</span>
-          <Search aria-hidden />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('dashboards.edit.gallery.search')}
-            className="field h-8 text-xs"
-            data-testid="gallery-search"
-          />
-        </label>
-        <button type="button" aria-expanded={showAll} onClick={() => setOpen(!showAll)} className="btn btn-secondary btn-small shrink-0" data-testid="gallery-toggle">
+        <SearchInput
+          size="small"
+          className="min-w-0 flex-1"
+          value={search}
+          onValueChange={setSearch}
+          placeholder={t('dashboards.edit.gallery.search')}
+          aria-label={t('dashboards.edit.gallery.search')}
+          data-testid="gallery-search"
+        />
+        <ActionButton size="xsmall" aria-expanded={showAll} onClick={() => setOpen(!showAll)} className="shrink-0" data-testid="gallery-toggle">
           {showAll ? t('dashboards.edit.gallery.hide') : t('dashboards.edit.gallery.all', { count: kinds.length })}
-        </button>
+        </ActionButton>
       </div>
       {showAll && (
         <div className="flex flex-col gap-3" data-testid="gallery-all">
-          {sections.length === 0 && <p className="text-xs text-slate-400" data-testid="gallery-none">{t('dashboards.edit.gallery.none')}</p>}
+          {sections.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="gallery-none">{t('dashboards.edit.gallery.none')}</p>}
           {sections.map((s) => (
             <section key={s.id} aria-label={t(`dashboards.edit.gallery.section.${s.id}`)}>
-              <h4 className="mb-1.5 text-xs font-semibold text-slate-400">{t(`dashboards.edit.gallery.section.${s.id}`)}</h4>
+              <h4 className="mb-1.5 text-label-title text-fg-neutral-muted">{t(`dashboards.edit.gallery.section.${s.id}`)}</h4>
               <ul className={grid}>{s.kinds.map((k) => card(k, 'all'))}</ul>
             </section>
           ))}

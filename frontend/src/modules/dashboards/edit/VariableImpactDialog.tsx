@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import { Toggle } from './controls'
 import type { Use } from './variableImpact'
 
@@ -25,7 +25,7 @@ export default function VariableImpactDialog({ mode, name, to, uses, onConfirm, 
   const rewritten = uses.filter((u) => u.mode === 'required' || chosen.has(u.id)).length
   const word = (u: Use) => t(`dashboards.edit.variables.impact.where.${u.key}`, u.params)
   return (
-    <ModalFrame
+    <Dialog
       size="md"
       body="scroll"
       title={rename ? t('dashboards.edit.variables.impact.renameTitle', { name, to }) : t('dashboards.edit.variables.impact.removeTitle', { name })}
@@ -33,25 +33,25 @@ export default function VariableImpactDialog({ mode, name, to, uses, onConfirm, 
       testId="variable-impact"
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} data-testid="variable-impact-cancel">{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={rename ? modalButton.primary : modalButton.danger} onClick={() => onConfirm(rename ? chosen : new Set())} data-testid="variable-impact-confirm">
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} data-testid="variable-impact-cancel">{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton size="small" variant={rename ? 'brandSolid' : 'criticalSolid'} onClick={() => onConfirm(rename ? chosen : new Set())} data-testid="variable-impact-confirm">
             {rename ? t('dashboards.edit.variables.impact.rename', { count: rewritten }) : t('dashboards.edit.variables.impact.remove')}
-          </button>
+          </ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-3 pb-2">
-        <p className="text-sm text-ink">{rename ? t('dashboards.edit.variables.impact.renameBody', { count: uses.length, name }) : t('dashboards.edit.variables.impact.removeBody', { count: uses.length, name })}</p>
-        {blocking && <p className="text-xs text-notice-text-warning" data-testid="variable-impact-blocking">{rename ? t('dashboards.edit.variables.impact.requiredRename') : t('dashboards.edit.variables.impact.requiredRemove')}</p>}
+        <p className="text-sm text-fg-neutral">{rename ? t('dashboards.edit.variables.impact.renameBody', { count: uses.length, name }) : t('dashboards.edit.variables.impact.removeBody', { count: uses.length, name })}</p>
+        {blocking && <p className="text-xs text-fg-warning-contrast" data-testid="variable-impact-blocking">{rename ? t('dashboards.edit.variables.impact.requiredRename') : t('dashboards.edit.variables.impact.requiredRemove')}</p>}
         <ul className="flex flex-col gap-1.5" data-testid="variable-impact-list">
           {uses.map((u) => (
-            <li key={u.id} className="flex items-center gap-2 text-sm text-ink" data-use-mode={u.mode}>
+            <li key={u.id} className="flex items-center gap-2 text-sm text-fg-neutral" data-use-mode={u.mode}>
               {rename && u.mode !== 'library' && <Toggle on={u.mode === 'required' || chosen.has(u.id)} disabled={u.mode === 'required'} onChange={() => toggle(u.id)} testId="variable-impact-use"><span className="sr-only">{word(u)}</span></Toggle>}
               <span>{word(u)}</span>
             </li>
           ))}
         </ul>
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

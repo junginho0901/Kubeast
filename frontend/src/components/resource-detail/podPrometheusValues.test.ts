@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
@@ -31,7 +31,7 @@ describe('the Pod drawer\'s container usage', () => {
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc },
       createElement(MemoryRouter, null, createElement(PageContextProvider, null, createElement(PodInfo, { name: 'p', namespace: 'ns' }))))))
     const usage = html.slice(html.indexOf('Real-time resource usage'))
-    return [...usage.matchAll(/<span class="text-slate-400">([^<]*)<\/span><span class="font-mono text-slate-300">([^<]*)<\/span>/g)].map((m) => `${m[1]} | ${m[2]}`)
+    return [...usage.matchAll(/<span class="text-fg-neutral-muted">([^<]*)<\/span><span class="font-mono text-fg-neutral">([^<]*)<\/span>/g)].map((m) => `${m[1]} | ${m[2]}`)
   }
 
   // A value Prometheus answered as NaN or ±Inf comes as null: its bar reads "-", never 0, and a container with no

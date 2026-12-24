@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { RefreshCw } from '@/components/ui/icons'
 
 import { useAIContext } from '@/hooks/useAIContext'
 import { failureFields } from '@/utils/aiContext/readFailure'
@@ -23,8 +25,8 @@ export default function AppMapTab({ kind, name, namespace, cluster }: DrawerTabP
   return (
     <section className="flex flex-col gap-3" aria-label={t('dashboards.appMap.title')} data-testid="app-map-tab">
       <div className="flex items-center justify-between gap-2">
-        <a className="link-button text-xs" href={appMapAddress({ namespace: ns, kind, name, cluster })} data-testid="app-map-open">{t('dashboards.appMap.open')}</a>
-        <button type="button" className="btn-row flex items-center gap-1.5" onClick={reread} disabled={read.isFetching} data-testid="app-map-tab-refresh"><RefreshCw aria-hidden className="h-3.5 w-3.5" />{t('dashboards.serviceMap.refresh')}</button>
+        <LinkButton size="xs" href={appMapAddress({ namespace: ns, kind, name, cluster })} data-testid="app-map-open">{t('dashboards.appMap.open')}</LinkButton>
+        <ActionButton size="xsmall" className="flex items-center gap-1.5" onClick={reread} loading={read.isFetching} disabled={read.isFetching} data-testid="app-map-tab-refresh"><RefreshCw aria-hidden className="h-3.5 w-3.5" />{t('dashboards.serviceMap.refresh')}</ActionButton>
       </div>
       <AppMapView cluster={cluster} namespace={ns} kind={kind} name={name} range="1h" read={read} />
     </section>

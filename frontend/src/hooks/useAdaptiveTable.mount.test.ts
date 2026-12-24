@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { mount } from '@/testing/renderTest'
+import { mount, type FakeNode } from '@/testing/renderTest'
 import { act, createElement, useState } from 'react'
 import { useAdaptiveTable } from './useAdaptiveTable'
+import { Th } from '@/components/ui/Table'
 
 // A page counts its rows from one read and draws the table when another answers (Monitoring: the node list, then the
 // metrics). The table is fitted and measured when it comes on screen, though the count it was given did not change.
@@ -33,5 +34,34 @@ describe('useAdaptiveTable', () => {
     await act(async () => show(false))
     await act(async () => show(true))
     expect(seen()).toBeGreaterThanOrEqual(first + 2)
+  })
+})
+
+describe('a header cell with a width', () => {
+  it('keeps it after the hook has cleared style.width to fit the table', async () => {
+    let cell: FakeNode | undefined
+    let cleared = false
+    function Fitted() {
+      const { containerRef, bodyRef } = useAdaptiveTable({ recalculationKey: 1 })
+      const measured = (el: HTMLDivElement | null) => {
+        if (el && !cell) {
+          const th = (el as unknown as FakeNode).childNodes[0]
+          cell = th
+          let width = 'stale'
+          Object.defineProperty(th.style, 'width', { get: () => width, set: (v: string) => { width = v; cleared = true } })
+          Object.defineProperty(th, 'className', { get: () => th.attributes.class })
+          Object.defineProperty(el, 'firstElementChild', { get: () => ({ tHead: { rows: [{ cells: [th] }] } }) })
+          Object.assign(el, { scrollWidth: 0, scrollLeft: 0 })
+        }
+        ;(bodyRef as { current: HTMLDivElement | null }).current = el
+      }
+      return createElement('div', { ref: containerRef }, createElement('div', { ref: measured }, createElement(Th, { width: 96 })))
+    }
+    const m = await mount(createElement(Fitted))
+    expect(cleared, 'the fit ran over the cell').toBe(true)
+    expect(cell?.style.width).toBe('')
+    expect(cell?.style['--col-width']).toBe('96px')
+    expect(cell?.attributes.class).toContain('w-(--col-width)')
+    await m.unmount()
   })
 })

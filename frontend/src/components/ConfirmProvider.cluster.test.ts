@@ -14,10 +14,10 @@ vi.hoisted(() => {
 
 // the window's frame: notes whether it is open and keeps its buttons to press
 const shown = vi.hoisted(() => ({ open: false, footer: null as unknown }))
-vi.mock('./ModalFrame', async () => {
+vi.mock('@/components/ui/Dialog', async () => {
   const { useLayoutEffect } = await import('react')
   return {
-    ModalFrame: ({ footer }: { footer: unknown }) => {
+    Dialog: ({ footer }: { footer: unknown }) => {
       useLayoutEffect(() => {
         shown.open = true
         shown.footer = footer
@@ -93,6 +93,17 @@ describe('a confirm window and the cluster', () => {
     expect(answers).toEqual([])
     await press(1)
     expect(answers).toEqual([true])
+  })
+
+  it('answers no to a question a second one replaces', async () => {
+    start('a')
+    const first = ask()
+    const second = ask()
+    await act(async () => {})
+    expect(first).toEqual([false])
+    expect(second).toEqual([])
+    await press(1)
+    expect(second).toEqual([true])
   })
 
   it('opens again on the cluster selected after', async () => {

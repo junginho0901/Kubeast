@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useDismiss } from '@/hooks/useDismiss'
 
 /** The container an Attach window is open on. */
 export interface AttachTarget { container: string }
@@ -13,10 +12,8 @@ export function usePodTerminals() {
   const [execCommand, setExecCommand] = useState<string>('/bin/sh')
   const [isExecContainerOpen, setIsExecContainerOpen] = useState(false)
   const [isExecShellOpen, setIsExecShellOpen] = useState(false)
-  const execContainerRef = useRef<HTMLDivElement>(null)
-  const execShellRef = useRef<HTMLDivElement>(null)
-  useDismiss(isExecContainerOpen, execContainerRef, setIsExecContainerOpen)
-  useDismiss(isExecShellOpen, execShellRef, setIsExecShellOpen)
+  const execContainerRef = useRef<HTMLButtonElement>(null)
+  const execShellRef = useRef<HTMLButtonElement>(null)
   return {
     execTarget, setExecTarget,
     attachTarget, setAttachTarget,

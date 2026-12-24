@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
+import { TextField } from '@/components/ui/TextField'
 import { api } from '@/services/api'
 import type { PanelForm } from '../draft'
 import { FieldSelect, Segmented, Toggle } from '../controls'
 import { Field } from '../fields'
-import { inputClass, tagsOf } from '../formText'
-import TagInput from '../TagInput'
+import { TagInput } from '@/components/ui/TagInput'
 import { alertListOptions, annoListOptions, dashListOptions, GRAPH_EDGES_MAX, GRAPH_FAIL_CRIT_DEFAULT, GRAPH_LATENCY_CRIT_DEFAULT, issuesOptions, LIST_ITEMS_MAX, nodeGraphOptions, optionsFromText, withOptions } from '../../panels/listKinds'
 import { dashLinkOptions } from '../../panels/dashListLink'
 import type { Panel } from '../../model'
@@ -54,7 +54,7 @@ export default function ListKindOptions({ form, update, variableNames }: Props) 
           )}
         </Field>
         <Field label={t('dashboards.lists.edit.alertName')}>
-          {(ids) => <input {...ids} type="text" value={o.alertName} placeholder={t('dashboards.lists.edit.anyAlert')} onChange={(e) => set({ alertName: e.target.value })} className={inputClass} data-testid="list-alert-name" />}
+          {(ids) => <TextField size="small" {...ids} type="text" value={o.alertName} placeholder={t('dashboards.lists.edit.anyAlert')} onChange={(e) => set({ alertName: e.target.value })} className="w-full min-w-0" data-testid="list-alert-name" />}
         </Field>
       </div>
     )
@@ -66,13 +66,13 @@ export default function ListKindOptions({ form, update, variableNames }: Props) 
       <div className="flex flex-col gap-3" data-testid="list-options-dashlist">
         {counts(o.maxItems, 'maxItems')}
         <Field label={t('dashboards.lists.edit.search')}>
-          {(ids) => <input {...ids} type="text" value={o.query} placeholder={t('dashboards.lists.edit.anyDashboard')} onChange={(e) => set({ query: e.target.value })} className={inputClass} data-testid="list-dash-query" />}
+          {(ids) => <TextField size="small" {...ids} type="text" value={o.query} placeholder={t('dashboards.lists.edit.anyDashboard')} onChange={(e) => set({ query: e.target.value })} className="w-full min-w-0" data-testid="list-dash-query" />}
         </Field>
         <Field label={t('dashboards.lists.edit.tags')}>
-          {(ids) => <TagInput ids={ids} value={o.tags.join(', ')} onChange={(text) => set({ tags: tagsOf(text) })} testId="list-dash-tags" />}
+          {(ids) => <TagInput {...ids} values={o.tags} onChange={(tags) => set({ tags })} removeLabel={(tag) => t('dashboards.edit.settings.removeTag', { tag })} placeholder={t('dashboards.edit.settings.addTag')} data-testid="list-dash-tags-input" />}
         </Field>
         <Field label={t('dashboards.lists.edit.folder')}>
-          {(ids) => <input {...ids} type="text" value={o.folder} placeholder={t('dashboards.lists.edit.anyFolder')} onChange={(e) => set({ folder: e.target.value })} className={inputClass} data-testid="list-dash-folder" />}
+          {(ids) => <TextField size="small" {...ids} type="text" value={o.folder} placeholder={t('dashboards.lists.edit.anyFolder')} onChange={(e) => set({ folder: e.target.value })} className="w-full min-w-0" data-testid="list-dash-folder" />}
         </Field>
         <Toggle on={link.keepTime} onChange={(on) => set({ keepTime: on || undefined })} testId="list-dash-keep-time">{t('dashboards.lists.edit.keepTime')}</Toggle>
         <Toggle on={link.includeVars} onChange={(on) => set({ includeVars: on || undefined })} testId="list-dash-include-vars">{t('dashboards.lists.edit.includeVars')}</Toggle>
@@ -99,10 +99,10 @@ export default function ListKindOptions({ form, update, variableNames }: Props) 
         <Toggle on={o.showRollouts} onChange={(on) => set({ showRollouts: on ? undefined : false })} testId="list-anno-rollouts">{t('dashboards.lists.edit.rollouts')}</Toggle>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('dashboards.lists.edit.navigateBefore')} hint={t('dashboards.lists.edit.navigateHint')}>
-            {(ids) => <input {...ids} type="text" value={typeof panel.options?.navigateBefore === 'string' ? panel.options.navigateBefore : ''} placeholder={t('dashboards.edit.wb.autoValue', { value: '10m' })} onChange={(e) => set({ navigateBefore: e.target.value.trim() })} className={inputClass} data-testid="list-anno-before" />}
+            {(ids) => <TextField size="small" {...ids} type="text" value={typeof panel.options?.navigateBefore === 'string' ? panel.options.navigateBefore : ''} placeholder={t('dashboards.edit.wb.autoValue', { value: '10m' })} onChange={(e) => set({ navigateBefore: e.target.value.trim() })} className="w-full min-w-0" data-testid="list-anno-before" />}
           </Field>
           <Field label={t('dashboards.lists.edit.navigateAfter')}>
-            {(ids) => <input {...ids} type="text" value={typeof panel.options?.navigateAfter === 'string' ? panel.options.navigateAfter : ''} placeholder={t('dashboards.edit.wb.autoValue', { value: '10m' })} onChange={(e) => set({ navigateAfter: e.target.value.trim() })} className={inputClass} data-testid="list-anno-after" />}
+            {(ids) => <TextField size="small" {...ids} type="text" value={typeof panel.options?.navigateAfter === 'string' ? panel.options.navigateAfter : ''} placeholder={t('dashboards.edit.wb.autoValue', { value: '10m' })} onChange={(e) => set({ navigateAfter: e.target.value.trim() })} className="w-full min-w-0" data-testid="list-anno-after" />}
           </Field>
         </div>
       </div>
@@ -125,7 +125,7 @@ export default function ListKindOptions({ form, update, variableNames }: Props) 
           )}
         </Field>
         <Field label={t('dashboards.lists.edit.namespace')}>
-          {(ids) => <input {...ids} type="text" value={o.namespace} placeholder={t('dashboards.lists.edit.anyNamespace')} onChange={(e) => set({ namespace: e.target.value })} className={inputClass} data-testid="list-issues-namespace" />}
+          {(ids) => <TextField size="small" {...ids} type="text" value={o.namespace} placeholder={t('dashboards.lists.edit.anyNamespace')} onChange={(e) => set({ namespace: e.target.value })} className="w-full min-w-0" data-testid="list-issues-namespace" />}
         </Field>
       </div>
     )
@@ -142,7 +142,7 @@ function GraphOptions({ form, set, variableNames, panel }: { form: PanelForm; se
   return (
     <div className="flex flex-col gap-3" data-testid="list-options-nodegraph">
       <Field label={t('dashboards.lists.edit.namespace')} hint={namespaces.isError ? t('dashboards.lists.edit.namespacesFailed') : t('dashboards.lists.edit.namespaceHint')}>
-        {(ids) => <FieldSelect ids={ids} value={o.namespace} onChange={(v) => set({ namespace: v })} options={[{ value: '', label: t('dashboards.lists.edit.pickNamespace') }, ...names.map((n) => ({ value: n, label: n }))]} testId="list-graph-namespace" />}
+        {(ids) => <FieldSelect size="small" ids={ids} value={o.namespace} onChange={(v) => set({ namespace: v })} options={[{ value: '', label: t('dashboards.lists.edit.pickNamespace') }, ...names.map((n) => ({ value: n, label: n }))]} testId="list-graph-namespace" />}
       </Field>
       <Toggle on={o.errorsOnly} onChange={(on) => set({ errorsOnly: on || undefined })} hint={t('dashboards.lists.edit.errorsOnlyHint')} testId="list-graph-errors">{t('dashboards.lists.edit.errorsOnly')}</Toggle>
       <Field label={t('dashboards.lists.edit.unit')} hint={t('dashboards.lists.edit.unitHint')}>
@@ -169,15 +169,15 @@ function GraphOptions({ form, set, variableNames, panel }: { form: PanelForm; se
       </Field>
       {o.colourBy === 'failure' ? (
         <Field label={t('dashboards.lists.edit.failCrit')}>
-          {(ids) => <input {...ids} type="number" min={0.1} max={100} step={0.5} value={o.failCritPercent} onChange={(e) => set({ failCritPercent: e.target.value === '' || Number(e.target.value) === GRAPH_FAIL_CRIT_DEFAULT ? undefined : Number(e.target.value) })} className={inputClass} data-testid="list-graph-fail-crit" />}
+          {(ids) => <TextField size="small" {...ids} type="number" min={0.1} max={100} step={0.5} value={o.failCritPercent} onChange={(e) => set({ failCritPercent: e.target.value === '' || Number(e.target.value) === GRAPH_FAIL_CRIT_DEFAULT ? undefined : Number(e.target.value) })} className="w-full min-w-0" data-testid="list-graph-fail-crit" />}
         </Field>
       ) : (
         <Field label={t('dashboards.lists.edit.latencyCrit')}>
-          {(ids) => <input {...ids} type="number" min={1} step={50} value={o.latencyCritMs} onChange={(e) => set({ latencyCritMs: e.target.value === '' || Number(e.target.value) === GRAPH_LATENCY_CRIT_DEFAULT ? undefined : Number(e.target.value) })} className={inputClass} data-testid="list-graph-latency-crit" />}
+          {(ids) => <TextField size="small" {...ids} type="number" min={1} step={50} value={o.latencyCritMs} onChange={(e) => set({ latencyCritMs: e.target.value === '' || Number(e.target.value) === GRAPH_LATENCY_CRIT_DEFAULT ? undefined : Number(e.target.value) })} className="w-full min-w-0" data-testid="list-graph-latency-crit" />}
         </Field>
       )}
       <Field label={t('dashboards.lists.edit.maxNodes')}>
-        {(ids) => <input {...ids} type="number" min={1} max={GRAPH_EDGES_MAX} step={1} value={o.maxNodes} onChange={(e) => set({ maxNodes: e.target.value === '' || Number(e.target.value) >= GRAPH_EDGES_MAX ? undefined : Number(e.target.value) })} className={inputClass} data-testid="list-graph-max-nodes" />}
+        {(ids) => <TextField size="small" {...ids} type="number" min={1} max={GRAPH_EDGES_MAX} step={1} value={o.maxNodes} onChange={(e) => set({ maxNodes: e.target.value === '' || Number(e.target.value) >= GRAPH_EDGES_MAX ? undefined : Number(e.target.value) })} className="w-full min-w-0" data-testid="list-graph-max-nodes" />}
       </Field>
     </div>
   )

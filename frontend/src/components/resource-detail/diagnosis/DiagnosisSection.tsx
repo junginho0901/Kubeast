@@ -3,8 +3,15 @@ import { InfoSection } from '../DetailCommon'
 import { ResourceLink } from '../ResourceLink'
 import { requestLogs } from '@/components/logs/logRequest'
 import { diagnosisTitle, type Diagnosis, type DiagnosisAction, type DiagnosisItem } from './diagnose'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { AlertTriangle, CircleAlert, Info } from '@/components/ui/icons'
 
-const DOT: Record<DiagnosisItem['severity'], string> = { critical: 'bg-red-400', warning: 'bg-amber-400', info: 'bg-slate-400' }
+// the shape says the severity as well as the colour
+const MARK = {
+  critical: [CircleAlert, 'text-fg-critical'],
+  warning: [AlertTriangle, 'text-fg-warning'],
+  info: [Info, 'text-fg-neutral-muted'],
+} as const
 
 function scrollToPart(target: string) {
   document.querySelector(`[data-diagnosis-target="${target}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -23,17 +30,20 @@ function Action({ action, namespace }: { action: DiagnosisAction; namespace: str
       ? t('diagnosis.action.container', { defaultValue: 'Container' })
       : t('diagnosis.action.events', { defaultValue: 'Events' })
   return (
-    <button
-      type="button"
-      className="link-button"
+    <LinkButton
       onClick={() => {
         if (action.kind === 'logs') requestLogs({ container: action.container, previous: action.previous })
         scrollToPart(target)
       }}
     >
       {label}
-    </button>
+    </LinkButton>
   )
+}
+
+function Mark({ severity }: { severity: DiagnosisItem['severity'] }) {
+  const [Icon, tone] = MARK[severity]
+  return <Icon aria-hidden className={`mt-0.5 h-4 w-4 shrink-0 ${tone}`} />
 }
 
 export default function DiagnosisSection({ diagnosis, namespace }: { diagnosis: Diagnosis | undefined; namespace: string }) {
@@ -46,17 +56,17 @@ export default function DiagnosisSection({ diagnosis, namespace }: { diagnosis: 
       <ul className="space-y-3" data-testid="drawer-diagnosis">
         {diagnosis.items.map((item, i) => (
           <li key={`${item.code}-${item.container ?? ''}-${i}`} className="flex gap-2" data-testid={`diagnosis-${item.code}`}>
-            <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT[item.severity]}`} />
+            <Mark severity={item.severity} />
             <div className="min-w-0 space-y-0.5 text-xs">
-              <p className="text-sm font-medium text-ink break-words">
+              <p className="text-sm font-medium text-fg-neutral break-words">
                 <span className="sr-only">{t(`diagnosis.severity.${item.severity}`, { defaultValue: item.severity })}: </span>
                 {t(`diagnosis.code.${item.code}`, { defaultValue: item.code })}
                 {item.container ? ` · ${item.container}` : ''}
                 {item.reason ? ` · ${item.reason}` : ''}
               </p>
-              {item.message && <p className="text-slate-300 break-words whitespace-pre-wrap">{item.message}</p>}
+              {item.message && <p className="text-fg-neutral break-words whitespace-pre-wrap">{item.message}</p>}
               {item.facts.map((f, j) => (
-                <p key={j} className="text-slate-400 break-words">{t(f.key, { defaultValue: f.en, ...f.values })}</p>
+                <p key={j} className="text-fg-neutral-muted break-words">{t(f.key, { defaultValue: f.en, ...f.values })}</p>
               ))}
               {item.actions.length > 0 && (
                 <p className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5">
@@ -67,10 +77,10 @@ export default function DiagnosisSection({ diagnosis, namespace }: { diagnosis: 
           </li>
         ))}
         {diagnosis.omitted > 0 && (
-          <li className="text-xs text-slate-400">{t('diagnosis.omitted', { defaultValue: '{{n}} more not shown', n: diagnosis.omitted })}</li>
+          <li className="text-xs text-fg-neutral-muted">{t('diagnosis.omitted', { defaultValue: '{{n}} more not shown.', n: diagnosis.omitted })}</li>
         )}
         {diagnosis.eventsError && (
-          <li role="alert" className="text-xs text-amber-300 break-words" data-testid="diagnosis-events-error">
+          <li role="alert" className="text-xs text-fg-warning-contrast break-words" data-testid="diagnosis-events-error">
             {t('diagnosis.eventsFailed', { defaultValue: 'Could not read the events: {{reason}}', reason: diagnosis.eventsError })}
           </li>
         )}

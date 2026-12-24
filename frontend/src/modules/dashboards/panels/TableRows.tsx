@@ -108,7 +108,7 @@ export default function TableRows<R extends { key: string }>({ shown, virtual, s
       nestedIndex: rowIndex === undefined ? undefined : rowIndex + 1,
     }
   }
-  if (!virtual) return <tbody className="text-slate-100">{shown.map((r, ri) => <Fragment key={r.key}>{draw(r, ri, navOf(ri))}</Fragment>)}</tbody>
+  if (!virtual) return <tbody className="text-fg-neutral">{shown.map((r, ri) => <Fragment key={r.key}>{draw(r, ri, navOf(ri))}</Fragment>)}</tbody>
   const before = Math.max(0, (items[0]?.start ?? 0) - bars.head)
   const after = Math.max(0, virtualizer.getTotalSize() - ((items[items.length - 1]?.end ?? 0) - bars.head))
   return (
@@ -116,7 +116,7 @@ export default function TableRows<R extends { key: string }>({ shown, virtual, s
       {before > 0 && <tbody aria-hidden data-testid="table-rows-before"><tr style={{ height: before }}><td colSpan={spanCount} className="p-0" /></tr></tbody>}
       {items.map((vi) => {
         const r = shown[vi.index]
-        return r ? <tbody key={r.key} ref={virtualizer.measureElement} data-index={vi.index} className="text-slate-100">{draw(r, vi.index, navOf(vi.index))}</tbody> : null
+        return r ? <tbody key={r.key} ref={virtualizer.measureElement} data-index={vi.index} className="text-fg-neutral">{draw(r, vi.index, navOf(vi.index))}</tbody> : null
       })}
       {after > 0 && <tbody aria-hidden data-testid="table-rows-after"><tr style={{ height: after }}><td colSpan={spanCount} className="p-0" /></tr></tbody>}
     </>

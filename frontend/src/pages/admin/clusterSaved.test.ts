@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +18,7 @@ import type { TraceStoreForm } from './traceStoreService'
 import AdminClusters from './Clusters'
 
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'self' }) }))
 
 const i18n = i18next.createInstance()
@@ -53,7 +53,7 @@ describe('Edit cluster: Save went through', () => {
     announceDone('/admin/clusters', 'adminRoles.saved', 'Saved role {{name}}', { name: 'prod-b' })
     expect(doneNoticeNow()?.key).toBe('adminRoles.saved')
     const notice = readFileSync(join(__dirname, '../../components/CreatedNotice.tsx'), 'utf8')
-    expect(notice).toContain('data-testid="done-notice"')
+    expect(notice).toContain('testId="done-notice"')
     expect(notice).toContain('data-testid="yaml-created-close"')
     clearCreated()
     expect(doneNoticeNow()).toBeNull()
@@ -98,7 +98,7 @@ describe('Clusters list: badges', () => {
     qc.setQueryData(['me'], { id: 'me', name: 'admin', permissions_matrix: { '*': ['*'] } })
     const out = html(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(AdminClusters))))
     expect(out).toMatch(/<span class="block truncate" title="https:\/\/a+\.example:6443">[^<]*<\/span><span class="mt-1 flex min-h-5 flex-wrap gap-1" data-testid="cluster-badges-c1">/)
-    expect(out).toContain('title="https://l.example" data-testid="cluster-logsearch-own"')
+    expect(out).toContain('data-testid="cluster-logsearch-own" title="https://l.example"')
     expect(out).not.toMatch(/<td class="[^"]*truncate/)
     expect(out).toContain('max-w-[320px]')
   })

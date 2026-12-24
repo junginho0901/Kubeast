@@ -1,8 +1,11 @@
 import { useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Settings } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
-import { usePanelEscape } from '@/hooks/useDismiss'
+import { Settings } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Field } from '@/components/ui/Field'
+import Popover from '@/components/ui/Popover'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 
 interface Props {
   maxItemsPerResource: number
@@ -22,7 +25,6 @@ export default function SearchSettings({
   const maxItemsRef = useRef<HTMLInputElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [refetchDraft, setRefetchDraft] = useState(refetchIntervalMs)
-  usePanelEscape(open, buttonRef, setOpen)
 
   const save = () => {
     if (maxItemsRef.current) setMaxItemsPerResource(Math.min(10000, Math.max(1, parseInt(maxItemsRef.current.value) || 10000)))
@@ -32,62 +34,64 @@ export default function SearchSettings({
 
   return (
     <div className="relative">
-      <button
+      <ActionButton
         ref={buttonRef}
+        size="small"
         onClick={() => setOpen(!open)}
-        className="btn btn-secondary h-9 flex items-center gap-2 text-sm"
+        aria-expanded={open}
+        prefixIcon={<Settings className="w-4 h-4" />}
       >
-        <Settings className="w-4 h-4" />
         {t('advancedSearch.settings', 'Settings')}
-      </button>
+      </ActionButton>
 
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full left-0 mt-2 z-50 w-72 max-w-[calc(100vw-2rem)] menu p-5 space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
-                {t('advancedSearch.maxItemsLabel', 'Max items per resource')}
-              </label>
-              <input
+      {/* overflow visible: the refresh list opens past the box */}
+      <Popover
+        open={open}
+        anchorRef={buttonRef}
+        onClose={() => setOpen(false)}
+        aria-label={t('advancedSearch.settings', 'Settings')}
+        className="w-72 max-w-[calc(100vw-2rem)] overflow-visible!"
+      >
+        <div className="space-y-4 px-5 py-3">
+          <Field
+            label={t('advancedSearch.maxItemsLabel', 'Max items per resource')}
+            hint={t('advancedSearch.maxItemsHelp', 'The server stops each resource\'s list at this many objects (at most 10,000) and says when it did.')}
+          >
+            {(ids) => (
+              <TextField
+                {...ids}
                 ref={maxItemsRef}
                 type="number"
                 min={1}
                 max={10000}
                 defaultValue={maxItemsPerResource}
-                className="field w-full h-9"
+                className="w-full"
               />
-              <p className="mt-1 text-[11px] text-slate-500">
-                {t('advancedSearch.maxItemsHelp', 'Resources exceeding this limit will be excluded to prevent slowdowns.')}
-              </p>
-            </div>
+            )}
+          </Field>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
-                {t('advancedSearch.refetchLabel', 'Refetch interval')}
-              </label>
-              <CustomDropdown
+          <Field label={t('advancedSearch.refetchLabel', 'Refetch interval')}>
+            {(ids) => (
+              <Select
+                id={ids.id}
                 testId="search-settings-refetch"
                 value={String(refetchDraft)}
                 onChange={(v) => setRefetchDraft(Number(v) || 0)}
                 options={[
-                  { value: '0', label: `Off (${t('advancedSearch.manual', 'Manual refresh only')})` },
+                  { value: '0', label: `Off (${t('advancedSearch.manual', 'Manual')})` },
                   { value: '30000', label: `30 ${t('advancedSearch.seconds', 'seconds')}` },
                   { value: '60000', label: `1 ${t('advancedSearch.minute', 'minute')}` },
                   { value: '300000', label: `5 ${t('advancedSearch.minutes', 'minutes')}` },
                 ]}
               />
-            </div>
+            )}
+          </Field>
 
-            <button
-              onClick={save}
-              className="btn btn-primary w-full text-sm"
-            >
-              {t('advancedSearch.save', 'Save')}
-            </button>
-          </div>
-        </>
-      )}
+          <ActionButton variant="brandSolid" size="small" onClick={save} className="w-full">
+            {t('advancedSearch.save', 'Save')}
+          </ActionButton>
+        </div>
+      </Popover>
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, Loader2, XCircle } from 'lucide-react'
-import { DialogClose } from '@/components/DialogClose'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { CheckCircle, XCircle } from '@/components/ui/icons'
+import { Box } from '@/components/ui/Box'
+import { Callout } from '@/components/ui/Callout'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmTestResponse } from '@/services/api'
 
@@ -30,7 +32,7 @@ export default function TestResultModal({
     onSuccess: (data) => setResult({ ...data, hooks: data.hooks ?? [] }),
     // A hook that failed comes as a result (success false, with Helm's error); this is a test that never ran.
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.test.runFailed', 'test failed'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.test.runFailed', 'Could not run the test. Try again.'))
     },
   })
 
@@ -55,61 +57,47 @@ export default function TestResultModal({
   }, [namespace, name, running, result, error])
 
   return (
-    <ModalOverlay onClose={onClose}>
-      <div
-        className="dialog relative p-6 w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="dialog-title mb-1 pr-10 break-words">
-          {t('helmReleaseDetail.test.title', { name })}
-        </h3>
-        <p className="text-sm text-slate-400 mb-4">
-          {t('helmReleaseDetail.test.subtitle')}
-        </p>
-
-        {running ? (
-          <div className="flex items-center gap-2 py-8 justify-center text-slate-400">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span className="text-sm">{t('helmReleaseDetail.test.running')}</span>
-          </div>
-        ) : result?.success && result.hooks.length === 0 ? (
-          <div className="box px-3 py-4 text-sm text-slate-300">
-            {t('helmReleaseDetail.test.noHooks')}
-          </div>
-        ) : result ? (
-          <div className="space-y-2">
-            <div
-              className={`callout block text-sm ${result.success ? 'callout-positive' : 'callout-critical'}`}
-            >
-              {result.success
-                ? t('helmReleaseDetail.test.passed')
-                : t('helmReleaseDetail.test.failed')}
-              {result.error && <div data-testid="helm-test-error" className="mt-1 text-xs break-words">{result.error}</div>}
-            </div>
-            {result.hooks.length > 0 && (
-              <ul className="divide-y divide-hairline text-sm">
-                {result.hooks.map((h) => (
-                  <li key={h.name} className="flex items-center gap-3 px-3 py-2">
-                    {h.failed ? (
-                      <XCircle className="w-4 h-4 text-red-400 shrink-0" />
-                    ) : (
-                      <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                    )}
-                    <span className="text-ink min-w-0 break-all">{h.name}</span>
-                    <span className="text-xs text-slate-400 ml-auto shrink-0">{h.phase}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : error ? (
-          <div className="callout callout-critical block px-3 py-2 break-words">
-            {error}
-          </div>
-        ) : null}
-
-        <DialogClose onClose={onClose} disabled={running} />
-      </div>
-    </ModalOverlay>
+    <Dialog
+      size="mdl"
+      title={t('helmReleaseDetail.test.title', { name })}
+      subtitle={t('helmReleaseDetail.test.subtitle')}
+      onClose={onClose}
+      body="scroll"
+      footer={null}
+    >
+      {running ? (
+        <LoadingSection size={24} label={t('helmReleaseDetail.test.running')} />
+      ) : result?.success && result.hooks.length === 0 ? (
+        <Box padding="none" className="px-3 py-4 text-sm text-fg-neutral-muted">
+          {t('helmReleaseDetail.test.noHooks')}
+        </Box>
+      ) : result ? (
+        <div className="space-y-2">
+          <Callout tone={result.success ? 'positive' : 'critical'}>
+            {result.success
+              ? t('helmReleaseDetail.test.passed')
+              : t('helmReleaseDetail.test.failed')}
+            {result.error && <div data-testid="helm-test-error" className="mt-1 text-xs break-words">{result.error}</div>}
+          </Callout>
+          {result.hooks.length > 0 && (
+            <ul className="divide-y divide-stroke-neutral-muted text-sm">
+              {result.hooks.map((h) => (
+                <li key={h.name} className="flex items-center gap-3 px-3 py-2">
+                  {h.failed ? (
+                    <XCircle className="w-4 h-4 text-fg-critical shrink-0" />
+                  ) : (
+                    <CheckCircle className="w-4 h-4 text-fg-positive shrink-0" />
+                  )}
+                  <span className="text-fg-neutral min-w-0 break-all">{h.name}</span>
+                  <span className="text-xs text-fg-neutral-muted ml-auto shrink-0">{h.phase}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : error ? (
+        <Callout tone="critical">{error}</Callout>
+      ) : null}
+    </Dialog>
   )
 }

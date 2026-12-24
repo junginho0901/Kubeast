@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { elementsOf } from '@/testing/fakeHooks'
+import { BUTTONS, HEADER_CELLS, tagsOf, type SourceTag } from '@/testing/sourceTags'
 import { nameRow, openOnPress, opensOnKey, rowName } from './openOnPress'
 import { VolumeAttachmentTable } from '@/pages/storage/volumeattachments/VolumeAttachmentTable'
 
@@ -108,7 +109,8 @@ describe('a list page with the helper', () => {
     expect(openDetail.mock.calls[0][0]).toMatchObject({ kind: 'VolumeAttachment', name: 'va-1' })
 
     // Enter on the PV button inside the row comes to the row as a keydown of that button
-    const [pvButton] = elementsOf(first, (props, type) => type === 'button' && typeof props.onClick === 'function')
+    const named = (type: unknown) => (typeof type === 'function' ? type.name : String(type))
+    const [pvButton] = elementsOf(first, (props, type) => BUTTONS.includes(named(type)) && typeof props.onClick === 'function')
     onKeyDown(press('Enter', { target: pvButton as never, currentTarget: first as never }))
     expect(openDetail).toHaveBeenCalledTimes(1)
     ;(pvButton.props.onClick as (e: { stopPropagation(): void }) => void)({ stopPropagation: () => {} })
@@ -119,48 +121,37 @@ describe('a list page with the helper', () => {
 // Every table row of the console that does something on a click is reachable from the keyboard: the row itself
 // (openOnPress), or, for the rows listed here, a control in the row that does what the row's click does and takes the
 // keys itself — a Tab stop on the row as well would be a second one for the same thing.
-const sources = import.meta.glob(['/src/**/*.tsx', '!/src/**/*.test.*'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const sources = import.meta.glob(['/src/**/*.tsx', '!/src/**/*.test.*', '!/src/components/ui/Table.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const CONTROL_IN_ROW: Record<string, RegExp> = {
   // a pending user's checkbox selects the user, as the row's click does
-  '/src/pages/AdminUsers.tsx': /<input\s+type="checkbox"\s+checked=\{isChecked\}/,
+  '/src/pages/AdminUsers.tsx': /<(?:input\s+type="checkbox"|Checkbox\b[^>]*?)\s+checked=\{isChecked\}/,
   // the release's name links to the page the row's click goes to
   '/src/pages/helm/releases/ReleaseTable.tsx': /<Link to=\{to\}/,
   // a dashboard table's one-click row: the ⋯ in the row opens the menu holding the same links, and takes the keys itself
   '/src/modules/dashboards/panels/TablePanel.tsx': /<ValueMenuButton/,
 }
 
-// the elements `<tr …>…</tr>` (or `<th …>…</th>`) whose opening tag holds an onClick (or what `opens` names), read past
-// the `>` inside `{…}`
-function clicked(source: string, tag: 'tr' | 'th', opens = /\bonClick=/): { open: string; whole: string }[] {
-  const found: { open: string; whole: string }[] = []
-  for (const m of source.matchAll(new RegExp(`<${tag}\\b`, 'g'))) {
-    let i = m.index! + tag.length + 1
-    let depth = 0
-    for (; i < source.length; i++) {
-      const c = source[i]
-      if (c === '{') depth++
-      else if (c === '}') depth--
-      else if (c === '>' && depth === 0 && source[i - 1] !== '=') break
-    }
-    const open = source.slice(m.index, i)
-    const end = source.indexOf(`</${tag}>`, i)
-    if (opens.test(open)) found.push({ open, whole: source.slice(m.index, end < 0 ? i : end) })
-  }
-  return found
-}
-const rowsWithoutKeys = (source: string) => clicked(source, 'tr').filter((r) => !/openOnPress\(|tabIndex=/.test(r.open)).map((r) => r.whole)
+// the rows a click opens, and of those the ones with no key of their own
+const clickedRows = (source: string) => tagsOf(source, ['tr']).filter((r) => /\bonClick=|openOnPress\(/.test(r.open))
+const rowsWithoutKeys = (source: string) => clickedRows(source).filter((r) => !/openOnPress\(|tabIndex=/.test(r.open)).map((r) => r.open + r.inner)
 // a header whose click sorts takes the Tab order through the SortButton in it, and its click and aria-sort from
-// sortHeaderProps, so it says the order the table is in
+// sortHeaderProps, so it says the order the table is in; a Th given sort draws the button and says the order, its click
+// from onSort or from sortHeaderProps
 const SORT_HEAD = /\{\.\.\.sortHead\(/
-const sortingHeaders = (source: string) => clicked(source, 'th', new RegExp(`\\bonClick=|${SORT_HEAD.source}`))
-const headersWithoutButton = (source: string) => sortingHeaders(source).filter((h) => !/<SortButton\b/.test(h.whole)).length
-const headersWithoutOrder = (source: string) => clicked(source, 'th', /(?:)/)
-  .filter((h) => /<SortButton\b/.test(h.whole) || /\bonClick=/.test(h.open)).filter((h) => !SORT_HEAD.test(h.open)).length
+const TOLD = /\s(?:sort|onSort)=/
+const sortingHeaders = (source: string) => tagsOf(source, HEADER_CELLS).filter((h) => /\bonClick=/.test(h.open) || SORT_HEAD.test(h.open) || TOLD.test(h.open))
+const drawsItsButton = (h: SourceTag) => h.name === 'Th' && TOLD.test(h.open)
+const headersWithoutButton = (source: string) => sortingHeaders(source).filter((h) => !drawsItsButton(h) && !/<SortButton\b/.test(h.inner)).length
+const headersWithoutOrder = (source: string) => tagsOf(source, HEADER_CELLS)
+  .filter((h) => /<SortButton\b/.test(h.inner) || /\bonClick=/.test(h.open) || TOLD.test(h.open))
+  .filter((h) => (drawsItsButton(h) ? !(/\ssort=/.test(h.open) && (/\sonSort=/.test(h.open) || SORT_HEAD.test(h.open))) : !(SORT_HEAD.test(h.open) || /\saria-sort=\{/.test(h.open)))).length
 
 describe('the rows the keyboard reaches', () => {
   it('are every clicked row, the listed ones through the control in them, and a listed one fixed leaves the list', () => {
     const found: Record<string, string[]> = {}
+    let read = 0
     for (const [path, source] of Object.entries(sources)) {
+      read += clickedRows(source).length
       const rows = rowsWithoutKeys(source)
       if (rows.length > 0) found[path] = rows
     }
@@ -169,6 +160,7 @@ describe('the rows the keyboard reaches', () => {
       expect(rows).toHaveLength(1)
       expect(rows[0]).toMatch(CONTROL_IN_ROW[path])
     }
+    expect(read, 'rows a click opens were read').toBeGreaterThan(40)
   })
 
   it('and every header a click sorts by', () => {
@@ -194,7 +186,24 @@ describe('the rows the keyboard reaches', () => {
   })
 
   it('include the boxes of a list page that open the drawer', () => {
-    const boxes = Object.entries(sources).filter(([path, source]) => path.startsWith('/src/pages/') && /<div\b[^<]*?\bonClick=\{\(\) => openDetail\(/.test(source))
-    expect(boxes.map(([path]) => path)).toEqual([])
+    // a box as an element or as the part that draws one; a ListItem pressed through onPress is a button
+    const boxOpens = (source: string) => tagsOf(source, ['div', 'Card', 'Box', 'ListItem', 'Stat']).some((b) => /\bonClick=\{\(\) => openDetail\(/.test(b.open))
+    const pages = Object.entries(sources).filter(([path, source]) => path.startsWith('/src/pages/') && /\bopenDetail\(/.test(source))
+    expect(pages.filter(([, source]) => boxOpens(source)).map(([path]) => path)).toEqual([])
+    expect(pages.length, 'pages that open the drawer were read').toBeGreaterThan(40)
+    expect(['<div className="p-2" onClick={() => openDetail({ kind })}>', '<Card padding="sm" onClick={() => openDetail({ kind })}>'].map(boxOpens)).toEqual([true, true])
+  })
+
+  it('a header is read as a raw cell and as a Th', () => {
+    const lacks = (source: string) => [headersWithoutButton(source), headersWithoutOrder(source)]
+    expect(lacks("<th onClick={() => sort('a')}>Name</th>")).toEqual([1, 1])
+    expect(lacks("<Th onClick={() => sort('a')}>Name</Th>")).toEqual([1, 1])
+    expect(lacks("<Th {...sortHead('a')}><SortButton>Name</SortButton></Th>")).toEqual([0, 0])
+    expect(lacks("<Th sort={dir} onSort={() => sort('a')}>Name</Th>")).toEqual([0, 0])
+    expect(lacks("<Th {...sortHead('a')} sort={dir}>Name</Th>")).toEqual([0, 0])
+    expect(lacks("<Th onSort={() => sort('a')}>Name</Th>")).toEqual([0, 1])
+    expect(lacks('<Th sort={dir}>Name</Th>')).toEqual([0, 1])
+    expect(lacks("<th aria-sort={said} onClick={() => sort('a')}><SortButton>Name</SortButton></th>")).toEqual([0, 0])
+    expect(lacks('<th>Name</th>')).toEqual([0, 0])
   })
 })

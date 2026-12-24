@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createElement, type FC } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
@@ -78,7 +78,7 @@ describe('C21 C22 C23: a small empty state, no dashed line, no sparkle', () => {
     expect(empty).toContain('items-start')
     expect(empty).not.toMatch(/border|min-h|h-60|flex-1|rounded/)
     expect(html).not.toContain('border-dashed')
-    expect(html).not.toContain('lucide-sparkles')
+    expect(html).not.toContain('data-icon="sparkles"')
   })
 
   it('has no dashed class and no Sparkles in the Explore sources', () => {
@@ -88,10 +88,11 @@ describe('C21 C22 C23: a small empty state, no dashed line, no sparkle', () => {
   })
 
   it('draws the read-only preview in the card border colour, not the control one', () => {
-    expect(src('ExplorePage.tsx')).toMatch(/data-testid="explore-builder-preview"/)
-    const cls = /className="([^"]*)"[^>]*data-testid="explore-builder-preview"/.exec(src('ExplorePage.tsx'))?.[1].split(' ') ?? []
-    expect(cls).toContain('box')
-    // the colour comes from .box (the card edge): no border colour of its own, the control one among them
+    const tag = /<Box [^\n]*data-testid="explore-builder-preview"/.exec(src('ExplorePage.tsx'))?.[0] ?? ''
+    expect(tag).not.toBe('')
+    const cls = /className="([^"]*)"/.exec(tag)?.[1].split(' ') ?? []
+    // the colour comes from .box, which Box draws (the card edge): no border colour of its own, the control one among them
+    expect(readFileSync(new URL('../../../components/ui/Box.tsx', import.meta.url), 'utf8')).toMatch(/['`]box\b/)
     expect(cls.filter((c) => c.startsWith('border-'))).toEqual([])
     expect(readFileSync(new URL('../../../ui-components.css', import.meta.url), 'utf8')).toMatch(/\n {2}\.box \{[^}]*border-color: var\(--ui-edge\);/)
   })
@@ -107,9 +108,9 @@ describe('C24: the page icon is the sidebar icon', () => {
     expect(src('ExplorePage.tsx')).toContain('SIGNAL_ICONS[signal]')
   })
 
-  it.each([['/metrics?cluster=kind-a', 'metrics', 'lucide-chart-column'], ['/logs?cluster=kind-a&store=loki', 'logs', 'lucide-scroll-text'], ['/traces?cluster=kind-a&store=tempo', 'traces', 'lucide-waypoints']] as const)('draws %s with its own icon', (address, signal, cls) => {
+  it.each([['/metrics?cluster=kind-a', 'metrics', 'data-icon="bar-chart-3"'], ['/logs?cluster=kind-a&store=loki', 'logs', 'data-icon="scroll-text"'], ['/traces?cluster=kind-a&store=tempo', 'traces', 'data-icon="waypoints"']] as const)('draws %s with its own icon', (address, signal, cls) => {
     const h1 = draw(address, signal).match(/<h1[^>]*>.*?<\/h1>/)?.[0] ?? ''
-    expect(h1).toMatch(new RegExp(cls.replace('chart-column', '(?:chart-column|bar-chart-3|chart-no-axes-column)')))
+    expect(h1).toMatch(new RegExp(cls))
   })
 })
 
@@ -212,7 +213,7 @@ describe('C26: the builder fields stand on one grid', () => {
 
 describe('C9′: a pressed segment carries an outline', () => {
   it('has the ring in the one shared control', () => {
-    expect(readFileSync(new URL('../edit/controls.tsx', import.meta.url), 'utf8')).toContain('className="seg ')
+    expect(readFileSync(new URL('../../../components/ui/SegmentedControl.tsx', import.meta.url), 'utf8')).toContain("['seg', className]")
     expect(readFileSync(new URL('../../../ui-components.css', import.meta.url), 'utf8')).toMatch(/\.seg > :is\([^)]*\[aria-pressed='true'\][^)]*\) \{[^}]*box-shadow: inset 0 0 0 1px/)
   })
 })

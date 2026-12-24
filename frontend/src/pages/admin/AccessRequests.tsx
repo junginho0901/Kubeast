@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, Clock, Loader2, Search, ShieldCheck, X } from 'lucide-react'
+import { Check, Clock, ShieldCheck, X } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import StatusBadge from '@/components/AccessRequestStatusBadge'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { NotificationBadge } from '@/components/ui/NotificationBadge'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { ListPager } from '@/components/ui/TablePagination'
+import { TextField } from '@/components/ui/TextField'
 import { formatDuration, formatWhen } from './accessRequestFormat'
 import { accessRequestQuery, pageCount, type AccessRequestTab } from './accessRequestPages'
 import { answerPageSize } from '@/utils/fitServerPage'
@@ -131,169 +142,158 @@ export default function AccessRequests() {
   const busy = approve.isPending || reject.isPending
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
       <div className="shrink-0">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-slate-400" />
-          <h1 className="text-2xl font-medium text-ink">{tr('accessRequests.title', 'Access Requests')}</h1>
-        </div>
-        <p className="mt-1 text-sm text-slate-400">
-          {tr(
+        <PageHead
+          title={<span className="flex items-center gap-2"><ShieldCheck className="w-6 h-6 text-fg-neutral-muted" />{tr('accessRequests.title', 'Access Requests')}</span>}
+          description={tr(
             'accessRequests.admin.subtitle',
             'Users ask for a higher role on a cluster for a limited time. Approving grants it until the time runs out, then the previous role comes back. You cannot decide your own request.',
           )}
-        </p>
+        />
         {config && !config.enabled && (
-          <p className="mt-2 text-xs text-amber-300" data-testid="access-requests-disabled">
+          <Callout tone="warning" className="mt-2" data-testid="access-requests-disabled">
             {tr('accessRequests.disabled', 'Access requests are off on this installation (auth.accessRequests.enabled).')}
-          </p>
+          </Callout>
         )}
       </div>
 
-      <div className="flex gap-2 shrink-0">
+      <ChipGroup aria-label={tr('accessRequests.title', 'Access Requests')} className="shrink-0">
         {(['pending', 'history'] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            data-testid={`access-requests-tab-${k}`}
-            onClick={() => setTab(k)}
-            className="chip"
-            data-on={tab === k}
-          >
+          <Chip key={k} data-testid={`access-requests-tab-${k}`} onClick={() => setTab(k)} selected={tab === k}>
             {k === 'pending' ? tr('accessRequests.tabs.pending', 'Pending') : tr('accessRequests.tabs.history', 'History')}
             {k === 'pending' && pendingCount > 0 && (
-              <span className="ml-2 badge bg-badge-surface-pending px-1.5 py-0.5 text-[10px] text-badge-text-pending">{pendingCount}</span>
+              <NotificationBadge tone="pending" count={pendingCount} className="ml-2" />
             )}
-          </button>
+          </Chip>
         ))}
-      </div>
+      </ChipGroup>
 
-      <div className="search-field shrink-0">
-        <Search />
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder={tr('accessRequests.searchPlaceholder', 'Search by requester, cluster, role, reason or reviewer...')}
-          data-testid="access-requests-search"
-          className="field"
-        />
-      </div>
+      <SearchInput size="small"
+        value={searchInput}
+        onValueChange={setSearchInput}
+        aria-label={tr('accessRequests.searchPlaceholder', 'Search by requester, cluster, role, reason or reviewer…')}
+        placeholder={tr('accessRequests.searchPlaceholder', 'Search by requester, cluster, role, reason or reviewer…')}
+        data-testid="access-requests-search"
+        className="shrink-0"
+      />
 
       {error && (
-        <div className="callout callout-critical shrink-0 block" data-testid="access-requests-error">
+        <Callout tone="critical" className="shrink-0" data-testid="access-requests-error">
           {error}
-        </div>
+        </Callout>
       )}
 
-      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card {...{ ref: containerRef }} fill>
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="px-4 py-3 text-left">{tr('accessRequests.columns.requester', 'Requester')}</th>
-              <th className="px-4 py-3 text-left">{tr('accessRequests.columns.cluster', 'Cluster')}</th>
-              <th className="px-4 py-3 text-left">{tr('accessRequests.columns.role', 'Role')}</th>
-              <th className="px-4 py-3 text-left">{tr('accessRequests.columns.duration', 'Duration')}</th>
-              <th className="px-4 py-3 text-left">{tr('accessRequests.columns.reason', 'Reason')}</th>
-              <th className="px-4 py-3 text-left">{tr('accessRequests.columns.requested', 'Requested')}</th>
+              <Th>{tr('accessRequests.columns.requester', 'Requester')}</Th>
+              <Th>{tr('accessRequests.columns.cluster', 'Cluster')}</Th>
+              <Th>{tr('accessRequests.columns.role', 'Role')}</Th>
+              <Th>{tr('accessRequests.columns.duration', 'Duration')}</Th>
+              <Th>{tr('accessRequests.columns.reason', 'Reason')}</Th>
+              <Th>{tr('accessRequests.columns.requested', 'Requested')}</Th>
               {tab === 'pending' ? (
-                <th className="px-4 py-3 text-right">{tr('accessRequests.columns.actions', 'Decision')}</th>
+                <Th align="right">{tr('accessRequests.columns.actions', 'Decision')}</Th>
               ) : (
                 <>
-                  <th className="px-4 py-3 text-left">{tr('accessRequests.columns.status', 'Status')}</th>
-                  <th className="px-4 py-3 text-left">{tr('accessRequests.columns.decidedBy', 'Decided by')}</th>
-                  <th className="px-4 py-3 text-left">{tr('accessRequests.columns.expires', 'Until')}</th>
+                  <Th>{tr('accessRequests.columns.status', 'Status')}</Th>
+                  <Th>{tr('accessRequests.columns.decidedBy', 'Decided by')}</Th>
+                  <Th>{tr('accessRequests.columns.expires', 'Until')}</Th>
                 </>
               )}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700/60" data-testid={`access-requests-table-${tab}`}>
+          </TableHead>
+          <TableBody data-testid={`access-requests-table-${tab}`}>
             {list.isLoading ? (
-              <tr><td colSpan={9} className="px-4 py-6 text-center text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline" /></td></tr>
+              <TableSkeletonRows columns={tab === 'pending' ? 7 : 9} label={t('common.loading', { defaultValue: 'Loading…' })} />
             ) : list.isError && !list.data ? (
-              <tr><td colSpan={9} className="px-4 py-6 text-center text-red-300" data-testid="access-requests-load-error">{(list.error as any)?.response?.data?.detail || (list.error as Error).message}</td></tr>
+              <tr><td colSpan={9}><ResultSection size="small" tone="critical" data-testid="access-requests-load-error" title={(list.error as any)?.response?.data?.detail || (list.error as Error).message} /></td></tr>
             ) : pagedRows.length === 0 ? (
-              <tr><td colSpan={9} className="px-4 py-6 text-center text-slate-400">{search ? tr('common.noSearchResults', 'No results found.') : tr('common.listEmpty', 'No items.')}</td></tr>
+              <TableEmptyRow colSpan={9} resource="access-requests" searching={!!search} />
             ) : (
               pagedRows.map((r, idx) => {
                 const own = me?.id === r.user_id
                 return (
-                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} data-testid={`access-request-row-${r.id}`} className="text-slate-200">
+                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} data-testid={`access-request-row-${r.id}`} className="text-fg-neutral">
                     <td className="px-4 py-3">
                       <div>{r.user_name || r.user_email}</div>
-                      <div className="text-xs text-slate-400">{r.user_email}</div>
+                      <div className="text-xs text-fg-neutral-muted">{r.user_email}</div>
                     </td>
                     <td className="px-4 py-3">{r.cluster_name || r.cluster_id}</td>
                     <td className="px-4 py-3 font-medium">{r.role}</td>
-                    <td className="px-4 py-3 whitespace-nowrap"><span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-slate-400" />{formatDuration(r.duration_minutes, t)}</span></td>
-                    <td className="px-4 py-3 max-w-xs whitespace-pre-wrap wrap-break-word text-slate-300">{r.reason}</td>
-                    <td className="px-4 py-3 text-slate-400 whitespace-nowrap" title={utcTitle(r.created_at)}>{formatWhen(r.created_at)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap"><span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-fg-neutral-muted" />{formatDuration(r.duration_minutes, t)}</span></td>
+                    <td className="px-4 py-3 max-w-xs whitespace-pre-wrap wrap-break-word text-fg-neutral">{r.reason}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted whitespace-nowrap" title={utcTitle(r.created_at)}>{formatWhen(r.created_at)}</td>
                     {tab === 'pending' ? (
                       <td className="px-4 py-3">
                         {own ? (
-                          <div className="text-right text-xs text-slate-400" data-testid={`access-request-own-${r.id}`}>
-                            {tr('accessRequests.admin.own', 'Your own request — another admin must decide.')}
+                          <div className="text-right text-xs text-fg-neutral-muted" data-testid={`access-request-own-${r.id}`}>
+                            {tr('accessRequests.admin.own', 'Another admin must decide your own request.')}
                           </div>
                         ) : (
                           <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                            <input
+                            <TextField
+                              size="small"
                               data-testid={`access-request-note-${r.id}`}
                               value={notes[r.id] ?? ''}
                               onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                               placeholder={tr('accessRequests.admin.notePlaceholder', 'Note (optional)')}
-                              className="field h-8 w-40 text-xs"
+                              className="w-40"
                             />
                             {sharedGroup.has(r.role) ? (
-                              <span className="max-w-56 whitespace-normal text-right text-xs text-amber-200" data-testid={`access-request-same-group-${r.id}`}>
+                              <span className="max-w-56 whitespace-normal text-right text-xs text-fg-warning-strong" data-testid={`access-request-same-group-${r.id}`}>
                                 {sameGroupText(r.role, sharedGroup.get(r.role) ?? '')}
                               </span>
                             ) : approvalHeld(r.role, r.cluster_id) && (
-                              <span className="max-w-56 whitespace-normal text-right text-xs text-amber-200" data-testid={`access-request-chart-bound-${r.id}`}>
+                              <span className="max-w-56 whitespace-normal text-right text-xs text-fg-warning-strong" data-testid={`access-request-chart-bound-${r.id}`}>
                                 {tr('accessRequests.admin.chartBound', 'The chart binds this role on the cluster: only a global admin or an Admin of this cluster can approve it.')}
                               </span>
                             )}
-                            <button
-                              type="button"
+                            <ActionButton
+                              size="xsmall"
                               data-testid={`access-request-approve-${r.id}`}
                               disabled={busy || approvalHeld(r.role, r.cluster_id) || sharedGroup.has(r.role)}
                               onClick={() => approve.mutate(r.id)}
-                              className="btn-row inline-flex shrink-0 items-center gap-1"
+                              className="shrink-0"
                             >
                               <Check className="w-3.5 h-3.5" />{tr('accessRequests.admin.approve', 'Approve')}
-                            </button>
-                            <button
-                              type="button"
+                            </ActionButton>
+                            <ActionButton
+                              size="xsmall"
+                              variant="criticalWeak"
                               data-testid={`access-request-reject-${r.id}`}
                               disabled={busy}
                               onClick={() => reject.mutate(r.id)}
-                              className="btn-row-danger inline-flex shrink-0 items-center gap-1"
+                              className="shrink-0"
                             >
                               <X className="w-3.5 h-3.5" />{tr('accessRequests.admin.reject', 'Reject')}
-                            </button>
+                            </ActionButton>
                           </div>
                         )}
                       </td>
                     ) : (
                       <>
                         <td className="px-4 py-3"><StatusBadge request={r} /></td>
-                        <td className="px-4 py-3 text-slate-400">
+                        <td className="px-4 py-3 text-fg-neutral-muted">
                           <div>{r.decided_by_email ?? '-'}</div>
-                          {r.decision_note && <div className="text-xs text-slate-500">{r.decision_note}</div>}
+                          {r.decision_note && <div className="text-xs text-fg-neutral-subtle">{r.decision_note}</div>}
                         </td>
-                        <td className="px-4 py-3 text-slate-400 whitespace-nowrap" title={utcTitle(r.expires_at)}>{formatWhen(r.expires_at)}</td>
+                        <td className="px-4 py-3 text-fg-neutral-muted whitespace-nowrap" title={utcTitle(r.expires_at)}>{formatWhen(r.expires_at)}</td>
                       </>
                     )}
                   </tr>
                 )
               })
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedRows.length} columnCount={tab === 'pending' ? 7 : 9} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedRows.length} columnCount={tab === 'pending' ? 7 : 9} />
+        </Table>
         </div>
         <ListPager columnsId="admin/access-requests" currentPage={shownPage} totalPages={totalPages} total={total} rowsPerPage={shownLimit} onPageChange={turnPage} testId="access-requests-pager" />
-      </div>
-    </div>
+      </Card>
+    </PageShell>
   )
 }

@@ -1,8 +1,9 @@
 import { getStatusColor, runningNotReady } from '@/pages/workloads/pods/podHelpers'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export interface PodWindowBadge {
   text: string
-  badge: string
+  badge: Tone
   level: 'ok' | 'warn' | 'error'
   notReady: boolean
   title?: string
@@ -23,8 +24,8 @@ const englishTr: Tr = (_key, fallback, options) => fallback.replace(/\{\{(\w+)\}
 export function podWindowBadge(pod: PodRow, tr: Tr = englishTr): PodWindowBadge {
   const text = pod.status || pod.phase || '-'
   const notReady = runningNotReady(pod)
-  const badge = notReady ? 'badge-warning' : getStatusColor(text)
-  const level = badge === 'badge-success' ? 'ok' : badge === 'badge-error' ? 'error' : 'warn'
+  const badge = notReady ? 'warning' : getStatusColor(text)
+  const level = badge === 'positive' ? 'ok' : badge === 'critical' ? 'error' : 'warn'
   return { text, badge, level, notReady, title: pod.phase ? tr('pods.table.phaseHint', 'Phase: {{phase}}', { phase: pod.phase }) : undefined }
 }
 

@@ -1,13 +1,22 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Badge } from '@/components/ui/Badge'
+import { PageHead } from '@/components/ui/PageHead'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
+import { Callout } from '@/components/ui/Callout'
+import { Tabs } from '@/components/ui/Tabs'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useIsFetching, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { BellRing, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Plus, ZoomOut } from 'lucide-react'
+import { BellRing, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Plus, ZoomOut } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { ConfirmContext } from '@/services/confirm'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { Dialog } from '@/components/ui/Dialog'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
 import DashboardLinks from './DashboardLinks'
@@ -58,7 +67,6 @@ import AnnotationLayerToggle from './AnnotationLayerToggle'
 import { useAnnotationLayers, useAnnotations, usePanelMarks } from './useAnnotations'
 import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFormOf } from './edit/docOps'
 import { ServiceProblems } from './edit/fields'
-import { inputClass } from './edit/formText'
 import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone } from './timeRange'
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
 import { clusterOf, cutAllVariables, errorText, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
@@ -109,8 +117,8 @@ import { copyToOpens, explorePanel as sendExplore, inspectPanel, kioskHides, pan
 import type { RuleSeed } from './alerts/ruleDraft'
 import { rangeLink } from './rangeLink'
 import { CommonReasonProvider, ReadIssuesBar } from './readIssues'
-import { tabTarget } from './panels/roving'
 import { personStorage } from '@/services/personStorage'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 
 // the edit mode's parts load when the person presses Edit, not with the view
 const LayoutEditor = lazy(() => import('./edit/LayoutEditor'))
@@ -125,7 +133,9 @@ const RuleDraftDialog = lazy(() => import('./alerts/RuleDraftDialog'))
 const CopyToDashboardDialog = lazy(() => import('./edit/CopyToDashboardDialog'))
 
 // The time range's step buttons (back, zoom out, forward), the pause button's look.
-const nudgeClass = 'btn btn-secondary flex h-8 w-8 items-center justify-center p-0'
+const nudgeClass = 'h-8! w-8 px-0'
+// a header button at SEED's xsmall height and text, in the button look (size xsmall would draw a table row's button)
+const headClass = 'h-8! px-3! text-xs!'
 
 // Past this many panels a dashboard says it may be slow.
 const MANY_PANELS = 40
@@ -149,15 +159,16 @@ export default function DashboardViewPage() {
   // a dashboard that could not be read: the floating chat is told why (a read that is going on tells nothing)
   useAIContext(one.isError && !shown ? unreadableLayer('dashboard', id, unreadableState(failedStatus), errorText(one.error)) : null, [one.isError, one.error, failedStatus, id, !shown])
   if (!shown) {
-    if (one.isPending) return <p className="text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
+    if (one.isPending) return <LoadingSection label={t('dashboards.view.loading')} testId="dashboard-loading" />
     return (
       <div className="flex flex-col gap-3" data-testid="dashboard-unreadable">
         <BackLink />
         <PlaylistGoesOn id={id} />
-        <p className="text-sm text-notice-text-failed">
-          {failedStatus === 404 ? t('dashboards.error.notFound') : failedStatus === 403 ? t('dashboards.error.refused', { reason: errorText(one.error) }) : t('dashboards.error.failed', { reason: errorText(one.error) })}
-        </p>
-        {failedStatus !== 404 && failedStatus !== 403 && <button type="button" className="btn btn-secondary w-fit" onClick={() => void one.refetch()} data-testid="dashboard-read-retry">{t('dashboards.view.readRetry')}</button>}
+        <ResultSection
+          tone="critical"
+          title={failedStatus === 404 ? t('dashboards.error.notFound') : failedStatus === 403 ? t('dashboards.error.refused', { reason: errorText(one.error) }) : t('dashboards.error.failed', { reason: errorText(one.error) })}
+          action={failedStatus !== 404 && failedStatus !== 403 ? <ActionButton onClick={() => void one.refetch()} data-testid="dashboard-read-retry">{t('dashboards.view.readRetry')}</ActionButton> : undefined}
+        />
       </div>
     )
   }
@@ -186,9 +197,9 @@ function DashboardChatLayer({ store, about, notices }: { store: PanelShownStore;
 function BackLink({ onLeave }: { onLeave?: () => void }) {
   const { t } = useTranslation()
   return (
-    <Link to="/dashboards" onClick={onLeave ? (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return; e.preventDefault(); onLeave() } : undefined} className="link-button w-fit text-xs" data-testid="dashboard-back">
+    <LinkButton to="/dashboards" onClick={onLeave ? (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return; e.preventDefault(); onLeave() } : undefined} size="xs" className="w-fit" data-testid="dashboard-back">
       {t('dashboards.view.back')}
-    </Link>
+    </LinkButton>
   )
 }
 
@@ -205,6 +216,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   onHold?: (envelope: DashboardEnvelope | null) => void
 }) {
   const { t } = useTranslation()
+  const [told, tell] = useState<{ message: string; testId: string } | null>(null)
   const queryClient = useQueryClient()
   const d = envelope.dashboard
   // the app's confirm window; a screen drawn outside the app's providers asks nothing and goes on with neither delete nor discard
@@ -247,7 +259,6 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null)
   const [message, setMessage] = useState('')
-  const [copied, setCopied] = useState(false)
   const [params, setParams] = useSearchParams()
   const { currentCluster } = useCluster()
   const clusters = useClusterList()
@@ -722,13 +733,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   })
   // a range that names now is written as it is now, so the link shows what was on the screen
   const copyLink = (name?: string) => {
-    void navigator.clipboard?.writeText(rangeLink(`${window.location.origin}${window.location.pathname}`, params, resolved ?? null, name)).then(() => setCopied(true), () => undefined)
+    void navigator.clipboard?.writeText(rangeLink(`${window.location.origin}${window.location.pathname}`, params, resolved ?? null, name)).then(() => tell({ message: t('dashboards.panel.linkCopied'), testId: 'dashboard-link-copied' }), () => undefined)
   }
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 3000)
-    return () => window.clearTimeout(timer)
-  }, [copied])
 
   const sectionNames = useMemo(() => editSections(spec.layout).map((s) => (s.row ? s.row.title || t('dashboards.view.row') : t('dashboards.edit.layout.top'))), [spec.layout, t])
   const startEdit = () => setDraft(startFrom())
@@ -826,9 +832,15 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const [clipNote, setClipNote] = useState('')
   const [structureOpen, setStructureOpen] = useState(false)
   const [styleDialog, setStyleDialog] = useState<string | null>(null)
+  // a copy or a paste that went through is told once; what did not stays on the screen
+  const clipDone = (message: string) => {
+    setClipNote('')
+    tell({ message, testId: 'dashboard-clip-done' })
+  }
   const copyStyle = (name: string) => {
     if (!spec.panels[name]) return
-    setClipNote(writeStyle(personStorage, styleOf(spec.panels[name])) ? t('dashboards.edit.clip.styleCopied', { title: write(spec.panels[name].title ?? '') || name }) : t('dashboards.edit.clip.notSaved'))
+    if (!writeStyle(personStorage, styleOf(spec.panels[name]))) return setClipNote(t('dashboards.edit.clip.notSaved'))
+    clipDone(t('dashboards.edit.clip.styleCopied', { title: write(spec.panels[name].title ?? '') || name }))
   }
   const pasteStyle = (name: string) => {
     const style = readStyle(personStorage)
@@ -838,11 +850,12 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       const panel = base.spec.panels[name]
       return panel ? { ...base, spec: { ...base.spec, panels: { ...base.spec.panels, [name]: withStyle(panel, style) } } } : base
     })
-    setClipNote(t('dashboards.edit.clip.stylePasted', { kind: style.kind }))
+    clipDone(t('dashboards.edit.clip.stylePasted', { kind: style.kind }))
   }
   const copyPanel = (name: string) => {
     if (!spec.panels[name]) return
-    setClipNote(writePanelClip(personStorage, spec.panels[name], d.metadata.title) ? t('dashboards.edit.clip.panelCopied', { title: write(spec.panels[name].title ?? '') || name }) : t('dashboards.edit.clip.notSaved'))
+    if (!writePanelClip(personStorage, spec.panels[name], d.metadata.title)) return setClipNote(t('dashboards.edit.clip.notSaved'))
+    clipDone(t('dashboards.edit.clip.panelCopied', { title: write(spec.panels[name].title ?? '') || name }))
   }
   const pastePanel = () => {
     const clip = readPanelClip(personStorage)
@@ -853,6 +866,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     const notes = [t('dashboards.edit.clip.panelPasted', { title: clip.panel.title || clip.panel.kind, from: clip.from })]
     if (pasted.dropped.length > 0) notes.push(t('dashboards.edit.clip.dropped', { what: pasted.dropped.join(', ') }))
     if (pasted.missing.length > 0) notes.push(t('dashboards.edit.clip.missing', { names: pasted.missing.join(', ') }))
+    // what was dropped or is missing stays on the screen
+    if (notes.length === 1) return clipDone(notes[0])
     setClipNote(notes.join(' '))
   }
 
@@ -1000,7 +1015,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     const auto = s.row ? s.row.auto : s.index === -1 ? spec.layout.auto : undefined
     const { cells, more } = drawnCells(s.items, spec.panels, (p) => verdict(spec.panels[p].show, `panel:${p}`), valuesOf, over)
     const notes = Object.entries(more).map(([k, n]) => (
-      <p key={k} className="text-xs text-notice-text-warning" data-testid="dashboard-repeat-more">{t('dashboards.view.repeatMore', { title: write(spec.panels[k]?.title ?? '') || k, count: n })}</p>
+      <p key={k} className="text-xs text-fg-warning-contrast" data-testid="dashboard-repeat-more">{t('dashboards.view.repeatMore', { title: write(spec.panels[k]?.title ?? '') || k, count: n })}</p>
     ))
     if (auto || (s.row ? s.row.auto : false)) {
       const style = autoStyle(auto)
@@ -1052,24 +1067,25 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       return (
         <section key={key} id={s.row && !s.row.tab && value === values[0] ? `dash-row-${s.index}` : undefined} aria-label={s.row ? title : undefined} className="flex flex-col gap-2" data-testid="dashboard-section">
           {s.row && !s.row.tab && (
-            <h2 className="text-sm font-medium text-ink">
-              <button
-                type="button"
+            <h2 className="text-subsection-title text-fg-neutral">
+              <ActionButton
+                variant="ghost"
+                size="small"
                 aria-expanded={!folded[s.index]}
                 onClick={() => setFolded((f) => ({ ...f, [s.index]: !f[s.index] }))}
-                className="btn btn-ghost -ml-2 flex h-8 items-center gap-1 px-2 py-0 text-sm"
+                className="-ml-2"
                 data-testid="dashboard-row-toggle"
               >
                 {folded[s.index] ? <ChevronRight aria-hidden className="h-4 w-4" /> : <ChevronDown aria-hidden className="h-4 w-4" />}
                 {title}
-                {folded[s.index] && <span className="text-xs text-slate-400">({t('dashboards.view.rowPanels', { count: s.items.length })})</span>}
-              </button>
+                {folded[s.index] && <span className="text-xs text-fg-neutral-muted">({t('dashboards.view.rowPanels', { count: s.items.length })})</span>}
+              </ActionButton>
             </h2>
           )}
           {!(s.row && !s.row.tab && folded[s.index]) && (ownBySection[s.index]?.length ?? 0) > 0 && !s.row?.tab && <VariablesBar variables={ownBySection[s.index]} onChange={chooseVariable} suggest={suggest} />}
           {s.row && !s.row.tab && !folded[s.index] && chips(s.row.questions, [s], title, over)}
           {!(s.row && !s.row.tab && folded[s.index]) && section(s, over, own)}
-          {more > 0 && value === values[values.length - 1] && <p className="text-xs text-notice-text-warning" data-testid="dashboard-repeat-more">{t('dashboards.view.repeatMore', { title: title, count: more })}</p>}
+          {more > 0 && value === values[values.length - 1] && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-repeat-more">{t('dashboards.view.repeatMore', { title: title, count: more })}</p>}
         </section>
       )
     })
@@ -1094,36 +1110,18 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }
   const blockView = (b: ReturnType<typeof blocksOf>[number]) => {
     if (b.kind === 'section') return sectionBlock(b.section)
-    const { shown, at, tab } = chosenTab(b, tabVerdict, tabAt[b.key])
+    const { shown, tab } = chosenTab(b, tabVerdict, tabAt[b.key])
     if (!tab) return null
     return (
       <div key={b.key} className="flex flex-col gap-2" data-testid="dashboard-tabs">
-        <div role="tablist" aria-label={t('dashboards.view.tabs')} className="tabs flex-wrap">
-          {shown.map((x, i) => (
-            <button
-              key={x.index}
-              type="button"
-              role="tab"
-              id={`dash-tab-${x.index}`}
-              aria-selected={i === at}
-              aria-controls={`dash-tabpanel-${x.index}`}
-              tabIndex={i === at ? 0 : -1}
-              onClick={() => setTabAt((cur) => ({ ...cur, [b.key]: i }))}
-              onKeyDown={(e) => {
-                // Alt with an arrow is the browser's back and forward
-                const to = e.altKey || e.ctrlKey || e.metaKey ? null : tabTarget(e.key, i, shown.length)
-                if (to === null) return
-                e.preventDefault()
-                setTabAt((cur) => ({ ...cur, [b.key]: to }))
-                ;(e.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus()
-              }}
-              className="px-3 py-1.5"
-              data-testid="dashboard-tab"
-            >
-              {write(x.row.title ?? '') || t('dashboards.view.tab')}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          activation="manual"
+          aria-label={t('dashboards.view.tabs')}
+          className="flex-wrap"
+          value={String(tab.index)}
+          onValueChange={(v) => setTabAt((cur) => ({ ...cur, [b.key]: shown.findIndex((x) => String(x.index) === v) }))}
+          tabs={shown.map((x) => ({ value: String(x.index), label: write(x.row.title ?? '') || t('dashboards.view.tab'), id: `dash-tab-${x.index}`, controls: `dash-tabpanel-${x.index}`, testId: 'dashboard-tab' }))}
+        />
         <div role="tabpanel" id={`dash-tabpanel-${tab.index}`} aria-labelledby={`dash-tab-${tab.index}`} className="flex flex-col gap-2">
           {(ownBySection[tab.index]?.length ?? 0) > 0 && <VariablesBar variables={ownBySection[tab.index]} onChange={chooseVariable} suggest={suggest} />}
           {chips(tab.row.questions, tab.sections, write(tab.row.title ?? '') || t('dashboards.view.tab'))}
@@ -1141,7 +1139,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     const drawn = readPanels(blocksOf(sections), tabAt, rowVerdict, (k) => verdict(spec.panels[k]?.show, `panel:${k}`))
     return Object.fromEntries(Object.entries(spec.panels ?? {}).map(([k, p]) => [k, drawn.has(k)
       ? frame(k, p)
-      : <p key={k} className="p-2 text-xs text-slate-400" data-testid="dashboard-edit-unread">{t('dashboards.view.editNotRead')}</p>]))
+      : <p key={k} className="p-2 text-xs text-fg-neutral-muted" data-testid="dashboard-edit-unread">{t('dashboards.view.editNotRead')}</p>]))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the elements are those of this render's inputs
   }, [editing, ready, sections, tabAt, rowVerdict, verdict, spec.panels, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, offset, timezone, syncKey, write, writeText, sameCluster, openTrace, scopeNamespaces, exploreBlocked, mayWrite, aiOn, viewAi])
   const panelSummaries = useMemo(() => Object.fromEntries(Object.entries(spec.panels ?? {}).map(([k, p]) => [k, { title: p.title ?? '', kind: p.kind }])), [spec.panels])
@@ -1213,44 +1211,48 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       {focusCss && <style>{focusCss}</style>}
       <DashboardChatLayer store={panelsShown} about={about} notices={notices} />
       {changedByOther && (
-        <p role="status" className="callout callout-warning flex-wrap items-center gap-2 text-xs" data-testid="dashboard-changed-elsewhere">
+        <Callout tone="warning" role="status" className="items-center" data-testid="dashboard-changed-elsewhere" action={<LinkButton onClick={() => void reload()} data-testid="dashboard-changed-reload">{t('dashboards.view.changedReload')}</LinkButton>}>
           {t(editing ? 'dashboards.view.changedElsewhereEditing' : 'dashboards.view.changedElsewhere')}
-          <button type="button" className="link-button underline" onClick={() => void reload()} data-testid="dashboard-changed-reload">{t('dashboards.view.changedReload')}</button>
-        </p>
+        </Callout>
       )}
       {readFailed && (
-        <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-notice-text-failed" data-testid="dashboard-read-failed">
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-fg-critical" data-testid="dashboard-read-failed">
           {t(gone ? 'dashboards.view.goneKept' : 'dashboards.view.readFailedKept', { reason: readFailed })}
-          <button type="button" className="link-button underline" onClick={onRetry} data-testid="dashboard-read-retry">{t('dashboards.view.readRetry')}</button>
+          <LinkButton onClick={onRetry} data-testid="dashboard-read-retry">{t('dashboards.view.readRetry')}</LinkButton>
         </p>
       )}
       {preview
-        ? <p role="status" className="callout callout-warning text-xs" data-testid="dashboard-preview-banner">{t('dashboards.temporary.previewBanner')}</p>
+        ? <Callout tone="warning" role="status" data-testid="dashboard-preview-banner">{t('dashboards.temporary.previewBanner')}</Callout>
         : !kiosk && <BackLink onLeave={dirty ? () => void leaveTo('/dashboards') : undefined} />}
-      {kept && dirty && <p role="status" className="text-xs text-notice-text-warning" data-testid="dashboard-draft-restored">{t('dashboards.view.draftRestored')}</p>}
-      {heldBack && !editing && <p role="status" className="text-xs text-notice-text-warning" data-testid="dashboard-draft-held">{t('dashboards.view.draftHeld')}</p>}
-      {notKept && dirty && <p role="alert" className="text-xs text-notice-text-failed" data-testid="dashboard-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
+      {kept && dirty && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-restored">{t('dashboards.view.draftRestored')}</p>}
+      {heldBack && !editing && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-held">{t('dashboards.view.draftHeld')}</p>}
+      {notKept && dirty && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
       {draft !== null && !keptMine && (draft.metadata.version ?? 0) < (d.metadata.version ?? 0) && <StaleDraftNotice where="view" draft={draft} saved={d} onKeep={() => setKeptMine(true)} onTake={() => void reload()} />}
-      <div className="page-head relative items-start">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <LayoutGrid aria-hidden className="h-7 w-7 shrink-0 text-slate-400" />
-            <span className="truncate">{d.metadata.title}</span>
-            {locked && (
-              <span className="badge badge-neutral shrink-0 gap-1 font-normal" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
-                <Lock aria-hidden className="h-3.5 w-3.5" />
-                {t('dashboards.view.locked', 'Locked')}
-              </span>
-            )}
-          </h1>
-          <p className="mt-1 text-xs text-slate-400">
-            {[d.metadata.folder, ...(d.metadata.tags ?? [])].filter(Boolean).join(' · ') || ' '}
+      <PageHead
+        className="relative items-start"
+        title={(
+          <span className="flex items-center gap-3">
+            <LayoutGrid aria-hidden className="h-7 w-7 shrink-0 text-fg-neutral-muted" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{d.metadata.title}</span>
+          </span>
+        )}
+        badge={locked ? (
+          <Badge icon={<Lock aria-hidden />} className="shrink-0" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
+            {t('dashboards.view.locked', 'Locked')}
+          </Badge>
+        ) : undefined}
+        description={(
+          <>
+            <span className="block text-xs">
+              {[d.metadata.folder, ...(d.metadata.tags ?? [])].filter(Boolean).join(' · ') || ' '}
             {resolved && <>{d.metadata.folder || (d.metadata.tags ?? []).length > 0 ? ' · ' : ''}<span data-testid="dashboard-range">{t('dashboards.view.showing', { from: formatTime(resolved.fromMs), to: formatTime(resolved.toMs) })}{refreshSecs > 0 && paused ? ` · ${t('dashboards.view.paused')}` : ''}</span></>}
-          </p>
-        </div>
-        {!kiosk && <div className="flex flex-wrap items-center gap-2">
+            </span>
+          </>
+        )}
+        actions={!kiosk ? (
+          <>
           {!editing && !!cluster && (d.metadata.tags ?? []).includes(SERVICE_TEMPLATE_TAG) && (
-            <button type="button" className="btn btn-secondary btn-small" disabled={!resolved} onClick={() => setServiceOpen(true)} data-testid="dashboard-service-detail">{t('dashboards.serviceDetail.open')}</button>
+            <ActionButton size="small" className={headClass} disabled={!resolved} onClick={() => setServiceOpen(true)} data-testid="dashboard-service-detail">{t('dashboards.serviceDetail.open')}</ActionButton>
           )}
           {!spec.hideTimePicker && <TimeRangePicker
             range={range}
@@ -1266,15 +1268,15 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             onTimezone={(zone) => setParam((p) => p.set('tz', zone))}
           />}
           {!spec.hideTimePicker && <div role="group" aria-label={t('dashboards.view.timeRange')} className="flex items-center gap-1" data-testid="dashboard-time-nudge">
-            <button type="button" className={nudgeClass} disabled={!resolved} onClick={() => moveRange((r) => shifted(r, -1))} aria-label={t('dashboards.view.shiftBack')} title={t('dashboards.view.shiftBack')} data-testid="dashboard-range-back">
+            <ActionButton size="small" className={nudgeClass} disabled={!resolved} onClick={() => moveRange((r) => shifted(r, -1))} aria-label={t('dashboards.view.shiftBack')} title={t('dashboards.view.shiftBack')} data-testid="dashboard-range-back">
               <ChevronLeft aria-hidden className="h-4 w-4" />
-            </button>
-            <button type="button" className={nudgeClass} disabled={!resolved} onClick={() => moveRange(zoomedOut)} aria-label={t('dashboards.view.zoomOut')} title={t('dashboards.view.zoomOut')} data-testid="dashboard-range-zoom-out">
+            </ActionButton>
+            <ActionButton size="small" className={nudgeClass} disabled={!resolved} onClick={() => moveRange(zoomedOut)} aria-label={t('dashboards.view.zoomOut')} title={t('dashboards.view.zoomOut')} data-testid="dashboard-range-zoom-out">
               <ZoomOut aria-hidden className="h-4 w-4" />
-            </button>
-            <button type="button" className={nudgeClass} disabled={!resolved} onClick={() => moveRange((r) => shifted(r, 1))} aria-label={t('dashboards.view.shiftForward')} title={t('dashboards.view.shiftForward')} data-testid="dashboard-range-forward">
+            </ActionButton>
+            <ActionButton size="small" className={nudgeClass} disabled={!resolved} onClick={() => moveRange((r) => shifted(r, 1))} aria-label={t('dashboards.view.shiftForward')} title={t('dashboards.view.shiftForward')} data-testid="dashboard-range-forward">
               <ChevronRight aria-hidden className="h-4 w-4" />
-            </button>
+            </ActionButton>
           </div>}
           <RefreshControls
             refresh={refresh}
@@ -1288,19 +1290,19 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             failures={readOutcome.failures}
             updatedAtMs={readOutcome.updatedAtMs}
           />
-          <button
-            type="button"
+          <ActionButton
+            size="small"
             className={nudgeClass}
-            aria-pressed={alarmOnly}
+            pressed={alarmOnly}
             aria-label={t('dashboards.view.alarmsOnly')}
             title={t('dashboards.view.alarmsOnlyHint')}
             onClick={toggleAlarms}
             data-testid="dashboard-alarms-only"
           >
             <BellRing aria-hidden className="h-4 w-4" />
-          </button>
-          {mayUnlock && !editing && <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => void unlock()} data-testid="dashboard-unlock">{t('dashboards.view.unlock', 'Unlock')}</button>}
-          {mayWrite && !editing && <button type="button" className="btn btn-primary h-8 px-3 py-0 max-sm:hidden" onClick={startEdit} data-testid="dashboard-edit">{t('dashboards.view.startEdit')}</button>}
+          </ActionButton>
+          {mayUnlock && !editing && <ActionButton size="small" className={headClass} loading={busy} disabled={busy} onClick={() => void unlock()} data-testid="dashboard-unlock">{t('dashboards.view.unlock', 'Unlock')}</ActionButton>}
+          {mayWrite && !editing && <ActionButton variant="brandSolid" size="small" className={`${headClass} max-[640px]:hidden`} onClick={startEdit} data-testid="dashboard-edit">{t('dashboards.view.startEdit')}</ActionButton>}
           <ViewMenu
             items={[
               ...(mayWrite && !editing ? [{ key: 'full', label: t('dashboards.edit.live.fullEditor'), to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`, testId: 'dashboard-edit-full' }] : []),
@@ -1314,38 +1316,39 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
               { key: 'shortcuts', label: t('dashboards.view.shortcuts'), onSelect: () => setHelpOpen(true), testId: 'dashboard-shortcuts-open' },
             ]}
           />
-        </div>}
-      </div>
+          </>
+        ) : undefined}
+      />
 
       {editing && (
         <nav aria-label={t('dashboards.view.actions')} className="flex flex-wrap items-center gap-2" data-testid="dashboard-actions">
-          <button type="button" className="btn btn-primary h-8 px-3 py-0 text-sm flex items-center gap-2" onClick={() => { setOutcome(null); setSaving(true) }} disabled={!dirty} data-testid="dashboard-live-save">{t('dashboards.edit.live.save')}</button>
-          <button type="button" className="btn btn-secondary btn-small" onClick={() => void discard()} data-testid="dashboard-live-discard">{dirty ? t('dashboards.edit.live.discard') : t('dashboards.edit.live.done')}</button>
-          <button type="button" className="btn btn-secondary btn-small flex items-center gap-1" onClick={addPanel} data-testid="dashboard-live-add">
+          <ActionButton variant="brandSolid" size="small" className={headClass} onClick={() => { setOutcome(null); setSaving(true) }} disabled={!dirty} data-testid="dashboard-live-save">{t('dashboards.edit.live.save')}</ActionButton>
+          <ActionButton size="small" className={headClass} onClick={() => void discard()} data-testid="dashboard-live-discard">{dirty ? t('dashboards.edit.live.discard') : t('dashboards.edit.live.done')}</ActionButton>
+          <ActionButton size="small" className={headClass} onClick={addPanel} data-testid="dashboard-live-add">
             <Plus aria-hidden className="h-4 w-4" />
             {t('dashboards.edit.live.addPanel')}
-          </button>
-          <button type="button" className="btn btn-secondary btn-small" onClick={pastePanel} data-testid="dashboard-live-paste-panel">{t('dashboards.edit.clip.pastePanel')}</button>
-          <button type="button" className="btn btn-secondary btn-small" onClick={() => setStructureOpen(true)} data-testid="dashboard-live-structure">{t('dashboards.edit.structure.open')}</button>
-          {dirty && <span className="text-xs text-notice-text-warning" data-testid="dashboard-live-unsaved">{t('dashboards.edit.live.unsaved')}</span>}
+          </ActionButton>
+          <ActionButton size="small" className={headClass} onClick={pastePanel} data-testid="dashboard-live-paste-panel">{t('dashboards.edit.clip.pastePanel')}</ActionButton>
+          <ActionButton size="small" className={headClass} onClick={() => setStructureOpen(true)} data-testid="dashboard-live-structure">{t('dashboards.edit.structure.open')}</ActionButton>
+          {dirty && <span className="text-xs text-fg-warning-contrast" data-testid="dashboard-live-unsaved">{t('dashboards.edit.live.unsaved')}</span>}
         </nav>
       )}
-      {lockNote && <p role="alert" className="text-xs text-notice-text-failed" data-testid="dashboard-lock-note">{lockNote}</p>}
-      <p role="status" className="text-xs text-slate-400 empty:sr-only" data-testid="dashboard-clip-note">{clipNote}</p>
+      {lockNote && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-lock-note">{lockNote}</p>}
+      <p role="status" className="text-xs text-fg-neutral-muted empty:sr-only" data-testid="dashboard-clip-note">{clipNote}</p>
+      {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
       {exporting && <ExportDialog id={d.metadata.id ?? ''} name={d.metadata.name} onClose={() => setExporting(false)} />}
-      {editing && <p className="text-xs text-slate-400" data-testid="dashboard-live-hint">{t('dashboards.edit.live.editing')}</p>}
+      {editing && <p className="text-xs text-fg-neutral-muted" data-testid="dashboard-live-hint">{t('dashboards.edit.live.editing')}</p>}
       {outcome?.kind === 'invalid' && <ServiceProblems problems={outcome.problems} title={t('dashboards.edit.invalid')} testId="dashboard-live-problems" />}
       {outcome?.kind === 'conflict' && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-xs" data-testid="dashboard-live-conflict">
-          <p className="text-notice-text-failed">{t('dashboards.edit.conflict', { reason: outcome.reason })}</p>
-          <button type="button" className="btn btn-secondary" onClick={readAgain}>{t('dashboards.edit.readAgain')}</button>
+          <p className="text-fg-critical">{t('dashboards.edit.conflict', { reason: outcome.reason })}</p>
+          <ActionButton onClick={readAgain}>{t('dashboards.edit.readAgain')}</ActionButton>
         </div>
       )}
-      <p role="status" className="sr-only" data-testid="dashboard-link-copied">{copied ? t('dashboards.panel.linkCopied') : ''}</p>
 
-      {!resolved && <p className="text-sm text-notice-text-failed" data-testid="dashboard-range-invalid">{t('dashboards.view.rangeInvalid', { from: range.from, to: range.to })}</p>}
+      {!resolved && <p className="text-sm text-fg-critical" data-testid="dashboard-range-invalid">{t('dashboards.view.rangeInvalid', { from: range.from, to: range.to })}</p>}
 
-      {!zoneKnown && <p className="text-xs text-notice-text-warning" data-testid="dashboard-zone-invalid">{t('dashboards.view.zoneInvalid', { zone: askedZone })}</p>}
+      {!zoneKnown && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-zone-invalid">{t('dashboards.view.zoneInvalid', { zone: askedZone })}</p>}
 
       <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 has-[>:not([aria-hidden=true])]:flex" data-testid="dashboard-controls">
         <VariablesBar variables={resolvedVars} onChange={chooseVariable} viewerFilters={viewerFilters} viewerOver={viewerOver} onViewerFilters={writeViewerFilters} usage={variableScope} onFocusVariable={setFocusVar} chained={chained} foldUnused={!editing} className="min-w-0 shrink" suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} onReset={picked ? resetPicked : undefined} />
@@ -1365,20 +1368,20 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       </div>
 
       {chips(spec.questions, sections.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide'), d.metadata.title)}
-      {panelCount > MANY_PANELS && <p className="text-xs text-notice-text-warning" data-testid="dashboard-many-panels">{t('dashboards.view.manyPanels', { count: panelCount, max: MANY_PANELS })}</p>}
-      {panelCount === 0 && <p className="state">{t('dashboards.view.noPanels')}</p>}
+      {panelCount > MANY_PANELS && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-many-panels">{t('dashboards.view.manyPanels', { count: panelCount, max: MANY_PANELS })}</p>}
+      {panelCount === 0 && <ResultSection title={t('dashboards.view.noPanels')} />}
       {mayWrite && draftOffered({ ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount }) && (
-        <div className="flex justify-center"><Link className="btn btn-secondary inline-flex h-8 items-center px-3 py-0 text-xs" to={`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-draft-link">{t('dashboards.ai.draft.viewLink')}</Link></div>
+        <div className="flex justify-center"><LinkActionButton size="small" to={`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-draft-link">{t('dashboards.ai.draft.viewLink')}</LinkActionButton></div>
       )}
 
       {/* a new choice keeps the values before it on screen until the variables after it are read again */}
-      {resolved && (vars.isFetching || !vars.data) && <p className="text-xs text-notice-text-waiting" data-testid="dashboard-variables-loading">{t('dashboards.variables.loading')}</p>}
+      {resolved && (vars.isFetching || !vars.data) && <p className="text-xs text-fg-neutral-muted" data-testid="dashboard-variables-loading">{t('dashboards.variables.loading')}</p>}
 
       <ReadIssuesBar store={panelsShown} cluster={cluster} />
 
       <CommonReasonProvider store={panelsShown}>
       {ready && editing && (
-        <Suspense fallback={<p className="text-xs text-notice-text-waiting">{t('dashboards.view.loading')}</p>}>
+        <Suspense fallback={<LoadingSection size={24} label={t('dashboards.view.loading')} />}>
           <LayoutEditor
             layout={spec.layout}
             panels={panelSummaries}
@@ -1393,29 +1396,29 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
 
       {ready && !editing && outline.length > 1 && (
         <nav aria-label={t('dashboards.view.outline')} className="flex flex-wrap items-center gap-2 text-xs" data-testid="dashboard-outline">
-          <span className="font-medium text-slate-400">{t('dashboards.view.outline')}</span>
+          <span className="font-medium text-fg-neutral-muted">{t('dashboards.view.outline')}</span>
           {outline.map((o) => (
-            <button key={o.index} type="button" className="link-button min-h-[24px]" aria-label={t('dashboards.view.outlineGo', { title: o.title })} onClick={() => goTo(o)}>{o.title}</button>
+            <LinkButton key={o.index} className="min-h-[24px]" aria-label={t('dashboards.view.outlineGo', { title: o.title })} onClick={() => goTo(o)}>{o.title}</LinkButton>
           ))}
         </nav>
       )}
-      {kioskSays.line && <p className="text-xs text-slate-400" data-testid="kiosk-refresh-floor">{t('dashboards.view.kioskRefreshFloor', { seconds: KIOSK_MIN_REFRESH_SECONDS })}</p>}
+      {kioskSays.line && <p className="text-xs text-fg-neutral-muted" data-testid="kiosk-refresh-floor">{t('dashboards.view.kioskRefreshFloor', { seconds: KIOSK_MIN_REFRESH_SECONDS })}</p>}
       {ready && !editing && blocks.length > 0 && <div ref={blocksBox} className="flex flex-col gap-3" data-testid="dashboard-blocks">{blocks.map((b) => blockView(b))}</div>}
 
       {/* the panel opened large: the same panel at a larger size, read once more only when its width changes the step */}
       {ready && enlargedName && enlargedPanel && (
-        <ModalFrame
+        <Dialog
           size="full"
           title={t('dashboards.panel.enlargedTitle', { title: write(enlargedPanel.title ?? '') || enlargedName })}
           onClose={() => setEnlarged(null)}
           testId="dashboard-panel-large"
-          footer={<button type="button" className={modalButton.cancel} onClick={() => setEnlarged(null)}>{t('common.close', { defaultValue: 'Close' })}</button>}
+          footer={<ActionButton size="small" className="hit-area-40" onClick={() => setEnlarged(null)}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>}
         >
           <div className="flex h-[calc(100vh-12rem)] min-h-64 flex-col gap-2">
             {enlargedPanel.kind === 'timeseries' && (
-              <label className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
+              <label className="flex shrink-0 items-center gap-2 text-xs text-fg-neutral-muted">
                 {t('dashboards.fanout.label')}
-                <FieldSelect
+                <FieldSelect size="xsmall"
                   value={fanParam(fan) ?? ''}
                   onChange={(v) => setParam((p) => { if (v) p.set('fanout', v); else p.delete('fanout') })}
                   ariaLabel={t('dashboards.fanout.label')}
@@ -1434,13 +1437,13 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
                 {fanCells(fanSource.frames, fan).cells.map((c, ci) => (
                   <div key={c.key} className="h-64 min-w-0" data-testid="fanout-cell">{frame(enlargedName, { ...enlargedPanel, title: `${enlargedPanel.title ?? ''} · ${c.title}` }, true, [], enlargedOwn, { narrow: (r) => narrowTo(r, fan, c.key), ...(ci === 0 ? { onResult: setFanSource } : {}) })}</div>
                 ))}
-                {fanCells(fanSource.frames, fan).more > 0 && <p className="text-xs text-slate-400" data-testid="fanout-more">{t('dashboards.fanout.more', { count: fanCells(fanSource.frames, fan).more })}</p>}
+                {fanCells(fanSource.frames, fan).more > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="fanout-more">{t('dashboards.fanout.more', { count: fanCells(fanSource.frames, fan).more })}</p>}
               </div>
             ) : (
               <div className="min-h-0 flex-1">{frame(enlargedName, enlargedPanel, true, [], enlargedOwn, enlargedPanel.kind === 'timeseries' ? { onResult: setFanSource } : undefined)}</div>
             )}
           </div>
-        </ModalFrame>
+        </Dialog>
       )}
       </CommonReasonProvider>
 
@@ -1515,27 +1518,26 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       )}
 
       {saving && (
-        <ModalFrame
+        <Dialog
           size="sm"
           title={t('dashboards.edit.saveTitle')}
           onClose={() => setSaving(false)}
           busy={busy}
           testId="dashboard-live-save-dialog"
           footerStart={outcome && outcome.kind !== 'invalid' && outcome.kind !== 'conflict' && outcome.kind !== 'saved'
-            ? <span role="alert" className="text-notice-text-failed">{t('dashboards.edit.saveFailed', { reason: outcome.reason })}</span>
+            ? <span role="alert" className="text-fg-critical">{t('dashboards.edit.saveFailed', { reason: outcome.reason })}</span>
             : undefined}
           footer={(
             <>
-              <button type="button" className={modalButton.cancel} onClick={() => setSaving(false)} disabled={busy}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-              <button type="button" className={modalButton.primary} onClick={() => void save()} disabled={busy} data-testid="dashboard-live-save-confirm">{busy ? t('dashboards.edit.saving') : t('dashboards.edit.save')}</button>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setSaving(false)} disabled={busy}>{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+              <ActionButton variant="brandSolid" size="small" onClick={() => void save()} disabled={busy} loading={busy} data-testid="dashboard-live-save-confirm">{t('dashboards.edit.save')}</ActionButton>
             </>
           )}
         >
-          <label className="flex flex-col gap-1 text-xs font-medium text-ink">
-            {t('dashboards.edit.message')}
-            <input type="text" value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} className={inputClass} placeholder={t('dashboards.edit.messageHint')} />
-          </label>
-        </ModalFrame>
+          <Field label={t('dashboards.edit.message')}>
+            {(ids) => <TextField {...ids} value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} className="w-full min-w-0" placeholder={t('dashboards.edit.messageHint')} />}
+          </Field>
+        </Dialog>
       )}
       {timeOf && !editing && spec.panels[timeOf] && (
         <PanelTimeDialog

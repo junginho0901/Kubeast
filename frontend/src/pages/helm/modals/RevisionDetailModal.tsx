@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
-import { DialogClose } from '@/components/DialogClose'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Badge } from '@/components/ui/Badge'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { Tabs } from '@/components/ui/Tabs'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmSection } from '@/services/api'
 import DiffView from './DiffView'
@@ -32,53 +33,38 @@ export default function RevisionDetailModal({
   // Hidden when the viewed revision IS the current one.
   const showDiff = currentRevision !== null && revision !== currentRevision
 
+  const title = t('helmReleaseDetail.revision.title', { rev: revision })
+  const tabs: Array<{ value: HelmSection | 'diff'; label: string }> = [
+    { value: 'manifest', label: t('helmReleaseDetail.tabs.manifest') },
+    { value: 'values', label: t('helmReleaseDetail.tabs.values') },
+    { value: 'notes', label: t('helmReleaseDetail.tabs.notes') },
+    ...(showDiff ? [{ value: 'diff' as const, label: t('helmReleaseDetail.revision.diffVsCurrent') }] : []),
+  ]
+
   return (
-    <ModalOverlay onClose={onClose}>
-      <div
-        className="dialog relative p-6 w-full max-w-4xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="dialog-title mb-1 pr-10">
-          {t('helmReleaseDetail.revision.title', { rev: revision })}
-        </h3>
-        <p className="text-sm text-slate-400 mb-4 break-words">
-          {namespace}/{name} — rev {revision}
-          {revision === currentRevision && (
-            <span className="badge badge-info ml-2">
-              {t('helmReleaseDetail.history.current')}
-            </span>
-          )}
-        </p>
-
-        <div className="tabs mb-3">
-          {(
-            [
-              ['manifest', t('helmReleaseDetail.tabs.manifest')],
-              ['values', t('helmReleaseDetail.tabs.values')],
-              ['notes', t('helmReleaseDetail.tabs.notes')],
-              ...(showDiff ? [['diff', t('helmReleaseDetail.revision.diffVsCurrent')]] : []),
-            ] as Array<[HelmSection | 'diff', string]>
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              data-on={tab === id}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {tab === 'diff' && currentRevision !== null ? (
-          <DiffPane namespace={namespace} name={name} from={revision} to={currentRevision} />
-        ) : (
-          <SectionPane namespace={namespace} name={name} revision={revision} section={tab === 'diff' ? 'manifest' : tab} />
+    <Dialog
+      title={title}
+      subtitle={<>
+        {namespace}/{name} — rev {revision}
+        {revision === currentRevision && (
+          <Badge tone="informative" className="ml-2">
+            {t('helmReleaseDetail.history.current')}
+          </Badge>
         )}
+      </>}
+      size="lg"
+      body="scroll"
+      onClose={onClose}
+      footer={null}
+    >
+      <Tabs activation="manual" aria-label={title} semantics="pressed" className="mb-3" value={tab} onValueChange={setTab} tabs={tabs} />
 
-        <DialogClose onClose={onClose} />
-      </div>
-    </ModalOverlay>
+      {tab === 'diff' && currentRevision !== null ? (
+        <DiffPane namespace={namespace} name={name} from={revision} to={currentRevision} />
+      ) : (
+        <SectionPane namespace={namespace} name={name} revision={revision} section={tab === 'diff' ? 'manifest' : tab} />
+      )}
+    </Dialog>
   )
 }
 
@@ -105,16 +91,12 @@ function SectionPane({
   } : null, [q.data, namespace, name, revision, section])
 
   if (q.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-10 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
-      </div>
-    )
+    return <LoadingSection size={24} />
   }
 
   const content = q.data?.content ?? ''
   return (
-    <pre className="max-h-[60vh] overflow-auto rounded-lg bg-slate-900 border border-hairline px-3 py-2 text-xs text-slate-200 whitespace-pre">
+    <pre className="max-h-[60vh] overflow-auto rounded-lg bg-bg-layer-basement border border-stroke-neutral-muted px-3 py-2 text-xs text-fg-neutral whitespace-pre">
       {content || t('common.none', 'None')}
     </pre>
   )
@@ -142,11 +124,7 @@ function DiffPane({
   } : null, [q.data, namespace, name, from, to])
 
   if (q.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-10 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
-      </div>
-    )
+    return <LoadingSection size={24} />
   }
 
   return <DiffView diff={q.data?.diff ?? ''} />

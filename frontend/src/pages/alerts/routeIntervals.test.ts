@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -110,7 +110,7 @@ describe('time intervals on the Routing tab', () => {
 
   it('gives each name a button that describes itself with the definition in the configuration\'s words', () => {
     const { html } = draw(tree(held))
-    const names = [...html.matchAll(/<button type="button"[^>]*aria-describedby="([^"]+)"[^>]*data-testid="routing-interval-name">([^<]+)</g)]
+    const names = [...html.matchAll(/<button type="button"[^>]*aria-describedby="([^"]+)"[^>]*data-testid="routing-interval-name"[^>]*>([^<]+)</g)]
     expect(names.map((m) => m[2])).toEqual(['nights', 'old'])
     for (const [, id] of names) expect(html).toContain(`id="${id}" role="tooltip" hidden=""`)
     for (const words of ['nights: inside it now', 'times: 00:00-06:00', 'weekdays: monday:friday', 'location: Asia/Seoul', 'clock there: Wed 2026-12-23 01:00 KST', 'changes at ', 'old: outside it now', 'years: 2020', 'it cannot be inside again']) {

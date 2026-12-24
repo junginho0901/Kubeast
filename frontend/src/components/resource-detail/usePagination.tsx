@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Tx } from './DetailCommon'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Divider } from '@/components/ui/Divider'
 
 // Paginate a list inline. Returns the current page slice + a navigation node
 // that hides itself when the list fits in one page. Matches NamespaceInfo's
@@ -29,23 +31,24 @@ export function usePagination<T>(items: T[], pageSize = 10): {
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1
   const end = Math.min(page * pageSize, total)
   const nav = total <= pageSize ? null : (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1 border-t border-hairline mt-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-neutral-muted mt-2">
+      <Divider className="w-full" />
       <span>{start}-{end} / {total}</span>
       <div className="flex gap-1">
-        <button
-          type="button"
+        <ActionButton
+          size="tiny"
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page <= 1}
-          className="btn-row px-2 min-h-6 py-0.5"
+          className="min-h-6"
         >
-          <Tx>Prev</Tx></button>
-        <button
-          type="button"
+          <Tx>Prev</Tx></ActionButton>
+        <ActionButton
+          size="tiny"
           onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           disabled={page >= totalPages}
-          className="btn-row px-2 min-h-6 py-0.5"
+          className="min-h-6"
         >
-          <Tx>Next</Tx></button>
+          <Tx>Next</Tx></ActionButton>
       </div>
     </div>
   )

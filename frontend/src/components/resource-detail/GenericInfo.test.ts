@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -144,7 +144,7 @@ describe('the describe of a kind with no drawer of its own', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const waiting = render(qc, {})
     expect(reads(qc).every((q) => (q.options as { enabled?: boolean }).enabled === false), 'no read before the group is known').toBe(true)
-    expect(waiting).toContain('Loading...')
+    expect(waiting).toContain('data-testid="section-loading"')
 
     render(qc, { rawJson: object({ apiVersion: 'b.example.com/v1' }) })
     const read = reads(qc).find((q) => (q.options as { enabled?: boolean }).enabled !== false)

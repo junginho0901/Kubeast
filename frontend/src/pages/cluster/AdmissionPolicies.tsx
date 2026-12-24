@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import type { AdmissionPolicyInfo } from '@/services/api/types'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Loader2, ChevronDown, ChevronUp, RefreshCw, Search } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 import { countsOf } from '@/utils/listCounts'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Table, TableBody, TableHead, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
+import { Card } from '@/components/ui/Card'
 
 // Cluster → Validating / Mutating Admission Policies: the admissionregistration.k8s.io/v1
 // policies with their bindings, read-only (create and edit go through YAML).
@@ -94,14 +98,6 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   const sorted = useMemo(() => {
     if (!sortKey) return filtered
     const list = [...filtered]
@@ -168,62 +164,52 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
   const columnCount = 6
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">
-            {validating
-              ? tr('admissionPolicies.validating.title', 'Validating Admission Policies')
-              : tr('admissionPolicies.mutating.title', 'Mutating Admission Policies')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {validating
-              ? tr('admissionPolicies.validating.subtitle', 'CEL policies that validate API requests in the API server, with their bindings. Read-only here; create or change them through YAML.')
-              : tr('admissionPolicies.mutating.subtitle', 'CEL policies that mutate API requests in the API server, with their bindings. Read-only here; create or change them through YAML.')}
-            {policiesReadOnly && <> {tr('admissionPolicies.readOnlyOn', 'In this installation YAML apply is off for policies too (features.admissionPolicies.readOnly): change them in Git.')}</>}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          title={tr('admissionPolicies.refreshTitle', 'Force refresh')}
-          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          {tr('admissionPolicies.refresh', 'Refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={
+          validating
+          ? tr('admissionPolicies.validating.title', 'Validating Admission Policies')
+          : tr('admissionPolicies.mutating.title', 'Mutating Admission Policies')
+        }
+        description={<>
+          {validating
+          ? tr('admissionPolicies.validating.subtitle', 'CEL policies that validate API requests in the API server, with their bindings. Read-only here; create or change them through YAML.')
+          : tr('admissionPolicies.mutating.subtitle', 'CEL policies that mutate API requests in the API server, with their bindings. Read-only here; create or change them through YAML.')}
+          {policiesReadOnly && <> {tr('admissionPolicies.readOnlyOn', 'In this installation YAML apply is off for policies too (features.admissionPolicies.readOnly): change them in Git.')}</>}
+        </>}
+        actions={
+          <ActionButton
+            onClick={handleRefresh}
+            title={tr('admissionPolicies.refreshTitle', 'Force refresh')}
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {tr('admissionPolicies.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <div className="shrink-0">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name...')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            data-testid="admission-policies-search"
-            className="field w-full pl-10 pr-4"
-          />
-        </div>
+        <SearchInput size="small"
+          aria-label={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name…')}
+          placeholder={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name…')}
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          data-testid="admission-policies-search"
+          className="w-full"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('admissionPolicies.stats.total', 'Total policies')}</p>
-          <p className="stat-value" data-testid="admission-policies-total">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('admissionPolicies.stats.bindings', 'Total bindings')}</p>
-          <p className="stat-value">{cards.bindings}</p>
-        </div>
+        <Stat label={tr('admissionPolicies.stats.total', 'Total policies')} value={<span data-testid="admission-policies-total">{cards.total}</span>} />
+        <Stat label={tr('admissionPolicies.stats.bindings', 'Total bindings')} value={cards.bindings} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('admissionPolicies.matchCount', '{{count}} polic{{suffix}} match.', {
             count: filtered.length,
             suffix: filtered.length === 1 ? 'y' : 'ies',
@@ -231,45 +217,29 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[760px] table-fixed" data-testid="admission-policies-table">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table fixed minWidth={760} data-testid="admission-policies-table">
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="text-left py-3 px-4 w-[320px] cursor-pointer" {...sortHead('name')}>
-                  <SortButton>
-                    {tr('admissionPolicies.table.name', 'Name')}{renderSortIcon('name')}
-                  </SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('rules')}>
-                  <SortButton>
-                    {validating ? tr('admissionPolicies.table.validations', 'Validations') : tr('admissionPolicies.table.mutations', 'Mutations')}{renderSortIcon('rules')}
-                  </SortButton>
-                </th>
-                <th className="col-optional text-left py-3 px-4 w-[220px]">{tr('admissionPolicies.table.paramKind', 'Param kind')}</th>
-                <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('bindings')}>
-                  <SortButton>
-                    {tr('admissionPolicies.table.bindings', 'Bindings')}{renderSortIcon('bindings')}
-                  </SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[120px]">{tr('admissionPolicies.table.failurePolicy', 'Failure policy')}</th>
-                <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>
-                    {tr('admissionPolicies.table.age', 'Age')}{renderSortIcon('age')}
-                  </SortButton>
-                </th>
+                <Th width={320} sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('admissionPolicies.table.name', 'Name')}</Th>
+                <Th width={110} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{validating ? tr('admissionPolicies.table.validations', 'Validations') : tr('admissionPolicies.table.mutations', 'Mutations')}</Th>
+                <Th width={220} className="col-optional">{tr('admissionPolicies.table.paramKind', 'Param kind')}</Th>
+                <Th width={100} sort={sortKey === 'bindings' && sortDir} onSort={() => handleSort('bindings')} data-col="bindings">{tr('admissionPolicies.table.bindings', 'Bindings')}</Th>
+                <Th width={120}>{tr('admissionPolicies.table.failurePolicy', 'Failure policy')}</Th>
+                <Th low width={100} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('admissionPolicies.table.age', 'Age')}</Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {paged.map((item, idx) => (
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={item.name}
                   data-testid="admission-policy-row"
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail({ kind, name: item.name, rawJson: toRawJson(kind, item) }))}
                 >
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                   <td className="py-3 px-4 text-xs font-mono">{rulesOf(item)}</td>
                   <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={item.param_kind || undefined}>{item.param_kind || '-'}</span></td>
                   <td className="py-3 px-4 text-xs font-mono" title={item.bindings.join(', ') || undefined}>{item.bindings_count}</td>
@@ -277,26 +247,17 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
                   <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
                 </tr>
               ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {isLoading && <TableSkeletonRows columns={columnCount} label={t('common.loading')} />}
               {sorted.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={columnCount} resource={plural} searching={!!searchQuery.trim()} />
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
+          </Table>
         </div>
         <ListPager columnsId="cluster/admission-policies" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
+      </Card>
       <span className="hidden" data-testid="admission-policies-kind">{ns}</span>
-    </div>
+    </PageShell>
   )
 }

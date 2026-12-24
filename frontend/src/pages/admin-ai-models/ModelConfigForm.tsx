@@ -1,18 +1,27 @@
+import type { ElementType } from 'react'
 import { useTranslation } from 'react-i18next'
-import CustomDropdown from '@/components/CustomDropdown'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Field } from '@/components/ui/Field'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import Select from '@/components/ui/Select'
+import { Textarea, TextField } from '@/components/ui/TextField'
 import ClaudeSubscriptionNotice from '@/components/ClaudeSubscriptionNotice'
 import { ActionFailure } from '@/components/ActionFailure'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import {
   Check,
   AlertCircle,
-  Loader2,
   Plus,
   Pencil,
   Zap,
   X,
   CircleDot,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 import { useProviderAvailability } from '@/hooks/useProviderAvailability'
 import { keyVariablePlaceholder } from '@/constants/modelCatalog'
 import { listDefault, providerOptions } from './helpers'
@@ -62,44 +71,44 @@ export default function ModelConfigForm({ form, inModal }: Props) {
   const unavailableReason = unavailable[formProvider] ?? null
   const providerChoices = providerOptions(tr).map((o) =>
     unavailable[o.value] ? { ...o, muted: true, hint: tr('admin.aiModels.providerNotSetUp', 'Not set up') } : o)
+  const Frame: ElementType = inModal ? 'div' : Card
 
   return (
-    <div className={inModal ? 'space-y-4' : 'card space-y-4 mt-2'}>
+    <Frame className={inModal ? 'space-y-4' : 'space-y-4 mt-2'}>
       {!inModal && <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+        <h2 className="text-subsection-title text-fg-neutral flex items-center gap-2">
           {editingId ? (
             <>
-              <Pencil className="h-3.5 w-3.5 text-slate-400" />
+              <Pencil className="h-3.5 w-3.5 text-fg-neutral-muted" />
               {tr('admin.aiModels.edit', 'Edit model')}
             </>
           ) : (
             <>
-              <Plus className="h-3.5 w-3.5 text-slate-400" />
+              <Plus className="h-3.5 w-3.5 text-fg-neutral-muted" />
               {tr('admin.aiModels.new', 'New model')}
             </>
           )}
         </h2>
-        <button onClick={resetForm} className="btn-icon hit-area-40" aria-label={tr('common.close', 'Close')}>
-          <X className="h-4 w-4" />
-        </button>
+        <IconButton hitArea onClick={resetForm} aria-label={tr('common.close', 'Close')} icon={<X className="h-4 w-4" />} />
       </div>}
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* Name */}
-        <div>
-          <label className="field-label">{tr('admin.aiModels.name', 'Name')}</label>
-          <input
-            type="text"
-            value={formName}
-            maxLength={NAME_MAX}
-            onChange={(e) => setFormName(e.target.value)}
-            placeholder={tr('admin.aiModels.namePlaceholder', 'e.g. my-gpt4')}
-            className="field w-full"
-          />
-        </div>
+        <Field label={tr('admin.aiModels.name', 'Name')}>
+          {(ids) => (
+            <TextField
+              {...ids}
+              value={formName}
+              maxLength={NAME_MAX}
+              onChange={(e) => setFormName(e.target.value)}
+              placeholder={tr('admin.aiModels.namePlaceholder', 'e.g. my-gpt4')}
+              className="w-full"
+            />
+          )}
+        </Field>
 
         {/* Provider — custom dropdown */}
-        <CustomDropdown
+        <Select
           label={tr('admin.aiModels.provider', 'Provider')}
           options={providerChoices}
           value={formProvider}
@@ -109,114 +118,126 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         />
 
         {/* Model — 2-tier: dropdown + custom toggle */}
-        <div>
-          <div className="flex items-center justify-between">
-            <label className="field-label">{tr('admin.aiModels.model', 'Model')}</label>
-            {currentModelOptions.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFormCustomModel(!formCustomModel)
-                  if (formCustomModel && currentModelOptions.length > 0) {
-                    setFormModel(listDefault(formProvider, currentModelOptions.map((o) => o.value)))
-                  }
-                }}
-                className="min-h-6 text-xs link-button text-slate-400"
-              >
-                {formCustomModel ? tr('admin.aiModels.selectFromList', '← Select from list') : tr('admin.aiModels.customModel', 'Custom model name →')}
-              </button>
+        <div className="relative">
+          {currentModelOptions.length > 0 && (
+            <LinkButton
+              tone="neutral"
+              size="xs"
+              className="absolute right-0 top-0 min-h-6"
+              onClick={() => {
+                setFormCustomModel(!formCustomModel)
+                if (formCustomModel && currentModelOptions.length > 0) {
+                  setFormModel(listDefault(formProvider, currentModelOptions.map((o) => o.value)))
+                }
+              }}
+            >
+              {formCustomModel ? tr('admin.aiModels.selectFromList', '← Select from list') : tr('admin.aiModels.customModel', 'Custom model name →')}
+            </LinkButton>
+          )}
+          <Field label={tr('admin.aiModels.model', 'Model')}>
+            {(ids) => (
+              <>
+                {!formCustomModel && currentModelOptions.length > 0 ? (
+                  <>
+                    <Select
+                      id={ids.id}
+                      options={currentModelOptions}
+                      value={formModel}
+                      onChange={setFormModel}
+                      placeholder={tr('admin.aiModels.selectModel', 'Select model')}
+                      testId="model-select"
+                    />
+                    <p className="text-xs text-fg-neutral-subtle" data-testid="model-list-source" title={modelList.error}>
+                      {modelList.noList
+                        ? tr('admin.aiModels.modelsNoList', 'Built-in list: Claude Code has no model list.')
+                        : modelList.loading
+                        ? tr('admin.aiModels.modelsLoading', 'Loading the provider\'s model list…')
+                        : modelList.fromProvider
+                          ? t('admin.aiModels.modelsFromProvider', { count: modelList.count, defaultValue: 'From the provider ({{count}})' })
+                          : modelList.error
+                          ? t('admin.aiModels.modelsBuiltInWhy', { reason: modelList.error, defaultValue: 'Built-in list: the provider\'s list could not be read: {{reason}}' })
+                          : tr('admin.aiModels.modelsBuiltIn', 'Built-in list: the provider\'s list could not be read.')}
+                    </p>
+                  </>
+                ) : (
+                  <TextField
+                    {...ids}
+                    value={formModel}
+                    onChange={(e) => setFormModel(e.target.value)}
+                    placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
+                    data-testid="model-input"
+                    className="w-full"
+                  />
+                )}
+                {/* typed by hand, or a list with no candidates: why the provider's list is not here still shows */}
+                {(formCustomModel || currentModelOptions.length === 0) && !modelList.noList && !modelList.loading && modelList.error && (
+                  <p className="text-t1 text-fg-neutral-subtle break-words" data-testid="model-list-failed" title={modelList.error}>
+                    {t('admin.aiModels.modelsListFailed', { reason: modelList.error, defaultValue: "The provider's model list could not be read: {{reason}}" })}
+                  </p>
+                )}
+                {currentProviderDef.modelHintKey && (
+                  <p className="text-xs text-fg-neutral-subtle" data-testid="model-hint">{t(currentProviderDef.modelHintKey)}</p>
+                )}
+              </>
             )}
-          </div>
-          {!formCustomModel && currentModelOptions.length > 0 ? (
-            <>
-              <CustomDropdown
-                options={currentModelOptions}
-                value={formModel}
-                onChange={setFormModel}
-                placeholder={tr('admin.aiModels.selectModel', 'Select model')}
-                testId="model-select"
-              />
-              <p className="mt-1 text-xs text-slate-500" data-testid="model-list-source" title={modelList.error}>
-                {modelList.noList
-                  ? tr('admin.aiModels.modelsNoList', 'Built-in list — Claude Code has no model list.')
-                  : modelList.loading
-                  ? tr('admin.aiModels.modelsLoading', 'Loading the provider\'s model list…')
-                  : modelList.fromProvider
-                    ? t('admin.aiModels.modelsFromProvider', { count: modelList.count, defaultValue: 'From the provider ({{count}})' })
-                    : modelList.error
-                    ? t('admin.aiModels.modelsBuiltInWhy', { reason: modelList.error, defaultValue: 'Built-in list — the provider\'s list could not be read: {{reason}}' })
-                    : tr('admin.aiModels.modelsBuiltIn', 'Built-in list — the provider\'s list could not be read.')}
-              </p>
-            </>
-          ) : (
-            <input
-              type="text"
-              value={formModel}
-              onChange={(e) => setFormModel(e.target.value)}
-              placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
-              data-testid="model-input"
-              className="field w-full"
-            />
-          )}
-          {/* typed by hand, or a list with no candidates: why the provider's list is not here still shows */}
-          {(formCustomModel || currentModelOptions.length === 0) && !modelList.noList && !modelList.loading && modelList.error && (
-            <p className="mt-1 text-[10px] text-slate-500 break-words" data-testid="model-list-failed" title={modelList.error}>
-              {t('admin.aiModels.modelsListFailed', { reason: modelList.error, defaultValue: "The provider's model list could not be read: {{reason}}" })}
-            </p>
-          )}
-          {currentProviderDef.modelHintKey && (
-            <p className="mt-1 text-xs text-slate-500" data-testid="model-hint">{t(currentProviderDef.modelHintKey)}</p>
-          )}
+          </Field>
         </div>
 
         {/* Base URL */}
         {currentProviderDef.needsBaseUrl && (
-          <div>
-            <label className="field-label">
-              Base URL {currentProviderDef.id !== 'custom' ? tr('admin.aiModels.required', '(required)') : ''}
-            </label>
-            <input
-              type="text"
-              value={formBaseUrl}
-              onChange={(e) => setFormBaseUrl(e.target.value)}
-              placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
-              data-testid="model-base-url"
-              className="field w-full"
-            />
-            <UrlFieldProblem problem={baseUrlProblem} testId="model-base-url-problem" />
-            {currentProviderDef.baseUrlHintKey && (
-              <p className="mt-1 text-xs text-slate-500" data-testid="base-url-hint">{t(currentProviderDef.baseUrlHintKey)}</p>
+          <Field label={<>Base URL {currentProviderDef.id !== 'custom' ? tr('admin.aiModels.required', '(required)') : ''}</>}>
+            {(ids) => (
+              <>
+                <TextField
+                  {...ids}
+                  value={formBaseUrl}
+                  invalid={!!baseUrlProblem}
+                  onChange={(e) => setFormBaseUrl(e.target.value)}
+                  placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
+                  data-testid="model-base-url"
+                  className="w-full"
+                />
+                <UrlFieldProblem problem={baseUrlProblem} testId="model-base-url-problem" />
+                {currentProviderDef.baseUrlHintKey && (
+                  <p className="text-xs text-fg-neutral-subtle" data-testid="base-url-hint">{t(currentProviderDef.baseUrlHintKey)}</p>
+                )}
+              </>
             )}
-          </div>
+          </Field>
         )}
 
         {/* API key env var — the key itself is never stored */}
         {currentProviderDef.needsApiKey !== false && (
-          <div>
-            <label className="field-label">{tr('admin.aiModels.apiKeyEnv', 'API key env var')}</label>
-            <input
-              type="text"
-              value={formApiKeyEnv}
-              onChange={(e) => setFormApiKeyEnv(e.target.value)}
-              placeholder={keyVariablePlaceholder(currentProviderDef)}
-              spellCheck={false}
-              data-testid="model-key-env"
-              className="field w-full font-mono"
-            />
-            {keyEnvMissing && (
-              <p role="alert" data-testid="model-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
-                {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
-              </p>
+          <Field
+            label={tr('admin.aiModels.apiKeyEnv', 'API key env var')}
+            hint={tr('admin.aiModels.apiKeyEnvHint', 'Name of the environment variable in ai-service that holds the key (Helm values ai.*ApiKey or ai.apiKeysSecret). Keys are never stored in the database.')}
+          >
+            {(ids) => (
+              <>
+                <TextField
+                  {...ids}
+                  mono
+                  value={formApiKeyEnv}
+                  invalid={keyEnvMissing || keyEnvRefused}
+                  onChange={(e) => setFormApiKeyEnv(e.target.value)}
+                  placeholder={keyVariablePlaceholder(currentProviderDef)}
+                  spellCheck={false}
+                  data-testid="model-key-env"
+                  className="w-full"
+                />
+                {keyEnvMissing && (
+                  <p role="alert" data-testid="model-key-env-missing" className="text-xs text-fg-critical">
+                    {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
+                  </p>
+                )}
+                {keyEnvRefused && (
+                  <p role="alert" data-testid="model-key-env-refused" className="text-xs text-fg-critical">
+                    {tr('admin.aiModels.apiKeyEnvRefused', 'Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).')}
+                  </p>
+                )}
+              </>
             )}
-            {keyEnvRefused && (
-              <p role="alert" data-testid="model-key-env-refused" className="mt-1 text-xs text-notice-text-failed">
-                {tr('admin.aiModels.apiKeyEnvRefused', 'Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).')}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-slate-500">
-              {tr('admin.aiModels.apiKeyEnvHint', 'Name of the environment variable in ai-service that holds the key (Helm values ai.*ApiKey or ai.apiKeysSecret). Keys are never stored in the database.')}
-            </p>
-          </div>
+          </Field>
         )}
       </div>
 
@@ -227,10 +248,9 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         const md = currentProviderDef.models.find((m) => m.name === formModel)
         if (md && !md.functionCalling) {
           return (
-            <div className="callout callout-warning text-xs flex items-center gap-2">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <Callout tone="warning" className="text-xs" icon={<AlertCircle />}>
               {tr('admin.aiModels.noToolCalling', 'This model does not support tool/function calling. AI assistant features that require tools will not work.')}
-            </div>
+            </Callout>
           )
         }
         return null
@@ -238,120 +258,132 @@ export default function ModelConfigForm({ form, inModal }: Props) {
 
       {/* Limits — every provider (options.max_tokens, options.tool_result_chars) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="model-limits">
-        <div>
-          <label className="field-label">{tr('admin.aiModels.maxTokens', 'Answer length (tokens)')}</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={formMaxTokens}
-            onChange={(e) => setFormMaxTokens(e.target.value)}
-            placeholder={formProvider === 'claude-code' ? '' : '4096'}
-            data-testid="max-tokens-input"
-            className="field w-full"
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            {formProvider === 'claude-code'
-              ? tr('admin.aiModels.maxTokensSubscription', "Empty: Claude Code's own length for the model. A number is each Claude Code run's output limit, lowered to the model's own cap.")
-              : tr('admin.aiModels.maxTokensHint', 'Empty: 4,096 for chat answers, 2,048 for each alert investigation step. A reasoning model counts its reasoning in it.')}
-          </p>
-        </div>
-        <div>
-          <label className="field-label">{tr('admin.aiModels.toolResultChars', 'Tool result length (characters)')}</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={formToolResultChars}
-            onChange={(e) => setFormToolResultChars(e.target.value)}
-            placeholder="6000"
-            data-testid="tool-result-chars-input"
-            className="field w-full"
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            {tr('admin.aiModels.toolResultCharsHint', 'Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).')}
-          </p>
-        </div>
+        <Field
+          label={tr('admin.aiModels.maxTokens', 'Answer length (tokens)')}
+          hint={formProvider === 'claude-code'
+            ? tr('admin.aiModels.maxTokensSubscription', "Empty: Claude Code's own length for the model. A number is each Claude Code run's output limit, lowered to the model's own cap.")
+            : tr('admin.aiModels.maxTokensHint', 'Empty: 4,096 for chat answers, 2,048 for each alert investigation step. A reasoning model counts its reasoning in it.')}
+        >
+          {(ids) => (
+            <TextField
+              {...ids}
+              inputMode="numeric"
+              value={formMaxTokens}
+              onChange={(e) => setFormMaxTokens(e.target.value)}
+              placeholder={formProvider === 'claude-code' ? '' : '4096'}
+              data-testid="max-tokens-input"
+              className="w-full"
+            />
+          )}
+        </Field>
+        <Field
+          label={tr('admin.aiModels.toolResultChars', 'Tool result length (characters)')}
+          hint={tr('admin.aiModels.toolResultCharsHint', 'Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).')}
+        >
+          {(ids) => (
+            <TextField
+              {...ids}
+              inputMode="numeric"
+              value={formToolResultChars}
+              onChange={(e) => setFormToolResultChars(e.target.value)}
+              placeholder="6000"
+              data-testid="tool-result-chars-input"
+              className="w-full"
+            />
+          )}
+        </Field>
         {formLimitsError && (
-          <p className="text-xs text-red-400 flex items-center gap-1 sm:col-span-2" data-testid="limits-error">
+          <p className="text-xs text-fg-critical flex items-center gap-1 sm:col-span-2" data-testid="limits-error">
             <AlertCircle className="h-3 w-3" /> {tr(`admin.aiModels.limitsError.${formLimitsError}`, formLimitsError)}
           </p>
         )}
       </div>
 
-      <div>
-        <label className="field-label">{tr('admin.aiModels.contextTokens', 'Context window (tokens)')}</label>
-        <input
-          type="text"
-          inputMode="numeric"
-          value={formContextTokens}
-          onChange={(e) => setFormContextTokens(e.target.value)}
-          data-testid="context-tokens-input"
-          className="field w-full"
-        />
-        <p className="mt-1 text-xs text-slate-500">
-          {tr('admin.aiModels.contextTokensHint', "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).")}
-        </p>
-        {formContextError && (
-          <p className="mt-1 text-xs text-red-400 flex items-center gap-1" data-testid="context-tokens-error">
-            <AlertCircle className="h-3 w-3" /> {tr('admin.aiModels.contextTokensError', 'The context window is a whole number from 1 to 100,000,000.')}
-          </p>
+      <Field
+        label={tr('admin.aiModels.contextTokens', 'Context window (tokens)')}
+        hint={tr('admin.aiModels.contextTokensHint', "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).")}
+      >
+        {(ids) => (
+          <>
+            <TextField
+              {...ids}
+              inputMode="numeric"
+              value={formContextTokens}
+              invalid={!!formContextError}
+              onChange={(e) => setFormContextTokens(e.target.value)}
+              data-testid="context-tokens-input"
+              className="w-full"
+            />
+            {formContextError && (
+              <p className="text-xs text-fg-critical flex items-center gap-1" data-testid="context-tokens-error">
+                <AlertCircle className="h-3 w-3" /> {tr('admin.aiModels.contextTokensError', 'The context window is a whole number from 1 to 100,000,000.')}
+              </p>
+            )}
+          </>
         )}
-      </div>
+      </Field>
 
       {/* Advanced — local / self-hosted models (options + CA cert) */}
       {(currentProviderDef.needsApiKey === false ||
         currentProviderDef.id === 'custom' ||
         currentProviderDef.needsBaseUrl) && (
-        <details className="disclosure" open={!!(formOptions || formCaCert)}>
-          <summary className="select-none">
-            {tr('admin.aiModels.advanced', 'Advanced (local / self-hosted)')}
-          </summary>
-          <div className="mt-3 space-y-3">
+        <Accordion
+          key={editingId ?? 'new'}
+          defaultOpen={!!(formOptions || formCaCert)}
+          title={tr('admin.aiModels.advanced', 'Advanced (local / self-hosted)')}
+        >
+          <div className="space-y-3">
             {/* Generation options (JSON) */}
-            <div>
-              <label className="field-label">
-                {tr('admin.aiModels.options', 'Generation options (JSON)')}
-              </label>
-              <textarea
-                value={formOptions}
-                onChange={(e) => setFormOptions(e.target.value)}
-                rows={4}
-                spellCheck={false}
-                placeholder={'{\n  "temperature": 0.7,\n  "top_p": 0.9,\n  "num_ctx": 8192\n}'}
-                className="field w-full font-mono text-xs"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                {tr('admin.aiModels.optionsHint',
-                  'Standard params (temperature, top_p, seed, max_tokens) are sent to all providers. Provider-specific keys (e.g. num_ctx) are best-effort and may be ignored over OpenAI-compatible endpoints.')}
-              </p>
-              {formOptionsError && (
-                <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" /> {formOptionsError}
-                </p>
+            <Field
+              label={tr('admin.aiModels.options', 'Generation options (JSON)')}
+              hint={tr('admin.aiModels.optionsHint',
+                'Standard params (temperature, top_p, seed, max_tokens) are sent to all providers. Provider-specific keys (e.g. num_ctx) are best-effort and may be ignored over OpenAI-compatible endpoints.')}
+            >
+              {(ids) => (
+                <>
+                  <Textarea
+                    {...ids}
+                    mono
+                    value={formOptions}
+                    invalid={!!formOptionsError}
+                    onChange={(e) => setFormOptions(e.target.value)}
+                    rows={4}
+                    spellCheck={false}
+                    placeholder={'{\n  "temperature": 0.7,\n  "top_p": 0.9,\n  "num_ctx": 8192\n}'}
+                    className="w-full"
+                  />
+                  {formOptionsError && (
+                    <p className="text-xs text-fg-critical flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> {formOptionsError}
+                    </p>
+                  )}
+                </>
               )}
-            </div>
+            </Field>
             {/* CA certificate (PEM) */}
-            <div>
-              <label className="field-label">
-                {tr('admin.aiModels.caCert', 'CA certificate (PEM)')}
-              </label>
-              <textarea
-                value={formCaCert}
-                onChange={(e) => setFormCaCert(e.target.value)}
-                rows={3}
-                spellCheck={false}
-                placeholder={'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'}
-                className="field w-full font-mono text-xs"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                {tr('admin.aiModels.caCertHint',
-                  'Trust a self-signed CA for HTTPS self-hosted endpoints. Leave empty to use system CAs.')}
-              </p>
-            </div>
+            <Field
+              label={tr('admin.aiModels.caCert', 'CA certificate (PEM)')}
+              hint={tr('admin.aiModels.caCertHint',
+                'Trust a self-signed CA for HTTPS self-hosted endpoints. Leave empty to use system CAs.')}
+            >
+              {(ids) => (
+                <Textarea
+                  {...ids}
+                  mono
+                  value={formCaCert}
+                  onChange={(e) => setFormCaCert(e.target.value)}
+                  rows={3}
+                  spellCheck={false}
+                  placeholder={'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'}
+                  className="w-full"
+                />
+              )}
+            </Field>
           </div>
-        </details>
+        </Accordion>
       )}
 
-      <CustomDropdown
+      <Select
         label={tr('admin.aiModels.tier', 'Tier')}
         options={[
           { value: 'default', label: tr('admin.aiModels.tierDefault', 'Default'), hint: tr('admin.aiModels.tierDefaultHint', 'the chat'), testId: 'tier-option-default' },
@@ -363,62 +395,51 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       />
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-        <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={formEnabled}
-            onChange={(e) => setFormEnabled(e.target.checked)}
-            className=""
-          />
-          {tr('admin.aiModels.enabled', 'Enabled')}
-        </label>
-        <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={formIsDefault}
-            onChange={(e) => setFormIsDefault(e.target.checked)}
-            className=""
-          />
-          <CircleDot className="h-3.5 w-3.5 text-emerald-400" />
-          {tr('admin.aiModels.setActive', 'Set as active')}
-        </label>
+        <Checkbox checked={formEnabled} onCheckedChange={setFormEnabled} label={tr('admin.aiModels.enabled', 'Enabled')} />
+        <Checkbox
+          checked={formIsDefault}
+          onCheckedChange={setFormIsDefault}
+          label={<span className="inline-flex items-center gap-1.5"><CircleDot className="h-3.5 w-3.5 text-fg-positive" />{tr('admin.aiModels.setActive', 'Set as active')}</span>}
+        />
       </div>
 
       {/* actions row */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
-        <button
+        <ActionButton
+          size="xsmall"
           onClick={handleTest}
+          loading={testing}
           disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
           title={unavailableReason ?? undefined}
-          className="btn-row inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+          prefixIcon={<Zap className="h-3.5 w-3.5 text-fg-neutral-muted" />}
         >
-          {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5 text-slate-400" />}
           {tr('admin.aiModels.test', 'Test')}
-        </button>
+        </ActionButton>
 
         {testResult && (
-          <span className={`text-xs font-medium ${testResult.success ? 'text-emerald-400' : 'text-red-400'}`}>
+          <span className={`text-xs font-medium ${testResult.success ? 'text-fg-positive' : 'text-fg-critical'}`}>
             {testResult.success ? <Check className="inline h-3.5 w-3.5" /> : <AlertCircle className="inline h-3.5 w-3.5" />}
             {' '}{testResult.message}
           </span>
         )}
 
         {!inModal && <div className="ml-auto flex gap-2">
-          <button
+          <ActionButton
+            size="xsmall"
             onClick={resetForm}
-            className="btn btn-secondary btn-small"
           >
             {tr('common.cancel', 'Cancel')}
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
+            size="xsmall"
+            variant="brandSolid"
             onClick={handleSubmit}
+            loading={isSaving}
             disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
             title={unavailableReason ?? undefined}
-            className="btn btn-primary btn-small inline-flex items-center justify-center gap-1.5"
           >
-            {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {editingId ? tr('admin.aiModels.update', 'Update') : tr('admin.aiModels.create', 'Create')}
-          </button>
+          </ActionButton>
         </div>}
       </div>
 
@@ -426,16 +447,16 @@ export default function ModelConfigForm({ form, inModal }: Props) {
 
       {/* A new key in the Secret reaches ai-service only after a restart — only for a new model */}
       {!editingId && testResult && !testResult.success && (
-        <div className="callout callout-warning text-xs space-y-2 block">
+        <Callout tone="warning" className="text-xs">
           <p className="flex items-center gap-1.5">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             {tr('admin.aiModels.testFailedHint', "Connection test failed. If you've recently added a new API key to the Kubernetes Secret, the ai-service pod may need a restart to pick up the new environment variable.")}
           </p>
-          <code className="block font-mono text-[11px] text-amber-200" data-testid="ai-key-restart-command">
+          <code className="mt-2 block font-mono text-t1 text-fg-warning-strong" data-testid="ai-key-restart-command">
             kubectl -n &lt;namespace&gt; rollout restart deployment/ai-service
           </code>
-        </div>
+        </Callout>
       )}
-    </div>
+    </Frame>
   )
 }
