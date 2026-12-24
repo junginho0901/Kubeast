@@ -2,19 +2,21 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Advanced Search's saved searches: save the current expression with its resource types and namespace, find it
 // after a reload, load it back into the editor, rename it, delete it through the confirm window. Kept in the
-// browser's localStorage under advanced-search-saved, which the test reads to compare with the screen.
+// browser's localStorage under advanced-search-saved:<the person's id>, which the test reads to compare with the screen.
 
 const KEY = 'advanced-search-saved'
 type Saved = { id: string; name: string; query: string; resources: string[]; namespace: string }
 
-const stored = async (page: Page): Promise<Saved[]> => JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY)) ?? '[]')
+const stored = async (page: Page): Promise<Saved[]> => JSON.parse((await page.evaluate((k) => localStorage.getItem(`${k}:${localStorage.getItem('kubeast:person')}`), KEY)) ?? '[]')
 // Monaco draws spaces as no-break spaces
 const editorText = (page: Page) => page.locator('.monaco-editor .view-lines').first().evaluate((el) => (el as HTMLElement).innerText.replace(/ /g, ' ').trim())
 
 test.describe('Advanced Search saved searches', () => {
   test('save, find after a reload, load back, rename and delete', async ({ page }) => {
     await page.goto('/cluster/search')
-    await page.evaluate((k) => localStorage.removeItem(k), KEY)
+    // the screen is drawn once the person is known
+    await expect(page.getByTestId('saved-search-count')).toBeVisible()
+    await page.evaluate((k) => localStorage.removeItem(`${k}:${localStorage.getItem('kubeast:person')}`), KEY)
     await page.reload()
     await expect(page.getByTestId('saved-search-count')).toHaveText('0')
     await expect(page.getByTestId('saved-search-save')).toBeDisabled()

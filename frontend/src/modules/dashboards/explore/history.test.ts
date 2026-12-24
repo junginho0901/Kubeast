@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { HISTORY_KEY, HISTORY_MAX, STARS_MAX, forScope, loadHistory, pressRun, recordRun, saveHistory, toggleStar, type HistoryEntry, type HistoryScope, type KeyValueStore } from './history'
+import { holdPerson } from '@/services/personStorage'
+import { browserStorage, HISTORY_KEY, HISTORY_MAX, STARS_MAX, forScope, loadHistory, pressRun, recordRun, saveHistory, toggleStar, type HistoryEntry, type HistoryScope, type KeyValueStore } from './history'
 
 const A: HistoryScope = { store: 'loki', cluster: 'c1', source: '' }
 const B: HistoryScope = { store: 'loki', cluster: 'c2', source: '' }
@@ -53,11 +54,11 @@ describe('a press of the Run button', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('puts the query in the history of its store, cluster and source, and then runs it', () => {
-    const store = memory()
-    vi.stubGlobal('window', { localStorage: store })
+    vi.stubGlobal('window', { localStorage: memory() })
+    holdPerson('p1')
     const order: string[] = []
-    pressRun({ scope: { cluster: 'c1', source: 'logs-a' } }, 'loki', '{app="web"}', () => order.push(`run after ${loadHistory(store).length} saved`))
-    expect(loadHistory(store).map((e) => [e.store, e.cluster, e.source, e.query])).toEqual([['loki', 'c1', 'logs-a', '{app="web"}']])
+    pressRun({ scope: { cluster: 'c1', source: 'logs-a' } }, 'loki', '{app="web"}', () => order.push(`run after ${loadHistory(browserStorage()).length} saved`))
+    expect(loadHistory(browserStorage()).map((e) => [e.store, e.cluster, e.source, e.query])).toEqual([['loki', 'c1', 'logs-a', '{app="web"}']])
     expect(order).toEqual(['run after 1 saved'])
   })
 

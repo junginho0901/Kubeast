@@ -83,6 +83,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 
 ### 1.8 값이 필요 없는 콘솔 변경
 
+- **저장한 검색.** Advanced Search의 저장한 검색은 이제 로그인한 사람별로 남깁니다. 업그레이드 전에 브라우저에 저장한 것은 그 뒤 그 브라우저에서 처음 로그인한 사람에게 옮겨지고, 같은 브라우저를 쓰는 다른 사람에게는 보이지 않습니다.
 - 1024px보다 좁으면 사이드바가 접히고, 위쪽 막대의 단추로 메뉴를 엽니다.
 - **Ctrl+K**(Mac은 ⌘K)가 모든 화면에서 새 [Go to 창](features.md#go-to-창)을 엽니다. 대시보드 보기에서도 마찬가지이며, 그곳에서 **F**는 대시보드 목록으로 갑니다.
 - Pod의 **Force delete**는 Terminating이 아니면 호출자가 무엇을 보내든 서버가 거절(409)합니다. 전에는 어떤 Pod든 강제로 지울 수 있었습니다. Cluster View의 강제 체크 상자는 없어졌고, 창은 Delete, Evict, 종료 유예 시간이 지난 Terminating Pod의 Force delete를 보입니다. `DELETE …/pods/{name}?force=true`를 부르는 클라이언트는 409를 예상해야 합니다. `created=<unix seconds>`를 붙인 delete는 그 생성 시각의 Pod만 건드립니다.
@@ -231,6 +232,7 @@ helm rollback kubeast <revision> -n kubeast
 - **역할**: 0.8.5의 auth-service가 시작할 때 0.8.5의 기본 역할 키를 다시 쓰므로 Read와 Write는 이 모듈의 키를 잃습니다.
 - **사용자 정의 역할**: 0.8.5는 대시보드 키를 모르므로, 그 키를 가진 사용자 정의 역할을 저장하면 400 `Unknown permissions`가 됩니다. 역할 화면은 역할이 가진 키를 모두 다시 보내므로 설명만 바꿔도 같습니다. 되돌리기 전에 각 사용자 정의 역할에서 아래 키 17개를 빼세요(기본 역할은 0.8.5가 다시 씁니다). `resource.dashboard.read`, `resource.dashboard.write`, `ai.tool.dashboards_search`, `ai.tool.dashboards_get`, `ai.tool.dashboards_signal_links`, `ai.tool.dashboards_versions`, `ai.tool.dashboards_version_get`, `ai.tool.dashboards_panel_query`, `ai.tool.dashboards_create`, `ai.tool.dashboards_patch`, `ai.tool.dashboards_import_grafana`, `ai.tool.dashboards_restore`, `ai.tool.dashboards_assist`, `ai.tool.dashboards_analysis`, `ai.tool.dashboards_profiles`, `ai.tool.dashboards_panel_state`, `ai.tool.dashboards_guided`. 카탈로그는 모듈을 꺼도 이 키들을 보여 주므로 "모두 선택"에도 들어 있습니다. 키 `resource.pod.debug`도 0.8.5가 같은 식으로 모르므로, 되돌리기 전에 그 키를 가진 사용자 정의 역할에서 빼세요.
 - **Kubeast 네임스페이스에 남는 Secret**: 0.8.5는 등록 코드도, 둘 이상의 저장소도 모릅니다. 명령줄 도구가 보냈지만 아직 등록하지 않은 kubeconfig는 이름이 `cluster-register-code-<id>-<suffix>`인 Secret에 남습니다(`auth.clusterRegisterCodes.enabled`를 켠 경우만. 다시 업그레이드하면 0.9.0이 코드가 만료된 뒤 지우고, 직접 지워도 됩니다. `kubectl get secret -n <namespace> -o name | grep cluster-register-code-`로 찾습니다). 한 번 기본이었던 저장소는 `--<name>`이 없는 이름(`cluster-prometheus-<cluster>` 등)을 그대로 쓰며, 지울 때 다른 저장소가 기본이었다면 그것도 남습니다. 0.8.5에서 클러스터를 지우면 기본 지표·로그·트레이스 저장소의 Secret만 지워집니다. 그 밖의 저장소의 Secret(`cluster-prometheus-<cluster>--<name>`, `cluster-logsearch-<cluster>--<name>`, `cluster-tracestore-<cluster>--<name>`, `cluster-profilestore-<cluster>--<name>`)은 직접 지울 때까지 남습니다.
+- **저장한 검색**: 0.9.0은 Advanced Search의 저장한 검색을 브라우저에 그 사람의 id로 두고 옛 항목을 지우므로, 0.8.5에서는 목록이 비어 보입니다. 다시 업그레이드하면 돌아옵니다.
 - **instant 질의**: 0.8.5의 k8s-service는 다시 `time`을 빼고 읽습니다.
 - **클러스터별 Label names**: 0.8.5는 이 칸을 모르므로 되돌리면 모든 클러스터가 설치의 이름으로 읽고 오류는 나지 않습니다. 수집기가 다른 이름을 쓰는 클러스터는 다시 업그레이드할 때까지 로그 줄·span·시리즈를 덜 읽습니다. 저장된 이름은 데이터베이스에 남습니다.
 - 되돌리기는 아직 리허설하지 않았습니다.

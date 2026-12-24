@@ -145,6 +145,7 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 
 ### Changed
 
+- Advanced Search's saved searches are kept in the browser under the signed-in person. Those saved before move to the first person who signs in on that browser after the upgrade.
 - The console draws no browser select: the choices that still used one (Network path, the pod debug and image windows, the cluster settings and stores windows, the alert merge and silence windows, the OAuth consent page) are the console's own dropdown.
 - Dashboards: a date variable and the time and end of a note are typed as `YYYY-MM-DD` and `YYYY-MM-DD HH:mm`, the form the screens show times in, instead of the browser's date window.
 - Dashboards and Explore: on a dashboard or a range drawn in a time zone of its own, the times of its data (tooltips, tables, logs, traces, notes and their fields) and a time typed into the range are read and shown in that zone, as the time axis is; a typed range is kept in the address, saved views, dashboards and links as the moment it names (RFC 3339), a time the zone's clocks skip is refused with the reason, and of a time they show twice the earlier is taken; the note fields name the zone. Times of the console itself (saved, viewed, read at) stay in the viewer's.
@@ -172,6 +173,12 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 - Pod force delete is refused with 409 for a pod that is not Terminating, and a delete that names `created=<unix seconds>` touches only the pod of that creation time. The force checkbox of Cluster View is gone: Force delete is offered only for a Terminating pod whose termination grace time has passed.
 - The cluster list of a person who may not register, update or list clusters no longer carries `prometheus_service`, `log_search_service` and `trace_store_service`.
 - A drawer's "Logs" link on a restarted container opens the log view with Previous container on.
+- The AI's `loki_labels`, asked for label names or a label's values in a named namespace of a Loki store and finding none, also answers the namespaces that have log streams and the service names there (`namespaces_with_streams`, `service_names`, ten of each at most) with a hint. Getting them takes two more log reads, so one such empty answer uses three of the person's log reads of the minute (`features.logSearch.perUserPerMinute`, 20). No switch turns this off.
+- The AI's investigation rule cards (`ai.ruleCards.investigations`, on by default) have two more words: `ValidatingAdmissionPolicy` picks the rollout card and `ResourceClaim` the node card.
+- A failure a store answers, and the error text of a failed call, reach the screens and the AI with server addresses written as `<address>`.
+- When a Prometheus answer that held native histograms is cut, the AI is told to ask `histogram_quantile`, `histogram_count` or `histogram_sum` instead of reading the buckets.
+- Masking no longer takes the name of a Secret's namespace for a secret: a value under a key such as `csi.storage.k8s.io/provisioner-secret-namespace` stays, on the screens and for the AI, when it reads as a name.
+- With `ai.redaction.pii` on (off by default) and `ai.redaction.numbered` off, the `<EMAIL_n>` numbers of a text start after the highest one already in it, so one address can have different numbers in different fields of one answer.
 
 ### Fixed
 

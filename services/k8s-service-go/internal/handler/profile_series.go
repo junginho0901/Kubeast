@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -21,9 +22,9 @@ func (p *QueryPool) ProfileSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveProfileSeries(w http.ResponseWriter, r *http.Request, p *QueryPool) {
-	h.profileReadIn(w, r, "series", p, func(sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+	h.profileReadIn(w, r, "series", p, func(ctx context.Context, sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
 		by := r.URL.Query().Get("by")
-		res, err := h.profileStore.Series(r.Context(), sc, f, by, start, end)
+		res, err := h.profileStore.Series(ctx, sc, f, by, start, end)
 		counts := map[string]interface{}{"values": len(res.Items)}
 		if profileLabelOK(by) {
 			counts["by"] = by

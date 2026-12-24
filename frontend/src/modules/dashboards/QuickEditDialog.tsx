@@ -11,6 +11,7 @@ import { readPresets } from './edit/panelClip'
 import UnitPicker from './edit/unit/UnitPicker'
 import type { Panel } from './model'
 import { patchWithPreset, presetsFor, quickEditApply, quickEditChanged, quickEditForm, quickEditOptionDefs, quickEditProblems, type QuickPatch, type QuickSave } from './quickEdit'
+import { personStorage } from '@/services/personStorage'
 
 interface Props {
   panel: Panel
@@ -39,7 +40,7 @@ export default function QuickEditDialog({ panel, title, initial, clashed, onPrev
   const problems = useMemo(() => quickEditProblems(panel, patch), [panel, patch])
   const next = useMemo(() => quickEditApply(panel, patch), [panel, patch])
   const changed = quickEditChanged(panel, patch)
-  const presets = useMemo(() => presetsFor(panel, readPresets(window.localStorage)), [panel])
+  const presets = useMemo(() => presetsFor(panel, readPresets(personStorage)), [panel])
   const defs = useMemo(() => quickEditOptionDefs(panel.kind), [panel.kind])
   const p = (field: string) => problemOf(t, problems, field)
   const update = (change: QuickPatch) => setPatch((cur) => ({ ...cur, ...change }))

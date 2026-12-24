@@ -11,6 +11,7 @@ import { dashboardsApi } from '../api'
 import type { Panel } from '../model'
 import { errorText } from '../variableState'
 import { copyDestination, copyTargets, filterTargets, stageCopy } from './copyToDashboard'
+import { personStorage } from '@/services/personStorage'
 
 interface Props {
   panel: Panel
@@ -38,7 +39,7 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
   const go = () => {
     const target = targets.find((d) => d.id === picked)
     if (!target) return
-    if (!stageCopy(window.localStorage, panel, fromTitle)) return setNotSaved(true)
+    if (!stageCopy(personStorage, panel, fromTitle)) return setNotSaved(true)
     onClose()
     navigate(copyDestination(target))
   }

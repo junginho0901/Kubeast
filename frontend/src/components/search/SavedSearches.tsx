@@ -48,17 +48,20 @@ export default function SavedSearches({ query, resources, namespace, onLoad }: P
     }
   }, [open])
 
-  const commit = (next: SavedSearch[]) => {
+  // a change is made to what is kept now, not to what this screen read when it was drawn: another tab, or another
+  // person signed in meanwhile, may have written since
+  const commit = (change: (kept: SavedSearch[]) => SavedSearch[]) => {
+    const next = change(readSavedSearches())
     setSearches(next)
     writeSavedSearches(next)
   }
 
   const submit = () => {
     if (!editing || !editing.name.trim()) return
-    commit(
+    commit((kept) =>
       editing.id
-        ? renameSavedSearch(searches, editing.id, editing.name)
-        : addSavedSearch(searches, { name: editing.name, query, resources: [...resources], namespace }),
+        ? renameSavedSearch(kept, editing.id, editing.name)
+        : addSavedSearch(kept, { name: editing.name, query, resources: [...resources], namespace }),
     )
     setEditing(null)
   }
@@ -71,7 +74,7 @@ export default function SavedSearches({ query, resources, namespace, onLoad }: P
       confirmLabel: t('advancedSearch.saved.delete', 'Delete'),
       danger: true,
     })
-    if (ok) commit(deleteSavedSearch(searches, s.id))
+    if (ok) commit((kept) => deleteSavedSearch(kept, s.id))
   }
 
   return (

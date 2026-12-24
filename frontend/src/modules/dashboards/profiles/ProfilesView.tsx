@@ -29,6 +29,7 @@ import {
   changedFunctions, diffTrees, functionRows, groupTree, invertTree, labelDraft, labelPairs, labelsWith, priorRange, rangeParams, sandwichOf, treeOfRender, typeParts, unitText, percent,
   type RenderAnswer,
 } from './model'
+import { personStorage } from '@/services/personStorage'
 
 const DEFAULT_RANGE = { from: 'now-1h', to: 'now' }
 // the label lists are read after the person stops typing for this long, and kept this long
@@ -116,13 +117,13 @@ export default function ProfilesView() {
   const [labelText, setLabelText] = useState('')
   const [labels, setLabels] = useState<string[]>(fromAddress.labels)
   // the named filters of this browser: saved from the fields above, and filling them again (Run is what reads)
-  const [presets, setPresets] = useState<FilterPreset[]>(() => readFilterPresets(window.localStorage))
+  const [presets, setPresets] = useState<FilterPreset[]>(() => readFilterPresets(personStorage))
   const [presetName, setPresetName] = useState('')
   const [presetProblem, setPresetProblem] = useState<'name' | 'empty' | 'full' | 'storage' | null>(null)
   const savePreset = () => {
     // a label typed and not yet added is part of the filter the person sees
     const typed = labelsWith(labels, labelText)
-    const out = saveFilterPreset(window.localStorage, presetName, { service, pod, labels: typed })
+    const out = saveFilterPreset(personStorage, presetName, { service, pod, labels: typed })
     if (out.ok) {
       setLabels(typed)
       if (labelPairs(labelText).bad.length === 0) setLabelText('')
@@ -379,7 +380,7 @@ export default function ProfilesView() {
             {presets.map((p) => (
               <li key={p.name} className="flex items-center gap-1">
                 <button type="button" className="btn-row" title={[p.service && `service=${p.service}`, p.pod && `pod=${p.pod}`, ...p.labels].filter(Boolean).join(' · ')} onClick={() => applyPreset(p)} data-testid="profiles-preset-apply">{p.name}</button>
-                <button type="button" className="btn-row-danger" onClick={() => setPresets(deleteFilterPreset(window.localStorage, p.name))} aria-label={t('dashboards.profiles.presets.delete', { name: p.name })} data-testid="profiles-preset-delete">×</button>
+                <button type="button" className="btn-row-danger" onClick={() => setPresets(deleteFilterPreset(personStorage, p.name))} aria-label={t('dashboards.profiles.presets.delete', { name: p.name })} data-testid="profiles-preset-delete">×</button>
               </li>
             ))}
           </ul>

@@ -6,6 +6,7 @@ import type { Panel } from '../model'
 import { CUSTOM_KEY } from '../edit/panel/optionTable'
 import { optionsOf } from './common'
 import type { ColumnConfig } from './table'
+import { personStorage } from '@/services/personStorage'
 
 export type CellAlign = 'auto' | 'left' | 'center' | 'right'
 export type CellHeight = 'sm' | 'md' | 'lg'
@@ -180,13 +181,13 @@ export function columnStyle(layout: TableLayout, config: ColumnConfig | undefine
 }
 
 /** Where a table's dragged widths are kept in the browser: by the panel's title and its columns, so a panel that changes its columns starts again. */
-export const widthsKeyOf = (title: string, labels: string[]): string => `kubeast.table.widths:${title}:${labels.join('|')}`
+export const widthsKeyOf = (title: string, labels: string[]): string => `kubeast.table.columnWidths:${title}:${labels.join('|')}`
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const storeOf = (): Store | null => {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage
+    return typeof localStorage === 'undefined' ? null : personStorage
   } catch {
     return null
   }

@@ -14,6 +14,7 @@ import { errorText } from '../variableState'
 import {
   deleteFunnel, emptyStep, FUNNEL_SAVED_MAX, FUNNEL_SPSS, FUNNEL_STEPS_MAX, FUNNEL_STEPS_MIN, FUNNEL_TRACES, funnelOf, funnelQuery, savedFunnels, saveFunnel, stepProblem, type FunnelStep,
 } from './funnel'
+import { personStorage } from '@/services/personStorage'
 
 interface Props {
   cluster: string
@@ -32,7 +33,7 @@ export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props)
   const [steps, setSteps] = useState<FunnelStep[]>(() => [emptyStep(), emptyStep()])
   const [ran, setRan] = useState<{ steps: FunnelStep[]; run: number; fromMs: number; toMs: number } | null>(null)
   const [name, setName] = useState('')
-  const [saved, setSaved] = useState(() => savedFunnels(window.localStorage, cluster))
+  const [saved, setSaved] = useState(() => savedFunnels(personStorage, cluster))
   const [saveFailed, setSaveFailed] = useState(false)
   const problem = stepProblem(steps)
   const read = useQuery({
@@ -53,9 +54,9 @@ export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props)
   const unseen = (i: number) => limited.length > 0 && funnel?.rows[i]?.traces === 0
   const set = (i: number, key: keyof FunnelStep, value: string) => setSteps((s) => s.map((step, j) => (j === i ? { ...step, [key]: value } : step)))
   const save = () => {
-    const ok = saveFunnel(window.localStorage, cluster, name, steps)
+    const ok = saveFunnel(personStorage, cluster, name, steps)
     setSaveFailed(!ok)
-    if (ok) setSaved(savedFunnels(window.localStorage, cluster))
+    if (ok) setSaved(savedFunnels(personStorage, cluster))
   }
   const named = saved.find((f) => f.name === name)
   const columns: { key: keyof FunnelStep; label: string }[] = [
@@ -103,7 +104,7 @@ export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props)
             )}
             <input type="text" className={`${inputClass} w-48`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('dashboards.funnel.saveName')} aria-label={t('dashboards.funnel.saveName')} data-testid="trace-funnel-save-name" />
             <button type="button" className="btn-row" disabled={!name.trim()} onClick={save} data-testid="trace-funnel-save">{t('dashboards.funnel.save')}</button>
-            {named && <button type="button" className="btn-row-danger" onClick={() => { deleteFunnel(window.localStorage, cluster, named.name); setSaved(savedFunnels(window.localStorage, cluster)); setName('') }} data-testid="trace-funnel-delete">{t('dashboards.funnel.delete')}</button>}
+            {named && <button type="button" className="btn-row-danger" onClick={() => { deleteFunnel(personStorage, cluster, named.name); setSaved(savedFunnels(personStorage, cluster)); setName('') }} data-testid="trace-funnel-delete">{t('dashboards.funnel.delete')}</button>}
             {saveFailed && <span role="alert" className="text-xs text-notice-text-failed" data-testid="trace-funnel-save-failed">{saved.length >= FUNNEL_SAVED_MAX && !named ? t('dashboards.funnel.saveFull', { max: FUNNEL_SAVED_MAX }) : t('dashboards.funnel.saveFailed')}</span>}
           </div>
           {read.isFetching && <p className="text-sm text-slate-400" role="status">{t('dashboards.funnel.reading')}</p>}

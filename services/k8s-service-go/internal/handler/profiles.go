@@ -19,7 +19,7 @@ import (
 // The profile store's reads (dashboards module, chart features.profileStore): the profile types, label names and values,
 // a flame graph over a range and its top functions, through the log reads' door (resource.pod.read, pod logs as the
 // person, namespaces of a limited grant, the pool's minute shared with log and trace reads, the folded rows). Only
-// render and top are audited (k8s.profiles.query); the lists are names, not profiles. With the module off nothing here
+// render, top and series are audited (k8s.profiles.query); the lists are names, not profiles. With the module off nothing here
 // is registered and /cluster/features has no profileStore.
 
 // SetProfileStore turns on profile reads (chart features.profileStore).
@@ -153,8 +153,9 @@ func profileAudit(kind string, f profiles.Filter, effective string, start, end t
 	return b
 }
 
-// profileReadIn runs one audited profile read (render, top): the door, the read, the audit row, the answer.
-func (h *Handler) profileReadIn(w http.ResponseWriter, r *http.Request, kind string, p *QueryPool, read func(sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error)) {
+// profileReadIn runs one audited profile read (render, top, series): the door, the read, the audit row, the answer. The
+// read takes the context it is given, which names the store ?source= asked for; the caller's own request does not.
+func (h *Handler) profileReadIn(w http.ResponseWriter, r *http.Request, kind string, p *QueryPool, read func(ctx context.Context, sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error)) {
 	r, ok := profileSource(w, r)
 	if !ok {
 		return
@@ -189,7 +190,7 @@ func (h *Handler) profileReadIn(w http.ResponseWriter, r *http.Request, kind str
 	if !h.openProfileDoorIn(w, r, "k8s.profiles.query", prepare, after, door) {
 		return
 	}
-	out, eff, c, rerr := read(profiles.Scope{Cluster: string(id), Namespaces: scoped}, f, start, end)
+	out, eff, c, rerr := read(r.Context(), profiles.Scope{Cluster: string(id), Namespaces: scoped}, f, start, end)
 	effective, counts = eff, c
 	outcome := "200"
 	if rerr != nil {
@@ -225,8 +226,8 @@ func profileFoldTarget(r *http.Request, f profiles.Filter, source string) string
 }
 
 func (h *Handler) serveProfileRender(w http.ResponseWriter, r *http.Request, p *QueryPool) {
-	h.profileReadIn(w, r, "render", p, func(sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
-		res, err := h.profileStore.Render(r.Context(), sc, f, start, end)
+	h.profileReadIn(w, r, "render", p, func(ctx context.Context, sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+		res, err := h.profileStore.Render(ctx, sc, f, start, end)
 		counts := map[string]interface{}{"levels": len(res.Levels)}
 		if res.Cut {
 			counts["levels_cut"] = res.LevelsCut
@@ -263,8 +264,8 @@ func (h *Handler) serveProfileTop(w http.ResponseWriter, r *http.Request, p *Que
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	h.profileReadIn(w, r, "top", p, func(sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
-		res, err := h.profileStore.TopCompared(r.Context(), sc, f, start, end, queryParamInt(r, "limit", 10), shift)
+	h.profileReadIn(w, r, "top", p, func(ctx context.Context, sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+		res, err := h.profileStore.TopCompared(ctx, sc, f, start, end, queryParamInt(r, "limit", 10), shift)
 		counts := map[string]interface{}{"functions": len(res.Functions)}
 		if shift > 0 {
 			counts["compare_before_seconds"] = int64(shift.Seconds())

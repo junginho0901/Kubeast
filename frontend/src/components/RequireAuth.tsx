@@ -1,9 +1,10 @@
-import { useEffect, type JSX } from 'react'
+import { Fragment, useEffect, type JSX } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { markSignedIn, noteSessionEnded, retrySessionRead, sessionReadSaysSignedOut, startSessionKeepalive } from '@/services/auth'
+import { clearRedirectAfterLogin, isAnotherPersonsPage, markSignedIn, noteEndedPage, noteSessionEnded, retrySessionRead, sessionReadSaysSignedOut, startSessionKeepalive } from '@/services/auth'
+import { lastTabPerson } from '@/services/personStorage'
 import { failureText } from '@/utils/failureText'
 
 // The session is an HttpOnly cookie the page cannot inspect, so "signed in"
@@ -33,13 +34,22 @@ export default function RequireAuth({ children }: { children: JSX.Element }) {
   useEffect(() => {
     if (meId) markSignedIn()
   }, [meId])
-  const signIn = isError && sessionReadSaysSignedOut(error)
+  // a page another person's session ended on is not opened for this one; what was kept of it is done with after that
+  const anothers = !!meId && isAnotherPersonsPage(meId, location.pathname + location.search)
   useEffect(() => {
-    if (signIn) noteSessionEnded()
-  }, [signIn])
+    if (meId) clearRedirectAfterLogin()
+  }, [meId])
+  const signIn = isError && sessionReadSaysSignedOut(error)
+  // whose session ended on this page: after a reload the tab still says who it had read
+  const owner = meId ?? (signIn ? lastTabPerson() : '')
+  useEffect(() => {
+    if (!signIn) return
+    noteSessionEnded()
+    noteEndedPage(location.pathname + location.search, owner)
+  }, [signIn, owner, location.pathname, location.search])
 
   if (signIn) {
-    return <Navigate to="/login" state={{ from: location }} replace />
+    return <Navigate to="/login" state={{ from: location, owner }} replace />
   }
   if (!me) {
     if (failureCount > 0 && failureReason) {
@@ -54,5 +64,7 @@ export default function RequireAuth({ children }: { children: JSX.Element }) {
     }
     return <div className="min-h-screen bg-slate-900" />
   }
-  return children
+  if (anothers) return <Navigate to="/" replace />
+  // another person in this tab draws the page anew, so nothing the last one's page holds stays on it
+  return <Fragment key={meId}>{children}</Fragment>
 }

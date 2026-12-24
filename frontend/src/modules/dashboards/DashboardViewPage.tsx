@@ -110,6 +110,7 @@ import type { RuleSeed } from './alerts/ruleDraft'
 import { rangeLink } from './rangeLink'
 import { CommonReasonProvider, ReadIssuesBar } from './readIssues'
 import { tabTarget } from './panels/roving'
+import { personStorage } from '@/services/personStorage'
 
 // the edit mode's parts load when the person presses Edit, not with the view
 const LayoutEditor = lazy(() => import('./edit/LayoutEditor'))
@@ -827,10 +828,10 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const [styleDialog, setStyleDialog] = useState<string | null>(null)
   const copyStyle = (name: string) => {
     if (!spec.panels[name]) return
-    setClipNote(writeStyle(window.localStorage, styleOf(spec.panels[name])) ? t('dashboards.edit.clip.styleCopied', { title: write(spec.panels[name].title ?? '') || name }) : t('dashboards.edit.clip.notSaved'))
+    setClipNote(writeStyle(personStorage, styleOf(spec.panels[name])) ? t('dashboards.edit.clip.styleCopied', { title: write(spec.panels[name].title ?? '') || name }) : t('dashboards.edit.clip.notSaved'))
   }
   const pasteStyle = (name: string) => {
-    const style = readStyle(window.localStorage)
+    const style = readStyle(personStorage)
     if (!style) return setClipNote(t('dashboards.edit.clip.noStyle'))
     setDraft((cur) => {
       const base = cur ?? startFrom()
@@ -841,10 +842,10 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }
   const copyPanel = (name: string) => {
     if (!spec.panels[name]) return
-    setClipNote(writePanelClip(window.localStorage, spec.panels[name], d.metadata.title) ? t('dashboards.edit.clip.panelCopied', { title: write(spec.panels[name].title ?? '') || name }) : t('dashboards.edit.clip.notSaved'))
+    setClipNote(writePanelClip(personStorage, spec.panels[name], d.metadata.title) ? t('dashboards.edit.clip.panelCopied', { title: write(spec.panels[name].title ?? '') || name }) : t('dashboards.edit.clip.notSaved'))
   }
   const pastePanel = () => {
-    const clip = readPanelClip(window.localStorage)
+    const clip = readPanelClip(personStorage)
     if (!clip) return setClipNote(t('dashboards.edit.clip.noPanel'))
     const base = draft ?? startFrom()
     const pasted = panelForPaste(clip.panel, variableNames(base.spec))

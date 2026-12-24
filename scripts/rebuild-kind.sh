@@ -117,7 +117,7 @@ get_deploys() {
   case "$1" in
     auth-service) echo "auth-service" ;;
     ai-service) echo "ai-service" ;;
-    k8s-service) echo "k8s-service" ;;
+    k8s-service) echo "k8s-service k8s-service-query k8s-service-stream" ;;
     session-service) echo "session-service" ;;
     frontend) echo "frontend" ;;
     tool-server) echo "tool-server" ;;
@@ -127,10 +127,11 @@ get_deploys() {
   esac
 }
 
-# A module's Deployment, which the release has only while the module is on (modules.<name>.enabled).
-module_deploy() {
+# A Deployment the release has only while a value turns it on: a module's (modules.<name>.enabled), and the query pool
+# and the stream role, which run k8s-service's image.
+optional_deploy() {
   case "$1" in
-    dashboards-service) return 0 ;;
+    dashboards-service | k8s-service-query | k8s-service-stream) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -231,8 +232,8 @@ build_and_load() {
   local deploys
   deploys="$(get_deploys "$svc")"
   for dep in $deploys; do
-    if module_deploy "$dep" && ! kubectl -n "$NAMESPACE" get "deploy/${dep}" >/dev/null 2>&1; then
-      echo "${dep} is not installed (its module is off): the image is loaded, nothing to roll out"
+    if optional_deploy "$dep" && ! kubectl -n "$NAMESPACE" get "deploy/${dep}" >/dev/null 2>&1; then
+      echo "${dep} is not installed (it is off in the release): the image is loaded, nothing to roll out"
       continue
     fi
     kubectl -n "$NAMESPACE" rollout restart "deploy/${dep}"
