@@ -1,12 +1,21 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Route as RouteIcon } from 'lucide-react'
+import { ArrowRight, Route as RouteIcon } from '@/components/ui/icons'
 import { api } from '@/services/api'
 import type { NetworkPathResult, PathHop, PathLeg, PathStatus } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Box } from '@/components/ui/Box'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 import RouteFallback from '@/components/RouteFallback'
 import NotFound from './NotFound'
 import { failureText } from '@/utils/failureText'
@@ -14,23 +23,21 @@ import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailur
 import { hopName, hopText, legSummary, nextAsked, noteText, type Asked, type Tr } from './networkPathText'
 
 const KINDS = ['ingress', 'gateway', 'httproute', 'grpcroute', 'service'] as const
-const LABEL = 'block text-xs font-semibold text-slate-400 mb-1'
-const INPUT = 'field w-full font-mono'
-const BADGE: Record<PathStatus, string> = { ok: 'badge-success', broken: 'badge-error', blocked: 'badge-error', unknown: 'badge-warning', not_visible: 'badge-warning' }
-const LEG_BADGE: Record<PathLeg['result'], string> = { reachable: 'badge-success', broken: 'badge-error', unknown: 'badge-warning' }
+const BADGE: Record<PathStatus, Tone> = { ok: 'positive', broken: 'critical', blocked: 'critical', unknown: 'warning', not_visible: 'warning' }
+const LEG_BADGE: Record<PathLeg['result'], Tone> = { reachable: 'positive', broken: 'critical', unknown: 'warning' }
 
 function Hop({ hop, tr }: { hop: PathHop; tr: Tr }) {
   const text = hopText(hop, tr)
   return (
-    <div className="box min-w-[10rem] max-w-[16rem] p-2 text-xs" data-testid="path-hop" data-status={hop.status}>
+    <Box padding="sm" className="min-w-[10rem] max-w-[16rem] text-xs" data-testid="path-hop" data-status={hop.status}>
       <div className="flex items-center gap-1.5">
-        <span className={`badge ${BADGE[hop.status]}`}>{tr(`networkPath.status.${hop.status}`, hop.status === 'not_visible' ? 'Not visible' : hop.status.charAt(0).toUpperCase() + hop.status.slice(1))}</span>
-        <span className="text-slate-400">{hop.kind}</span>
+        <Badge tone={BADGE[hop.status]}>{tr(`networkPath.status.${hop.status}`, hop.status === 'not_visible' ? 'Not visible' : hop.status.charAt(0).toUpperCase() + hop.status.slice(1))}</Badge>
+        <span className="text-fg-neutral-muted">{hop.kind}</span>
       </div>
-      {hopName(hop) && <div className="mt-1 break-all font-mono text-ink">{hopName(hop)}</div>}
-      {hop.pods && hop.pods.length > 0 && <div className="mt-1 break-all text-slate-400">{hop.pods.join(', ')}</div>}
-      {text && <div className="mt-1 text-slate-300">{text}</div>}
-    </div>
+      {hopName(hop) && <div className="mt-1 break-all font-mono text-fg-neutral">{hopName(hop)}</div>}
+      {hop.pods && hop.pods.length > 0 && <div className="mt-1 break-all text-fg-neutral-muted">{hop.pods.join(', ')}</div>}
+      {text && <div className="mt-1 text-fg-neutral">{text}</div>}
+    </Box>
   )
 }
 
@@ -49,7 +56,7 @@ export default function NetworkPath() {
   useAIContext(offLayer, [off])
   if (waiting) return <RouteFallback />
   if (failed) {
-    return <p role="alert" className="p-6 text-sm text-notice-text-failed break-words" data-testid="path-features-error">{t('networkPath.featuresError', 'Could not read which features are on: {{reason}}', { reason: failureText(features.error) })}</p>
+    return <p role="alert" className="p-6 text-sm text-fg-critical break-words" data-testid="path-features-error">{t('networkPath.featuresError', 'Could not read which features are on: {{reason}}', { reason: failureText(features.error) })}</p>
   }
   if (off) return <NotFound />
   return <NetworkPathScreen />
@@ -99,13 +106,11 @@ function NetworkPathScreen() {
   useAIContext(snapshot, [snapshot])
 
   return (
-    <div className="space-y-6" data-testid="network-path-page">
-      <div className="page-head">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold text-ink flex items-center gap-2"><RouteIcon className="h-5 w-5" />{t('nav.networkPath', 'Network Path')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{t('networkPath.intro', 'Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.')}</p>
-        </div>
-      </div>
+    <PageShell className="gap-6" data-testid="network-path-page">
+      <PageHead
+        title={<span className="flex items-center gap-2"><RouteIcon className="h-5 w-5" />{t('nav.networkPath', 'Network Path')}</span>}
+        description={t('networkPath.intro', 'Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.')}
+      />
       <form
         className="grid gap-3 md:grid-cols-4"
         onSubmit={(e) => {
@@ -113,52 +118,59 @@ function NetworkPathScreen() {
           if (ready) setAsked((prev) => nextAsked(prev, { kind, namespace, name, port, from }))
         }}
       >
-        <div><span className={LABEL}>{t('networkPath.kind', 'Start from')}</span>
-          <CustomDropdown
-            placement="auto"
-            testId="path-kind"
-            ariaLabel={t('networkPath.kind', 'Start from')}
-            value={kind}
-            onChange={(v) => setKind(v as (typeof KINDS)[number])}
-            options={KINDS.map((k) => ({ value: k, label: k === 'httproute' ? 'HTTPRoute' : k === 'grpcroute' ? 'GRPCRoute' : k.charAt(0).toUpperCase() + k.slice(1) }))}
-          />
-        </div>
-        <label><span className={LABEL}>{t('networkPath.namespace', 'Namespace')}</span><input className={INPUT} value={namespace} onChange={(e) => setNamespace(e.target.value)} data-testid="path-namespace" /></label>
-        <label><span className={LABEL}>{t('networkPath.name', 'Name')}</span><input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} data-testid="path-name" /></label>
-        <label><span className={LABEL}>{t('networkPath.port', 'Service port (optional)')}</span><input className={INPUT} value={port} onChange={(e) => setPort(e.target.value)} /></label>
-        <label className="md:col-span-4"><span className={LABEL}>{t('networkPath.from', 'Sender pods (optional)')}</span><input className={INPUT} placeholder="deployment/ingress-nginx/controller" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="path-from" /></label>
+        <Select
+          label={t('networkPath.kind', 'Start from')}
+          placement="auto"
+          testId="path-kind"
+          ariaLabel={t('networkPath.kind', 'Start from')}
+          value={kind}
+          onChange={(v) => setKind(v as (typeof KINDS)[number])}
+          options={KINDS.map((k) => ({ value: k, label: k === 'httproute' ? 'HTTPRoute' : k === 'grpcroute' ? 'GRPCRoute' : k.charAt(0).toUpperCase() + k.slice(1) }))}
+        />
+        <Field label={t('networkPath.namespace', 'Namespace')}>
+          {(ids) => <TextField {...ids} mono className="w-full" value={namespace} onChange={(e) => setNamespace(e.target.value)} data-testid="path-namespace" />}
+        </Field>
+        <Field label={t('networkPath.name', 'Name')}>
+          {(ids) => <TextField {...ids} mono className="w-full" value={name} onChange={(e) => setName(e.target.value)} data-testid="path-name" />}
+        </Field>
+        <Field label={t('networkPath.port', 'Service port (optional)')}>
+          {(ids) => <TextField {...ids} mono className="w-full" value={port} onChange={(e) => setPort(e.target.value)} />}
+        </Field>
+        <Field className="md:col-span-4" label={t('networkPath.from', 'Sender pods (optional)')}>
+          {(ids) => <TextField {...ids} mono className="w-full" placeholder="deployment/ingress-nginx/controller" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="path-from" />}
+        </Field>
         <div className="md:col-span-4">
-          <button type="submit" className="btn btn-primary disabled:opacity-50" disabled={!ready || q.isFetching} data-testid="path-trace">{t('networkPath.trace', 'Trace')}</button>
+          <ActionButton type="submit" variant="brandSolid" loading={q.isFetching} disabled={!ready || q.isFetching} data-testid="path-trace">{t('networkPath.trace', 'Trace')}</ActionButton>
         </div>
       </form>
 
-      {q.isError && <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid={classifyReadFailure(q.error).refused ? 'path-refused' : 'path-error'}>{failureText(q.error)}</p>}
+      {q.isError && <p role="alert" className="text-sm text-fg-critical break-words" data-testid={classifyReadFailure(q.error).refused ? 'path-refused' : 'path-error'}>{failureText(q.error)}</p>}
       {q.data && !q.isError && (
         <div className="space-y-3" data-testid="path-result">
-          {q.data.notes.map((n, i) => <p key={i} className="text-sm text-slate-300" data-testid="path-note">{noteText(n, tr)}</p>)}
-          {q.data.truncated && <p className="text-sm text-slate-300">{t('networkPath.truncated', 'Only the first legs are shown.')}</p>}
-          {q.data.legs.length === 0 && <p className="text-sm text-slate-400" data-testid="path-empty">{t('networkPath.noLegs', 'Nothing to follow from here.')}</p>}
+          {q.data.notes.map((n, i) => <p key={i} className="text-sm text-fg-neutral-muted" data-testid="path-note">{noteText(n, tr)}</p>)}
+          {q.data.truncated && <p className="text-sm text-fg-neutral-muted">{t('networkPath.truncated', 'Only the first legs are shown.')}</p>}
+          {q.data.legs.length === 0 && <p className="text-sm text-fg-neutral-muted" data-testid="path-empty">{t('networkPath.noLegs', 'Nothing to follow from here.')}</p>}
           {q.data.legs.map((leg, i) => (
-            <div key={i} className="card p-3" data-testid="path-leg" data-result={leg.result}>
+            <Card key={i} padding="sm" data-testid="path-leg" data-result={leg.result}>
               <div className="mb-2 flex items-center gap-2 text-sm">
-                <span className={`badge ${LEG_BADGE[leg.result]}`}>{tr(`networkPath.result.${leg.result}`, leg.result.charAt(0).toUpperCase() + leg.result.slice(1))}</span>
-                <span className="font-mono text-slate-200">{leg.match}</span>
+                <Badge tone={LEG_BADGE[leg.result]}>{tr(`networkPath.result.${leg.result}`, leg.result.charAt(0).toUpperCase() + leg.result.slice(1))}</Badge>
+                <span className="font-mono text-fg-neutral">{leg.match}</span>
               </div>
               <div className="flex flex-wrap items-stretch gap-2">
                 {leg.hops.map((h, j) => (
                   <div key={j} className="flex items-center gap-2">
-                    {j > 0 && <ArrowRight className="h-4 w-4 text-slate-500" aria-hidden />}
+                    {j > 0 && <ArrowRight className="h-4 w-4 text-fg-neutral-subtle" aria-hidden />}
                     <Hop hop={h} tr={tr} />
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           ))}
           {q.data.unevaluated && q.data.unevaluated.length > 0 && (
-            <p className="text-xs text-slate-400">{tr('networkPath.unevaluated', 'Policies of other kinds exist here and are not read: {{kinds}}.', { kinds: q.data.unevaluated.map((u) => `${u.kind}`).join(', ') })}</p>
+            <p className="text-xs text-fg-neutral-muted">{tr('networkPath.unevaluated', 'Policies of other kinds exist here and are not read: {{kinds}}.', { kinds: q.data.unevaluated.map((u) => `${u.kind}`).join(', ') })}</p>
           )}
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

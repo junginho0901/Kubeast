@@ -2,14 +2,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
 import { InfoRow } from './DetailCommon'
 
-// The drawer row's name column (140px) with the help mark, measured in Chrome with the console's built CSS and font.
+// The drawer row's name column (140px) with the help mark, measured in Chrome with the console's built CSS and the machine's font.
 // The markup is what InfoRow and FieldDocHint draw (the mark's description is given from the start, as a read one is).
 // Needs frontend/dist (E2E_FRONTEND_DIST) and e2e/node_modules (playwright-core); skips, saying so, without them.
 
@@ -20,7 +20,6 @@ vi.mock('react', async (orig) => {
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..')
 const DIST = process.env.E2E_FRONTEND_DIST || path.join(ROOT, 'frontend', 'dist')
-const FONT = path.join(ROOT, 'frontend', 'public', 'fonts', 'InterVariable.woff2')
 const assets = path.join(DIST, 'assets')
 const css = fs.existsSync(assets) ? fs.readdirSync(assets).find((f) => /^index-.*\.css$/.test(f)) : undefined
 const core = path.join(ROOT, 'e2e', 'node_modules', 'playwright-core')
@@ -49,8 +48,7 @@ describe.skipIf(!can)('a drawer row with a help mark, in Chrome', () => {
       await page.route('http://guard.test/**', (route: any) => {
         const p = new URL(route.request().url()).pathname
         if (p === '/app.css') return route.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(assets, css!)) })
-        if (p.endsWith('.woff2')) return route.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(FONT) })
-        return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><link rel="stylesheet" href="/app.css"><style>@font-face{font-family:Inter;src:url(/InterVariable.woff2);font-weight:100 900}</style></head><body class="bg-slate-900"><div style="width:700px">${LABELS.map(([l]) => row(l)).join('')}</div></body></html>` })
+        return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><link rel="stylesheet" href="/app.css"></head><body class="bg-bg-layer-basement"><div style="width:700px">${LABELS.map(([l]) => row(l)).join('')}</div></body></html>` })
       })
       await page.goto('http://guard.test/')
       await page.evaluate(() => document.fonts.ready)

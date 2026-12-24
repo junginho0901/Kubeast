@@ -49,7 +49,7 @@ describe('color mode', () => {
     setColorMode('carrot')
     expect(dataset).toEqual({ colorMode: 'light', accent: 'carrot', seedColorMode: 'light-only' })
     setColorMode('light')
-    expect(dataset).toEqual({ colorMode: 'light' })
+    expect(dataset).toEqual({ colorMode: 'light', seedColorMode: 'light-only' })
     expect(COLOR_MODES.map(baseColorMode)).toEqual(['default', 'dark', 'light', 'hc', 'light', 'dark', 'light', 'dark'])
   })
 
@@ -119,12 +119,16 @@ describe('color mode', () => {
     it('writes nothing when color-mode.js put the stored mode there', () => {
       store.set(COLOR_MODE_KEY, 'light')
       dataset.colorMode = 'light'
+      dataset.seedColorMode = 'light-only'
+      writes = 0
       restoreColorMode()
       expect(dataset.colorMode).toBe('light')
       expect(writes).toBe(0)
     })
 
     it('writes nothing with no mode stored and none on <html>', () => {
+      dataset.seedColorMode = 'dark-only'
+      writes = 0
       restoreColorMode()
       expect('colorMode' in dataset).toBe(false)
       expect(writes).toBe(0)

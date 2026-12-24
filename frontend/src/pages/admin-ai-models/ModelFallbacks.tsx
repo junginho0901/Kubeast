@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ArrowDown, ArrowUp, X } from '@/components/ui/icons'
+import Select from '@/components/ui/Select'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
 import { ActionFailure } from '@/components/ActionFailure'
 import { getModelLabel } from '@/constants/modelCatalog'
 import { api, type ModelConfigResponse } from '@/services/api'
@@ -40,46 +42,46 @@ export default function ModelFallbacks({ configs }: { configs: ModelConfigRespon
   }
 
   return (
-    <div className="card min-w-0 space-y-4" data-testid="model-fallbacks">
+    <Card className="min-w-0 space-y-4" data-testid="model-fallbacks">
       <div>
-        <h2 className="text-lg font-semibold text-ink">{tr('admin.aiModels.fallbacks.title', 'When a model fails')}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-slate-400">
-          {tr('admin.aiModels.fallbacks.intro', 'If a model\'s provider refuses a call (rate limit, unavailable, no credit, key refused), the call goes to the next model of its list, in order. A request the provider refuses for what it holds is not sent on. A model that failed rests for 30 seconds to 5 minutes; each server learns that for itself. With no list a model fails as it does without this.')}
+        <h2 className="text-section-title text-fg-neutral">{tr('admin.aiModels.fallbacks.title', 'When a model fails')}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-fg-neutral-muted">
+          {tr('admin.aiModels.fallbacks.intro', 'If a model\'s provider refuses a call, the call goes to the next model of its list, in order. This covers rate limit, unavailable, no credit and key refused. A request refused for what it holds is not sent on. A model that failed rests for 30 seconds to 5 minutes. Each server learns that for itself. With no list a model fails as it does without this.')}
         </p>
       </div>
-      <div className="divide-y divide-hairline">
+      <div className="divide-y divide-stroke-neutral-muted">
         {configs.filter((c) => c.enabled).map((cfg) => {
           const list = cfg.fallbacks ?? []
           const options = candidates(configs, cfg)
           return (
             <div key={cfg.id} className="min-w-0 py-3 first:pt-0 last:pb-0" data-testid={`model-fallbacks-${cfg.id}`}>
-              <div className="break-all text-sm font-semibold text-slate-200">{cfg.name}</div>
+              <div className="break-all text-sm font-semibold text-fg-neutral">{cfg.name}</div>
               {list.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-400">{tr('admin.aiModels.fallbacks.none', 'No next model: a refused call fails.')}</p>
+                <p className="mt-1 text-xs text-fg-neutral-muted">{tr('admin.aiModels.fallbacks.none', 'No next model: a refused call fails.')}</p>
               ) : (
                 <ol className="mt-2 space-y-1">
                   {list.map((id, i) => {
                     const next = byId.get(id)
                     return (
-                      <li key={id} className="flex items-center gap-2 text-xs text-slate-300" data-testid={`model-fallbacks-${cfg.id}-item-${id}`}>
-                        <span className="w-4 text-slate-500">{i + 1}</span>
+                      <li key={id} className="flex items-center gap-2 text-xs text-fg-neutral" data-testid={`model-fallbacks-${cfg.id}-item-${id}`}>
+                        <span className="w-4 text-fg-neutral-subtle">{i + 1}</span>
                         <span className="min-w-0 flex-1 break-all">
                           {next?.name ?? `#${id}`}
-                          {next && <code className="ml-2 text-slate-500">{getModelLabel(next.provider, next.model)}</code>}
-                          {next && !next.enabled && <span className="ml-2 text-notice-text-warning">{tr('admin.aiModels.disabled', 'Disabled')}</span>}
+                          {next && <code className="ml-2 text-fg-neutral-subtle">{getModelLabel(next.provider, next.model)}</code>}
+                          {next && !next.enabled && <span className="ml-2 text-fg-warning-contrast">{tr('admin.aiModels.disabled', 'Disabled')}</span>}
                         </span>
-                        <button type="button" className="btn-row p-[5px]" disabled={save.isPending || i === 0}
-                          title={tr('admin.aiModels.fallbacks.up', 'Earlier')} onClick={() => change(cfg, moved(list, i, -1))} data-testid={`model-fallbacks-${cfg.id}-up-${id}`}>
+                        <ActionButton size="xsmall" disabled={save.isPending || i === 0}
+                          title={tr('admin.aiModels.fallbacks.up', 'Earlier')} aria-label={tr('admin.aiModels.fallbacks.up', 'Earlier')} onClick={() => change(cfg, moved(list, i, -1))} data-testid={`model-fallbacks-${cfg.id}-up-${id}`}>
                           <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" className="btn-row p-[5px]" disabled={save.isPending || i === list.length - 1}
-                          title={tr('admin.aiModels.fallbacks.down', 'Later')} onClick={() => change(cfg, moved(list, i, 1))} data-testid={`model-fallbacks-${cfg.id}-down-${id}`}>
+                        </ActionButton>
+                        <ActionButton size="xsmall" disabled={save.isPending || i === list.length - 1}
+                          title={tr('admin.aiModels.fallbacks.down', 'Later')} aria-label={tr('admin.aiModels.fallbacks.down', 'Later')} onClick={() => change(cfg, moved(list, i, 1))} data-testid={`model-fallbacks-${cfg.id}-down-${id}`}>
                           <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" className="btn-row-danger p-[5px]" disabled={save.isPending}
-                          title={tr('admin.aiModels.fallbacks.remove', 'Remove')} onClick={() => change(cfg, without(list, i))} data-testid={`model-fallbacks-${cfg.id}-remove-${id}`}>
+                        </ActionButton>
+                        <ActionButton size="xsmall" variant="criticalWeak" disabled={save.isPending}
+                          title={tr('admin.aiModels.fallbacks.remove', 'Remove')} aria-label={tr('admin.aiModels.fallbacks.remove', 'Remove')} onClick={() => change(cfg, without(list, i))} data-testid={`model-fallbacks-${cfg.id}-remove-${id}`}>
                           <X className="h-3.5 w-3.5" />
-                        </button>
+                        </ActionButton>
                       </li>
                     )
                   })}
@@ -87,7 +89,7 @@ export default function ModelFallbacks({ configs }: { configs: ModelConfigRespon
               )}
               {options.length > 0 && (
                 <div className="mt-2 max-w-sm">
-                  <CustomDropdown
+                  <Select
                     label={tr('admin.aiModels.fallbacks.add', 'Add a next model')}
                     options={options.map((c) => ({ value: String(c.id), label: c.name, listHint: getModelLabel(c.provider, c.model), testId: `model-fallbacks-${cfg.id}-add-${c.id}` }))}
                     value=""
@@ -104,6 +106,6 @@ export default function ModelFallbacks({ configs }: { configs: ModelConfigRespon
           )
         })}
       </div>
-    </div>
+    </Card>
   )
 }

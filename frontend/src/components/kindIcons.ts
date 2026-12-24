@@ -1,11 +1,11 @@
-import type { LucideIcon } from 'lucide-react'
+import type { LucideIcon } from '@/components/ui/icons'
 import {
   Archive, ArrowUpWideNarrow, BadgeCheck, Box, Boxes, CalendarClock, ChartPie, CirclePlay, Container, Copy, Cpu,
   Database, DoorOpen, FileText, HardDrive, HardDriveDownload, KeyRound, KeySquare, Link, Lock, LockKeyhole, LogIn,
   MoveHorizontal, MoveVertical, Network, Package, Paperclip, Plug, PlugZap, Puzzle, Radio, Rocket, Route, Ruler,
   Scale, Server, ServerCog, Shapes, ShieldAlert, ShieldHalf, Slice, Tag, Tags, Ticket, TicketPlus, Timer, UserCog,
   UserPlus, UsersRound, Wand, Webhook,
-} from 'lucide-react'
+} from '@/components/ui/icon-kinds'
 
 // One icon per Kubernetes kind, shared by the sidebar and the resource drawer header so the same kind always
 // has the same picture (and no two kinds share one).

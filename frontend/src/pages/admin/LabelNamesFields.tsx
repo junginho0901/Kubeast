@@ -1,7 +1,11 @@
-import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import CustomDropdown from '@/components/CustomDropdown'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Field } from '@/components/ui/Field'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 import type { LogStoreKindName } from '@/services/api/clusters'
 import {
   LABEL_SIGNALS,
@@ -13,9 +17,6 @@ import {
   type LabelSignal,
   type PodInMetadata,
 } from './labelNamesForm'
-
-const inputClass = 'field mt-1 w-full'
-const labelClass = 'field-label'
 
 // The screen names stay English in every language.
 const GROUP_TITLE: Record<LabelSignal, string> = { logs: 'Logs', traces: 'Traces', profiles: 'Profiles', metrics: 'Metrics' }
@@ -57,42 +58,47 @@ export default function LabelNamesFields({ form, setForm, shown, problems, defau
   const setField = (signal: LabelSignal, field: string, value: string) => setForm({ ...form, [signal]: { ...form[signal], [field]: value } })
 
   return (
-    <div className="mt-5 disclosure" data-testid="edit-labelnames">
-      <button type="button" data-testid="edit-labelnames-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary-400">
-        <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
-        {tr('cluster.edit.labelNames.title', 'Label names')}
-      </button>
+    <Accordion
+      className="mt-5"
+      data-testid="edit-labelnames"
+      summaryProps={{ 'data-testid': 'edit-labelnames-toggle' }}
+      title={tr('cluster.edit.labelNames.title', 'Label names')}
+      open={open}
+      onOpenChange={setOpen}
+    >
       {open && (
-        <div className="px-3 pb-3">
-          <p className="text-[11px] text-slate-500">
+        <>
+          <p className="text-t1 text-fg-neutral-subtle">
             {tr('cluster.edit.labelNames.hint', "Leave empty to use the install's names. Set them only for a cluster whose collector names things differently.")}
           </p>
           {signals.map((signal) => (
-            <div key={signal} className="callout mt-3 p-3 block" data-testid={`edit-labelnames-${signal}`}>
+            <Callout key={signal} className="mt-3" data-testid={`edit-labelnames-${signal}`}>
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-ink">{GROUP_TITLE[signal]}</p>
-                <button
-                  type="button"
+                <p className="text-xs font-semibold text-fg-neutral">{GROUP_TITLE[signal]}</p>
+                <ActionButton
+                  size="xsmall"
                   data-testid={`edit-labelnames-${signal}-clear`}
                   onClick={() => setForm(clearSignal(form, signal))}
                   disabled={groupOf(signal, form, defaultKind) === null}
-                  className="btn-row inline-flex h-7 items-center px-2 text-xs disabled:opacity-50"
                 >
                   {tr('cluster.edit.labelNames.clear', 'Clear')}
-                </button>
+                </ActionButton>
               </div>
               {signal === 'logs' && (
                 <>
-                  <label className={`${labelClass} mt-2`}>{tr('cluster.edit.labelNames.logsKind', 'Store kind')}</label>
-                  <CustomDropdown
-                    className="mt-1"
-                    placement="auto"
-                    testId="edit-labelnames-logs-kind"
-                    ariaLabel={tr('cluster.edit.labelNames.logsKind', 'Store kind')}
-                    value={form.logs.kind || defaultKind}
-                    onChange={(v) => setForm({ ...form, logs: { ...form.logs, kind: v as LogStoreKindName } })}
-                    options={[{ value: 'loki', label: 'Loki' }, { value: 'victorialogs', label: 'VictoriaLogs' }]}
-                  />
+                  <Field className="mt-2" label={tr('cluster.edit.labelNames.logsKind', 'Store kind')}>
+                    {(ids) => (
+                      <Select
+                        id={ids.id}
+                        placement="auto"
+                        testId="edit-labelnames-logs-kind"
+                        ariaLabel={tr('cluster.edit.labelNames.logsKind', 'Store kind')}
+                        value={form.logs.kind || defaultKind}
+                        onChange={(v) => setForm({ ...form, logs: { ...form.logs, kind: v as LogStoreKindName } })}
+                        options={[{ value: 'loki', label: 'Loki' }, { value: 'victorialogs', label: 'VictoriaLogs' }]}
+                      />
+                    )}
+                  </Field>
                 </>
               )}
               {Object.keys(FIELD_LABEL[signal]).map((field) => {
@@ -100,41 +106,48 @@ export default function LabelNamesFields({ form, setForm, shown, problems, defau
                 const value = (form[signal] as Record<string, string>)[field]
                 return (
                   <div key={field}>
-                    <label className={`${labelClass} mt-2`}>{FIELD_LABEL[signal][field]}</label>
-                    <input
-                      data-testid={`edit-labelnames-${signal}-${field}`}
-                      value={value}
-                      placeholder={tr('cluster.edit.labelNames.placeholder', 'install value')}
-                      aria-invalid={problem ? true : undefined}
-                      onChange={(e) => setField(signal, field, e.target.value)}
-                      className={inputClass}
-                    />
-                    {problem && (
-                      <p data-testid={`edit-labelnames-${signal}-${field}-problem`} className="mt-1 text-[11px] text-notice-text-failed">
-                        {tr(PROBLEM_TEXT[problem.reason].key, PROBLEM_TEXT[problem.reason].text)}
-                      </p>
-                    )}
+                    <Field className="mt-2" label={FIELD_LABEL[signal][field]}>
+                      {(ids) => <>
+                        <TextField
+                          {...ids}
+                          data-testid={`edit-labelnames-${signal}-${field}`}
+                          value={value}
+                          placeholder={tr('cluster.edit.labelNames.placeholder', 'install value')}
+                          aria-invalid={problem ? true : undefined}
+                          onChange={(e) => setField(signal, field, e.target.value)}
+                          className="w-full"
+                        />
+                        {problem && (
+                          <p data-testid={`edit-labelnames-${signal}-${field}-problem`} className="mt-1 text-t1 text-fg-critical">
+                            {tr(PROBLEM_TEXT[problem.reason].key, PROBLEM_TEXT[problem.reason].text)}
+                          </p>
+                        )}
+                      </>}
+                    </Field>
                   </div>
                 )
               })}
               {signal === 'logs' && (
                 <>
-                  <label className={`${labelClass} mt-2`}>{tr('cluster.edit.labelNames.podInMetadata', 'Pod in structured metadata')}</label>
-                  <CustomDropdown
-                    className="mt-1"
-                    placement="auto"
-                    testId="edit-labelnames-logs-podInMetadata"
-                    ariaLabel={tr('cluster.edit.labelNames.podInMetadata', 'Pod in structured metadata')}
-                    value={form.logs.podInMetadata}
-                    onChange={(v) => setForm({ ...form, logs: { ...form.logs, podInMetadata: v as PodInMetadata } })}
-                    options={[{ value: 'install', label: 'Install' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
-                  />
+                  <Field className="mt-2" label={tr('cluster.edit.labelNames.podInMetadata', 'Pod in structured metadata')}>
+                    {(ids) => (
+                      <Select
+                        id={ids.id}
+                        placement="auto"
+                        testId="edit-labelnames-logs-podInMetadata"
+                        ariaLabel={tr('cluster.edit.labelNames.podInMetadata', 'Pod in structured metadata')}
+                        value={form.logs.podInMetadata}
+                        onChange={(v) => setForm({ ...form, logs: { ...form.logs, podInMetadata: v as PodInMetadata } })}
+                        options={[{ value: 'install', label: 'Install' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+                      />
+                    )}
+                  </Field>
                 </>
               )}
-            </div>
+            </Callout>
           ))}
-        </div>
+        </>
       )}
-    </div>
+    </Accordion>
   )
 }

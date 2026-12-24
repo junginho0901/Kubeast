@@ -163,7 +163,7 @@ test.describe('external Prometheus source', () => {
     await expect(row.getByTestId('cluster-prometheus-external')).toHaveAttribute('title', authURL)
     await row.getByRole('button', { name: /Edit|편집/ }).click()
     await expect(page.getByTestId('edit-prometheus-url')).toHaveValue(authURL)
-    await expect(page.getByTestId('edit-prometheus-auth')).toHaveText(/Set — kept unless changed|설정됨/)
+    await expect(page.getByTestId('edit-prometheus-auth')).toHaveText(/Set: kept unless changed|설정됨/)
     await page.getByTestId('edit-prometheus-check').click()
     await expect(page.getByTestId('edit-prometheus-status')).toContainText(/OK|정상/, { timeout: 20000 })
     await expect(page.getByTestId('edit-submit')).toBeDisabled()

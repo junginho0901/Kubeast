@@ -224,8 +224,10 @@ async function readSection(page: Page, title: string, what: Read) {
     })
     if (!sec) return null
     const titleEl = sec.firstElementChild!.firstElementChild!
+    // a card opens with its divider line: its first row is the first child that is not one
+    const firstRow = (el: Element) => el.querySelector(':scope > :not(hr)')
     const bindingCards = [...sec.querySelectorAll('div')].filter((c) => {
-      const marker = c.firstElementChild?.firstElementChild
+      const marker = firstRow(c)?.firstElementChild
       return marker?.tagName === 'SPAN' && txt(marker) === 'via'
     })
     let items: string[][] = []
@@ -236,7 +238,7 @@ async function readSection(page: Page, title: string, what: Read) {
       const links = [...sec.children].slice(1).find((c) => c.children.length > 0 && [...c.children].every((el) => el.tagName === 'BUTTON'))
       items = [...(links?.children ?? [])].map((c) => [txt(c)])
     } else if (what === 'cards') {
-      items = bindingCards.map((c) => [c.firstElementChild ? txt(c.firstElementChild) : txt(c)])
+      items = bindingCards.map((c) => [txt(firstRow(c) ?? c)])
     } else {
       const label = [...sec.querySelectorAll('p')].find((p) => txt(p) === what.chipsAfter)
       items = [...(label?.nextElementSibling?.children ?? [])].map((c) => [txt(c)])
@@ -626,8 +628,8 @@ test.describe('number check — no drawer row out of reach', () => {
         const notReady = subsets.flatMap((s) => s.notReadyAddresses ?? []).map(target)
         expect([ready.length, notReady.length], 'kubectl lists the addresses of hrp-ep').toEqual([M, 12])
         await openDrawer(page, `Endpoints/${NS_P}/hrp-ep`)
-        await comparePages('ready targets', 'endpoints-ready-targets', '[data-testid="endpoints-target"]', ':scope > p', ready)
-        await comparePages('not-ready targets', 'endpoints-not-ready-targets', '[data-testid="endpoints-target"]', ':scope > p', notReady)
+        await comparePages('ready targets', 'endpoints-ready-targets', '[data-testid="endpoints-target"]', ':scope > div > p', ready)
+        await comparePages('not-ready targets', 'endpoints-not-ready-targets', '[data-testid="endpoints-target"]', ':scope > div > p', notReady)
         // the one subset as kubectl describe lists it: each page a line of ten of its addresses, with the range of all
         for (const [what, testId, label, list] of [
           ['subset addresses', 'endpoints-subset-addresses', 'Addresses', subsets[0]?.addresses ?? []],

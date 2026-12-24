@@ -9,11 +9,11 @@ const ko = i18n.getFixedT('ko') as TFunction
 
 describe('floating chat status line', () => {
   it('says the conversation is being made before anything else', () => {
-    expect(chatStatusText(en, { starting: true, answering: true, streamStatus: 'completed' })).toBe('Preparing session...')
+    expect(chatStatusText(en, { starting: true, answering: true, streamStatus: 'completed' })).toBe('Preparing session…')
   })
 
   it('says an answer is coming while it streams', () => {
-    expect(chatStatusText(en, { starting: false, answering: true, streamStatus: 'streaming' })).toBe('Writing the answer...')
+    expect(chatStatusText(en, { starting: false, answering: true, streamStatus: 'streaming' })).toBe('Writing the answer…')
   })
 
   it('says the answer came once its stream completed', () => {

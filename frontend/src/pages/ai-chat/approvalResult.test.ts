@@ -30,7 +30,7 @@ describe("an approval card's result", () => {
     const output = 'deployment.apps/web patched\n\nwarning: two paragraphs'
     const late = (status: string) => `${status} after this approval was ended as interrupted: the run took longer than 10 minutes.`
     expect(approvalResult({ result: `${late('executed')}\n\n${output}`, result_key: 'late_executed' }, await trFor('ko'))).toEqual({
-      text: '이 승인이 중단으로 끝난 뒤에 실행되었습니다. 실행이 10분을 넘겼습니다.',
+      text: '이 승인이 중단으로 끝난 뒤에 실행됐습니다. 실행이 10분을 넘겼습니다.',
       sentence: true,
       output,
     })

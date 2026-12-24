@@ -15,7 +15,7 @@ export const retryUnlessRefused = (times: number) => (failureCount: number, erro
 
 type FailedRead = { response?: { status?: number; headers?: Record<string, unknown> & { get?: (name: string) => unknown } } } | null
 
-/** The wait a failed answer's Retry-After asks for (RFC 9110 §10.2.3: seconds or a date), in ms; null without one. */
+/** The wait a failed answer's Retry-After asks for (RFC 9110 10.2.3: seconds or a date), in ms; null without one. */
 export function retryAfterMs(error: unknown): number | null {
   const headers = (error as FailedRead)?.response?.headers
   const value = headers?.get?.('retry-after') ?? headers?.['retry-after']

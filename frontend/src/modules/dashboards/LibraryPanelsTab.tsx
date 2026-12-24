@@ -1,10 +1,14 @@
 import { Fragment, useDeferredValue, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Card } from '@/components/ui/Card'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import { TableSkeletonRows } from '@/components/ui/Skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
 
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { pageOf } from '@/utils/listPages'
 import { formatTime, utcTitle } from '@/utils/time'
@@ -42,65 +46,62 @@ export default function LibraryPanelsTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="library-panels-tab">
-      <div className="search-field min-w-64 shrink-0">
-        <Search aria-hidden />
-        <input
-          type="search"
+      <SearchInput
+          size="small"
           value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          onValueChange={(v) => { setSearch(v); setPage(1) }}
           placeholder={t('dashboards.libraryList.search')}
           aria-label={t('dashboards.libraryList.search')}
-          className="field h-9"
+          className="min-w-64 shrink-0"
           data-testid="library-panels-search"
         />
-      </div>
-      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
+      <Card padding="none" className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-sm" data-testid="library-panels-table">
-            <thead className="bg-slate-800 text-slate-400">
-              <tr className="text-left">
-                <th scope="col" className="px-4 py-3">{t('dashboards.libraryList.colName')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.libraryList.colKind')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colFolder')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colCluster')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colVisibility')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.libraryList.colUses')}</th>
-                <th scope="col" className="px-4 py-3">{t('dashboards.list.colUpdated')}</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">{t('dashboards.libraryList.colOpen')}</span></th>
+          <Table data-testid="library-panels-table">
+            <TableHead className="bg-bg-layer-default">
+              <tr>
+                <Th scope="col">{t('dashboards.libraryList.colName')}</Th>
+                <Th scope="col">{t('dashboards.libraryList.colKind')}</Th>
+                <Th scope="col">{t('dashboards.list.colFolder')}</Th>
+                <Th scope="col">{t('dashboards.list.colCluster')}</Th>
+                <Th scope="col">{t('dashboards.list.colVisibility')}</Th>
+                <Th scope="col">{t('dashboards.libraryList.colUses')}</Th>
+                <Th scope="col">{t('dashboards.list.colUpdated')}</Th>
+                <Th scope="col"><span className="sr-only">{t('dashboards.libraryList.colOpen')}</span></Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {shown.rows.map((p) => (
                 <Fragment key={p.id}>
-                  <tr className="border-t border-slate-700 text-slate-100" data-testid="library-panels-row">
+                  <tr className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="library-panels-row">
                     <td className="px-4 py-3 font-medium">{p.name}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.kind}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.folder || '-'}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
-                    <td className="px-4 py-3 text-slate-400">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
-                    <td className="px-4 py-3 text-slate-400" data-testid="library-panels-uses">{p.uses}</td>
-                    <td className="px-4 py-3 text-slate-400" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.kind}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.folder || '-'}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.cluster === '*' ? t('dashboards.list.anyCluster') : p.cluster}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{p.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted" data-testid="library-panels-uses">{p.uses}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(p.updated_at)}>{formatTime(p.updated_at)}</td>
                     <td className="px-4 py-3 text-right">
-                      <button type="button" className="btn-row" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} data-testid="library-panels-open">
+                      <ActionButton size="xsmall" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)} data-testid="library-panels-open">
                         {open === p.id ? t('dashboards.libraryList.hide') : t('dashboards.libraryList.whereUsed')}
-                      </button>
+                      </ActionButton>
                     </td>
                   </tr>
                   {open === p.id && (
-                    <tr className="border-t border-slate-700 bg-slate-900/40" data-testid="library-panels-usage">
-                      <td colSpan={COLUMNS} className="px-4 py-3 text-slate-300">
+                    <tr className="border-t border-stroke-neutral-subtle bg-bg-layer-basement/40" data-testid="library-panels-usage">
+                      <td colSpan={COLUMNS} className="px-4 py-3 text-fg-neutral-muted">
                         {uses.isLoading ? t('dashboards.libraryList.usesLoading') : uses.error ? t('dashboards.libraryList.usesFailed', { reason: errorText(uses.error) }) : (
                           <>
-                            {uses.data?.items.length === 0 && <p className="text-slate-400">{t('dashboards.libraryList.noUses')}</p>}
+                            {uses.data?.items.length === 0 && <p className="text-fg-neutral-muted">{t('dashboards.libraryList.noUses')}</p>}
                             <ul className="flex flex-col gap-1">
                               {uses.data?.items.map((u) => (
                                 <li key={`${u.dashboard_id}/${u.panel}`}>
-                                  <Link to={`/dashboards/${encodeURIComponent(u.dashboard_id)}`} className="link-button">{u.title}</Link>
-                                  {u.folder ? <span className="text-slate-400"> · {u.folder}</span> : null}
+                                  <LinkButton to={`/dashboards/${encodeURIComponent(u.dashboard_id)}`}>{u.title}</LinkButton>
+                                  {u.folder ? <span className="text-fg-neutral-muted"> · {u.folder}</span> : null}
                                 </li>
                               ))}
                             </ul>
-                            {(uses.data?.hidden ?? 0) > 0 && <p className="mt-1 text-xs text-slate-400">{t('dashboards.libraryList.hidden', { count: uses.data?.hidden })}</p>}
+                            {(uses.data?.hidden ?? 0) > 0 && <p className="mt-1 text-xs text-fg-neutral-muted">{t('dashboards.libraryList.hidden', { count: uses.data?.hidden })}</p>}
                           </>
                         )}
                       </td>
@@ -114,14 +115,14 @@ export default function LibraryPanelsTab() {
                 </TableEmptyRow>
               )}
               {list.isLoading && (
-                <tr><td colSpan={COLUMNS} className="px-4 py-6 text-center text-notice-text-waiting">{t('dashboards.libraryList.loading')}</td></tr>
+                <TableSkeletonRows columns={COLUMNS} label={t('dashboards.libraryList.loading')} />
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-        {list.data?.more && <p className="border-t border-hairline px-4 py-2 text-xs text-slate-400" data-testid="library-panels-more">{t('dashboards.libraryList.more', { rows: items.length.toLocaleString() })}</p>}
+        {list.data?.more && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral-muted" data-testid="library-panels-more">{t('dashboards.libraryList.more', { rows: items.length.toLocaleString() })}</p>}
         <ListPager currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={ROWS} showPageSize={false} endsPage onPageChange={setPage} testId="library-panels-pager" />
-      </div>
+      </Card>
     </div>
   )
 }

@@ -12,7 +12,7 @@ import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   type SortKey,
@@ -24,6 +24,10 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function Gateways() {
   const queryClient = useQueryClient()
@@ -220,35 +224,32 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('gatewaysPage.title', 'Gateways')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('gatewaysPage.subtitle', 'Inspect and manage Gateway API Gateways across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('gatewaysPage.title', 'Gateways')}
+        description={tr('gatewaysPage.subtitle', 'Inspect and manage Gateway API Gateways across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('gatewaysPage.create', 'Create Gateway')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('gatewaysPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('gatewaysPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -259,31 +260,19 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('gatewaysPage.searchPlaceholder', 'Search gateways by name, namespace, class, status or count...')}
+        searchPlaceholder={tr('gatewaysPage.searchPlaceholder', 'Search gateways by name, namespace, class, status or count…')}
         allNamespacesLabel={tr('gatewaysPage.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label break-words">{tr('gatewaysPage.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words text-emerald-300!">{tr('gatewaysPage.stats.programmed', 'Programmed')}</p>
-          <p className="stat-value">{cards.programmed}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('gatewaysPage.stats.accepted', 'Accepted')}</p>
-          <p className="stat-value">{cards.accepted}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('gatewaysPage.stats.withAddress', 'With address')}</p>
-          <p className="stat-value">{cards.withAddress}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        <Stat label={tr('gatewaysPage.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('gatewaysPage.stats.programmed', 'Programmed')} tone="positive" value={cards.programmed} />
+        <Stat label={tr('gatewaysPage.stats.accepted', 'Accepted')} value={cards.accepted} />
+        <Stat label={tr('gatewaysPage.stats.withAddress', 'With address')} value={cards.withAddress} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('gatewaysPage.matchCount', '{{count}} gateway{{suffix}} match.', {
             count: filteredGateways.length,
             suffix: filteredGateways.length === 1 ? '' : 's',
@@ -324,6 +313,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

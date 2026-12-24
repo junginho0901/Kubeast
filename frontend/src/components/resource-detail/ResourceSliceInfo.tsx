@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from './DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx, SectionLoading, SectionEmpty, SectionFailed } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { draValueMap } from './draText'
@@ -9,6 +9,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -72,7 +73,7 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
   return (
     <>
       <InfoSection title="Slice info">
-        {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading ResourceSlice details...</Tx></p>}
+        {isLoading && <SectionLoading label={<Tx>Loading ResourceSlice details...</Tx>} />}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
@@ -98,75 +99,75 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
       {deviceList.length > 0 ? (
         <InfoSection title="Devices">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[400px] max-sm:min-w-[800px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[400px] max-sm:min-w-[800px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1 w-[20%]">Name</Th>
                   <Th className="text-left py-1 w-[50%]">Attributes</Th>
                   <Th className="text-left py-1 w-[30%]">Capacity</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {deviceList.map((dev, idx) => {
                   // v1 keeps attributes and capacity on the device (v1beta1 under basic)
                   const basic = (dev.basic ?? {}) as Record<string, unknown>
                   const attrMap = draValueMap(basic.attributes ?? dev.attributes)
                   const capMap = draValueMap(basic.capacity ?? dev.capacity)
                   return (
-                    <tr key={idx} className="text-slate-200 align-top">
+                    <tr key={idx} className="text-fg-neutral align-top">
                       <td className="py-1 pr-2 wrap-break-word">{text(dev.name)}</td>
                       <td className="py-1 pr-2">
-                        {Object.keys(attrMap).length > 0 ? <KeyValueTags data={attrMap} /> : <span className="text-slate-400">-</span>}
+                        {Object.keys(attrMap).length > 0 ? <KeyValueTags data={attrMap} /> : <span className="text-fg-neutral-muted">-</span>}
                       </td>
                       <td className="py-1 pr-2">
-                        {Object.keys(capMap).length > 0 ? <KeyValueTags data={capMap} /> : <span className="text-slate-400">-</span>}
+                        {Object.keys(capMap).length > 0 ? <KeyValueTags data={capMap} /> : <span className="text-fg-neutral-muted">-</span>}
                       </td>
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       ) : (
         <InfoSection title="Devices">
-          {describeError && !describe ? <p className="text-xs text-slate-500">—</p> : <p className="text-xs text-slate-400"><Tx>No devices</Tx></p>}
+          {describeError && !describe ? <p className="text-xs text-fg-neutral-subtle">—</p> : <SectionEmpty><Tx>No devices</Tx></SectionEmpty>}
         </InfoSection>
       )}
 
       <InfoSection title="Device allocations ({{n}})" titleValues={{ n: describe?.allocations ? allocations.length : '-' }}>
         {describe?.allocations_error ? (
-          <p className="text-xs text-red-400">{describe.allocations_error}</p>
+          <SectionFailed>{describe.allocations_error}</SectionFailed>
         ) : describeError && !describe ? (
-          <p className="text-xs text-slate-500">—</p>
+          <p className="text-xs text-fg-neutral-subtle">—</p>
         ) : allocations.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No ResourceClaim currently allocates a device from this slice.</Tx></p>
+          <SectionEmpty><Tx>No ResourceClaim currently allocates a device from this slice.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">ResourceClaim</Th>
                   <Th className="text-left py-1">Device</Th>
                   <Th className="text-left py-1">Driver</Th>
                   <Th className="text-left py-1">Request</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedAllocations.map((a, i) => (
                   <tr
                     key={i}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'ResourceClaim', name: a.claim_name, namespace: a.claim_namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{a.claim_namespace}/{a.claim_name}</td>
                     <td className="py-1 pr-2 font-mono">{a.device || '-'}</td>
-                    <td className="py-1 pr-2 font-mono text-slate-400">{a.driver || '-'}</td>
-                    <td className="py-1 pr-2 font-mono text-slate-400">{a.request || '-'}</td>
+                    <td className="py-1 pr-2 font-mono text-fg-neutral-muted">{a.driver || '-'}</td>
+                    <td className="py-1 pr-2 font-mono text-fg-neutral-muted">{a.request || '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {allocationsNav}
           </div>
         )}

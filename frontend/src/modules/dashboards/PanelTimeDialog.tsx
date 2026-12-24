@@ -1,10 +1,10 @@
 import { useState } from 'react'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { useTranslation } from 'react-i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
-import { Field } from './edit/fields'
-import { inputClass } from './edit/formText'
+import { Dialog } from '@/components/ui/Dialog'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { panelTimeProblem, type PanelTimeOver } from './timeKeys'
 
 interface Props {
@@ -22,28 +22,28 @@ export default function PanelTimeDialog({ title, value, onApply, onClose }: Prop
   const [timeShift, setTimeShift] = useState(value.timeShift ?? '')
   const problems = panelTimeProblem({ timeFrom, timeShift })
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={t('dashboards.panelTime.title', { title })}
       onClose={onClose}
       testId="panel-time-dialog"
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={() => onApply(null)} data-testid="panel-time-reset">{t('dashboards.panelTime.reset')}</button>
-          <button type="button" className={modalButton.cancel} onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={modalButton.primary} disabled={!!problems.timeFrom || !!problems.timeShift} onClick={() => onApply({ timeFrom: timeFrom.trim(), timeShift: timeShift.trim() })} data-testid="panel-time-apply">{t('dashboards.panelTime.apply')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={() => onApply(null)} data-testid="panel-time-reset">{t('dashboards.panelTime.reset')}</ActionButton>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton variant="brandSolid" size="small" disabled={!!problems.timeFrom || !!problems.timeShift} onClick={() => onApply({ timeFrom: timeFrom.trim(), timeShift: timeShift.trim() })} data-testid="panel-time-apply">{t('dashboards.panelTime.apply')}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-slate-400">{t('dashboards.panelTime.note')}</p>
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.panelTime.note')}</p>
         <Field label={t('dashboards.panelTime.timeFrom')} {...(problems.timeFrom ? { problem: t(problems.timeFrom) } : {})}>
-          {(ids) => <input {...ids} className={inputClass} value={timeFrom} placeholder="1h" onChange={(e) => setTimeFrom(e.target.value)} data-testid="panel-time-from" />}
+          {(ids) => <TextField {...ids} className="w-full min-w-0" value={timeFrom} placeholder="1h" onChange={(e) => setTimeFrom(e.target.value)} data-testid="panel-time-from" />}
         </Field>
         <Field label={t('dashboards.panelTime.timeShift')} {...(problems.timeShift ? { problem: t(problems.timeShift) } : {})}>
-          {(ids) => <input {...ids} className={inputClass} value={timeShift} placeholder="1d" onChange={(e) => setTimeShift(e.target.value)} data-testid="panel-time-shift" />}
+          {(ids) => <TextField {...ids} className="w-full min-w-0" value={timeShift} placeholder="1d" onChange={(e) => setTimeShift(e.target.value)} data-testid="panel-time-shift" />}
         </Field>
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

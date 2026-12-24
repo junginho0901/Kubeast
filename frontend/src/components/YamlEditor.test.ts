@@ -1,6 +1,7 @@
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ActionButton } from './ui/ActionButton'
 import YamlEditor from './YamlEditor'
 
 // Only a write that happened is called applied. The server renderer keeps no state, so the editor is held in edit mode
@@ -33,7 +34,7 @@ const findApply = (node: unknown): Node | null => {
   }
   if (!node || typeof node !== 'object' || !('props' in node)) return null
   const element = node as Node
-  return element.type === 'button' && element.props.children === LABELS.apply ? element : findApply(element.props.children)
+  return element.type === ActionButton && element.props.children === LABELS.apply ? element : findApply(element.props.children)
 }
 
 type Refresh = ReactElement<{ children?: unknown; onClick?: () => void; disabled?: boolean; 'aria-disabled'?: boolean }>
@@ -47,7 +48,7 @@ const findRefresh = (node: unknown): Refresh | null => {
   }
   if (!node || typeof node !== 'object' || !('props' in node)) return null
   const element = node as Refresh
-  return element.type === 'button' && element.props.children === LABELS.refresh ? element : findRefresh(element.props.children)
+  return element.type === ActionButton && element.props.children === LABELS.refresh ? element : findRefresh(element.props.children)
 }
 
 const renderRefresh = (isRefreshing: boolean, onRefresh: () => void) => {

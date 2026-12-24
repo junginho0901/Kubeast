@@ -23,7 +23,7 @@ const draw = () => fakeRender(() => OptionsPane({
   place: { section: '', x: '', y: '', w: '', h: '' } as never, setPlace: () => {}, placeNumbers: false, sections: [],
 }))
 const groups = () => (elementsOf(draw(), (p) => typeof p['data-testid'] === 'string' && String(p['data-testid']).startsWith('panel-group-')) as El[]).map((e) => String(e.props['data-testid']))
-const search = (text: string) => ((elementsOf(draw(), (p) => p['data-testid'] === 'panel-options-search') as El[])[0].props.onChange as (e: unknown) => void)({ target: { value: text } })
+const search = (text: string) => ((elementsOf(draw(), (p) => p['data-testid'] === 'panel-options-search') as El[])[0].props.onValueChange as (value: string) => void)(text)
 
 afterEach(() => fakeUnmount())
 

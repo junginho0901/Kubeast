@@ -21,7 +21,7 @@ export function LimitRangeFilters({ searchQuery, onSearchChange, selectedNamespa
       setSelectedNamespace={onNamespaceChange}
       selectedNamespaces={selectedNamespaces}
       namespaces={namespaces}
-      searchPlaceholder={t('limitRanges.searchPlaceholder', { defaultValue: 'Search limit ranges by name or namespace...' })}
+      searchPlaceholder={t('limitRanges.searchPlaceholder', { defaultValue: 'Search limit ranges by name or namespace…' })}
       allNamespacesLabel={t('limitRanges.allNamespaces', { defaultValue: 'All namespaces' })}
     />
   )

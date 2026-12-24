@@ -25,8 +25,8 @@ export default function TraceScatter({ rows, picks, onPick }: { rows: TraceRow[]
   return (
     <div className="px-1 pt-1" data-testid="trace-scatter">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-28 w-full" role="img" aria-label={t('dashboards.traces.scatter.label', { shown: scatter.shown, total: scatter.total })}>
-        <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} className="stroke-slate-600" strokeWidth={1} />
-        <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} className="stroke-slate-600" strokeWidth={1} />
+        <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} className="stroke-stroke-neutral-solid" strokeWidth={1} />
+        <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} className="stroke-stroke-neutral-solid" strokeWidth={1} />
         {scatter.points.map((p) => {
           const picked = picks.includes(p.traceId)
           const cx = px(p.x)
@@ -44,19 +44,19 @@ export default function TraceScatter({ rows, picks, onPick }: { rows: TraceRow[]
             >
               <title>{`${p.traceId.slice(0, 16)}: ${formattedText(formatValue(p.durationMs, 'ms'))}`}</title>
               {p.error
-                ? <path d={`M${cx - 3},${cy - 3}L${cx + 3},${cy + 3}M${cx - 3},${cy + 3}L${cx + 3},${cy - 3}`} className="stroke-notice-text-failed" strokeWidth={1.5} fill="none" />
-                : <circle cx={cx} cy={cy} r={2.5} className="fill-primary-400" />}
-              {picked && <circle cx={cx} cy={cy} r={6} className="stroke-slate-100" strokeWidth={1.5} fill="none" />}
+                ? <path d={`M${cx - 3},${cy - 3}L${cx + 3},${cy + 3}M${cx - 3},${cy + 3}L${cx + 3},${cy - 3}`} className="stroke-fg-critical" strokeWidth={1.5} fill="none" />
+                : <circle cx={cx} cy={cy} r={2.5} className="fill-fg-brand" />}
+              {picked && <circle cx={cx} cy={cy} r={6} className="stroke-fg-neutral" strokeWidth={1.5} fill="none" />}
               <circle cx={cx} cy={cy} r={7} fill="transparent" />
             </g>
           )
         })}
       </svg>
-      <p className="text-xs text-slate-400" data-testid="trace-scatter-count">
+      <p className="text-xs text-fg-neutral-muted" data-testid="trace-scatter-count">
         {t('dashboards.traces.scatter.count', { shown: scatter.shown, total: scatter.total })}
         {scatter.shown < scatter.total ? ` ${t('dashboards.traces.scatter.thinned')}` : ''}
       </p>
-      <p className="min-h-4 text-xs text-slate-300" aria-live="off" data-testid="trace-scatter-hover">
+      <p className="min-h-4 text-xs text-fg-neutral" aria-live="off" data-testid="trace-scatter-hover">
         {hovered ? t('dashboards.traces.scatter.hover', { id: hovered.traceId.slice(0, 16), start: formatTime(hovered.startMs), duration: formattedText(formatValue(hovered.durationMs, 'ms')), error: hovered.error ? t('dashboards.traces.scatter.failed') : '' }) : ''}
       </p>
     </div>

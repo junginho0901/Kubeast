@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import { Pause, Play, Zap } from 'lucide-react'
+import { Pause, Play, Zap } from '@/components/ui/icons'
 import { ActionFailure } from '@/components/ActionFailure'
 import { InfoSection, InfoRow, Th, Tx } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
 import { cronJobDrawerInfo, cronJobNextRunFields, nextRunTitle } from '@/pages/workloads/cronjobs/cronJobHelpers'
 import { humanDuration } from '@/utils/time'
 import { formatDuration, jobDrawerInfo, jobDurationSeconds } from '@/pages/workloads/jobs/jobHelpers'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 interface Props {
   isJob: boolean
@@ -70,24 +72,25 @@ export default function WorkloadKindInfo({
           actions={(canSuspend || canTrigger) ? (
             <div className="flex flex-wrap gap-2">
               {canSuspend && (
-                <button
+                <ActionButton
                   onClick={() => suspendMut.mutate(!(describe?.suspend ?? spec.suspend))}
                   disabled={suspendMut.isPending}
-                  className="btn-row disabled:opacity-50"
+                  loading={suspendMut.isPending}
+                  size="xsmall"
                 >
                   {(describe?.suspend ?? spec.suspend) ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
                   {(describe?.suspend ?? spec.suspend) ? tr('cronjob.resume', 'Resume') : tr('cronjob.suspend', 'Suspend')}
-                </button>
+                </ActionButton>
               )}
               {canTrigger && (
-                <button
+                <ActionButton
                   data-testid="cronjob-run-now"
                   onClick={() => setTriggerDialogOpen(true)}
-                  className="btn-row"
+                  size="xsmall"
                 >
                   <Zap className="w-3 h-3" />
                   {tr('cronjob.runNow', 'Run now')}
-                </button>
+                </ActionButton>
               )}
             </div>
           ) : undefined}
@@ -123,28 +126,28 @@ export default function WorkloadKindInfo({
             if (sorted.length === 0) return null
             return (
               <div className="mt-3">
-                <p className="text-xs font-medium text-slate-300 mb-1"><Tx text="Recent runs (last {{n}})" values={{ n: sorted.length }} /></p>
+                <p className="text-xs font-medium text-fg-neutral-muted mb-1"><Tx text="Recent runs (last {{n}})" values={{ n: sorted.length }} /></p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="text-slate-400">
+                  <Table size="dense">
+                    <TableHead>
                       <tr>
                         <Th className="text-left py-1">Job</Th>
                         <Th className="text-left py-1">Status</Th>
                         <Th className="text-left py-1">Started</Th>
                         <Th className="text-left py-1">Duration</Th>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800">
+                    </TableHead>
+                    <TableBody>
                       {sorted.map((j: any) => (
-                        <tr key={j.name} className="text-slate-200">
+                        <tr key={j.name} className="text-fg-neutral">
                           <td className="py-1 pr-2 font-mono">{j.name}</td>
                           <td className="py-1 pr-2">{j.status || '-'}</td>
-                          <td className="py-1 pr-2 text-slate-400">{fmtRel(j.start_time)}</td>
+                          <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel(j.start_time)}</td>
                           <td className="py-1 pr-2">{formatDuration(jobDurationSeconds(j))}</td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             )

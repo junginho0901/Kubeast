@@ -4,7 +4,9 @@ import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHook
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key} ${o.shown}/${o.total}` : key) }) }))
 
-import SuggestInput, { SUGGEST_ROWS } from './SuggestInput'
+import SuggestInput from './SuggestInput'
+import { SUGGEST_ROWS } from './ui/SuggestInput'
+import { SuggestList, SuggestOption } from './ui/SuggestList'
 
 type El = { type: unknown; props: Record<string, any> }
 
@@ -15,7 +17,7 @@ function box(suggestions: Parameters<typeof SuggestInput>[0]['suggestions'], sta
     onKeyDown: (e) => { state.keys.push(e.key) },
   }))
   const input = () => elementsOf(draw(), (_p, type) => type === 'input')[0] as El
-  const options = () => elementsOf(draw(), (p) => p.role === 'option') as El[]
+  const options = () => elementsOf(draw(), (_p, type) => type === SuggestOption) as El[]
   const press = (key: string, more: object = {}) => {
     const e = { key, ...more, preventDefault: vi.fn(), stopPropagation: vi.fn() }
     input().props.onKeyDown(e)
@@ -75,12 +77,12 @@ describe('a text box with suggestions', () => {
     const b = box(['alpha'])
     const at = b.draw()
     const [outer] = elementsOf(at, (p) => p.ref !== undefined && String(p.className).startsWith('relative')) as El[]
-    const [ul] = elementsOf(at, (p) => p.role === 'listbox') as El[]
+    const [ul] = elementsOf(at, (_p, type) => type === SuggestList) as El[]
     ;(outer as any).ref.current = { parentElement: scroller, getBoundingClientRect: () => ({ top: 20, bottom: 60 }) }
     ;(ul as any).ref.current = { scrollHeight: 260, children: [] }
     b.type('al')
     b.draw()
-    expect((elementsOf(b.draw(), (p) => p.role === 'listbox')[0] as El).props.style).toEqual({ maxHeight: 72 })
+    expect((elementsOf(b.draw(), (_p, type) => type === SuggestList)[0] as El).props.style).toEqual({ maxHeight: 72 })
     vi.unstubAllGlobals()
   })
 

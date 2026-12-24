@@ -75,7 +75,7 @@ describe('the dashboards the window offers', () => {
 
     listRead.value = { data: list, isPending: false, isError: false, error: null }
     const offered = elementsOf(byTestId('explore-add-targets'), (p) => p['data-testid'] === 'explore-add-target')
-    expect(offered.map((el) => textsOf(el)[0])).toEqual(['Every cluster', 'Late'])
+    expect(offered.map((el) => textsOf((el.props as { children: unknown }).children)[0])).toEqual(['Every cluster', 'Late'])
     expect(byTestId('explore-add-more')).toEqual([])
   })
 
@@ -86,7 +86,7 @@ describe('the dashboards the window offers', () => {
     expect(list).toMatchObject({ total: LIST_ROWS_READ, more: true })
 
     listRead.value = { data: list, isPending: false, isError: false, error: null }
-    expect(elementsOf(byTestId('explore-add-targets'), (p) => p['data-testid'] === 'explore-add-target').map((el) => textsOf(el)[0])).toEqual(['First'])
+    expect(elementsOf(byTestId('explore-add-targets'), (p) => p['data-testid'] === 'explore-add-target').map((el) => textsOf((el.props as { children: unknown }).children)[0])).toEqual(['First'])
     expect(textsOf(byTestId('explore-add-more'))).toEqual([`dashboards.explore.add.more ${JSON.stringify({ rows: LIST_ROWS_READ.toLocaleString() })}`])
   })
 

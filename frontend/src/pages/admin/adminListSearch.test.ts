@@ -1,5 +1,5 @@
 import { createElement, type ReactElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import i18next from 'i18next'
@@ -24,7 +24,7 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 // row — a team on the twentieth page, a role by a permission past the five its row shows, the cluster Kubeast runs in
 // by the "In-cluster" its row shows.
 
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'self' }) }))
 vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => false }))
 
@@ -102,17 +102,17 @@ const placeholder = (html: string, testId: string) => html.match(new RegExp(`<in
 describe('the admin list pages', () => {
   it('Teams has a search box that names what it reads', () => {
     const html = render(createElement(AdminOrganizations), [[['organizations', 'team'], [team(1), team(2)]], [['admin-users', 'all'], []], [['me'], admin]])
-    expect(placeholder(html, 'teams-search')).toBe('Search teams by name...')
+    expect(placeholder(html, 'teams-search')).toBe('Search teams by name…')
   })
 
   it('Roles has a search box that names what it reads', () => {
     const html = render(createElement(AdminRoles), [[['roles'], [role(1), role(2)]], [['admin-users', 'all'], []], [['permissions'], []], [['me'], admin]])
-    expect(placeholder(html, 'roles-search')).toBe('Search roles by name, description or permission...')
+    expect(placeholder(html, 'roles-search')).toBe('Search roles by name, description or permission…')
   })
 
   it('Clusters has a search box that names what it reads', () => {
     const html = render(createElement(AdminClusters), [[['clusters-all'], [cluster(1), cluster(2)]], [['me'], admin]])
-    expect(placeholder(html, 'clusters-search')).toBe('Search clusters by name, API server or creator...')
+    expect(placeholder(html, 'clusters-search')).toBe('Search clusters by name, API server or creator…')
   })
 
   // The Pending window opens on a click, which a static render does not make: its rows, its pager and its header box

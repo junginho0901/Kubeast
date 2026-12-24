@@ -31,7 +31,7 @@ describe('the role screen\'s read permissions', () => {
   })
 
   it('says a role with neither reads nothing', () => {
-    expect(english.resource_objects_read).toMatch(/Without this or All resources: read .*nothing/)
-    expect(korean.resource_objects_read).toMatch(/resource\.\*\.read도 없으면 .*읽지 못합니다/)
+    expect(english.resource_objects_read).toMatch(/A role's screens need this or All resources: read to read anything/)
+    expect(korean.resource_objects_read).toMatch(/이 칸이나 resource\.\*\.read가 있어야 합니다/)
   })
 })

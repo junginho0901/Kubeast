@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -63,7 +63,8 @@ const counted = (data: Record<string, any> | undefined) => Object.keys(data ?? {
 describe.each(['history', 'resources'] as const)('the %s tab, drawn and told to the floating chat', (tab) => {
   it('tells no count while the tab reads', () => {
     const { html, layer } = open(tab, () => {})
-    expect(html).toContain('animate-spin')
+    // the loading section stays quiet for its first second
+    expect(html).toContain('data-stage="quiet"')
     expect(layer?.data?.active_tab).toBe(tab)
     expect(counted(layer?.data)).toEqual([])
   })

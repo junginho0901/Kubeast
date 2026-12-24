@@ -2,11 +2,14 @@ import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
 
 import { ActionFailure } from '@/components/ActionFailure'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { ListPager } from '@/components/ui/TablePagination'
+import { ValueChip } from '@/components/ui/ValueChip'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { pageOf } from '@/utils/listPages'
 import { api } from '@/services/api'
@@ -46,6 +49,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   const [page, setPage] = useState(1)
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${isLoading}:${silences.length}` })
   const shown = pageOf(silences, page, rowsPerPage)
+  const skeletonRows = isLoading ? Math.min(5, rowsPerPage) : 0
 
   // the list read failed: with no earlier answer the table says the store did not answer, with one the rows stay and a line says the refresh failed
   // Kubeast's own refusal (a missing permission, a grant limited to namespaces) is not the store failing to answer
@@ -73,42 +77,43 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
   } : null, [data, error, currentCluster])
 
   return (
-    <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col" data-testid="silence-list">
-      {refreshAt && <p role="alert" className="px-4 pt-3 text-sm text-notice-text-failed break-words" data-testid="silence-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
+    <Card ref={containerRef} fill data-testid="silence-list">
+      {refreshAt && <p role="alert" className="px-4 pt-3 text-sm text-fg-critical break-words" data-testid="silence-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
       <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-      <table className="w-full text-sm">
-        <thead ref={theadRef} className="text-slate-400">
+      <Table>
+        <TableHead ref={theadRef}>
           <tr>
-            <th className="text-left py-3 px-4 w-[100px]">{tr('alertInbox.col.status', 'Status')}</th>
-            <th className="text-left py-3 px-4">{tr('alertInbox.silence.conditions', 'Label conditions')}</th>
-            <th className="text-left py-3 px-4 w-[200px]">{tr('alertInbox.silence.by', 'By')}</th>
-            <th className="text-left py-3 px-4 w-[170px]">{tr('alertInbox.silence.ends', 'Ends')}</th>
-            <th className="py-3 px-4 w-[110px]" />
+            <Th width={100}>{tr('alertInbox.col.status', 'Status')}</Th>
+            <Th>{tr('alertInbox.silence.conditions', 'Label conditions')}</Th>
+            <Th width={200}>{tr('alertInbox.silence.by', 'By')}</Th>
+            <Th width={170}>{tr('alertInbox.silence.ends', 'Ends at')}</Th>
+            <Th width={110} />
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-700">
+        </TableHead>
+        <TableBody>
           {shown.rows.map((s, idx) => (
-            <tr key={s.id} ref={idx === 0 ? firstRowRef : undefined} className="text-slate-200" data-testid={`silence-row-${s.id}`}>
+            <tr key={s.id} ref={idx === 0 ? firstRowRef : undefined} className="text-fg-neutral" data-testid={`silence-row-${s.id}`}>
               <td className="py-3 px-4 text-xs">
                 {tr(`alertInbox.silence.state.${s.state}`, s.state)}
                 {scopeOf(s) !== 'cluster' && (
-                  <span className="block mt-1 text-slate-400" title={tr(`alertInbox.silence.scopeHint.${scopeOf(s)}`, scopeOf(s))} data-testid="silence-scope">
+                  <span className="block mt-1 text-fg-neutral-muted" title={tr(`alertInbox.silence.scopeHint.${scopeOf(s)}`, scopeOf(s))} data-testid="silence-scope">
                     {tr(`alertInbox.silence.scope.${scopeOf(s)}`, scopeOf(s))}
                   </span>
                 )}
               </td>
               <td className="py-3 px-4">
                 <span className="flex flex-wrap gap-1">
-                  {s.matchers.map((m) => <span key={m} className="callout px-1.5 py-0.5 font-mono text-xs text-slate-200 break-all block">{m}</span>)}
+                  {s.matchers.map((m) => <ValueChip key={m} mono className="text-fg-neutral break-all">{m}</ValueChip>)}
                 </span>
-                {s.comment && <span className="mt-1 block text-xs text-slate-400 break-words">{s.comment}</span>}
+                {s.comment && <span className="mt-1 block text-xs text-fg-neutral-muted break-words">{s.comment}</span>}
               </td>
               <td className="py-3 px-4 text-xs break-all">{s.createdBy || '-'}</td>
               <td className="py-3 px-4 text-xs whitespace-nowrap" title={utcTitle(s.endsAt)}>{formatTime(s.endsAt)}</td>
               <td className="py-3 px-4 text-right">
                 {canExpire && scopeOf(s) === 'cluster' && (
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
+                    loading={expire.isPending && expire.variables === s.id}
                     disabled={expire.isPending}
                     onClick={async () => {
                       const ok = await confirm({
@@ -119,33 +124,30 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
                       })
                       if (ok) expire.mutate(s.id)
                     }}
-                    className="btn-row"
                     data-testid="silence-expire"
                   >
                     {tr('alertInbox.silence.expire', 'End now')}
-                  </button>
+                  </ActionButton>
                 )}
                 {expire.variables === s.id && <ActionFailure error={expire.error} action="end" testId="silence-expire-error" className="mt-1 text-xs text-left" />}
               </td>
             </tr>
           ))}
-          {isLoading && (
-            <tr><td colSpan={COLUMNS} className="py-10 px-4 text-center text-slate-400"><Loader2 className="inline w-4 h-4 animate-spin" /></td></tr>
-          )}
+          {isLoading && <TableSkeletonRows columns={COLUMNS} rows={skeletonRows} label={tr('common.loading', 'Loading…')} />}
           {!isLoading && silences.length === 0 && (
-            <tr><td colSpan={COLUMNS} className="py-6 px-4 text-center text-slate-400" data-testid={error ? (refused ? 'silence-refused' : 'silence-failed') : undefined}>
-              {error
+            <tr><td colSpan={COLUMNS}>
+              <ResultSection size="small" tone={error ? 'critical' : 'neutral'} data-testid={error ? (refused ? 'silence-refused' : 'silence-failed') : undefined} title={error
                 ? refused
                   ? tr('alertInbox.silence.refused', 'Kubeast does not show the silences to you: {{reason}}', { reason: failureText(error) })
                   : tr('alertInbox.silence.listFailed', 'The alert store did not answer: {{reason}}', { reason: failureText(error) })
-                : tr('common.listEmpty', 'No items.')}
+                : tr('common.listEmpty', 'No items.')} />
             </td></tr>
           )}
-        </tbody>
-        <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={COLUMNS} />
-      </table>
+        </TableBody>
+        <TableFillerRows count={rowsPerPage - shown.rows.length - skeletonRows} columnCount={COLUMNS} />
+      </Table>
       </div>
       <ListPager columnsId="alerts/silences" currentPage={shown.page} totalPages={shown.pages} total={silences.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="silences-pager" />
-    </div>
+    </Card>
   )
 }

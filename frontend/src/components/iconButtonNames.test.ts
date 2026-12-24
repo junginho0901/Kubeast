@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react'
-import { srcFiles } from '@/testing/srcFiles'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { BUTTONS, ICON_BUTTONS, tagsOf } from '@/testing/sourceTags'
+import { srcSources } from '@/testing/srcFiles'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -13,39 +14,21 @@ import { ResourceModal } from '@/pages/dashboard/modals/ResourceModal'
 // Dashboard's list windows closed with such a button.
 
 vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
-// the opening tag of the element at `at`: up to the first > outside braces
-function openingTag(src: string, at: number): string {
-  let depth = 0
-  for (let i = at; i < src.length; i++) {
-    const c = src[i]
-    if (c === '{') depth++
-    else if (c === '}') depth--
-    else if (c === '>' && depth === 0 && src[i - 1] !== '=') return src.slice(at, i + 1)
-  }
-  return src.slice(at)
-}
-
 const X_ICON = /<(X|XIcon|XCircle|CircleX)\b[^>]*\/>/
-const NAMED = /\saria-label(ledby)?=|\stitle=/
+const NAMED = /\saria-label(ledby)?=|\stitle=|\sremoveLabel=/
 
-// "file:line" of each <button> whose only content is an X icon and that has no aria-label, aria-labelledby or title
-function unnamedXButtons(): string[] {
-  const out: string[] = []
-  for (const { rel, text: src } of srcFiles().filter((f) => f.rel.endsWith('.tsx'))) {
-    for (const m of src.matchAll(/<button\b/g)) {
-      const open = openingTag(src, m.index)
-      const end = src.indexOf('</button>', m.index + open.length)
-      if (end < 0) continue
-      const inner = src.slice(m.index + open.length, end)
-      if (inner.includes('<button') || !X_ICON.test(inner)) continue
-      const text = inner.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<[A-Z][\w.]*\b[^>]*\/>/g, '').trim()
-      if (text === '' && !NAMED.test(open)) out.push(`${rel}:${src.slice(0, m.index).split('\n').length}`)
-    }
-  }
-  return out
+// each button of a file whose only content is an X icon (a part takes its icon in a prop as well), and whether it has an
+// aria-label, aria-labelledby or title
+function xOnly(src: string): { line: number; named: boolean }[] {
+  return tagsOf(src, BUTTONS).flatMap(({ name, open, inner, line }) => {
+    if (inner.includes('<button') || !X_ICON.test(open + inner)) return []
+    const text = inner.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<[A-Z][\w.]*\b[^>]*\/>/g, '').trim()
+    return text === '' || ICON_BUTTONS.includes(name) ? [{ line, named: NAMED.test(open) }] : []
+  })
 }
 
 const i18n = { en: i18next.createInstance(), ko: i18next.createInstance() }
@@ -62,16 +45,28 @@ const windowOf = (lng: 'en' | 'ko') =>
   })))
 
 // the window's buttons drawn with the X icon, each as its aria-label or "(none)"
-const xButtons = (html: string) => [...html.matchAll(/<button([^>]*)>(?:(?!<\/button>).)*lucide-x[ "](?:(?!<\/button>).)*<\/button>/g)]
+const xButtons = (html: string) => [...html.matchAll(/<button([^>]*)>(?:(?!<\/button>).)*data-icon="x"(?:(?!<\/button>).)*<\/button>/g)]
   .map((b) => b[1].match(/aria-label="([^"]*)"/)?.[1] ?? '(none)')
 
 describe('buttons that show only the X icon', () => {
   it('name what they do in every source file', () => {
-    expect(unnamedXButtons()).toEqual([])
+    const buttons = srcSources().filter((f) => f.rel.endsWith('.tsx')).flatMap((f) => xOnly(f.text).map((b) => ({ ...b, at: `${f.rel}:${b.line}` })))
+    expect(buttons.filter((b) => !b.named).map((b) => b.at)).toEqual([])
+    expect(buttons.length, 'buttons with only an X were read').toBeGreaterThan(5)
+  })
+
+  it('are found as a raw button and as a part, its icon in a prop or inside it', () => {
+    const read = (src: string) => xOnly(src).map((b) => b.named)
+    expect(read('<button type="button" onClick={() => close()}><X className="h-4 w-4" /></button>')).toEqual([false])
+    expect(read('<button aria-label={t("a")} onClick={() => close()}><X /></button>')).toEqual([true])
+    expect(read('<IconButton icon={<X className="h-4 w-4" />} onClick={() => close()} />')).toEqual([false])
+    expect(read('<IconButton aria-label={t("a")} icon={<X />} />')).toEqual([true])
+    expect(read('<ActionButton size="small" prefixIcon={<X />} />')).toEqual([false])
+    expect(read('<ActionButton prefixIcon={<X />}>{t("cancel")}</ActionButton>')).toEqual([])
   })
 
   it('the Dashboard list window names its close and its search clearing, in English and Korean', () => {
-    expect(xButtons(windowOf('en'))).toEqual([en.common.close, en.common.clearSearch])
-    expect(xButtons(windowOf('ko'))).toEqual([ko.common.close, ko.common.clearSearch])
+    expect(xButtons(windowOf('en'))).toEqual([en.common.close, en.ui.clear])
+    expect(xButtons(windowOf('ko'))).toEqual([ko.common.close, ko.ui.clear])
   })
 })

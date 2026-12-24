@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -80,10 +80,11 @@ describe('other windows', () => {
     const qc = client()
     await put(qc, ['va-chain-pv', 'pv1'], { bound_claim: { name: 'c', namespace: 'ns' } })
     await put(qc, ['va-chain-pvc', 'ns', 'c'], { name: 'c', namespace: 'ns', used_by_pods_error: 'pods is forbidden: cannot list' })
-    const t = draw(qc, createElement(VolumeAttachmentDetail as any, va))
+    const html = drawHtml(qc, createElement(VolumeAttachmentDetail as any, va))
+    const t = text(html)
     const chain = t.slice(t.indexOf('Bound chain'), t.indexOf('Events'))
+    expect(html.slice(html.indexOf('Bound chain'), html.indexOf('Events'))).not.toContain('data-testid="section-loading"')
     expect(chain).toContain('Could not read the list: pods is forbidden: cannot list')
-    expect(chain).not.toContain('Loading...')
     expect(chain).not.toContain('No pod currently mounts')
     expect(notes().map((n) => n.reason)).toContain('pods is forbidden: cannot list')
   })

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ResultSection } from '@/components/ui/ResultSection'
 import { useAIContext } from '@/hooks/useAIContext'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { failureText } from '@/utils/failureText'
@@ -43,7 +44,7 @@ function NoSource({ screen }: { screen: Screen }) {
   useAIContext({ source: 'base', summary: `${screen} · nothing to read on this cluster`, data: { screen, state: 'no_source' } }, [screen])
   return (
     <div className="mx-auto max-w-[1800px]">
-      <p className="state" data-testid="signal-off">{t(`dashboards.signal.${screen}Off`)}</p>
+      <ResultSection size="small" title={t(`dashboards.signal.${screen}Off`)} data-testid="signal-off" />
     </div>
   )
 }
@@ -55,7 +56,7 @@ function SourcesFailed({ screen, error }: { screen: Screen; error: unknown }) {
   useAIContext({ source: 'base', summary: `${screen} · the cluster's sources could not be read: ${reason}`, data: { screen, state: 'sources_failed', ...failureFields('sources', error) } }, [screen, error, reason])
   return (
     <div className="mx-auto max-w-[1800px]">
-      <p role="alert" className="state state-error" data-testid="signal-sources-failed">{t('dashboards.signal.sourcesFailed', { reason })}</p>
+      <ResultSection size="small" tone="critical" title={t('dashboards.signal.sourcesFailed', { reason })} data-testid="signal-sources-failed" />
     </div>
   )
 }

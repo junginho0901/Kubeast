@@ -31,7 +31,7 @@ vi.mock('./RefreshControls', () => ({ default: (props: Record<string, (...a: unk
 vi.mock('./TimeRangePicker', () => ({ default: () => null }))
 vi.mock('./VariablesBar', () => ({ default: () => null }))
 vi.mock('./ViewMenu', () => ({ default: () => null }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { children?: unknown }) => props.children ?? null }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./ExportDialog', () => ({ default: () => null }))
 vi.mock('./AlertLaneStrip', () => ({ default: () => null }))
 vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: seen.modules, known: true }) }))

@@ -4,7 +4,7 @@ import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, KeyValueTags, ConditionsTable, EventsSection, StatusBadge, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, KeyValueTags, ConditionsTable, EventsSection, StatusBadge, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
@@ -14,8 +14,9 @@ import { podsCount } from './useServerPods'
 import { PodsReadNote } from './PodsReadNote'
 import { SET_POD_TABLE_WATCH_MAX } from './namespacePodTable'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 // The API server applies the selector to the whole read: every row it gives is a match.
 const keepEvery = () => true
@@ -64,13 +65,13 @@ export default function PDBInfo({ name, namespace }: Props) {
   })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const minAvailable = desc.min_available ?? '-'
@@ -91,12 +92,12 @@ export default function PDBInfo({ name, namespace }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Current healthy" value={currentHealthy} color={isHealthy ? 'green' : 'red'} />
         <SummaryBadge label="Desired healthy" value={desiredHealthy} color="default" />
         <SummaryBadge label="Disruptions allowed" value={disruptionsAllowed} color={disruptionsAllowed > 0 ? 'green' : 'amber'} />
         <SummaryBadge label="Expected Pods" value={expectedPods} color="default" />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -134,7 +135,7 @@ export default function PDBInfo({ name, namespace }: Props) {
         {Object.keys(selector).length > 0 ? (
           <KeyValueTags data={selector} />
         ) : (
-          <div className="text-xs text-slate-400">-</div>
+          <div className="text-xs text-fg-neutral-muted">-</div>
         )}
       </InfoSection>
 
@@ -142,17 +143,17 @@ export default function PDBInfo({ name, namespace }: Props) {
       {matchExpressions.length > 0 && (
         <InfoSection title="Match expressions">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[400px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[400px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[30%]">Key</Th>
                   <Th className="text-left py-2 w-[20%]">Operator</Th>
                   <Th className="text-left py-2 w-[50%]">Values</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {matchExpressions.map((expr: any, idx: number) => (
-                  <tr key={idx} className="text-slate-200">
+                  <tr key={idx} className="text-fg-neutral">
                     <td className="py-2 pr-2 break-all whitespace-normal">{expr.key || '-'}</td>
                     <td className="py-2 pr-2">{expr.operator || '-'}</td>
                     <td className="py-2 pr-2 break-all whitespace-normal">
@@ -160,8 +161,8 @@ export default function PDBInfo({ name, namespace }: Props) {
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -169,20 +170,20 @@ export default function PDBInfo({ name, namespace }: Props) {
       {/* Protected Pods (live) */}
       {hasSelector === false && (
         <InfoSection title="Protected Pods ({{n}})" titleValues={{ n: 0 }}>
-          <p className="text-xs text-slate-400"><Tx>This PodDisruptionBudget has no selector, so it protects no pod.</Tx></p>
+          <SectionEmpty><Tx>This PodDisruptionBudget has no selector, so it protects no pod.</Tx></SectionEmpty>
         </InfoSection>
       )}
       {protectedEnabled && (
         <InfoSection title="Protected Pods ({{n}})" titleValues={{ n: podsCount(protectedPods) }}>
-          {!selectorStr && <p className="mb-2 text-xs text-slate-400"><Tx>The selector is empty, so this PodDisruptionBudget protects every pod of its namespace.</Tx></p>}
+          {!selectorStr && <p className="mb-2 text-xs text-fg-neutral-muted"><Tx>The selector is empty, so this PodDisruptionBudget protects every pod of its namespace.</Tx></p>}
           {protectedPods.note}
           <PodsReadNote pods={protectedPods} list="Protected Pods" />
           {protectedPods.unread ? null : protectedPods.total === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No pod matches this selector.</Tx></p>
+            <SectionEmpty><Tx>No pod matches this selector.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Pod</Th>
                     <Th className="text-left py-1">Status</Th>
@@ -190,23 +191,23 @@ export default function PDBInfo({ name, namespace }: Props) {
                     <Th className="text-left py-1">Node</Th>
                     <Th className="text-left py-1">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {protectedPods.items.map((p: any) => (
                     <tr
                       key={`${p.namespace}/${p.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{p.name}</td>
-                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                       <td className="py-1 pr-2">{p.ready ?? '-'}</td>
                       <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
-                      <td className="py-1 pr-2 text-slate-400">{fmtRel(p.created_at)}</td>
+                      <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel(p.created_at)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {protectedPods.nav}
             </div>
           )}

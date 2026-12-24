@@ -1,8 +1,10 @@
-import { AlertTriangle, CheckCircle2, Clock, Loader2 } from 'lucide-react'
+import { useId } from 'react'
+import { AlertTriangle, CheckCircle2, Clock } from '@/components/ui/icons'
 import { ActionFailure } from '@/components/ActionFailure'
-import { DialogClose } from '@/components/DialogClose'
-import { modalButton } from '@/components/modalStyles'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Callout } from '@/components/ui/Callout'
+import { Dialog, DialogOverlay } from '@/components/ui/Dialog'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
 import NodeShellTerminal from '@/components/NodeShellTerminal'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
@@ -11,6 +13,8 @@ import { nodeShellOff } from '@/utils/features'
 import type { useNodeData } from './useNodeData'
 import { Tx } from '../DetailCommon'
 import { useDetailLabel } from '../useDetailLabel'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { DialogSurface } from '@/components/ui/DialogSurface'
 
 type NodeData = ReturnType<typeof useNodeData>
 
@@ -21,6 +25,7 @@ interface NodeActionsProps {
 }
 
 export default function NodeActions({ name, tr, data }: NodeActionsProps) {
+  const questionId = useId()
   const dl = useDetailLabel()
   const { has } = usePermission()
   const features = useClusterFeatures().data
@@ -57,14 +62,14 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
 
   const showDrainStatus = drainStatus !== 'idle' || !!drainId || !!drainError
   const drainMeta = drainStatus === 'success'
-    ? { icon: CheckCircle2, label: tr('nodes.drain.status.success', 'Completed'), tone: 'text-drain-status-completed', bg: 'bg-drain-surface-completed/10', border: 'border-drain-border-completed/20' }
+    ? { icon: CheckCircle2, label: tr('nodes.drain.status.success', 'Completed'), tone: 'positive' as const }
     : drainStatus === 'error'
-    ? { icon: AlertTriangle, label: tr('nodes.drain.status.error', 'Failed'), tone: 'text-drain-status-failed', bg: 'bg-drain-surface-failed/10', border: 'border-drain-border-failed/20' }
+    ? { icon: AlertTriangle, label: tr('nodes.drain.status.error', 'Failed'), tone: 'critical' as const }
     : drainStatus === 'interrupted'
-    ? { icon: AlertTriangle, label: tr('nodes.drain.status.interrupted', 'Interrupted'), tone: 'text-drain-status-interrupted', bg: 'bg-drain-surface-warning/10', border: 'border-drain-border-warning/20' }
+    ? { icon: AlertTriangle, label: tr('nodes.drain.status.interrupted', 'Interrupted'), tone: 'warning' as const }
     : drainStatus === 'draining'
-    ? { icon: Loader2, label: tr('nodes.drain.status.draining', 'Draining'), tone: 'text-drain-status-active', bg: 'bg-drain-surface-active/10', border: 'border-drain-border-active/20' }
-    : { icon: Clock, label: tr('nodes.drain.status.pending', 'Queued'), tone: 'text-drain-status-queued', bg: 'bg-drain-surface-warning/10', border: 'border-drain-border-warning/20' }
+    ? { icon: Clock, label: tr('nodes.drain.status.draining', 'Draining'), tone: 'informative' as const }
+    : { icon: Clock, label: tr('nodes.drain.status.pending', 'Queued'), tone: 'neutral' as const }
   const drainEndedShort = drainStatus === 'interrupted' || drainStatus === 'error'
 
   return (
@@ -73,33 +78,34 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
       {(has('resource.node.cordon') || has('resource.node.drain') || maySeeShell) && (
         <div className="flex flex-wrap gap-2">
           {has('resource.node.cordon') && (
-            <button
+            <ActionButton
               onClick={() => { cordonMut.reset(); uncordonMut.reset(); if (nodeDescribe.unschedulable) uncordonMut.mutate(name); else cordonMut.mutate(name) }}
               disabled={isSchedulingMut || isDrainMut}
-              className="btn-row disabled:opacity-60"
+              loading={isSchedulingMut}
+              size="xsmall"
             >
-              {isSchedulingMut ? (nodeDescribe.unschedulable ? tr('nodes.actions.uncordoning', 'Uncordoning...') : tr('nodes.actions.cordoning', 'Cordoning...'))
-                : (nodeDescribe.unschedulable ? tr('nodes.actions.uncordon', 'Uncordon') : tr('nodes.actions.cordon', 'Cordon'))}
-            </button>
+              {nodeDescribe.unschedulable ? tr('nodes.actions.uncordon', 'Uncordon') : tr('nodes.actions.cordon', 'Cordon')}
+            </ActionButton>
           )}
           {has('resource.node.drain') && (
-            <button
+            <ActionButton
               onClick={() => { setDrainDialogOpen(true); setDrainError(null) }}
               disabled={isDrainMut || isSchedulingMut}
-              className="btn-row disabled:opacity-60"
+              loading={isDrainMut}
+              size="xsmall"
             >
-              {isDrainMut ? tr('nodes.actions.draining', 'Draining...') : tr('nodes.actions.drain', 'Drain')}
-            </button>
+              {tr('nodes.actions.drain', 'Drain')}
+            </ActionButton>
           )}
           {maySeeShell && nodeShellSettings.isEnabled && (
-            <button
+            <ActionButton
               onClick={() => setShowNodeShell(true)}
               disabled={!isLinuxNode}
               title={isLinuxNode ? undefined : dl('Linux only')}
-              className="btn-row disabled:opacity-60"
+              size="xsmall"
             >
               {tr('nodes.actions.debug', 'Debug')}
-            </button>
+            </ActionButton>
           )}
         </div>
       )}
@@ -108,66 +114,69 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
 
       {/* Drain Status Banner */}
       {showDrainStatus && (
-        <div data-testid="node-drain-status" className={`callout px-3 py-2 ${drainMeta.bg} ${drainMeta.border}`}>
-          <drainMeta.icon className={`w-4 h-4 mt-0.5 ${drainMeta.tone} ${drainStatus === 'draining' ? 'animate-spin' : ''}`} />
-          <div className="flex-1">
-            <span className={`text-xs font-semibold ${drainMeta.tone}`}><Tx text="Drain: {{status}}" values={{ status: drainMeta.label }} /></span>
+        <Callout
+          data-testid="node-drain-status"
+          tone={drainMeta.tone}
+          icon={drainStatus === 'draining' ? <ProgressCircle /> : <drainMeta.icon />}
+        >
+            <span className="text-xs font-semibold"><Tx text="Drain: {{status}}" values={{ status: drainMeta.label }} /></span>
             {drainStatus === 'draining' && drainPods && (
-              <div className="mt-1 text-xs text-slate-300">{tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', drainPods)}</div>
+              <div className="mt-1 space-y-1 text-xs text-fg-neutral-muted">
+                <div>{tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', drainPods)}</div>
+                <ProgressBar aria-label={tr('nodes.drain.status.pods', '{{done}} of {{total}} pods evicted', drainPods)} value={drainPods.done} max={drainPods.total} />
+              </div>
             )}
             {drainStatus === 'interrupted' && (
-              <div className="mt-1 text-xs text-notice-text-warning-detail">{tr('nodes.drain.status.interruptedMessage', 'The server running this drain stopped before it finished. Pods may still be on the node.')}</div>
+              <div className="mt-1 text-xs text-fg-warning-strong">{tr('nodes.drain.status.interruptedMessage', 'The server running this drain stopped before it finished. Pods may still be on the node.')}</div>
             )}
-            {drainError && <div className="mt-1 text-xs text-notice-text-failed-detail">{drainError}</div>}
+            {drainError && <div className="mt-1 text-xs text-fg-critical-contrast">{drainError}</div>}
             {drainEndedShort && drainCordoned && (
-              <div data-testid="node-drain-cordoned" className="mt-1 text-xs text-slate-300">
+              <div data-testid="node-drain-cordoned" className="mt-1 text-xs text-fg-neutral">
                 {drainCordoned.length > 0
                   ? tr('nodes.drain.status.stillCordoned', 'Still cordoned: {{nodes}}', { nodes: drainCordoned.join(', ') })
                   : tr('nodes.drain.status.notCordoned', 'No node is left cordoned.')}
               </div>
             )}
             {drainStatus === 'interrupted' && has('resource.node.drain') && (
-              <button type="button" className="btn-row mt-2" data-testid="node-drain-start-again" onClick={startDrain} disabled={isDrainMut || isSchedulingMut}>
+              <ActionButton size="xsmall" className="mt-2" data-testid="node-drain-start-again" onClick={startDrain} disabled={isDrainMut || isSchedulingMut}>
                 {tr('nodes.drain.status.startAgain', 'Start again')}
-              </button>
+              </ActionButton>
             )}
-          </div>
-        </div>
+        </Callout>
       )}
 
       {/* Drain Confirm Dialog */}
-      {drainDialogOpen && (
-        <ModalOverlay onClose={() => setDrainDialogOpen(false)}>
-          <div className="dialog relative w-full max-w-lg p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-lg font-semibold text-ink mb-3 pr-10">{tr('nodes.drain.title', 'Drain node')}</h2>
-            <p className="text-sm text-slate-300 break-words">{tr('nodes.drain.confirm', 'Are you sure you want to drain node {{name}}?', { name })}</p>
-            <p className="text-sm text-slate-400 mt-3 break-words">{tr('nodes.drain.warning', 'Draining will evict pods from this node.')}</p>
-            {drainError && <div className="mt-4 text-sm text-red-400">{drainError}</div>}
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button className={modalButton.cancel} onClick={() => setDrainDialogOpen(false)}><Tx>Cancel</Tx></button>
-              <button
-                className={modalButton.danger}
-                onClick={() => { setDrainStatus('pending'); setDrainDialogOpen(false); drainMut.mutate(name) }}
-                disabled={isDrainMut}
-              ><Tx>Drain</Tx></button>
-            </div>
-            <DialogClose onClose={() => setDrainDialogOpen(false)} />
-          </div>
-        </ModalOverlay>
-      )}
+      <Dialog
+        alert
+        size="smd"
+        open={drainDialogOpen}
+        describedBy={`${questionId} ${questionId}-warning`}
+        title={tr('nodes.drain.title', 'Drain node')}
+        onClose={() => setDrainDialogOpen(false)}
+        footer={
+          <>
+            <ActionButton size="small" className="hit-area-40" onClick={() => setDrainDialogOpen(false)} data-initial-focus=""><Tx>Cancel</Tx></ActionButton>
+            <ActionButton size="small" variant="criticalSolid" onClick={() => { setDrainStatus('pending'); setDrainDialogOpen(false); drainMut.mutate(name) }} disabled={isDrainMut}><Tx>Drain</Tx></ActionButton>
+          </>
+        }
+      >
+        <p id={questionId} className="text-sm text-fg-neutral break-words">{tr('nodes.drain.confirm', 'Drain node {{name}}?', { name })}</p>
+        <p id={`${questionId}-warning`} className="text-sm text-fg-neutral-muted mt-3 break-words">{tr('nodes.drain.warning', 'Draining will evict pods from this node. Be sure you understand the impact before continuing.')}</p>
+        {drainError && <div className="mt-4 text-sm text-fg-critical">{drainError}</div>}
+      </Dialog>
 
       {/* Node Shell */}
       {showNodeShell && (
-        <ModalOverlay onClose={() => setShowNodeShell(false)} label={tr('nodes.shell.windowLabel', 'Node shell {{name}}', { name })}>
-          <div className="w-full max-w-5xl h-[80vh] dialog overflow-hidden" onClick={e => e.stopPropagation()}>
+        <DialogOverlay onClose={() => setShowNodeShell(false)} label={tr('nodes.shell.windowLabel', 'Node shell {{name}}', { name })}>
+          <DialogSurface className="w-full max-w-5xl h-[80vh] overflow-hidden" onClick={e => e.stopPropagation()}>
             <NodeShellTerminal
               nodeName={name}
               namespace={nodeShellSettings.namespace}
               image={nodeShellSettings.linuxImage}
               onClose={() => setShowNodeShell(false)}
             />
-          </div>
-        </ModalOverlay>
+          </DialogSurface>
+        </DialogOverlay>
       )}
     </>
   )

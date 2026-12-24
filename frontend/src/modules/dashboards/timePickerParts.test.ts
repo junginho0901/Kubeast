@@ -10,11 +10,11 @@ vi.mock('react', async (importOriginal) => {
   return { ...real, ...fakeHooks, default: { ...real, ...fakeHooks } }
 })
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, opts?: Record<string, unknown>) => (opts ? `${key}|${JSON.stringify(opts)}` : key) }) }))
-vi.mock('@/components/CustomDropdown', () => ({ default: () => null }))
+vi.mock('@/components/ui/Select', () => ({ default: () => null }))
 vi.mock('@/hooks/useDismiss', () => ({ useDismiss: () => undefined }))
 vi.mock('./screenHooks', () => ({ useAfter: () => false }))
 
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import { afterEach } from 'vitest'
 import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHooks'
 import { utcOffsetSec } from './layout'
@@ -74,7 +74,7 @@ describe('the picker\'s calendar list', () => {
 describe('the refresh choice', () => {
   const options = (spanMs: number) => {
     const tree = fakeRender(() => RefreshControls({ refresh: 'auto', spanMs, paused: false, onRefresh: noop, onPause: noop, onNow: noop }))
-    const dropdown = elementsOf(tree, (_p, type) => type === CustomDropdown)[0]
+    const dropdown = elementsOf(tree, (_p, type) => type === Select)[0]
     return dropdown.props.options as { value: string; label: string }[]
   }
 

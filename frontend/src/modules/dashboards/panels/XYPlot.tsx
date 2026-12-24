@@ -1,5 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react'
 
+import HoverCard from '@/components/ui/HoverCard'
 import LegendList, { type LegendEntry } from './LegendList'
 import { legendDrawn, type LegendLayout } from './legendLayout'
 import type { XYLegendState } from './useXYLegend'
@@ -87,14 +88,14 @@ function Plot({ children, yTop, yBottom, xLeft, xRight, label, testId, onPlotCli
   const plotCol = lefts.length + 1
   const columns = [...lefts.map(() => 'auto'), '1fr', ...rights.map(() => 'auto')].join(' ')
   return (
-    <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[1fr_auto] gap-x-2 gap-y-1 text-xs text-slate-400" style={{ gridTemplateColumns: columns }} data-testid={testId}>
+    <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[1fr_auto] gap-x-2 gap-y-1 text-xs text-fg-neutral-muted" style={{ gridTemplateColumns: columns }} data-testid={testId}>
       {axes.map((a) => {
         const onRight = a.side === 'right'
         const col = onRight ? plotCol + 1 + rights.indexOf(a) : 1 + lefts.indexOf(a)
         return (
           <div
             key={a.id}
-            className={yAxis ? `flex min-w-0 gap-1 ${onRight ? 'border-l pl-1' : 'justify-end border-r pr-1'} ${a.border ? 'border-hairline' : 'border-transparent'}` : 'flex min-w-0'}
+            className={yAxis ? `flex min-w-0 gap-1 ${onRight ? 'border-l pl-1' : 'justify-end border-r pr-1'} ${a.border ? 'border-stroke-neutral-muted' : 'border-transparent'}` : 'flex min-w-0'}
             style={{ gridColumn: col, gridRow: 1, ...(a.width ? { width: a.width } : {}), ...(a.colour ? { color: a.colour } : {}) }}
             data-testid={a.id}
             aria-hidden
@@ -110,9 +111,9 @@ function Plot({ children, yTop, yBottom, xLeft, xRight, label, testId, onPlotCli
       <svg style={{ gridColumn: plotCol, gridRow: 1 }} viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full min-h-0 w-full overflow-visible" role="img" aria-label={label} data-track
         {...(probe ? { onPointerMove: onMove, onPointerLeave: () => setHover(null) } : {})}
         {...(clickable ? { onClick, style: { gridColumn: plotCol, gridRow: 1, cursor: hover || onPlotClick ? 'pointer' : undefined }, ...(onPlotClick ? { 'data-menu': 'plot' } : {}) } : {})}>
-        {yAxis?.grid !== false && GRID.map((y) => <line key={y} x1={0} x2={100} y1={y} y2={y} className="stroke-hairline" strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
+        {yAxis?.grid !== false && GRID.map((y) => <line key={y} x1={0} x2={100} y1={y} y2={y} className="stroke-stroke-neutral-muted" strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
         {children}
-        {hover && !probe?.hideTip && <path d={dotsPath([hover.p])} fill="none" className="stroke-primary-400" strokeWidth={9} strokeLinecap="round" vectorEffect="non-scaling-stroke" data-testid="xy-probe-dot" />}
+        {hover && !probe?.hideTip && <path d={dotsPath([hover.p])} fill="none" className="stroke-fg-brand" strokeWidth={9} strokeLinecap="round" vectorEffect="non-scaling-stroke" data-testid="xy-probe-dot" />}
       </svg>
       {overlay && <div className="pointer-events-none relative min-h-0" style={{ gridColumn: plotCol, gridRow: 1 }} aria-hidden data-testid="xy-overlay">{overlay}</div>}
       <div className="flex justify-between font-mono" style={{ gridColumn: plotCol, gridRow: 2 }} aria-hidden>
@@ -120,9 +121,9 @@ function Plot({ children, yTop, yBottom, xLeft, xRight, label, testId, onPlotCli
         <span>{xRight}</span>
       </div>
       {hover && !probe?.hideTip && (
-        <div className="pointer-events-none fixed z-50 max-w-xs whitespace-pre-line hovercard" style={{ left: hover.x + 12, top: hover.y + 12 }} role="tooltip" data-testid="xy-probe-tip">
+        <HoverCard className="z-50 max-w-xs whitespace-pre-line" x={hover.x + 12} y={hover.y + 12} style={{ position: 'fixed' }} role="tooltip" data-testid="xy-probe-tip">
           {(() => { const d = probe?.describe(hover.p); return d?.tip ?? d?.label })()}
-        </div>
+        </HoverCard>
       )}
     </div>
   )

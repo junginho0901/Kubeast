@@ -2687,7 +2687,7 @@ test.describe('number check — list screens', () => {
       await page.goto(JOBS)
       await expect.poll(async () => (await jobRow(page, name))?.Status, { timeout: 20_000 }).toBe('Running')
       await expect(jobBadge(page, name)).toHaveClass(/badge-success/)
-      await expect(page.locator('main').getByText(/^(Running|실행 중)$/, { exact: true }).first()).toHaveClass(/emerald/)
+      await expect(page.locator('main').getByText(/^(Running|실행 중)$/, { exact: true }).first()).toHaveClass(/text-fg-positive-contrast/)
       await page.goto(`${JOBS}&detail=${encodeURIComponent(`CronJob/${NS}/num-cron`)}`)
       const row = page.locator(DRAWER).last().locator('tbody tr').filter({ hasText: name })
       await expect(row.locator('.badge').first()).toHaveText('Running', { timeout: 20_000 })
@@ -2735,7 +2735,7 @@ test.describe('number check — list screens', () => {
     await expect.poll(async () => (await readScreen(page)).cards, { timeout: 20_000 }).toMatchObject({ Total: want.total, Completed: want.completed, Running: want.running, Suspended: want.suspended, Failed: want.failed })
     // the Suspended card in the colour of a suspended row's badge
     await expect(jobBadge(page, 'num-held')).toHaveClass(/badge-warning/)
-    await expect(page.locator('main').getByText(/^(Suspended|중지됨)$/, { exact: true }).first()).toHaveClass(/yellow/)
+    await expect(page.locator('main').getByText(/^(Suspended|중지됨)$/, { exact: true }).first()).toHaveClass(/text-fg-warning-contrast/)
     await expect.poll(async () => (await ask())?.stats, { timeout: 20_000 }).toEqual(want)
   })
 
@@ -2747,8 +2747,8 @@ test.describe('number check — list screens', () => {
     await expect(badge).toHaveText(/^(Yes|예)$/, { timeout: 20_000 })
     await expect(badge).toHaveClass(/badge-warning/)
     const card = page.locator('main').getByText(/^(Suspended|중지됨)$/, { exact: true }).first()
-    await expect(card).toHaveClass(/yellow/)
-    await expect(card).not.toHaveClass(/amber/)
+    await expect(card).toHaveClass(/text-fg-warning-contrast/)
+    await expect(card).not.toHaveClass(/text-fg-critical|text-fg-positive/)
   })
 
   // The External IP cell is what kubectl prints; the drawer's rows are the spec's external IPs and the load balancer's addresses.
@@ -2794,7 +2794,7 @@ test.describe('number check — list screens', () => {
     await expect(card).toHaveCount(1, { timeout: 20_000 })
     await expect(card).toContainText('Running')
     await expect(card).not.toContainText('PodInitializing')
-    await expect(card.locator('svg.lucide-circle-check, svg.lucide-check-circle, svg.lucide-circle-check-big, svg.lucide-check-circle-2')).toHaveCount(1)
+    await expect(card.locator('svg[data-icon="check-circle"]')).toHaveCount(1)
   })
 })
 

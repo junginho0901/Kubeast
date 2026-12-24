@@ -3,11 +3,14 @@
 // 추출 출처: GPUDashboard.tsx (Phase 4.11) — modelDistribution / podStatusDist
 // 데이터 시각화. xl 그리드 우측 1-col (NodeAllocationSection 의 col-span-2 옆).
 
-import { Link } from 'react-router-dom'
-import { Monitor, Box, ArrowRight } from 'lucide-react'
+import { Monitor, Box, ArrowRight } from '@/components/ui/icons'
 import type { GPUDashboardData } from '@/services/api'
 import { getStatusColor } from './helpers'
 import { gpuPodStatusBar } from '../gpuNumbers'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 interface Props {
   data: GPUDashboardData
@@ -20,10 +23,10 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
   return (
     <div className="flex flex-col gap-4">
       {/* GPU Model Distribution */}
-      <div className="card">
+      <Card>
         <div className="flex items-center gap-2 mb-4">
-          <Monitor className="h-4 w-4 text-slate-400" />
-          <h2 className="text-lg font-semibold text-ink">
+          <Monitor className="h-4 w-4 text-fg-neutral-muted" />
+          <h2 className="text-section-title text-fg-neutral">
             {tr('gpuDashboardPage.modelDist.title', 'GPU models')}
           </h2>
         </div>
@@ -36,40 +39,40 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
               return (
                 <div key={model} data-testid="gpu-model-row">
                   <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="min-w-0 text-slate-300 break-words">{model}</span>
-                    <span className="text-xs text-slate-400 ml-2 whitespace-nowrap">{gpuCount} GPU ({pct}%)</span>
+                    <span className="min-w-0 text-fg-neutral break-words">{model}</span>
+                    <span className="text-xs text-fg-neutral-muted ml-2 whitespace-nowrap">{gpuCount} GPU ({pct}%)</span>
                   </div>
-                  <div className="progress w-full h-2">
-                    <div className="h-full rounded-full bg-primary-bright" style={{ width: `${pct}%` }} />
-                  </div>
+                  <ProgressBar aria-label={model} className="w-full h-2" value={pct} />
                 </div>
               )
             })}
           </div>
         ) : (
-          <p className="text-sm text-slate-400">{tr('gpuDashboardPage.modelDist.empty', 'No GPU models detected.')}</p>
+          <p className="text-sm text-fg-neutral-muted">{tr('gpuDashboardPage.modelDist.empty', 'No GPU models detected.')}</p>
         )}
-      </div>
+      </Card>
 
       {/* Pod Status Distribution */}
-      <div className="card">
+      <Card>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Box className="h-4 w-4 text-slate-400" />
-            <h2 className="text-lg font-semibold text-ink">
+            <Box className="h-4 w-4 text-fg-neutral-muted" />
+            <h2 className="text-section-title text-fg-neutral">
               {tr('gpuDashboardPage.podStatus.title', 'Pod status')}
             </h2>
-            <span className="badge badge-neutral" data-testid="gpu-pod-status-total">
+            <Badge data-testid="gpu-pod-status-total">
               {data.gpu_pods.length}
-            </span>
+            </Badge>
           </div>
-          <Link
+          <LinkButton
             to="/gpu/pods"
-            className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-ink transition-colors"
+            tone="neutral"
+            size="xs"
+            className="inline-flex items-center gap-1"
           >
             {tr('gpuDashboardPage.viewAll', 'View all')}
             <ArrowRight className="h-3 w-3" />
-          </Link>
+          </LinkButton>
         </div>
         {podStatusDist.length > 0 ? (
           <div className="space-y-2">
@@ -79,22 +82,17 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
                 : 0
               return (
                 <div key={status} className="flex items-center gap-3" data-testid="gpu-pod-status-row">
-                  <span className={`badge ${getStatusColor(status)} w-24 justify-center`}>{status}</span>
-                  <div className="progress flex-1 h-2">
-                    <div
-                      className={`h-full rounded-full ${gpuPodStatusBar(status, 'bg-primary-bright')}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="text-xs text-slate-400 w-16 text-right">{count} ({pct}%)</span>
+                  <Badge tone={getStatusColor(status)} className="w-24 justify-center">{status}</Badge>
+                  <ProgressBar aria-label={status} className="flex-1 h-2" value={pct} tone={gpuPodStatusBar(status, 'informative')} />
+                  <span className="text-xs text-fg-neutral-muted w-16 text-right">{count} ({pct}%)</span>
                 </div>
               )
             })}
           </div>
         ) : (
-          <p className="text-sm text-slate-400">{tr('gpuDashboardPage.podStatus.empty', 'No GPU pods running.')}</p>
+          <p className="text-sm text-fg-neutral-muted">{tr('gpuDashboardPage.podStatus.empty', 'No running GPU pods.')}</p>
         )}
-      </div>
+      </Card>
     </div>
   )
 }

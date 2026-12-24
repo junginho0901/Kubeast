@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { api, type StatefulSetInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
@@ -21,9 +21,11 @@ import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
-import { StatCards } from '@/components/StatCards'
+import { StatCards } from '@/components/ui/Stat'
 import { useStateParam } from '@/hooks/useStateParam'
 import { WORKLOAD_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 export default function StatefulSets() {
   const queryClient = useQueryClient()
@@ -213,32 +215,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('statefulsets.title', 'StatefulSets')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('statefulsets.subtitle', 'Inspect and manage StatefulSets across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('statefulsets.title', 'StatefulSets')}
+        description={tr('statefulsets.subtitle', 'Inspect and manage StatefulSets across namespaces.')}
+        actions={<>
           {canWrite && (
-            <button
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('statefulsets.create', 'Create StatefulSet')}
-            </button>
+            </ActionButton>
           )}
-          <button
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('statefulsets.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('statefulsets.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('statefulsets.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -249,21 +246,21 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('statefulsets.searchPlaceholder', 'Search StatefulSets by name or namespace...')}
+        searchPlaceholder={tr('statefulsets.searchPlaceholder', 'Search StatefulSets by name or namespace…')}
         allNamespacesLabel={tr('statefulsets.allNamespaces', 'All namespaces')}
       />
 
       <StatCards
         cards={[
-          { state: null, label: tr('statefulsets.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
-          { state: 'healthy', label: tr('statefulsets.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-emerald-300' },
-          { state: 'idle', label: tr('statefulsets.stats.idle', 'Idle'), value: cards.idle, labelClass: 'text-slate-300' },
-          { state: 'degraded', label: tr('statefulsets.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-amber-300' },
-          { state: 'unavailable', label: tr('statefulsets.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-red-300' },
+          { state: null, label: tr('statefulsets.stats.total', 'Total'), value: cards.total, labelClass: 'text-fg-neutral-muted' },
+          { state: 'healthy', label: tr('statefulsets.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-fg-positive-contrast' },
+          { state: 'idle', label: tr('statefulsets.stats.idle', 'Idle'), value: cards.idle, labelClass: 'text-fg-neutral-muted' },
+          { state: 'degraded', label: tr('statefulsets.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-fg-warning-contrast' },
+          { state: 'unavailable', label: tr('statefulsets.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-fg-critical-contrast' },
         ]}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 lg:grid-cols-5 shrink-0"
+        className="grid grid-cols-2 md:grid-cols-5 shrink-0"
         testId="statefulsets-stat-cards"
       />
 

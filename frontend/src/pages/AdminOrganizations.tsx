@@ -1,24 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Member, AdminOrganization } from '@/services/api'
-import { Plus, Search, Trash2, Users, X } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { Plus, Trash2, Users } from '@/components/ui/icons'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionFailure } from '@/components/ActionFailure'
-import { ModalOverlay } from '@/components/ModalOverlay'
-import { ListPager } from '@/components/ListPager'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { Dialog } from '@/components/ui/Dialog'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableFillerRows, TableHead, Th, Td } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Callout } from '@/components/ui/Callout'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 import { failureText } from '@/utils/failureText'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { announceCreated, announceDeleted } from '@/services/createdNoticeStore'
 import { failureOf } from '@/hooks/useRefresh'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
 import { usePermission } from '@/hooks/usePermission'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useConfirm } from '@/services/confirm'
 import { pageOf } from '@/utils/listPages'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { teamsMatching } from './admin/adminListSearch'
-import { modalButton } from '@/components/modalStyles'
+import { Avatar } from '@/components/ui/Avatar'
 
 // Admin → Teams: the teams users pick from, each with its member count. The page is as high as the screen and the
 // list pages the teams, as many as fit (or the footer's fixed choice); the search reads every team's name.
@@ -37,8 +50,6 @@ export default function AdminOrganizations() {
   // Add pressed with no name: why, as the field was at the press, said under it until a name is typed; each press
   // draws the line anew, so a screen reader says it again
   const [nameProblem, setNameProblem] = useState<{ blank: boolean; press: number } | null>(null)
-  const nameId = useId()
-  const nameProblemId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const [selectedOrg, setSelectedOrg] = useState<AdminOrganization | null>(null)
 
@@ -111,9 +122,9 @@ export default function AdminOrganizations() {
     inputValue: string,
     setInputValue: (v: string) => void,
   ) => (
-    <div ref={containerRef} data-list-tall-head="" className="card flex-1 min-h-0 flex flex-col">
-      <h2 className="text-lg font-semibold text-ink shrink-0">{title}</h2>
-      <p className="mt-1 text-sm text-slate-400 shrink-0">{subtitle}</p>
+    <Card ref={containerRef} data-list-tall-head="" fill>
+      <h2 className="text-section-title text-fg-neutral shrink-0">{title}</h2>
+      <p className="mt-1 text-sm text-fg-neutral-muted shrink-0">{subtitle}</p>
 
       <form
         className="mt-4 shrink-0"
@@ -130,61 +141,58 @@ export default function AdminOrganizations() {
           createMutation.mutate({ type, name })
         }}
       >
-        <label htmlFor={nameId} className="field-label">
-          {tr('adminOrg.nameLabel', 'Team name')}
-        </label>
-        <div className="flex gap-2">
-          <input
-            id={nameId}
-            ref={nameRef}
-            value={inputValue}
-            maxLength={NAME_MAX}
-            onChange={(e) => {
-              setInputValue(e.target.value)
-              if (e.target.value.trim()) setNameProblem(null)
-              if (createMutation.isError) createMutation.reset()
-            }}
-            aria-invalid={nameProblem ? true : undefined}
-            aria-describedby={nameProblem ? nameProblemId : undefined}
-            className="field h-auto min-w-0 flex-1 self-stretch"
-            placeholder={tr('adminOrg.inputPlaceholder', 'Enter name...')}
-          />
-          <button
-            type="submit"
-            data-testid="team-add"
-            disabled={createMutation.isPending}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
-          >
-            <Plus className="w-4 h-4" />
-            {tr('adminOrg.add', 'Add')}
-          </button>
-        </div>
-      </form>
-      {nameProblem && (
-        <p key={nameProblem.press} id={nameProblemId} role="alert" data-testid="team-name-problem" className="mt-1 shrink-0 text-[11px] text-notice-text-failed">
-          {nameProblem.blank
+        <Field
+          label={tr('adminOrg.nameLabel', 'Team name')}
+          announce
+          problemKey={nameProblem?.press}
+          problemTestId="team-name-problem"
+          problem={nameProblem ? (nameProblem.blank
             ? tr('adminOrg.nameBlank', 'Enter a team name: spaces alone are not one.')
-            : tr('adminOrg.nameRequired', 'Enter a team name.')}
-        </p>
-      )}
+            : tr('adminOrg.nameRequired', 'Enter a team name.')) : undefined}
+        >
+          {(ids) => (
+          <div className="flex gap-2">
+            <TextField
+              {...ids}
+              ref={nameRef}
+              value={inputValue}
+              maxLength={NAME_MAX}
+              onChange={(e) => {
+                setInputValue(e.target.value)
+                if (e.target.value.trim()) setNameProblem(null)
+                if (createMutation.isError) createMutation.reset()
+              }}
+              className="h-auto min-w-0 flex-1 self-stretch"
+              placeholder={tr('adminOrg.inputPlaceholder', 'Enter name…')}
+            />
+            <ActionButton
+              variant="brandSolid"
+              type="submit"
+              data-testid="team-add"
+              loading={createMutation.isPending}
+              disabled={createMutation.isPending}
+              prefixIcon={<Plus className="w-4 h-4" />}
+            >
+              {tr('adminOrg.add', 'Add')}
+            </ActionButton>
+          </div>
+          )}
+        </Field>
+      </form>
 
-      <div className="search-field mt-3 shrink-0">
-        <Search />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          placeholder={tr('adminOrg.searchPlaceholder', 'Search teams by name...')}
-          aria-label={tr('adminOrg.searchPlaceholder', 'Search teams by name...')}
-          data-testid="teams-search"
-          className="field"
-        />
-      </div>
+      <SearchInput size="small"
+        className="mt-3 shrink-0"
+        value={search}
+        onValueChange={(v) => { setSearch(v); setPage(1) }}
+        placeholder={tr('adminOrg.searchPlaceholder', 'Search teams by name…')}
+        aria-label={tr('adminOrg.searchPlaceholder', 'Search teams by name…')}
+        data-testid="teams-search"
+      />
 
       {createMutation.isError && createMutation.variables?.type === type && (
-        <div role="alert" data-testid="team-add-error" className="callout callout-critical mt-2 shrink-0 break-words block">
+        <Callout tone="critical" role="alert" data-testid="team-add-error" className="mt-2 shrink-0">
           {tr('adminOrg.addError', 'Not added: {{reason}}', { reason: failureText(createMutation.error) })}
-        </div>
+        </Callout>
       )}
       {deleteMutation.isError && deleteMutation.variables?.type === type && (
         <ActionFailure error={deleteMutation.error} action="delete" testId="team-delete-error" className="mt-2 shrink-0" />
@@ -192,14 +200,14 @@ export default function AdminOrganizations() {
       <RefreshFailure failure={items.length ? failureOf(teamsError, teamsErrorAt) : null} className="mt-2" />
 
       <div ref={bodyRef} className="mt-4 overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm" data-testid="teams-table">
-          <thead ref={theadRef} className="text-slate-400">
-            <tr className="text-left">
-              <th className="px-4 py-2.5">{tr('adminOrg.col.name', 'Name')}</th>
-              <th className="px-4 py-2.5 w-14" />
+        <Table size="dense" className="!text-sm leading-4 [&_tr>*]:py-[9px] [&_tr>*:first-child]:pl-3.5" data-testid="teams-table">
+          <TableHead ref={theadRef}>
+            <tr>
+              <Th>{tr('adminOrg.col.name', 'Name')}</Th>
+              <Th width={56} />
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700/50">
+          </TableHead>
+          <TableBody>
         {shown.rows.map((item, idx) => {
           const sso = item.type === 'oidc_team'
           const memberCount = canListUsers
@@ -212,38 +220,36 @@ export default function AdminOrganizations() {
               key={item.id}
               data-testid={`team-row-${item.name}`}
               ref={idx === 0 ? firstRowRef : undefined}
-              className="hover:bg-slate-900/60 transition-colors"
+              className="hover:bg-bg-layer-basement/60 transition-colors"
             >
-              <td className="px-4 py-2.5">
-              <button
-                type="button"
+              <Td>
+              <LinkButton
+                tone="neutral"
+                size="sm"
                 onClick={() => setSelectedOrg(item)}
                 disabled={!canListUsers}
-                className="flex items-center gap-2 text-left text-sm link-button text-slate-200 disabled:cursor-default disabled:no-underline"
+                className="text-fg-neutral flex items-center gap-2 text-left"
                 title={canListUsers ? tr('adminOrg.viewMembers', 'View members') : ''}
               >
                 <span>{item.name}</span>
                 {sso && (
-                  <span
+                  <Badge
+                    tone="informative"
                     data-testid={`team-sso-${item.name}`}
                     title={tr('adminOrg.ssoTitle', 'Made from the sign-in group {{group}}', { group: item.external_id ?? '' })}
-                    className="badge badge-info"
                   >
                     {tr('adminOrg.sso', 'SSO')}
-                  </span>
+                  </Badge>
                 )}
                 {memberCount !== null && (
-                  <span className="badge badge-neutral gap-1">
-                    <Users className="w-3 h-3" />
-                    {memberCount}
-                  </span>
+                  <Badge icon={<Users />}>{memberCount}</Badge>
                 )}
-              </button>
-              </td>
-              <td className="px-4 py-2.5 text-right">
-              <button
-                type="button"
+              </LinkButton>
+              </Td>
+              <Td className="text-right">
+              <IconButton
                 data-testid={`team-delete-${item.name}`}
+                aria-label={tr('adminOrg.deleteTitle', 'Delete')}
                 onClick={async () => {
                   const ok = await confirm({
                     title: tr('adminOrg.deleteDialogTitle', 'Delete team'),
@@ -257,39 +263,36 @@ export default function AdminOrganizations() {
                   deleteMutation.mutate({ id: item.id, type: item.type })
                 }}
                 disabled={deleteMutation.isPending && deleteMutation.variables?.id === item.id}
-                className="btn-icon hover:text-red-400"
                 title={tr('adminOrg.deleteTitle', 'Delete')}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-              </td>
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+              />
+              </Td>
             </tr>
           )
         })}
             {items.length === 0 && (
-              <TableEmptyRow colSpan={TEAM_COLUMNS} resource="admin-teams" className="px-4 py-2 text-center text-sm text-slate-500" error={teamsError} onRetry={() => void readTeamsAgain()}>
+              <TableEmptyRow colSpan={TEAM_COLUMNS} resource="admin-teams" className="px-4 py-2 text-center text-sm text-fg-neutral-subtle" error={teamsError} onRetry={() => void readTeamsAgain()}>
                 {tr('adminOrg.empty', 'No items registered.')}
               </TableEmptyRow>
             )}
             {items.length > 0 && found.length === 0 && (
-              <TableEmptyRow colSpan={TEAM_COLUMNS} resource="admin-teams" searching className="px-4 py-2 text-center text-sm text-slate-500" />
+              <TableEmptyRow colSpan={TEAM_COLUMNS} resource="admin-teams" searching className="px-4 py-2 text-center text-sm text-fg-neutral-subtle" />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={TEAM_COLUMNS} cellClassName="py-2.5" />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - shown.rows.length} columnCount={TEAM_COLUMNS} cellClassName="py-2.5" />
+        </Table>
       </div>
       <ListPager columnsId="admin/organizations" currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="teams-pager" />
-    </div>
+    </Card>
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="shrink-0">
-        <h1 className="text-2xl font-medium text-ink">{tr('adminOrg.title', 'Team management')}</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          {tr('adminOrg.subtitle', 'Manage the list of Teams that users can select during registration.')}
-        </p>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="shrink-0"
+        title={tr('adminOrg.title', 'Teams')}
+        description={tr('adminOrg.subtitle', 'Manage the list of Teams that users can select during registration.')}
+      />
 
       {renderSection(
         tr('adminOrg.teamTitle', 'Team'),
@@ -301,95 +304,64 @@ export default function AdminOrganizations() {
       )}
 
       {selectedOrg && (
-        <ModalOverlay onClose={() => setSelectedOrg(null)}>
-          <div
-            className="dialog w-full max-w-2xl p-6 max-h-[80vh] flex flex-col"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700">
-                  <Users className="h-5 w-5 text-slate-400" />
-                </div>
-                <div>
-                  <h2 className="dialog-title break-all">{selectedOrg.name}</h2>
-                  {ssoSelected && selectedOrg.external_id && (
-                    <p className="text-xs text-slate-500 break-all">{tr('adminOrg.groupValue', 'Sign-in group: {{group}}', { group: selectedOrg.external_id })}</p>
-                  )}
-                  <p className="text-sm text-slate-400">
-                    {tr('adminOrg.teamMembers', 'Team members')}
-                    {!(ssoSelected && (ssoMembersLoading || ssoMembersError)) && <span className="ml-2 text-slate-500">({orgMembers.length})</span>}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOrg(null)}
-                className="btn-icon hit-area-40"
-                aria-label={tr('common.close', 'Close')}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-auto">
-              {ssoSelected && ssoMembersError ? (
-                <div role="alert" className="p-8 text-center text-sm text-red-200">
-                  {tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(ssoMembersError) })}
-                </div>
-              ) : ssoSelected && ssoMembersLoading ? (
-                <div className="p-8 text-center text-sm text-slate-500" data-testid="org-members-loading">
-                  {tr('adminOrg.membersLoading', 'Reading the members...')}
-                </div>
-              ) : orgMembers.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">
-                  {tr('adminOrg.noMembers', 'No members in this organization.')}
-                </div>
-              ) : (
-                <table className="w-full text-sm [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
-                  <thead className="bg-slate-800 sticky top-0 text-slate-400">
-                    <tr className="text-left text-slate-300">
-                      <th className="px-3 py-2.5">{tr('adminOrg.col.name', 'Name')}</th>
-                      <th className="px-3 py-2.5">{tr('adminOrg.col.email', 'Email')}</th>
-                      <th className="px-3 py-2.5">{tr('adminOrg.col.role', 'Role')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orgMembers.map((u) => (
-                      <tr key={u.id} className="border-t border-hairline text-slate-200">
-                        <td className="px-3 py-2.5">{u.name}</td>
-                        <td className="px-3 py-2.5 text-slate-400">{u.email ?? '-'}</td>
-                        <td className="px-3 py-2.5">
-                          <span className="badge badge-neutral">
-                            {u.role?.name ?? '-'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        <Dialog
+          size="mdl"
+          onClose={() => setSelectedOrg(null)}
+          body="scroll"
+          icon={<Users className="h-5 w-5 shrink-0 text-fg-neutral-muted" />}
+          title={<span className="break-all">{selectedOrg.name}</span>}
+          subtitle={
+            <>
+              {ssoSelected && selectedOrg.external_id && (
+                <span className="block break-all">{tr('adminOrg.groupValue', 'Sign-in group: {{group}}', { group: selectedOrg.external_id })}</span>
               )}
-            </div>
-            {ssoTruncated && (
-              <p className="mt-2 text-xs text-slate-400" data-testid="org-members-truncated">
-                {tr('adminOrg.membersTruncated', 'Showing {{shown}} of {{total}} members.', { shown: ssoMembers.length, total: ssoTotal })}
-              </p>
-            )}
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedOrg(null)}
-                className={modalButton.cancel}
-              >
-                {tr('adminOrg.close', 'Close')}
-              </button>
-            </div>
-          </div>
-        </ModalOverlay>
+              <span className="block">
+                {tr('adminOrg.teamMembers', 'Team members')}
+                {!(ssoSelected && (ssoMembersLoading || ssoMembersError)) && <span className="ml-2">({orgMembers.length})</span>}
+              </span>
+            </>
+          }
+          footer={
+            <ActionButton size="small" className="hit-area-40" onClick={() => setSelectedOrg(null)}>
+              {tr('adminOrg.close', 'Close')}
+            </ActionButton>
+          }
+        >
+          {ssoSelected && ssoMembersError ? (
+            <ResultSection size="small" tone="critical" title={tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(ssoMembersError) })} />
+          ) : ssoSelected && ssoMembersLoading ? (
+            <LoadingSection size={24} testId="org-members-loading" label={tr('adminOrg.membersLoading', 'Reading the members…')} />
+          ) : orgMembers.length === 0 ? (
+            <ResultSection size="small" title={tr('adminOrg.noMembers', 'No members in this organization.')} />
+          ) : (
+            <Table size="dense" className="!text-sm leading-4 [&_tr>*]:py-2.5 [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
+              <TableHead sticky>
+                <tr>
+                  <Th>{tr('adminOrg.col.name', 'Name')}</Th>
+                  <Th>{tr('adminOrg.col.email', 'Email')}</Th>
+                  <Th>{tr('adminOrg.col.role', 'Role')}</Th>
+                </tr>
+              </TableHead>
+              <TableBody divided={false}>
+                {orgMembers.map((u) => (
+                  <tr key={u.id} className="border-t border-stroke-neutral-muted text-fg-neutral">
+                    <Td><span className="flex items-center gap-2"><Avatar letter={u.name} size={24} />{u.name}</span></Td>
+                    <Td className="text-fg-neutral-muted">{u.email ?? '-'}</Td>
+                    <Td>
+                      <Badge>{u.role?.name ?? '-'}</Badge>
+                    </Td>
+                  </tr>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          {ssoTruncated && (
+            <p className="mt-2 text-xs text-fg-neutral-muted" data-testid="org-members-truncated">
+              {tr('adminOrg.membersTruncated', 'Showing {{shown}} of {{total}} members.', { shown: ssoMembers.length, total: ssoTotal })}
+            </p>
+          )}
+        </Dialog>
       )}
-    </div>
+    </PageShell>
   )
 }

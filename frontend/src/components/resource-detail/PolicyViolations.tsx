@@ -5,16 +5,19 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useAIContext } from '@/hooks/useAIContext'
 import { policyReportsEnabled } from '@/utils/features'
 import type { PolicyReportResult } from '@/services/api/types'
-import { InfoSection, NoneText } from './DetailCommon'
+import { InfoSection, SectionEmpty, SectionLoading, SectionFailed } from './DetailCommon'
 import { usePagination } from './usePagination'
 import { violationsNameTheResource, violationsQuery, violationsView } from './violationsView'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
 
 // "Policy violations": the fail / warn / error rows the cluster's policy reports hold about this
 // resource (a workload's rows include its pods; a namespaced resource's also come from the
 // ClusterPolicyReports naming it, a cluster-scoped resource's from those alone). Nothing is shown when the
 // feature is off or the cluster has no PolicyReport CRD; reports that could not be read say why.
 
-const RESULT_BADGE: Record<string, string> = { fail: 'badge-error', error: 'badge-error', warn: 'badge-warning' }
+const RESULT_TONE: Record<string, Tone> = { fail: 'critical', error: 'critical', warn: 'warning' }
 const NO_ROWS: PolicyReportResult[] = []
 
 export default function PolicyViolations({ kind, namespace, name, apiVersion }: { kind: string; namespace: string; name: string; apiVersion?: string }) {
@@ -52,27 +55,27 @@ export default function PolicyViolations({ kind, namespace, name, apiVersion }: 
   return (
     <InfoSection title="Policy violations">
       {selectorError && (
-        <p className="text-xs text-amber-300 mb-2" data-testid="policy-violations-selector-error">
+        <p className="text-xs text-fg-warning-contrast mb-2" data-testid="policy-violations-selector-error">
           {tr('policyReports.selectorError', 'Results that pick resources by label could not be checked against this object: {{error}}', { error: selectorError })}
         </p>
       )}
       {clusterReportsError && (
-        <p className="text-xs text-amber-300 mb-2" data-testid="policy-violations-cluster-error">
+        <p className="text-xs text-fg-warning-contrast mb-2" data-testid="policy-violations-cluster-error">
           {tr('policyReports.clusterReportsError', 'Results the cluster reports hold about this object are not listed: {{error}}', { error: clusterReportsError })}
         </p>
       )}
       {view.show === 'loading' ? (
-        <span className="text-slate-400 text-xs" data-testid="policy-violations-loading">{tr('common.loading', 'Loading...')}</span>
+        <SectionLoading testId="policy-violations-loading" label={tr('common.loading', 'Loading…')} />
       ) : view.show === 'error' ? (
-        <p className="text-xs text-red-400" data-testid="policy-violations-error">
-          {view.reason ? tr('policyReports.violationsError', 'Could not load the policy reports: {{error}}', { error: view.reason }) : tr('policyReports.loadError', 'Could not load the policy reports')}
-        </p>
+        <SectionFailed data-testid="policy-violations-error">
+          {view.reason ? tr('policyReports.violationsError', 'Could not load the policy reports: {{error}}', { error: view.reason }) : tr('policyReports.loadError', 'Could not load the policy reports. Try again.')}
+        </SectionFailed>
       ) : view.rows.length === 0 ? (
-        <div data-testid="policy-violations-none"><NoneText /></div>
+        <SectionEmpty data-testid="policy-violations-none" />
       ) : (
         <div className="overflow-x-auto" data-testid="policy-violations-list">
-          <table className="w-full min-w-[560px] text-xs" data-testid="policy-violations">
-            <thead className="text-slate-400">
+          <Table size="dense" className="min-w-[560px]" data-testid="policy-violations">
+            <TableHead>
               <tr>
                 <th className="text-left py-1 pr-3 font-medium">{tr('policyReports.table.result', 'Result')}</th>
                 <th className="text-left py-1 pr-3 font-medium">{tr('policyReports.table.policy', 'Policy')}</th>
@@ -80,19 +83,19 @@ export default function PolicyViolations({ kind, namespace, name, apiVersion }: 
                 {named && <th className="text-left py-1 pr-3 font-medium">{tr('policyReports.table.resource', 'Resource')}</th>}
                 <th className="text-left py-1 font-medium">{tr('policyReports.table.message', 'Message')}</th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
+            </TableHead>
+            <TableBody>
               {pagedRows.map((r, i) => (
-                <tr key={`${r.report}/${r.policy}/${r.rule}/${i}`} data-testid="policy-violation-row" className="text-slate-200 align-top">
-                  <td className="py-1.5 pr-3"><span className={`badge ${RESULT_BADGE[r.result] || 'badge-neutral'}`}>{tr(`policyReports.result.${r.result}`, r.result)}</span></td>
-                  <td className="py-1.5 pr-3 font-mono whitespace-nowrap">{r.policy}{r.rule ? <span className="text-slate-500">/{r.rule}</span> : null}</td>
+                <tr key={`${r.report}/${r.policy}/${r.rule}/${i}`} data-testid="policy-violation-row" className="text-fg-neutral align-top">
+                  <td className="py-1.5 pr-3"><Badge tone={RESULT_TONE[r.result]}>{tr(`policyReports.result.${r.result}`, r.result)}</Badge></td>
+                  <td className="py-1.5 pr-3 font-mono whitespace-nowrap">{r.policy}{r.rule ? <span className="text-fg-neutral-subtle">/{r.rule}</span> : null}</td>
                   <td className="py-1.5 pr-3">{r.severity || '-'}</td>
                   {named && <td className="py-1.5 pr-3 font-mono whitespace-nowrap">{r.kind}/{r.name}</td>}
-                  <td className="py-1.5 text-slate-300 break-words">{r.message || '-'}</td>
+                  <td className="py-1.5 text-fg-neutral break-words">{r.message || '-'}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {rowsNav}
         </div>
       )}

@@ -1,9 +1,11 @@
-import { Clock, LogOut } from 'lucide-react'
+import { Clock, LogOut } from '@/components/ui/icons'
 import { useNavigate } from 'react-router-dom'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { logoutSession } from '@/services/auth'
 import { useTranslation } from 'react-i18next'
+import { Box } from '@/components/ui/Box'
 
 export default function PendingApproval() {
   const navigate = useNavigate()
@@ -27,37 +29,37 @@ export default function PendingApproval() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.18),rgba(2,6,23,0))]" />
       </div>
 
-      <div className="relative w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/40 p-8 shadow-xl backdrop-blur-sm text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/10 border border-amber-500/20">
-          <Clock className="h-8 w-8 text-amber-400" />
+      <div className="relative w-full max-w-md rounded-3xl border border-stroke-neutral-faint bg-bg-layer-basement/40 p-8 shadow-xl backdrop-blur-sm text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-bg-warning-weak border border-stroke-warning-solid/20">
+          <Clock className="h-8 w-8 text-fg-warning" />
         </div>
 
-        <h1 className="mt-6 text-2xl font-bold text-white">
+        <h1 className="mt-6 text-screen-title text-white">
           {tr('pending.title', 'Waiting for approval')}
         </h1>
 
-        <p className="mt-3 text-sm text-slate-400 leading-relaxed">
+        <p className="mt-3 text-sm text-fg-neutral-muted leading-relaxed">
           {tr('pending.description', 'Your account has been created. An administrator needs to approve your account before you can access the service.')}
         </p>
 
-        <div className="mt-6 box px-4 py-3">
-          <p className="text-xs text-slate-400">
+        <Box padding="none" className="mt-6 px-4 py-3">
+          <p className="text-xs text-fg-neutral-muted">
             {viaSSO
               ? oidc?.roles_from_groups
                 ? tr('pending.ssoGroupHint', 'You signed in with single sign-on, and your role comes from your groups at the identity provider. Ask an administrator to add you to a group there, then sign out and sign in again.')
                 : tr('pending.ssoHint', 'You signed in with single sign-on. Once an administrator assigns your role, sign out and sign in again.')
-              : tr('pending.hint', 'Please contact your administrator to get your account approved.')}
+              : tr('pending.hint', 'Ask your administrator to approve your account.')}
           </p>
-        </div>
+        </Box>
 
-        <button
-          type="button"
+        <ActionButton
+          size="large"
           onClick={handleLogout}
-          className="btn btn-secondary mt-6 inline-flex items-center gap-2 text-sm"
+          className="mt-6"
+          prefixIcon={<LogOut className="h-4 w-4" />}
         >
-          <LogOut className="h-4 w-4" />
           {tr('pending.logout', 'Sign out')}
-        </button>
+        </ActionButton>
       </div>
     </div>
   )

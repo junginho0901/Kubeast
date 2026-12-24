@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -14,10 +15,9 @@ export function ChatColumns({ sidebar, children }: Props) {
 
   return (
     <div className="flex h-[calc(100vh-var(--app-bar-h,0px))] min-w-0 flex-col">
-      <div className="border-b border-hairline bg-slate-800 px-4 py-2 min-[1280px]:hidden">
-        <button
-          type="button"
-          className="btn btn-secondary inline-flex min-h-10 min-w-10 items-center gap-2 text-sm"
+      <div className="border-b border-stroke-neutral-muted bg-bg-layer-default px-4 py-2 min-[1280px]:hidden">
+        <ActionButton
+          className="min-h-10 min-w-10"
           aria-expanded={expanded}
           aria-controls="ai-chat-session-list"
           data-testid="chat-session-sidebar-toggle"
@@ -27,7 +27,7 @@ export function ChatColumns({ sidebar, children }: Props) {
             ? <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
             : <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />}
           {t(expanded ? 'aiChat.hideConversations' : 'aiChat.showConversations')}
-        </button>
+        </ActionButton>
       </div>
       <div className="flex min-h-0 min-w-0 flex-1">
         <div

@@ -2,10 +2,14 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ActionFailure } from '@/components/ActionFailure'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { ResultSection } from '@/components/ui/ResultSection'
 import { failureText } from '@/utils/failureText'
 import { api } from '@/services/api'
 import { formatScope } from '@/pages/account/apiKeyFormat'
 import { formatWhen } from '@/pages/admin/accessRequestFormat'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
+import { Divider } from '@/components/ui/Divider'
 
 // Admin → Users → detail: the user's API keys. An admin revokes but never
 // issues a key for someone else.
@@ -33,49 +37,50 @@ export default function UserApiKeys({ userID, canEdit, tr }: Props) {
 
   return (
     <div data-testid="admin-user-api-keys">
-      <h3 className="text-xs font-semibold text-slate-400 mb-2">{tr('apiKeys.admin.title', 'API keys')}</h3>
-      <div className="border-t border-hairline pt-3 space-y-3">
-        {revokedName && (
-          <p role="status" data-testid="admin-api-key-revoked" className="text-xs break-words text-notice-text-succeeded">{tr('apiKeys.revoked', 'Revoked: {{name}}', { name: revokedName })}</p>
-        )}
+      <h3 className="text-label-title text-fg-neutral-muted mb-2">{tr('apiKeys.admin.title', 'API keys')}</h3>
+      <div className="space-y-3">
+        <Divider className="mb-3" />
+        {revokedName && <SnackbarNotice message={tr('apiKeys.revoked', 'Revoked: {{name}}', { name: revokedName })} tone="positive" testId="admin-api-key-revoked" onShown={() => setRevokedName(null)} />}
         {keys.length === 0 ? (
           keysError
-            ? <p role="alert" data-testid="admin-api-keys-read-error" className="text-xs text-red-400 break-words">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(keysError) })}</p>
-            : <p className="text-xs text-slate-500">{tr('apiKeys.admin.empty', 'No API keys')}</p>
+            ? <ResultSection size="small" tone="critical" data-testid="admin-api-keys-read-error" title={tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(keysError) })} />
+            : <p className="text-xs text-fg-neutral-muted">{tr('apiKeys.admin.empty', 'No API keys.')}</p>
         ) : (
           keys.map((k) => (
             <div key={k.id}>
             <div className="flex items-center justify-between gap-3 text-sm" data-testid={`admin-api-key-${k.id}`}>
               <div className="min-w-0">
-                <div className="text-slate-200 break-all">
+                <div className="text-fg-neutral break-all">
                   <span className="font-medium">{k.name}</span>
-                  <span className="ml-2 font-mono text-xs text-slate-400">{k.key_prefix}…</span>
+                  <span className="ml-2 font-mono text-xs text-fg-neutral-muted">{k.key_prefix}…</span>
                 </div>
-                <div className="text-xs text-slate-400 break-words">
+                <div className="text-xs text-fg-neutral-muted break-words">
                   {formatScope(k, tr('apiKeys.allClusters', 'All clusters you can reach'))} · {k.role_ceiling} ·{' '}
                   {tr('apiKeys.expiresAt', 'expires {{time}}', { time: formatWhen(k.expires_at) })}
                 </div>
               </div>
               {canEdit &&
                 (confirm === k.id ? (
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
+                    variant="criticalSolid"
                     data-testid={`admin-api-key-revoke-confirm-${k.id}`}
+                    loading={revoke.isPending}
                     disabled={revoke.isPending}
                     onClick={() => revoke.mutate(k.id)}
-                    className="btn btn-danger btn-small shrink-0"
+                    className="shrink-0"
                   >
                     {tr('apiKeys.confirmRevoke', 'Revoke now')}
-                  </button>
+                  </ActionButton>
                 ) : (
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
                     data-testid={`admin-api-key-revoke-${k.id}`}
                     onClick={() => { revoke.reset(); setConfirm(k.id) }}
-                    className="btn-row shrink-0"
+                    className="shrink-0"
                   >
                     {tr('apiKeys.revoke', 'Revoke')}
-                  </button>
+                  </ActionButton>
                 ))}
             </div>
             {revoke.variables === k.id && <ActionFailure error={revoke.error} action="revoke" testId={`admin-api-key-error-${k.id}`} className="mt-1 text-xs" />}

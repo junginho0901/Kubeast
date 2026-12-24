@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ExternalLink, GitBranch, Loader2, RefreshCw, Search, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ExternalLink, GitBranch, RefreshCw, ShieldAlert } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { StatusFacets } from '@/components/StatusFacets'
 import { openOnPress } from '@/components/openOnPress'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -75,12 +84,12 @@ const COLUMNS: Record<string, Col[]> = {
   ],
 }
 
-const STAGE_TEXT: Record<string, string> = { critical: 'text-red-400', warning: 'text-yellow-400', unknown: 'text-slate-400', ok: '' }
+const STAGE_TEXT: Record<string, string> = { critical: 'text-fg-critical', warning: 'text-fg-warning', unknown: 'text-fg-neutral-muted', ok: '' }
 
 // Argo CD's Sync and Health read as state badges, as on the application's own screen
-const STAGE_BADGE: Record<string, string> = { critical: 'badge-error', warning: 'badge-warning', unknown: 'badge-neutral', ok: 'badge-success' }
+const STAGE_BADGE: Record<string, Tone> = { critical: 'critical', warning: 'warning', unknown: 'neutral', ok: 'positive' }
 
-function badgeOf(col: string, i: GitopsItem): string | null {
+function badgeOf(col: string, i: GitopsItem): Tone | null {
   if (col === 'sync') return STAGE_BADGE[i.sync_stage ?? 'unknown']
   if (col === 'health') return STAGE_BADGE[i.health_stage ?? 'unknown']
   return null
@@ -181,30 +190,32 @@ export default function GitopsPage() {
   const filtering = !!filters.search || Object.values(filters.chosen).some(Boolean)
 
   return (
-    <div className="flex h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] flex-col gap-4" data-testid="gitops-page">
-      <div className="page-head shrink-0 items-center">
-        <h1 className="flex items-center gap-3 text-3xl font-semibold text-ink">
-          <GitBranch aria-hidden className="h-7 w-7 text-slate-400" />
-          {title}
-        </h1>
-        <button type="button" onClick={refresh} disabled={refreshing} className="btn btn-secondary flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50">
-          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          {tr('gitopsPage.refresh', 'Refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]" data-testid="gitops-page">
+      <PageHead
+        className="shrink-0 items-center"
+        title={
+          <span className="flex items-center gap-3">
+            <GitBranch aria-hidden className="h-7 w-7 text-fg-neutral-muted" />
+            {title}
+          </span>
+        }
+        actions={
+          <ActionButton onClick={refresh} loading={refreshing} disabled={refreshing} prefixIcon={<RefreshCw className="h-4 w-4" />}>
+            {tr('gitopsPage.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure ?? refetchFailure} />
 
-      <div className="relative min-w-[min(100%,18rem)] shrink-0">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          type="text"
-          value={filters.search}
-          onChange={(e) => { setFilters({ ...filters, search: e.target.value }); setPage(1) }}
-          placeholder={tr('gitopsPage.search', 'Search by name, namespace or project...')}
-          className="field w-full pl-10 pr-4"
-        />
-      </div>
+      <SearchInput
+        size="small"
+        className="min-w-[min(100%,18rem)] shrink-0"
+        value={filters.search}
+        onValueChange={(search) => { setFilters({ ...filters, search }); setPage(1) }}
+        placeholder={tr('gitopsPage.search', 'Search by name, namespace or project…')}
+        aria-label={tr('gitopsPage.search', 'Search by name, namespace or project…')}
+      />
 
       {list && !absent && !unread && (
         <div className="flex shrink-0 flex-wrap gap-x-6 gap-y-2">
@@ -222,51 +233,51 @@ export default function GitopsPage() {
       )}
 
       {noticeLines.length > 0 && (
-        <div role="status" data-testid="gitops-notice" className="callout callout-warning block shrink-0 space-y-1 px-4 py-3">
+        <Callout tone="warning" role="status" data-testid="gitops-notice" className="shrink-0 space-y-1">
           {noticeLines.map((line) => (
             <p key={line.text} data-testid={line.testId} className="flex items-start gap-3">
-              {line.icon === 'shield' ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />}
+              {line.icon === 'shield' ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-fg-warning-contrast" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-fg-warning-contrast" />}
               <span className="min-w-0 break-words">{line.text}</span>
             </p>
           ))}
-        </div>
+        </Callout>
       )}
 
       {list?.truncated && (
-        <p data-testid="gitops-truncated" className="shrink-0 text-sm text-slate-400">
+        <p data-testid="gitops-truncated" className="shrink-0 text-sm text-fg-neutral-muted">
           {tr('gitopsPage.truncated', 'Only the first {{count}} objects are listed.', { count: list.total })}
         </p>
       )}
       {list && !live && !absent && !unread && (
-        <p data-testid="gitops-not-live" className="shrink-0 text-sm text-slate-400">
+        <p data-testid="gitops-not-live" className="shrink-0 text-sm text-fg-neutral-muted">
           {tr('gitopsPage.notLive', 'This list does not update by itself past {{max}} objects. Use Refresh.', { max: LIVE_MAX })}
         </p>
       )}
 
-      <div ref={containerRef} className="card flex min-h-0 flex-1 flex-col">
+      <Card ref={containerRef} fill>
         <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-auto">
-          <table className="w-full min-w-[900px] table-fixed text-sm">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table fixed minWidth={900}>
+            <TableHead ref={theadRef}>
               <tr>
-                <th data-col="namespace" className="col-low w-[160px] px-4 py-3 text-left">{tr('gitopsPage.col.namespace', 'Namespace')}</th>
-                <th data-col="name" className="px-4 py-3 text-left">{tr('gitopsPage.col.name', 'Name')}</th>
+                <Th data-col="namespace" low width={160}>{tr('gitopsPage.col.namespace', 'Namespace')}</Th>
+                <Th data-col="name">{tr('gitopsPage.col.name', 'Name')}</Th>
                 {columns.map((c) => (
-                  <th key={c.key} data-col={c.key} className="px-4 py-3 text-left">{tr(c.label, c.defaultLabel)}</th>
+                  <Th key={c.key} data-col={c.key}>{tr(c.label, c.defaultLabel)}</Th>
                 ))}
-                <th data-col="age" className="col-low w-[100px] px-4 py-3 text-left">{tr('gitopsPage.col.age', 'Age')}</th>
+                <Th data-col="age" low width={100}>{tr('gitopsPage.col.age', 'Age')}</Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {paged.map((i, idx) => (
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={`${i.plural}.${i.group}/${i.namespace || '-'}/${i.name}`}
                   data-stage={stageOf(i)}
-                  className="cursor-pointer text-slate-200 hover:bg-slate-800/60"
+                  className="cursor-pointer text-fg-neutral hover:bg-bg-layer-default/60"
                   {...openOnPress(() => openRow(i))}
                 >
                   <td className="col-low px-4 py-3 font-mono text-xs" title={i.namespace}>{i.namespace || '-'}</td>
-                  <td className="px-4 py-3 font-medium text-ink">
+                  <td className="px-4 py-3 font-medium text-fg-neutral">
                     <span className="flex items-center gap-2">
                       <span className="block truncate" title={i.name}>{i.name}</span>
                       {tool.id === 'argocd' && argoLink(argoCfg, i) && (
@@ -277,7 +288,7 @@ export default function GitopsPage() {
                           data-testid="gitops-argo-link"
                           aria-label={tr('gitopsPage.openInArgo', 'Open {{name}} in Argo CD', { name: i.name })}
                           onClick={(e) => e.stopPropagation()}
-                          className="-m-[4px] inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-sm text-slate-400 hover:text-ink"
+                          className="-m-[4px] inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-sm text-fg-neutral-muted hover:text-fg-neutral"
                         >
                           <ExternalLink aria-hidden className="h-4 w-4" />
                         </a>
@@ -287,49 +298,41 @@ export default function GitopsPage() {
                   {columns.map((c) => {
                     const text = c.cell(i, tr)
                     const badge = text ? badgeOf(c.key, i) : null
-                    return <td key={c.key} className={`px-4 py-3 font-mono text-xs ${stageClass(c.key, i)}`}><span className={badge ? `badge ${badge}` : 'block truncate'} title={text}>{text}</span></td>
+                    return <td key={c.key} className={`px-4 py-3 font-mono text-xs ${stageClass(c.key, i)}`}>{badge ? <Badge tone={badge} title={text}>{text}</Badge> : <span className="block truncate" title={text}>{text}</span>}</td>
                   })}
                   <td className="col-low px-4 py-3 font-mono text-xs">{i.created_at ? formatAge(i.created_at) : ''}</td>
                 </tr>
               ))}
-              {query.isLoading && (
-                <tr>
-                  <td colSpan={colCount} className="px-4 py-10 text-center text-slate-400">
-                    <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{tr('common.loading', 'Loading...')}</span>
-                  </td>
-                </tr>
-              )}
+              {query.isLoading && <TableSkeletonRows columns={colCount} label={tr('common.loading', 'Loading…')} />}
               {!query.isLoading && refused && (
-                <tr><td colSpan={colCount} data-testid="gitops-refused" className="px-4 py-6 text-center text-notice-text-empty">{tr('gitopsPage.refused', 'You do not have permission to view this list: {{reason}}', { reason: refused })}</td></tr>
+                <TableEmptyRow colSpan={colCount} testId="gitops-refused">{tr('gitopsPage.refused', 'You do not have permission to view this list: {{reason}}', { reason: refused })}</TableEmptyRow>
               )}
               {!query.isLoading && readFailure && !readFailure.refused && !list && (
-                <tr><td colSpan={colCount} data-testid="gitops-failed-read" className="px-4 py-6 text-center text-notice-text-empty">{tr('gitopsPage.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(query.error) })}</td></tr>
+                <TableEmptyRow colSpan={colCount} testId="gitops-failed-read">{tr('gitopsPage.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(query.error) })}</TableEmptyRow>
               )}
               {absent && (
-                <tr><td colSpan={colCount} data-testid="gitops-not-installed" className="px-4 py-6 text-center text-notice-text-empty">{tr('common.notInstalledEmpty', '{{resource}} is not installed on this cluster (no CustomResourceDefinition).', { resource: String(title) })}</td></tr>
+                <TableEmptyRow colSpan={colCount} testId="gitops-not-installed">{tr('common.notInstalledEmpty', '{{resource}} is not installed on this cluster (no CustomResourceDefinition).', { resource: String(title) })}</TableEmptyRow>
               )}
               {unread && (
-                <tr>
-                  <td colSpan={colCount} data-testid="gitops-not-read" className="px-4 py-6 text-center text-notice-text-empty">
-                    {list!.kinds.filter((k) => k.served).map((k) => (
+                <TableEmptyRow colSpan={colCount} testId="gitops-not-read">
+                  {list!.kinds.filter((k) => k.served).map((k) => (
                       <span key={k.crd} className="block">
                         {k.forbidden
                           ? tr('common.forbiddenEmpty', 'You do not have permission to view {{resource}} in this cluster.', { resource: k.kind })
                           : tr('gitopsPage.kindFailed', 'Could not read {{resource}}: {{reason}}', { resource: k.kind, reason: k.error ?? '' })}
                       </span>
                     ))}
-                  </td>
-                </tr>
+                </TableEmptyRow>
               )}
               {list && !absent && !unread && visible.length === 0 && (
-                <tr><td colSpan={colCount} data-testid="gitops-empty" className="px-4 py-6 text-center text-notice-text-empty">{filtering ? tr('common.noSearchResults', 'No results found.') : tr('common.listEmpty', 'No items.')}</td></tr>
+                <TableEmptyRow colSpan={colCount} testId="gitops-empty">{filtering ? tr('common.noSearchResults', 'No results found.') : tr('common.listEmpty', 'No items.')}</TableEmptyRow>
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={colCount} />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - paged.length} columnCount={colCount} />
+          </Table>
         </div>
         <ListPager columnsId={`gitops/${tool.id}`} currentPage={page} totalPages={totalPages} total={visible.length} rowsPerPage={rowsPerPage} onPageChange={setPage} />
-      </div>
-    </div>
+      </Card>
+    </PageShell>
   )
 }

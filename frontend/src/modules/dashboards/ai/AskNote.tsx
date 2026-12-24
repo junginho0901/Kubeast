@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy } from '@/components/ui/icons'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
 import { useCluster } from '@/contexts/ClusterContext'
 import { uiLang } from '@/utils/uiLang'
 import { pressNote, type NoteRequestInput } from './noteRequest'
@@ -68,25 +70,25 @@ export default function AskNote({ request, label, testId, card = false, disabled
   return (
     <div className="flex flex-col gap-1" data-testid={`${testId}-box`}>
       <div>
-        <button type="button" className="btn-row" disabled={busy || disabled} onClick={() => void press()} data-testid={testId}>{label}</button>
+        <ActionButton size="xsmall" loading={busy} disabled={busy || disabled} onClick={() => void press()} data-testid={testId}>{label}</ActionButton>
       </div>
-      {busy && <p className="text-xs text-slate-400" role="status">{t('dashboards.ai.working')}</p>}
-      {failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid={`${testId}-failure`}>{failure}</p>}
-      {text && !card && <p className="whitespace-pre-wrap text-sm text-ink [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</p>}
-      {text && !card && onUse && <div><button type="button" className="btn-row" onClick={() => onUse(text)} data-testid={`${testId}-use`}>{t('dashboards.ai.cells.use')}</button></div>}
+      {busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
+      {failure && <p role="alert" className="text-xs text-fg-critical" data-testid={`${testId}-failure`}>{failure}</p>}
+      {text && !card && <p className="whitespace-pre-wrap text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</p>}
+      {text && !card && onUse && <div><ActionButton size="xsmall" onClick={() => onUse(text)} data-testid={`${testId}-use`}>{t('dashboards.ai.cells.use')}</ActionButton></div>}
       {text && card && (
-        <div className="box p-2" data-testid={`${testId}-card`}>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs text-ink [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</pre>
-          <button
-            type="button" className="btn-row mt-1"
+        <Box padding="sm" data-testid={`${testId}-card`}>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs text-fg-neutral [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</pre>
+          <ActionButton
+            size="xsmall" className="mt-1"
+            prefixIcon={copied ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Copy aria-hidden className="h-3.5 w-3.5" />}
             onClick={() => { void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined) }}
             data-testid={`${testId}-copy`}
           >
-            {copied ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Copy aria-hidden className="h-3.5 w-3.5" />}
             {copied ? t('dashboards.ai.cells.copied') : t('dashboards.ai.cells.copyDraft')}
-          </button>
-          <p className="mt-1 text-xs text-slate-400">{t('dashboards.ai.cells.draftNote')}</p>
-        </div>
+          </ActionButton>
+          <p className="mt-1 text-xs text-fg-neutral-muted">{t('dashboards.ai.cells.draftNote')}</p>
+        </Box>
       )}
       {(text || failure) && <TokenLine estimate={estimate} usage={answer?.usage} model={answer?.model} />}
     </div>

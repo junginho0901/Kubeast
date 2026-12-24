@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
+import { Accordion } from '@/components/ui/Accordion'
+import { Card } from '@/components/ui/Card'
 import type { Finding, ImportReport } from './model'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 // What an import did with the Grafana document, as the service reports it: how many panels, what it changed to draw
 // (adjusted), what the console does not draw yet (unsupported, kept), what it left out (dropped) and what it keeps
@@ -8,17 +11,17 @@ import type { Finding, ImportReport } from './model'
 export default function ImportReportView({ report, renamedFrom, name }: { report: ImportReport; renamedFrom?: string; name?: string }) {
   const { t } = useTranslation()
   return (
-    <section aria-label={t('dashboards.import.report')} className="card flex flex-col gap-3 p-4! text-sm" data-testid="import-report">
-      <h2 className="text-base font-semibold text-ink">{t('dashboards.import.report')}</h2>
-      <p className="text-slate-400" data-testid="import-report-summary">
+    <Card as="section" aria-label={t('dashboards.import.report')} className="flex flex-col gap-3 text-sm" data-testid="import-report">
+      <h2 className="text-card-title text-fg-neutral">{t('dashboards.import.report')}</h2>
+      <p className="text-fg-neutral-muted" data-testid="import-report-summary">
         {t('dashboards.import.summary', { panels: report.panels, adjusted: report.adjusted.length, unsupported: report.unsupported.length, dropped: report.dropped.length, preserved: report.preserved.length })}
       </p>
-      {renamedFrom && name && <p className="text-notice-text-warning" data-testid="import-renamed">{t('dashboards.import.renamed', { from: renamedFrom, name })}</p>}
+      {renamedFrom && name && <p className="text-fg-warning-contrast" data-testid="import-renamed">{t('dashboards.import.renamed', { from: renamedFrom, name })}</p>}
       <Findings title={t('dashboards.import.adjusted')} hint={t('dashboards.import.adjustedHint')} items={report.adjusted} testId="import-adjusted" />
       <Findings title={t('dashboards.import.unsupported')} hint={t('dashboards.import.unsupportedHint')} items={report.unsupported} testId="import-unsupported" />
       <Paths title={t('dashboards.import.dropped')} hint={t('dashboards.import.droppedHint')} paths={report.dropped} testId="import-dropped" open />
       <Paths title={t('dashboards.import.preserved')} hint={t('dashboards.import.preservedHint')} paths={report.preserved} testId="import-preserved" />
-    </section>
+    </Card>
   )
 }
 
@@ -26,16 +29,16 @@ function Findings({ title, hint, items, testId }: { title: string; hint: string;
   const { t } = useTranslation()
   return (
     <div data-testid={testId}>
-      <h3 className="text-sm font-medium text-ink">{title} ({items.length})</h3>
-      <p className="text-xs text-slate-400">{hint}</p>
+      <h3 className="text-subsection-title text-fg-neutral">{title} ({items.length})</h3>
+      <p className="text-xs text-fg-neutral-muted">{hint}</p>
       {items.length === 0
-        ? <p className="text-xs text-slate-400">{t('common.none', 'None')}</p>
+        ? <p className="text-xs text-fg-neutral-muted">{t('common.none', 'None')}</p>
         : (
-          <ul className="mt-1 flex max-h-64 flex-col gap-1 overflow-y-auto text-xs" tabIndex={0} aria-label={title}>
+          <ScrollFog as="ul" className="mt-1 flex max-h-64 flex-col gap-1 text-xs" tabIndex={0} aria-label={title}>
             {items.map((f, i) => (
-              <li key={`${f.path}-${i}`} className="[overflow-wrap:anywhere]"><code className="font-mono text-slate-400">{f.path}</code> <span className="text-slate-100">{f.reason}</span></li>
+              <li key={`${f.path}-${i}`} className="[overflow-wrap:anywhere]"><code className="font-mono text-fg-neutral-muted">{f.path}</code> <span className="text-fg-neutral">{f.reason}</span></li>
             ))}
-          </ul>
+          </ScrollFog>
         )}
     </div>
   )
@@ -44,16 +47,15 @@ function Findings({ title, hint, items, testId }: { title: string; hint: string;
 function Paths({ title, hint, paths, testId, open }: { title: string; hint: string; paths: string[]; testId: string; open?: boolean }) {
   const { t } = useTranslation()
   return (
-    <details open={open || undefined} className="disclosure px-3 open:pb-2" data-testid={testId}>
-      <summary className="-mx-3 text-ink">{title} ({paths.length})</summary>
-      <p className="text-xs text-slate-400">{hint}</p>
+    <Accordion title={`${title} (${paths.length})`} defaultOpen={open} data-testid={testId}>
+      <p className="text-xs text-fg-neutral-muted">{hint}</p>
       {paths.length === 0
-        ? <p className="text-xs text-slate-400">{t('common.none', 'None')}</p>
+        ? <p className="text-xs text-fg-neutral-muted">{t('common.none', 'None')}</p>
         : (
-          <ul className="mt-1 flex max-h-64 flex-col gap-0.5 overflow-y-auto font-mono text-xs text-slate-400" tabIndex={0} aria-label={title}>
+          <ScrollFog as="ul" className="mt-1 flex max-h-64 flex-col gap-0.5 font-mono text-xs text-fg-neutral-muted" tabIndex={0} aria-label={title}>
             {paths.map((p, i) => <li key={`${p}-${i}`} className="[overflow-wrap:anywhere]">{p}</li>)}
-          </ul>
+          </ScrollFog>
         )}
-    </details>
+    </Accordion>
   )
 }

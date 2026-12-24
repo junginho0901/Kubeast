@@ -14,6 +14,7 @@ vi.mock('@tanstack/react-query', () => ({
 vi.mock('../api', () => ({ dashboardsApi: api, queryApi: {}, QUERY_BASE: '/obs' }))
 
 import AddToDashboardDialog from './AddToDashboardDialog'
+import { Field } from '@/components/ui/Field'
 import { addToDashboard, saveFailure, targetsFor } from './addToDashboard'
 import type { Dashboard, DashboardSummary, Panel } from '../model'
 
@@ -105,6 +106,9 @@ describe('the window', () => {
   }))
   const byTestId = (id: string) => elementsOf(draw(), (p) => p['data-testid'] === id)
   const frame = () => elementsOf(draw(), (p) => p.testId === 'explore-add-dialog')[0].props
+  // a Field hands its control to a function: draw it to reach the box inside
+  const inField = (id: string) => elementsOf(draw(), (_p, type) => type === Field)
+    .flatMap((f) => elementsOf((f.props.children as (ids: { id: string }) => unknown)({ id: 'f' }), (p) => p['data-testid'] === id))[0]
   const call = (el: { props: Record<string, unknown> }, handler: string, arg: unknown = {}) => (el.props[handler] as (e: unknown) => unknown)(arg)
   const settle = () => new Promise((r) => setTimeout(r, 5))
 
@@ -117,8 +121,8 @@ describe('the window', () => {
     expect(save().props.disabled).toBe(true)
     const target = byTestId('explore-add-target')
     expect(target).toHaveLength(1)
-    call(target[0], 'onClick')
-    call(byTestId('explore-add-panel-title')[0], 'onChange', { target: { value: 'Pods up' } })
+    call(target[0], 'onPress')
+    call(inField('explore-add-panel-title'), 'onChange', { target: { value: 'Pods up' } })
     expect(save().props.disabled).toBe(false)
     call(save(), 'onClick')
     expect(textsOf(save())).toEqual(['dashboards.explore.add.adding'])
@@ -139,7 +143,7 @@ describe('the window', () => {
     api.create.mockRejectedValueOnce(refused(403, 'You do not hold resource.dashboard.write on cluster kind-a'))
     expect(textsOf(byTestId('explore-add-no-targets'))).toEqual(['dashboards.explore.add.noDashboards'])
     call(elementsOf(draw(), (p) => Array.isArray(p.options))[0], 'onChange', 'new')
-    call(byTestId('explore-add-new-title')[0], 'onChange', { target: { value: 'Pods' } })
+    call(inField('explore-add-new-title'), 'onChange', { target: { value: 'Pods' } })
     call(byTestId('explore-add-save')[0], 'onClick')
     await settle()
     expect(textsOf(byTestId('explore-add-failed'))).toEqual(['dashboards.explore.add.failed {"reason":"You do not hold resource.dashboard.write on cluster kind-a"}'])

@@ -1,8 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Card } from '@/components/ui/Card'
+import { PageHead } from '@/components/ui/PageHead'
+import { TextField, Textarea } from '@/components/ui/TextField'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FileUp } from 'lucide-react'
+import { FileUp } from '@/components/ui/icons'
 
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
@@ -11,9 +15,8 @@ import { dashboardsApi, queryApi } from './api'
 import { missingOfImport } from './importMissing'
 import type { Dashboard, ImportInput } from './model'
 import { Field, ServiceProblems } from './edit/fields'
-import { areaClass, inputClass } from './edit/formText'
 import { FieldSelect, Segmented } from './edit/controls'
-import FilePicker from './edit/FilePicker'
+import FilePicker from '@/components/ui/FilePicker'
 import GrafanaComImport from './GrafanaComImport'
 import ImportReportView from './ImportReportView'
 import { importLayer } from './screenLayers'
@@ -142,29 +145,30 @@ export default function DashboardImportPage() {
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-4" data-testid="dashboard-import">
-      <Link to="/dashboards" className="link-button w-fit text-xs">{t('dashboards.view.back')}</Link>
-      <div className="page-head items-center">
-        <div>
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <FileUp aria-hidden className="h-7 w-7 text-slate-400" />
+      <LinkButton to="/dashboards" size="xs" className="w-fit">{t('dashboards.view.back')}</LinkButton>
+      <PageHead
+        className="items-center"
+        title={(
+          <span className="flex items-center gap-3">
+            <FileUp aria-hidden className="h-7 w-7 text-fg-neutral-muted" />
             {t('dashboards.import.title')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{t('dashboards.import.subtitle')}</p>
-        </div>
-      </div>
+          </span>
+        )}
+        description={t('dashboards.import.subtitle')}
+      />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Field label={t('dashboards.import.file')} hint={fileName ? t('dashboards.import.fileChosen', { name: fileName }) : t('dashboards.import.fileHint')}>
           {(ids) => <FilePicker ids={ids} accept="application/json,.json" onFile={(f) => void onFile(f)} name={fileName} testId="import-file" />}
         </Field>
         <Field label={t('dashboards.import.name')} hint={t('dashboards.import.nameHint')}>
-          {(ids) => <input {...ids} type="text" value={fields.name} maxLength={63} onChange={(e) => set({ name: e.target.value })} className={`${inputClass} font-mono`} />}
+          {(ids) => <TextField {...ids} value={fields.name} maxLength={63} onChange={(e) => set({ name: e.target.value })} mono className="w-full min-w-0" />}
         </Field>
         <Field label={t('dashboards.import.paste')} className="md:col-span-2">
-          {(ids) => <textarea {...ids} rows={10} value={text} onChange={(e) => { setText(e.target.value); setFileName(''); reset() }} className={areaClass} spellCheck={false} data-testid="import-text" />}
+          {(ids) => <Textarea {...ids} mono rows={10} value={text} onChange={(e) => { setText(e.target.value); setFileName(''); reset() }} className="w-full min-w-0" spellCheck={false} data-testid="import-text" />}
         </Field>
         <Field label={t('dashboards.edit.settings.folder')}>
-          {(ids) => <input {...ids} type="text" value={fields.folder} maxLength={100} onChange={(e) => set({ folder: e.target.value })} className={inputClass} />}
+          {(ids) => <TextField {...ids} value={fields.folder} maxLength={100} onChange={(e) => set({ folder: e.target.value })} className="w-full min-w-0" />}
         </Field>
         <Field label={t('dashboards.list.colCluster')} hint={t('dashboards.import.clusterHint')}>
           {(ids) => (
@@ -178,7 +182,7 @@ export default function DashboardImportPage() {
           )}
         </Field>
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-semibold text-ink">{t('dashboards.list.colVisibility')}</span>
+          <span className="text-xs font-semibold text-fg-neutral">{t('dashboards.list.colVisibility')}</span>
           <Segmented
             label={t('dashboards.list.colVisibility')}
             value={fields.visibility}
@@ -187,7 +191,7 @@ export default function DashboardImportPage() {
           />
         </div>
         <Field label={t('dashboards.edit.message')}>
-          {(ids) => <input {...ids} type="text" value={fields.message} maxLength={MAX_MESSAGE} onChange={(e) => set({ message: e.target.value })} className={inputClass} placeholder={t('dashboards.import.messageHint')} />}
+          {(ids) => <TextField {...ids} value={fields.message} maxLength={MAX_MESSAGE} onChange={(e) => set({ message: e.target.value })} className="w-full min-w-0" placeholder={t('dashboards.import.messageHint')} />}
         </Field>
       </div>
 
@@ -199,18 +203,18 @@ export default function DashboardImportPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-secondary" onClick={() => void runCheck()} disabled={busy !== null} data-testid="import-check">
-          {busy === 'check' ? t('dashboards.import.checking') : t('dashboards.import.check')}
-        </button>
-        <button type="button" className="btn btn-primary" onClick={() => void runIt()} disabled={busy !== null} data-testid="import-run">
-          {busy === 'import' ? t('dashboards.import.importing') : t('dashboards.import.run')}
-        </button>
+        <ActionButton onClick={() => void runCheck()} loading={busy === 'check'} disabled={busy !== null} data-testid="import-check">
+          {t('dashboards.import.check')}
+        </ActionButton>
+        <ActionButton variant="brandSolid" onClick={() => void runIt()} loading={busy === 'import'} disabled={busy !== null} data-testid="import-run">
+          {t('dashboards.import.run')}
+        </ActionButton>
       </div>
 
       {boxes.length > 0 && (
-        <fieldset className="card flex flex-col gap-2 p-3!" data-testid="import-inputs">
-          <legend className="px-1 text-sm font-medium text-ink">{t('dashboards.import.inputs', 'Values this file asks for')}</legend>
-          <p className="text-xs text-slate-400">{t('dashboards.import.inputsHint', 'The file was shared without these values. The boxes hold its defaults.')}</p>
+        <Card as="fieldset" padding="sm" className="flex flex-col gap-2" data-testid="import-inputs">
+          <legend className="px-1 text-sm font-medium text-fg-neutral">{t('dashboards.import.inputs', 'Values this file asks for')}</legend>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.import.inputsHint', 'The file was shared without these values. The boxes hold its defaults.')}</p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {boxes.map((b) => {
               const value = inputValue(b, edited)
@@ -218,27 +222,27 @@ export default function DashboardImportPage() {
                 <Field key={b.name} label={b.label || b.name} hint={b.description || undefined}>
                   {(ids) => (
                     <>
-                      <input {...ids} type="text" value={value} maxLength={1000} onChange={(e) => setEdited((m) => ({ ...m, [b.name]: e.target.value }))} className={`${inputClass} font-mono`} data-testid={`import-input-${b.name}`} />
-                      {b.used && value === '' && <p className="text-xs text-notice-text-warning" data-testid={`import-input-empty-${b.name}`}>{t('dashboards.import.inputEmpty', { name: b.name, defaultValue: 'No value: panels that use {{name}} stay empty' })}</p>}
+                      <TextField {...ids} value={value} maxLength={1000} onChange={(e) => setEdited((m) => ({ ...m, [b.name]: e.target.value }))} mono className="w-full min-w-0" data-testid={`import-input-${b.name}`} />
+                      {b.used && value === '' && <p className="text-xs text-fg-warning-contrast" data-testid={`import-input-empty-${b.name}`}>{t('dashboards.import.inputEmpty', { name: b.name, defaultValue: 'No value: panels that use {{name}} stay empty.' })}</p>}
                     </>
                   )}
                 </Field>
               )
             })}
           </div>
-          {staleInputs && <p role="status" className="text-xs text-notice-text-warning" data-testid="import-inputs-stale">{t('dashboards.import.inputsStale', 'The check below is of the earlier values')}</p>}
-        </fieldset>
+          {staleInputs && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="import-inputs-stale">{t('dashboards.import.inputsStale', 'The check below is of the earlier values.')}</p>}
+        </Card>
       )}
-      {localText && <p role="alert" className="text-sm text-notice-text-failed" data-testid="import-local">{localText}</p>}
+      {localText && <p role="alert" className="text-sm text-fg-critical" data-testid="import-local">{localText}</p>}
       <PreviewResult check={check} missing={missing} />
       <ImportResult result={result} />
       {imported && (
         <div className="flex flex-col gap-3" data-testid="import-done">
-          <p role="status" className="text-sm text-notice-text-succeeded">{t('dashboards.import.imported', { title: imported.dashboard.metadata.title })}</p>
-          {imported.report.locked && <p role="status" className="text-sm text-notice-text-warning" data-testid="import-locked">{t('dashboards.import.locked', 'Imported locked. Unlock it in Settings to edit.')}</p>}
+          <p role="status" className="text-sm text-fg-positive-contrast">{t('dashboards.import.imported', { title: imported.dashboard.metadata.title })}</p>
+          {imported.report.locked && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="import-locked">{t('dashboards.import.locked', 'Imported locked. Unlock it in Settings to edit.')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Link to={`/dashboards/${encodeURIComponent(importedId)}`} className="btn-row" data-testid="import-open">{t('dashboards.import.open')}</Link>
-            <Link to={`/dashboards/${encodeURIComponent(importedId)}/edit`} className="btn-row" data-testid="import-edit">{t('dashboards.view.edit')}</Link>
+            <LinkActionButton to={`/dashboards/${encodeURIComponent(importedId)}`} size="xsmall" data-testid="import-open">{t('dashboards.import.open')}</LinkActionButton>
+            <LinkActionButton to={`/dashboards/${encodeURIComponent(importedId)}/edit`} size="xsmall" data-testid="import-edit">{t('dashboards.view.edit')}</LinkActionButton>
           </div>
           <ImportReportView report={imported.report} renamedFrom={imported.renamed_from} name={imported.dashboard.metadata.name} />
         </div>
@@ -254,18 +258,18 @@ const hasQueries = (doc: Dashboard) => Object.values(doc.spec.panels ?? {}).some
 export function PreviewResult({ check, missing }: { check: PreviewOutcome | null; missing?: MissingShown | null }) {
   const { t } = useTranslation()
   if (!check) return null
-  if (check.kind === 'noPreview') return <p role="status" className="text-sm text-slate-400" data-testid="import-no-preview">{t('dashboards.import.noPreview')}</p>
-  if (check.kind !== 'preview') return <p role="alert" className="text-sm text-notice-text-failed" data-testid="import-check-failed">{t('dashboards.import.checkFailed', { reason: check.reason })}</p>
+  if (check.kind === 'noPreview') return <p role="status" className="text-sm text-fg-neutral-muted" data-testid="import-no-preview">{t('dashboards.import.noPreview')}</p>
+  if (check.kind !== 'preview') return <p role="alert" className="text-sm text-fg-critical" data-testid="import-check-failed">{t('dashboards.import.checkFailed', { reason: check.reason })}</p>
   const p = check.preview
   const d = p.dashboard
   return (
     <div className="flex flex-col gap-3" data-testid="import-preview">
       {p.valid
-        ? <p role="status" className="text-sm text-notice-text-succeeded" data-testid="import-preview-valid">{t('dashboards.import.wouldStore', { title: d?.metadata.title ?? '', name: d?.metadata.name ?? '', panels: Object.keys(d?.spec.panels ?? {}).length, variables: (d?.spec.variables ?? []).length })}</p>
+        ? <p role="status" className="text-sm text-fg-positive-contrast" data-testid="import-preview-valid">{t('dashboards.import.wouldStore', { title: d?.metadata.title ?? '', name: d?.metadata.name ?? '', panels: Object.keys(d?.spec.panels ?? {}).length, variables: (d?.spec.variables ?? []).length })}</p>
         : <ServiceProblems problems={p.problems} title={t('dashboards.import.wouldRefuse')} testId="import-preview-problems" />}
-      {p.valid && missing?.unknown && <p role="status" className="text-sm text-slate-400" data-testid="import-missing-unknown">{t('dashboards.import.missingUnknown')}</p>}
+      {p.valid && missing?.unknown && <p role="status" className="text-sm text-fg-neutral-muted" data-testid="import-missing-unknown">{t('dashboards.import.missingUnknown')}</p>}
       {p.valid && missing && !missing.unknown && missing.missing.length > 0 && (
-        <p role="status" className="text-sm text-notice-text-warning" data-testid="import-missing">
+        <p role="status" className="text-sm text-fg-warning-contrast" data-testid="import-missing">
           {t('dashboards.import.missing', { cluster: missing.cluster, count: missing.missing.length, names: `${missing.missing.slice(0, MISSING_SHOWN).join(', ')}${missing.missing.length > MISSING_SHOWN ? ' …' : ''}`, panels: missing.panels })}
         </p>
       )}
@@ -279,7 +283,7 @@ export function ImportResult({ result }: { result: ImportOutcome | null }) {
   if (!result || result.kind === 'imported') return null
   if (result.kind === 'invalid') return <ServiceProblems problems={result.problems} title={t('dashboards.import.refusedDocument')} testId="import-problems" />
   return (
-    <p role="alert" className="text-sm text-notice-text-failed" data-testid="import-failed" data-kind={result.kind}>
+    <p role="alert" className="text-sm text-fg-critical" data-testid="import-failed" data-kind={result.kind}>
       {result.kind === 'nameTaken' ? t('dashboards.import.nameTaken', { reason: result.reason }) : result.kind === 'refused' ? t('dashboards.import.refused', { reason: result.reason }) : t('dashboards.import.failed', { reason: result.reason })}
     </p>
   )

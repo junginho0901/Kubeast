@@ -106,9 +106,9 @@ function readSection(page: Page, clickNext = false) {
       cards: [...sec.querySelectorAll('[data-detail-card]')].map((c) => {
         const matched = c.querySelector('[data-testid="sa-binding-matched-by"]')
         const rows = [...c.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map(txt))
-        return { head: txt(c.firstElementChild!), matchedBy: matched ? txt(matched) : null, rows }
+        return { head: txt(c.querySelector(':scope > :not(hr)')!), matchedBy: matched ? txt(matched) : null, rows }
       }),
-      rulesLoading: [...sec.querySelectorAll('[data-detail-card]')].some((c) => txt(c).includes('Loading rules')),
+      rulesLoading: [...sec.querySelectorAll('[data-detail-card]')].some((c) => !!c.querySelector('[data-testid="section-loading"]') || txt(c).includes('Loading rules')),
       pager: pager ? txt(pager) : null,
       more: !!next && !next.disabled,
     }

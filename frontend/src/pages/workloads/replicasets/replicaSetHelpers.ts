@@ -4,6 +4,7 @@
 // 모두 순수 함수 (외부 상태 의존 X). watch event 정규화는 replicaSetWatchNormalize.ts.
 
 import type { ReplicaSetInfo } from '@/services/api'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export type SortKey =
   | null
@@ -45,13 +46,13 @@ export function computeReplicaSetStatus(rs: {
   return 'Healthy'
 }
 
-export function getReplicaSetStatusColor(status: string): string {
+export function getReplicaSetStatusColor(status: string): Tone {
   const lower = String(status || '').toLowerCase()
-  if (lower.includes('healthy')) return 'badge-success'
-  if (lower.includes('degraded')) return 'badge-warning'
-  if (lower.includes('idle')) return 'badge-neutral'
-  if (lower.includes('unavailable') || lower.includes('error') || lower.includes('failed')) return 'badge-error'
-  return 'badge-info'
+  if (lower.includes('healthy')) return 'positive'
+  if (lower.includes('degraded')) return 'warning'
+  if (lower.includes('idle')) return 'neutral'
+  if (lower.includes('unavailable') || lower.includes('error') || lower.includes('failed')) return 'critical'
+  return 'informative'
 }
 
 export function replicaSetToWorkloadRawJson(replicaset: ReplicaSetInfo): Record<string, unknown> {

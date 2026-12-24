@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, NoneText, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, SectionLoading, SectionEmpty, SectionFailed } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
@@ -12,6 +12,10 @@ import { LIVE_ROWS_MAX, useWatchChanges } from '@/services/useWatchChanges'
 import { formatAge } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { TextField } from '@/components/ui/TextField'
 
 interface Props {
   name: string
@@ -100,7 +104,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
     !sameList(accepted.categories, categories)
   )
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // nothing below was read: the bindings, keys and versions come from the describe answer only
   if (describeError && !describe) return <DescribeFailure error={describeError} className="py-4" />
 
@@ -114,9 +118,9 @@ export default function CRDInfo({ name, rawJson }: Props) {
           <InfoRow label={tr('crdInfo.group', 'Group')} value={describe?.group || '-'} />
           <InfoRow label={tr('crdInfo.scope', 'Scope')} value={
             describe?.scope ? (
-              <span className="badge badge-neutral">
+              <Badge>
                 {describe.scope}
-              </span>
+              </Badge>
             ) : '-'
           } />
           <InfoRow label={tr('crdInfo.resourceKind', 'Resource kind')} value={describe?.kind || '-'} />
@@ -127,7 +131,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
             <InfoRow label={tr('crdInfo.shortNames', 'Short names')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {shortNames.map((n: string) => (
-                  <span key={n} data-detail-chip="" className="value-chip value-chip font-mono">{n}</span>
+                  <ValueChip mono key={n} data-detail-chip="">{n}</ValueChip>
                 ))}
               </div>
             } />
@@ -136,7 +140,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
             <InfoRow label={tr('crdInfo.categories', 'Categories')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {categories.map((c: string) => (
-                  <span key={c} data-detail-chip="" className="value-chip value-chip font-mono">{c}</span>
+                  <ValueChip mono key={c} data-detail-chip="">{c}</ValueChip>
                 ))}
               </div>
             } />
@@ -145,7 +149,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
             <InfoRow label={tr('crdInfo.subresources', 'Subresources')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {subresources.map((s) => (
-                  <span key={s} data-detail-chip="" className="value-chip value-chip font-mono">{s}</span>
+                  <ValueChip mono key={s} data-detail-chip="">{s}</ValueChip>
                 ))}
               </div>
             } />
@@ -178,42 +182,42 @@ export default function CRDInfo({ name, rawJson }: Props) {
         <InfoSection title={tr('crdInfo.versions', 'Versions')}>
           <div className="space-y-2">
             {versions.map((ver: any) => (
-              <div key={ver.name} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-1.5">
+              <div key={ver.name} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-3 space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink">{ver.name}</span>
+                  <span className="text-sm font-medium text-fg-neutral">{ver.name}</span>
                   {ver.storage && (
-                    <span className="badge badge-success"><Tx>Storage</Tx></span>
+                    <Badge tone="positive"><Tx>Storage</Tx></Badge>
                   )}
                   {ver.served && (
-                    <span className="badge badge-info"><Tx>Served</Tx></span>
+                    <Badge tone="informative"><Tx>Served</Tx></Badge>
                   )}
                   {!ver.served && (
-                    <span className="badge badge-neutral"><Tx>Not served</Tx></span>
+                    <Badge><Tx>Not served</Tx></Badge>
                   )}
                 </div>
                 {/* describe.versions[].additionalPrinterColumns 는 backend 가 spec 의 원형을 그대로 forward 함 — verified */}
                 {Array.isArray(ver.additionalPrinterColumns) && ver.additionalPrinterColumns.length > 0 && (
                   <div className="mt-2">
-                    <p className="text-xs text-slate-500 mb-1"><Tx>Additional printer columns</Tx></p>
+                    <p className="text-xs text-fg-neutral-subtle mb-1"><Tx>Additional printer columns</Tx></p>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="text-slate-500">
+                      <Table size="dense">
+                        <TableHead>
+                          <tr className="text-fg-neutral-subtle">
                             <Th className="text-left py-1 pr-3">Name</Th>
                             <Th className="text-left py-1 pr-3">Type</Th>
                             <Th className="text-left py-1">JSON path</Th>
                           </tr>
-                        </thead>
-                        <tbody>
+                        </TableHead>
+                        <TableBody divided={false}>
                           {ver.additionalPrinterColumns.map((col: any, idx: number) => (
-                            <tr key={idx} className="text-slate-300">
+                            <tr key={idx} className="text-fg-neutral">
                               <td className="py-1 pr-3 font-mono">{col.name}</td>
                               <td className="py-1 pr-3">{col.type}</td>
                               <td className="py-1 font-mono text-xs break-all">{col.jsonPath}</td>
                             </tr>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   </div>
                 )}
@@ -228,7 +232,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
         <InfoSection title={tr('crdInfo.storedVersions', 'Stored versions')}>
           <div className="inline-flex flex-wrap gap-1">
             {storedVersions.map((v: string) => (
-              <span key={v} data-detail-chip="" className="value-chip value-chip font-mono">{v}</span>
+              <ValueChip mono key={v} data-detail-chip="">{v}</ValueChip>
             ))}
           </div>
         </InfoSection>
@@ -244,52 +248,52 @@ export default function CRDInfo({ name, rawJson }: Props) {
       {/* CR Instances sub-list — one that could not be read says so instead of leaving the section out */}
       {!Array.isArray(crInstances) && !!instancesError && (
         <InfoSection title="Custom resources">
-          <p role="alert" data-testid="crd-instances-read-failed" className="text-xs text-red-400 break-words">
+          <SectionFailed data-testid="crd-instances-read-failed">
             {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(instancesError) })}
-          </p>
+          </SectionFailed>
         </InfoSection>
       )}
       {Array.isArray(crInstances) && (
         <InfoSection title="Custom resources ({{n}})" titleValues={{ n: crInstances.length }}>
           {!followsInstances && (
-            <p className="mb-2 text-xs text-slate-400">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
+            <p className="mb-2 text-xs text-fg-neutral-muted">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
           )}
           {crInstances.length > 5 && (
             <div className="mb-2">
-              <input
-                type="text"
-                placeholder={tr('crdInfo.searchInstances', 'Search instances...')}
+              <TextField
+                placeholder={tr('crdInfo.searchInstances', 'Search instances…')}
                 value={instanceSearch}
                 onChange={(e) => setInstanceSearch(e.target.value)}
-                className="field h-8 w-full"
+                size="small"
+                className="w-full"
               />
             </div>
           )}
           {crInstances.length === 0 ? (
-            <p className="text-xs text-slate-400"><NoneText className="" /></p>
+            <SectionEmpty />
           ) : filteredInstances.length === 0 ? (
-            <p className="text-xs text-slate-500">{tr('common.noSearchResults', 'No results found.')}</p>
+            <SectionEmpty>{tr('common.noSearchResults', 'No results found.')}</SectionEmpty>
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-slate-500">
+                <Table size="dense">
+                  <TableHead>
+                    <tr className="text-fg-neutral-subtle">
                       <Th className="text-left py-1.5 pr-3">Name</Th>
                       <Th className="text-left py-1.5 pr-3">Namespace</Th>
                       <Th className="text-left py-1.5">Age</Th>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800">
+                  </TableHead>
+                  <TableBody>
                     {pagedInstances.map((inst: any) => (
-                      <tr key={`${inst.namespace || '-'}/${inst.name}`} className="text-slate-300 hover:bg-slate-800/40">
-                        <td className="py-1.5 pr-3 font-mono text-ink truncate max-w-[200px]">{inst.name}</td>
+                      <tr key={`${inst.namespace || '-'}/${inst.name}`} className="text-fg-neutral hover:bg-bg-layer-default/40">
+                        <td className="py-1.5 pr-3 font-mono text-fg-neutral truncate max-w-[200px]">{inst.name}</td>
                         <td className="py-1.5 pr-3">{inst.namespace || '-'}</td>
                         <td className="py-1.5 font-mono">{formatAge(inst.created_at)}</td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               {instancesNav}
             </>

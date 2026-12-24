@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
+import { Table } from '@/components/ui/Table'
 import type { Frame } from '../queries'
 import { tokenColor } from '../format'
 import type { SeriesField } from './common'
@@ -14,9 +15,9 @@ export default function SeriesTable({ fields, frames, caption, itemsOf }: { fiel
   const rows = seriesRows(fields, frames)
   return (
     <div className="h-full overflow-auto" data-list-bounded data-testid="panel-series-table">
-      <table className="w-full text-left text-xs">
+      <Table size="dense" className="text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-slate-800 text-slate-400">
+        <thead className="sticky top-0 bg-bg-layer-default text-fg-neutral-muted">
           <tr>
             <th scope="col" className="px-2 py-1 font-medium">{t('dashboards.table.series')}</th>
             <th scope="col" className="px-2 py-1 text-right font-medium">{t('dashboards.table.last')}</th>
@@ -25,9 +26,9 @@ export default function SeriesTable({ fields, frames, caption, itemsOf }: { fiel
             <th scope="col" className="px-2 py-1 text-right font-medium">{t('dashboards.table.mean')}</th>
           </tr>
         </thead>
-        <tbody className="text-slate-100">
+        <tbody className="text-fg-neutral">
           {rows.map((r, i) => (
-            <tr key={`${r.name}-${i}`} className="group/vrow border-t border-hairline">
+            <tr key={`${r.name}-${i}`} className="group/vrow border-t border-stroke-neutral-muted">
               <th scope="row" className="px-2 py-1 font-normal">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: tokenColor(r.token) }} />
@@ -42,7 +43,7 @@ export default function SeriesTable({ fields, frames, caption, itemsOf }: { fiel
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   )
 }

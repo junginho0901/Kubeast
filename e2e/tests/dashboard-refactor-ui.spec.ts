@@ -17,7 +17,7 @@ async function gotoDashboard(page: Page) {
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   // 페이지 title(화면의 유일한 h1)이 mount 됐는지 확인
-  await expect(page.locator('h1.text-3xl').first()).toBeVisible({ timeout: 10000 })
+  await expect(page.locator('h1.text-screen-title').first()).toBeVisible({ timeout: 10000 })
   return errors
 }
 
@@ -176,7 +176,7 @@ test.describe('Dashboard refactor — UI verification', () => {
     await expect(modalTitle).toBeVisible({ timeout: 10000 })
 
     // 검색 input — modalSearchQuery state update + getFilteredResources 재계산: nothing matches, then all come back
-    const searchInput = page.getByPlaceholder(/^(Search\.\.\.|검색\.\.\.)$/).last()
+    const searchInput = page.getByPlaceholder(/^(Search…|검색…)$/).last()
     const cards = page.getByTestId('resource-modal-pod-status')
     await expect(cards.first()).toBeVisible({ timeout: 10000 })
     const all = await cards.count()
@@ -220,7 +220,7 @@ test.describe('Dashboard refactor — UI verification', () => {
     expect((await refetch).status()).toBe(200)
 
     // 재조회 후에도 page 가 살아있어야 함
-    await expect(page.locator('h1.text-3xl').first()).toBeVisible()
+    await expect(page.locator('h1.text-screen-title').first()).toBeVisible()
     assertNoCriticalErrors(errors)
   })
 

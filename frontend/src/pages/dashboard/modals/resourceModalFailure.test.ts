@@ -1,10 +1,10 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Database } from 'lucide-react'
+import { Database } from '@/components/ui/icons'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import { useDashboardQueries } from '../hooks/useDashboardQueries'
@@ -15,7 +15,7 @@ import { ResourceModal } from './ResourceModal'
 // floating chat "0": it says the refusal or the failure where the rows would be, with no total or footer, and the chat
 // is told the same with the reason. A list still loading tells nothing; one read empty is 0.
 
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {} }) }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 type Layer = { source?: string; summary?: string; data?: Record<string, any> }

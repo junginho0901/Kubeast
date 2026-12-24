@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, Copy, KeySquare, Loader2 } from 'lucide-react'
+import { Check, Copy, KeySquare } from '@/components/ui/icons'
 
 import { ActionFailure } from '@/components/ActionFailure'
 import { copyText } from '@/utils/clipboard'
@@ -9,12 +9,24 @@ import { failureText } from '@/utils/failureText'
 import { api } from '@/services/api'
 import { clustersApi } from '@/services/api/clusters'
 import type { CreatedAPIKey } from '@/services/api/api_keys'
-import CustomDropdown from '@/components/CustomDropdown'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Dialog } from '@/components/ui/Dialog'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { Field, Fieldset } from '@/components/ui/Field'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SectionHead } from '@/components/ui/SectionHead'
+import Select from '@/components/ui/Select'
+import { TagGroup } from '@/components/ui/TagGroup'
+import { TextField } from '@/components/ui/TextField'
+import { ValueChip } from '@/components/ui/ValueChip'
 import { formatWhen } from '@/pages/admin/accessRequestFormat'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { formatScope } from './apiKeyFormat'
 import { useMCPConfig } from './accountReady'
+import { Divider } from '@/components/ui/Divider'
 
 // Settings → API keys: the signed-in user's keys for automation. A key is
 // issued once (name, expiry, clusters, role ceiling), shown a single time,
@@ -115,147 +127,132 @@ export default function ApiKeysSection() {
   const allLabel = tr('apiKeys.allClusters', 'All clusters you can reach')
 
   return (
-    <div className="card" data-testid="account-api-keys">
+    <Card data-testid="account-api-keys">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div className="flex items-center gap-3">
-          <div className="callout p-2 block">
-            <KeySquare className="w-5 h-5 text-slate-400" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold text-ink">{tr('apiKeys.title', 'API keys')}</h2>
-            <p className="text-slate-400 text-sm">
-              {tr('apiKeys.subtitle', 'For scripts and CI. A key is exchanged for a short access token and never grants more than you hold.')}
-            </p>
-          </div>
+          <Callout className="p-2">
+            <KeySquare className="w-5 h-5 text-fg-neutral-muted" />
+          </Callout>
+          <SectionHead
+            title={tr('apiKeys.title', 'API keys')}
+            description={tr('apiKeys.subtitle', 'For scripts and CI. A key is exchanged for a short access token and never grants more than you hold.')}
+          />
         </div>
-        <button
-          type="button"
-          data-testid="api-key-create-open"
-          onClick={openModal}
-          className="btn btn-primary shrink-0"
-        >
+        <ActionButton variant="brandSolid" data-testid="api-key-create-open" onClick={openModal} className="shrink-0">
           {tr('apiKeys.create', 'Create key')}
-        </button>
+        </ActionButton>
       </div>
 
       {mcpState === 'off' && (
-        <p className="mb-4 text-sm text-slate-400" data-testid="api-key-mcp-ai-off">
+        <p className="mb-4 text-sm text-fg-neutral-muted" data-testid="api-key-mcp-ai-off">
           {tr('apiKeys.mcp.aiOff', 'Connecting an AI agent (MCP) needs AI, which is off on this installation (ai.enabled).')}
         </p>
       )}
       {mcpState === 'on' && mcpQuery.isError && !mcp && (
-        <p className="mb-4 text-sm text-slate-400" data-testid="api-key-mcp-failed">
+        <p className="mb-4 text-sm text-fg-neutral-muted" data-testid="api-key-mcp-failed">
           {tr('apiKeys.mcp.readFailed', 'Could not read whether AI agents (MCP) can connect: {{reason}}', { reason: failureText(mcpQuery.error) })}
         </p>
       )}
       {mcpState !== 'off' && mcp?.enabled && (
-        <div className="mb-4 border-t border-hairline pt-3" data-testid="api-key-mcp">
-          <div className="text-sm font-semibold text-slate-200">{tr('apiKeys.mcp.title', 'Connect an AI agent (MCP)')}</div>
-          <p className="mt-1 text-sm text-slate-400">
+        <div className="mb-4" data-testid="api-key-mcp">
+          <Divider className="mb-3" />
+          <div className="text-sm font-semibold text-fg-neutral">{tr('apiKeys.mcp.title', 'Connect an AI agent (MCP)')}</div>
+          <p className="mt-1 text-sm text-fg-neutral-muted">
             {tr('apiKeys.mcp.body', 'Agents such as Claude Code and Cursor connect with this API key instead of a kubeconfig. They get read-only tools within your permissions, and every call is audited.')}
-            {mcp.write_tools && <span data-testid="api-key-mcp-write"> {tr('apiKeys.mcp.writeBody', 'A key with a Write ceiling also gets the write tools — no approval step, your own or a temporarily granted role (access request) applies, and Argo CD-managed objects are refused or flagged by the guard.')}</span>}
+            {mcp.write_tools && <span data-testid="api-key-mcp-write"> {tr('apiKeys.mcp.writeBody', 'A key with a Write ceiling also gets the write tools. There is no approval step: your own or a temporarily granted role (access request) applies. The guard refuses or flags Argo CD-managed objects.')}</span>}
           </p>
-          <div className="mt-2 text-xs text-slate-500">{tr('apiKeys.mcp.command', 'Registration command (replace the key with the value shown when it was created)')}</div>
-          <pre className="callout mt-1 block overflow-x-auto p-2 font-mono text-xs">
-            {`claude mcp add --transport http kubeast ${window.location.origin}${mcp.path} --header "Authorization: Bearer $KUBEAST_API_KEY"`}
-          </pre>
+          <div className="mt-2 text-xs text-fg-neutral-subtle">{tr('apiKeys.mcp.command', 'Registration command (replace the key with the value shown when it was created)')}</div>
+          <Callout className="mt-1 p-2">
+            <pre className="overflow-x-auto font-mono text-xs">
+              {`claude mcp add --transport http kubeast ${window.location.origin}${mcp.path} --header "Authorization: Bearer $KUBEAST_API_KEY"`}
+            </pre>
+          </Callout>
         </div>
       )}
 
       {created && (
-        <div ref={createdRef} className="callout callout-positive mb-4 block" data-testid="api-key-created">
-          <div className="text-sm text-emerald-200 mb-2">
-            {tr('apiKeys.onceWarning', 'Copy the key now — it is shown only this once.')}
-          </div>
-          <div className="flex items-center gap-2">
-            <code className="callout block flex-1 break-all px-2 py-1.5 font-mono text-xs" data-testid="api-key-value">
-              {created.key}
-            </code>
-            <button
-              type="button"
-              data-testid="api-key-copy"
-              onClick={copy}
-              className="btn-row"
-            >
-              {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              data-testid="api-key-created-dismiss"
-              onClick={() => setCreated(null)}
-              className="btn-row"
-            >
-              {tr('apiKeys.done', 'Done')}
-            </button>
-          </div>
-          {copyFailed && (
-            <p role="alert" data-testid="api-key-copy-failed" className="mt-2 text-xs text-red-400">
-              {tr('common.copyFailed', 'Not copied: the browser did not take it. Select the text and copy it yourself.')}
-            </p>
-          )}
+        <div ref={createdRef} className="mb-4">
+          <Callout tone="positive" data-testid="api-key-created">
+            <div className="text-sm text-fg-positive-strong mb-2">
+              {tr('apiKeys.onceWarning', 'Copy the key now. It is shown only this once.')}
+            </div>
+            <div className="flex items-center gap-2">
+              <ValueChip mono className="flex-1 self-stretch break-all" data-testid="api-key-value">
+                {created.key}
+              </ValueChip>
+              <ActionButton size="xsmall" data-testid="api-key-copy" onClick={copy} aria-label={t('common.copy', { defaultValue: 'Copy' })}>
+                {copied ? <Check className="w-4 h-4 text-fg-positive" /> : <Copy className="w-4 h-4" />}
+              </ActionButton>
+              <ActionButton size="xsmall" data-testid="api-key-created-dismiss" onClick={() => setCreated(null)}>
+                {tr('apiKeys.done', 'Close')}
+              </ActionButton>
+            </div>
+            {copyFailed && (
+              <p role="alert" data-testid="api-key-copy-failed" className="mt-2 text-xs text-fg-critical">
+                {tr('common.copyFailed', 'Not copied: the browser did not take it. Select the text and copy it yourself.')}
+              </p>
+            )}
+          </Callout>
         </div>
       )}
 
-      {revokedName && (
-        <div role="status" data-testid="api-key-revoked" className="mb-3 flex items-start gap-3 text-sm text-emerald-300">
-          <p className="min-w-0 break-words">{tr('apiKeys.revoked', 'Revoked: {{name}}', { name: revokedName })}</p>
-          <button type="button" className="btn-row shrink-0 hit-area-40" onClick={() => setRevokedName(null)} data-testid="api-key-revoked-close">
-            {tr('common.close', 'Close')}
-          </button>
-        </div>
-      )}
+      {revokedName && <SnackbarNotice message={tr('apiKeys.revoked', 'Revoked: {{name}}', { name: revokedName })} tone="positive" testId="api-key-revoked" onShown={() => setRevokedName(null)} />}
 
       {keys.length === 0 ? (
-        <p className="text-sm text-slate-400">{tr('apiKeys.empty', 'No keys yet.')}</p>
+        <ResultSection size="small" title={tr('apiKeys.empty', 'No keys yet.')} />
       ) : (
         // the keys one person made by hand: left whole, not paged
         <div className="space-y-1.5" data-testid="api-key-list" data-list-bounded="keys a person makes by hand">
           {keys.map((k) => (
             <div key={k.id}>
-            <div className="callout flex items-center justify-between gap-3 px-3 py-2" data-testid={`api-key-row-${k.id}`}>
-              <div className="min-w-0">
-                <div className="text-sm text-ink break-all">
-                  <span className="font-medium">{k.name}</span>
-                  <span className="ml-2 font-mono text-xs text-slate-400">{k.key_prefix}…</span>
+            <Callout className="px-3 py-2" data-testid={`api-key-row-${k.id}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm text-fg-neutral break-all">
+                    <span className="font-medium">{k.name}</span>
+                    <span className="ml-2 font-mono text-xs text-fg-neutral-muted">{k.key_prefix}…</span>
+                  </div>
+                  <TagGroup
+                    size="t2"
+                    className="break-words"
+                    items={[
+                      { label: formatScope(k, allLabel) },
+                      { label: k.role_ceiling },
+                      { label: tr('apiKeys.expiresAt', 'expires {{time}}', { time: formatWhen(k.expires_at) }) },
+                      { label: k.last_used_at
+                        ? tr('apiKeys.lastUsed', 'last used {{time}}', { time: formatWhen(k.last_used_at) })
+                        : tr('apiKeys.never', 'never used') },
+                    ]}
+                  />
                 </div>
-                <div className="text-xs text-slate-400 break-words">
-                  {formatScope(k, allLabel)} · {k.role_ceiling} · {tr('apiKeys.expiresAt', 'expires {{time}}', { time: formatWhen(k.expires_at) })}
-                  {' · '}
-                  {k.last_used_at
-                    ? tr('apiKeys.lastUsed', 'last used {{time}}', { time: formatWhen(k.last_used_at) })
-                    : tr('apiKeys.never', 'never used')}
-                </div>
+                {confirmRevoke === k.id ? (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <ActionButton
+                      size="xsmall"
+                      variant="criticalSolid"
+                      data-testid={`api-key-revoke-confirm-${k.id}`}
+                      loading={revoke.isPending}
+                      disabled={revoke.isPending}
+                      onClick={() => revoke.mutate(k.id)}
+                    >
+                      {tr('apiKeys.confirmRevoke', 'Revoke now')}
+                    </ActionButton>
+                    <ActionButton size="xsmall" onClick={() => setConfirmRevoke(null)}>
+                      {tr('apiKeys.cancel', 'Cancel')}
+                    </ActionButton>
+                  </div>
+                ) : (
+                  <ActionButton
+                    size="xsmall"
+                    data-testid={`api-key-revoke-${k.id}`}
+                    onClick={() => { revoke.reset(); setConfirmRevoke(k.id) }}
+                    className="shrink-0"
+                  >
+                    {tr('apiKeys.revoke', 'Revoke')}
+                  </ActionButton>
+                )}
               </div>
-              {confirmRevoke === k.id ? (
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    data-testid={`api-key-revoke-confirm-${k.id}`}
-                    disabled={revoke.isPending}
-                    onClick={() => revoke.mutate(k.id)}
-                    className="btn btn-danger btn-small"
-                  >
-                    {tr('apiKeys.confirmRevoke', 'Revoke now')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRevoke(null)}
-                    className="btn-row"
-                  >
-                    {tr('apiKeys.cancel', 'Cancel')}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  data-testid={`api-key-revoke-${k.id}`}
-                  onClick={() => { revoke.reset(); setConfirmRevoke(k.id) }}
-                  className="btn-row shrink-0"
-                >
-                  {tr('apiKeys.revoke', 'Revoke')}
-                </button>
-              )}
-            </div>
+            </Callout>
             {revoke.variables === k.id && <ActionFailure error={revoke.error} action="revoke" testId={`api-key-error-${k.id}`} className="mt-1 px-3 text-xs" />}
             </div>
           ))}
@@ -263,7 +260,7 @@ export default function ApiKeysSection() {
       )}
 
       {open && (
-        <ModalFrame
+        <Dialog
           size="md"
           title={tr('apiKeys.create', 'Create key')}
           onClose={() => setOpen(false)}
@@ -271,91 +268,105 @@ export default function ApiKeysSection() {
           testId="api-key-modal"
           footer={
             <>
-              <button type="button" onClick={() => setOpen(false)} className={modalButton.cancel} disabled={create.isPending}>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setOpen(false)} disabled={create.isPending}>
                 {tr('apiKeys.cancel', 'Cancel')}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                size="small"
+                variant="brandSolid"
                 data-testid="api-key-submit"
+                loading={create.isPending}
                 disabled={create.isPending || name.trim() === '' || !daysOk}
                 onClick={() => create.mutate()}
-                className={modalButton.primary}
               >
-                {create.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 {tr('apiKeys.issue', 'Issue key')}
-              </button>
+              </ActionButton>
             </>
           }
         >
             <div className="space-y-4">
-              <div>
-                <label className="field-label">{tr('apiKeys.name', 'Name')}</label>
-                <input
-                  data-testid="api-key-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={64}
-                  placeholder={tr('apiKeys.namePlaceholder', 'e.g. deploy pipeline')}
-                  className="field w-full h-9"
-                />
-                {nameBlank && (
-                  <p role="alert" data-testid="api-key-name-problem" className="mt-1 text-[11px] text-red-400">
-                    {tr('apiKeys.nameBlank', 'Enter a name: spaces alone are not one.')}
-                  </p>
+              <Field label={tr('apiKeys.name', 'Name')} required>
+                {(ids) => (
+                  <>
+                    <TextField
+                      {...ids}
+                      data-testid="api-key-name"
+                      value={name}
+                      invalid={nameBlank}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={64}
+                      placeholder={tr('apiKeys.namePlaceholder', 'e.g. deploy pipeline')}
+                      className="w-full"
+                    />
+                    {nameBlank && (
+                      <p role="alert" data-testid="api-key-name-problem" className="text-t1 text-fg-critical">
+                        {tr('apiKeys.nameBlank', 'Enter a name: spaces alone are not one.')}
+                      </p>
+                    )}
+                  </>
                 )}
-              </div>
-              <div>
-                <label className="field-label">
-                  {tr('apiKeys.expires', 'Expires in (days)')}
-                  <span className="ml-1 text-slate-500">{tr('apiKeys.expiresHint', 'up to {{max}}', { max: maxDays })}</span>
-                </label>
-                <input
-                  data-testid="api-key-days"
-                  type="number"
-                  min={1}
-                  max={maxDays}
-                  value={daysText}
-                  onChange={(e) => setDaysText(e.target.value)}
-                  className="field w-full h-9"
-                />
-                {!daysOk && (
-                  <p role="alert" data-testid="api-key-days-problem" className="mt-1 text-[11px] text-red-400">
-                    {tr('apiKeys.daysRange', 'Enter the expiry as a whole number of days from 1 to {{max}}.', { max: maxDays })}
-                  </p>
+              </Field>
+              <Field
+                label={<>{tr('apiKeys.expires', 'Expires in (days)')}<span className="ml-1 text-fg-neutral-subtle">{tr('apiKeys.expiresHint', 'up to {{max}}', { max: maxDays })}</span></>}
+                required
+              >
+                {(ids) => (
+                  <>
+                    <TextField
+                      {...ids}
+                      data-testid="api-key-days"
+                      type="number"
+                      min={1}
+                      max={maxDays}
+                      value={daysText}
+                      invalid={!daysOk}
+                      onChange={(e) => setDaysText(e.target.value)}
+                      className="w-full"
+                    />
+                    {!daysOk && (
+                      <p role="alert" data-testid="api-key-days-problem" className="text-t1 text-fg-critical">
+                        {tr('apiKeys.daysRange', 'Enter the expiry as a whole number of days from 1 to {{max}}.', { max: maxDays })}
+                      </p>
+                    )}
+                  </>
                 )}
-              </div>
-              <div>
-                <label className="field-label">{tr('apiKeys.clusters', 'Clusters')}</label>
+              </Field>
+              <Fieldset
+                label={tr('apiKeys.clusters', 'Clusters')}
+                hint={clusters.length === 0 ? undefined : tr('apiKeys.clustersHint', 'None selected = every cluster you can reach.')}
+              >
                 {clusters.length === 0 ? (
-                  <p className="text-xs text-slate-500">{allLabel}</p>
+                  <p className="text-xs text-fg-neutral-subtle">{allLabel}</p>
                 ) : (
-                  <div className="editor-frame space-y-1 p-2" data-testid="api-key-clusters">
+                  <EditorFrame className="space-y-1 p-2" data-testid="api-key-clusters">
                     {clusters.map((c) => (
-                      <label key={c.id} className="flex flex-wrap items-center gap-2 text-sm text-slate-200 break-all">
-                        <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} data-testid={`api-key-cluster-${c.id}`} />
-                        <span>{c.display_name}</span>
-                        <span className="font-mono text-xs text-slate-500">{c.id}</span>
-                      </label>
+                      <Checkbox
+                        key={c.id}
+                        className="break-all"
+                        checked={selected.includes(c.id)}
+                        onCheckedChange={() => toggle(c.id)}
+                        data-testid={`api-key-cluster-${c.id}`}
+                        label={<>{c.display_name} <span className="font-mono text-xs text-fg-neutral-subtle">{c.id}</span></>}
+                      />
                     ))}
-                    <p className="text-xs text-slate-500">{tr('apiKeys.clustersHint', 'None selected = every cluster you can reach.')}</p>
-                  </div>
+                  </EditorFrame>
                 )}
-              </div>
-              <CustomDropdown
+              </Fieldset>
+              <Select
                 label={tr('apiKeys.ceiling', 'Role ceiling')}
                 options={CEILINGS.map((r) => ({ value: r, label: r }))}
                 value={ceiling}
                 onChange={setCeiling}
                 testId="api-key-ceiling"
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-fg-neutral-subtle">
                 {tr('apiKeys.ceilingHint', 'The key never exceeds your own role on a cluster.')}
                 {mcp?.write_tools && ` ${tr('apiKeys.ceilingHintWrite', 'A Write ceiling also opens the MCP write tools.')}`}
               </p>
-              {error && <p className="text-sm text-red-300" data-testid="api-key-error">{error}</p>}
+              {error && <p className="text-sm text-fg-critical-contrast" data-testid="api-key-error">{error}</p>}
             </div>
-        </ModalFrame>
+        </Dialog>
       )}
-    </div>
+    </Card>
   )
 }

@@ -96,7 +96,7 @@ export function ChatMain({
       <ContextNoteLine note={contextNote} t={t} />
       <ActionFailure error={stopSaveFailure} action="save" testId="chat-stop-save-error" className="px-6 pb-2" />
       {notSentReason && (
-        <p role="alert" data-testid="chat-not-sent" className="px-6 pb-2 text-sm text-notice-text-failed break-words">
+        <p role="alert" data-testid="chat-not-sent" className="px-6 pb-2 text-sm text-fg-critical break-words">
           {t('aiChat.notSent', { reason: notSentReason, defaultValue: 'Not sent: {{reason}}' })}
         </p>
       )}

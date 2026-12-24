@@ -3,7 +3,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { formatDuration, jobDurationSeconds } from '@/pages/workloads/jobs/jobHelpers'
 import { workloadStatusLabel } from '@/utils/workloadStatus'
-import { InfoSection, StatusBadge, Th, Tx } from '../DetailCommon'
+import { InfoSection, StatusBadge, Th, Tx, SectionEmpty } from '../DetailCommon'
 import { fmtRel } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { ResourceLink } from '../ResourceLink'
@@ -12,6 +12,11 @@ import { PodsReadNote } from '../PodsReadNote'
 import type { OwnedResources } from './useOwnedWatchedResources'
 import { ownedDisplayJobs } from './workloadLayer'
 import { ownedDisplayPods } from './workloadPodsLayer'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { getReplicaSetStatusColor } from '@/pages/workloads/replicasets/replicaSetHelpers'
+import { getJobStatusColor } from '@/pages/workloads/jobs/jobHelpers'
+import { statusBadgeTone as pvcTone } from '@/pages/storage/pvcs/pvcHelpers'
+import { podStatusTone } from '@/pages/workloads/pods/podHelpers'
 
 interface Props {
   namespace?: string
@@ -77,11 +82,11 @@ export default function WorkloadOwnedResources({
         <InfoSection title="Owned ReplicaSets ({{n}})" titleValues={{ n: podsCount({ unread: rsUnread, total: replicaSets.length }) }}>
           <PodsReadNote pods={{ unread: rsUnread, error: rsError }} list="Owned ReplicaSets" />
           {rsUnread ? null : replicaSets.length === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No replica sets owned by this deployment yet.</Tx></p>
+            <SectionEmpty><Tx>No replica sets owned by this deployment yet.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs table-fixed min-w-[600px]">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[600px]">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-2 w-[35%]">Name</Th>
                     <Th className="text-left py-2 w-[12%]">Replicas</Th>
@@ -90,20 +95,20 @@ export default function WorkloadOwnedResources({
                     <Th className="text-left py-2 w-[15%]">Status</Th>
                     <Th className="text-left py-2 w-[14%]">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {pagedRs.map((rs) => (
-                    <tr key={`${rs.namespace}/${rs.name}`} className="text-slate-200">
+                    <tr key={`${rs.namespace}/${rs.name}`} className="text-fg-neutral">
                       <td className="py-2 pr-2"><ResourceLink kind="ReplicaSet" name={rs.name} namespace={rs.namespace} /></td>
                       <td className="py-2 pr-2 font-mono">{rs.replicas}</td>
                       <td className="py-2 pr-2 font-mono">{rs.ready_replicas}</td>
                       <td className="py-2 pr-2 font-mono">{rs.available_replicas}</td>
-                      <td className="py-2 pr-2"><StatusBadge status={rs.status || '-'} label={workloadStatusLabel(tr, rs.status)} /></td>
-                      <td className="py-2 pr-2 text-slate-400">{fmtRel(rs.created_at)}</td>
+                      <td className="py-2 pr-2"><StatusBadge status={rs.status || '-'} tone={getReplicaSetStatusColor(rs.status)} label={workloadStatusLabel(tr, rs.status)} /></td>
+                      <td className="py-2 pr-2 text-fg-neutral-muted">{fmtRel(rs.created_at)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {rsNav}
             </div>
           )}
@@ -116,8 +121,8 @@ export default function WorkloadOwnedResources({
           <PodsReadNote pods={{ unread: podsUnread, error: podTable.error }} list="Pods" />
           {podsUnread ? null : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px]">
+              <TableHead>
                 <tr>
                   <th className="text-left py-2 w-[27%]">{tr('pods.table.name', 'Name')}</th>
                   <th className="text-left py-2 w-[13%]">{tr('pods.table.status', 'Status')}</th>
@@ -126,31 +131,31 @@ export default function WorkloadOwnedResources({
                   <th className="text-left py-2 w-[24%]">{tr('pods.table.node', 'Node')}</th>
                   {pvcsEnabled && <Th className="text-left py-2 w-[20%]">PVC status</Th>}
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {podRows.map((pod: any) => {
                   const pvcEntries = pvcsEnabled ? (pvcsByPodName.get(pod.name) ?? []) : []
                   return (
                     <tr
                       key={`${pod.namespace || namespace}/${pod.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: pod.name, namespace: pod.namespace || namespace || '' }))}
                     >
                       <td className="py-2 pr-2 font-mono">{pod.name}</td>
-                      <td className="py-2 pr-2"><StatusBadge status={pod.status || pod.phase || '-'} /></td>
+                      <td className="py-2 pr-2"><StatusBadge status={pod.status || pod.phase || '-'} tone={podStatusTone(pod)} /></td>
                       <td className="py-2 pr-2 font-mono">{pod.ready || '-'}</td>
                       <td className="py-2 pr-2 font-mono">{pod.restart_count ?? 0}</td>
                       <td className="py-2 pr-2 font-mono truncate" title={pod.node_name || undefined}>{pod.node_name || '-'}</td>
                       {pvcsEnabled && (
                         <td className="py-2 pr-2 text-xs">
                           {pvcEntries.length === 0 ? (
-                            <span className="text-slate-500">-</span>
+                            <span className="text-fg-neutral-subtle">-</span>
                           ) : (
                             <div className="flex flex-col gap-0.5">
                               {pvcEntries.map((entry) => (
                                 <span key={entry.vct} className="font-mono truncate">
-                                  <span className="text-slate-400">{entry.vct}:</span>{' '}
-                                  <StatusBadge status={entry.pvc?.status || 'Missing'} />
+                                  <span className="text-fg-neutral-muted">{entry.vct}:</span>{' '}
+                                  <StatusBadge status={entry.pvc?.status || 'Missing'} tone={pvcTone(entry.pvc?.status || 'Missing')} />
                                 </span>
                               ))}
                             </div>
@@ -160,8 +165,8 @@ export default function WorkloadOwnedResources({
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {tableRows ? podTable.nav : describePodsNav}
           </div>
           )}
@@ -172,26 +177,26 @@ export default function WorkloadOwnedResources({
         <InfoSection title={tr('cronjob.ownedJobs', 'Jobs')}>
           <PodsReadNote pods={{ unread: false, error: jobsReadError }} list="Jobs" />
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[500px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[500px]">
+              <TableHead>
                 <tr>
                   <th className="text-left py-2 w-[35%]">{tr('cronjob.jobName', 'Name')}</th>
                   <th className="text-left py-2 w-[15%]">{tr('cronjob.jobStatus', 'Status')}</th>
                   <th className="text-left py-2 w-[25%]">{tr('cronjob.jobStarted', 'Started')}</th>
                   <th className="text-left py-2 w-[25%]">{tr('cronjob.jobDuration', 'Duration')}</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedOwnedJobs.map((job: any) => (
-                  <tr key={job.name} className="text-slate-200">
+                  <tr key={job.name} className="text-fg-neutral">
                     <td className="py-2 pr-2"><ResourceLink kind="Job" name={job.name} namespace={job.namespace || namespace} /></td>
-                    <td className="py-2 pr-2"><StatusBadge status={job.status || '-'} /></td>
+                    <td className="py-2 pr-2"><StatusBadge status={job.status || '-'} tone={getJobStatusColor(job.status || '-')} /></td>
                     <td className="py-2 pr-2">{job.start_time ? fmtRel(job.start_time) : '-'}</td>
                     <td className="py-2 pr-2">{formatDuration(jobDurationSeconds(job))}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {ownedJobsNav}
           </div>
         </InfoSection>

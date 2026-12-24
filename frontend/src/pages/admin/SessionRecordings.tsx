@@ -1,13 +1,23 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Film, Play, RefreshCw } from 'lucide-react'
+import { Film, Play, RefreshCw } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import type { SessionRecording } from '@/services/api/recordings'
-import CustomDropdown from '@/components/CustomDropdown'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import Select from '@/components/ui/Select'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
+import { TextField } from '@/components/ui/TextField'
 import RecordingPlayerModal from '@/components/RecordingPlayerModal'
 import { useFailedHold } from '../alerts/useFailedHold'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
@@ -16,7 +26,6 @@ import { utcTitle } from '@/utils/time'
 import { answerPageSize, serverPageRead } from '@/utils/fitServerPage'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { everyUntilRefused } from '@/services/queryDefaults'
 
@@ -90,54 +99,50 @@ export default function SessionRecordings() {
   // once, in the render the rows first come in, so the row height is measured before that frame is painted
   if (hasRows && !rowsIn) setRowsIn(true)
 
-  const statusClass: Record<string, string> = {
-    recording: 'badge-info',
-    uploading: 'badge-warning',
-    uploaded: 'badge-success',
-    interrupted: 'badge-error',
+  const statusTones: Record<string, Tone> = {
+    recording: 'informative',
+    uploading: 'warning',
+    uploaded: 'positive',
+    interrupted: 'critical',
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-start gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="callout p-2 block">
-            <Film className="w-6 h-6 text-slate-400" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-semibold text-ink">{tr('recordings.title', 'Session Recordings')}</h1>
-            <p className="mt-1 text-sm text-slate-400">{tr('recordings.subtitle', 'What users saw in pod exec and node shell terminals. Opening a recording is audited.')}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="btn btn-primary seed-secondary flex items-center gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} /> {tr('recordings.refresh', 'Refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-start gap-3 shrink-0"
+        title={<span className="flex items-center gap-2"><Film className="w-6 h-6 text-fg-neutral-muted" />{tr('recordings.title', 'Session Recordings')}</span>}
+        description={tr('recordings.subtitle', 'What users saw in pod exec and node shell terminals. Opening a recording is audited.')}
+        actions={
+          <ActionButton variant="brandSolid" hcPrimary onClick={() => refetch()} loading={isFetching}>
+            <RefreshCw className="w-4 h-4" /> {tr('recordings.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       {config && !config.enabled && (
-        <div className="callout callout-warning shrink-0 block" data-testid="recordings-disabled">
+        <Callout tone="warning" className="shrink-0" data-testid="recordings-disabled">
           {tr('recordings.disabled', 'Session recording is off on this installation (sessionRecording.enabled). Earlier recordings stay listed.')}
-        </div>
+        </Callout>
       )}
 
       <RefreshFailure failure={rows.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} data-list-tall-head="" className="card flex-1 min-h-0 flex flex-col">
+      <Card {...{ ref: containerRef }} data-list-tall-head="" fill>
         <div className="flex flex-wrap items-end gap-3 mb-4 shrink-0">
-          <div>
-            <label className="field-label">{tr('recordings.filter.user', 'User')}</label>
-            <input
-              value={user}
-              onChange={(e) => setUser(e.target.value)}
-              placeholder="user@example.com"
-              className="field w-60 h-9"
-            />
-          </div>
+          <Field label={tr('recordings.filter.user', 'User')}>
+            {(ids) => (
+              <TextField
+                {...ids}
+                size="small"
+                value={user}
+                onChange={(e) => setUser(e.target.value)}
+                placeholder="user@example.com"
+                className="w-60"
+              />
+            )}
+          </Field>
           <div className="w-44">
-            <CustomDropdown
+            <Select
+              size="small"
               label={tr('recordings.filter.kind', 'Kind')}
               value={kind}
               onChange={setKind}
@@ -150,87 +155,86 @@ export default function SessionRecordings() {
               ]}
             />
           </div>
-          <button
-            type="button"
+          <ActionButton
+            variant="brandSolid"
+            size="small"
             onClick={() => {
               setApplied({ user: user.trim(), kind })
               setFirstRow(0)
             }}
-            className="btn btn-primary h-9 py-0"
           >
             {tr('recordings.filter.apply', 'Search')}
-          </button>
+          </ActionButton>
         </div>
 
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm" data-testid="recordings-table">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table data-testid="recordings-table">
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="px-3 py-2 text-left">{tr('recordings.col.started', 'Started')}</th>
-                <th className="px-3 py-2 text-left">{tr('recordings.col.user', 'User')}</th>
-                <th className="px-3 py-2 text-left">{tr('recordings.col.kind', 'Kind')}</th>
-                <th className="px-3 py-2 text-left">{tr('recordings.col.target', 'Target')}</th>
-                <th className="px-3 py-2 text-left">{tr('recordings.col.cluster', 'Cluster')}</th>
-                <th className="px-3 py-2 text-right">{tr('recordings.col.size', 'Size')}</th>
-                <th className="px-3 py-2 text-left">{tr('recordings.col.status', 'Status')}</th>
-                <th className="px-3 py-2" />
+                <Th>{tr('recordings.col.started', 'Started')}</Th>
+                <Th>{tr('recordings.col.user', 'User')}</Th>
+                <Th>{tr('recordings.col.kind', 'Kind')}</Th>
+                <Th>{tr('recordings.col.target', 'Target')}</Th>
+                <Th>{tr('recordings.col.cluster', 'Cluster')}</Th>
+                <Th align="right">{tr('recordings.col.size', 'Size')}</Th>
+                <Th>{tr('recordings.col.status', 'Status')}</Th>
+                <Th />
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody>
               {isLoading ? (
-                <tr><td colSpan={COLUMNS} className="px-3 py-6 text-center text-slate-500">{tr('recordings.loading', 'Loading…')}</td></tr>
+                <TableSkeletonRows columns={COLUMNS} label={tr('recordings.loading', 'Loading…')} />
               ) : rows.length === 0 ? (
-                <TableEmptyRow colSpan={COLUMNS} resource="recordings" error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-slate-400" />
+                <TableEmptyRow colSpan={COLUMNS} resource="recordings" error={listError} onRetry={() => void refetch()} />
               ) : (
                 rows.map((r, idx) => (
-                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline" data-testid={`recording-row-${r.id}`}>
-                    <td className="px-3 py-2 text-slate-300 whitespace-nowrap" title={utcTitle(r.started_at)}>{formatWhen(r.started_at)}</td>
-                    <td className="px-3 py-2 text-slate-200"><span className="block max-w-[200px] truncate" title={r.user_email || undefined}>{r.user_email || '-'}</span></td>
-                    <td className="px-3 py-2 text-slate-300">{recordingKindLabel(r.kind, tr)}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-slate-200">
+                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} data-testid={`recording-row-${r.id}`}>
+                    <td className="px-4 py-2 text-fg-neutral whitespace-nowrap" title={utcTitle(r.started_at)}>{formatWhen(r.started_at)}</td>
+                    <td className="px-4 py-2 text-fg-neutral"><span className="block max-w-[200px] truncate" title={r.user_email || undefined}>{r.user_email || '-'}</span></td>
+                    <td className="px-4 py-2 text-fg-neutral">{recordingKindLabel(r.kind, tr)}</td>
+                    <td className="px-4 py-2 font-mono text-xs text-fg-neutral">
                       <span className="block max-w-[280px] truncate" title={targetText(r)}>{targetText(r)}</span>
                     </td>
-                    <td className="px-3 py-2 text-slate-300">{r.cluster}</td>
+                    <td className="px-4 py-2 text-fg-neutral">{r.cluster}</td>
                     <td
-                      className="px-3 py-2 text-right text-slate-300"
+                      className="px-4 py-2 text-right text-fg-neutral"
                       title={keptBytes(r) < r.bytes ? tr('recordings.sizeKept', '{{kept}} kept of {{recorded}} recorded', { kept: formatBytes(keptBytes(r)), recorded: formatBytes(r.bytes) }) : undefined}
                     >
                       {formatBytes(keptBytes(r))}
-                      {r.truncated && <span className="ml-1 text-amber-300" title={tr('recordings.truncated', 'Recording stopped at the size limit')}>✂</span>}
+                      {r.truncated && <span className="ml-1 text-fg-warning-contrast" title={tr('recordings.truncated', 'Recording stopped at the size limit.')}>✂</span>}
                     </td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={`badge ${statusClass[r.status] ?? ''}`}
+                    <td className="px-4 py-2">
+                      <Badge
+                        tone={statusTones[r.status]}
                         title={
                           r.status === 'interrupted'
                             ? r.parts === 0
-                              ? tr('recordings.interruptedNothing', 'The server stopped before the first part was uploaded: nothing to play')
-                              : tr('recordings.interruptedPartial', 'The server stopped during the recording: only the parts uploaded before are kept')
+                              ? tr('recordings.interruptedNothing', 'The server stopped before the first part was uploaded: nothing to play.')
+                              : tr('recordings.interruptedPartial', 'The server stopped during the recording: only the parts uploaded before are kept.')
                             : r.last_error
                               ? tr('recordings.lastError', 'Last error: {{error}}', { error: r.last_error })
                               : undefined
                         }
                       >
                         {tr(`recordings.status.${r.status}`, r.status)}
-                      </span>
+                      </Badge>
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      <button
-                        type="button"
+                    <td className="px-4 py-2 text-right">
+                      <ActionButton
+                        size="xsmall"
                         disabled={r.parts === 0}
                         onClick={() => setPlaying(r)}
                         data-testid={`recording-play-${r.id}`}
-                        className="btn-row disabled:opacity-40"
                       >
                         <Play className="w-3.5 h-3.5" /> {tr('recordings.play', 'Play')}
-                      </button>
+                      </ActionButton>
                     </td>
                   </tr>
                 ))
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - rows.length} columnCount={COLUMNS} cellClassName="py-2" />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - rows.length} columnCount={COLUMNS} cellClassName="py-2" />
+          </Table>
         </div>
 
         <ListPager
@@ -242,7 +246,7 @@ export default function SessionRecordings() {
           onPageChange={(p) => setFirstRow((p - 1) * shownLimit)}
           testId="recordings-pager"
         />
-      </div>
+      </Card>
 
       {playing && (
         <RecordingPlayerModal
@@ -251,6 +255,6 @@ export default function SessionRecordings() {
           onClose={() => setPlaying(null)}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, Terminal } from 'lucide-react'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { ChevronDown, Terminal } from '@/components/ui/icons'
+import { DialogOverlay } from '@/components/ui/Dialog'
+import { Menu, MenuItem } from '@/components/ui/Menu'
 import PodExecTerminal from '@/components/PodExecTerminal'
 import type { PodTerminalsState } from './usePodTerminals'
 import { useCanI } from '@/hooks/useCanCreate'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { DialogSurface } from '@/components/ui/DialogSurface'
 
 /** What the pod says of a container the Attach button needs. */
 export interface AttachInfo { name: string; stdin?: boolean; tty?: boolean; stdin_once?: boolean }
@@ -30,75 +33,65 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
   return (
     <div className={className}>
       {/* Container 커스텀 드롭다운 */}
-      <div className="relative" ref={execContainerRef}>
-        <button
+      <div>
+        <ActionButton
+          ref={execContainerRef}
+          aria-haspopup="menu"
           onClick={() => { setIsExecContainerOpen(!isExecContainerOpen); setIsExecShellOpen(false) }}
           aria-expanded={isExecContainerOpen}
-          className="btn-row h-8 max-w-full min-w-[120px] justify-between"
+          size="xsmall" className="max-w-full min-w-[120px] justify-between"
         >
           <span className="text-xs font-medium truncate">{execSelectContainer || containerNames[0]}</span>
-          <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform motion-reduce:transition-none ${isExecContainerOpen ? 'rotate-180' : ''}`} />
-        </button>
+          <ChevronDown className={`w-3 h-3 text-fg-neutral-muted transition-transform motion-reduce:transition-none ${isExecContainerOpen ? 'rotate-180' : ''}`} />
+        </ActionButton>
         {isExecContainerOpen && (
-          <div className="menu absolute top-full left-0 mt-1 min-w-full w-max max-w-[min(24rem,90vw)] z-50 max-h-[200px] overflow-y-auto">
+          <Menu aria-label={t('workloadActions.image.container', { defaultValue: 'Container' })} anchorRef={execContainerRef} onClose={() => setIsExecContainerOpen(false)}>
             {containerNames.map((n: string) => (
-              <button
-                key={n}
-                onClick={() => { setExecSelectContainer(n); setIsExecContainerOpen(false) }}
-                className="menu-item px-2 py-1.5 text-xs"
-              >
-                <span className={(execSelectContainer || containerNames[0]) === n ? 'font-medium' : ''}>{n}</span>
-                {(execSelectContainer || containerNames[0]) === n && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
-              </button>
+              <MenuItem key={n} checked={chosen === n} onSelect={() => setExecSelectContainer(n)}>{n}</MenuItem>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
       {/* Shell 커스텀 드롭다운 */}
-      <div className="relative" ref={execShellRef}>
-        <button
+      <div>
+        <ActionButton
+          ref={execShellRef}
+          aria-haspopup="menu"
           onClick={() => { setIsExecShellOpen(!isExecShellOpen); setIsExecContainerOpen(false) }}
           aria-expanded={isExecShellOpen}
-          className="btn-row h-8 max-w-full min-w-[90px] justify-between"
+          size="xsmall" className="max-w-full min-w-[90px] justify-between"
         >
           <span className="text-xs font-medium">{execCommand}</span>
-          <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform motion-reduce:transition-none ${isExecShellOpen ? 'rotate-180' : ''}`} />
-        </button>
+          <ChevronDown className={`w-3 h-3 text-fg-neutral-muted transition-transform motion-reduce:transition-none ${isExecShellOpen ? 'rotate-180' : ''}`} />
+        </ActionButton>
         {isExecShellOpen && (
-          <div className="menu absolute top-full left-0 mt-1 min-w-full z-50">
+          <Menu aria-label="Shell" anchorRef={execShellRef} onClose={() => setIsExecShellOpen(false)}>
             {SHELLS.map((sh) => (
-              <button
-                key={sh}
-                onClick={() => { setExecCommand(sh); setIsExecShellOpen(false) }}
-                className="menu-item px-2 py-1.5 text-xs"
-              >
-                <span className={execCommand === sh ? 'font-medium' : ''}>{sh}</span>
-                {execCommand === sh && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
-              </button>
+              <MenuItem key={sh} checked={execCommand === sh} onSelect={() => setExecCommand(sh)}>{sh}</MenuItem>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
-      <button
+      <ActionButton
         onClick={() => setExecTarget(execSelectContainer || containerNames[0])}
-        className="btn-row"
+        size="xsmall"
       >
         <Terminal className="w-3.5 h-3.5" />
         Exec
-      </button>
+      </ActionButton>
       {attachOffered && canAttach && (
-        <button
+        <ActionButton
           onClick={() => setAttachTarget({ container: chosen })}
           disabled={attachRefused}
           title={attachRefused
             ? tr('attach.stdinOnce', 'This container closes its input when a terminal leaves, so attaching would end the program.')
             : undefined}
           data-testid="pod-attach-button"
-          className="btn-row disabled:opacity-40"
+          size="xsmall"
         >
           <Terminal className="w-3.5 h-3.5" />
           Attach
-        </button>
+        </ActionButton>
       )}
     </div>
   )
@@ -111,9 +104,9 @@ export function PodTerminalWindow({ term, name, namespace }: { term: PodTerminal
   const { execTarget, setExecTarget, execCommand, attachTarget, setAttachTarget } = term
   if (attachTarget) {
     return (
-      <ModalOverlay onClose={() => setAttachTarget(null)} label={tr('pod.attach.windowLabel', 'Attach {{name}}', { name })}>
-        <div
-          className="dialog w-full max-w-4xl h-[70vh] overflow-hidden"
+      <DialogOverlay onClose={() => setAttachTarget(null)} label={tr('pod.attach.windowLabel', 'Attach {{name}}', { name })}>
+        <DialogSurface
+          className="w-full max-w-4xl h-[70vh] overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           <PodExecTerminal
@@ -123,15 +116,15 @@ export function PodTerminalWindow({ term, name, namespace }: { term: PodTerminal
             mode="attach"
             onClose={() => setAttachTarget(null)}
           />
-        </div>
-      </ModalOverlay>
+        </DialogSurface>
+      </DialogOverlay>
     )
   }
   if (!execTarget) return null
   return (
-    <ModalOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
-      <div
-        className="dialog w-full max-w-4xl h-[70vh] overflow-hidden"
+    <DialogOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
+      <DialogSurface
+        className="w-full max-w-4xl h-[70vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <PodExecTerminal
@@ -141,7 +134,7 @@ export function PodTerminalWindow({ term, name, namespace }: { term: PodTerminal
           command={execCommand}
           onClose={() => setExecTarget(null)}
         />
-      </div>
-    </ModalOverlay>
+      </DialogSurface>
+    </DialogOverlay>
   )
 }

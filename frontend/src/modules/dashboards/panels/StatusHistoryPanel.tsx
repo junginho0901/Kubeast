@@ -5,7 +5,7 @@ import { tokenColor } from '../format'
 import { formatTime } from '../zoneTime'
 import type { PanelProps } from './common'
 import { cellCount, lookOf, stateCells, stateFill } from './states'
-import RowPager from './RowPager'
+import { RowPager } from '@/components/ui/TablePagination'
 import { usePaged } from './usePaged'
 import { rowMinPx } from './axisFit'
 import { useRowsRoom } from './useRowsRoom'
@@ -58,7 +58,7 @@ function StatusHistoryBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
           return (
             <li key={`${field.name}-${i}`} className="group/vrow grid min-w-0 flex-1 grid-cols-[minmax(0,20%)_1fr] items-stretch gap-2 text-xs" style={{ minHeight: rowMin }} data-testid="history-row" data-cells={cells.length}>
               <span className="flex min-w-0 items-center gap-1 self-center">
-                <span className="min-w-0 truncate text-slate-400" title={field.name}>{field.name}</span>
+                <span className="min-w-0 truncate text-fg-neutral-muted" title={field.name}>{field.name}</span>
                 <ValueMenuButton name={field.name} items={rowItems} testId="history-row-menu" />
               </span>
               <div className="relative grid min-w-0 gap-px" data-track style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }} role="img" aria-label={t('dashboards.chart.historyRow', { name: field.name, count: cells.length, now: last?.text ?? '' })}>
@@ -66,7 +66,7 @@ function StatusHistoryBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
                   <span key={j} className="flex min-w-0 items-center justify-center">
                     {c.token && (
                       <span
-                        className="flex w-full items-center justify-center overflow-hidden rounded-sm border border-solid text-ink forced-color-adjust-none"
+                        className="flex w-full items-center justify-center overflow-hidden rounded-sm border border-solid text-fg-neutral forced-color-adjust-none"
                         {...(linked ? { onClick: (e: { clientX: number; clientY: number }) => click.show(e, () => itemsOf(c.text, j),`${field.name} · ${c.text}`), 'data-menu': 'cell' } : {})}
                         style={{ cursor: linked ? 'pointer' : undefined, width: `${look.colWidth * 100}%`, height: `${look.rowHeight * 100}%`, background: stateFill(c.token, look.fillOpacity), borderColor: tokenColor(c.token), borderWidth: look.lineWidth }}
                         title={t('dashboards.chart.spanTitle', { name: field.name, text: c.text, from: formatTime(fromMs + j * cellMs), to: formatTime(fromMs + (j + 1) * cellMs) })}
@@ -80,7 +80,7 @@ function StatusHistoryBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
                   </span>
                 ))}
                 <AnnotationTicks marks={annotations} fromMs={fromMs} toMs={toMs} />
-                {axis.frac !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-slate-400" style={{ left: `${axis.frac * 100}%` }} data-testid="shared-cursor" />}
+                {axis.frac !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-bg-neutral-solid" style={{ left: `${axis.frac * 100}%` }} data-testid="shared-cursor" />}
               </div>
             </li>
           )
@@ -89,12 +89,12 @@ function StatusHistoryBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
       {click.menu}
       <DragBand selection={axis.selection} />
       <RowPager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
-      <div className="flex justify-between pl-[20%] text-xs text-slate-400" aria-hidden>
+      <div className="flex justify-between pl-[20%] text-xs text-fg-neutral-muted" aria-hidden>
         <span>{formatTime(fromMs)}</span>
         <span>{formatTime(toMs)}</span>
       </div>
       {look.legend && legend.length > 0 && (
-        <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-400" data-testid="history-legend">
+        <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-fg-neutral-muted" data-testid="history-legend">
           {legend.map((l) => (
             <li key={`${l.text}|${l.token}`} className="flex items-center gap-1">
               <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full forced-color-adjust-none" style={{ background: tokenColor(l.token) }} />

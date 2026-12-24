@@ -13,18 +13,23 @@ const sources = (dir: string): string[] =>
     return /\.tsx$/.test(name) && !/\.test\./.test(name) ? [path] : []
   })
 
+// a type written as a string, in braces, or as one side of a choice: type={multi ? 'checkbox' : 'radio'}
+const BROWSER_TICK = /type=(?:["']|\{[^}]*["'`])(?:checkbox|radio)["'`]/
+
 describe('the dashboards module draws no browser form control for a choice', () => {
   const files = sources(here)
   it('has no type="checkbox" or type="radio" input', () => {
-    const found = files.filter((f) => /type=["']?(checkbox|radio)/.test(readFileSync(f, 'utf8')))
+    const found = files.filter((f) => BROWSER_TICK.test(readFileSync(f, 'utf8')))
     expect(found).toEqual([])
   })
   it('has no <select element', () => {
     const found = files.filter((f) => /<select[\s>]/.test(readFileSync(f, 'utf8')))
     expect(found).toEqual([])
   })
-  it('looks at the module\'s screens at all', () => {
+  it('looks at the module\'s screens at all, and knows the control in each way it is written', () => {
     expect(files.length).toBeGreaterThan(50)
+    for (const s of ['<input type="checkbox" />', "<input type={'radio'} />", "<input type={multi ? 'checkbox' : 'radio'} />"]) expect(BROWSER_TICK.test(s), s).toBe(true)
+    expect(BROWSER_TICK.test('<Checkbox checked={on} />')).toBe(false)
   })
 })
 

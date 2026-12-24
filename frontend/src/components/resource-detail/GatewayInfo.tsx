@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, SummaryBadge, Th, NoneText, Tx } from './DetailCommon'
+import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, SummaryBadge, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { conditionStatus, conditionSummary } from './gatewayDetail'
 import { ResourceLink } from './ResourceLink'
@@ -9,6 +9,8 @@ import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import type { GatewayInfo as GatewayRow } from '@/services/api'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   name: string
@@ -97,14 +99,14 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
   return (
     <>
       <InfoSection title="Gateway info">
-        {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading gateway details...</Tx></p>}
+        {isLoading && <SectionLoading label={<Tx>Loading gateway details...</Tx>} />}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-        <div className="flex flex-wrap gap-2 mb-3">
+        <SummaryRow className="mb-3">
           <SummaryBadge label="Status" value={statusText} color="default" />
           <SummaryBadge label="Programmed" value={programmed} color={programmed === 'True' ? 'green' : 'amber'} />
           <SummaryBadge label="Accepted" value={accepted} color={accepted === 'True' ? 'green' : 'amber'} />
-        </div>
+        </SummaryRow>
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
@@ -118,32 +120,32 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
 
       <InfoSection title="Addresses">
         {addresses.length === 0 ? (
-          <p className="text-xs text-slate-400"><NoneText className="" /></p>
+          <SectionEmpty />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[560px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[560px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[25%]">Type</Th>
                   <Th className="text-left py-2 w-[75%]">Value</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {addresses.map((address, idx) => (
-                  <tr key={`addr-${idx}`} className="text-slate-200">
+                  <tr key={`addr-${idx}`} className="text-fg-neutral">
                     <td className="py-2 pr-2 wrap-break-word">{text(address?.type)}</td>
                     <td className="py-2 pr-2 wrap-break-word">{text(address?.value)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </InfoSection>
 
       <InfoSection title="Listeners">
         {listeners.length === 0 ? (
-          <p className="text-xs text-slate-400"><NoneText className="" /></p>
+          <SectionEmpty />
         ) : (
           <div className="space-y-3">
             {listeners.map((listener, idx) => {
@@ -160,14 +162,15 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
                 .join(', ')
 
               return (
-                <div key={`listener-${listenerName}-${idx}`} data-detail-card="" className="border-t border-hairline pt-3">
+                <div key={`listener-${listenerName}-${idx}`} data-detail-card="">
+                  <Divider className="mb-3" />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Name:</Tx></span> {listenerName}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Hostname:</Tx></span> {text(listener?.hostname)}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Protocol:</Tx></span> {text(listener?.protocol)}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Port:</Tx></span> {text(listener?.port)}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Attached routes:</Tx></span> {text(s?.attachedRoutes)}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Supported kinds:</Tx></span> {supportedKindsText || '-'}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Name:</Tx></span> {listenerName}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Hostname:</Tx></span> {text(listener?.hostname)}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Protocol:</Tx></span> {text(listener?.protocol)}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Port:</Tx></span> {text(listener?.port)}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Attached routes:</Tx></span> {text(s?.attachedRoutes)}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Supported kinds:</Tx></span> {supportedKindsText || '-'}</div>
                   </div>
                   {listenerConditions.length > 0 && (
                     <div className="mt-3">
@@ -183,7 +186,7 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
 
       <InfoSection title="Attached routes summary">
         {statusListeners.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No listener status data available to determine attached routes.</Tx></p>
+          <SectionEmpty><Tx>No listener status data available to determine attached routes.</Tx></SectionEmpty>
         ) : (
           <div className="space-y-2">
             {statusListeners.map((sl, idx) => {
@@ -198,16 +201,16 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
                 })
                 .join(', ')
               return (
-                <div key={`route-summary-${idx}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
+                <div key={`route-summary-${idx}`} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Listener:</Tx></span> {listenerName}</div>
-                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Attached routes:</Tx></span> {routeCount}</div>
-                    <div className="text-slate-200"><span className="text-slate-400"><Tx>Accepted kinds:</Tx></span> {kindsText || '-'}</div>
+                    <div className="text-fg-neutral"><span className="text-fg-neutral-muted"><Tx>Listener:</Tx></span> {listenerName}</div>
+                    <div className="text-fg-neutral"><span className="text-fg-neutral-muted"><Tx>Attached routes:</Tx></span> {routeCount}</div>
+                    <div className="text-fg-neutral"><span className="text-fg-neutral-muted"><Tx>Accepted kinds:</Tx></span> {kindsText || '-'}</div>
                   </div>
                 </div>
               )
             })}
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-fg-neutral-subtle mt-1">
               <Tx
                 text="Total: {{routes}} route(s) attached across {{listeners}} listener(s). Route details are available in HTTPRoute / GRPCRoute resources that reference this gateway."
                 values={{ routes: attachedRoutes, listeners: statusListeners.length }}

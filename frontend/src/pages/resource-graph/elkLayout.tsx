@@ -7,7 +7,7 @@
 import type { Node, Edge } from '@xyflow/react'
 import { Position } from '@xyflow/react'
 import ELK from 'elkjs/lib/elk.bundled.js'
-import { Layers } from 'lucide-react'
+import { Layers } from '@/components/ui/icons'
 import i18next from 'i18next'
 import type { ResourceGraphNode, ResourceGraphEdge } from '@/services/api'
 import { kindWeight, type GroupBy } from './constants'
@@ -314,11 +314,11 @@ export function buildLaidOut(
     data: {
       label: (
         <div className="flex items-center gap-2 px-3 py-1.5">
-          <Layers className="w-3.5 h-3.5 text-slate-400" />
-          <span className="text-xs font-semibold text-slate-300">
-            {groupBy === 'namespace' ? i18next.t('resourceGraph.groupBy.namespace', 'Namespace') : groupBy === 'node' ? i18next.t('resourceGraph.glance.node', 'Node') : i18next.t('resourceGraph.glance.instance', 'Instance')}: {group.key}
+          <Layers className="w-3.5 h-3.5 text-fg-neutral-muted" />
+          <span className="text-xs font-semibold text-fg-neutral-muted">
+            {groupBy === 'namespace' ? i18next.t('resourceGraph.groupBy.namespace', 'Namespace') : groupBy === 'node' ? i18next.t('resourceGraph.glance.node', 'Node') : i18next.t('resourceGraph.glance.instance', 'Instance')}: <span className="text-fg-neutral">{group.key}</span>
           </span>
-          <span className="text-[10px] text-slate-500">({group.count})</span>
+          <span className="text-t1 text-fg-neutral-subtle">({group.count})</span>
         </div>
       ),
     },

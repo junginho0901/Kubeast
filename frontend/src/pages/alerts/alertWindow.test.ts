@@ -19,7 +19,7 @@ describe('the alert window', () => {
   })
 
   it('draws the status, investigation and handling badges of the list and the window as pills', () => {
-    expect(source.match(/className=\{?[`"]badge /g)).toHaveLength(7)
+    expect(source.match(/<Badge[\s>]/g)).toHaveLength(7)
     expect(source).not.toContain('rounded-sm')
   })
 
@@ -57,7 +57,7 @@ describe('the alert window', () => {
 
   it('gives a user limited to namespaces, or without pod read, no Silences tab and the no-permission notice instead of the list', () => {
     expect(source).toContain("const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')")
-    expect(source).toMatch(/\{storeReadable && \(\s*<button[^>]*\s+type="button"\s+onClick=\{\(\) => \{ setShowSilences\(true\)/)
+    expect(source).toMatch(/\{storeReadable && \(\s*<Chip[^>]*\s+type="button"\s+onClick=\{\(\) => \{ setShowSilences\(true\)/)
     expect(source).toContain('{silencesShown && storeReadable && <SilenceList')
     // with the inbox off the page is the silences: the notice stands there; with it on the inbox's own refusal shows it
     expect(source).toMatch(/\{\(forbidden \|\| \(inboxOff && storeForbidden\)\) && \([\s\S]*?\{forbiddenText\}/)
@@ -71,6 +71,6 @@ describe('the alert window', () => {
   })
 
   it("keeps its title's icon in the neutral icon tone", () => {
-    expect(source).toContain('icon={<BellRing className="w-5 h-5 text-slate-400" />}')
+    expect(source).toContain('icon={<BellRing className="w-5 h-5 text-fg-neutral-muted" />}')
   })
 })

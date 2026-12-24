@@ -3,6 +3,8 @@ import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHooks'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 
 // Add with no team name sent nothing and only moved the focus to the field, with no word of why (WCAG 3.3.1): the
 // reason is said under the field, as the API key window says its name's, and the field is marked with it.
@@ -56,13 +58,21 @@ beforeEach(() => {
 afterEach(() => fakeUnmount())
 
 type Props = Record<string, unknown>
-const page = () => fakeRender(() => AdminOrganizations())
+// Field and its footer draw the label, the control and the reason: they are called here as React would
+const drawFields = (node: unknown): unknown => {
+  if (Array.isArray(node)) return node.map(drawFields)
+  if (node === null || typeof node !== 'object' || !('props' in node)) return node
+  const el = node as { type: unknown; props: Props }
+  if (el.type === Field || (typeof el.type === 'function' && el.type.name === 'Footer')) return drawFields((el.type as (p: Props) => unknown)(el.props))
+  return { ...el, props: Object.fromEntries(Object.entries(el.props).map(([k, v]) => [k, drawFields(v)])) }
+}
+const page = () => drawFields(fakeRender(() => AdminOrganizations()))
 const one = (tree: unknown, match: (p: Props, type: unknown) => boolean, what: string) => {
   const found = elementsOf(tree, match)
   expect(found, what).toHaveLength(1)
   return found[0].props
 }
-const nameField = (tree: unknown) => one(tree, (p, type) => type === 'input' && p.maxLength !== undefined, 'the name field')
+const nameField = (tree: unknown) => one(tree, (p, type) => type === TextField && p.maxLength !== undefined, 'the name field')
 const problems = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'team-name-problem')
 const addFailures = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'team-add-error')
 const alerts = (tree: unknown) => elementsOf(tree, (p) => p.role === 'alert')
@@ -192,13 +202,13 @@ describe('Teams: the name field', () => {
   })
 
   // #955 review L6: the field and its reason had fixed ids; they are React's (useId), as ClusterNodeMap's hint is
-  it("takes its id and its reason's id from useId", () => {
+  it("takes its id from useId, and its reason's id from that one", () => {
     pressAdd()
     const tree = page()
     const id = nameField(tree).id
     const [problem] = problems(tree)
     expect(id).toMatch(/^_r_\w+_$/)
-    expect(problem.props.id).toMatch(/^_r_\w+_$/)
+    expect(problem.props.id).toBe(`${id}-problem`)
     expect(problem.props.id).not.toBe(id)
     expect(nameField(page()).id, 'the same id on the next render').toBe(id)
   })

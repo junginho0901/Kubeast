@@ -25,7 +25,7 @@ test.describe('gateway policies', () => {
     await expect(page.getByRole('table')).toBeVisible()
     // either kinds are listed (chips) or the page says none are installed — never a blank line
     const kinds = page.getByTestId('policy-kinds')
-    await expect(kinds).toContainText(/scanned kinds|조회한 종류/i)
+    await expect(kinds).toContainText(/scanned kinds|확인한 종류/i)
     await expect.poll(async () => (await kinds.innerText()).replace(/\s+/g, ' ').trim().length).toBeGreaterThan(14)
   })
 

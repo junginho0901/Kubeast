@@ -9,7 +9,7 @@ describe('windows that close on success say what they did, and refusals sit in t
     const s = src('pages/alerts/SilenceModal.tsx')
     expect(s).toMatch(/footerStart=\{create\.error \? <SaveFailure text=\{tr\('alertInbox\.silence\.failedWith'/)
     expect(s).toContain('failureText(create.error)')
-    expect(s).toMatch(/disabled=\{create\.isPending\} className=\{modalButton\.cancel\}/)
+    expect(s).toMatch(/onClick=\{onClose\} disabled=\{create\.isPending\}>\{tr\('common\.cancel'/)
     expect(s).toContain("announceCreated(window.location.pathname, [{ kind: 'Silence', name: silenceID }])")
     expect(s).not.toContain('silence-error')
   })
@@ -33,10 +33,11 @@ describe('role, team, user and workload actions', () => {
     for (const k of ['adminUsers.unlocked', 'adminUsers.roleChanged', 'adminUsers.userSaved']) expect(users).toContain(`announceDone(window.location.pathname, '${k}'`)
     expect(users).toContain("announceDeleted(window.location.pathname, { kind: 'User', name: userLabel(vars.userId) })")
   })
-  it('the workload action line stays until closed (no timer)', () => {
+  // the shared snackbar times it: a success goes after 4 s, a failure stays until closed (floating.test)
+  it('the workload action line is the shared snackbar, with no timer of its own', () => {
     const s = src('components/resource-detail/workload-actions/useWorkloadActions.tsx')
     expect(s).not.toMatch(/setTimeout/)
-    expect(s).toContain('data-testid="workload-action-done"')
+    expect(s).toContain('<SnackbarNotice message={done} tone="positive" testId="workload-action-done"')
   })
   it('NetworkPolicy check: the reason is in the footer and the answer is scrolled to', () => {
     const s = src('components/resource-detail/NetworkPolicyCheckModal.tsx')
@@ -47,8 +48,9 @@ describe('role, team, user and workload actions', () => {
 })
 
 describe('review follow-ups A to E', () => {
-  it('A: the two action lines sit above the AI toggle; the CronJob lines have no timer', () => {
-    for (const f of ['components/resource-detail/workload-actions/useWorkloadActions.tsx', 'components/resource-detail/workload-info/WorkloadDialogs.tsx']) expect(src(f)).toContain('fixed bottom-20 right-4')
+  it('A: the two action lines sit above the AI toggle; the CronJob lines have no timer of their own', () => {
+    for (const f of ['components/resource-detail/workload-actions/useWorkloadActions.tsx', 'components/resource-detail/workload-info/WorkloadDialogs.tsx']) expect(src(f)).toContain('<SnackbarNotice')
+    expect(src('ui-components.css')).toMatch(/\.snackbar-region \{\s*position: fixed;\s*right: 1rem;[^}]*bottom: 5rem;/)
     expect(src('components/resource-detail/workload-info/useWorkloadData.ts')).not.toMatch(/setTimeout\(\(\) => setTriggerToast/)
   })
   it('C: the detail save names the new name; D: a new try clears the old line', () => {

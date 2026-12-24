@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Bot, Loader2, Plus } from 'lucide-react'
+import { Bot, Plus } from '@/components/ui/icons'
 import { useModelForm } from './admin-ai-models/useModelForm'
 import ModelConfigForm from './admin-ai-models/ModelConfigForm'
 import ModelConfigCard from './admin-ai-models/ModelConfigCard'
@@ -8,8 +8,12 @@ import ModelFallbacks from './admin-ai-models/ModelFallbacks'
 import { ActionFailure } from '@/components/ActionFailure'
 import { SaveFailure } from '@/components/SaveFailure'
 import { failureText } from '@/utils/failureText'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
 import { useProviderAvailability } from '@/hooks/useProviderAvailability'
 
 export default function AdminAIModels() {
@@ -31,32 +35,27 @@ export default function AdminAIModels() {
 
   return (
     // page-scrolls: with a model's edit form open the page is longer than the screen, and its Update ends the page
-    <div className="page-scrolls min-w-0 space-y-6 pb-20">
+    <PageShell className="page-scrolls min-w-0 gap-6 pb-20">
       {/* header */}
-      <div className="page-head items-center">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold text-ink flex items-center gap-2">
-            <Bot className="h-5 w-5 text-slate-400" />
-            {tr('admin.aiModels.title', 'AI model configuration')}
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            {tr('admin.aiModels.subtitle', 'Manage LLM provider configurations used by the AI assistant.')}
-          </p>
-        </div>
-        {!isCreating && editingId === null && (
-          <button
-            onClick={openCreateForm}
-            className="btn btn-primary flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
+      <PageHead
+        className="items-center"
+        title={
+          <span className="flex items-center gap-2">
+            <Bot className="h-5 w-5 text-fg-neutral-muted" />
+            {tr('admin.aiModels.title', 'AI Models')}
+          </span>
+        }
+        description={tr('admin.aiModels.subtitle', 'Manage model connection settings used by the AI service.')}
+        actions={!isCreating && editingId === null && (
+          <ActionButton variant="brandSolid" onClick={openCreateForm} prefixIcon={<Plus className="h-4 w-4" />}>
             {tr('admin.aiModels.add', 'Add model')}
-          </button>
+          </ActionButton>
         )}
-      </div>
+      />
 
       {/* ── Create window ── */}
       {isCreating && (
-        <ModalFrame
+        <Dialog
           size="md"
           body="scroll"
           title={tr('admin.aiModels.new', 'New model')}
@@ -66,19 +65,18 @@ export default function AdminAIModels() {
           footerStart={form.saveError ? <SaveFailure text={t('common.failed.save', { defaultValue: 'Not saved: {{reason}}', reason: failureText(form.saveError) })} testId="ai-model-save-error" /> : undefined}
           footer={
             <>
-              <button type="button" onClick={resetForm} className={modalButton.cancel} disabled={form.isSaving}>
+              <ActionButton size="small" className="hit-area-40" onClick={resetForm} disabled={form.isSaving}>
                 {tr('common.cancel', 'Cancel')}
-              </button>
-              <button type="button" onClick={form.handleSubmit} disabled={form.isSaving || !form.formName || !form.formModel || !!unavailableReason || !!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused}
-                title={unavailableReason ?? undefined} className={modalButton.primary}>
-                {form.isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              </ActionButton>
+              <ActionButton size="small" variant="brandSolid" loading={form.isSaving} onClick={form.handleSubmit} disabled={form.isSaving || !form.formName || !form.formModel || !!unavailableReason || !!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused}
+                title={unavailableReason ?? undefined}>
                 {tr('admin.aiModels.create', 'Create')}
-              </button>
+              </ActionButton>
             </>
           }
         >
           <ModelConfigForm form={form} inModal />
-        </ModalFrame>
+        </Dialog>
       )}
 
       {/* ── which model answers which use ── */}
@@ -89,13 +87,9 @@ export default function AdminAIModels() {
 
       {/* ── model config list ── */}
       {isLoading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
-        </div>
+        <LoadingSection />
       ) : !configs?.length && !isCreating ? (
-        <div className="state">
-          {tr('admin.aiModels.empty', "No models registered. Until one is added, the AI runs on the chart's ai.* values if they name a key or an address, and otherwise says no model is set up.")}
-        </div>
+        <ResultSection title={tr('admin.aiModels.empty', "No models registered. Add a model to answer with it. Until then, the AI uses the chart's ai.* values if they name a key or an address.")} />
       ) : (
         // configs an admin adds one at a time: no pager (the list guard skips it)
         <div className="min-w-0 space-y-3" data-list-bounded="model configs made by hand" data-testid="ai-model-list">
@@ -120,6 +114,6 @@ export default function AdminAIModels() {
           })}
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }

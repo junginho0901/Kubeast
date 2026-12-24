@@ -30,10 +30,10 @@ export function stateView(state: string): StateView {
 }
 
 export const TONE_CLASS: Record<CheckTone, string> = {
-  good: 'text-green-400',
-  attention: 'text-amber-400',
-  bad: 'text-red-400',
-  muted: 'text-slate-400',
+  good: 'text-fg-positive',
+  attention: 'text-fg-warning',
+  bad: 'text-fg-critical',
+  muted: 'text-fg-neutral-muted',
 }
 
 const ROW_TITLES: Record<string, string> = {

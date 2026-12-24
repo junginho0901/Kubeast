@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
 import { isForbiddenError } from '@/services/api'
 import { usePermission } from '@/hooks/usePermission'
 import { useCanExecPod } from '@/hooks/useCanCreate'
@@ -17,6 +16,11 @@ import { PodDetailModal } from './PodDetailModal'
 import { PodDeleteModal } from './PodDeleteModal'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { openPodWindow, podReadState, usePodDetailRead } from './podDetailRead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
 
 // ClusterView 본체 — ClusterViewProvider 안에서만 mount. 모든 hook 을 순서대로
 // 호출하고 sub-component 들 render. 모든 hook 은 early-return 보다 먼저 호출.
@@ -72,29 +76,30 @@ export function ClusterViewBody() {
       <ClusterViewHeader namespaces={namespaces} />
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center h-full min-h-[300px]">
-          <RefreshCw className="w-8 h-8 text-primary-400 animate-spin mb-4" />
-          <p className="text-slate-400">{tr('clusterView.loading', 'Loading data...')}</p>
-        </div>
+        <LoadingSection className="min-h-[300px]" label={tr('clusterView.loading', 'Loading data…')} />
       ) : summaryReadError ? (
-        <div className="card text-center py-12" data-testid={isForbiddenError(summaryReadError) ? 'cluster-view-forbidden' : 'cluster-view-read-error'} role="alert">
-          <p className="text-sm text-red-300 break-words">{clusterViewReadText(summaryReadError, tr)}</p>
-          {!isForbiddenError(summaryReadError) && (
-            <button type="button" className="btn btn-secondary mt-4" data-testid="cluster-view-read-retry" onClick={() => retry?.()}>
-              {tr('common.retry', 'Retry')}
-            </button>
-          )}
-        </div>
+        <Card padding="none">
+          <ResultSection size="small"
+            tone="critical"
+            data-testid={isForbiddenError(summaryReadError) ? 'cluster-view-forbidden' : 'cluster-view-read-error'}
+            title={clusterViewReadText(summaryReadError, tr)}
+            action={!isForbiddenError(summaryReadError) && (
+              <ActionButton data-testid="cluster-view-read-retry" onClick={() => retry?.()}>
+                {tr('common.retry', 'Retry')}
+              </ActionButton>
+            )}
+          />
+        </Card>
       ) : (
         <>
         <RefreshFailure failure={readAgainFailed ?? null} />
         {nodesReadError ? (
-          <p className="text-sm text-red-300 break-words" role="alert" data-testid={isForbiddenError(nodesReadError) ? 'cluster-view-nodes-forbidden' : 'cluster-view-nodes-failed'}>
+          <p className="text-sm text-fg-critical-contrast break-words" role="alert" data-testid={isForbiddenError(nodesReadError) ? 'cluster-view-nodes-forbidden' : 'cluster-view-nodes-failed'}>
             {clusterViewReadText(nodesReadError, tr, '/cluster/nodes')}
             {!isForbiddenError(nodesReadError) && (
-              <button type="button" className="link-button ml-3 underline" data-testid="cluster-view-nodes-retry" onClick={() => retry?.()}>
+              <LinkButton className="ml-3" data-testid="cluster-view-nodes-retry" onClick={() => retry?.()}>
                 {tr('common.retry', 'Retry')}
-              </button>
+              </LinkButton>
             )}
           </p>
         ) : null}

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Hash, Maximize2, Type } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table } from '@/components/ui/Table'
+import { Dialog } from '@/components/ui/Dialog'
+import { TextField } from '@/components/ui/TextField'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Hash, Maximize2, Type } from '@/components/ui/icons'
 
 import { displayValue, tokenColor } from '../format'
 import { csvOfTable } from './csv'
@@ -8,7 +15,7 @@ import type { PanelProps } from './common'
 import { cellStyleOf, columnFieldOf, columnValues, filterRows, findBoxShown, findRows, footerOf, footerSpecOf, inspectText, linkRowOf, nextSort, rowSelectOf, sortRowsBy, sparklinePath, splitRowItems, statusClass, STATUS_COLUMNS, tableOptionsOf, tableViewOf, type CellStyle, type SortKey, type TableColumn, type TableRow } from './table'
 import { anyColumnWidth, cellClassOf, clampWidth, columnLayoutOf, columnStyle, DEFAULT_COLUMN_WIDTH, draggedWidth, FIT_HEADER_PX, fitFooterPx, fitPageSize, FIXED_TABLE_CLASS, frozenCountOf, frozenOffsets, headClassOf, inspectOf, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, pageFitsHeight, pageStartOf, pickColumns, readWidths, rowClassOf, rowNumberOf, tableClassOf, tableLayoutOf, textColorOf, widthsKeyOf, writeWidths } from './tableLayout'
 import TableRows from './TableRows'
-import SuggestInput from '@/components/SuggestInput'
+import SuggestInput from '@/components/ui/SuggestInput'
 import { ariaRowCountOf, estimateRowHeight, lazyByKey, virtualizeRows } from './tableVirtual'
 import { AIMarkdown } from '@/components/AIMarkdown'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
@@ -18,7 +25,6 @@ import { followRowLink, oneClickOf, rowClickFollows, rowFollowGate } from './one
 import { rowQuestionsOf } from './rowQuestions'
 import { itemCount, NO_VALUE_LINKS, withoutAsk, type ItemsFor, type MenuEntry } from './valueItems'
 import TraceSearchTable from '../traces/TraceSearchTable'
-import { inputClass } from '../edit/formText'
 import { isNestedField, nestedCellText, nestedOfKey, nestedRowOrder } from '../transforms/nested'
 import { fieldName } from '../transforms/types'
 import { CUSTOM_KEY } from '../edit/panel/optionTable'
@@ -216,44 +222,44 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
   // the key moves and the window start again from the top where the rows change
   const bodyKey = `${JSON.stringify(sorts)}|${JSON.stringify(filter)}|${find}|${at}|${pageSize}`
   return (
-    <div className={`relative flex h-full min-h-0 flex-col${inspected ? ' [[data-fit-height]_&]:min-h-48' : ''}`} data-testid="table-panel">
+    <div className="relative flex h-full min-h-0 flex-col" data-testid="table-panel">
       {hasFind && (
-        <div className="flex items-center gap-2 pb-1 text-xs text-slate-400">
-          <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(0) }} aria-label={t('dashboards.panel.tableFind')} placeholder={t('dashboards.panel.tableFind')} className={`${inputClass} h-[24px] min-w-0 flex-1 font-normal`} data-testid="table-find" />
+        <div className="flex items-center gap-2 pb-1 text-xs text-fg-neutral-muted">
+          <TextField size="tiny" type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(0) }} aria-label={t('dashboards.panel.tableFind')} placeholder={t('dashboards.panel.tableFind')} className="w-full min-w-0 flex-1" data-testid="table-find" />
           <span role="status" className="shrink-0" data-testid="table-found">{t('dashboards.panel.tableFound', { shown: matched.length, total: rows.length })}</span>
         </div>
       )}
       {noMatch ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-sm text-slate-400" data-testid="table-no-match">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-sm text-fg-neutral-muted" data-testid="table-no-match">
           <span>{t('dashboards.panel.tableNoMatch')}</span>
-          <button type="button" className="btn-row" onClick={clearNarrowing}>{t('dashboards.panel.tableClearFind')}</button>
+          <ActionButton size="xsmall" onClick={clearNarrowing}>{t('dashboards.panel.tableClearFind')}</ActionButton>
         </div>
       ) : (
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto" data-list-bounded>
-        <table className={fixed ? FIXED_TABLE_CLASS : tableClassOf(layout)} aria-rowcount={virtual ? ariaRowCountOf(shown.length, opts.showHeader, footerLineCount, openRows.length) : undefined}>
+        <Table size="dense" className={fixed ? FIXED_TABLE_CLASS : tableClassOf(layout)} aria-rowcount={virtual ? ariaRowCountOf(shown.length, opts.showHeader, footerLineCount, openRows.length) : undefined}>
           <caption className="sr-only">{title}</caption>
           {opts.showHeader && (
-            <thead ref={headRef} className="sticky top-0 z-20 bg-slate-800 text-slate-400">
+            <thead ref={headRef} className="sticky top-0 z-20 bg-bg-layer-default text-fg-neutral-muted">
               <tr aria-rowindex={virtual ? 1 : undefined}>
-                {hasNested && <th scope="col" className="w-6 bg-slate-800 px-0 py-0.5" style={stickLead(0)}><span className="sr-only">{t('dashboards.panel.tableRowOpen')}</span></th>}
-                {layout.rowNumbers && <th scope="col" className="w-8 bg-slate-800 px-1 py-0.5 text-right font-medium" style={stickLead(hasNested ? 24 : 0)} data-testid="table-row-number-head">#</th>}
+                {hasNested && <th scope="col" className="w-6 bg-bg-layer-default px-0 py-0.5" style={stickLead(0)}><span className="sr-only">{t('dashboards.panel.tableRowOpen')}</span></th>}
+                {layout.rowNumbers && <th scope="col" className="w-8 bg-bg-layer-default px-1 py-0.5 text-right font-medium" style={stickLead(hasNested ? 24 : 0)} data-testid="table-row-number-head">#</th>}
                 {columns.map((c, ci) => {
                   const place = sorts.findIndex((s) => s.key === c.key)
                   const active = place >= 0
                   const mine = sorts[place]
                   const cl = columnLayoutOf(layout, c.config)
                   return (
-                    <th key={c.key} scope="col" data-col-key={c.key} className={`relative px-1 py-0.5 font-medium ${offsets[ci] === undefined ? '' : 'bg-slate-800'} ${headClassOf(cl, c.numeric)}`} style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(ci) }} aria-sort={active && place === 0 ? (mine.desc ? 'descending' : 'ascending') : 'none'}>
-                      <button
-                        type="button"
-                        className={`inline-flex min-h-6 items-center gap-1 rounded-sm px-1 hover:text-ink focus-visible:outline-2 focus-visible:outline-(--ui-focus) ${layout.wrapHeader ? 'whitespace-normal break-words text-left' : ''}`}
+                    <th key={c.key} scope="col" data-col-key={c.key} className={`relative px-1 py-0.5 font-medium ${offsets[ci] === undefined ? '' : 'bg-bg-layer-default'} ${headClassOf(cl, c.numeric)}`} style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(ci) }} aria-sort={active && place === 0 ? (mine.desc ? 'descending' : 'ascending') : 'none'}>
+                      <LinkButton
+                        tone="neutral"
+                        className={`inline-flex items-center gap-1 px-1 hover:text-fg-neutral hover:no-underline ${layout.wrapHeader ? 'whitespace-normal break-words text-left' : ''}`}
                         onClick={(e) => setSorts(nextSort(sorts, c.key, c.numeric, e.ctrlKey || e.metaKey || e.shiftKey))}
                       >
                         {layout.typeIcons && (c.numeric ? <Hash aria-hidden className="h-3 w-3" data-testid="table-type-icon" data-type="number" /> : <Type aria-hidden className="h-3 w-3" data-testid="table-type-icon" data-type="string" />)}
                         {c.config?.title ?? c.label}
                         {active && (mine.desc ? <ArrowDown aria-hidden className="h-3 w-3" /> : <ArrowUp aria-hidden className="h-3 w-3" />)}
-                        {active && sorts.length > 1 && <span aria-hidden className="text-[10px]" data-testid="table-sort-place">{place + 1}</span>}
-                      </button>
+                        {active && sorts.length > 1 && <span aria-hidden className="text-t1" data-testid="table-sort-place">{place + 1}</span>}
+                      </LinkButton>
                       {opts.filterable && (
                         <SuggestInput
                           type="search"
@@ -263,7 +269,8 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                           aria-label={t('dashboards.panel.tableFilter', { column: c.label })}
                           placeholder={t('dashboards.panel.tableFilterShort')}
                           title={t('dashboards.panel.tableFilterHint')}
-                          className={`${inputClass} mt-0.5 h-6 font-normal`}
+                          size="tiny"
+                          className="mt-0.5 h-6! w-full min-w-0"
                           data-testid="table-panel-filter"
                         />
                       )}
@@ -276,7 +283,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                         aria-valuenow={dragged[c.key] ?? measured[c.key] ?? columnStyle(layout, c.config, undefined, true)?.width ?? DEFAULT_COLUMN_WIDTH}
                         onFocus={(e) => { const th = e.currentTarget.parentElement; if (th) setMeasured((m) => ({ ...m, ...widthsOfRow(th) })) }}
                         tabIndex={0}
-                        className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary-400/60 focus-visible:bg-primary-400/60 focus-visible:outline-none"
+                        className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-fg-brand/60 focus-visible:bg-fg-brand/60 focus-visible:outline-none"
                         data-testid="table-col-resize"
                         onPointerDown={(e) => resizeStart(c.key, e)}
                         onPointerMove={resizeMove}
@@ -295,20 +302,19 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
           <TableRows key={bodyKey} shown={shown} virtual={virtual} scrollRef={scrollRef} headRef={headRef} footRef={footRef} hasHeader={opts.showHeader} spanCount={spanCount} rowHeight={estimateRowHeight(layout.cellHeight)} openRows={openRows}
             draw={(r, ri, nav) => { const nested = nestedOfRow(r.key); const isOpen = opened.has(r.key); return (
               <>
-              <tr {...nav.rowProps} className={`group/vrow border-t border-hairline outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-(--ui-focus) ${rowClassOf(layout, ri)} ${oneClickOfRow(r.key) ? 'cursor-pointer' : ''}`} data-testid="table-panel-row"
+              <tr {...nav.rowProps} className={`group/vrow border-t border-stroke-neutral-muted outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-(--ui-focus) ${rowClassOf(layout, ri)} ${oneClickOfRow(r.key) ? 'cursor-pointer' : ''}`} data-testid="table-panel-row"
                 style={rowTint(r) ? { background: `color-mix(in srgb, ${tokenColor(rowTint(r))} 22%, transparent)` } : undefined}
                 onClick={(e) => { const one = oneClickOfRow(r.key); gate.click(e, !!one && !!navigate && rowClickFollows(e), () => { if (one && navigate) followRowLink(one, navigate) }) }}>
                 {hasNested && (
-                  <td className={`w-6 px-0 py-1 ${frozen > 0 ? 'bg-slate-900' : ''}`} style={stickLead(0)}>
+                  <td className={`w-6 px-0 py-1 ${frozen > 0 ? 'bg-bg-layer-basement' : ''}`} style={stickLead(0)}>
                     {nested && (
-                      <button type="button" className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-(--ui-focus)" aria-expanded={isOpen} aria-label={isOpen ? t('dashboards.panel.tableRowClose') : t('dashboards.panel.tableRowOpen')} data-testid="table-nested-toggle"
-                        onClick={() => setOpened((s) => { const n = new Set(s); if (n.has(r.key)) n.delete(r.key); else n.add(r.key); return n })}>
-                        {isOpen ? <ChevronDown aria-hidden className="h-3 w-3" /> : <ChevronRight aria-hidden className="h-3 w-3" />}
-                      </button>
+                      <IconButton size="tiny" aria-expanded={isOpen} aria-label={isOpen ? t('dashboards.panel.tableRowClose') : t('dashboards.panel.tableRowOpen')} data-testid="table-nested-toggle"
+                        icon={isOpen ? <ChevronDown aria-hidden className="h-3 w-3" /> : <ChevronRight aria-hidden className="h-3 w-3" />}
+                        onClick={() => setOpened((s) => { const n = new Set(s); if (n.has(r.key)) n.delete(r.key); else n.add(r.key); return n })} />
                     )}
                   </td>
                 )}
-                {layout.rowNumbers && <td className={`px-1 py-1 text-right font-mono text-slate-400 ${frozen > 0 ? 'bg-slate-900' : ''}`} style={stickLead(hasNested ? 24 : 0)} data-testid="table-row-number">{rowNumberOf(pageStartOf(at, pageSize), ri)}</td>}
+                {layout.rowNumbers && <td className={`px-1 py-1 text-right font-mono text-fg-neutral-muted ${frozen > 0 ? 'bg-bg-layer-basement' : ''}`} style={stickLead(hasNested ? 24 : 0)} data-testid="table-row-number">{rowNumberOf(pageStartOf(at, pageSize), ri)}</td>}
                 {columns.map((c, ci) => {
                   const text = r.cells[c.key]
                   const badge = !c.numeric && STATUS_COLUMNS.has(c.label.toLowerCase()) ? statusClass(text ?? '') : null
@@ -324,7 +330,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                       {badge ? (
                         <span className="inline-flex items-center gap-1" data-testid="table-status-badge" data-class={badge.text}>
                           <span aria-hidden className="inline-block h-2 w-2 rounded-full forced-color-adjust-none" style={{ background: tokenColor(badge.token) }} />
-                          {text} <span className="text-slate-400">{badge.text}</span>
+                          {text} <span className="text-fg-neutral-muted">{badge.text}</span>
                         </span>
                       ) : cell === 'gauge' && token && share !== null ? (
                         <span className="flex items-center justify-end gap-2" data-testid="table-cell-bar" data-share={share.toFixed(3)} data-mode={st.mode}>
@@ -333,15 +339,15 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                               {Array.from({ length: 10 }, (_, i) => <span key={i} className="block h-full flex-1 forced-color-adjust-none" style={{ background: i < Math.round(share * 10) ? tokenColor(token) : 'var(--color-slate-700)' }} />)}
                             </span>
                           ) : (
-                            <span aria-hidden className="h-2 w-16 overflow-hidden rounded-sm bg-slate-700 forced-colors:border forced-colors:border-solid">
+                            <span aria-hidden className="h-2 w-16 overflow-hidden rounded-sm bg-bg-neutral-weak forced-colors:border forced-colors:border-solid">
                               <span className="block h-full forced-color-adjust-none" style={{ width: `${share * 100}%`, background: st.mode === 'gradient' ? `linear-gradient(90deg, transparent, ${tokenColor(token)})` : tokenColor(token) }} />
                             </span>
                           )}
                           {st.valueDisplay !== 'hidden' && text}
                         </span>
                       ) : colLink ? (
-                        <button type="button" className="link-button text-left text-primary-400 focus-visible:underline" data-testid="table-column-link"
-                          onClick={(e) => { e.stopPropagation(); if (navigate) followRowLink(colLink, navigate) }}>{text}</button>
+                        <LinkButton className="text-left" data-testid="table-column-link"
+                          onClick={(e) => { e.stopPropagation(); if (navigate) followRowLink(colLink, navigate) }}>{text}</LinkButton>
                       ) : st.kind === 'sparkline' && (r.series?.[c.key]?.length ?? 0) >= 2 ? (
                         <span className="flex items-center justify-end gap-2" data-testid="table-cell-spark">
                           <svg aria-hidden width="64" height="16" viewBox="0 0 64 16" className="forced-color-adjust-none">
@@ -352,21 +358,21 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                       ) : st.kind === 'markdown' && text !== undefined && text !== '-' ? (
                         <div className="prose prose-invert prose-sm max-w-none" data-testid="table-cell-markdown"><AIMarkdown>{text}</AIMarkdown></div>
                       ) : st.kind === 'pill' && text !== undefined && text !== '-' ? (
-                        <span className="badge badge-neutral" data-testid="table-cell-pill" style={token ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : undefined}>{text}</span>
+                        <Badge data-testid="table-cell-pill" style={token ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : undefined}>{text}</Badge>
                       ) : st.kind === 'json-view' && text !== undefined && text.startsWith('{') ? (
                         <code className="whitespace-pre-wrap break-all font-mono" data-testid="table-cell-json">{text}</code>
                       ) : select && select.key === c.key && rowEnv?.choose && text !== undefined && text !== '-' ? (
-                        <button type="button" className="link-button" data-testid="table-row-select"
-                          aria-pressed={selected.length === 1 && selected[0] === text} aria-label={t('dashboards.links.rowSelect', { variable: select.variable, value: text })}
-                          onClick={() => rowEnv.choose?.(select.variable, [text])}>{text}</button>
+                        <LinkButton data-testid="table-row-select"
+                          pressed={selected.length === 1 && selected[0] === text} aria-label={t('dashboards.links.rowSelect', { variable: select.variable, value: text })}
+                          onClick={() => rowEnv.choose?.(select.variable, [text])}>{text}</LinkButton>
                       ) : itemsOfRow.get(r.key)?.cells[c.key] ? (
-                        <button type="button" className="link-button text-left text-primary-400 focus-visible:underline" data-testid="table-cell-link" data-kind={itemsOfRow.get(r.key)?.cells[c.key]?.kind}
+                        <LinkButton className="text-left" data-testid="table-cell-link" data-kind={itemsOfRow.get(r.key)?.cells[c.key]?.kind}
                           aria-label={t('dashboards.links.rowChip', { kind: itemsOfRow.get(r.key)?.cells[c.key]?.kind, name: text })}
-                          onClick={() => { const chip = itemsOfRow.get(r.key)?.cells[c.key]; if (chip) open({ kind: chip.kind, name: chip.name, namespace: chip.namespace }) }}>{text}</button>
+                          onClick={() => { const chip = itemsOfRow.get(r.key)?.cells[c.key]; if (chip) open({ kind: chip.kind, name: chip.name, namespace: chip.namespace }) }}>{text}</LinkButton>
                       ) : text}
                       {(c.config?.inspect ?? inspectAll) && text !== undefined && text !== '-' && (
-                        <button type="button" className="ml-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm align-middle text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-(--ui-focus)" data-testid="table-cell-inspect"
-                          aria-label={t('dashboards.panel.tableInspect', { column: c.label })} onClick={(e) => { e.stopPropagation(); setInspected({ label: c.label, text }) }}><Maximize2 aria-hidden className="h-3 w-3" /></button>
+                        <IconButton size="tiny" className="ml-1 align-middle" data-testid="table-cell-inspect" icon={<Maximize2 aria-hidden className="h-3 w-3" />}
+                          aria-label={t('dashboards.panel.tableInspect', { column: c.label })} onClick={(e) => { e.stopPropagation(); setInspected({ label: c.label, text }) }} />
                       )}
                     </>
                   )
@@ -376,7 +382,7 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                   return (
                     <td
                       key={c.key}
-                      className={`${cellClassOf(cl, c.numeric)} ${offsets[ci] === undefined ? '' : 'bg-slate-900'}`}
+                      className={`${cellClassOf(cl, c.numeric)} ${offsets[ci] === undefined ? '' : 'bg-bg-layer-basement'}`}
                       style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(ci), ...(cell === 'color-background' && token ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : {}), ...(cell === 'color-text' && token ? { color: textColorOf(token) } : {}) }}
                       data-testid={cell === 'color-background' ? 'table-cell-tinted' : cell === 'color-text' ? 'table-cell-colored-text' : undefined}
                       title={tip}
@@ -389,43 +395,43 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
               </tr>
               {nested && isOpen && (
                 <tr data-testid="table-nested-row" aria-rowindex={nav.nestedIndex}>
-                  <td colSpan={spanCount} className="bg-slate-900/40 px-2 py-1">
-                    <table className="w-full text-left text-xs" data-testid="table-nested">
-                      <thead className="text-slate-400">
+                  <td colSpan={spanCount} className="bg-bg-layer-basement/40 px-2 py-1">
+                    <Table size="dense" className="text-left" data-testid="table-nested">
+                      <thead className="text-fg-neutral-muted">
                         <tr>{nested.fields.map((f, k) => {
                           const on = nestedSort[0]?.key === String(k)
                           return (
                             <th key={k} scope="col" className={`px-1 py-0.5 font-medium ${f.type === 'number' ? 'text-right' : ''}`} aria-sort={on ? (nestedSort[0].desc ? 'descending' : 'ascending') : 'none'}>
-                              <button type="button" className="inline-flex min-h-6 items-center gap-1 rounded-sm px-1 hover:text-ink focus-visible:outline-2 focus-visible:outline-(--ui-focus)" data-testid="table-nested-sort"
+                              <LinkButton tone="neutral" className="inline-flex items-center gap-1 px-1 hover:text-fg-neutral hover:no-underline" data-testid="table-nested-sort"
                                 onClick={() => setNestedSort(nextSort(nestedSort, String(k), f.type === 'number', false))}>
                                 {fieldName(f)}
                                 {on && (nestedSort[0].desc ? <ArrowDown aria-hidden className="h-3 w-3" /> : <ArrowUp aria-hidden className="h-3 w-3" />)}
-                              </button>
+                              </LinkButton>
                             </th>
                           )
                         })}</tr>
                       </thead>
-                      <tbody className="text-slate-100">
+                      <tbody className="text-fg-neutral">
                         {nestedRowOrder(nested, nestedSort[0] ? Number(nestedSort[0].key) : null, !!nestedSort[0]?.desc).map((k) => (
-                          <tr key={k} className="border-t border-hairline">
+                          <tr key={k} className="border-t border-stroke-neutral-muted">
                             {nested.fields.map((f, j) => <td key={j} className={`px-1 py-0.5 ${f.type === 'number' ? 'text-right font-mono' : ''}`}>{nestedCellText(f.values[k])}</td>)}
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </Table>
                   </td>
                 </tr>
               )}
               </>
             ) }} />
           {footer && (
-            <tfoot ref={footRef} className="sticky bottom-0 z-20 bg-slate-800 text-slate-100" data-testid="table-panel-footer">
+            <tfoot ref={footRef} className="sticky bottom-0 z-20 bg-bg-layer-default text-fg-neutral" data-testid="table-panel-footer">
               {footers.map((f, fi) => (
-                <tr key={f.calc} className="border-t border-hairline" data-testid="table-footer-line" aria-rowindex={virtual ? ariaRowCountOf(shown.length, opts.showHeader, 0, openRows.length) + fi + 1 : undefined}>
+                <tr key={f.calc} className="border-t border-stroke-neutral-muted" data-testid="table-footer-line" aria-rowindex={virtual ? ariaRowCountOf(shown.length, opts.showHeader, 0, openRows.length) + fi + 1 : undefined}>
                   {hasNested && <td />}
                   {layout.rowNumbers && <td />}
                   {columns.map((c, i) => (
-                    <td key={c.key} className={`${cellClassOf(columnLayoutOf(layout, c.config), c.numeric)} ${c.numeric ? '' : 'text-slate-400'} ${offsets[i] === undefined ? '' : 'bg-slate-800'}`} style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(i) }}>
+                    <td key={c.key} className={`${cellClassOf(columnLayoutOf(layout, c.config), c.numeric)} ${c.numeric ? '' : 'text-fg-neutral-muted'} ${offsets[i] === undefined ? '' : 'bg-bg-layer-default'}`} style={{ ...columnStyle(layout, c.config, dragged[c.key], fixed), ...stick(i) }}>
                       {c.numeric ? f.cells[c.key] ?? '' : i === 0 ? t(`dashboards.edit.optv.${f.calc}`, f.calc) : ''}
                     </td>
                   ))}
@@ -433,34 +439,36 @@ function SeriesTablePanel({ panel, result, title, rowEnv, itemsFor, onDirty, csv
                 </tr>
               ))}
               {fspec.countRows && (
-                <tr className="border-t border-hairline" data-testid="table-footer-count" aria-rowindex={virtual ? ariaRowCountOf(shown.length, opts.showHeader, 0, openRows.length) + footers.length + 1 : undefined}>
+                <tr className="border-t border-stroke-neutral-muted" data-testid="table-footer-count" aria-rowindex={virtual ? ariaRowCountOf(shown.length, opts.showHeader, 0, openRows.length) + footers.length + 1 : undefined}>
                   {hasNested && <td />}
                   {layout.rowNumbers && <td />}
-                  <td className="px-2 py-1 text-slate-400" colSpan={Math.max(1, columns.length)}>{t('dashboards.panel.tableCountRows', { count: matched.length })}</td>
+                  <td className="px-2 py-1 text-fg-neutral-muted" colSpan={Math.max(1, columns.length)}>{t('dashboards.panel.tableCountRows', { count: matched.length })}</td>
                   {hasMenu && <td />}
                 </tr>
               )}
             </tfoot>
           )}
-        </table>
+        </Table>
       </div>
       )}
       {pages > 1 && (
-        <div className="flex items-center justify-end gap-2 pt-1 text-xs text-slate-400" data-testid="table-panel-pager">
-          <button type="button" className="btn-row" disabled={at === 0} onClick={() => setPage(at - 1)}>{t('dashboards.panel.tablePrev')}</button>
+        <div className="flex items-center justify-end gap-2 pt-1 text-xs text-fg-neutral-muted" data-testid="table-panel-pager">
+          <ActionButton size="xsmall" disabled={at === 0} onClick={() => setPage(at - 1)}>{t('dashboards.panel.tablePrev')}</ActionButton>
           <span aria-live="polite">{t('dashboards.panel.tablePage', { page: at + 1, pages })}</span>
-          <button type="button" className="btn-row" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>{t('dashboards.panel.tableNext')}</button>
+          <ActionButton size="xsmall" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>{t('dashboards.panel.tableNext')}</ActionButton>
         </div>
       )}
       {inspected && (
-        <div role="dialog" aria-label={t('dashboards.panel.tableInspect', { column: inspected.label })} className="dialog absolute inset-2 z-20 flex flex-col p-2 text-xs" data-testid="table-inspect"
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setInspected(null) } }}>
-          <div className="mb-1 flex items-center justify-between text-slate-400">
-            <span>{inspected.label}</span>
-            <button type="button" autoFocus className="btn-row" onClick={() => setInspected(null)}>{t('dashboards.panel.tableInspectClose')}</button>
-          </div>
-          <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all font-mono text-slate-100">{inspectedText}</pre>
-        </div>
+        <Dialog
+          title={t('dashboards.panel.tableInspect', { column: inspected.label })}
+          size="lg"
+          body="scroll"
+          testId="table-inspect"
+          onClose={() => setInspected(null)}
+          footer={<ActionButton autoFocus onClick={() => setInspected(null)}>{t('dashboards.panel.tableInspectClose')}</ActionButton>}
+        >
+          <pre className="whitespace-pre-wrap break-all font-mono text-xs text-fg-neutral">{inspectedText}</pre>
+        </Dialog>
       )}
     </div>
   )

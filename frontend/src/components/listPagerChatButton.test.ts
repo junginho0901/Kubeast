@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
-import { ListPager } from './ListPager'
+import { ListPager } from './ui/TablePagination'
 import { ToggleButton } from './FloatingAIChat/ToggleButton'
-import pagerSrc from './ListPager.tsx?raw'
+import pagerSrc from '@/components/ui/TablePagination.tsx?raw'
 import layoutSrc from './Layout.tsx?raw'
 import shellSrc from './SidebarShell.tsx?raw'
-import pageSizeSrc from './PageSizeSelect.tsx?raw'
+import pageSizeSrc from '@/components/ui/TablePagination.tsx?raw'
 import clusterViewSrc from '@/pages/cluster-view/PodNodeGrid.tsx?raw'
 import gpuPodsCardSrc from '@/pages/gpu/gpupods/GPUPodsCharts.tsx?raw'
 
@@ -48,7 +48,7 @@ describe('the floating chat button and a list footer on a page', () => {
   it('the page buttons are one group, Next its last button', () => {
     const group = /<div class="list-pager-pages[^"]*">(.*?)<\/div>/.exec(pager())?.[1] ?? ''
     expect(group.match(/<button/g)?.length, 'Previous and Next in the group').toBe(2)
-    expect(group.endsWith(`>${en.common.next}</button>`), 'Next ends the group').toBe(true)
+    expect([...group.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]), 'Next ends the group').toEqual([en.common.prev, en.common.next])
   })
 
   it('Layout marks its main as having the floating chat only when it draws the chat', () => {
@@ -111,7 +111,7 @@ describe('the floating chat button and a list footer on a page', () => {
     const buttonLeft = screen - offset - step(button, 'w')
     // the choice's right edge from the screen's left: the sidebar, main's padding, the footer's, the label (12 px type:
     // a Hangul letter 1 em, any other at most 0.7 em; the wider of en and ko), the gap and the dropdown
-    const sidebar = Number(/\? '' : 'pl-\[([\d.]+)rem\]'/.exec(shellSrc)?.[1]) * 16
+    const sidebar = Number(/: 'pl-\[([\d.]+)rem\]'\}/.exec(shellSrc)?.[1]) * 16
     const main = Number(/\? '' : 'p-(\d+)'/.exec(layoutSrc)?.[1]) * STEP
     const footer = step(/<div class="([^"]*)" data-testid="list-pager"/.exec(pager())?.[1] ?? '', 'px')
     const label = Math.max(...[en.common.pageSize.label, ko.common.pageSize.label].map((s) => [...s].reduce((w, c) => w + (/[가-힣]/.test(c) ? 12 : 12 * 0.7), 0)))

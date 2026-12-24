@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 
 import type { Panel } from '../model'
@@ -42,7 +42,7 @@ describe('TablePanel draws the layout options', () => {
   it('stripes every second row and not the first', () => {
     const html = draw(base({ zebra: true }), [rows(3)])
     const trs = html.split('data-testid="table-panel-row"').slice(0, -1).map((s) => s.slice(s.lastIndexOf('<tr')))
-    expect(trs.map((s) => s.includes('bg-slate-700/40'))).toEqual([false, true, false])
+    expect(trs.map((s) => s.includes('bg-bg-neutral-weak/40'))).toEqual([false, true, false])
   })
 
   it('shows type icons in the header only when asked', () => {

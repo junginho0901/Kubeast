@@ -219,7 +219,7 @@ test.describe('AI Chat', () => {
 
       // 좌측 sidebar 의 첫 번째 세션 (방금 생성된 것) 찾아서 두 번 연달아 클릭
       // session item selector — 사이드바 안의 클릭 가능한 세션 행
-      const firstSession = page.locator('[class*="cursor-pointer"]').filter({ hasText: /hi|새 채팅|new chat/i }).first()
+      const firstSession = page.locator('button.list-row').filter({ hasText: /hi|새 채팅|new chat/i }).first()
       await firstSession.click()
       const messages = page.getByTestId('chat-message')
       await expect(messages.first()).toBeVisible({ timeout: 5_000 })

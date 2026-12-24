@@ -26,7 +26,7 @@ export default function BarValueLabels({ items }: { items: BarValue[] }) {
       {visibleBarValues(items, px).map((it) => (
         <span
           key={it.key}
-          className={`absolute -translate-x-1/2 truncate text-center font-mono text-xs text-ink ${it.below ? 'mt-0.5' : '-translate-y-full'}`}
+          className={`absolute -translate-x-1/2 truncate text-center font-mono text-xs text-fg-neutral ${it.below ? 'mt-0.5' : '-translate-y-full'}`}
           style={{ left: `${it.centre}%`, top: `${it.top}%`, maxWidth: `${it.width}%` }}
           data-testid="trend-bar-value"
           data-below={it.below ? 'true' : undefined}

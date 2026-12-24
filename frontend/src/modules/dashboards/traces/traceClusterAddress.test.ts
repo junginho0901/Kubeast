@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // cluster, are not drawn for it.
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: object) => (o ? `${key}:${JSON.stringify(o)}` : key) }) }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { subtitle?: unknown; children?: unknown }) => [props.subtitle, props.children] }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { subtitle?: unknown; children?: unknown }) => [props.subtitle, props.children] }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [] }) }))
 vi.mock('../strings', () => ({}))

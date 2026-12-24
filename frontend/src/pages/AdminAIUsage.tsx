@@ -1,18 +1,24 @@
 import { Suspense, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { RefreshCw } from '@/components/ui/icons'
 import { api } from '@/services/api'
 import type { AIUsageGroup, AIUsageRow } from '@/services/api'
 import { formatDate, formatTime, parseTypedTime, utcTitle } from '@/utils/time'
-import { DateTextInput } from '@/components/DateTextInput'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { DateTextInput } from '@/components/ui/DateTextInput'
+import { Field } from '@/components/ui/Field'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import Select from '@/components/ui/Select'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th, Td } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { avgPromptChars, cachedPercent, isInvestigationRow, usageCuts, usageRowKey, usageTotals } from './aiUsageView'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { MODULES, aiUsagePanels, enabledModules } from '@/modules/registry'
@@ -88,9 +94,9 @@ export default function AdminAIUsage() {
   const shownGroup: AIUsageGroup = data?.group ?? group
 
   const groupLabel: Record<AIUsageGroup, string> = {
-    user: tr('adminAIUsage.group.user', '사용자'),
-    model: tr('adminAIUsage.group.model', '모델'),
-    cluster: tr('adminAIUsage.group.cluster', '클러스터'),
+    user: tr('adminAIUsage.group.user', 'User'),
+    model: tr('adminAIUsage.group.model', 'Model'),
+    cluster: tr('adminAIUsage.group.cluster', 'Cluster'),
   }
   const sourceLabel = {
     chat: tr('adminAIUsage.source.chat', 'Chat and Optimization'),
@@ -99,158 +105,145 @@ export default function AdminAIUsage() {
   const num = (n: number | undefined) => (n === undefined ? '-' : fmtInt(n))
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('adminAIUsage.title', 'AI 사용량')}</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            {tr('adminAIUsage.subtitle', 'The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up — requests, tokens, tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.')}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="btn btn-primary seed-secondary flex items-center gap-2"
-        >
-          <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-          {tr('common.refresh', '새로고침')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('adminAIUsage.title', 'AI Usage')}
+        description={tr('adminAIUsage.subtitle', 'The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up. It shows requests, tokens and tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.')}
+        actions={
+          <ActionButton hcPrimary loading={isFetching} onClick={() => refetch()} prefixIcon={<RefreshCw className="h-4 w-4" />}>
+            {tr('common.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
-      <div className="card shrink-0 flex flex-wrap items-end gap-3">
-        <label>
-          <span className="field-label">{tr('adminAIUsage.since', '시작일')}</span>
-          <DateTextInput value={sinceDay} onChange={(v) => { setSinceDay(v); setFirstRow(0) }} className="h-8" testId="ai-usage-since" />
-        </label>
-        <label>
-          <span className="field-label">{tr('adminAIUsage.until', '종료일')}</span>
-          <DateTextInput value={untilDay} onChange={(v) => { setUntilDay(v); setFirstRow(0) }} className="h-8" testId="ai-usage-until" />
-        </label>
-        <CustomDropdown
-          size="sm"
+      <Card className="shrink-0 flex flex-wrap items-end gap-3">
+        <Field label={tr('adminAIUsage.since', 'From')}>
+          {({ id }) => <DateTextInput id={id} value={sinceDay} onChange={(v) => { setSinceDay(v); setFirstRow(0) }} testId="ai-usage-since" />}
+        </Field>
+        <Field label={tr('adminAIUsage.until', 'To')}>
+          {({ id }) => <DateTextInput id={id} value={untilDay} onChange={(v) => { setUntilDay(v); setFirstRow(0) }} testId="ai-usage-until" />}
+        </Field>
+        <Select
           className="w-36"
-          label={tr('adminAIUsage.groupBy', '기준')}
+          label={tr('adminAIUsage.groupBy', 'Group by')}
           testId="ai-usage-group"
           value={group}
           onChange={(v) => { setGroup(v as AIUsageGroup); setFirstRow(0) }}
           options={(['user', 'model', 'cluster'] as AIUsageGroup[]).map((g) => ({ value: g, label: groupLabel[g] }))}
         />
-        <div className="ml-auto text-xs text-slate-400 text-right leading-5">
+        <div className="ml-auto text-xs text-fg-neutral-muted text-right leading-5">
           <div>
-            {tr('adminAIUsage.totals', '합계')}: {num(totals?.all.requests)} {tr('adminAIUsage.requests', '요청')} ·{' '}
-            {num(totals?.all.total_tokens)} {tr('adminAIUsage.tokens', '토큰')} · {num(totals?.all.tool_calls)} {tr('adminAIUsage.toolCalls', '툴 호출')}
-            {totals && totals.all.failures > 0 ? ` · ${fmtInt(totals.all.failures)} ${tr('adminAIUsage.failures', '실패')}` : ''}
+            {tr('adminAIUsage.totals', 'Total')}: {num(totals?.all.requests)} {tr('adminAIUsage.requests', 'requests')} ·{' '}
+            {num(totals?.all.total_tokens)} {tr('adminAIUsage.tokens', 'tokens')} · {num(totals?.all.tool_calls)} {tr('adminAIUsage.toolCalls', 'Tool calls')}
+            {totals && totals.all.failures > 0 ? ` · ${fmtInt(totals.all.failures)} ${tr('adminAIUsage.failures', 'Failures')}` : ''}
           </div>
           <div>
-            {sourceLabel.chat}: {num(totals?.chat.total_tokens)} {tr('adminAIUsage.tokens', '토큰')} ({num(totals?.chat.requests)} {tr('adminAIUsage.requests', '요청')}) ·{' '}
-            {sourceLabel.investigation}: {num(totals?.investigation.total_tokens)} {tr('adminAIUsage.tokens', '토큰')} ({num(totals?.investigation.requests)} {tr('adminAIUsage.runs', 'runs')})
+            {sourceLabel.chat}: {num(totals?.chat.total_tokens)} {tr('adminAIUsage.tokens', 'tokens')} ({num(totals?.chat.requests)} {tr('adminAIUsage.requests', 'requests')}) ·{' '}
+            {sourceLabel.investigation}: {num(totals?.investigation.total_tokens)} {tr('adminAIUsage.tokens', 'tokens')} ({num(totals?.investigation.requests)} {tr('adminAIUsage.runs', 'runs')})
           </div>
         </div>
-      </div>
+      </Card>
 
       <RefreshFailure failure={rows.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={containerRef} fill>
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="min-w-full text-sm" data-testid="ai-usage-table">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table size="dense" className="!text-sm leading-[1.125rem] [&_tr>*]:py-2" data-testid="ai-usage-table">
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="px-3 py-2 text-left">{groupLabel[shownGroup]}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.requests', '요청')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.promptTokens', '입력 토큰')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.cachedTokens', '캐시 적중')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.completionTokens', '출력 토큰')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.totalTokens', '합계 토큰')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.toolCalls', '툴 호출')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.avgDuration', '평균 소요(초)')}</th>
-              <th className="px-3 py-2 text-right">{tr('adminAIUsage.failures', '실패')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAIUsage.lastAt', '마지막')}</th>
+              <Th>{groupLabel[shownGroup]}</Th>
+              <Th align="right">{tr('adminAIUsage.requests', 'requests')}</Th>
+              <Th align="right">{tr('adminAIUsage.promptTokens', 'Prompt tokens')}</Th>
+              <Th align="right">{tr('adminAIUsage.cachedTokens', 'Cached')}</Th>
+              <Th align="right">{tr('adminAIUsage.completionTokens', 'Completion tokens')}</Th>
+              <Th align="right">{tr('adminAIUsage.totalTokens', 'Total tokens')}</Th>
+              <Th align="right">{tr('adminAIUsage.toolCalls', 'Tool calls')}</Th>
+              <Th align="right">{tr('adminAIUsage.avgDuration', 'Avg duration (s)')}</Th>
+              <Th align="right">{tr('adminAIUsage.failures', 'Failures')}</Th>
+              <Th>{tr('adminAIUsage.lastAt', 'Last')}</Th>
             </tr>
-          </thead>
-          <tbody>
+          </TableHead>
+          <TableBody divided={false}>
             {isLoading ? (
-              <tr>
-                <td colSpan={COLUMNS} className="px-3 py-6 text-center text-slate-500">
-                  {tr('common.loading', '불러오는 중…')}
-                </td>
-              </tr>
+              <TableSkeletonRows columns={COLUMNS} label={tr('common.loading', 'Loading…')} />
             ) : rows.length === 0 ? (
-              <TableEmptyRow colSpan={COLUMNS} resource="ai-usage" searching error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-slate-500" />
+              <TableEmptyRow colSpan={COLUMNS} resource="ai-usage" searching error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-fg-neutral-subtle" />
             ) : (
               pageRows.map((r, idx) => {
                 const investigation = isInvestigationRow(r)
                 const chars = avgPromptChars(r)
                 const cachedPct = cachedPercent(r)
                 return (
-                <tr key={usageRowKey(r)} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline hover:bg-slate-900/40">
-                  <td className="px-3 py-2 text-slate-100">
+                <tr key={usageRowKey(r)} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-stroke-neutral-muted hover:bg-bg-layer-basement/40">
+                  <Td className="text-fg-neutral">
                     <div className="flex items-center gap-2">
                       <span className="block max-w-[240px] truncate" title={r.key || undefined}>{r.key || '-'}</span>
-                      {investigation && <span className="badge badge-neutral" data-testid="ai-usage-source-investigation">{tr('adminAIUsage.source.investigationRow', 'Alert investigation')}</span>}
+                      {investigation && <Badge data-testid="ai-usage-source-investigation">{tr('adminAIUsage.source.investigationRow', 'Alert investigation')}</Badge>}
                     </div>
-                  </td>
-                  <td className="px-3 py-2 text-right text-slate-200">{fmtInt(r.requests)}</td>
+                  </Td>
+                  <Td className="text-right text-fg-neutral">{fmtInt(r.requests)}</Td>
                   <td
-                    className="px-3 py-2 text-right text-slate-300"
-                    title={chars === null ? undefined : tr('adminAIUsage.avgPromptChars', '보낸 프롬프트 평균 {{n}}자(시스템·도구 정의·이력·메시지)', { n: fmtInt(chars) })}
+                    className="px-2 py-2 text-right text-fg-neutral"
+                    title={chars === null ? undefined : tr('adminAIUsage.avgPromptChars', 'Average prompt sent: {{n}} characters (system, tool definitions, history, message)', { n: fmtInt(chars) })}
                   >
                     {fmtInt(r.prompt_tokens)}
                   </td>
                   <td
-                    className="px-3 py-2 text-right text-slate-300"
-                    title={cachedPct === null ? undefined : tr('adminAIUsage.cachedShare', '입력 토큰 중 {{pct}}%가 제공자 캐시에서 왔습니다.', { pct: cachedPct })}
+                    className="px-2 py-2 text-right text-fg-neutral"
+                    title={cachedPct === null ? undefined : tr('adminAIUsage.cachedShare', '{{pct}}% of the prompt tokens were served from the provider\'s cache.', { pct: cachedPct })}
                   >
                     {typeof r.cached_tokens === 'number' ? fmtInt(r.cached_tokens) : '-'}
-                    {cachedPct !== null && r.prompt_tokens > 0 ? <span className="ml-1 text-xs text-slate-500">{cachedPct}%</span> : null}
+                    {cachedPct !== null && r.prompt_tokens > 0 ? <span className="ml-1 text-xs text-fg-neutral-subtle">{cachedPct}%</span> : null}
                   </td>
-                  <td className="px-3 py-2 text-right text-slate-300">{fmtInt(r.completion_tokens)}</td>
-                  <td className="px-3 py-2 text-right text-slate-100">
+                  <Td className="text-right text-fg-neutral">{fmtInt(r.completion_tokens)}</Td>
+                  <Td className="text-right text-fg-neutral">
                     {fmtInt(r.total_tokens)}
                     {r.token_requests < r.requests ? (
                       <span
-                        className="ml-1 text-xs text-amber-400"
+                        className="ml-1 text-xs text-fg-warning"
                         title={investigation
-                          ? tr('adminAIUsage.partialRuns', '{{n}} run(s) recorded no token count (failed before the end, or the provider sent none) and are not in the sum', { n: r.requests - r.token_requests })
-                          : tr('adminAIUsage.partialTokens', '{{n}}건은 제공자가 토큰 수를 보내지 않아 합계에 없음', { n: r.requests - r.token_requests })}
+                          ? tr('adminAIUsage.partialRuns', 'Runs with no token count (failed before the end, or the provider sent none), not in the sum: {{n}}', { n: r.requests - r.token_requests })
+                          : tr('adminAIUsage.partialTokens', 'Requests with no token usage from the provider, not in the sum: {{n}}', { n: r.requests - r.token_requests })}
                       >
                         *
                       </span>
                     ) : null}
-                  </td>
-                  <td className="px-3 py-2 text-right text-slate-300">{fmtInt(r.tool_calls)}</td>
-                  <td className="px-3 py-2 text-right text-slate-300">{(r.avg_duration_ms / 1000).toFixed(1)}</td>
-                  <td className={`px-3 py-2 text-right ${r.failures > 0 ? 'text-red-300' : 'text-slate-500'}`}>{fmtInt(r.failures)}</td>
-                  <td className="px-3 py-2 text-slate-400 whitespace-nowrap" title={utcTitle(r.last_at)}>{formatTime(r.last_at)}</td>
+                  </Td>
+                  <Td className="text-right text-fg-neutral">{fmtInt(r.tool_calls)}</Td>
+                  <Td className="text-right text-fg-neutral">{(r.avg_duration_ms / 1000).toFixed(1)}</Td>
+                  <Td className={`text-right ${r.failures > 0 ? 'text-fg-critical-contrast' : 'text-fg-neutral-subtle'}`}>{fmtInt(r.failures)}</Td>
+                  <Td className="text-fg-neutral whitespace-nowrap" title={utcTitle(r.last_at)}>{formatTime(r.last_at)}</Td>
                 </tr>
                 )
               })
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pageRows.length} columnCount={COLUMNS} cellClassName="py-2" />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pageRows.length} columnCount={COLUMNS} cellClassName="py-2" />
+        </Table>
         </div>
         <ListPager columnsId="admin/ai-usage" currentPage={currentPage} totalPages={pageCount} total={rows.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setFirstRow((p - 1) * rowsPerPage)} testId="ai-usage-pager" />
-      </div>
+      </Card>
       {/* list-page-note: ends clear of the floating chat button, as the footer's page buttons do (index.css) */}
-      <p className="list-page-note shrink-0 text-xs text-slate-500" data-testid="ai-usage-note">
+      <p className="list-page-note shrink-0 text-xs text-fg-neutral-subtle" data-testid="ai-usage-note">
         {cuts.map((c) => (
-          <span key={c.source} className="mr-1 text-amber-400" data-testid={`ai-usage-cut-${c.source}`}>
+          <span key={c.source} className="mr-1 text-fg-warning" data-testid={`ai-usage-cut-${c.source}`}>
             {tr('adminAIUsage.cut', '{{source}} by {{group}}: {{shown}} of {{groups}} listed, most tokens first; the totals count all {{groups}}.', {
               source: sourceLabel[c.source], group: groupLabel[shownGroup], shown: fmtInt(c.shown), groups: fmtInt(c.groups),
             })}
           </span>
         ))}
         {(data?.feedback?.length ?? 0) > 0 && (
-          <span className="mr-1 block text-slate-300" data-testid="ai-usage-feedback">
-            {tr('adminAIUsage.feedback', 'Marks on answers by model')}:{' '}
+          <span className="mr-1 block text-fg-neutral" data-testid="ai-usage-feedback">
+            <span className="text-fg-neutral-muted">{tr('adminAIUsage.feedback', 'Marks on answers by model (good +, bad −)')}:</span>{' '}
             {data!.feedback!.map((f) => `${f.model || '-'} +${fmtInt(f.up)} −${fmtInt(f.down)}`).join(' · ')}
           </span>
         )}
         {rangeOk && usagePanels.map(({ id, panel: Panel }) => (
           <Suspense key={id} fallback={null}><Panel since={query.since} until={query.until} /></Suspense>
         ))}
-        {partialTokens && <span className="mr-1 text-amber-400" data-testid="ai-usage-partial-legend">* {tr('adminAIUsage.partialLegend', 'Some requests have no token count (the provider sent none, or an alert investigation failed before the end); the row total leaves them out.')}</span>}
-        {tr('adminAIUsage.note', 'Token counts are added up only when the provider sends the usage value in its response. The raw records are in the audit log under the actions ai.chat.complete and ai.investigation.run, with CSV export.')}
+        {partialTokens && <span className="mr-1 text-fg-warning" data-testid="ai-usage-partial-legend">* {tr('adminAIUsage.partialLegend', 'Some requests have no token count, and the row total leaves them out. The provider sent none, or an alert investigation failed before the end.')}</span>}
+        {tr('adminAIUsage.note', 'Token counts are added up only when the provider sends the usage value in its response. The raw records are in the audit log. Filter by the actions ai.chat.complete and ai.investigation.run; CSV export is there.')}
       </p>
-    </div>
+    </PageShell>
   )
 }

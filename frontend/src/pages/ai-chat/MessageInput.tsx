@@ -4,7 +4,9 @@
 // 로 전송, Shift+Enter 줄바꿈(IME 조합 중에도 — useChatTextareaKeys). 줄이 늘면 240px 까지 커진다.
 
 import { Suspense, useRef } from 'react'
-import { Send, StopCircle } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Send, StopCircle } from '@/components/ui/icons'
+import { Textarea } from '@/components/ui/TextField'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
 import type { AttachmentLimits } from '@/services/api/types'
 import { LazyAttachButton, LazyAttachmentTray, maySend, type AttachmentState } from '@/components/ChatAttachments/state'
@@ -42,7 +44,7 @@ export function MessageInput({
     if (!isStreaming && !reading) onSubmit()
   })
   return (
-    <div ref={box} className="p-4 border-t border-hairline bg-slate-800">
+    <div ref={box} className="p-4 border-t border-stroke-neutral-muted bg-bg-layer-default">
       {attachments && (
         <Suspense fallback={null}>
           <LazyAttachmentTray limits={attachments.limits} state={attachments.state} disabled={isStreaming} inputRef={ref} target={box} />
@@ -54,7 +56,7 @@ export function MessageInput({
             <LazyAttachButton limits={attachments.limits} state={attachments.state} disabled={isStreaming} inputRef={ref} variant="page" />
           </Suspense>
         )}
-        <textarea
+        <Textarea
           ref={ref}
           data-testid="chat-input"
           value={value}
@@ -64,25 +66,23 @@ export function MessageInput({
           placeholder={placeholder}
           disabled={isStreaming}
           rows={1}
-          className="field min-h-[50px] min-w-0 flex-1 resize-none"
+          className="min-h-[50px] min-w-0 flex-1 resize-none"
         />
         {isStreaming ? (
-          <button
-            onClick={onStop}
-            className="btn bg-red-600 hover:bg-red-700 text-white px-6 h-[50px] flex items-center gap-2"
-          >
-            <StopCircle className="w-4 h-4" />
+          <ActionButton variant="criticalSolid" size="large" onClick={onStop} className="h-[50px]" prefixIcon={<StopCircle className="h-4 w-4" />}>
             {stopLabel}
-          </button>
+          </ActionButton>
         ) : (
-          <button
+          <ActionButton
+            variant="brandSolid"
+            size="large"
             onClick={onSubmit}
             disabled={!maySend(value, false, reading)}
-            className="btn btn-primary px-6 h-[50px] flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-[50px]"
+            prefixIcon={<Send className="h-4 w-4" />}
           >
-            <Send className="w-4 h-4" />
             {sendLabel}
-          </button>
+          </ActionButton>
         )}
       </div>
     </div>

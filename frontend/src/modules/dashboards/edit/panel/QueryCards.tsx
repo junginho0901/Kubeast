@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Play, Plus, Square, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Play, Plus, Square, Trash2 } from '@/components/ui/icons'
+
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import { Textarea, TextField } from '@/components/ui/TextField'
 
 import { NO_AI_CHANGES } from '../../ai/assist'
 import { AiMark } from '../../ai/changedMarks'
@@ -25,7 +32,6 @@ import { costNote } from '../../ai/notes'
 import { autoInstant, type CardStatus } from './readModes'
 import { FieldSelect, Segmented, Toggle } from '../controls'
 import { Field } from '../fields'
-import { areaClass, iconButtonClass, inputClass } from '../formText'
 import { POINTS_CEILING, pointsCap } from '../../queryOptions'
 import { costText, queryCostOf, takesPoints } from './queryCost'
 import MaxPointsField from './MaxPointsField'
@@ -103,22 +109,22 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
   return (
     <section className="flex flex-col gap-3" aria-label={t('dashboards.edit.panel.queries')} data-testid="panel-queries">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-ink">{t('dashboards.edit.panel.queries')}</h3>
+        <h3 className="text-subsection-title text-fg-neutral">{t('dashboards.edit.panel.queries')}</h3>
         <div className="flex items-center gap-2">
           {reading && onStop && (
-            <button type="button" className="btn-row" onClick={onStop} data-testid="panel-stop">
+            <ActionButton size="xsmall" onClick={onStop} data-testid="panel-stop">
               <Square aria-hidden className="h-3.5 w-3.5" />
               {t('dashboards.edit.qcard.stop')}
-            </button>
+            </ActionButton>
           )}
-          <button type="button" className="btn-row" onClick={onRefresh} data-testid="panel-run">
+          <ActionButton size="xsmall" onClick={onRefresh} data-testid="panel-run">
             <Play aria-hidden className="h-3.5 w-3.5" />
             {t('dashboards.edit.wb.run')}
-          </button>
+          </ActionButton>
         </div>
       </div>
-      {stale && <p className="text-xs text-notice-text-waiting" data-testid="panel-stale">{t('dashboards.edit.wb.stale')}</p>}
-      {queries.length === 0 && <p className="text-xs text-slate-400">{t('common.none', 'None')}</p>}
+      {stale && <p className="text-xs text-fg-neutral-muted" data-testid="panel-stale">{t('dashboards.edit.wb.stale')}</p>}
+      {queries.length === 0 && <p className="text-xs text-fg-neutral-muted">{t('common.none', 'None')}</p>}
       {queries.map((q, i) => {
         const store = q.store || 'prometheus'
         // the stores of the signal the cluster lists by name: no picker while it lists one
@@ -130,22 +136,21 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
         const cost = queryCostOf(q, status?.[q.refId], rangeSec, reads?.maxDataPoints)
         return (
           // leaving a card reads the preview; moving inside it does not
-          <div
+          <Card
             key={key}
-            className="card flex flex-col gap-3 p-3!"
+            padding="sm"
+            className="flex flex-col gap-3"
             data-testid="panel-query"
             data-ai-changed={aiChanged.has(`query:${q.refId}`) ? 'true' : undefined}
             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave() }}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isImeKey(e)) { e.preventDefault(); onRun() } }}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={iconButtonClass} aria-expanded={!closed} aria-label={t(closed ? 'dashboards.edit.qcard.expand' : 'dashboards.edit.qcard.collapse', { refId: q.refId || i + 1 })} onClick={() => toggleShut(key)} data-testid="panel-query-collapse">
-                {closed ? <ChevronRight aria-hidden className="h-3.5 w-3.5" /> : <ChevronDown aria-hidden className="h-3.5 w-3.5" />}
-              </button>
-              <span className="badge badge-neutral h-6 min-w-6 justify-center px-1.5" data-testid="panel-query-id">{q.refId || i + 1}</span>
+              <IconButton size="tiny" aria-expanded={!closed} aria-label={t(closed ? 'dashboards.edit.qcard.expand' : 'dashboards.edit.qcard.collapse', { refId: q.refId || i + 1 })} onClick={() => toggleShut(key)} data-testid="panel-query-collapse" icon={closed ? <ChevronRight aria-hidden className="h-3.5 w-3.5" /> : <ChevronDown aria-hidden className="h-3.5 w-3.5" />} />
+              <Badge className="min-w-6 justify-center" data-testid="panel-query-id">{q.refId || i + 1}</Badge>
             {aiChanged.has(`query:${q.refId}`) && <AiMark />}
               <div className="w-40">
-                <FieldSelect
+                <FieldSelect size="xsmall"
                   value={store}
                   onChange={(s) => {
                     const moved = moveToStore(q, s)
@@ -159,7 +164,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
               </div>
               {pickable.length > 0 && (
                 <div className="w-40">
-                  <FieldSelect
+                  <FieldSelect size="xsmall"
                     value={sourceShown(pickable, q.source)}
                     onChange={(v) => set(i, { source: sourceToSave(pickable, v) })}
                     options={pickable.map((c) => ({ value: c.name, label: sourceLabel(c) }))}
@@ -169,20 +174,18 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
                 </div>
               )}
               {sources && storeMissing(sources, store) && (
-                <span className="text-xs text-slate-400" data-testid="panel-query-store-missing">{t(`dashboards.edit.panel.storeMissing.${storeMissing(sources, store)}`)}</span>
+                <span className="text-xs text-fg-neutral-muted" data-testid="panel-query-store-missing">{t(`dashboards.edit.panel.storeMissing.${storeMissing(sources, store)}`)}</span>
               )}
               <QueryCardStatus status={status?.[q.refId]} />
               <span className="flex-1" />
               <Toggle on={!!q.hide} onChange={(on) => set(i, { hide: on })} testId="panel-query-hide">{t('dashboards.edit.panel.hideQuery')}</Toggle>
               {queries.length > 1 && (
-                <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.removeQuery', { refId: q.refId || i + 1 })} onClick={() => { setMoved((m) => ({ ...m, [key]: undefined })); onChange(queries.filter((_, j) => j !== i)) }} data-testid="panel-query-remove">
-                  <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                </button>
+                <IconButton size="tiny" aria-label={t('dashboards.edit.panel.removeQuery', { refId: q.refId || i + 1 })} onClick={() => { setMoved((m) => ({ ...m, [key]: undefined })); onChange(queries.filter((_, j) => j !== i)) }} data-testid="panel-query-remove" icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
               )}
             </div>
 
             {moved[key] && (
-              <p className="text-xs text-notice-text-waiting" data-testid="panel-query-store-moved">
+              <p className="text-xs text-fg-neutral-muted" data-testid="panel-query-store-moved">
                 {t('dashboards.edit.qcard.storeMoved', { from: moved[key]?.from, to: moved[key]?.to })}
                 {moved[key]?.kept ? ` ${t('dashboards.edit.qcard.storeMovedText')}` : ''}
                 {moved[key]?.dropped.length ? ` ${t('dashboards.edit.qcard.storeMovedDropped', { what: moved[key]?.dropped.map((d) => t(`dashboards.edit.qcard.dropped.${d}`)).join(', ') })}` : ''}
@@ -208,15 +211,14 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
             ) : (
               <CodeQuery store={store} value={q.expr ?? ''} onChange={(expr) => set(i, { expr })} onRun={onRun} cluster={cluster} source={q.source} />
             )}
-            {problem(`queries.${i}.expr`) && <p className="text-xs text-notice-text-failed" data-testid="field-problem">{problem(`queries.${i}.expr`)}</p>}
+            {problem(`queries.${i}.expr`) && <p className="text-xs text-fg-critical" data-testid="field-problem">{problem(`queries.${i}.expr`)}</p>}
 
-            <details className="disclosure [&>:not(summary)]:mx-3 [&>:not(summary)]:mb-3" data-testid="panel-query-options">
-              <summary className="min-h-8 cursor-pointer select-none py-1.5 text-xs text-slate-400 hover:text-ink focus-visible:outline-2">
+            <Accordion data-testid="panel-query-options" title={<>
                 {t('dashboards.edit.wb.queryOptions')}
                 {reads && <span className="ml-2" data-testid="panel-query-reads">{readsSummary(reads, { points: t('dashboards.edit.wb.maxPoints'), interval: t('dashboards.edit.wb.interval') })}</span>}
-                {cost && <span className={`ml-2 ${cost.heavy ? 'text-notice-text-warning' : ''}`} data-testid="panel-query-cost" data-heavy={cost.heavy ? 'true' : undefined}>{costText(t, cost)}</span>}
-              </summary>
-              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                {cost && <span className={`ml-2 ${cost.heavy ? 'text-fg-warning-contrast' : ''}`} data-testid="panel-query-cost" data-heavy={cost.heavy ? 'true' : undefined}>{costText(t, cost)}</span>}
+              </>}>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <Field label={t('dashboards.edit.wb.readAs')} hint={auto ? t('dashboards.edit.qcard.readAsAuto', { mode: t(autoInstant(kind) ? 'dashboards.edit.wb.instant' : 'dashboards.edit.wb.range') }) : q.instant ? t('dashboards.edit.wb.readAsInstant') : t('dashboards.edit.wb.readAsRange')}>
                   {() => (
                     <Segmented
@@ -235,7 +237,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
                 </Field>
                 <Field label={t('dashboards.edit.wb.minStep')} hint={t('dashboards.edit.wb.minStepHint')}>
                   {(ids) => (
-                    <FieldSelect
+                    <FieldSelect size="small"
                       ids={ids}
                       value={q.minStep ?? ''}
                       onChange={(v) => set(i, { minStep: v })}
@@ -253,7 +255,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
                         onChange={(v) => set(i, { legend: v === 'auto' ? '' : `{{${legendLabel(q.expr ?? '')}}}` })}
                         options={[{ value: 'auto', label: t('dashboards.edit.wb.auto') }, { value: 'custom', label: t('dashboards.edit.wb.custom') }]}
                       />
-                      {q.legend ? <input {...ids} type="text" value={q.legend} onChange={(e) => set(i, { legend: e.target.value })} className={inputClass} data-testid="panel-query-legend" /> : null}
+                      {q.legend ? <TextField size="small" {...ids} type="text" value={q.legend} onChange={(e) => set(i, { legend: e.target.value })} className="w-full min-w-0" data-testid="panel-query-legend" /> : null}
                     </div>
                   )}
                 </Field>
@@ -277,34 +279,33 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
                   </Toggle>
                 )}
               </div>
-            </details>
+            </Accordion>
             </div>
-          </div>
+          </Card>
         )
       })}
       {onMaxPoints && takesPoints(queries, kind) && (
-        <div className="card p-3!" data-testid="panel-points-options">
+        <Card padding="sm" data-testid="panel-points-options">
           <MaxPointsField value={maxPoints} onCommit={onMaxPoints} placeholder={reads ? String(reads.maxDataPoints) : ''} cap={pointsCap(widthPx > 0 ? widthPx : POINTS_CEILING / 2)} />
-        </div>
+        </Card>
       )}
       {time && onTime && (
-        <details className="disclosure [&>:not(summary)]:mx-3 [&>:not(summary)]:mb-3" open={timeOpen} onToggle={(e) => setTimeOpen(e.currentTarget.open)} data-testid="panel-time-options">
-          <summary className="min-h-8 cursor-pointer select-none py-1.5 text-xs text-slate-400 hover:text-ink focus-visible:outline-2">{t('dashboards.edit.qcard.panelTime')}</summary>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Accordion title={t('dashboards.edit.qcard.panelTime')} open={timeOpen} onOpenChange={setTimeOpen} data-testid="panel-time-options">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label={t('dashboards.edit.qcard.relativeTime')} hint={t('dashboards.edit.qcard.relativeTimeHint')} problem={problem('timeFrom')}>
-              {(ids) => <input {...ids} type="text" value={time.from} onChange={(e) => onTime({ timeFrom: e.target.value })} placeholder="1h" className={inputClass} spellCheck={false} data-testid="panel-time-from" />}
+              {(ids) => <TextField size="small" {...ids} type="text" value={time.from} onChange={(e) => onTime({ timeFrom: e.target.value })} placeholder="1h" className="w-full min-w-0" spellCheck={false} data-testid="panel-time-from" />}
             </Field>
-            <Field label={t('dashboards.edit.qcard.timeShift')} hint={time.shift.trim() !== '' && parseSpan(time.shift.trim()) === null ? t('dashboards.edit.qcard.timeShiftUnread') : t('dashboards.edit.qcard.timeShiftHint')} problem={problem('timeShift')}>
-              {(ids) => <input {...ids} type="text" value={time.shift} onChange={(e) => onTime({ timeShift: e.target.value })} placeholder="1d" className={inputClass} spellCheck={false} data-testid="panel-time-shift" />}
+            <Field label={t('dashboards.edit.qcard.timeShift')} hint={time.shift.trim() !== '' && parseSpan(time.shift.trim()) === null ? (problem('timeShift') ? undefined : t('dashboards.edit.qcard.timeShiftUnread')) : t('dashboards.edit.qcard.timeShiftHint')} problem={problem('timeShift')}>
+              {(ids) => <TextField size="small" {...ids} type="text" value={time.shift} onChange={(e) => onTime({ timeShift: e.target.value })} placeholder="1d" className="w-full min-w-0" spellCheck={false} data-testid="panel-time-shift" />}
             </Field>
           </div>
-        </details>
+        </Accordion>
       )}
       <div>
-        <button type="button" className="btn-row" onClick={() => { const refId = nextRefId(queries); setMoved((m) => ({ ...m, [refId]: undefined })); onChange([...queries, { refId, store: 'prometheus', expr: '' }]) }} data-testid="panel-query-add">
+        <ActionButton size="xsmall" onClick={() => { const refId = nextRefId(queries); setMoved((m) => ({ ...m, [refId]: undefined })); onChange([...queries, { refId, store: 'prometheus', expr: '' }]) }} data-testid="panel-query-add">
           <Plus aria-hidden className="h-3.5 w-3.5" />
           {t('dashboards.edit.panel.addQuery')}
-        </button>
+        </ActionButton>
       </div>
     </section>
   )
@@ -315,7 +316,7 @@ function CodeQuery({ store, value, onChange, onRun, cluster, source }: { store: 
   const { t } = useTranslation()
   const known = CODE_STORES.has(store)
   const completion = useCompletionSource((known ? store : 'loki') as QueryStore, cluster, undefined, undefined, source)
-  if (!known) return <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3} className={areaClass} spellCheck={false} aria-label={t('dashboards.edit.panel.expr')} data-testid="panel-query-expr" />
+  if (!known) return <Textarea size="small" mono value={value} onChange={(e) => onChange(e.target.value)} rows={3} className="w-full min-w-0" spellCheck={false} aria-label={t('dashboards.edit.panel.expr')} data-testid="panel-query-expr" />
   return (
     <QueryEditor
       store={store as QueryStore} value={value} onChange={onChange} onRun={onRun} source={completion} label={t('dashboards.explore.query')}

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import type { AttachmentLimits } from '@/services/api/types'
 import { serialReads, type AttachmentState } from '@/components/ChatAttachments/state'

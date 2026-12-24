@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api, type GatewayPolicyItem, type GatewayPolicyKindInfo } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { useAIContext } from '@/hooks/useAIContext'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Loader2, ChevronDown, ChevronUp, RefreshCw, Search } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { RefreshCw } from '@/components/ui/icons'
+import Select from '@/components/ui/Select'
 import { countsOf } from '@/utils/listCounts'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import type { Tone } from '@/components/ui/badgeTone'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
 
 // Gateway → Policies: one table of every policy object attached to Gateway
 // API resources, whichever implementation owns the kind (label-discovered
@@ -27,7 +33,7 @@ import { sortHeaderProps } from '@/components/sortHeaderProps'
 // upstream BackendTLSPolicy has its own drawer.
 
 type SortKey = null | 'kind' | 'name' | 'namespace' | 'target' | 'age'
-type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+type SummaryCard = [label: string, value: number | string, tone?: Tone]
 // a kind is its Kind within its group: two implementations may name a policy kind alike
 const kindKey = (k: { group: string; kind: string }) => `${k.group}/${k.kind}`
 
@@ -109,9 +115,9 @@ export default function Policies() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('policiesPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('policiesPage.stats.kinds', 'Kinds'), cards.kinds, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('policiesPage.stats.accepted', 'Accepted'), cards.accepted, 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
+      [tr('policiesPage.stats.total', 'Total'), cards.total],
+      [tr('policiesPage.stats.kinds', 'Kinds'), cards.kinds],
+      [tr('policiesPage.stats.accepted', 'Accepted'), cards.accepted, 'positive'],
     ],
     [cards.total, cards.kinds, cards.accepted, tr],
   )
@@ -120,14 +126,6 @@ export default function Policies() {
     if (sortKey !== key) { setSortKey(key); setSortDir('asc'); return }
     if (sortDir === 'asc') { setSortDir('desc'); return }
     setSortKey(null)
-  }
-
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
   }
 
   const sortedItems = useMemo(() => {
@@ -206,36 +204,46 @@ export default function Policies() {
   const columnCount = 6
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('policiesPage.title', 'Policies')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('policiesPage.subtitle', 'Policies attached to Gateway API objects, from every implementation installed on the cluster.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('policiesPage.refreshTitle', 'Force refresh')} className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('policiesPage.title', 'Policies')}
+        description={tr('policiesPage.subtitle', 'Policies attached to Gateway API objects, from every implementation installed on the cluster.')}
+        actions={
+          <ActionButton
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            title={tr('policiesPage.refreshTitle', 'Force refresh')}
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
             {tr('policiesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <div className="flex flex-wrap gap-3 shrink-0">
-        <div className="relative flex-1 min-w-[min(100%,18rem)]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input type="text" placeholder={tr('policiesPage.searchPlaceholder', 'Search by name, namespace, kind, group, or target...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field w-full pl-10 pr-4" />
-        </div>
-        <CustomDropdown
-          className="min-w-[180px] flex-1 xl:flex-none"
+        <SearchInput
+          size="small"
+          className="flex-1 min-w-[min(100%,18rem)]"
+          placeholder={tr('policiesPage.searchPlaceholder', 'Search by name, namespace, kind, group, or target…')}
+          aria-label={tr('policiesPage.searchPlaceholder', 'Search by name, namespace, kind, group, or target…')}
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
+        <Select
+          size="small"
+          className="min-w-[180px] flex-1 lg:flex-none"
           testId="policies-kind"
           value={kindFilter}
           onChange={setKindFilter}
           options={[{ value: '', label: tr('policiesPage.allKinds', 'All kinds') }, ...kindOptions]}
         />
-        <CustomDropdown
-          className="min-w-[180px] flex-1 xl:flex-none"
+        <Select
+          size="small"
+          className="min-w-[180px] flex-1 lg:flex-none"
           testId="policies-namespace"
           value={namespaceFilter}
           onChange={setNamespaceFilter}
@@ -244,68 +252,67 @@ export default function Policies() {
       </div>
 
       <div className="grid grid-cols-3 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+        {summaryCards.map(([label, value, tone]) => (
+          <Stat key={label} label={label} value={value} tone={tone} />
         ))}
       </div>
 
       {/* Which kinds were scanned, where each came from, and any the caller may not list */}
       <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs" data-testid="policy-kinds">
-        <span className="text-slate-400">{tr('policiesPage.kinds.title', 'Scanned kinds')}:</span>
+        <span className="text-fg-neutral-muted">{tr('policiesPage.kinds.title', 'Scanned kinds')}:</span>
         {!isLoading && kinds.length === 0 && (
-          <span className="text-slate-500">{tr('policiesPage.kinds.none', 'No policy kinds are installed on this cluster.')}</span>
+          <span className="text-fg-neutral-subtle">{tr('policiesPage.kinds.none', 'No policy kinds are installed on this cluster.')}</span>
         )}
         {kinds.map((k) => (
-          <span
+          <Badge
             key={`${k.group}/${k.plural}`}
             data-testid={k.error ? (k.error === 'forbidden' ? 'policy-kind-refused' : 'policy-kind-failed') : undefined}
             title={`${k.plural}.${k.group}/${k.version} · ${sourceLabel(k.source)}${k.error ? ` · ${k.error}` : ''}`}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${k.error ? 'border-amber-700/60 bg-amber-900/20 text-amber-300' : 'border-slate-700 bg-slate-800/60 text-slate-300'}`}
+            variant="outline"
+            tone={k.error ? 'warning' : 'neutral'}
+            className="gap-1"
           >
             <span className="font-mono break-all">{kindLabel(k)}</span>
-            <span className="text-slate-500">{k.error ? (k.error === 'forbidden' ? tr('policiesPage.kinds.forbidden', 'no permission') : k.error) : k.count}</span>
-          </span>
+            <span className="text-fg-neutral-subtle">{k.error ? (k.error === 'forbidden' ? tr('policiesPage.kinds.forbidden', 'no permission') : k.error) : k.count}</span>
+          </Badge>
         ))}
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('policiesPage.matchCount', '{{count}} result(s) match.', { count: filteredItems.length })}
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('policiesPage.matchCount', '{{count}} results match.', { count: filteredItems.length })}
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[900px] table-fixed">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table minWidth={900} fixed>
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="text-left py-3 px-4 w-[190px] cursor-pointer" {...sortHead('kind')}>
-                  <SortButton>{tr('policiesPage.table.kind', 'Kind')}{renderSortIcon('kind')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{tr('policiesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('policiesPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('target')}>
-                  <SortButton>{tr('policiesPage.table.target', 'Target')}{renderSortIcon('target')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[110px]">{tr('policiesPage.table.accepted', 'Accepted')}</th>
-                <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>{tr('policiesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-                </th>
+                <Th className="w-[190px]" data-col="kind" sort={sortKey === 'kind' && sortDir} onSort={() => handleSort('kind')}>
+                  {tr('policiesPage.table.kind', 'Kind')}
+                </Th>
+                <Th data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                  {tr('policiesPage.table.name', 'Name')}
+                </Th>
+                <Th className="w-[160px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                  {tr('policiesPage.table.namespace', 'Namespace')}
+                </Th>
+                <Th data-col="target" sort={sortKey === 'target' && sortDir} onSort={() => handleSort('target')}>
+                  {tr('policiesPage.table.target', 'Target')}
+                </Th>
+                <Th className="w-[110px]">{tr('policiesPage.table.accepted', 'Accepted')}</Th>
+                <Th low className="w-[100px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                  {tr('policiesPage.table.age', 'Age')}
+                </Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {pagedItems.map((item, idx) => (
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={`${item.group}/${item.kind}/${item.namespace || '-'}/${item.name}`}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail(item.group === 'gateway.networking.k8s.io' && item.kind === 'BackendTLSPolicy'
                     ? { kind: 'BackendTLSPolicy', name: item.name, namespace: item.namespace }
                     : {
@@ -316,38 +323,28 @@ export default function Policies() {
                       }))}
                 >
                   <td className="py-3 px-4 text-xs font-mono" title={`${item.plural}.${item.group}/${item.version}`}><span className="block truncate">{kindLabel(item)}</span></td>
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                   <td className="py-3 px-4 text-xs"><span className="block truncate">{item.namespace || '-'}</span></td>
                   <td className="py-3 px-4 text-xs font-mono"><span className="block truncate" title={formatPolicyTargets(item)}>{formatPolicyTargets(item)}</span></td>
                   <td className="py-3 px-4 text-xs">
-                    {item.accepted === true && <span className="text-emerald-300">{tr('policiesPage.accepted.yes', 'Yes')}</span>}
-                    {item.accepted === false && <span className="text-red-300">{tr('policiesPage.accepted.no', 'No')}</span>}
-                    {item.accepted === undefined && <span className="text-slate-500">-</span>}
+                    {item.accepted === true && <span className="text-fg-positive-contrast">{tr('policiesPage.accepted.yes', 'Yes')}</span>}
+                    {item.accepted === false && <span className="text-fg-critical-contrast">{tr('policiesPage.accepted.no', 'No')}</span>}
+                    {item.accepted === undefined && <span className="text-fg-neutral-subtle">-</span>}
                   </td>
                   <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
                 </tr>
               ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {isLoading && <TableSkeletonRows columns={columnCount} label={tr('common.loading', 'Loading…')} />}
               {sortedItems.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={columnCount} resource="gateway-policies" searching={!!searchQuery.trim()} />
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={columnCount} />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedItems.length - (isLoading ? 5 : 0)} columnCount={columnCount} />
+          </Table>
         </div>
 
         <ListPager columnsId="gateway/policies" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
-    </div>
+      </Card>
+    </PageShell>
   )
 }

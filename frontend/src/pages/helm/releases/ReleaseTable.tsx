@@ -1,21 +1,23 @@
 import { RefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronUp, ExternalLink, Package } from 'lucide-react'
+import { ExternalLink, Package } from '@/components/ui/icons'
 import { utcTitle } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { LinkActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableFillerRows, TableHead, Th } from '@/components/ui/Table'
 import type { HelmReleaseSummary } from '@/services/api'
 import {
   formatUpdated,
-  statusBadge,
+  statusBadgeTone,
   HELM_DOCS_URL,
   HELM_INSTALL_GUIDE_URL,
   type SortKey,
   type SortDir,
 } from './releaseHelpers'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface Props {
   paged: HelmReleaseSummary[]
@@ -54,144 +56,104 @@ export default function ReleaseTable({
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, onSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   if (sortedCount === 0) {
     return (
       <div className="flex-1 min-h-0 flex items-start">
         {searching
-          ? <p className="w-full py-16 text-center text-sm text-slate-400" data-testid="helm-no-search-results">{t('common.noSearchResults', { defaultValue: 'No results found.' })}</p>
+          ? <ResultSection size="small" className="w-full" title={t('common.noSearchResults', { defaultValue: 'No results found.' })} data-testid="helm-no-search-results" />
           : <EmptyState />}
       </div>
     )
   }
 
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="col-low text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('namespace')}>
-                <SortButton>
-                  {t('helmReleases.table.namespace')}{renderSortIcon('namespace')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>
-                  {t('helmReleases.table.name')}{renderSortIcon('name')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('revision')}>
-                <SortButton>
-                  {t('helmReleases.table.revision')}{renderSortIcon('revision')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>
-                  {t('helmReleases.table.status')}{renderSortIcon('status')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('chart')}>
-                <SortButton>
-                  {t('helmReleases.table.chart')}{renderSortIcon('chart')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('chartVersion')}>
-                <SortButton>
-                  {t('helmReleases.table.chartVersion')}{renderSortIcon('chartVersion')}
-                </SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('appVersion')}>
-                <SortButton>
-                  {t('helmReleases.table.appVersion')}{renderSortIcon('appVersion')}
-                </SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('updated')}>
-                <SortButton>
-                  {t('helmReleases.table.updated')}{renderSortIcon('updated')}
-                </SortButton>
-              </th>
+              <Th low className="w-[140px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => onSort('namespace')}>
+                {t('helmReleases.table.namespace')}
+              </Th>
+              <Th className="w-[200px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => onSort('name')}>
+                {t('helmReleases.table.name')}
+              </Th>
+              <Th className="w-[90px]" data-col="revision" sort={sortKey === 'revision' && sortDir} onSort={() => onSort('revision')}>
+                {t('helmReleases.table.revision')}
+              </Th>
+              <Th className="w-[130px]" data-col="status" sort={sortKey === 'status' && sortDir} onSort={() => onSort('status')}>
+                {t('helmReleases.table.status')}
+              </Th>
+              <Th className="w-[180px]" data-col="chart" sort={sortKey === 'chart' && sortDir} onSort={() => onSort('chart')}>
+                {t('helmReleases.table.chart')}
+              </Th>
+              <Th className="w-[120px]" data-col="chartVersion" sort={sortKey === 'chartVersion' && sortDir} onSort={() => onSort('chartVersion')}>
+                {t('helmReleases.table.chartVersion')}
+              </Th>
+              <Th className="col-optional w-[120px]" data-col="appVersion" sort={sortKey === 'appVersion' && sortDir} onSort={() => onSort('appVersion')}>
+                {t('helmReleases.table.appVersion')}
+              </Th>
+              <Th low className="w-[180px]" data-col="updated" sort={sortKey === 'updated' && sortDir} onSort={() => onSort('updated')}>
+                {t('helmReleases.table.updated')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {paged.map((r, idx) => {
               const to = `/helm/releases/${encodeURIComponent(r.namespace)}/${encodeURIComponent(r.name)}`
               return (
                 <tr
                   key={`${r.namespace}/${r.name}`}
                   ref={idx === 0 ? firstRowRef : undefined}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   onClick={() => navigate(to)}
                 >
                   <td className="col-low py-3 px-4 text-xs font-mono" title={r.namespace}>{r.namespace}</td>
-                  <td className="py-3 px-4 font-medium text-ink">
+                  <td className="py-3 px-4 font-medium text-fg-neutral">
                     {/* Link kept for cmd/middle-click new-tab;
                         stopPropagation so the row onClick does not
                         double-fire. */}
-                    <Link to={to} className="hover:text-primary-400" onClick={(e) => e.stopPropagation()}>
+                    <Link to={to} className="hover:text-fg-brand" onClick={(e) => e.stopPropagation()}>
                       <span className="block truncate">{r.name}</span>
                     </Link>
                   </td>
                   <td className="py-3 px-4 text-xs font-mono">{r.revision}</td>
                   <td className="py-3 px-4">
-                    <span
-                      className={`badge ${statusBadge(r.status)}`}
-                    >
-                      {r.status}
-                    </span>
+                    <Badge tone={statusBadgeTone(r.status)}>{r.status}</Badge>
                   </td>
                   <td className="py-3 px-4 text-xs"><span className="block truncate">{r.chart || '-'}</span></td>
                   <td className="py-3 px-4 text-xs font-mono">{r.chartVersion || '-'}</td>
                   <td className="col-optional py-3 px-4 text-xs font-mono">{r.appVersion || '-'}</td>
-                  <td className="col-low py-3 px-4 text-xs font-mono text-slate-400" title={utcTitle(r.updated)}>{formatUpdated(r.updated)}</td>
+                  <td className="col-low py-3 px-4 text-xs font-mono text-fg-neutral-muted" title={utcTitle(r.updated)}>{formatUpdated(r.updated)}</td>
                 </tr>
               )
             })}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={8} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - paged.length} columnCount={8} />
+        </Table>
       </div>
       <ListPager columnsId="helm/releases" currentPage={currentPage} totalPages={totalPages} total={sortedCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
-    </div>
+    </Card>
   )
 }
 
 function EmptyState() {
   const { t } = useTranslation()
+  const link = (href: string, words: string) => (
+    <LinkActionButton href={href} target="_blank" rel="noopener noreferrer" size="small" suffixIcon={<ExternalLink className="w-3 h-3" />}>
+      {words}
+    </LinkActionButton>
+  )
   return (
-    <div className="w-full flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-hairline bg-slate-800/20 px-5 py-16 text-center">
-      <Package className="w-10 h-10 text-slate-500" />
-      <div className="text-lg font-semibold text-ink">{t('helmReleases.empty.title')}</div>
-      <div className="max-w-md text-sm text-slate-400">
-        {t('helmReleases.empty.description')}
-      </div>
-      <div className="flex flex-wrap justify-center gap-2 mt-2">
-        <a
-          href={HELM_DOCS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-secondary h-9 inline-flex items-center gap-1.5 text-sm"
-        >
-          {t('helmReleases.empty.docs')}
-          <ExternalLink className="w-3 h-3" />
-        </a>
-        <a
-          href={HELM_INSTALL_GUIDE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-secondary h-9 inline-flex items-center gap-1.5 text-sm"
-        >
-          {t('helmReleases.empty.installGuide')}
-          <ExternalLink className="w-3 h-3" />
-        </a>
-      </div>
-    </div>
+    <ResultSection size="small"
+      className="w-full"
+      icon={<Package />}
+      title={t('helmReleases.empty.title')}
+      description={t('helmReleases.empty.description')}
+      action={<>
+        {link(HELM_DOCS_URL, t('helmReleases.empty.docs'))}
+        {link(HELM_INSTALL_GUIDE_URL, t('helmReleases.empty.installGuide'))}
+      </>}
+    />
   )
 }

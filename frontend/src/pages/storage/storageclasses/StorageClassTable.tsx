@@ -9,20 +9,18 @@
 // Default·AllowVolumeExpansion 컬럼은 Yes/No 글자.
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { StorageClassInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   formatAge,
   storageClassToRawJson,
   type SortKey,
 } from './storageClassHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -85,56 +83,35 @@ export function StorageClassTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1300px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1300} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('storageclasses.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[260px] cursor-pointer" {...sortHead('provisioner')}>
-                <SortButton>{tr('storageclasses.table.provisioner', 'Provisioner')}{renderSortIcon('provisioner')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('default')}>
-                <SortButton>{tr('storageclasses.table.default', 'Default')}{renderSortIcon('default')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('reclaimPolicy')}>
-                <SortButton>{tr('storageclasses.table.reclaimPolicy', 'Reclaim policy')}{renderSortIcon('reclaimPolicy')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[190px] cursor-pointer" {...sortHead('bindingMode')}>
-                <SortButton>{tr('storageclasses.table.volumeBindingMode', 'Volume binding mode')}{renderSortIcon('bindingMode')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('allowExpansion')}>
-                <SortButton>{tr('storageclasses.table.allowVolumeExpansion', 'Allow volume expansion')}{renderSortIcon('allowExpansion')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[120px]">{tr('storageclasses.table.parameters', 'Parameters')}</th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('storageclasses.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('storageclasses.table.name', 'Name')}</Th>
+              <Th width={260} {...sortHead('provisioner')} sort={sortKey === 'provisioner' && sortDir}>{tr('storageclasses.table.provisioner', 'Provisioner')}</Th>
+              <Th width={100} {...sortHead('default')} sort={sortKey === 'default' && sortDir}>{tr('storageclasses.table.default', 'Default')}</Th>
+              <Th width={160} {...sortHead('reclaimPolicy')} sort={sortKey === 'reclaimPolicy' && sortDir}>{tr('storageclasses.table.reclaimPolicy', 'Reclaim policy')}</Th>
+              <Th width={190} {...sortHead('bindingMode')} sort={sortKey === 'bindingMode' && sortDir}>{tr('storageclasses.table.volumeBindingMode', 'Volume binding mode')}</Th>
+              <Th width={170} className="col-optional" {...sortHead('allowExpansion')} sort={sortKey === 'allowExpansion' && sortDir}>{tr('storageclasses.table.allowVolumeExpansion', 'Allow volume expansion')}</Th>
+              <Th width={120} className="col-optional">{tr('storageclasses.table.parameters', 'Parameters')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('storageclasses.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedStorageClasses.map((sc, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={sc.name}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'StorageClass',
                   name: sc.name,
                   rawJson: storageClassToRawJson(sc),
                 }))}
               >
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{sc.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{sc.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{sc.provisioner || '-'}</span></td>
                 <td className="py-3 px-4 text-xs">{sc.is_default ? tr('common.yes', 'Yes') : tr('common.no', 'No')}</td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{sc.reclaim_policy || '-'}</span></td>
@@ -145,26 +122,18 @@ export function StorageClassTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={8} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={8} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedStorageClassesLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={8} resource="storageclasses" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedStorageClasses.length} columnCount={8} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedStorageClasses.length} columnCount={8} />
+        </Table>
       </div>
 
       <ListPager columnsId="storage/storageclasses" currentPage={currentPage} totalPages={totalPages} total={sortedStorageClassesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

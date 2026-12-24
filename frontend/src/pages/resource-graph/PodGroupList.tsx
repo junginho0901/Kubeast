@@ -1,14 +1,19 @@
+import type { Tone } from '@/components/ui/badgeTone'
 // The window a group box opens: every pod of the group's owner — the ones drawn apart too — from the Pods
 // page's server page (owner, card colour, search, problems first), or the members of a PVC or PV group.
 
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Search, X } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
 import type { ResourceGraphNode } from '@/services/api'
 import { readPodPageSince } from '@/services/podPageRead'
-import { ListPager } from '@/components/ListPager'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Dialog } from '@/components/ui/Dialog'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { useAIContext } from '@/hooks/useAIContext'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -17,7 +22,15 @@ import { getStatusColor } from '../workloads/pods/podHelpers'
 import { kindIcon } from './constants'
 import { unlessRefused } from '@/services/queryDefaults'
 import { openOnPress } from '@/components/openOnPress'
-import { modalButton } from '@/components/modalStyles'
+
+const TONE_DOT: Record<Tone, string> = {
+  neutral: 'bg-bg-neutral-solid-muted',
+  brand: 'bg-bg-brand-solid',
+  informative: 'bg-bg-informative-solid',
+  positive: 'bg-bg-positive-solid',
+  warning: 'bg-mark-warning',
+  critical: 'bg-bg-critical-solid',
+}
 
 const ROWS = 20
 
@@ -85,124 +98,104 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
     data: { visible_items: memberRows.map((name) => ({ kind: group.kind, name, namespace: group.namespace || undefined })) },
   }, [isPods, podPage.data, stats, rows, group, health, q, memberRows])
 
-  const chips: [Health | undefined, string, number | undefined, string][] = [
-    [undefined, t('resourceGraph.group.all', 'All'), stats?.total, 'text-ink'],
-    ['ok', t('resourceGraph.group.ok', 'Healthy'), stats?.health?.ok, 'text-emerald-300'],
-    ['warn', t('resourceGraph.group.warn', 'Warning'), stats?.health?.warn, 'text-amber-300'],
-    ['error', t('resourceGraph.group.error', 'Error'), stats?.health?.error, 'text-summary-text-error'],
+  const chips: [Health | undefined, string, number | undefined, ('positive' | 'warning' | 'critical')?][] = [
+    [undefined, t('resourceGraph.group.all', 'All'), stats?.total],
+    ['ok', t('resourceGraph.group.ok', 'Healthy'), stats?.health?.ok, 'positive'],
+    ['warn', t('resourceGraph.group.warn', 'Warning'), stats?.health?.warn, 'warning'],
+    ['error', t('resourceGraph.group.error', 'Error'), stats?.health?.error, 'critical'],
   ]
 
   return (
-    <ModalOverlay onClose={onClose}>
-      <div
-        className="dialog max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label={t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: group.kind })}
-        data-testid="pod-group-list"
-      >
-        <div className="p-5 border-b border-hairline space-y-4 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="text-xl">{kindIcon[group.kind] || '📄'}</span>
-              <div className="min-w-0">
-                <p className="text-xs text-slate-400">
-                  {isPods ? `${group.ownerKind} · ${group.namespace}` : t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: group.kind })}
-                </p>
-                <h2 className="dialog-title break-all">{isPods ? group.ownerName : group.name}</h2>
-                <p className="text-sm text-slate-400">
-                  {t('resourceGraph.group.inGraph', { defaultValue: '{{count}} in this box of the graph', count: group.count })}
-                </p>
-              </div>
-            </div>
-            <button type="button" onClick={onClose} className="btn-icon hit-area-40" aria-label={t('common.close', 'Close')}>
-              <X className="w-5 h-5 text-slate-400" />
-            </button>
-          </div>
+    <Dialog
+      size="lg"
+      fill={80}
+      label={t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: group.kind })}
+      footer={null}
+      onClose={onClose}
+      testId="pod-group-list"
+      title={isPods ? group.ownerName : group.name}
+      subtitle={<>
+        <span className="block text-xs">{isPods ? `${group.ownerKind} · ${group.namespace}` : t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: group.kind })}</span>
+        <span className="block text-sm">{t('resourceGraph.group.inGraph', { defaultValue: '{{count}} in this box of the graph', count: group.count })}</span>
+      </>}
+      icon={<span className="text-xl">{kindIcon[group.kind] || '📄'}</span>}
+    >
+      <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+        <div className="px-6 pb-5 border-b border-stroke-neutral-muted space-y-4 shrink-0">
           {isPods && (
-            <div className="flex flex-wrap gap-2" data-testid="pod-group-chips">
-              {chips.map(([value, label, count, color]) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setHealth(value)}
-                  aria-pressed={health === value}
-                  data-health={value ?? 'all'}
-                  className={`chip ${health === value ? '' : color}`}
-                >
-                  {label} {count ?? '-'}
-                </button>
+            <ChipGroup data-testid="pod-group-chips">
+              {chips.map(([value, label, count, tone]) => (
+                <Chip key={label} selected={health === value} onClick={() => setHealth(value)} data-health={value ?? 'all'} count={count ?? '-'}>
+                  {tone && <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT[tone]}`} />}
+                  {label}
+                </Chip>
               ))}
-            </div>
+            </ChipGroup>
           )}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={isPods ? t('resourceGraph.group.searchPods', 'Search name, node or IP') : t('resourceGraph.group.searchMembers', 'Search name')}
-              aria-label={t('resourceGraph.group.search', 'Search this group')}
-              className="field w-full pl-10 pr-3"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onValueChange={setSearch}
+            placeholder={isPods ? t('resourceGraph.group.searchPods', 'Search name, node or IP') : t('resourceGraph.group.searchMembers', 'Search name')}
+            aria-label={t('resourceGraph.group.search', 'Search this group')}
+            className="w-full"
+          />
         </div>
 
         <div className="flex-1 min-h-0 overflow-auto">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-slate-800 text-slate-400 text-xs">
-              <tr className="border-b border-slate-700">
-                <th className="text-left py-2.5 px-4">{t('pods.table.name', 'Name')}</th>
+          <Table>
+            <TableHead sticky className="text-xs">
+              <tr className="border-b border-stroke-neutral-subtle">
+                <Th>{t('pods.table.name', 'Name')}</Th>
                 {isPods && (
                   <>
-                    <th className="text-left py-2.5 px-4">{t('pods.table.status', 'Status')}</th>
-                    <th className="text-left py-2.5 px-4">{t('pods.table.restarts', 'Restarts')}</th>
-                    <th className="text-left py-2.5 px-4">{t('pods.table.node', 'Node')}</th>
-                    <th className="text-left py-2.5 px-4 whitespace-nowrap">{t('pods.table.age', 'Age')}</th>
+                    <Th>{t('pods.table.status', 'Status')}</Th>
+                    <Th>{t('pods.table.restarts', 'Restarts')}</Th>
+                    <Th>{t('pods.table.node', 'Node')}</Th>
+                    <Th className="whitespace-nowrap">{t('pods.table.age', 'Age')}</Th>
                   </>
                 )}
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {isPods ? rows.map((p) => (
                 <tr
                   key={`${p.namespace}/${p.name}`}
-                  className="border-b border-slate-700/60 hover:bg-slate-700/40 cursor-pointer"
+                  className="border-b border-stroke-neutral-subtle/60 hover:bg-bg-neutral-weak/40 cursor-pointer"
                   {...openOnPress(() => onOpen({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                   data-testid="pod-group-row"
                 >
-                  <td className="py-2 px-4 font-mono text-xs text-ink">{p.name}</td>
-                  <td className="py-2 px-4"><span className={`badge ${(p.status ?? '').includes('StatusUnknown') ? 'badge-error' : getStatusColor(p.status || '-')}`}>{p.status || '-'}</span></td>
-                  <td className="py-2 px-4 font-mono text-xs text-slate-300">{p.restart_count}</td>
-                  <td className="py-2 px-4 font-mono text-xs text-slate-300">{p.node_name || '-'}</td>
-                  <td className="py-2 px-4 text-xs text-slate-400" title={utcTitle(p.created_at)}>{p.created_at ? formatAge(p.created_at) : '-'}</td>
+                  <td className="py-2 px-4 font-mono text-xs text-fg-neutral">{p.name}</td>
+                  <td className="py-2 px-4"><Badge tone={(p.status ?? '').includes('StatusUnknown') ? 'critical' : getStatusColor(p.status || '-')}>{p.status || '-'}</Badge></td>
+                  <td className="py-2 px-4 font-mono text-xs text-fg-neutral">{p.restart_count}</td>
+                  <td className="py-2 px-4 font-mono text-xs text-fg-neutral">{p.node_name || '-'}</td>
+                  <td className="py-2 px-4 text-xs text-fg-neutral" title={utcTitle(p.created_at)}>{p.created_at ? formatAge(p.created_at) : '-'}</td>
                 </tr>
               )) : memberRows.map((name) => (
                 <tr
                   key={name}
-                  className="border-b border-slate-700/60 hover:bg-slate-700/40 cursor-pointer"
+                  className="border-b border-stroke-neutral-subtle/60 hover:bg-bg-neutral-weak/40 cursor-pointer"
                   {...openOnPress(() => onOpen({ kind: group.kind, name, namespace: group.namespace || undefined }))}
                   data-testid="pod-group-row"
                 >
-                  <td className="py-2 px-4 font-mono text-xs text-ink">{name}</td>
+                  <td className="py-2 px-4 font-mono text-xs text-fg-neutral">{name}</td>
                 </tr>
               ))}
               {(isPods ? rows.length === 0 && !podPage.isLoading : memberRows.length === 0) && (
                 <TableEmptyRow colSpan={isPods ? 5 : 1} resource={isPods ? 'pods' : group.kind === 'PersistentVolume' ? 'persistentvolumes' : 'persistentvolumeclaims'} searching={!!q || !!health} />
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
         <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={ROWS} onPageChange={setPage} showPageSize={false} testId="pod-group-pager" />
-        <div className="flex flex-wrap justify-end gap-2 px-4 py-3 border-t border-hairline shrink-0">
+        <div className="flex flex-wrap justify-end gap-2 px-4 py-3 border-t border-stroke-neutral-muted shrink-0">
           {isPods && (
-            <button type="button" className={modalButton.primary} onClick={() => onExpand(group.id)} data-testid="pod-group-expand">
+            <ActionButton variant="brandSolid" size="small" onClick={() => onExpand(group.id)} data-testid="pod-group-expand">
               {t('resourceGraph.group.expand', 'Expand this group in the graph')}
-            </button>
+            </ActionButton>
           )}
         </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   )
 }

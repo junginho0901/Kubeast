@@ -105,6 +105,13 @@ export const edgeStroke = (type: string, mode: ColorMode = 'default'): string =>
   return own?.[edgeStyles[type] ? type : 'owns'] ??(edgeStyles[type] || edgeStyles.owns).stroke
 }
 
+// A chosen legend chip is filled with the mode's ink, so its ground is the other brightness: it takes the other set of
+// line colours, 3:1 and over on the fill. provisions' grey of the dark set is 2.8:1 on the darkest of them.
+export const chosenChipStroke = (type: string, mode: ColorMode = 'default'): string => {
+  if (mode !== 'light') return edgeStroke(type, 'light')
+  return type === 'provisions' ? '#9ca3af' : edgeStroke(type)
+}
+
 // A line's word on the graph, in the legend and in the filter, in the UI language
 export const edgeLabel = (type: string, tr: (key: string, fallback: string) => string) =>
   tr(`resourceGraph.edgeType.${type}`, (edgeStyles[type] || edgeStyles.owns).label)

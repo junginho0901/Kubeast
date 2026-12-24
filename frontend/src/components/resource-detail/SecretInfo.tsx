@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff, Copy, Check, ShieldCheck, Container, X } from 'lucide-react'
+import { Eye, EyeOff, Copy, Check, ShieldCheck, Container, X } from '@/components/ui/icons'
 import { copyText } from '@/utils/clipboard'
 import { api } from '@/services/api'
 import type { ServiceAccountInfo } from '@/services/api'
@@ -9,13 +9,13 @@ import { useKubeWatchList } from '@/services/useKubeWatchList'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { applyServiceAccountWatchEvent } from '@/pages/security/serviceaccounts/serviceAccountWatchNormalize'
-import { InfoSection, InfoRow, KeyValueTags, EventsSection, NoneText, StatusBadge, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, EventsSection, StatusBadge, Th, Tx, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { usePagination } from './usePagination'
 import { ResourceLink } from './ResourceLink'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { secretDescribeForAI } from './secretDescribeForAI'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
@@ -23,6 +23,11 @@ import { useNamespacePodTable } from './useNamespacePodTable'
 import { podsCount } from './useServerPods'
 import { PodsReadNote } from './PodsReadNote'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { TextField } from '@/components/ui/TextField'
+import { IconButton } from '@/components/ui/IconButton'
 
 interface Props {
   name: string
@@ -160,7 +165,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
     }
   }, [secretType, dataValues])
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // nothing below was read: the bindings, keys and versions come from the describe answer only
   if (describeError && !describe) return <DescribeFailure error={describeError} className="py-4" />
 
@@ -173,9 +178,9 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Name" value={name} />
           <InfoRow label="Namespace" value={namespace} />
           <InfoRow label={tr('secretInfo.type', 'Type')} value={
-            <span data-detail-chip="" className="value-chip font-mono">
+            <ValueChip mono data-detail-chip="">
               {secretType}
-            </span>
+            </ValueChip>
           } />
           <InfoRow label={tr('secretInfo.created', 'Created')} value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
@@ -191,29 +196,29 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
         <InfoSection title={tr('secretInfo.tlsCertInfo', 'TLS certificate info')}>
           <div className="space-y-2">
             <InfoRow label={tr('secretInfo.type', 'Type')} value={
-              <span data-detail-chip="" className="value-chip items-center gap-1.5 font-mono text-emerald-300">
+              <ValueChip mono data-detail-chip="" tone="positive" className="items-center gap-1.5">
                 <ShieldCheck className="w-3 h-3" /> TLS
-              </span>
+              </ValueChip>
             } />
             <InfoRow label="tls.crt" value={
-              <span className="text-xs text-slate-300">
+              <span className="text-xs text-fg-neutral">
                 {tlsInfo.hasCert ? (
                   <>
                     {tlsInfo.certSize !== undefined && <span className="font-mono">{dl('{{n}} bytes', { n: tlsInfo.certSize })}</span>}
-                    {tlsInfo.isPem && <span className="ml-2 text-xs text-emerald-400/80"><Tx>(PEM format)</Tx></span>}
+                    {tlsInfo.isPem && <span className="ml-2 text-xs text-fg-positive/80"><Tx>(PEM format)</Tx></span>}
                   </>
-                ) : <span className="text-slate-500 italic"><Tx>not present</Tx></span>}
+                ) : <span className="text-fg-neutral-subtle italic"><Tx>not present</Tx></span>}
               </span>
             } />
             <InfoRow label="tls.key" value={
-              <span className="text-xs text-slate-300">
+              <span className="text-xs text-fg-neutral">
                 {tlsInfo.hasKey ? (
                   tlsInfo.keySize !== undefined ? <span className="font-mono">{dl('{{n}} bytes', { n: tlsInfo.keySize })}</span> : <span><Tx>present</Tx></span>
-                ) : <span className="text-slate-500 italic"><Tx>not present</Tx></span>}
+                ) : <span className="text-fg-neutral-subtle italic"><Tx>not present</Tx></span>}
               </span>
             } />
             <div className="mt-1 px-1">
-              <p className="text-xs text-slate-500 italic">
+              <p className="text-xs text-fg-neutral-subtle italic">
                 {tr('secretInfo.tlsHint', 'Use `openssl x509 -in tls.crt -text -noout` for full certificate details.').split('`').map((part, i) => (i % 2 ? <code key={i} className="font-mono">{part}</code> : part))}
               </p>
             </div>
@@ -225,18 +230,18 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
         <InfoSection title={tr('secretInfo.dockerConfigInfo', 'Docker registry info')}>
           <div className="space-y-2">
             <InfoRow label={tr('secretInfo.type', 'Type')} value={
-              <span data-detail-chip="" className="value-chip items-center gap-1.5 font-mono">
+              <ValueChip mono data-detail-chip="" className="items-center gap-1.5">
                 <Container className="w-3 h-3" /> Docker Config
-              </span>
+              </ValueChip>
             } />
             <InfoRow label={tr('secretInfo.registries', 'Registries')} value={
               <div className="space-y-1">
                 {dockerInfo.registries.map((reg) => (
                   <div key={reg.url} className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono text-slate-200 break-all">{reg.url}</span>
+                    <span className="font-mono text-fg-neutral break-all">{reg.url}</span>
                     {reg.username && (
-                      <span className="text-xs text-slate-400">
-                        ({tr('secretInfo.user', 'user')}: <span className="font-mono text-slate-300">{reg.username}</span>)
+                      <span className="text-xs text-fg-neutral-muted">
+                        ({tr('secretInfo.user', 'user')}: <span className="font-mono text-fg-neutral">{reg.username}</span>)
                       </span>
                     )}
                   </div>
@@ -249,17 +254,17 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
 
       <InfoSection title={`${tr('secretInfo.data', 'Data')} (${filteredDataKeys.length}${dataSearch ? ` / ${dataKeys.length}` : ''})`}>
         {!canReveal && (
-          <p className="text-xs text-amber-400/80 mb-2">{tr('secretInfo.maskedHint', 'Values are hidden without the resource.secret.reveal permission.')}</p>
+          <p className="text-xs text-fg-warning/80 mb-2">{tr('secretInfo.maskedHint', 'Values are hidden without the resource.secret.reveal permission.')}</p>
         )}
 
         {dataKeys.length > DATA_PER_PAGE && (
           <div className="mb-2">
-            <input
-              type="text"
-              placeholder={tr('secretInfo.searchKeys', 'Search keys...')}
+            <TextField
+              placeholder={tr('secretInfo.searchKeys', 'Search keys…')}
               value={dataSearch}
               onChange={(e) => { setDataSearch(e.target.value); setDataPage(1) }}
-              className="field w-full h-8"
+              size="small"
+              className="w-full"
             />
           </div>
         )}
@@ -277,17 +282,17 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
             ))}
           </div>
         ) : dataSearch ? (
-          <p className="text-xs text-slate-500">{tr('common.noSearchResults', 'No results found.')}</p>
+          <SectionEmpty>{tr('common.noSearchResults', 'No results found.')}</SectionEmpty>
         ) : (
-          <NoneText />
+          <SectionEmpty />
         )}
 
         {filteredDataKeys.length > DATA_PER_PAGE && (
           <div className="flex items-center justify-between mt-2">
-            <span className="text-xs text-slate-500">{dataPage} / {dataTotalPages}</span>
+            <span className="text-xs text-fg-neutral-subtle">{dataPage} / {dataTotalPages}</span>
             <div className="flex gap-1">
-              <button type="button" onClick={() => setDataPage((p) => Math.max(1, p - 1))} disabled={dataPage <= 1} className="btn-row px-2 py-0.5"><Tx>Prev</Tx></button>
-              <button type="button" onClick={() => setDataPage((p) => Math.min(dataTotalPages, p + 1))} disabled={dataPage >= dataTotalPages} className="btn-row px-2 py-0.5"><Tx>Next</Tx></button>
+              <ActionButton size="tiny" onClick={() => setDataPage((p) => Math.max(1, p - 1))} disabled={dataPage <= 1}><Tx>Prev</Tx></ActionButton>
+              <ActionButton size="tiny" onClick={() => setDataPage((p) => Math.min(dataTotalPages, p + 1))} disabled={dataPage >= dataTotalPages}><Tx>Next</Tx></ActionButton>
             </div>
           </div>
         )}
@@ -298,8 +303,8 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
           <div className="space-y-1">
             {ownerRefs.map((ref) => (
               <div key={ref.uid} className="flex flex-wrap items-center gap-2 text-xs">
-                <span data-detail-chip="" className="value-chip font-mono">{ref.kind}</span>
-                <span className="text-ink font-medium break-all">{ref.name}</span>
+                <ValueChip mono data-detail-chip="">{ref.kind}</ValueChip>
+                <span className="text-fg-neutral font-medium break-all">{ref.name}</span>
               </div>
             ))}
           </div>
@@ -311,11 +316,11 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
           {usingPods.note}
           <PodsReadNote pods={usingPods} />
           {usingPods.unread ? null : usingPods.total === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No pod in this namespace directly references this Secret.</Tx></p>
+            <SectionEmpty><Tx>No pod in this namespace directly references this Secret.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Pod</Th>
                     <Th className="text-left py-1">Status</Th>
@@ -323,23 +328,23 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
                     <Th className="text-left py-1">Node</Th>
                     <Th className="text-left py-1">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {usingPods.items.map((p) => (
                     <tr
                       key={`${p.namespace}/${p.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{p.name}</td>
-                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                       <td className="py-1 pr-2">{p.ready ?? '-'}</td>
                       <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
-                      <td className="py-1 pr-2 text-slate-400">{fmtRel(p.created_at)}</td>
+                      <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel(p.created_at)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {usingPods.nav}
             </div>
           )}
@@ -350,9 +355,9 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
         <InfoSection title="Used by ServiceAccounts ({{n}})" titleValues={{ n: podsCount({ unread: nsSAs === undefined, total: usingSAs.length }) }}>
           <PodsReadNote pods={{ unread: nsSAs === undefined, error: nsSAsError }} list="Used by ServiceAccounts" />
           {nsSAs === undefined ? null : usingSAs.length === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No ServiceAccount in this namespace references this Secret.</Tx></p>
+            <SectionEmpty><Tx>No ServiceAccount in this namespace references this Secret.</Tx></SectionEmpty>
           ) : (
-            <div className="space-y-1 text-xs text-slate-200">
+            <div className="space-y-1 text-xs text-fg-neutral">
               {pagedUsingSAs.map((sa: any) => {
                 const inPull = (sa?.image_pull_secrets ?? []).includes(name)
                 const inMount = (sa?.secrets_list ?? []).includes(name)
@@ -362,7 +367,7 @@ export default function SecretInfo({ name, namespace, rawJson }: Props) {
                 return (
                   <div key={`${sa.namespace}/${sa.name}`} className="flex flex-wrap items-center gap-2">
                     <ResourceLink kind="ServiceAccount" name={sa.name} namespace={sa.namespace} />
-                    <span className="text-xs text-slate-400">({tags.join(', ')})</span>
+                    <span className="text-xs text-fg-neutral-muted">({tags.join(', ')})</span>
                   </div>
                 )
               })}
@@ -413,40 +418,38 @@ function SecretDataRow({ dataKey, size, value, canReveal }: { dataKey: string; s
   }
 
   return (
-    <div data-detail-card="" className="border-b border-hairline last:border-b-0">
+    <div data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-2 py-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <span className="font-mono text-xs text-slate-200 break-all">{dataKey}</span>
-          {sizeStr && <span className="text-xs text-slate-500 shrink-0">{sizeStr}</span>}
+          <span className="font-mono text-xs text-fg-neutral break-all">{dataKey}</span>
+          {sizeStr && <span className="text-xs text-fg-neutral-subtle shrink-0">{sizeStr}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0 ml-2">
           {!canReveal ? (
-            <span className="font-mono text-xs text-slate-500">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
+            <span className="font-mono text-xs text-fg-neutral-subtle">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
           ) : (
             <>
               {!visible && (
-                <span className="font-mono text-xs text-slate-400">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
+                <span className="font-mono text-xs text-fg-neutral-muted">{'\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'}</span>
               )}
-              <button
-                type="button"
+              <IconButton
+                size="tiny"
                 onClick={() => setVisible((v) => !v)}
-                className="btn-icon btn-small"
+                aria-label={dl(visible ? 'Hide' : 'Show')}
                 title={dl(visible ? 'Hide' : 'Show')}
-              >
-                {visible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              </button>
+                icon={visible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              />
               {canReveal && value && (
-                <button
-                  type="button"
+                <IconButton
+                  size="tiny"
                   onClick={handleCopy}
-                  className="btn-icon btn-small"
+                  aria-label={notCopied ? t('common.copyFailed', { defaultValue: 'Not copied: the browser did not take it. Select the text and copy it yourself.' }) : dl('Copy value')}
                   title={notCopied ? t('common.copyFailed', { defaultValue: 'Not copied: the browser did not take it. Select the text and copy it yourself.' }) : dl('Copy value')}
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : notCopied ? <X className="w-3.5 h-3.5 text-red-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
+                  icon={copied ? <Check className="w-3.5 h-3.5 text-fg-positive" /> : notCopied ? <X className="w-3.5 h-3.5 text-fg-critical" /> : <Copy className="w-3.5 h-3.5" />}
+                />
               )}
               {(copied || notCopied) && (
-                <span role="status" data-testid="secret-copy-result" className={`text-[10px] ${copied ? 'text-emerald-300' : 'text-red-400'}`}>
+                <span role="status" data-testid="secret-copy-result" className={`text-t1 ${copied ? 'text-fg-positive-contrast' : 'text-fg-critical'}`}>
                   {copied ? t('common.copied', { defaultValue: 'Copied' }) : t('common.notCopied', { defaultValue: 'Not copied' })}
                 </span>
               )}
@@ -455,9 +458,9 @@ function SecretDataRow({ dataKey, size, value, canReveal }: { dataKey: string; s
         </div>
       </div>
       {visible && canReveal && value !== undefined && (
-        <div className="px-3 pb-2 border-t border-hairline">
-          <pre className="text-xs text-slate-300 whitespace-pre-wrap wrap-break-word mt-1.5 max-h-[200px] overflow-y-auto font-mono">
-            {value || <span className="text-slate-400 italic"><Tx>(empty)</Tx></span>}
+        <div className="px-3 pb-2 border-t border-stroke-neutral-muted">
+          <pre className="text-xs text-fg-neutral whitespace-pre-wrap wrap-break-word mt-1.5 max-h-[200px] overflow-y-auto font-mono">
+            {value || <span className="text-fg-neutral-muted italic"><Tx>(empty)</Tx></span>}
           </pre>
         </div>
       )}

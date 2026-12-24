@@ -6,10 +6,9 @@
 // Endpoints preview 컬럼만 정렬 X (다른 9 컬럼은 sortable).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { EndpointSliceInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import {
   endpointSliceToRawJson,
@@ -19,10 +18,8 @@ import {
   resolveNotReadyCount,
   type SortKey,
 } from './endpointSliceHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -87,62 +84,54 @@ export function EndpointSliceTable({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1320px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1320} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('endpointSlicesPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
+                <Th low className="w-[160px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                  {tr('endpointSlicesPage.table.namespace', 'Namespace')}
+                </Th>
               )}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('endpointSlicesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('service')}>
-                <SortButton>{tr('endpointSlicesPage.table.service', 'Service')}{renderSortIcon('service')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('addressType')}>
-                <SortButton>{tr('endpointSlicesPage.table.addressType', 'Address type')}{renderSortIcon('addressType')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[260px] cursor-pointer" {...sortHead('ports')}>
-                <SortButton>{tr('endpointSlicesPage.table.ports', 'Ports')}{renderSortIcon('ports')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[280px]">
+              <Th className="w-[220px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                {tr('endpointSlicesPage.table.name', 'Name')}
+              </Th>
+              <Th className="w-[180px]" data-col="service" sort={sortKey === 'service' && sortDir} onSort={() => handleSort('service')}>
+                {tr('endpointSlicesPage.table.service', 'Service')}
+              </Th>
+              <Th className="col-optional w-[120px]" data-col="addressType" sort={sortKey === 'addressType' && sortDir} onSort={() => handleSort('addressType')}>
+                {tr('endpointSlicesPage.table.addressType', 'Address type')}
+              </Th>
+              <Th className="col-optional w-[260px]" data-col="ports" sort={sortKey === 'ports' && sortDir} onSort={() => handleSort('ports')}>
+                {tr('endpointSlicesPage.table.ports', 'Ports')}
+              </Th>
+              <Th className="w-[280px]">
                 {tr('endpointSlicesPage.table.endpoints', 'Endpoints')}
-              </th>
-              <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('endpoints')}>
-                <SortButton>{tr('endpointSlicesPage.table.total', 'Total')}{renderSortIcon('endpoints')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('ready')}>
-                <SortButton>{tr('endpointSlicesPage.table.ready', 'Ready')}{renderSortIcon('ready')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('notReady')}>
-                <SortButton>{tr('endpointSlicesPage.table.notReady', 'Not ready')}{renderSortIcon('notReady')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('endpointSlicesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              </Th>
+              <Th className="w-[90px]" data-col="endpoints" sort={sortKey === 'endpoints' && sortDir} onSort={() => handleSort('endpoints')}>
+                {tr('endpointSlicesPage.table.total', 'Total')}
+              </Th>
+              <Th className="w-[90px]" data-col="ready" sort={sortKey === 'ready' && sortDir} onSort={() => handleSort('ready')}>
+                {tr('endpointSlicesPage.table.ready', 'Ready')}
+              </Th>
+              <Th className="w-[110px]" data-col="notReady" sort={sortKey === 'notReady' && sortDir} onSort={() => handleSort('notReady')}>
+                {tr('endpointSlicesPage.table.notReady', 'Not ready')}
+              </Th>
+              <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                {tr('endpointSlicesPage.table.age', 'Age')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedEndpointSlices.map((es, idx) => {
               const notReady = resolveNotReadyCount(es)
               return (
                 <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                   key={`${es.namespace}/${es.name}`}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail({
                     kind: 'EndpointSlice',
                     name: es.name,
@@ -151,7 +140,7 @@ export function EndpointSliceTable({
                   }))}
                 >
                   {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={es.namespace}>{es.namespace}</td>}
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{es.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{es.name}</span></td>
                   <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{es.service_name || '-'}</span></td>
                   <td className="col-optional py-3 px-4 text-xs font-mono">{es.address_type || '-'}</td>
                   <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{formatPorts(es.ports)}</span></td>
@@ -163,27 +152,17 @@ export function EndpointSliceTable({
                 </tr>
               )
             })}
-            {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 10 : 9} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 10 : 9} label={tr('common.loading', 'Loading…')} />}
 
             {sortedEndpointSlicesLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 10 : 9} resource="endpointslices" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedEndpointSlices.length} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedEndpointSlices.length - (isLoading ? 5 : 0)} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="network/endpointslices" currentPage={currentPage} totalPages={totalPages} total={sortedEndpointSlicesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

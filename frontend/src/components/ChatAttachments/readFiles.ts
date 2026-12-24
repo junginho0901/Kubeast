@@ -224,6 +224,7 @@ export async function addFiles(
   shrink: (file: File, edge: number) => Promise<Shrunk> = shrinkImage,
 ): Promise<void> {
   if (files.length === 0) return
+  const release = state.hold?.(files.map((file) => file.name || 'file'))
   await state.queue(async () => {
     const question = state.question()
     const read = await readFiles(files, limits, state.latest(), shrink)
@@ -234,7 +235,7 @@ export async function addFiles(
     const fit = stillFits(read.added, limits, state.latest())
     if (fit.added.length > 0) state.setItems([...state.latest(), ...fit.added])
     state.setRefusals([...read.refused, ...fit.refused])
-  })
+  }).finally(() => release?.())
 }
 
 // The files of a paste or a drop: the clipboard's or the drag's file items.

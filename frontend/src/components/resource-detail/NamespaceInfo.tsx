@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, isForbiddenError } from '@/services/api'
-import { Search } from 'lucide-react'
-import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, SummaryBadge, Th, NoneText, Tx, ObjectUnreadable } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, SummaryBadge, Th, NoneText, Tx, ObjectUnreadable, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { eventsNewestFirst, fmtRel, fmtTs } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
@@ -19,8 +18,16 @@ import { buildResourceLink } from '@/utils/resourceLink'
 import { DescribeFailure, ListReadFailure } from './DescribeFailure'
 import { failureText } from '@/utils/failureText'
 import { promString } from '@/utils/promString'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props { name: string }
+
+// The pod rows carry the badge class of their status (utils); the badge takes a tone.
 
 export default function NamespaceInfo({ name }: Props) {
   const { t } = useTranslation()
@@ -171,22 +178,22 @@ export default function NamespaceInfo({ name }: Props) {
     }
   }, [nsDescribe?.pod_summary])
 
-  if (isLoading) return <p className="text-slate-400">{tr('namespaces.detail.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('namespaces.detail.loading', 'Loading namespace details…')} />
   if (isForbiddenError(error)) return <ObjectUnreadable kind="Namespace" name={name} />
   if (isError) return <DescribeFailure error={error} />
-  if (!nsDescribe) return <p className="text-slate-400">{tr('namespaces.detail.notFound', 'Not found.')}</p>
+  if (!nsDescribe) return <p className="text-fg-neutral-muted">{tr('namespaces.detail.notFound', 'Namespace details not found.')}</p>
 
   return (
     <>
       {/* Summary Badges */}
-      <div className="flex flex-wrap items-center gap-2">
+      <SummaryRow>
         <SummaryBadge label="Status" value={nsDescribe.status || '-'} color={nsDescribe.status === 'Active' ? 'green' : 'amber'} />
         <SummaryBadge label="Labels" value={Object.keys(nsDescribe.labels || {}).length} />
         <SummaryBadge label="Annotations" value={Object.keys(nsDescribe.annotations || {}).length} />
         <SummaryBadge label="Quotas" value={Array.isArray(resourceQuotas) ? resourceQuotas.length : '—'} />
         <SummaryBadge label="LimitRanges" value={Array.isArray(limitRanges) ? limitRanges.length : '—'} />
         <SummaryBadge label="Pods" value={Array.isArray(nsPods) ? nsPods.length : '—'} />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title={tr('namespaces.detail.basicInfo', 'Basic information')}>
@@ -219,7 +226,7 @@ export default function NamespaceInfo({ name }: Props) {
               <InfoRow
                 label="Owner references"
                 value={
-                  <div className="text-xs text-slate-200 space-y-1">
+                  <div className="text-xs text-fg-neutral space-y-1">
                     {nsDescribe.owner_references.map((ref: any, idx: number) => (
                       <div key={`${ref.kind || 'Owner'}-${ref.name || idx}`}>
                         <span className="font-medium">{ref.kind || '-'}</span>/{ref.name || '-'}
@@ -247,32 +254,32 @@ export default function NamespaceInfo({ name }: Props) {
           {/* Phase 별 Pod count 배지 — Running 초록, Pending/Failed 등 amber/red */}
           <div className="flex flex-wrap gap-1.5 mb-2">
             {Object.entries(resourceSummary.phaseCounts).map(([phase, count]) => {
-              const color = phase === 'Running' || phase === 'Succeeded'
-                ? 'badge-success'
+              const tone: Tone = phase === 'Running' || phase === 'Succeeded'
+                ? 'positive'
                 : phase === 'Pending'
-                ? 'badge-warning'
-                : 'badge-error'
+                ? 'warning'
+                : 'critical'
               return (
-                <span key={phase} data-detail-chip="" data-testid="namespace-phase" className={`badge ${color}`}>
+                <Badge tone={tone} key={phase} data-detail-chip="" data-testid="namespace-phase">
                   {phase}: <span className="font-mono">{String(count)}</span>
-                </span>
+                </Badge>
               )
             })}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Resource</Th>
                   <Th className="text-left py-1">Requests</Th>
                   <Th className="text-left py-1">Limits</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                <tr className="text-slate-200"><td className="py-1 pr-2 font-mono"><Tx>CPU</Tx></td><td className="py-1 pr-2 font-mono">{resourceSummary.cpuReq}</td><td className="py-1 pr-2 font-mono">{resourceSummary.cpuLim}</td></tr>
-                <tr className="text-slate-200"><td className="py-1 pr-2 font-mono"><Tx>Memory</Tx></td><td className="py-1 pr-2 font-mono">{resourceSummary.memReq}</td><td className="py-1 pr-2 font-mono">{resourceSummary.memLim}</td></tr>
-              </tbody>
-            </table>
+              </TableHead>
+              <TableBody>
+                <tr className="text-fg-neutral"><td className="py-1 pr-2 font-mono"><Tx>CPU</Tx></td><td className="py-1 pr-2 font-mono">{resourceSummary.cpuReq}</td><td className="py-1 pr-2 font-mono">{resourceSummary.cpuLim}</td></tr>
+                <tr className="text-fg-neutral"><td className="py-1 pr-2 font-mono"><Tx>Memory</Tx></td><td className="py-1 pr-2 font-mono">{resourceSummary.memReq}</td><td className="py-1 pr-2 font-mono">{resourceSummary.memLim}</td></tr>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -305,26 +312,27 @@ export default function NamespaceInfo({ name }: Props) {
         {Array.isArray(resourceQuotas) && resourceQuotas.length > 0 ? (
           <div className="space-y-3">
             {resourceQuotas.map(rq => (
-              <div key={rq.name} data-detail-card="" className="border-t border-hairline pt-3">
-                <p className="text-xs text-ink font-medium mb-2">{rq.name}</p>
+              <div key={rq.name} data-detail-card="">
+                <Divider className="mb-3" />
+                <p className="text-xs text-fg-neutral font-medium mb-2">{rq.name}</p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs table-fixed min-w-[360px]">
-                    <thead className="text-slate-400"><tr><Th className="text-left py-1 w-[40%]">Resource</Th><Th className="text-left py-1 w-[30%]">Used</Th><Th className="text-left py-1 w-[30%]">Hard</Th></tr></thead>
-                    <tbody className="divide-y divide-slate-800">
+                  <Table size="dense" fixed className="min-w-[360px]">
+                    <TableHead><tr><Th className="text-left py-1 w-[40%]">Resource</Th><Th className="text-left py-1 w-[30%]">Used</Th><Th className="text-left py-1 w-[30%]">Hard</Th></tr></TableHead>
+                    <TableBody>
                       {Object.keys(rq.hard ?? {}).sort().map(res => (
-                        <tr key={res} className="text-slate-200">
+                        <tr key={res} className="text-fg-neutral">
                           <td className="py-1 pr-2 font-mono">{res}</td>
                           <td className="py-1 pr-2">{rq.used?.[res] || '-'}</td>
                           <td className="py-1 pr-2">{rq.hard[res]}</td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             ))}
           </div>
-        ) : Array.isArray(resourceQuotas) ? <NoneText /> : <PodsReadNote pods={{ unread: true, error: quotasError }} list="ResourceQuotas" />}
+        ) : Array.isArray(resourceQuotas) ? <SectionEmpty /> : <PodsReadNote pods={{ unread: true, error: quotasError }} list="ResourceQuotas" />}
         {Array.isArray(resourceQuotas) && quotasError ? <ListReadFailure error={quotasError} list="ResourceQuotas" /> : null}
       </InfoSection>
 
@@ -333,16 +341,17 @@ export default function NamespaceInfo({ name }: Props) {
         {Array.isArray(limitRanges) && limitRanges.length > 0 ? (
           <div className="space-y-3">
             {limitRanges.map((lr: any) => (
-              <div key={lr.name} data-detail-card="" className="border-t border-hairline pt-3">
-                <p className="text-xs text-ink font-medium mb-2">{lr.name}</p>
+              <div key={lr.name} data-detail-card="">
+                <Divider className="mb-3" />
+                <p className="text-xs text-fg-neutral font-medium mb-2">{lr.name}</p>
                 {lr.limits?.map((lim: any, li: number) => (
                   <div key={li} className="overflow-x-auto mb-2">
-                    <p className="text-xs text-slate-400 mb-1"><Tx>Type</Tx>: {lim.type || '-'}</p>
-                    <table className="w-full text-xs table-fixed min-w-[480px]">
-                      <thead className="text-slate-400"><tr><Th className="text-left py-1 w-[20%]">Resource</Th><Th className="text-left py-1 w-[20%]">Min</Th><Th className="text-left py-1 w-[20%]">Max</Th><Th className="text-left py-1 w-[20%]">Default</Th><Th className="text-left py-1 w-[20%]">Default req</Th></tr></thead>
-                      <tbody className="divide-y divide-slate-800">
+                    <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Type</Tx>: {lim.type || '-'}</p>
+                    <Table size="dense" fixed className="min-w-[480px]">
+                      <TableHead><tr><Th className="text-left py-1 w-[20%]">Resource</Th><Th className="text-left py-1 w-[20%]">Min</Th><Th className="text-left py-1 w-[20%]">Max</Th><Th className="text-left py-1 w-[20%]">Default</Th><Th className="text-left py-1 w-[20%]">Default req</Th></tr></TableHead>
+                      <TableBody>
                         {Object.keys({ ...lim.min, ...lim.max, ...lim.default, ...lim.default_request }).map(res => (
-                          <tr key={res} className="text-slate-200">
+                          <tr key={res} className="text-fg-neutral">
                             <td className="py-1 pr-2 font-mono">{res}</td>
                             <td className="py-1 pr-2">{lim.min?.[res] || '-'}</td>
                             <td className="py-1 pr-2">{lim.max?.[res] || '-'}</td>
@@ -350,14 +359,14 @@ export default function NamespaceInfo({ name }: Props) {
                             <td className="py-1 pr-2">{lim.default_request?.[res] || '-'}</td>
                           </tr>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 ))}
               </div>
             ))}
           </div>
-        ) : Array.isArray(limitRanges) ? <NoneText /> : <PodsReadNote pods={{ unread: true, error: limitRangesError }} list="LimitRanges" />}
+        ) : Array.isArray(limitRanges) ? <SectionEmpty /> : <PodsReadNote pods={{ unread: true, error: limitRangesError }} list="LimitRanges" />}
         {Array.isArray(limitRanges) && limitRangesError ? <ListReadFailure error={limitRangesError} list="LimitRanges" /> : null}
       </InfoSection>
 
@@ -366,30 +375,28 @@ export default function NamespaceInfo({ name }: Props) {
         title={Array.isArray(nsPods) ? 'Pods ({{n}})' : 'Pods'}
         titleValues={{ n: Array.isArray(nsPods) ? nsPods.length : 0 }}
         actions={
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-500" />
-            <input
-              type="text"
-              value={podFilter}
-              onChange={e => setPodFilter(e.target.value)}
-              placeholder={dl('Filter...')}
-              className="field h-8 pl-6 pr-2 text-xs w-36"
-            />
-          </div>
+          <SearchInput
+            size="small"
+            className="w-36"
+            aria-label={dl('Filter...')}
+            value={podFilter}
+            onValueChange={setPodFilter}
+            placeholder={dl('Filter...')}
+          />
         }
       >
         {Array.isArray(nsPods) && nsPods.length > 0 ? (
           <div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs table-fixed min-w-[620px]">
-                <thead className="text-slate-400"><tr><Th className="text-left py-2 w-[30%]">Name</Th><Th className="text-left py-2 w-[12%]">Status</Th><Th className="text-left py-2 w-[10%]">Ready</Th><Th className="text-left py-2 w-[10%]">Restarts</Th><Th className="text-left py-2 w-[23%]">Node</Th><Th className="text-left py-2 w-[15%]">Age</Th></tr></thead>
-                <tbody className="divide-y divide-slate-800">
+              <Table size="dense" fixed className="min-w-[620px]">
+                <TableHead><tr><Th className="text-left py-2 w-[30%]">Name</Th><Th className="text-left py-2 w-[12%]">Status</Th><Th className="text-left py-2 w-[10%]">Ready</Th><Th className="text-left py-2 w-[10%]">Restarts</Th><Th className="text-left py-2 w-[23%]">Node</Th><Th className="text-left py-2 w-[15%]">Age</Th></tr></TableHead>
+                <TableBody>
                   {pagedPods.map((pod: any) => {
                     const status = namespacePodBadge(pod, tr)
                     return (
-                      <tr key={pod.name} className="text-slate-200">
+                      <tr key={pod.name} className="text-fg-neutral">
                         <td className="py-2 pr-2"><span className="block truncate font-mono" title={pod.name}><ResourceLink kind="Pod" name={pod.name} namespace={name} /></span></td>
-                        <td className="py-2 pr-2"><span className={`badge ${status.badge}`} title={status.title} data-testid="namespace-pod-status">{status.text}</span></td>
+                        <td className="py-2 pr-2"><Badge tone={status.badge} title={status.title} data-testid="namespace-pod-status">{status.text}</Badge></td>
                         <td className="py-2 pr-2">{pod.ready}</td>
                         <td className="py-2 pr-2">{pod.restarts}</td>
                         <td className="py-2 pr-2"><span className="block truncate">{pod.node || '-'}</span></td>
@@ -399,35 +406,36 @@ export default function NamespaceInfo({ name }: Props) {
                   })}
                   {pagedPods.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-3 text-slate-400">{podFilter.trim() ? tr('common.noSearchResults', 'No results found.') : <NoneText className="" />}</td>
+                      <td colSpan={6} className="py-3 text-fg-neutral-muted">{podFilter.trim() ? tr('common.noSearchResults', 'No results found.') : <NoneText className="" />}</td>
                     </tr>
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
-            <div className="flex items-center justify-between text-xs text-slate-400 pt-1 border-t border-slate-800 mt-2">
+            <div className="flex items-center justify-between text-xs text-fg-neutral-muted mt-2 flex-wrap">
+              <Divider tone="subtle" className="w-full mb-1" />
               <span>
                 {filteredPods.length === 0
                   ? tr('common.none', 'None')
                   : `${(podPage - 1) * podPageSize + 1}-${Math.min(podPage * podPageSize, filteredPods.length)} / ${filteredPods.length}`}
               </span>
               <div className="flex gap-2">
-                <button
+                <ActionButton
                   onClick={() => setPodPage((p) => Math.max(1, p - 1))}
                   disabled={podPage <= 1}
-                  className="btn-row px-2 py-1"
+                  size="xsmall"
                 >
-                  <Tx>Prev</Tx></button>
-                <button
+                  <Tx>Prev</Tx></ActionButton>
+                <ActionButton
                   onClick={() => setPodPage((p) => Math.min(podTotalPages, p + 1))}
                   disabled={podPage >= podTotalPages}
-                  className="btn-row px-2 py-1"
+                  size="xsmall"
                 >
-                  <Tx>Next</Tx></button>
+                  <Tx>Next</Tx></ActionButton>
               </div>
             </div>
           </div>
-        ) : Array.isArray(nsPods) ? <NoneText /> : <PodsReadNote pods={{ unread: true, error: podsError }} list="Pods" />}
+        ) : Array.isArray(nsPods) ? <SectionEmpty /> : <PodsReadNote pods={{ unread: true, error: podsError }} list="Pods" />}
         {Array.isArray(nsPods) && podsError ? <ListReadFailure error={podsError} list="Pods" /> : null}
       </InfoSection>
 

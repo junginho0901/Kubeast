@@ -4,7 +4,9 @@
 // handlers down.
 
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Database, TrendingUp } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { AlertCircle, Database, TrendingUp } from '@/components/ui/icons'
 
 interface Props {
   onOpenIssues: () => void
@@ -18,43 +20,43 @@ export function DashboardQuickActions({ onOpenIssues, onOpenOptimization, onOpen
     t(key, { defaultValue: fallback, ...options })
 
   return (
-    <div className="card">
-      <h2 className="text-lg font-semibold text-ink mb-4">{tr('dashboard.quickActions.title', 'Quick actions')}</h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <button className="btn btn-secondary text-left" onClick={onOpenIssues}>
+    <Card>
+      <h2 className="text-section-title text-fg-neutral mb-4">{tr('dashboard.quickActions.title', 'Quick actions')}</h2>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <ActionButton className="h-auto! justify-start! text-left" onClick={onOpenIssues}>
           <div className="flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 text-slate-400" aria-hidden="true" />
+            <AlertCircle className="w-5 h-5 text-fg-neutral-muted" aria-hidden="true" />
             <div>
               <div className="font-medium">{tr('dashboard.quickActions.issues.title', 'Check issues')}</div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-fg-neutral-muted">
                 {tr('dashboard.quickActions.issues.subtitle', 'Find resources with problems')}
               </div>
             </div>
           </div>
-        </button>
-        <button className="btn btn-secondary text-left" onClick={onOpenOptimization}>
+        </ActionButton>
+        <ActionButton className="h-auto! justify-start! text-left" onClick={onOpenOptimization}>
           <div className="flex items-center gap-3">
-            <TrendingUp className="w-5 h-5 text-slate-400" aria-hidden="true" />
+            <TrendingUp className="w-5 h-5 text-fg-neutral-muted" aria-hidden="true" />
             <div>
               <div className="font-medium">{tr('dashboard.quickActions.optimization.title', 'Optimization suggestions')}</div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-fg-neutral-muted">
                 {tr('dashboard.quickActions.optimization.subtitle', 'AI-powered resource optimization')}
               </div>
             </div>
           </div>
-        </button>
-        <button className="btn btn-secondary text-left" onClick={onOpenStorage}>
+        </ActionButton>
+        <ActionButton className="h-auto! justify-start! text-left" onClick={onOpenStorage}>
           <div className="flex items-center gap-3">
-            <Database className="w-5 h-5 text-slate-400" aria-hidden="true" />
+            <Database className="w-5 h-5 text-fg-neutral-muted" aria-hidden="true" />
             <div>
               <div className="font-medium">{tr('dashboard.quickActions.storage.title', 'Storage analysis')}</div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-fg-neutral-muted">
                 {tr('dashboard.quickActions.storage.subtitle', 'PV/PVC usage status')}
               </div>
             </div>
           </div>
-        </button>
+        </ActionButton>
       </div>
-    </div>
+    </Card>
   )
 }

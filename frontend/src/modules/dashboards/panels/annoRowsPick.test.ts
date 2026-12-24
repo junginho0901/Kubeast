@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
@@ -15,7 +15,7 @@ const rows: AnnoRow[] = [{ key: 'e0', atMs: 1_700_000_000_000, kind: 'event', to
 describe('the annotations list rows', () => {
   it('put a button inside the list item when a click picks the row, and no role on the item', () => {
     const html = renderToStaticMarkup(createElement(AnnoRows, { rows, onPick: () => undefined }))
-    expect(html).toMatch(/<li [^>]*data-testid="annolist-row"[^>]*><button type="button"/)
+    expect(html).toMatch(/<li [^>]*data-testid="annolist-row"[^>]*><button [^>]*type="button"/)
     expect(html).not.toMatch(/<li [^>]*role=/)
   })
 

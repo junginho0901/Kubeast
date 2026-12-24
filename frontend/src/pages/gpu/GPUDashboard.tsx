@@ -10,7 +10,7 @@ import { isForbiddenError } from '@/services/api'
 import { nodeReadiness } from '@/utils/nodeStatus'
 import { devicePluginState, gpuHolderPods, gpuNodeCounts, gpuRealtimeAverages, gpusReportingUtil } from './gpuNumbers'
 import type { GPUDevicePlugin } from '@/services/api'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 import { RefreshFailure } from '@/components/RefreshFailure'
 
 import { useGPUDashboardData } from './gpu-dashboard/useGPUDashboardData'
@@ -20,6 +20,8 @@ import { RealtimeMetricsSection } from './gpu-dashboard/RealtimeMetricsSection'
 import { NodeAllocationSection } from './gpu-dashboard/NodeAllocationSection'
 import { DistributionsSection } from './gpu-dashboard/DistributionsSection'
 import { RecentPodsSection } from './gpu-dashboard/RecentPodsSection'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
 
 export default function GPUDashboard() {
   const { t } = useTranslation()
@@ -51,7 +53,7 @@ export default function GPUDashboard() {
   const forbiddenText = isError && isForbiddenError(error)
     ? t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/gpu/dashboard'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
     : undefined
-  const failedText = tr('gpuDashboardPage.error', 'Failed to load GPU data. The cluster may be temporarily unreachable.')
+  const failedText = tr('gpuDashboardPage.error', 'Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.')
 
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
@@ -153,23 +155,16 @@ export default function GPUDashboard() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="page-head items-center">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">
-            {tr('gpuDashboardPage.title', 'GPU Dashboard')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('gpuDashboardPage.subtitle', 'GPU resource overview across the cluster')}
-          </p>
-        </div>
-        <button
-          onClick={() => refetch()}
-          className="btn btn-secondary flex items-center gap-2"
-        >
-          <RefreshCw className="h-4 w-4" />
-          {tr('common.refresh', 'Refresh')}
-        </button>
-      </div>
+      <PageHead className="items-center"
+        title={tr('gpuDashboardPage.title', 'GPU Dashboard')}
+        description={tr('gpuDashboardPage.subtitle', 'Cluster-wide GPU resource overview')}
+        actions={
+          <ActionButton onClick={() => refetch()}>
+            <RefreshCw className="h-4 w-4" />
+            {tr('common.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={readAgainFailed} />
 
@@ -190,7 +185,7 @@ export default function GPUDashboard() {
       />
 
       {/* Node GPU Allocation + GPU Model / Pod Status */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <NodeAllocationSection
           nodeAllocation={nodeAllocation}
           nodeReadyCount={nodeReadyCount}

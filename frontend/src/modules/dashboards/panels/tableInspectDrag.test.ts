@@ -22,6 +22,12 @@ import TablePanel from './TablePanel'
 
 // the window's Close button takes the focus as it opens
 ;(FakeNode.prototype as unknown as Record<string, unknown>).focus = function () {}
+;(FakeNode.prototype as unknown as Record<string, unknown>).contains = function (this: FakeNode, n: FakeNode) { return walk(this).includes(n) }
+// the window is drawn on the page's body and hears Esc on the document
+const page = document as unknown as { body: FakeNode; container: () => FakeNode; addEventListener: (type: string, fn: (e: unknown) => void) => void }
+page.body = page.container()
+const heard: Record<string, (e: unknown) => void> = {}
+page.addEventListener = (type, fn) => { heard[type] = fn }
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -52,34 +58,24 @@ describe('the button that shows a cell whole', () => {
     await show({ inspect: true })
     // one button each for the three cells that hold a value; the '-' of the empty one has none
     expect(all('table-cell-inspect')).toHaveLength(3)
-    expect(byTestId(container, 'table-inspect')).toBeUndefined()
+    expect(byTestId(page.body, 'table-inspect')).toBeUndefined()
     await press(all('table-cell-inspect')[1])
-    const win = byTestId(container, 'table-inspect') as FakeNode
-    expect(win.attributes['aria-label']).toContain('cfg')
+    const win = byTestId(page.body, 'table-inspect') as FakeNode
+    expect(win.textContent).toContain('cfg')
     expect(win.textContent).toContain('"a": 1')
     expect(win.textContent).toContain('\n')
-    const close = walk(win).find((n) => n.nodeName === 'BUTTON') as FakeNode
+    const close = walk(win).find((n) => n.nodeName === 'BUTTON' && n.textContent === 'Close') as FakeNode
     await press(close)
-    expect(byTestId(container, 'table-inspect')).toBeUndefined()
-  })
-
-  it('gives a panel that fits its height room for the window while it is open', async () => {
-    await show({ inspect: true })
-    // the class takes hold under data-fit-height alone (FitHeight.tsx): a three row table would give the window two lines
-    const room = () => String((byTestId(container, 'table-panel') as FakeNode).attributes['class']).includes('[[data-fit-height]_&]:min-h-48')
-    expect(room()).toBe(false)
-    await press(all('table-cell-inspect')[0])
-    expect(room()).toBe(true)
+    expect(byTestId(page.body, 'table-inspect')).toBeUndefined()
   })
 
   it('is shut by Esc inside the window, and any other key leaves it', async () => {
     await show({ inspect: true })
     await press(all('table-cell-inspect')[0])
-    const win = byTestId(container, 'table-inspect') as FakeNode
-    await act(async () => { propsOf(win)['onKeyDown']({ key: 'a', stopPropagation() {} }) })
-    expect(byTestId(container, 'table-inspect')).toBeDefined()
-    await act(async () => { propsOf(win)['onKeyDown']({ key: 'Escape', stopPropagation() {} }) })
-    expect(byTestId(container, 'table-inspect')).toBeUndefined()
+    await act(async () => { heard.keydown({ key: 'a', stopPropagation() {} }) })
+    expect(byTestId(page.body, 'table-inspect')).toBeDefined()
+    await act(async () => { heard.keydown({ key: 'Escape', stopPropagation() {} }) })
+    expect(byTestId(page.body, 'table-inspect')).toBeUndefined()
   })
 
   it('has no button where the panel does not ask for it', async () => {

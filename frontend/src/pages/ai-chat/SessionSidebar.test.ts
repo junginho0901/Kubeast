@@ -1,5 +1,5 @@
 import { createElement, createRef } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -42,7 +42,7 @@ const buttons = (html: string) =>
 
 // the buttons of the rename row: those after the title's text field
 const renameButtons = (html: string) => {
-  const at = html.indexOf('<input type="text"')
+  const at = html.search(/<input[^>]*type="text"/)
   expect(at).toBeGreaterThan(-1)
   return buttons(html.slice(at))
 }

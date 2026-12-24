@@ -1,14 +1,13 @@
-import { useTranslation, Trans } from 'react-i18next'
-import { Loader2, ChevronDown, ChevronUp } from 'lucide-react'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { useTranslation } from 'react-i18next'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import type { DeviceClassItem } from '@/services/api'
 import { deviceClassToRawJson, formatAge, type SortKey } from './deviceClassesHelpers'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface Props {
   sortedDeviceClasses: DeviceClassItem[]
@@ -51,68 +50,47 @@ export default function DeviceClassesTable({
   const { open: openDetail } = useResourceDetail()
 
   const sortHead = sortHeaderProps(sortKey, sortDir, onSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[940px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={940} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 w-[280px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('deviceClassesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('selectors')}>
-                <SortButton>{tr('deviceClassesPage.table.selectors', 'Selectors')}{renderSortIcon('selectors')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('deviceClassesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th width={280} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('deviceClassesPage.table.name', 'Name')}</Th>
+              <Th width={150} {...sortHead('selectors')} sort={sortKey === 'selectors' && sortDir}>{tr('deviceClassesPage.table.selectors', 'Selectors')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('deviceClassesPage.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedDeviceClasses.map((item, idx) => (
               <tr
                 ref={idx === 0 ? firstRowRef : undefined}
                 key={item.name}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'DeviceClass',
                   name: item.name,
                   rawJson: deviceClassToRawJson(item),
                 }))}
               >
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                 <td className="py-3 px-4 text-xs">{item.selector_count ?? 0}</td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={3} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={3} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedDeviceClasses.length === 0 && !isLoading && (
               <TableEmptyRow colSpan={3} resource="deviceclasses" searching={searching} />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedDeviceClasses.length} columnCount={3} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedDeviceClasses.length} columnCount={3} />
+        </Table>
       </div>
 
       <ListPager columnsId="gpu/device-classes" currentPage={currentPage} totalPages={totalPages} total={sortedDeviceClasses.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setCurrentPage(() => p)} />
-    </div>
+    </Card>
   )
 }

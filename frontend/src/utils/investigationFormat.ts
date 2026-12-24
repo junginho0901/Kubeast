@@ -1,18 +1,19 @@
 import { formatTime } from './time'
+import type { Tone } from '@/components/ui/badgeTone'
 
 // Shared by Admin → Investigations, the report window and the Alerts inbox.
 
-export const statusClass: Record<string, string> = {
-  queued: 'badge-neutral',
-  running: 'badge-info',
-  done: 'badge-success',
-  failed: 'badge-error',
-  skipped: 'badge-warning',
+export const investigationTone: Record<string, Tone> = {
+  queued: 'neutral',
+  running: 'informative',
+  done: 'positive',
+  failed: 'critical',
+  skipped: 'warning',
 }
 
 export const severityClass: Record<string, string> = {
-  critical: 'text-red-300',
-  warning: 'text-amber-300',
+  critical: 'text-fg-critical-contrast',
+  warning: 'text-fg-warning-contrast',
 }
 
 export function duration(ms: number | null): string {

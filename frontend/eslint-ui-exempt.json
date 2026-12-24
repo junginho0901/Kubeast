@@ -1,0 +1,18 @@
+{
+  "about": "Raw elements that eslint.ui.config.js lets a screen keep, each with why. file = path from frontend; element = button, input, select, textarea, dialog, table or details; count = how many of them the file has. One more than count, or fewer, fails. Such an element may take the class of a part.",
+  "rules": [
+    {"file": "src/components/MarkdownDisclosure.tsx", "element": "button", "count": 1, "why": "The summary line of a details block in an AI answer, drawn as prose (.md-summary); the ] and [ keys find it by that class."},
+    {"file": "src/components/goto/GoToWindow.tsx", "element": "input", "count": 1, "why": "The borderless combobox that heads the Go to window; a field's box would frame a box inside the window."},
+    {"file": "src/modules/dashboards/panels/LegendList.tsx", "element": "button", "count": 3, "why": "A legend entry: the mark, the name and the numbers of one series in the chart's own grid, at the chart's size."},
+    {"file": "src/modules/dashboards/panels/TimeseriesPanel.tsx", "element": "button", "count": 2, "why": "The time series chart's legend: a series' name and the sort of a column, inside the chart's own grid."},
+    {"file": "src/modules/dashboards/panels/BarChartPanel.tsx", "element": "button", "count": 2, "why": "A category of the axis, placed and turned under its bars; a press picks it."},
+    {"file": "src/modules/dashboards/panels/PieChartPanel.tsx", "element": "button", "count": 1, "why": "A slice's name in the chart's legend; a press picks it."},
+    {"file": "src/modules/dashboards/panels/StatTileMenu.tsx", "element": "button", "count": 1, "why": "A see-through cover over a stat tile: a press anywhere on the drawn value opens its links."},
+    {"file": "src/modules/dashboards/appMap/AppMapView.tsx", "element": "button", "count": 1, "why": "A node of the app map: a tile of the drawing with its own place, its health and a menu that hangs from it."},
+    {"file": "src/modules/dashboards/panels/FlameGraphPanel.tsx", "element": "button", "count": 2, "why": "A row of the flame graph's tree: its fold and its name, on the graph's row height."},
+    {"file": "src/modules/dashboards/traces/TraceWaterfall.tsx", "element": "button", "count": 1, "why": "A span's row of the waterfall: its name, its bar on the time axis and its length in one grid."},
+    {"file": "src/modules/dashboards/ai/analysis/AnalysisLayer.tsx", "element": "button", "count": 1, "why": "A cell of the health strip: one moment of a series, its width the graph's own, coloured by its state."},
+    {"file": "src/components/MarkdownTable.tsx", "element": "table", "count": 1, "why": "A table that an AI answer wrote in markdown: its cells come from the renderer and are styled as prose."},
+    {"file": "src/components/SortButton.tsx", "element": "button", "count": 1, "why": "The button that Th of components/ui draws: a part itself."}
+  ]
+}

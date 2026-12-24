@@ -11,7 +11,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   formatAddresses,
   formatPorts,
@@ -26,8 +26,14 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Badge } from '@/components/ui/Badge'
+import { PageHead } from '@/components/ui/PageHead'
 
-type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+type SummaryCard = [label: string, value: number | string, tone?: Tone]
 
 export default function Endpoints() {
   const queryClient = useQueryClient()
@@ -102,10 +108,10 @@ export default function Endpoints() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('endpointsPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('endpointsPage.stats.withReady', 'With ready'), cards.withReady, 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
-      [tr('endpointsPage.stats.withNotReady', 'With NotReady'), cards.withNotReady, 'border-slate-700 bg-slate-900/50', 'text-amber-300'],
-      [tr('endpointsPage.stats.totalAddresses', 'Total addresses'), cards.totalAddresses, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('endpointsPage.stats.total', 'Total'), cards.total],
+      [tr('endpointsPage.stats.withReady', 'With ready'), cards.withReady, 'positive'],
+      [tr('endpointsPage.stats.withNotReady', 'With NotReady'), cards.withNotReady, 'warning'],
+      [tr('endpointsPage.stats.totalAddresses', 'Total addresses'), cards.totalAddresses],
     ],
     [cards.total, cards.totalAddresses, cards.withNotReady, cards.withReady, tr],
   )
@@ -223,39 +229,34 @@ subsets:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">
-            {tr('endpointsPage.title', 'Endpoints')}
-            <span className="ml-3 align-middle text-xs font-medium text-slate-400 border border-slate-600 rounded px-1.5 py-0.5" data-testid="endpoints-deprecated">{tr('endpointsPage.deprecated', 'API deprecated since Kubernetes 1.33')}</span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('endpointsPage.subtitle', 'Inspect and manage Endpoints across namespaces. Service details and the resource graph read EndpointSlices.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('endpointsPage.title', 'Endpoints')}
+        badge={<Badge variant="outline" data-testid="endpoints-deprecated">{tr('endpointsPage.deprecated', 'API deprecated since Kubernetes 1.33')}</Badge>}
+        description={tr('endpointsPage.subtitle', 'Inspect and manage Endpoints across namespaces. Service details and the resource graph read EndpointSlices.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself')}
+              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself.')}
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('endpointsPage.create', 'Create Endpoints')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('endpointsPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('endpointsPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -266,21 +267,18 @@ subsets:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('endpointsPage.searchPlaceholder', 'Search endpoints by name, namespace, address, port or ready or not-ready count...')}
+        searchPlaceholder={tr('endpointsPage.searchPlaceholder', 'Search endpoints by name, namespace, address, port or ready or not-ready count…')}
         allNamespacesLabel={tr('endpointsPage.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        {summaryCards.map(([label, value, tone]) => (
+          <Stat key={label} label={label} value={value} tone={tone} />
         ))}
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('endpointsPage.matchCount', '{{count}} endpoint{{suffix}} match.', {
             count: filteredEndpoints.length,
             suffix: filteredEndpoints.length === 1 ? '' : 's',
@@ -321,6 +319,6 @@ subsets:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

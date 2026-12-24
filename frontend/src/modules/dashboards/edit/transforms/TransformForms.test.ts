@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TransformRow } from '../draft'

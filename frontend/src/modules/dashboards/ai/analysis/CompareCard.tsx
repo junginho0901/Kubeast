@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import CustomDropdown from '@/components/CustomDropdown'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { SearchInput } from '@/components/ui/SearchInput'
+import Select from '@/components/ui/Select'
 import { formatTime } from '../../zoneTime'
-import { inputClass } from '../../edit/formText'
 import { formattedText, formatValue } from '../../format'
 import type { AnalysisSeries } from './types'
 import type { Written } from './units'
@@ -20,18 +20,18 @@ const pct = (share: number): string => `${Math.round(share * 100)}%`
 
 function QueryRows({ q, window, as }: { q: CompareQuery; window: CompareAnswer['window']; as?: Written }) {
   const { t } = useTranslation()
-  if (q.skipped) return <p className="text-xs text-slate-400" data-testid="compare-skipped">{t('dashboards.analysis.skipped', { ref: q.ref_id, count: (q.series_total ?? 0) + (q.series_more ?? 0) })}</p>
+  if (q.skipped) return <p className="text-xs text-fg-neutral-muted" data-testid="compare-skipped">{t('dashboards.analysis.skipped', { ref: q.ref_id, count: (q.series_total ?? 0) + (q.series_more ?? 0) })}</p>
   return (
     <div className="flex flex-col gap-1" data-testid="compare-query">
-      <p className="text-sm text-ink">{t('dashboards.analysis.level', { ref: q.ref_id, before: num(q.before, as), after: num(q.after, as), delta: num(q.delta, { unit: as?.unit }) })}</p>
+      <p className="text-sm text-fg-neutral">{t('dashboards.analysis.level', { ref: q.ref_id, before: num(q.before, as), after: num(q.after, as), delta: num(q.delta, { unit: as?.unit }) })}</p>
       {(q.top ?? []).length > 0 && (
-        <ul className="list-disc pl-5 text-xs text-slate-300">
+        <ul className="list-disc pl-5 text-xs text-fg-neutral">
           {(q.top ?? []).map((r) => (
             <li key={r.series} className="[overflow-wrap:anywhere]" data-testid="compare-top">{t('dashboards.analysis.mover', { series: r.series, before: num(r.before, as), after: num(r.after, as), share: pct(r.share) })}</li>
           ))}
         </ul>
       )}
-      {typeof q.change_index === 'number' && <p className="text-xs text-slate-300" data-testid="compare-change">{t('dashboards.analysis.changeAt', { time: formatTime(new Date(changeTime(window, q.change_index) * 1000)) })}</p>}
+      {typeof q.change_index === 'number' && <p className="text-xs text-fg-neutral" data-testid="compare-change">{t('dashboards.analysis.changeAt', { time: formatTime(new Date(changeTime(window, q.change_index) * 1000)) })}</p>}
     </div>
   )
 }
@@ -44,7 +44,7 @@ export function CompareCard({ input, title, writing, onAsk, onClose }: { input: 
   const { run } = c
   useEffect(() => { void run() }, [run])
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       title={t('dashboards.analysis.compareTitle', { title, interpolation: { escapeValue: false } })}
       onClose={onClose}
@@ -52,20 +52,20 @@ export function CompareCard({ input, title, writing, onAsk, onClose }: { input: 
       testId="analysis-compare"
       footer={(
         <>
-          {onAsk && c.answer && <button type="button" className={modalButton.cancel} onClick={() => { onAsk(); onClose() }} data-testid="analysis-ask">{t('dashboards.analysis.ask')}</button>}
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={c.busy}>{t('common.close', { defaultValue: 'Close' })}</button>
+          {onAsk && c.answer && <ActionButton size="small" className="hit-area-40" onClick={() => { onAsk(); onClose() }} data-testid="analysis-ask">{t('dashboards.analysis.ask')}</ActionButton>}
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={c.busy}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-2">
-        {c.busy && <p className="text-xs text-slate-400" role="status">{t('dashboards.analysis.working')}</p>}
-        {c.failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="analysis-failure">{t('dashboards.analysis.failed', { reason: c.failure })}</p>}
+        {c.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.analysis.working')}</p>}
+        {c.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="analysis-failure">{t('dashboards.analysis.failed', { reason: c.failure })}</p>}
         {c.answer && c.answer.queries.map((q) => <QueryRows key={q.ref_id} q={q} window={c.answer!.window} as={writing?.(q.ref_id)} />)}
-        {c.answer && c.answer.queries.length === 0 && <p className="text-xs text-slate-400" data-testid="compare-none">{t('dashboards.analysis.none')}</p>}
-        {c.answer && c.answer.notes.map((n) => <p key={n} className="text-xs text-slate-400 [overflow-wrap:anywhere]">{n}</p>)}
-        {c.answer && <p className="text-xs text-slate-400" data-testid="compare-reads">{t('dashboards.analysis.reads', { count: c.answer.reads })}</p>}
+        {c.answer && c.answer.queries.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="compare-none">{t('dashboards.analysis.none')}</p>}
+        {c.answer && c.answer.notes.map((n) => <p key={n} className="text-xs text-fg-neutral-muted [overflow-wrap:anywhere]">{n}</p>)}
+        {c.answer && <p className="text-xs text-fg-neutral-muted" data-testid="compare-reads">{t('dashboards.analysis.reads', { count: c.answer.reads })}</p>}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }
 
@@ -77,22 +77,22 @@ export function TrendCard({ trends, title, writing, onAsk, onClose }: { trends: 
   const { t } = useTranslation()
   const shown = trends.trends.filter((x) => x.fit >= 0.5)
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       title={t('dashboards.analysis.trendTitle', { title, interpolation: { escapeValue: false } })}
       onClose={onClose}
       testId="analysis-trend"
       footer={(
         <>
-          {onAsk && <button type="button" className={modalButton.cancel} onClick={() => { onAsk(); onClose() }} data-testid="analysis-ask">{t('dashboards.analysis.ask')}</button>}
-          <button type="button" className={modalButton.cancel} onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</button>
+          {onAsk && <ActionButton size="small" className="hit-area-40" onClick={() => { onAsk(); onClose() }} data-testid="analysis-ask">{t('dashboards.analysis.ask')}</ActionButton>}
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-2">
-        {shown.length === 0 && trends.outliers.length === 0 && <p className="text-xs text-slate-400" data-testid="trend-none">{t('dashboards.analysis.trendNone')}</p>}
+        {shown.length === 0 && trends.outliers.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="trend-none">{t('dashboards.analysis.trendNone')}</p>}
         {shown.length > 0 && (
-          <ul className="list-disc pl-5 text-xs text-slate-300">
+          <ul className="list-disc pl-5 text-xs text-fg-neutral">
             {shown.map((x) => (
               <li key={x.series} className="[overflow-wrap:anywhere]" data-testid="trend-row">
                 {x.crossesAt !== null
@@ -103,14 +103,14 @@ export function TrendCard({ trends, title, writing, onAsk, onClose }: { trends: 
           </ul>
         )}
         {trends.outliers.length > 0 && (
-          <ul className="list-disc pl-5 text-xs text-slate-300">
+          <ul className="list-disc pl-5 text-xs text-fg-neutral">
             {trends.outliers.map((o) => (
               <li key={o.series} className="[overflow-wrap:anywhere]" data-testid="outlier-row">{t(o.direction === 'high' ? 'dashboards.analysis.outlierHigh' : 'dashboards.analysis.outlierLow', { series: o.series, level: num(o.level, writing?.(o.series)) })}</li>
             ))}
           </ul>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }
 
@@ -161,32 +161,32 @@ export function VersusCard({ series, title, moreSeries = 0, onAsk, onClose }: { 
     moreSeries > 0 ? t('dashboards.analysis.versusMore', { count: moreSeries }) : '',
   ].filter(Boolean).join(' ')
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       title={t('dashboards.analysis.versusTitle', { title, interpolation: { escapeValue: false } })}
       onClose={onClose}
       testId="analysis-versus"
       footer={(
         <>
-          {onAsk && v && <button type="button" className={modalButton.cancel} onClick={() => { onAsk(draft()); onClose() }} data-testid="analysis-ask">{t('dashboards.analysis.ask')}</button>}
-          <button type="button" className={modalButton.cancel} onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</button>
+          {onAsk && v && <ActionButton size="small" className="hit-area-40" onClick={() => { onAsk(draft()); onClose() }} data-testid="analysis-ask">{t('dashboards.analysis.ask')}</ActionButton>}
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-2">
         {series.length > CHOICES && (
           <>
-            <input type="search" className={inputClass} value={find} onChange={(e) => setFind(e.target.value)} aria-label={t('dashboards.analysis.versusFind')} placeholder={t('dashboards.analysis.versusFind')} data-testid="versus-find" />
-            <p className="text-xs text-slate-400" role="status" data-testid="versus-listed">{t('dashboards.analysis.versusListed', { shown: listed.length, total: found.length })}</p>
+            <SearchInput size="small" value={find} onValueChange={setFind} aria-label={t('dashboards.analysis.versusFind')} placeholder={t('dashboards.analysis.versusFind')} data-testid="versus-find" />
+            <p className="text-xs text-fg-neutral-muted" role="status" data-testid="versus-listed">{t('dashboards.analysis.versusListed', { shown: listed.length, total: found.length })}</p>
           </>
         )}
-        {series.length > 1 && options.length > 0 && <CustomDropdown options={options} value={String(index)} onChange={(x) => setPicked(ids[Number(x)])} ariaLabel={t('dashboards.analysis.versusPick')} label={t('dashboards.analysis.versusPick')} testId="versus-pick" wrap />}
-        {!values && <p className="text-xs text-slate-400" data-testid="versus-none">{t(!order.includes(index) ? 'dashboards.analysis.versusNoValue' : otherUnits > 0 ? 'dashboards.analysis.versusNoPeer' : 'dashboards.analysis.versusAlone')}</p>}
-        {otherUnits > 0 && <p className="text-xs text-slate-400" data-testid="versus-other-units">{t('dashboards.analysis.versusOtherUnits', { count: otherUnits })}</p>}
-        {moreSeries > 0 && <p className="text-xs text-slate-400" data-testid="versus-more">{t('dashboards.analysis.versusMore', { count: moreSeries })}</p>}
+        {series.length > 1 && options.length > 0 && <Select size="small" options={options} value={String(index)} onChange={(x) => setPicked(ids[Number(x)])} ariaLabel={t('dashboards.analysis.versusPick')} label={t('dashboards.analysis.versusPick')} testId="versus-pick" wrap />}
+        {!values && <p className="text-xs text-fg-neutral-muted" data-testid="versus-none">{t(!order.includes(index) ? 'dashboards.analysis.versusNoValue' : otherUnits > 0 ? 'dashboards.analysis.versusNoPeer' : 'dashboards.analysis.versusAlone')}</p>}
+        {otherUnits > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="versus-other-units">{t('dashboards.analysis.versusOtherUnits', { count: otherUnits })}</p>}
+        {moreSeries > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="versus-more">{t('dashboards.analysis.versusMore', { count: moreSeries })}</p>}
         {v && values && (
-          <ul className="list-disc pl-5 text-xs text-slate-300 [overflow-wrap:anywhere]" data-testid="versus-rows">
-            <li className="text-sm text-ink">{t('dashboards.analysis.versusLevel', values)}</li>
+          <ul className="list-disc pl-5 text-xs text-fg-neutral [overflow-wrap:anywhere]" data-testid="versus-rows">
+            <li className="text-sm text-fg-neutral">{t('dashboards.analysis.versusLevel', values)}</li>
             <li>{t('dashboards.analysis.versusSpread', values)}</li>
             <li>{t('dashboards.analysis.versusRank', values)}</li>
             {v.outlier && <li>{t(v.outlier === 'high' ? 'dashboards.analysis.outlierHigh' : 'dashboards.analysis.outlierLow', values)}</li>}
@@ -195,6 +195,6 @@ export function VersusCard({ series, title, moreSeries = 0, onAsk, onClose }: { 
           </ul>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

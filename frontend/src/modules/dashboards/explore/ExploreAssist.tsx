@@ -5,8 +5,9 @@ import { client } from '@/services/api/client'
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
 import { UNREADABLE_ANSWER } from '../ai/useAssist'
-import { inputClass } from '../edit/formText'
-import { CTL, LABEL } from './controls'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { TextField } from '@/components/ui/TextField'
+import { LABEL } from './controls'
 import type { QueryStore } from './completion'
 import { exploreAiBody, exploreAsk, mayAsk, metricNamesFor, questionGroup, type ExploreAiTask } from './exploreAi'
 import { AnswerMarks, TokenLine } from '../ai/AnswerParts'
@@ -14,9 +15,6 @@ import { useAnswerId } from '../ai/useAnswerId'
 import { estimateInputTokens } from '../ai/tokens'
 import { chipShown, QUESTION_NEEDS } from './metricChips'
 import type { CachedNames, CompletionSource } from './source'
-
-// the same box as every control, one step larger text so the query and the question read alike (DESIGN: input text sm)
-const AI_INPUT = inputClass.replace('text-xs', 'text-sm')
 
 interface Props {
   // the AI is on for this person (ai on, the tool grant)
@@ -122,28 +120,28 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <label htmlFor={inputId} className={LABEL} data-testid="explore-ai-label">{t('dashboards.explore.ai.askLabel')}</label>
         <span aria-hidden />
-        <input ref={input} id={inputId} type="text" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={t(`dashboards.explore.ai.askPlaceholder.${questionGroup(store)}`)} className={`${AI_INPUT} font-normal`} data-testid="explore-ai-text" />
-        <button type="submit" className={`${CTL} btn-field w-full justify-center`} disabled={busy} data-testid="explore-ai-write">
+        <TextField ref={input} id={inputId} size="small" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={t(`dashboards.explore.ai.askPlaceholder.${questionGroup(store)}`)} className="font-normal" data-testid="explore-ai-text" />
+        <ActionButton type="submit" size="small" className="w-full" disabled={busy} progressWords loading={busy} data-testid="explore-ai-write">
           {busy ? t('dashboards.ai.working') : t('dashboards.ai.writeQuery')}
-        </button>
+        </ActionButton>
       </form>
       {status && (
         <div className="col-span-2 mt-1 flex flex-col gap-2" data-testid="explore-ai-status">
           {(fixShown || before !== null) && (
             <div className="flex flex-wrap items-center gap-2">
               {fixShown && (
-                <button type="button" className={CTL} disabled={busy || limited} title={limited ? t('dashboards.ai.tryLimit') : undefined} onClick={() => void ask('fix_query')} data-testid="explore-ai-fix">
+                <ActionButton size="xsmall" disabled={busy || limited} title={limited ? t('dashboards.ai.tryLimit') : undefined} onClick={() => void ask('fix_query')} data-testid="explore-ai-fix">
                   {t('dashboards.ai.fix')}
-                </button>
+                </ActionButton>
               )}
               {before !== null && (
-                <button type="button" className={CTL} onClick={() => { onDraft(before); setBefore(null); setSay('') }} data-testid="explore-ai-undo">{t('dashboards.ai.undo')}</button>
+                <ActionButton size="xsmall" onClick={() => { onDraft(before); setBefore(null); setSay('') }} data-testid="explore-ai-undo">{t('dashboards.ai.undo')}</ActionButton>
               )}
             </div>
           )}
-          {hint && <p role="status" className="text-xs text-slate-300" data-testid="explore-ai-hint">{hint}</p>}
-          {failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: failure })}</p>}
-          {say && <p className="text-sm text-ink wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
+          {hint && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-hint">{hint}</p>}
+          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: failure })}</p>}
+          {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
           {answer && <TokenLine estimate={answer.estimate} usage={answer.usage} model={answer.model} />}
           {answer && say && !busy && (
             <AnswerMarks key={answerId} surface="explore" task={answer.task} cluster={cluster} dashboardId="" answerId={answerId} model={answer.model} />
@@ -165,13 +163,13 @@ export function ExploreQuestions({ store, onPick, names }: { store: QueryStore; 
   if (shown.length === 0) return null
   return (
     <div className="flex flex-col items-start gap-2">
-      <p id={captionId} className="text-xs text-slate-400">{t('dashboards.explore.ai.examples')}</p>
+      <p id={captionId} className="text-xs text-fg-neutral-muted">{t('dashboards.explore.ai.examples')}</p>
       <ul className="flex flex-wrap gap-2" aria-labelledby={captionId}>
         {shown.map((k) => (
           <li key={k}>
-            <button type="button" className={CTL} onClick={() => onPick(t(`dashboards.explore.ai.q.${group}.${k}`))} data-testid={`explore-ai-q-${k}`}>
+            <ActionButton size="xsmall" onClick={() => onPick(t(`dashboards.explore.ai.q.${group}.${k}`))} data-testid={`explore-ai-q-${k}`}>
               {t(`dashboards.explore.ai.q.${group}.${k}`)}
-            </button>
+            </ActionButton>
           </li>
         ))}
       </ul>

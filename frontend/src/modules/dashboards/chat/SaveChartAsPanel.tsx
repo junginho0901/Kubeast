@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid } from '@/components/ui/icons'
 
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useKnownClusters } from '@/hooks/useKnownClusters'
 import { usePermission } from '@/hooks/usePermission'
@@ -43,7 +44,7 @@ export default function SaveChartAsPanel({ query, sessionCluster }: { query: Cha
   if (cluster && query.cluster && query.cluster !== cluster) {
     if (!mayWrite(query.cluster)) return null
     return (
-      <span className="text-xs text-slate-400" data-testid="chat-chart-save-panel-elsewhere">
+      <span className="text-xs text-fg-neutral-muted" data-testid="chat-chart-save-panel-elsewhere">
         {t('dashboards.chatPanel.ranElsewhere', { ran: query.cluster, chat: cluster })}
       </span>
     )
@@ -51,10 +52,9 @@ export default function SaveChartAsPanel({ query, sessionCluster }: { query: Cha
   if (!cluster || !mayWrite(cluster)) return null
   return (
     <>
-      <button type="button" className="btn-row shrink-0" onClick={() => setOpen(true)} data-testid="chat-chart-save-panel">
-        <LayoutGrid aria-hidden className="h-3.5 w-3.5" />
+      <ActionButton size="xsmall" className="shrink-0" onClick={() => setOpen(true)} data-testid="chat-chart-save-panel" prefixIcon={<LayoutGrid aria-hidden className="h-3.5 w-3.5" />}>
         {t('dashboards.chatPanel.button')}
-      </button>
+      </ActionButton>
       {open && (
         <Suspense fallback={null}>
           <AddToDashboardDialog

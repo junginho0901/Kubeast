@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
@@ -62,7 +62,7 @@ describe('Pod findings come from the describe answer and nothing else', () => {
     const oom = { name: 'app', ready: true, restart_count: 2, state: { running: {} }, last_state: { terminated: { reason: 'OOMKilled', exit_code: 137, finished_at: '2026-12-20T09:30:00Z' } }, resources: { limits: { memory: '256Mi' } } }
     const d = diagnosePod(pod({ containers: [oom] }), { now: NOW })
     expect(one(d, 'last_exit')).toMatchObject({ severity: 'info', reason: 'OOMKilled' })
-    expect(one(d, 'last_exit')!.facts.map(fillFact)).toEqual(['Exit code 137', 'Ended 2026-12-20T09:30:00Z', '2 restarts', 'Memory limit 256Mi'])
+    expect(one(d, 'last_exit')!.facts.map(fillFact)).toEqual(['Exit code 137', 'Ended 2026-12-20T09:30:00Z', 'Restarts: 2', 'Memory limit 256Mi'])
     const notReady = diagnosePod(pod({ containers: [{ ...oom, ready: false }] }), { now: NOW })
     expect(one(notReady, 'last_exit')!.severity).toBe('warning')
     const noLimit = diagnosePod(pod({ containers: [{ ...oom, resources: {} }] }), { now: NOW })
@@ -81,7 +81,7 @@ describe('Pod findings come from the describe answer and nothing else', () => {
     }), { now: NOW, spec: { affinity: { nodeAffinity: {} } } })
     const u = one(d, 'unscheduled')!
     expect(u).toMatchObject({ severity: 'critical', reason: 'Unschedulable', message: '0/3 nodes are available: 3 Insufficient cpu.' })
-    expect(u.facts.map(fillFact)).toEqual(['The Pod has a node selector of 1 labels', 'The Pod has affinity rules', 'The Pod uses PVCs data-0'])
+    expect(u.facts.map(fillFact)).toEqual(['Labels in the Pod\'s node selector: 1', 'The Pod has affinity rules', 'The Pod uses PVCs data-0'])
     expect(u.actions).toEqual([{ kind: 'pvc', name: 'data-0' }])
     expect(codes(diagnosePod(pod({ phase: 'Pending', conditions: [{ type: 'PodScheduled', status: 'True' }] }), { now: NOW }))).toEqual([])
   })
@@ -148,7 +148,7 @@ describe('Pod findings come from the describe answer and nothing else', () => {
     ]
     const d = diagnosePod(pod({ events }), { now: NOW })
     expect(d.items.map((i) => i.reason)).toEqual(['R4', 'R3', 'R2'])
-    expect(d.items[0].facts.map(fillFact)).toEqual(['4 times', 'last 2026-12-20T09:04:00Z'])
+    expect(d.items[0].facts.map(fillFact)).toEqual(['Seen 4×', 'Last 2026-12-20T09:04:00Z'])
   })
 })
 
@@ -265,7 +265,7 @@ describe('the texts of the section', () => {
     const ko = read('ko').diagnosis.fact as Record<string, string>
     const places = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort().join(',')
     for (const [k, v] of Object.entries(en)) expect(places(ko[k]), k).toBe(places(v))
-    for (const m of source.matchAll(/fact\('(\w+)', '([^']*)'/g)) expect(en[m[1]], m[1]).toBe(m[2])
+    for (const m of source.matchAll(/fact\('(\w+)', (?:'([^']*)'|"([^"]*)")/g)) expect(en[m[1]], m[1]).toBe(m[2] ?? m[3])
   })
 
   it('keeps no "을(를)" in Korean', () => {

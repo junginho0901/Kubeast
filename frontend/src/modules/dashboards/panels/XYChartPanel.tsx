@@ -40,7 +40,7 @@ function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pa
   const seriesValues = useMemo(() => series.map((s) => ({ values: s.points.map((p) => p.y) })), [series])
   const legendNums = useLegendNums(seriesValues, layout.calcs)
   if (result.frames.length < 2) {
-    return <p className="text-xs text-slate-400" data-testid="xychart-needs-two">{t('dashboards.panel.xyNeedsTwo')}</p>
+    return <p className="text-xs text-fg-neutral-muted" data-testid="xychart-needs-two">{t('dashboards.panel.xyNeedsTwo')}</p>
   }
   const xFrame = result.frames.find((f) => f.name === xName) ?? result.frames[0]
   const xField = fieldFor(panel, xFrame, 0)

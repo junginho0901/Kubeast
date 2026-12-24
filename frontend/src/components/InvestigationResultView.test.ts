@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -53,7 +53,7 @@ describe("the report window's result and hypotheses", () => {
     expect(table[0].html).toContain('#2 k8s_get_pod_logs')
     expect(table[1].html).toContain('Not closed: no state of the four')
     expect(table[2].html).toContain('Blocked: traces_search is not offered')
-    expect(table[2].html).toContain('border-red-800/60')  // a refused call is marked
+    expect(table[2].html).toContain('border-stroke-critical-weak/60')  // a refused call is marked
     expect(table[3].html).toContain('badge badge-neutral')
     expect(html).toContain('data-list-bounded=')
     expect(html).toContain('Hypotheses (4)')
@@ -87,7 +87,7 @@ describe("the report window's result and hypotheses", () => {
 
   it('marks a cause the calls do not show as not verified', async () => {
     const html = await render({ ...RESULT, causes: [{ ...RESULT.causes[0], verified: false, reason: 'name_missing' }, { ...RESULT.causes[0], resource: 'Pod/apps/web-1', verified: true }] })
-    const marks = [...html.matchAll(/data-testid="investigation-cause-unverified">([^<]*)</g)].map((m) => m[1])
+    const marks = [...html.matchAll(/data-testid="investigation-cause-unverified" class="badge badge-warning[^"]*">([^<]*)</g)].map((m) => m[1])
     expect(marks).toEqual([`Not verified: ${en.investigations.result.unverified.name_missing}`])
     expect(await render({ ...RESULT, causes: [{ ...RESULT.causes[0], verified: false, reason: 'after_alert' }] }, 'ko'))
       .toContain(`확인 안 됨: ${ko.investigations.result.unverified.after_alert}`)
@@ -147,7 +147,7 @@ describe("the report window's result and hypotheses", () => {
       cut: { not_looked_at: { given: 22, kept: 20 } },
     }
     const html = await render({ ...RESULT, no_fault: true, causes: [], hypotheses: [], verdict })
-    expect(html).toContain('data-outcome="cannot_tell">Cannot tell<')
+    expect(html).toContain('data-outcome="cannot_tell" class="badge badge-warning">Cannot tell<')
     expect(html).toContain('but no call that read a state names the alert')
     expect(html).toContain('restarts (apps)')
     expect(html).toContain('read in part: the first 100 series')

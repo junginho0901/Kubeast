@@ -1,10 +1,13 @@
 import { useMemo } from 'react'
-import { Server } from 'lucide-react'
+import { Server } from '@/components/ui/icons'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { RefusedMetrics } from '@/components/RefusedMetrics'
 import type { RefreshFailed } from '@/hooks/useRefresh'
 import { formatTime, utcTitle } from '@/utils/time'
 import type { NodeMetric } from './clusterNodeHelpers'
+import { Card } from '@/components/ui/Card'
+import { ListItem } from '@/components/ui/ListItem'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 
 interface Props {
   metrics: NodeMetric[] | undefined
@@ -49,72 +52,62 @@ export default function NodeTopUsageCard({
   }, [metrics])
 
   return (
-    <div className="card shrink-0">
+    <Card className="shrink-0">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-semibold text-ink">
+        <h2 className="text-section-title text-fg-neutral">
           {tr('nodes.top.title', 'Top nodes by resource usage')}
         </h2>
-        <Server className="w-4 h-4 text-slate-400" />
+        <Server className="w-4 h-4 text-fg-neutral-muted" />
       </div>
       {!metricsAvailable ? (
-        <p className="text-sm text-slate-400">{tr('nodes.top.unavailable', 'Metrics server not available for this cluster')}</p>
+        <p className="text-sm text-fg-neutral-muted">{tr('nodes.top.unavailable', 'Metrics server not available for this cluster.')}</p>
       ) : isLoadingMetrics ? (
-        <p className="text-sm text-slate-400">{tr('nodes.top.loading', 'Loading metrics...')}</p>
+        <p className="text-sm text-fg-neutral-muted">{tr('nodes.top.loading', 'Loading metrics…')}</p>
       ) : refused ? (
         <RefusedMetrics path="/cluster/metrics/nodes" reason={refused.reason} testId="top-nodes-refused" />
       ) : isMetricsError && topNodes.length === 0 ? (
-        <p className="text-sm text-slate-400">{tr('nodes.top.error', 'Metrics unavailable')}</p>
+        <p className="text-sm text-fg-neutral-muted">{tr('nodes.top.error', 'Metrics unavailable')}</p>
       ) : topNodes.length > 0 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {topNodes.map((node, index) => {
             const cpuPercent = parseFloat(node.cpu_percent)
             const memPercent = parseFloat(node.memory_percent)
             return (
-              <button
-                type="button"
+              <ListItem
                 key={node.name}
-                onClick={() => openDetail({ kind: 'Node', name: node.name })}
+                onPress={() => openDetail({ kind: 'Node', name: node.name })}
                 data-testid="node-top-usage"
-                className="list-row block min-w-0 py-2 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400"
+                align="top"
+                className="min-w-0"
               >
-                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-ink">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-fg-neutral">
                   <span className="min-w-0 font-medium break-all">#{index + 1} {node.name}</span>
-                  <span className="text-xs text-slate-400 tabular-nums">{node.cpu} / {node.memory}</span>
+                  <span className="text-xs text-fg-neutral-muted tabular-nums">{node.cpu} / {node.memory}</span>
                 </div>
                 <div className="mt-3 space-y-2">
-                  <div className="text-xs text-slate-400 flex items-center justify-between">
+                  <div className="text-xs text-fg-neutral-muted flex items-center justify-between">
                     <span>CPU</span>
-                    <span className="font-medium text-slate-200">{node.cpu_percent}</span>
+                    <span className="font-medium text-fg-neutral">{node.cpu_percent}</span>
                   </div>
-                  <div className="progress w-full h-2.5">
-                    <div
-                      className={`h-full rounded-full ${cpuPercent >= 80 ? 'bg-red-500' : cpuPercent >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                      style={{ width: `${Math.min(cpuPercent, 100)}%` }}
-                    />
-                  </div>
-                  <div className="text-xs text-slate-400 flex items-center justify-between">
+                  <ProgressBar aria-label={`CPU ${node.name}`} value={cpuPercent} tone={cpuPercent >= 80 ? 'critical' : cpuPercent >= 60 ? 'warning' : 'brand'} className="w-full" />
+                  <div className="text-xs text-fg-neutral-muted flex items-center justify-between">
                     <span>MEM</span>
-                    <span className="font-medium text-slate-200">{node.memory_percent}</span>
+                    <span className="font-medium text-fg-neutral">{node.memory_percent}</span>
                   </div>
-                  <div className="progress w-full h-2.5">
-                    <div
-                      className={`h-full rounded-full ${memPercent >= 80 ? 'bg-red-500' : memPercent >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                      style={{ width: `${Math.min(memPercent, 100)}%` }}
-                    />
-                  </div>
+                  <ProgressBar aria-label={`MEM ${node.name}`} value={memPercent} tone={memPercent >= 80 ? 'critical' : memPercent >= 60 ? 'warning' : 'brand'} className="w-full" />
                 </div>
-              </button>
+              </ListItem>
             )
           })}
         </div>
       ) : (
-        <p className="text-sm text-slate-400">{tr('nodes.top.empty', 'No metrics available')}</p>
+        <p className="text-sm text-fg-neutral-muted">{tr('nodes.top.empty', 'No metrics available.')}</p>
       )}
       {failure && !refused && topNodes.length > 0 && (
-        <p role="alert" data-testid="top-nodes-refresh-failed" title={utcTitle(failure.at) ?? undefined} className="mt-2 text-sm text-notice-text-failed break-words">
+        <p role="alert" data-testid="top-nodes-refresh-failed" title={utcTitle(failure.at) ?? undefined} className="mt-2 text-sm text-fg-critical break-words">
           {tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: formatTime(failure.at), reason: failure.reason })}
         </p>
       )}
-    </div>
+    </Card>
   )
 }

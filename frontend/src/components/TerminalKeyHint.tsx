@@ -12,7 +12,7 @@ export default function TerminalKeyHint({ id, tabMovesFocus }: { id: string; tab
       role="status"
       data-testid="terminal-key-hint"
       data-tab-moves-focus={tabMovesFocus ? 'true' : 'false'}
-      className="shrink-0 border-t border-hairline px-4 py-1.5 text-xs text-slate-400 [overflow-wrap:anywhere]"
+      className="shrink-0 border-t border-stroke-neutral-muted px-4 py-1.5 text-xs text-fg-neutral-muted [overflow-wrap:anywhere]"
     >
       {tabMovesFocus
         ? t('keyboardHelp.terminalTabMovesFocus', { key: key.label, defaultValue: 'Tab moves the focus out of the terminal. Press {{key}} to send Tab to the shell again.' })

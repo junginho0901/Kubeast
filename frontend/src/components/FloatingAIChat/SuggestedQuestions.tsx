@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { ListHeader } from '@/components/ui/ListHeader'
 
 interface SuggestedQuestionsProps {
   pageType: string
@@ -45,19 +47,17 @@ export function SuggestedQuestions({ pageType, onPick }: SuggestedQuestionsProps
 
   return (
     <div className="flex flex-col gap-2 px-4 pb-4">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-        <span>{t('floatingChat.suggestedLabel', { defaultValue: 'Suggestions' })}</span>
-      </div>
+      <ListHeader className="px-0 py-0 text-xs">{t('floatingChat.suggestedLabel', { defaultValue: 'Suggestions' })}</ListHeader>
       <div className="flex flex-col gap-1.5">
         {questions.map((q) => (
-          <button
+          <ActionButton
             key={q}
-            type="button"
+            size="small"
             onClick={() => onPick(q)}
-            className="btn btn-secondary text-left text-sm hit-area-40"
+            className="h-auto! min-h-9 text-left hit-area-40"
           >
             {q}
-          </button>
+          </ActionButton>
         ))}
       </div>
     </div>

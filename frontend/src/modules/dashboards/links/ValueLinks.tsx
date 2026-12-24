@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink } from 'lucide-react'
+import { LinkActionButton } from '@/components/ui/ActionButton'
+import { ExternalLink } from '@/components/ui/icons'
 
 import { linkFailure, readLineLinks, type LineLinks, type SpanLike } from '@/utils/signalLinks'
 import '../strings'
@@ -31,15 +32,15 @@ export default function ValueLinks({ span, cluster, onCount }: ValueLinksProps) 
     onCount?.(count)
     return () => onCount?.(0)
   }, [onCount, count])
-  if (rules.isError) return <span role="status" className="text-xs text-notice-text-failed" data-testid="span-value-links-failed">{t('dashboards.links.failed', { reason: linkFailure(rules.error) })}</span>
+  if (rules.isError) return <span role="status" className="text-xs text-fg-critical" data-testid="span-value-links-failed">{t('dashboards.links.failed', { reason: linkFailure(rules.error) })}</span>
   if (count === 0) return null
   return (
     <div role="group" aria-label={t('dashboards.links.group')} className="flex flex-wrap items-center gap-2" data-testid="span-value-links">
       {items.map((l, i) => (
-        <a key={`${l.title}-${i}`} href={l.href} target="_blank" rel="noopener noreferrer" className="btn-row" title={t('dashboards.links.valueHint', { host: l.host })} data-testid="span-value-link">
+        <LinkActionButton key={`${l.title}-${i}`} size="xsmall" href={l.href} target="_blank" rel="noopener noreferrer" title={t('dashboards.links.valueHint', { host: l.host })} data-testid="span-value-link">
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           {t('dashboards.links.valueOpen', { title: l.title })}
-        </a>
+        </LinkActionButton>
       ))}
     </div>
   )

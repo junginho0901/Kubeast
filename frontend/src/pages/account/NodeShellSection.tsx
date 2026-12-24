@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { SquareTerminal } from 'lucide-react'
+import { SquareTerminal } from '@/components/ui/icons'
 import { usePermission } from '@/hooks/usePermission'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { nodeShellOff } from '@/utils/features'
 import { loadNodeShellSettings, saveNodeShellSettings, type NodeShellSettings } from '@/services/nodeShellSettings'
 import { holdsOnAnyCluster } from '@/utils/permissions'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { SectionHead } from '@/components/ui/SectionHead'
+import { Switch } from '@/components/ui/Switch'
+import { TextField } from '@/components/ui/TextField'
+import { Divider } from '@/components/ui/Divider'
 
 // The Node Shell settings: this browser's own, so they sit with the other personal settings. Shown to whoever may open
 // a node shell on any cluster, unless the install has the node shell off.
@@ -34,67 +41,60 @@ function NodeShellCard({ ready }: { ready: boolean }) {
   }, [hash, ready])
 
   return (
-    <div className="card" id="node-shell" ref={card} data-testid="account-node-shell">
+    <Card id="node-shell" ref={card} data-testid="account-node-shell">
       <div className="flex items-center gap-3 mb-4">
-        <div className="callout p-2 block">
-          <SquareTerminal className="w-5 h-5 text-slate-400" />
-        </div>
-        <div>
-          <h2 className="text-lg font-semibold text-ink">{tr('account.nodeShell.title', 'Node Shell')}</h2>
-          <p className="text-sm text-slate-400">
-            {tr('account.nodeShell.subtitle', 'Debug shell settings for nodes. Kept in this browser.')}
-          </p>
-        </div>
+        <Callout className="p-2">
+          <SquareTerminal className="w-5 h-5 text-fg-neutral-muted" />
+        </Callout>
+        <SectionHead
+          title={tr('account.nodeShell.title', 'Node Shell')}
+          description={tr('account.nodeShell.subtitle', 'Debug shell settings for nodes. Kept in this browser.')}
+        />
       </div>
 
-      <div className="border-t border-hairline pt-4 space-y-4">
+      <div className="space-y-4">
+        <Divider className="mb-4" />
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-sm font-semibold text-ink">
+            <div className="text-sm font-semibold text-fg-neutral">
               {tr('account.nodeShell.enable', 'Enable Node Shell')}
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-fg-neutral-muted">
               {tr('account.nodeShell.enableHint', 'Show debug shell action in node details.')}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEnabled(!enabled)
-              save({ isEnabled: !enabled })
+          <Switch
+            checked={enabled}
+            onCheckedChange={(next) => {
+              setEnabled(next)
+              save({ isEnabled: next })
             }}
-            className="btn-icon w-auto rounded-full px-0.5"
-            aria-pressed={enabled}
             aria-label={tr('account.nodeShell.enable', 'Enable Node Shell')}
             data-testid="node-shell-enabled"
-          >
-            <span className="switch" aria-hidden="true" aria-checked={enabled}><span /></span>
-          </button>
+          />
         </div>
 
-        <div>
-          <label htmlFor="node-shell-image" className="field-label">
-            {tr('account.nodeShell.image', 'Linux image')}
-          </label>
-          <input
-            id="node-shell-image"
-            type="text"
-            value={image}
-            onChange={(e) => {
-              setImage(e.target.value)
-              save({ linuxImage: e.target.value.trim() })
-            }}
-            placeholder={tr('account.nodeShell.imagePlaceholder', 'Server default (first image on the allow list)')}
-            className="field w-full h-9"
-          />
-          <p className="mt-1 text-[11px] text-slate-500">
-            {tr(
-              'account.nodeShell.imageHint',
-              'Must be on the server allow list (Helm nodeShell.images / NODE_SHELL_IMAGES); the shell pod always runs in the dedicated privileged namespace.',
-            )}
-          </p>
-        </div>
+        <Field
+          label={tr('account.nodeShell.image', 'Linux image')}
+          hint={tr(
+            'account.nodeShell.imageHint',
+            'Must be on the server allow list (Helm nodeShell.images / NODE_SHELL_IMAGES); the shell pod always runs in the dedicated privileged namespace.',
+          )}
+        >
+          {(ids) => (
+            <TextField
+              {...ids}
+              value={image}
+              onChange={(e) => {
+                setImage(e.target.value)
+                save({ linuxImage: e.target.value.trim() })
+              }}
+              placeholder={tr('account.nodeShell.imagePlaceholder', 'Server default (first image on the allow list)')}
+              className="w-full"
+            />
+          )}
+        </Field>
       </div>
-    </div>
+    </Card>
   )
 }

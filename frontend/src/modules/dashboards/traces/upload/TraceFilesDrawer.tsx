@@ -1,9 +1,9 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FileJson } from 'lucide-react'
+import { FileJson } from '@/components/ui/icons'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import '../../strings'
 import TraceFiles from './TraceFiles'
 import { filesOpen, withoutFiles } from './filesParam'
@@ -16,16 +16,16 @@ export default function TraceFilesDrawer() {
   if (!filesOpen(location.search)) return null
   const close = () => navigate({ pathname: location.pathname, search: withoutFiles(location.search), hash: location.hash })
   return (
-    <ModalFrame
+    <Dialog
       title={t('dashboards.traces.files.title')}
       icon={<FileJson aria-hidden className="h-5 w-5" />}
       size="lg"
       body="scroll"
       onClose={close}
-      footer={<button type="button" className={modalButton.cancel} onClick={close} data-testid="trace-files-close">{t('dashboards.traces.close')}</button>}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={close} data-testid="trace-files-close">{t('dashboards.traces.close')}</ActionButton>}
       testId="trace-files-drawer"
     >
       <TraceFiles />
-    </ModalFrame>
+    </Dialog>
   )
 }

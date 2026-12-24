@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test'
 // Colour modes (DESIGN.md "Colour modes"): the Account page's Color mode puts default (deep navy), dark (grey) or
 // light (off-white) on <html data-color-mode>, keeps the choice in localStorage under kubeast.colorMode and sets it
 // again before the first paint after a reload. Text on a surface (ink) follows the mode; white text on the sky stays
-// white; the sign-in page takes the chosen mode's ground. The point colour (Carrot, Green) is a second choice that only
+// white; the sign-in page takes the chosen mode's ground. The point colour (Carrot, Broccoli) is a second choice that only
 // Light and Dark take; it is stored with the brightness as one value and colours the icon and the tab icon too.
 import { GROUND, lowContrast, MODES } from './contrast'
 

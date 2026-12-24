@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Checkbox } from '@/components/ui/Checkbox'
 
 /** What a table needs to draw the check column of a bulk choice for its rows. */
 export interface BulkColumn<R> {
@@ -19,21 +19,16 @@ export interface BulkColumn<R> {
  */
 export function BulkHeadCell<R>({ column }: { column: BulkColumn<R> }) {
   const { t } = useTranslation()
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = column.page.some && !column.page.all
-  }, [column.page.some, column.page.all])
   return (
     <th className="w-[44px] py-3 pl-4 pr-0 text-left">
-      <input
-        ref={ref}
-        type="checkbox"
+      <Checkbox
         checked={column.page.all}
+        indeterminate={column.page.some && !column.page.all}
         disabled={column.page.disabled}
-        onChange={column.page.toggle}
-        aria-label={t('bulk.choosePage', { defaultValue: 'Choose the rows of this page' })}
+        onCheckedChange={column.page.toggle}
+        aria-label={t('bulk.choosePage', { defaultValue: 'Choose the rows of this page.' })}
         data-testid="bulk-check-page"
-        className="h-4 w-4 cursor-pointer align-middle accent-primary-500 disabled:cursor-not-allowed"
+        className="align-middle"
       />
     </th>
   )
@@ -47,15 +42,14 @@ export function BulkCell<R>({ column, row }: { column: BulkColumn<R>; row: R }) 
   const shut = reason !== undefined && !chosen
   return (
     <td className="w-[44px] py-3 pl-4 pr-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <input
-        type="checkbox"
+      <Checkbox
         checked={chosen}
         disabled={shut}
         title={shut ? reason : undefined}
-        onChange={() => column.toggle(row)}
+        onCheckedChange={() => column.toggle(row)}
         aria-label={column.label(row)}
         data-testid="bulk-check"
-        className="h-4 w-4 cursor-pointer align-middle accent-primary-500 disabled:cursor-not-allowed disabled:opacity-40"
+        className="align-middle"
       />
     </td>
   )

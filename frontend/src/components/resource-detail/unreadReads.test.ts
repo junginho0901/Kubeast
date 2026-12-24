@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, QueryObserver, type QueryKey } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
@@ -94,7 +94,7 @@ describe("a node's pods", () => {
     const failed = renderToStaticMarkup(createElement(NodePodsList, { ...props, unread: true, error: httpError(403, 'you may not list pods') }))
     expect(failed).toContain('you may not list pods')
     expect(failed).not.toContain('None')
-    expect(renderToStaticMarkup(createElement(NodePodsList, { ...props, unread: true, error: null }))).toContain('Loading...')
+    expect(renderToStaticMarkup(createElement(NodePodsList, { ...props, unread: true, error: null }))).toContain('data-testid="section-loading"')
   })
   it('read as an empty list say None', () => {
     expect(renderToStaticMarkup(createElement(NodePodsList, { ...props, unread: false, error: null }))).toContain('None')
@@ -113,7 +113,7 @@ describe('the Ingresses of an IngressClass', () => {
     const html = draw()
     expect(html).not.toContain('No Ingress in the cluster uses')
     expect(html).not.toMatch(/Used by Ingresses \(0\)/)
-    expect(html).toContain('Loading...')
+    expect(html).toContain('data-testid="section-loading"')
   })
   it('failed behind rows held: the rows and the failure line', () => {
     const html = draw({ data: [{ namespace: 'a', name: 'web', age: '1d' }], error: httpError(502, 'ingress index did not answer') })

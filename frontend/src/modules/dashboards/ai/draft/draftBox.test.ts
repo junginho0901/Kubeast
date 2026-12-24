@@ -36,7 +36,7 @@ describe('the AI box of the new-dashboard screen', () => {
   it('shows six examples, three and three, and an empty box that cannot run', () => {
     const tree = render()
     expect(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => find(tree, `ai-draft-example-${k}`).length)).toEqual([1, 1, 1, 1, 1, 1])
-    expect(String(find(tree, 'ai-draft-examples')[0].props.className)).toContain('xl:grid-cols-3')
+    expect(String(find(tree, 'ai-draft-examples')[0].props.className)).toContain('lg:grid-cols-3')
     expect(find(tree, 'ai-draft-run')[0].props.disabled).toBe(true)
   })
 
@@ -50,9 +50,9 @@ describe('the AI box of the new-dashboard screen', () => {
 
   it('lays out the examples so no row differs from another by more than one', () => {
     const cols = (n: number) => String(find(render({ complete: true, names: ALL_NAMES.names.slice(0, n - 2) }), 'ai-draft-examples')[0].props.className)
-    expect(cols(6)).toContain('xl:grid-cols-3')
-    expect(cols(5)).toContain('xl:grid-cols-3')
-    expect(cols(4)).not.toContain('xl:grid-cols-3')
+    expect(cols(6)).toContain('lg:grid-cols-3')
+    expect(cols(5)).toContain('lg:grid-cols-3')
+    expect(cols(4)).not.toContain('lg:grid-cols-3')
     expect(cols(4)).toContain('sm:grid-cols-2')
   })
 

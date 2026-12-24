@@ -19,7 +19,7 @@ vi.mock('./TimeRangePicker', () => ({ default: (props: { onRange: (r: { from: st
 vi.mock('./VariablesBar', () => ({ default: (props: { onChange: (name: string, values: string[]) => void }) => { seen.choose = props.onChange; return null } }))
 vi.mock('./ViewMenu', () => ({ default: () => null }))
 vi.mock('./NotesBar', () => ({ default: () => null }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { children?: unknown }) => props.children ?? null }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./ExportDialog', () => ({ default: () => null }))
 vi.mock('./api', () => ({ dashboardsApi: { get: async () => { throw new Error('a stored dashboard was read') } } }))
 vi.mock('@/services/api/ai', () => ({ aiApi: { getToolApproval: async () => ({ id: 'ap1', tool: 'dashboards_create', status: 'pending', cluster: 'kind-a', created_at: '', args: { dashboard: doc() } }) } }))

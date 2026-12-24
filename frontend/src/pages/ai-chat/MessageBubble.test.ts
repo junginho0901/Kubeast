@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import type { TFunction } from 'i18next'
 import { MessageBubble } from './MessageBubble'
@@ -17,7 +17,7 @@ describe('AI Chat bubble of an answer before its first letter', () => {
   it('says it waits for its turn while the server has it queued', () => {
     const html = bubble({ role: 'assistant', content: '', isTemporary: true, streamingPhase: 'waiting', queued: true })
     expect(html).toContain('data-testid="chat-waiting-turn"')
-    expect(html).toContain('Waiting for a turn — another question is running')
+    expect(html).toContain('Waiting for a turn: another question is running')
   })
 
   it('shows the dots alone once the run starts', () => {

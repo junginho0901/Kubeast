@@ -16,7 +16,7 @@ test.describe('modal stacking — detail drawer over list modal', () => {
 
     // Scope to the open list modal (the ModalOverlay) and click its first
     // resource row → openDetail() mounts the ResourceDetailDrawer.
-    const modal = page.locator('div.fixed.inset-0.bg-black\\/50').first()
+    const modal = page.locator('div.fixed.inset-0.bg-bg-overlay').first()
     await expect(modal).toBeVisible({ timeout: 10000 })
     const row = modal.locator('[data-open-row]').first()
     await row.waitFor({ timeout: 10000 })

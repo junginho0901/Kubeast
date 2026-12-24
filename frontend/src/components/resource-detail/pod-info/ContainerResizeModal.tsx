@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import type { ResizeResult } from '@/services/api/types'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { bytesToMiB, cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
-
-const inputClass = 'field h-9 w-full font-mono'
 
 interface Props {
   namespace: string
@@ -58,7 +58,7 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
   }, [namespace, pod, container, requests, row, errorText])
 
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={tr('pods.resize.title', 'Adjust resources')}
       subtitle={`${pod} · ${container}`}
@@ -67,37 +67,35 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
       testId="pod-resize-modal"
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={resize.isPending} data-testid="pod-resize-close">
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={resize.isPending} data-testid="pod-resize-close">
             {result ? tr('common.close', 'Close') : tr('common.cancel', 'Cancel')}
-          </button>
+          </ActionButton>
           {!result && (
-            <button type="button" className={modalButton.primary} disabled={!canSubmit || resize.isPending} onClick={() => resize.mutate()} data-testid="pod-resize-submit">
+            <ActionButton size="small" variant="brandSolid" loading={resize.isPending} disabled={!canSubmit || resize.isPending} onClick={() => resize.mutate()} data-testid="pod-resize-submit">
               {tr('pods.resize.apply', 'Apply without restart')}
-            </button>
+            </ActionButton>
           )}
         </>
       }
     >
       <div className="space-y-3">
-        <p className="text-xs text-slate-400">{tr('pods.resize.hint', 'Requests of this container on this pod only; the QoS class is kept and a resource whose policy needs a restart is skipped. The next rollout restores the template values.')}</p>
+        <p className="text-xs text-fg-neutral-muted">{tr('pods.resize.hint', 'Requests of this container on this pod only. The QoS class is kept and a resource whose policy needs a restart is skipped. The next rollout restores the template values.')}</p>
         <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="block text-xs font-semibold text-slate-400 mb-1">{tr('pods.resize.cpu', 'CPU request (m)')}</span>
-            <input className={inputClass} inputMode="numeric" value={cpu} onChange={(e) => setCpu(e.target.value)} disabled={!!result} data-testid="pod-resize-cpu" />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-semibold text-slate-400 mb-1">{tr('pods.resize.memory', 'Memory request (MiB)')}</span>
-            <input className={inputClass} inputMode="numeric" value={mem} onChange={(e) => setMem(e.target.value)} disabled={!!result} data-testid="pod-resize-memory" />
-          </label>
+          <Field label={tr('pods.resize.cpu', 'CPU request (m)')}>
+            {(ids) => <TextField {...ids} mono inputMode="numeric" value={cpu} onChange={(e) => setCpu(e.target.value)} disabled={!!result} data-testid="pod-resize-cpu" />}
+          </Field>
+          <Field label={tr('pods.resize.memory', 'Memory request (MiB)')}>
+            {(ids) => <TextField {...ids} mono inputMode="numeric" value={mem} onChange={(e) => setMem(e.target.value)} disabled={!!result} data-testid="pod-resize-memory" />}
+          </Field>
         </div>
-        {errorText && <p className="text-sm text-red-300" data-testid="pod-resize-error">{errorText}</p>}
+        {errorText && <p className="text-sm text-fg-critical-contrast" data-testid="pod-resize-error">{errorText}</p>}
         {result && (
-          <p className="text-sm text-slate-200" data-testid="pod-resize-result" data-result={row?.result ?? 'error'}>
+          <p className="text-sm text-fg-neutral" data-testid="pod-resize-result" data-result={row?.result ?? 'error'}>
             {tr(`pods.resize.outcome.${row?.result ?? 'error'}`, row?.result ?? 'error')}
             {row ? (row.reason ? ` — ${row.reason}` : '') : ' — no-pod'}
           </p>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

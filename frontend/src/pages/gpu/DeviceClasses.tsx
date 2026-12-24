@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { Plus, RefreshCw, Search } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { useDeviceClassesData } from './device-classes/useDeviceClassesData'
 import type { SortKey } from './device-classes/deviceClassesHelpers'
 import DeviceClassesTable from './device-classes/DeviceClassesTable'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
 
 export default function DeviceClasses() {
   const { t } = useTranslation()
@@ -72,58 +76,44 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('deviceClassesPage.title', 'DeviceClasses')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('deviceClassesPage.subtitle', 'Manage DRA DeviceClass resources for dynamic resource allocation.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('deviceClassesPage.title', 'DeviceClasses')}
+        description={tr('deviceClassesPage.subtitle', 'Manage DeviceClass resources for Dynamic Resource Allocation (DRA).')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('deviceClassesPage.create', 'Create DeviceClass')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('deviceClassesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('deviceClassesPage.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('deviceClassesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <input
-          type="text"
-          placeholder={tr('deviceClassesPage.searchPlaceholder', 'Search device classes by name...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="field w-full pl-10 pr-4"
-        />
-      </div>
+      <SearchInput size="small" className="shrink-0"
+        aria-label={tr('deviceClassesPage.searchPlaceholder', 'Search by device class name…')}
+        placeholder={tr('deviceClassesPage.searchPlaceholder', 'Search by device class name…')}
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
 
       <div className="grid grid-cols-1 gap-3 shrink-0">
-        <div data-list-summary-card="" className="stat">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('deviceClassesPage.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{summary.total}</p>
-        </div>
+        <Stat data-list-summary-card="" label={tr('deviceClassesPage.stats.total', 'Total')} value={summary.total} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('deviceClassesPage.matchCount', '{{count}} device class{{suffix}} match.', {
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('deviceClassesPage.matchCount', '{{count}} device classes matched.', {
             count: filteredDeviceClasses.length,
             suffix: filteredDeviceClasses.length === 1 ? '' : 'es',
           })}

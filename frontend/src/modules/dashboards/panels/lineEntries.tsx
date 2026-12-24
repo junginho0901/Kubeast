@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Box, ExternalLink, Waypoints } from 'lucide-react'
+import { Box, ExternalLink, Waypoints } from '@/components/ui/icons'
 
 import type { LineLinkTargets } from './lineLinks'
 import type { MenuEntry } from './valueItems'

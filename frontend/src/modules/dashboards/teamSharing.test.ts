@@ -104,7 +104,7 @@ describe('the team picker of the settings', () => {
   it('asks the service to search on Enter and on leaving the field, never on a keystroke', () => {
     const { find, onTeamSearch } = render()
     const input = find('settings-team-search')
-    ;(input.props.onChange as (e: unknown) => void)({ target: { value: ' plat ' } })
+    ;(input.props.onValueChange as (v: string) => void)(' plat ')
     expect(onTeamSearch).not.toHaveBeenCalled()
     ;(input.props.onKeyDown as (e: unknown) => void)({ key: 'a', preventDefault: vi.fn() })
     expect(onTeamSearch).not.toHaveBeenCalled()

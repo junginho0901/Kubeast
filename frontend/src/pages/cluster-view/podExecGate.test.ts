@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -21,7 +21,10 @@ vi.mock('@/hooks/usePermission', async () => {
   return { usePermission: () => ({ has: (p: string) => matchAny(role.perms, p) }) }
 })
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
+// the box menu is drawn into the document, which a server render has not
+vi.mock('react-dom', async (original) => ({ ...(await original<typeof import('react-dom')>()), createPortal: (children: ReactNode) => children }))
+vi.mock('@/hooks/menuLayer', async (original) => ({ ...(await original<typeof import('@/hooks/menuLayer')>()), menuHost: () => null }))
 // the parts of the page around the window and the menu
 vi.mock('./hooks/useClusterPodsQuery', () => ({ useClusterPodsQuery: () => ({ namespaces: [], summary: undefined, nodes: [], isLoading: false }) }))
 vi.mock('./hooks/usePodDetailQueries', () => ({

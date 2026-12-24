@@ -7,16 +7,26 @@ import {
   AlertTriangle,
   CheckCircle2,
   ArrowUpCircle,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 import { api, isForbiddenError, TimelineEvent, RolloutRevision } from '@/services/api'
 import { forbiddenResourceFromUrl } from '@/utils/forbiddenResource'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import Select from '@/components/ui/Select'
+import { Stat } from '@/components/ui/Stat'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { detailTarget } from '@/components/resource-detail/crDetail'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useAdaptiveRowsPerPage } from '@/hooks/useAdaptiveRowsPerPage'
 import { usePagedItems } from '@/hooks/usePagedItems'
-import { ListPager } from '@/components/ListPager'
 import { usePageSize } from '@/utils/pageSize'
 import { absoluteTitle, formatAge, formatDate } from '@/utils/time'
 import { rolloutsCount } from './timelineCards'
@@ -173,21 +183,19 @@ export default function Timeline() {
   }, [namespaces])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
       {/* Header */}
-      <div className="shrink-0">
-        <h1 className="text-3xl font-semibold text-ink">
-          {t('timeline.title', 'Change History Timeline')}
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          {t('timeline.subtitle', 'View K8s events and resource changes in chronological order.')}
-        </p>
-      </div>
+      <PageHead
+        className="shrink-0"
+        title={t('timeline.title', 'Change History')}
+        description={t('timeline.subtitle', 'View K8s events and resource changes in chronological order.')}
+      />
 
       {/* Filter Bar */}
-      <div className="tile shrink-0 flex flex-wrap items-center gap-3 p-3">
+      <Card padding="sm" className="shrink-0 flex flex-wrap items-center gap-3">
         {/* Namespace */}
-        <CustomDropdown
+        <Select
+          size="small"
           testId="timeline-namespace"
           className="min-w-[11rem] max-w-xs"
           options={[
@@ -200,73 +208,51 @@ export default function Timeline() {
         />
 
         {/* Time Range */}
-        <div className="seg">
-          {TIME_RANGES.map((tr) => (
-            <button
-              key={tr.value}
-              onClick={() => setHours(tr.value)}
-              data-on={hours === tr.value}
-            >
-              {t(`timeline.${tr.label}`, tr.label)}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          activation="manual"
+          aria-label={t('timeline.timeRange', 'Time range')}
+          value={String(hours)}
+          onValueChange={(v) => setHours(Number(v))}
+          options={TIME_RANGES.map((range) => ({ value: String(range.value), label: t(`timeline.${range.label}`, range.label) }))}
+        />
 
         {/* Event Type Filter */}
-        <div className="seg">
-          {(['all', 'Normal', 'Warning'] as EventFilter[]).map((f) => (
-            <button
-              key={f}
-              onClick={() => setEventFilter(f)}
-              data-on={eventFilter === f}
-            >
-              {t(`timeline.${f.toLowerCase()}`, f)}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          activation="manual"
+          aria-label={t('timeline.eventType', 'Event type')}
+          value={eventFilter}
+          onValueChange={setEventFilter}
+          options={(['all', 'Normal', 'Warning'] as EventFilter[]).map((f) => ({ value: f, label: t(`timeline.${f.toLowerCase()}`, f) }))}
+        />
 
         <div className="flex-1" />
 
         {/* Refresh */}
-        <button
+        <ActionButton
+          hcPrimary
+          size="small"
+          loading={isFetching}
           onClick={() => refetch()}
-          className="btn btn-primary seed-secondary flex items-center gap-2"
           title={t('timeline.refresh', 'Refresh')}
+          prefixIcon={<RefreshCw className="w-4 h-4" />}
         >
-          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
           {t('timeline.refresh', 'Refresh')}
-        </button>
-      </div>
+        </ActionButton>
+      </Card>
 
       {/* Summary Cards: a refused read draws none, whatever was held */}
       {held && (
         <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <SummaryCard
-            label={t('timeline.totalEvents', 'Total Events')}
-            value={held.summary.total_events}
-            color="blue"
-          />
-          <SummaryCard
-            label={t('timeline.normalEvents', 'Normal Events')}
-            value={held.summary.normal_count}
-            color="green"
-          />
-          <SummaryCard
-            label={t('timeline.warningEvents', 'Warning Events')}
-            value={held.summary.warning_count}
-            color="yellow"
-          />
-          <SummaryCard
-            label={t('timeline.rollouts', 'Rollouts')}
-            value={rolloutsCount(held) ?? '-'}
-            color="blue"
-          />
+          <Stat label={t('timeline.totalEvents', 'Events')} value={held.summary.total_events} />
+          <Stat label={t('timeline.normalEvents', 'Normal Events')} value={held.summary.normal_count} tone="positive" />
+          <Stat label={t('timeline.warningEvents', 'Warning Events')} value={held.summary.warning_count} tone="warning" />
+          <Stat label={t('timeline.rollouts', 'Rollouts')} value={rolloutsCount(held) ?? '-'} />
         </div>
       )}
 
       {/* Timeline — the list holds events and rollouts, so its count says both */}
       {held && mergedItems.length > 0 && (
-        <p className="shrink-0 text-xs text-slate-400" data-testid="timeline-count">
+        <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-count">
           {t('timeline.listCount', {
             rows: mergedItems.length,
             events: mergedItems.filter((it) => it.type === 'event').length,
@@ -276,7 +262,7 @@ export default function Timeline() {
         </p>
       )}
       {held && (held.summary.events_shown ?? 0) < (held.summary.events_matching ?? held.summary.total_events) && (
-        <p className="shrink-0 text-xs text-slate-400" data-testid="timeline-events-capped">
+        <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-events-capped">
           {eventFilter === 'all'
             ? t('timeline.eventsCapped', {
                 shown: held.summary.events_shown,
@@ -292,48 +278,37 @@ export default function Timeline() {
         </p>
       )}
       {held?.summary.rollouts_error && (
-        <p className="shrink-0 text-xs text-amber-400" data-testid="timeline-rollouts-error" title={held.summary.rollouts_error}>
+        <p className="shrink-0 text-xs text-fg-warning" data-testid="timeline-rollouts-error" title={held.summary.rollouts_error}>
           {t('timeline.rolloutsError', 'The rollouts could not be read, so none are listed.')}
         </p>
       )}
       <RefreshFailure failure={timeline && !isForbiddenError(error) ? failureOf(error, errorUpdatedAt) : null} />
-      <div ref={listRef} data-list-card="" data-list-long-rows="" className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={listRef} data-list-card="" data-list-long-rows="" fill>
         <div ref={listBodyRef} className="flex-1 min-h-0 overflow-y-auto">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <RefreshCw className="w-5 h-5 animate-spin text-slate-400" />
-          </div>
+          <LoadingSection size={24} />
         ) : isForbiddenError(error) ? (
-          <div className="state">
-            <p className="text-sm text-slate-400" data-testid="timeline-forbidden">
-              {t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/timeline'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })}
-            </p>
-          </div>
+          <ResultSection size="small"
+            title={<span data-testid="timeline-forbidden">{t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/timeline'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })}</span>}
+          />
         ) : error && !timeline ? (
-          <div className="state">
-            <p className="text-sm text-red-400 break-words" role="alert" data-testid="timeline-read-error">
-              {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(error) })}
-              <button type="button" onClick={() => void refetch()} className="btn-row ml-3">
-                {t('common.retry', { defaultValue: 'Retry' })}
-              </button>
-            </p>
-          </div>
+          <ResultSection
+            tone="critical"
+            title={<span className="break-words" data-testid="timeline-read-error">{t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(error) })}</span>}
+            action={<ActionButton size="xsmall" onClick={() => void refetch()}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>}
+          />
         ) : visibleItems.length === 0 ? (
-          <div className="state">
-            <Clock className="w-10 h-10 text-slate-500 mx-auto mb-3" />
-            <p className="text-sm text-slate-400">
-              {t('timeline.noEvents', 'No events in this period')}
-            </p>
-            <p className="text-xs text-slate-400 mt-1">
-              {t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL.')}
-            </p>
-          </div>
+          <ResultSection size="small"
+            icon={<Clock />}
+            title={t('timeline.noEvents', 'No events in this period.')}
+            description={t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL. Older events may not be available.')}
+          />
         ) : (
           <div className="relative">
             {/* Vertical line */}
-            <div className="absolute left-[140px] top-0 bottom-0 w-px bg-slate-700 hidden md:block" />
+            <div data-timeline-line="" className="absolute left-[140px] top-0 bottom-0 w-px bg-bg-neutral-weak hidden md:block" />
 
-            <div className="divide-y divide-slate-700/50">
+            <div className="divide-y divide-stroke-neutral-subtle/50">
               {visibleItems.map((item, idx) => {
                 const prevItem = idx > 0 ? visibleItems[idx - 1] : null
                 const showDateSep = !prevItem || getDateKey(item.timestamp) !== getDateKey(prevItem.timestamp)
@@ -341,8 +316,8 @@ export default function Timeline() {
                 return (
                   <div key={timelineRowKey(item, idx)}>
                     {showDateSep && (
-                      <div className="px-4 py-2 bg-slate-900/40">
-                        <span className="text-xs font-medium text-slate-400">
+                      <div className="px-4 py-2 bg-bg-layer-basement/40">
+                        <span className="text-xs font-medium text-fg-neutral-muted">
                           {getDateKey(item.timestamp)}
                         </span>
                       </div>
@@ -374,22 +349,8 @@ export default function Timeline() {
         {!isLoading && !isForbiddenError(error) && (
           <ListPager columnsId="timeline" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="timeline-pager" />
         )}
-      </div>
-    </div>
-  )
-}
-
-function SummaryCard({ label, value, color }: { label: string; value: number | string; color: 'blue' | 'green' | 'yellow' }) {
-  const colors = {
-    blue: 'text-ink',
-    green: 'text-green-400',
-    yellow: 'text-yellow-400',
-  }
-  return (
-    <div className="stat">
-      <p className="stat-label">{label}</p>
-      <p className={`stat-value ${colors[color]}`}>{value}</p>
-    </div>
+      </Card>
+    </PageShell>
   )
 }
 
@@ -406,11 +367,11 @@ function EventRow({
 }) {
   const isWarning = event.type === 'Warning'
   return (
-    <div className="flex items-start gap-3 px-4 py-2.5 hover:bg-slate-700/30 transition-colors group">
+    <div className="flex items-start gap-3 px-4 py-2.5 hover:bg-bg-neutral-weak/30 transition-colors group">
       {/* Time */}
       <div className="w-[120px] shrink-0 text-right hidden md:block">
         <span
-          className="text-xs text-slate-400 cursor-default"
+          className="text-xs text-fg-neutral-muted cursor-default"
           title={fmtAbsolute(event.timestamp)}
         >
           {fmtRelative(event.timestamp)}
@@ -420,39 +381,40 @@ function EventRow({
       {/* Icon */}
       <div className="shrink-0 mt-0.5">
         {isWarning ? (
-          <AlertTriangle className="w-4 h-4 text-yellow-500" />
+          <AlertTriangle className="w-4 h-4 text-fg-warning" />
         ) : (
-          <CheckCircle2 className="w-4 h-4 text-green-500" />
+          <CheckCircle2 className="w-4 h-4 text-fg-positive" />
         )}
       </div>
 
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-medium text-ink">
+          <span className="text-sm font-medium text-fg-neutral">
             {event.reason}
           </span>
           {event.count > 1 && (
-            <span className="badge badge-neutral">
-              {t('timeline.repeated', '{{count}} times').replace('{{count}}', String(event.count))}
-            </span>
+            <Badge>
+              {t('timeline.repeated', 'seen {{count}}×').replace('{{count}}', String(event.count))}
+            </Badge>
           )}
-          <span className="text-xs text-slate-400 md:hidden">
+          <span className="text-xs text-fg-neutral-muted md:hidden">
             {fmtRelative(event.timestamp)}
           </span>
         </div>
-        <p className="text-xs text-slate-400 mt-0.5 wrap-break-word">
+        <p className="text-xs text-fg-neutral-muted mt-0.5 wrap-break-word">
           {event.message}
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-1">
-          <button
+          <LinkButton
+            size="xs"
             onClick={() => onResourceClick(event.resource.kind, event.resource.name, event.resource.namespace, event.resource.api_version)}
-            className="min-h-6 max-w-full break-all text-left text-xs link-button"
+            className="min-h-6 max-w-full break-all text-left"
           >
             {showNamespace && event.resource.namespace ? `${event.resource.namespace} · ` : ''}{event.resource.kind}/{event.resource.name}
-          </button>
+          </LinkButton>
           {event.source && (
-            <span className="text-[11px] text-slate-400">
+            <span className="text-t1 text-fg-neutral-muted">
               {t('timeline.via', { defaultValue: 'via {{source}}', source: event.source })}
             </span>
           )}
@@ -476,11 +438,11 @@ function RolloutRow({
   const diffOn = useClusterFeatures().data?.timelineDiff?.enabled === true
   const [showDiff, setShowDiff] = useState(false)
   return (
-    <div className="flex items-start gap-3 px-4 py-2.5 bg-slate-900/20 hover:bg-slate-700/30 transition-colors">
+    <div className="flex items-start gap-3 px-4 py-2.5 bg-bg-layer-basement/20 hover:bg-bg-neutral-weak/30 transition-colors">
       {/* Time */}
       <div className="w-[120px] shrink-0 text-right hidden md:block">
         <span
-          className="text-xs text-slate-400 cursor-default"
+          className="text-xs text-fg-neutral-muted cursor-default"
           title={fmtAbsolute(rollout.created_at)}
         >
           {fmtRelative(rollout.created_at)}
@@ -495,40 +457,41 @@ function RolloutRow({
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-medium text-ink">
+          <span className="text-sm font-medium text-fg-neutral">
             {t('timeline.revision', 'Revision')} #{rollout.revision}
           </span>
-          <span className="text-xs text-slate-400 md:hidden">
+          <span className="text-xs text-fg-neutral-muted md:hidden">
             {fmtRelative(rollout.created_at)}
           </span>
         </div>
         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-          <button
+          <LinkButton
+            size="xs"
             onClick={() => onResourceClick(rollout.kind, rollout.name, rollout.namespace)}
-            className="min-h-6 max-w-full break-all text-left text-xs link-button"
+            className="min-h-6 max-w-full break-all text-left"
           >
             {showNamespace && rollout.namespace ? `${rollout.namespace} · ` : ''}{rollout.kind}/{rollout.name}
-          </button>
-          <span className="max-w-full break-all text-xs text-slate-400">
+          </LinkButton>
+          <span className="max-w-full break-all text-xs text-fg-neutral-muted">
             {rollout.images.join(', ')}
           </span>
         </div>
         {rollout.change_cause && (
-          <p className="break-words text-xs text-slate-400 mt-0.5">
+          <p className="break-words text-xs text-fg-neutral-muted mt-0.5">
             {t('timeline.changeCause', 'Change cause')}: {rollout.change_cause}
           </p>
         )}
         {diffOn && rollout.revision > 1 && (
           <>
-            <button
-              type="button"
+            <LinkButton
+              size="xs"
               data-testid="rollout-diff-toggle"
               aria-expanded={showDiff}
               onClick={() => setShowDiff((v) => !v)}
-              className="min-h-6 text-xs link-button"
+              className="min-h-6"
             >
               {showDiff ? t('timeline.hideChanges', 'Hide changes') : t('timeline.showChanges', 'Show changes from the revision before')}
-            </button>
+            </LinkButton>
             {showDiff && <RevisionDiffPanel namespace={rollout.namespace} name={rollout.name} kind={rollout.kind} to={rollout.revision} />}
           </>
         )}

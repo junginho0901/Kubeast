@@ -27,7 +27,7 @@ const k = kubectlFor('kubeast')
 
 // the value under a summary card's label
 const card = (page: Page, label: string) =>
-  page.locator('div.grid p').filter({ hasText: new RegExp(`^${label}$`) }).first().locator('xpath=following-sibling::p[1]')
+  page.locator('div.grid .stat-label').filter({ hasText: new RegExp(`^${label}$`) }).first().locator('xpath=following-sibling::span[1]')
 
 test('a refused namespace shows "-" cards and the refusal; one the page reads, its counts and no refusal', async ({ page }) => {
   await readsByGet(page, (p) => p === `/api/v1/namespaces/${REFUSED}/configmaps`)

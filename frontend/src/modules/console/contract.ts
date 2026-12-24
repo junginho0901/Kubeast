@@ -31,7 +31,7 @@ import {
   Users,
   Waypoints,
   Siren,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 
 import { lazy } from 'react'
 

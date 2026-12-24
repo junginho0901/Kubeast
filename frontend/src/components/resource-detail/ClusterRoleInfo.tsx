@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { InfoSection, InfoRow, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, EventsSection, Th, Tx, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { ResourceLink } from './ResourceLink'
@@ -14,6 +14,9 @@ import { useReverseRoleBindings } from './role-info/useReverseRoleBindings'
 import { ruleApiGroupsText } from './role-info/ruleText'
 import { referencedByContext, subjectsText, unreadableText } from './role-info/referencedBy'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { Callout } from '@/components/ui/Callout'
 
 interface Props {
   name: string
@@ -59,7 +62,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
   // the rule as the API writes it: { clusterRoleSelectors: [{ matchLabels, matchExpressions }] }
   const aggregationRule = Array.isArray(describe?.aggregation_rule?.clusterRoleSelectors) ? describe.aggregation_rule.clusterRoleSelectors : []
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
 
   return (
     <div className="space-y-4">
@@ -83,15 +86,15 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
               const matchLabels = sel.matchLabels as Record<string, string> | undefined
               const matchExpressions: any[] = Array.isArray(sel.matchExpressions) ? sel.matchExpressions : []
               return (
-                <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-1.5">
-                  <div className="text-xs text-slate-300">
-                    <span className="text-xs text-slate-500 mr-2"><Tx>Match labels:</Tx></span>
+                <div key={idx} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-3 space-y-1.5">
+                  <div className="text-xs text-fg-neutral">
+                    <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Match labels:</Tx></span>
                     {matchLabels && Object.keys(matchLabels).length > 0 ? (
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {Object.entries(matchLabels).map(([k, v]) => (
-                          <span key={k} data-detail-chip="" className="value-chip break-all font-mono">
+                          <ValueChip mono key={k} data-detail-chip="" className="break-all">
                             {k}={v}
-                          </span>
+                          </ValueChip>
                         ))}
                       </div>
                     ) : (
@@ -99,13 +102,13 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
                     )}
                   </div>
                   {matchExpressions.length > 0 && (
-                    <div className="text-xs text-slate-300">
-                      <span className="text-xs text-slate-500 mr-2"><Tx>Match expressions:</Tx></span>
+                    <div className="text-xs text-fg-neutral">
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Match expressions:</Tx></span>
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {matchExpressions.map((e: any, i: number) => (
-                          <span key={i} data-detail-chip="" className="value-chip break-all font-mono">
+                          <ValueChip mono key={i} data-detail-chip="" className="break-all">
                             {`${e?.key} ${e?.operator} [${Array.isArray(e?.values) ? e.values.join(', ') : ''}]`}
-                          </span>
+                          </ValueChip>
                         ))}
                       </div>
                     </div>
@@ -127,35 +130,35 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
               const nonResourceURLs = Array.isArray(rule.nonResourceURLs) ? rule.nonResourceURLs : []
 
               return (
-                <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-2">
-                  <div className="text-xs text-slate-300 space-y-1.5">
+                <div key={idx} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-3 space-y-2">
+                  <div className="text-xs text-fg-neutral space-y-1.5">
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>API groups:</Tx></span>
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>API groups:</Tx></span>
                       <span className="font-mono">{ruleApiGroupsText(rule.apiGroups)}</span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>Resources:</Tx></span>
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Resources:</Tx></span>
                       <span className="font-mono">{resources.join(', ') || '-'}</span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500 mr-2"><Tx>Verbs:</Tx></span>
+                      <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Verbs:</Tx></span>
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {verbs.map((verb: string) => (
-                          <span key={verb} data-detail-chip="" className="value-chip break-all font-mono">
+                          <ValueChip mono key={verb} data-detail-chip="" className="break-all">
                             {verb}
-                          </span>
+                          </ValueChip>
                         ))}
                       </div>
                     </div>
                     {resourceNames.length > 0 && (
                       <div>
-                        <span className="text-xs text-slate-500 mr-2"><Tx>Resource names:</Tx></span>
+                        <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Resource names:</Tx></span>
                         <span className="font-mono">{resourceNames.join(', ')}</span>
                       </div>
                     )}
                     {nonResourceURLs.length > 0 && (
                       <div>
-                        <span className="text-xs text-slate-500 mr-2"><Tx>Non-resource URLs:</Tx></span>
+                        <span className="text-xs text-fg-neutral-subtle mr-2"><Tx>Non-resource URLs:</Tx></span>
                         <span className="font-mono">{nonResourceURLs.join(', ')}</span>
                       </div>
                     )}
@@ -169,29 +172,29 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
 
       <InfoSection title={crbError ? 'Referenced by ClusterRoleBindings' : 'Referenced by ClusterRoleBindings ({{n}})'} titleValues={{ n: referencedBy.length }}>
         {crbError ? (
-          <p role="alert" data-testid="referenced-by-read-failed" className="text-xs text-amber-300 break-words"><Tx text={unreadableText(crbError.forbidden)} values={{ kind: 'ClusterRoleBindings', role: 'ClusterRole', reason: crbError.message }} /></p>
+          <Callout tone="warning" role="alert" data-testid="referenced-by-read-failed"><Tx text={unreadableText(crbError.forbidden)} values={{ kind: 'ClusterRoleBindings', role: 'ClusterRole', reason: crbError.message }} /></Callout>
         ) : referencedBy.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No ClusterRoleBinding references this ClusterRole.</Tx></p>
+          <SectionEmpty><Tx>No ClusterRoleBinding references this ClusterRole.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">ClusterRoleBinding</Th>
                   <Th className="text-left py-1">Subjects</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedReferencedBy.map((b) => (
-                  <tr key={b.name} className="text-slate-200">
+                  <tr key={b.name} className="text-fg-neutral">
                     <td className="py-1 pr-2">
                       <ResourceLink kind="ClusterRoleBinding" name={b.name} />
                     </td>
-                    <td className="py-1 pr-2 text-slate-300">{subjectsText(b.subjects)}</td>
+                    <td className="py-1 pr-2 text-fg-neutral">{subjectsText(b.subjects)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {referencedByNav}
           </div>
         )}
@@ -199,36 +202,36 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
 
       <InfoSection title={rbError ? 'Referenced by RoleBindings' : 'Referenced by RoleBindings ({{n}})'} titleValues={{ n: roleBindings.length }}>
         {clusterNamespaces && clusterNamespaces.length > 0 && (
-          <p className="mb-2 text-xs text-amber-300">
+          <p className="mb-2 text-xs text-fg-warning-contrast">
             <Tx text="Your access to this cluster covers only the namespaces {{namespaces}}, so only RoleBindings there are listed; how many RoleBindings in other namespaces reference this ClusterRole is not known." values={{ namespaces: clusterNamespaces.join(', ') }} />
           </p>
         )}
         {rbError ? (
-          <p role="alert" data-testid="referenced-by-read-failed" className="text-xs text-amber-300 break-words"><Tx text={unreadableText(rbError.forbidden)} values={{ kind: 'RoleBindings', role: 'ClusterRole', reason: rbError.message }} /></p>
+          <Callout tone="warning" role="alert" data-testid="referenced-by-read-failed"><Tx text={unreadableText(rbError.forbidden)} values={{ kind: 'RoleBindings', role: 'ClusterRole', reason: rbError.message }} /></Callout>
         ) : roleBindings.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No RoleBinding references this ClusterRole.</Tx></p>
+          <SectionEmpty><Tx>No RoleBinding references this ClusterRole.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Namespace</Th>
                   <Th className="text-left py-1">RoleBinding</Th>
                   <Th className="text-left py-1">Subjects</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedRoleBindings.map((b) => (
-                  <tr key={`${b.namespace}/${b.name}`} className="text-slate-200">
+                  <tr key={`${b.namespace}/${b.name}`} className="text-fg-neutral">
                     <td className="py-1 pr-2">{b.namespace || '-'}</td>
                     <td className="py-1 pr-2">
                       <ResourceLink kind="RoleBinding" name={b.name} namespace={b.namespace} />
                     </td>
-                    <td className="py-1 pr-2 text-slate-300">{subjectsText(b.subjects)}</td>
+                    <td className="py-1 pr-2 text-fg-neutral">{subjectsText(b.subjects)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {roleBindingsNav}
           </div>
         )}

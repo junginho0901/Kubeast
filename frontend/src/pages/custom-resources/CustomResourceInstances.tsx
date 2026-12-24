@@ -1,31 +1,37 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api, type CustomResourceInstanceInfo, type CustomResourceInstanceList } from '@/services/api'
 import { LIVE_ROWS_MAX, useWatchChanges } from '@/services/useWatchChanges'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { Table, TableHead, TableBody, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { printerCellText, type PrinterCell, type PrinterColumn } from './printerCells'
 import { crReadNotice } from './readNotice'
 import { withRowsOfKind } from './rowsOfKind'
-import { Loader2, ChevronDown, ChevronUp, RefreshCw, Search, ShieldAlert, AlertTriangle } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { RefreshCw, ShieldAlert, AlertTriangle } from '@/components/ui/icons'
+import Select from '@/components/ui/Select'
 import { countsOf } from '@/utils/listCounts'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
 type SortKey = null | 'name' | 'namespace' | 'kind' | 'group' | 'age' | string
-type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+type SummaryCard = [label: string, value: number | string]
 
 
 export default function CustomResourceInstances() {
@@ -135,9 +141,9 @@ export default function CustomResourceInstances() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('crInstancesPage.stats.total', 'Total instances'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('crInstancesPage.stats.kinds', 'Unique kinds'), cards.kinds, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('crInstancesPage.stats.namespaces', 'Namespaces'), cards.namespaces, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('crInstancesPage.stats.total', 'Total instances'), cards.total],
+      [tr('crInstancesPage.stats.kinds', 'Unique kinds'), cards.kinds],
+      [tr('crInstancesPage.stats.namespaces', 'Namespaces'), cards.namespaces],
     ],
     [cards.total, cards.kinds, cards.namespaces, tr],
   )
@@ -149,12 +155,6 @@ export default function CustomResourceInstances() {
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
 
   const sortedItems = useMemo(() => {
     if (!sortKey) return filteredItems
@@ -244,29 +244,27 @@ export default function CustomResourceInstances() {
   const totalColCount = baseColCount + (showDynamicCols ? printerColumns.length : 0)
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('crInstancesPage.title', 'Custom Resource Instances')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('crInstancesPage.subtitle', 'Browse all custom resource instances across CRDs.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('crInstancesPage.refreshTitle', 'Force refresh')} className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            {tr('crInstancesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('crInstancesPage.title', 'Custom Resource Instances')}
+        description={tr('crInstancesPage.subtitle', 'Browse all custom resource instances across CRDs.')}
+        actions={
+          <>
+            <ActionButton onClick={handleRefresh} loading={isRefreshing} disabled={isRefreshing} title={tr('crInstancesPage.refreshTitle', 'Force refresh')} prefixIcon={<RefreshCw className="w-4 h-4" />}>
+              {tr('crInstancesPage.refresh', 'Refresh')}
+            </ActionButton>
+          </>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <div className="flex flex-wrap gap-3 shrink-0">
-        <div className="relative flex-1 min-w-[min(100%,18rem)]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input type="text" placeholder={tr('crInstancesPage.searchPlaceholder', 'Search by name, namespace, kind, or group...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field w-full pl-10 pr-4" />
-        </div>
-        <CustomDropdown
-          className="min-w-[180px] flex-1 xl:flex-none"
+        <SearchInput size="small" className="flex-1 min-w-[min(100%,18rem)]" placeholder={tr('crInstancesPage.searchPlaceholder', 'Search by name, namespace, kind, or group…')} aria-label={tr('crInstancesPage.searchPlaceholder', 'Search by name, namespace, kind, or group…')} value={searchQuery} onValueChange={setSearchQuery} />
+        <Select
+          size="small"
+          className="min-w-[180px] flex-1 lg:flex-none"
           testId="cr-instances-kind"
           value={kindFilter}
           onChange={(v) => { setKindFilter(v); setSortKey(null) }}
@@ -278,76 +276,63 @@ export default function CustomResourceInstances() {
       </div>
 
       <div className="grid grid-cols-3 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+        {summaryCards.map(([label, value]) => (
+          <Stat key={label} label={label} value={value} />
         ))}
       </div>
 
       {readNotice.length > 0 && (
-        <div role="status" data-testid="cr-instances-notice" className="callout callout-warning block shrink-0 space-y-1 px-4 py-3">
+        <Callout tone="warning" role="status" data-testid="cr-instances-notice" className="shrink-0 space-y-1">
           {readNotice.map((line) => (
             <p key={line.text} data-testid={line.testId} title={line.title} className="flex items-start gap-3">
               {line.testId === 'cr-instances-forbidden'
-                ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />}
+                ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-fg-warning-contrast" />
+                : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-fg-warning-contrast" />}
               <span className="min-w-0 break-words">{line.text}</span>
             </p>
           ))}
-        </div>
+        </Callout>
       )}
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('crInstancesPage.matchCount', '{{count}} result(s) match.', { count: filteredItems.length })}
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('crInstancesPage.matchCount', '{{count}} results match.', { count: filteredItems.length })}
         </p>
       )}
 
       {!followsKind && !isLoading && (
-        <p data-testid="cr-not-live" className="text-sm text-slate-400 shrink-0">
+        <p data-testid="cr-not-live" className="text-sm text-fg-neutral-muted shrink-0">
           {tr('crInstancesPage.notLive', 'These rows do not update live. Choose a kind of up to {{max}} objects to follow it, or refresh.', { max: LIVE_ROWS_MAX })}
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[900px] table-fixed">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table fixed minWidth={900}>
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="col-low text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('crInstancesPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{tr('crInstancesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-                </th>
+                <Th low width={160} {...sortHead('namespace')} sort={sortKey === 'namespace' && sortDir}>{tr('crInstancesPage.table.namespace', 'Namespace')}</Th>
+                <Th {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('crInstancesPage.table.name', 'Name')}</Th>
                 {!kindFilter && (
                   <>
-                    <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('kind')}>
-                      <SortButton>{tr('crInstancesPage.table.kind', 'Kind')}{renderSortIcon('kind')}</SortButton>
-                    </th>
-                    <th className="col-optional text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('group')}>
-                      <SortButton>{tr('crInstancesPage.table.group', 'Group')}{renderSortIcon('group')}</SortButton>
-                    </th>
+                    <Th width={150} {...sortHead('kind')} sort={sortKey === 'kind' && sortDir}>{tr('crInstancesPage.table.kind', 'Kind')}</Th>
+                    <Th width={180} className="col-optional" {...sortHead('group')} sort={sortKey === 'group' && sortDir}>{tr('crInstancesPage.table.group', 'Group')}</Th>
                   </>
                 )}
                 {showDynamicCols && printerColumns.map((col) => (
-                  <th key={col.name} data-col={`printer:${col.name}`} className="text-left py-3 px-4 w-[140px]" title={col.description || ''}>
+                  <Th key={col.name} data-col={`printer:${col.name}`} width={140} title={col.description || ''}>
                     <span className="inline-flex items-center gap-1 truncate">{col.name}</span>
-                  </th>
+                  </Th>
                 ))}
-                <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>{tr('crInstancesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-                </th>
+                <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('crInstancesPage.table.age', 'Age')}</Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {pagedItems.map((inst, idx) => (
                 <tr
                       ref={idx === 0 ? firstRowRef : undefined}
                   key={`${inst.group}/${inst.kind}/${inst.namespace || '-'}/${inst.name}`}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail({
                     kind: 'CustomResourceInstance',
                     name: inst.name,
@@ -356,7 +341,7 @@ export default function CustomResourceInstances() {
                   }))}
                 >
                   <td className="col-low py-3 px-4 text-xs font-mono" title={inst.namespace || undefined}>{inst.namespace || '-'}</td>
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{inst.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{inst.name}</span></td>
                   {!kindFilter && (
                     <>
                       <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{inst.kind}</span></td>
@@ -371,28 +356,18 @@ export default function CustomResourceInstances() {
                   <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(inst.created_at)}</td>
                 </tr>
               ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={totalColCount} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {isLoading && <TableSkeletonRows columns={totalColCount} label={t('common.loading')} />}
 
               {sortedItems.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={totalColCount} resource="custom-resources" searching={!!searchQuery.trim()} />
               )}
-            </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={totalColCount} />
-          </table>
+            </TableBody>
+              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={totalColCount} />
+          </Table>
         </div>
 
         <ListPager columnsId="custom-resources/instances" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
-    </div>
+      </Card>
+    </PageShell>
   )
 }

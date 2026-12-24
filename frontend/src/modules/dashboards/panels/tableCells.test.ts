@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 
 import { CUSTOM_KEY } from '../edit/panel/optionTable'
@@ -114,7 +114,7 @@ describe('frozen columns under the header and the footer', () => {
     expect(html).toMatch(/<thead class="[^"]*z-20/)
     expect(html).toMatch(/<tfoot class="[^"]*z-20/)
     const foot = html.slice(html.indexOf('<tfoot'))
-    expect(foot).toMatch(/<td class="[^"]*bg-slate-800[^"]*" style="[^"]*position:sticky;left:0;/)
+    expect(foot).toMatch(/<td class="[^"]*bg-bg-layer-default[^"]*" style="[^"]*position:sticky;left:0;/)
   })
 })
 

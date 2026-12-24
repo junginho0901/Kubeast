@@ -55,7 +55,7 @@ describe('Resource Graph traffic panel focus', () => {
     expect(title?.ref).toBe(titleRef)
     expect(title?.tabIndex).toBe(-1)
     expect(String(title?.className).split(' ')).toEqual(expect.arrayContaining([
-      'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-primary-400',
+      'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-stroke-focus-ring',
     ]))
     expect(title?.children).toBe('Traffic')
   })
@@ -63,6 +63,6 @@ describe('Resource Graph traffic panel focus', () => {
   it('names itself with a second-level heading at the card title size, as the drawer header and the pod group window do', () => {
     const title = elementsOf(panel({}), (p) => p['data-testid'] === 'traffic-panel-title')[0]
     expect(title?.type).toBe('h2')
-    expect(String(title?.props.className).split(' ')).toEqual(expect.arrayContaining(['text-lg', 'font-semibold']))
+    expect(String(title?.props.className).split(' ')).toEqual(expect.arrayContaining(['text-section-title']))
   })
 })

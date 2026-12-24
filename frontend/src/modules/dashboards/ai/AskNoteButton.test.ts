@@ -9,7 +9,7 @@ vi.mock('@/services/api/client', () => ({ client: { post: vi.fn() } }))
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 
 import AskNote, { AskNoteScope } from './AskNote'
 

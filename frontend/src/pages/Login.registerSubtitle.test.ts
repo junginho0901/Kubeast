@@ -4,6 +4,7 @@ import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHooks'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 // The sign-up form said "Create a new account and sign in.", while every account it makes waits for an administrator
 // (auth-service gives it the Pending role), as the notice after it and the waiting page say. The line under its title
@@ -59,7 +60,7 @@ const subtitle = () => {
   return textsOf(found[0]).join('')
 }
 const openSignUp = () => {
-  const found = elementsOf(page(), (p, type) => type === 'button' && textsOf(p.children).join('') === 'Create account')
+  const found = elementsOf(page(), (p, type) => type === LinkButton && textsOf(p.children).join('') === 'Create account')
   expect(found, 'the switch to the sign-up form').toHaveLength(1)
   ;(found[0].props.onClick as () => void)()
 }

@@ -60,6 +60,7 @@ import secretInfoSrc from '@/components/resource-detail/SecretInfo.tsx?raw'
 import effectivePermissionsSrc from '@/components/resource-detail/service-account-info/useEffectivePermissions.ts?raw'
 import { applyWatchFrames, applyWatchMessage } from './useKubeWatchList'
 import cases from './watchRows.cases.json'
+import { BADGE_CLASS } from '@/components/ui/badgeTone'
 
 // the English fallback with its values, as the screen writes it with no catalog in the way
 const tr: Tr = (_key, fallback, options) => fallback.replace(/{{(\w+)}}/g, (_all, name) => String(options?.[name] ?? ''))
@@ -253,7 +254,7 @@ const pages: Record<string, Page> = {
     shows: (row) => ({
       completions: jobCompletionsCell(row),
       status: row.status,
-      badge: getJobStatusColor(row.status),
+      badge: BADGE_CLASS[getJobStatusColor(row.status)],
       duration: formatDuration(jobDurationSeconds(row)),
       start_time: row.start_time || '-',
       owners: owners(row),
@@ -375,7 +376,7 @@ const pages: Record<string, Page> = {
       available: row.available_replicas ?? 0,
       status: row.status,
       title: workloadStatusTitle(row.status, row.progressing_reason),
-      badge: getDeploymentStatusColor(row.status, row),
+      badge: BADGE_CLASS[getDeploymentStatusColor(row.status, row)],
       bucket: classifyDeploymentStatus(row.status, row),
       image: row.image || '-',
       labels: row.labels || {},
@@ -854,7 +855,7 @@ describe('a row the server could not convert comes with its object nested', () =
     expect(apply({ desiredNumberScheduled: 3, numberReady: 1, numberAvailable: 0 }).status).toBe('Unavailable')
     expect(apply({ desiredNumberScheduled: 3, numberReady: 1, numberAvailable: 1 }).status).toBe('Degraded')
     expect(apply({ desiredNumberScheduled: 0 }).status).toBe('Idle')
-    expect(getDaemonSetStatusColor(apply({ desiredNumberScheduled: 0 }).status)).toBe('badge-neutral')
+    expect(getDaemonSetStatusColor(apply({ desiredNumberScheduled: 0 }).status)).toBe('neutral')
     expect(applyDaemonSetWatchEvent([prior] as any, { type: 'DELETED', object: nested({}) })).toEqual([])
   })
 

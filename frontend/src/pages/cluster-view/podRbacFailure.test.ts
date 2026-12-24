@@ -1,10 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PodRbacTab } from './PodRbacTab'
 
-// The tab's "Failed to load RBAC data" notice, told to the floating chat with the status or refusal and the reason.
+// The tab's "Could not load RBAC data" notice, told to the floating chat with the status or refusal and the reason.
 
 type Layer = { summary: string; data?: Record<string, any> } | null
 const state = vi.hoisted(() => ({ query: { data: undefined as unknown, isLoading: false, error: null as unknown }, layer: null as unknown }))
@@ -27,8 +27,8 @@ describe('Pod RBAC tab read failure', () => {
 
   it('a failed read says failed with its reason when no bindings were read', () => {
     const { html, layer } = draw(err(500, 'rbac read timed out'))
-    expect(html).toContain('Failed to load RBAC data')
-    expect(layer?.summary).toContain('Failed to load RBAC data')
+    expect(html).toContain('Could not load RBAC data')
+    expect(layer?.summary).toContain('Could not load RBAC data')
     expect(layer?.data).toMatchObject({ kind: 'Pod', name: 'web-1', failed: { status: 500, reason: 'rbac read timed out' } })
   })
 

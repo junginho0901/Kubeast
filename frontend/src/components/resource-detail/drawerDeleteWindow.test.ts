@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -39,7 +39,7 @@ const drawer = (target: ResourceDetailTarget) => renderToStaticMarkup(createElem
         createElement(ResourceDetailDrawer, { tabs: consoleModule.drawerTabs ?? [] }))))))
 // the Delete window's markup, from its frame to the end (the drawer is a dialog too)
 const deleteWindow = (html: string) => html.slice(html.lastIndexOf('<div', html.indexOf('data-testid="delete-dialog"')))
-const describedBy = (html: string) => deleteWindow(html).match(/^<div role="dialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)" data-testid="delete-dialog"/)?.[1]
+const describedBy = (html: string) => deleteWindow(html).match(/^<div role="alertdialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)" data-testid="delete-dialog"/)?.[1]
 const opensOn = (html: string) => deleteWindow(html).match(/<button[^>]*data-initial-focus=""[^>]*>([^<]*)<\/button>/)?.[1]
 const text = (html: string, id: string) => html.match(new RegExp(`<p id="${id}"[^>]*>(.*?)</p>`))?.[1].replace(/&quot;/g, '"')
 
@@ -48,7 +48,7 @@ describe('the drawer\'s Delete window says what it asks', () => {
     const html = drawer({ kind: 'ConfigMap', namespace: 'shop', name: 'web-config', rawJson: { metadata: { name: 'web-config', namespace: 'shop', annotations: {} } } })
     const id = describedBy(html)
     expect(id).toBeTruthy()
-    expect(text(html, id!)).toBe('Are you sure you want to delete ConfigMap "web-config" in "shop"?')
+    expect(text(html, id!)).toBe('Delete ConfigMap "web-config" in "shop"?')
     expect(opensOn(html)).toBe('Cancel')
     expect(deleteWindow(html).match(/data-initial-focus/g)).toHaveLength(1)
   })

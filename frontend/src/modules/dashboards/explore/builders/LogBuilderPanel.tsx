@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, X } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
-import SuggestInput from '@/components/SuggestInput'
+import { Plus, X } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
+import Select from '@/components/ui/Select'
+import SuggestInput from '@/components/ui/SuggestInput'
+import { TextField } from '@/components/ui/TextField'
 
 import type { CompletionSource } from '../source'
 import { queryApi } from '../../api'
 import { estimateBytes, estimateNotServed } from './logEstimate'
-import { CTL, CTL_ICON, FIELD_MONO, HELP, LABEL, LOG_GRID } from '../controls'
+import { HELP, LABEL, LOG_GRID } from '../controls'
 import {
   COUNT_WINDOWS, MATCH_OPS, buildLogQuery, matcherProblem, parseLogQuery,
   type LogBuilderState, type LogBuilderStore, type Matcher, type MatchOp,
@@ -90,30 +93,26 @@ export default function LogBuilderPanel({ store, source, value, onChange, onRun,
         <span className={`${LABEL} col-span-5`}>{t('dashboards.explore.tools.labelFilters')}</span>
         {state.matchers.map((m, i) => (
           <div key={i} className="contents" data-testid="explore-builder-matcher">
-            <div className="min-w-0"><SuggestInput className={FIELD_MONO} suggestions={labels} value={m.label} placeholder={t('dashboards.explore.tools.label')} aria-label={t('dashboards.explore.tools.label')} onChange={(v) => setMatcher(i, { label: v })} /></div>
+            <div className="min-w-0"><SuggestInput size="small" mono className="w-full min-w-0" suggestions={labels} value={m.label} placeholder={t('dashboards.explore.tools.label')} aria-label={t('dashboards.explore.tools.label')} onChange={(v) => setMatcher(i, { label: v })} /></div>
             <div className="min-w-0">
-              <CustomDropdown size="sm" className="font-mono" value={m.op} ariaLabel={t('dashboards.explore.tools.operator')} onChange={(v) => setMatcher(i, { op: v as MatchOp })} options={MATCH_OPS.map((o) => ({ value: o, label: o }))} />
+              <Select size="small" className="font-mono" value={m.op} ariaLabel={t('dashboards.explore.tools.operator')} onChange={(v) => setMatcher(i, { op: v as MatchOp })} options={MATCH_OPS.map((o) => ({ value: o, label: o }))} />
             </div>
-            <div className="min-w-0"><SuggestInput className={FIELD_MONO} suggestions={(values[m.label] ?? []).map((v) => ({ value: v.value, note: v.count }))} value={m.value} placeholder={t('dashboards.explore.tools.value')} aria-label={t('dashboards.explore.tools.value')} onFocus={() => loadValues(m.label)} onChange={(v) => setMatcher(i, { value: v })} /></div>
-            <button type="button" className={CTL_ICON} aria-label={t('dashboards.explore.tools.remove')} title={t('dashboards.explore.tools.remove')} onClick={() => removeMatcher(i)} data-testid="explore-builder-remove">
-              <X aria-hidden className="h-3.5 w-3.5" />
-            </button>
+            <div className="min-w-0"><SuggestInput size="small" mono className="w-full min-w-0" suggestions={(values[m.label] ?? []).map((v) => ({ value: v.value, note: v.count }))} value={m.value} placeholder={t('dashboards.explore.tools.value')} aria-label={t('dashboards.explore.tools.value')} onFocus={() => loadValues(m.label)} onChange={(v) => setMatcher(i, { value: v })} /></div>
+            <IconButton size="small" aria-label={t('dashboards.explore.tools.remove')} title={t('dashboards.explore.tools.remove')} onClick={() => removeMatcher(i)} data-testid="explore-builder-remove" icon={<X aria-hidden className="h-3.5 w-3.5" />} />
             {i === state.matchers.length - 1 ? (
-              <button type="button" className={CTL_ICON} aria-label={t('dashboards.explore.tools.addLabel')} title={t('dashboards.explore.tools.addLabel')} data-testid="explore-builder-add" onClick={() => setState((s) => ({ ...s, matchers: [...s.matchers, BLANK] }))}>
-                <Plus aria-hidden className="h-3.5 w-3.5" />
-              </button>
+              <IconButton size="small" aria-label={t('dashboards.explore.tools.addLabel')} title={t('dashboards.explore.tools.addLabel')} data-testid="explore-builder-add" onClick={() => setState((s) => ({ ...s, matchers: [...s.matchers, BLANK] }))} icon={<Plus aria-hidden className="h-3.5 w-3.5" />} />
             ) : <span aria-hidden />}
           </div>
         ))}
         <label className="col-span-2 mt-2 flex min-w-0 flex-col gap-1">
           <span className={LABEL}>{t('dashboards.explore.tools.contains')}</span>
-          <input className={FIELD_MONO} value={state.contains} aria-label={t('dashboards.explore.tools.contains')} onChange={(e) => change({ ...state, contains: e.target.value })} />
+          <TextField size="small" mono value={state.contains} aria-label={t('dashboards.explore.tools.contains')} onChange={(e) => change({ ...state, contains: e.target.value })} />
         </label>
         <div className="mt-2 flex min-w-0 items-end gap-2">
           <label className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={LABEL}>{t('dashboards.explore.tools.mode')}</span>
-            <CustomDropdown
-              size="sm"
+            <Select
+              size="small"
               className="font-mono"
               value={state.mode}
               ariaLabel={t('dashboards.explore.tools.mode')}
@@ -124,22 +123,22 @@ export default function LogBuilderPanel({ store, source, value, onChange, onRun,
           {state.mode === 'count' && store === 'loki' && (
             <label className="flex w-28 min-w-0 shrink flex-col gap-1">
               <span className={LABEL}>{t('dashboards.explore.tools.window')}</span>
-              <CustomDropdown size="sm" className="font-mono" value={state.window} ariaLabel={t('dashboards.explore.tools.window')} onChange={(v) => change({ ...state, window: v })} options={COUNT_WINDOWS.map((w) => ({ value: w, label: w }))} />
+              <Select size="small" className="font-mono" value={state.window} ariaLabel={t('dashboards.explore.tools.window')} onChange={(v) => change({ ...state, window: v })} options={COUNT_WINDOWS.map((w) => ({ value: w, label: w }))} />
             </label>
           )}
         </div>
       </div>
       {store === 'loki' && estimate && size.status !== 'off' && (
         <div className="flex items-center gap-2" data-testid="explore-builder-estimate">
-          <button type="button" className={CTL} onClick={estimateSize}>{t('dashboards.explore.tools.estimate')}</button>
+          <ActionButton size="xsmall" onClick={estimateSize}>{t('dashboards.explore.tools.estimate')}</ActionButton>
           {size.status === 'loading' && <span className={HELP}>{t('dashboards.explore.tools.estimating')}</span>}
           {size.status === 'done' && <span className={HELP} role="status">{size.text}</span>}
-          {size.status === 'failed' && <span className="text-xs text-notice-text-failed" role="status">{t('dashboards.explore.tools.estimateFailed')}</span>}
+          {size.status === 'failed' && <span className="text-xs text-fg-critical" role="status">{t('dashboards.explore.tools.estimateFailed')}</span>}
         </div>
       )}
       {replaces && <p className={HELP} data-testid="explore-builder-note">{t('dashboards.explore.tools.builderReplaces')}</p>}
-      {problem && (filled || attempted > 0) && <p className="text-xs text-notice-text-failed" data-testid="explore-builder-problem">{t(`dashboards.explore.tools.problem.${problem}`)}</p>}
-      {failed && <p className="text-xs text-notice-text-failed">{t('dashboards.explore.suggestionsFailed', { reason: failed })}</p>}
+      {problem && (filled || attempted > 0) && <p className="text-xs text-fg-critical" data-testid="explore-builder-problem">{t(`dashboards.explore.tools.problem.${problem}`)}</p>}
+      {failed && <p className="text-xs text-fg-critical">{t('dashboards.explore.suggestionsFailed', { reason: failed })}</p>}
     </form>
   )
 }

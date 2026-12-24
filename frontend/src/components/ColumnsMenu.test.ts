@@ -1,10 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
 import en from '@/i18n/locales/en.json'
-import { ListPager } from './ListPager'
+import { tagsOf } from '@/testing/sourceTags'
+import { ListPager } from './ui/TablePagination'
 import { hiddenColumnsSummary } from '@/utils/tableColumns'
 
 // Every list that shows the rows-per-page choice also has the Columns choice, under an id of its own, so a table is
@@ -12,8 +13,8 @@ import { hiddenColumnsSummary } from '@/utils/tableColumns'
 const sources = import.meta.glob('../**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 const pagers = Object.entries(sources)
-  .filter(([path]) => !path.endsWith('.test.tsx') && !path.endsWith('/components/ListPager.tsx'))
-  .flatMap(([path, src]) => Array.from(src.matchAll(/<ListPager\b[\s\S]*?\/>/g)).map((m) => ({ path, tag: m[0] })))
+  .filter(([path]) => !path.endsWith('.test.tsx') && !path.endsWith('/TablePagination.tsx'))
+  .flatMap(([path, src]) => tagsOf(src, ['ListPager']).map((p) => ({ path, tag: p.open })))
 
 describe('Columns on every list', () => {
   it('finds the lists', () => {

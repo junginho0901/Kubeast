@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import CurrentClusterMark from '@/components/CurrentClusterMark'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import { useAIContext } from '@/hooks/useAIContext'
 import type { YamlPreviewAnswer } from '@/services/api/types'
 import { failedRead, previewLayer, previewView, type PreviewRead } from './yamlPreviewView'
+import { SectionLoading, SectionFailed, SectionEmpty } from './DetailCommon'
 
 const DiffView = lazy(() => import('@/pages/helm/modals/DiffView'))
 
@@ -49,7 +50,7 @@ export default function YamlPreviewModal({ kind, namespace, name, text, opened, 
   }, [kind, namespace, name, read])
 
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       body="scroll"
       title={t('yamlPreview.title', { defaultValue: 'What saving would change' })}
@@ -59,46 +60,46 @@ export default function YamlPreviewModal({ kind, namespace, name, text, opened, 
       testId="yaml-preview-dialog"
       footer={
         <>
-          <button type="button" onClick={onBack} className={modalButton.cancel} disabled={applying} data-testid="yaml-preview-back">
+          <ActionButton size="small" className="hit-area-40" onClick={onBack} disabled={applying} data-testid="yaml-preview-back">
             {t('yamlPreview.back', { defaultValue: 'Back to editing' })}
-          </button>
-          <button type="button" onClick={onApply} className={modalButton.primary} disabled={applying} data-testid="yaml-preview-apply">
+          </ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={onApply} loading={applying} disabled={applying} data-testid="yaml-preview-apply">
             {t('common.apply', { defaultValue: 'Apply' })}
-          </button>
+          </ActionButton>
         </>
       }
     >
       <div className="space-y-3 text-sm" aria-live="polite">
-        <p className="text-slate-400">
+        <p className="text-fg-neutral-muted">
           {t('yamlPreview.about', { defaultValue: 'The cluster worked this out without saving: defaults and admission changes are in it.' })}
         </p>
         {view.kind === 'reading' && (
-          <p className="text-slate-400" data-testid="yaml-preview-reading">{t('common.loading', { defaultValue: 'Loading...' })}</p>
+          <SectionLoading testId="yaml-preview-reading" label={t('common.loading', { defaultValue: 'Loading…' })} />
         )}
         {view.kind === 'failed' && (
-          <p role="alert" className="text-red-400 [overflow-wrap:anywhere]" data-testid="yaml-preview-failed" data-refused={view.refused ? 'true' : undefined}>
+          <SectionFailed data-testid="yaml-preview-failed" data-refused={view.refused ? 'true' : undefined}>
             {t('yamlPreview.failed', { reason: view.reason, defaultValue: 'The cluster could not preview this: {{reason}}' })}
-          </p>
+          </SectionFailed>
         )}
         {view.kind === 'none' && (
-          <p className="text-slate-300" data-testid="yaml-preview-none">{t('yamlPreview.none', { defaultValue: 'Saving would change nothing.' })}</p>
+          <SectionEmpty data-testid="yaml-preview-none">{t('yamlPreview.none', { defaultValue: 'Saving would change nothing.' })}</SectionEmpty>
         )}
         {view.kind === 'toolarge' && (
-          <p className="text-amber-200" data-testid="yaml-preview-too-large">
+          <p className="text-fg-warning-strong" data-testid="yaml-preview-too-large">
             {t('yamlPreview.tooLarge', { from: view.from, to: view.to, defaultValue: 'This change is too large to compare line by line: {{from}} lines of the old text are replaced by {{to}} lines of the new. No lines are shown. Applying still saves it.' })}
           </p>
         )}
         {view.kind === 'diff' && view.diff.trim() !== '' && (
-          <Suspense fallback={<p className="text-slate-400">{t('common.loading', { defaultValue: 'Loading...' })}</p>}>
+          <Suspense fallback={<SectionLoading label={t('common.loading', { defaultValue: 'Loading…' })} />}>
             <div data-testid="yaml-preview-diff"><DiffView diff={view.diff} /></div>
           </Suspense>
         )}
         {(view.kind === 'diff' || view.kind === 'none' || view.kind === 'toolarge') && view.masked.length > 0 && (
-          <p className="text-slate-300 [overflow-wrap:anywhere]" data-testid="yaml-preview-masked">
+          <p className="text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="yaml-preview-masked">
             {t('yamlPreview.masked', { names: view.masked.join(', '), defaultValue: 'Values written or cleared, not shown: {{names}}' })}
           </p>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

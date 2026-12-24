@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
+import { Callout } from '@/components/ui/Callout'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAIContext } from '@/hooks/useAIContext'
+import { asSentence } from '@/utils/asSentence'
 import { failureText } from '@/utils/failureText'
 import { formatTime } from '@/utils/time'
+import { SectionFailed } from './DetailCommon'
 
 // The object a drawer notice is about, as its header names it: the open drawer's, unless the notice says another (a
 // VPA's target, the Cluster View pod window, which no drawer holds).
@@ -35,15 +38,13 @@ export function DescribeFailure({ error, showingRow = false, className = '', abo
   const text = !error
     ? null
     : showingRow
-      ? t('common.describeFailedRow', { reason, defaultValue: "Could not read the details: {{reason}} Showing what the list's row holds." })
+      ? t('common.describeFailedRow', { reason: asSentence(reason), defaultValue: "Could not read the details: {{reason}} Showing what the list's row holds." })
       : t('common.describeFailed', { reason, defaultValue: 'Could not read the details: {{reason}}' })
   useNoticeLayer('DescribeFailure', text, { notice: 'describe_failed', reason, ...(showingRow ? { showing: 'list_row' } : {}) }, object)
   if (!error) return null
-  return (
-    <p role="alert" data-testid="describe-failed" className={`text-xs text-notice-text-failed break-words ${className}`}>
-      {text}
-    </p>
-  )
+  // With the list's row still drawn under it, this is a notice over content, not the state of an empty drawer.
+  if (showingRow) return <Callout tone="critical" role="alert" data-testid="describe-failed" className={className}>{text}</Callout>
+  return <SectionFailed data-testid="describe-failed" className={className}>{text}</SectionFailed>
 }
 
 // A list the drawer reads beside its object (the pods of a namespace, the Ingresses of a class) that failed: the reason
@@ -55,11 +56,7 @@ export function ListReadFailure({ error, testId = 'list-read-failed', list }: { 
   const text = error ? t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason }) : null
   useNoticeLayer('ListReadFailure', text, { notice: 'beside_list_failed', ...(list ? { list } : {}), reason }, object)
   if (!error) return null
-  return (
-    <p role="alert" data-testid={testId} className="text-xs text-notice-text-failed break-words">
-      {text}
-    </p>
-  )
+  return <SectionFailed data-testid={testId}>{text}</SectionFailed>
 }
 
 // A drawer that follows its object and whose read again failed: it keeps what it read, and says so with the reason and
@@ -72,16 +69,12 @@ export function DescribeStale({ error, readAt }: { error: unknown; readAt: numbe
   const reason = shown ? failureText(error) : ''
   const text = shown
     ? t('common.describeRefreshFailed', {
-      reason,
+      reason: asSentence(reason),
       time: formatTime(readAt),
       defaultValue: 'Could not read the details again: {{reason}} What shows was read at {{time}}.',
     })
     : null
   useNoticeLayer('DescribeStale', text, { notice: 'stale', read_at: shown ? new Date(readAt).toISOString() : null, reason }, object)
   if (!shown) return null
-  return (
-    <p role="alert" data-testid="describe-stale" className="mb-2 text-xs text-notice-text-warning break-words">
-      {text}
-    </p>
-  )
+  return <Callout tone="warning" role="alert" data-testid="describe-stale" className="mb-2">{text}</Callout>
 }

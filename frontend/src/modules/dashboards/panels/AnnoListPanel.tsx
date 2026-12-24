@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@/components/ui/Badge'
+import { ListItem } from '@/components/ui/ListItem'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { formatAge } from '@/utils/time'
 import { annoRows, type AnnoRow } from './annoList'
 import { annoWindow } from './annoWindow'
@@ -39,11 +42,11 @@ export default function AnnoListPanel({ panel, cluster, fromMs, toMs, active = f
     const refused = shown.state === 'refused'
     return (
       <SelfNote tone={shown.state === 'limited' ? 'quiet' : 'failed'} text={refused ? t('dashboards.lists.refused', { reason: shown.reason }) : t('dashboards.lists.failed', { reason: shown.reason })} testId="annolist-error">
-        {!refused && <button type="button" className="btn-row" onClick={() => void read.refetch()} data-testid="annolist-retry">{t('dashboards.issue.retry')}</button>}
+        {!refused && <ActionButton size="xsmall" onClick={() => void read.refetch()} data-testid="annolist-retry">{t('dashboards.issue.retry')}</ActionButton>}
       </SelfNote>
     )
   }
-  if (!rows) return <p className="text-xs text-slate-400" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
+  if (!rows) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   const cut = annoCut(opts, limit, rows.length, read.data?.summary)
   if (rows.length === 0) {
     if (cut) return <SelfNote tone="quiet" text={t('dashboards.lists.annotations.cut', cut)} testId="annolist-cut" />
@@ -57,26 +60,27 @@ export function AnnoRows({ rows, cut, onPick }: { rows: AnnoRow[]; cut?: { shown
   const { t } = useTranslation()
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="annolist-panel">
-    <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-auto text-xs">
+    <ul className="min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs">
       {rows.map((r) => {
         const cells = (
           <>
-            <span className={`badge justify-self-start ${r.tone === 'warning' ? 'badge-warning' : 'badge-neutral'}`}>{r.kind === 'rollout' ? t('dashboards.lists.annotations.rollout') : r.tone === 'warning' ? t('dashboards.lists.annotations.warning') : t('dashboards.lists.annotations.normal')}</span>
-            <span className="min-w-0 truncate text-ink" title={r.message}>{r.title}<span className="text-slate-400"> · {r.about}</span></span>
-            <span className="text-slate-400">{formatAge(r.atMs)}</span>
+            <Badge tone={r.tone === 'warning' ? 'warning' : 'neutral'} className="justify-self-start">{r.kind === 'rollout' ? t('dashboards.lists.annotations.rollout') : r.tone === 'warning' ? t('dashboards.lists.annotations.warning') : t('dashboards.lists.annotations.normal')}</Badge>
+            <span className="min-w-0 truncate text-fg-neutral" title={r.message}>{r.title}<span className="text-fg-neutral-muted"> · {r.about}</span></span>
+            <span className="text-fg-neutral-muted">{formatAge(r.atMs)}</span>
           </>
         )
-        const grid = 'list-row grid min-h-8 grid-cols-[5rem_minmax(0,1fr)_auto] gap-2 px-2 py-1 text-xs'
+        const row = 'min-h-8 px-2 py-1 text-xs'
+        const grid = <span className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2">{cells}</span>
         return (
           <li key={r.key} data-testid="annolist-row" data-kind={r.kind} data-tone={r.tone}>
             {onPick
-              ? <button type="button" className={`${grid} focus-visible:outline-2 focus-visible:outline-(--ui-focus)`} onClick={() => onPick(r)} data-testid="annolist-pick">{cells}</button>
-              : <div className={grid}>{cells}</div>}
+              ? <ListItem className={row} onPress={() => onPick(r)} data-testid="annolist-pick">{grid}</ListItem>
+              : <ListItem className={row}>{grid}</ListItem>}
           </li>
         )
       })}
     </ul>
-    <p className="shrink-0 pt-1 text-[11px] text-slate-400" data-testid="annolist-source">
+    <p className="shrink-0 pt-1 text-t1 text-fg-neutral-muted" data-testid="annolist-source">
       {t('dashboards.lists.annotations.source')}
       {cut && <span data-testid="annolist-cut"> {t('dashboards.lists.annotations.cut', cut)}</span>}
     </p>

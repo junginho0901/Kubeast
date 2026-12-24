@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Accordion } from '@/components/ui/Accordion'
+import { Table, TableBody, TableHead, Td, Th } from '@/components/ui/Table'
+
 import type { Frame } from '../../queries'
 import { resultRows } from './readModes'
 import { formatTime } from '../../zoneTime'
@@ -15,37 +18,34 @@ export default function ResultTable({ frames }: { frames: readonly Frame[] }) {
   const [open, setOpen] = useState(false)
   const { rows, total } = open ? resultRows(frames, RESULT_TABLE_ROWS) : { rows: [], total: 0 }
   return (
-    <details className="disclosure" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="panel-result-table">
-      <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.qcard.resultTable')}</summary>
-      <div className="border-t border-hairline p-3">
+    <Accordion title={t('dashboards.edit.qcard.resultTable')} open={open} onOpenChange={setOpen} data-testid="panel-result-table">
         {rows.length === 0 ? (
-          <p className="text-xs text-slate-400" data-testid="panel-result-table-empty">{t('dashboards.edit.qcard.resultEmpty')}</p>
+          <p className="text-xs text-fg-neutral-muted" data-testid="panel-result-table-empty">{t('dashboards.edit.qcard.resultEmpty')}</p>
         ) : (
           <div className="max-h-72 overflow-auto">
-            <table className="w-full text-left text-xs text-ink">
-              <thead className="text-slate-400">
+            <Table size="compact" className="text-left text-xs text-fg-neutral">
+              <TableHead>
                 <tr>
-                  <th className="pr-3 font-medium">{t('dashboards.edit.qcard.colQuery')}</th>
-                  <th className="pr-3 font-medium">{t('dashboards.edit.qcard.colSeries')}</th>
-                  <th className="pr-3 font-medium">{t('dashboards.edit.qcard.colTime')}</th>
-                  <th className="font-medium">{t('dashboards.edit.qcard.colValue')}</th>
+                  <Th className="font-medium">{t('dashboards.edit.qcard.colQuery')}</Th>
+                  <Th className="font-medium">{t('dashboards.edit.qcard.colSeries')}</Th>
+                  <Th className="font-medium">{t('dashboards.edit.qcard.colTime')}</Th>
+                  <Th className="font-medium">{t('dashboards.edit.qcard.colValue')}</Th>
                 </tr>
-              </thead>
-              <tbody>
+              </TableHead>
+              <TableBody divided={false}>
                 {rows.map((r, i) => (
                   <tr key={i}>
-                    <td className="pr-3 align-top">{r.refId}</td>
-                    <td className="pr-3 align-top [overflow-wrap:anywhere]">{r.name}</td>
-                    <td className="pr-3 align-top whitespace-nowrap">{r.time === undefined ? '' : timeText(r.time)}</td>
-                    <td className="align-top">{r.value === null ? '' : String(r.value)}</td>
+                    <Td className="align-top">{r.refId}</Td>
+                    <Td className="align-top [overflow-wrap:anywhere]">{r.name}</Td>
+                    <Td className="align-top whitespace-nowrap">{r.time === undefined ? '' : timeText(r.time)}</Td>
+                    <Td className="align-top">{r.value === null ? '' : String(r.value)}</Td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
-        {total > rows.length && <p className="mt-2 text-xs text-slate-400" data-testid="panel-result-table-cut">{t('dashboards.edit.qcard.resultCut', { shown: rows.length, total })}</p>}
-      </div>
-    </details>
+        {total > rows.length && <p className="mt-2 text-xs text-fg-neutral-muted" data-testid="panel-result-table-cut">{t('dashboards.edit.qcard.resultCut', { shown: rows.length, total })}</p>}
+    </Accordion>
   )
 }

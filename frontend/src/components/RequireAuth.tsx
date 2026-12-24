@@ -54,7 +54,7 @@ export default function RequireAuth({ children }: { children: JSX.Element }) {
   if (!me) {
     if (failureCount > 0 && failureReason) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4 text-sm text-notice-text-session-waiting" role="status" data-testid="session-check-waiting">
+        <div className="flex min-h-screen items-center justify-center bg-bg-layer-basement px-4 text-sm text-fg-neutral-muted" role="status" data-testid="session-check-waiting">
           {t('liveSession.checking', {
             defaultValue: 'Could not check your sign-in: {{reason}}. Asking again…',
             reason: failureText(failureReason),
@@ -62,7 +62,7 @@ export default function RequireAuth({ children }: { children: JSX.Element }) {
         </div>
       )
     }
-    return <div className="min-h-screen bg-slate-900" />
+    return <div className="min-h-screen bg-bg-layer-basement" />
   }
   if (anothers) return <Navigate to="/" replace />
   // another person in this tab draws the page anew, so nothing the last one's page holds stays on it

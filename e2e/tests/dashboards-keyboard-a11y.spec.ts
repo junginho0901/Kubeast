@@ -89,13 +89,14 @@ test.describe('dashboards · keyboard', () => {
     expect(await onTop(page, 'panel-menu-list')).toBe(true)
   })
 
-  test('step 14 · ArrowRight chooses the next tab, and a heatmap cell is reached and its area chosen without a pointer', async ({ page }) => {
+  test('step 14 · ArrowRight reaches the next tab and Enter opens it, and a heatmap cell is reached and its area chosen without a pointer', async ({ page }) => {
     await view(page)
     const tabs = page.getByTestId('dashboard-tab')
     await tabs.first().focus()
     await page.keyboard.press('ArrowRight')
-    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
     await expect(tabs.nth(1)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
     const area = page.getByTestId('heatmap-area')
     await area.focus()
     await page.keyboard.press('ArrowLeft')

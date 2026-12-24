@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+
 import SearchPicker from '../SearchPicker'
 import type { PickerItem } from '../pickerList'
 import { UNITS, unitExample, unitInfo, type UnitSuggestion } from './units'
@@ -45,9 +47,9 @@ export default function UnitPicker({ value, onChange, auto, disabled, testId = '
         className="min-w-48 flex-1"
       />
       {value && (
-        <button type="button" onClick={() => onChange('')} className="btn-row btn-field" data-testid={`${testId}-clear`}>
+        <ActionButton size="small" onClick={() => onChange('')} data-testid={`${testId}-clear`}>
           {t('dashboards.unit.clear')}
-        </button>
+        </ActionButton>
       )}
     </div>
   )

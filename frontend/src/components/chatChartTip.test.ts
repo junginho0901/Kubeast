@@ -6,6 +6,7 @@ import type { ChatChartData } from '@/utils/chatChart'
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 
 import { Plot } from './ChatChart'
+import HoverCard from './ui/HoverCard'
 
 // A chat graph's values box showed on hover only: Escape left it, it took no pointer (so it slid away from a pointer
 // moving onto it) and a keyboard never showed it. WCAG 2.2 1.4.13.
@@ -60,7 +61,8 @@ describe('a chat graph’s values box', () => {
   it('takes the pointer, so a pointer moved onto it keeps it where it is', () => {
     ;(wrap(draw()).onMouseEnter as () => void)()
     pointAt(0.5)
-    const classes = String(box(draw())!.className).split(/\s+/)
+    const card = HoverCard(box(draw()) as Parameters<typeof HoverCard>[0]) as unknown as { props: Props }
+    const classes = String(card.props.className).split(/\s+/)
     expect(classes).not.toContain('pointer-events-none')
     expect(classes).toContain('absolute')
   })

@@ -32,7 +32,7 @@ export default function RequirePermission({ permission, children }: Props) {
   }
 
   if (isLoading || waitsForCluster(keys, currentCluster, permissions)) {
-    return <div className="min-h-screen bg-slate-900" />
+    return <div className="min-h-screen bg-bg-layer-basement" />
   }
 
   if (!keys.some((p) => has(p))) {

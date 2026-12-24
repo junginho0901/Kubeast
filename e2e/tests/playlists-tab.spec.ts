@@ -67,7 +67,7 @@ test.describe('playlists tab', () => {
     await expect(page.getByTestId('playlists-detail')).toContainText(dashTitle)
 
     await row.getByTestId('playlists-delete').click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByTestId('playlists-row')).toHaveCount(0, { timeout: 20_000 })
   })
 })

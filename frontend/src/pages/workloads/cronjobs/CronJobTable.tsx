@@ -5,11 +5,8 @@
 // 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { CronJobInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   formatAge,
   formatTimestamp,
@@ -19,10 +16,12 @@ import {
   type SortKey,
 } from './cronJobHelpers'
 import { absoluteTitle } from '@/utils/time'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -88,53 +87,30 @@ export function CronJobTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1320px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1320} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('cronjobs.table.namespace', 'Namespace')}</th>}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('cronjobs.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('schedule')}>
-                <SortButton>{tr('cronjobs.table.schedule', 'Schedule')}{renderSortIcon('schedule')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('suspend')}>
-                <SortButton>{tr('cronjobs.table.suspend', 'Suspend')}{renderSortIcon('suspend')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('active')}>
-                <SortButton>{tr('cronjobs.table.active', 'Active')}{renderSortIcon('active')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('lastSchedule')}>
-                <SortButton>{tr('cronjobs.table.lastSchedule', 'Last schedule')}{renderSortIcon('lastSchedule')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px]">{tr('cronjobs.table.nextRun', 'Next run')}</th>
-              <th className="col-optional text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('containers')}>
-                <SortButton>{tr('cronjobs.table.containers', 'Containers')}{renderSortIcon('containers')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('images')}>
-                <SortButton>{tr('cronjobs.table.images', 'Images')}{renderSortIcon('images')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('cronjobs.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              {showNamespaceColumn && <Th data-col="namespace" low width={140}>{tr('cronjobs.table.namespace', 'Namespace')}</Th>}
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('cronjobs.table.name', 'Name')}</Th>
+              <Th width={170} {...sortHead('schedule')} sort={sortKey === 'schedule' && sortDir}>{tr('cronjobs.table.schedule', 'Schedule')}</Th>
+              <Th width={120} {...sortHead('suspend')} sort={sortKey === 'suspend' && sortDir}>{tr('cronjobs.table.suspend', 'Suspend')}</Th>
+              <Th width={100} {...sortHead('active')} sort={sortKey === 'active' && sortDir}>{tr('cronjobs.table.active', 'Active')}</Th>
+              <Th width={120} {...sortHead('lastSchedule')} sort={sortKey === 'lastSchedule' && sortDir}>{tr('cronjobs.table.lastSchedule', 'Last schedule')}</Th>
+              <Th width={180}>{tr('cronjobs.table.nextRun', 'Next run')}</Th>
+              <Th width={220} className="col-optional" {...sortHead('containers')} sort={sortKey === 'containers' && sortDir}>{tr('cronjobs.table.containers', 'Containers')}</Th>
+              <Th width={240} className="col-optional" {...sortHead('images')} sort={sortKey === 'images' && sortDir}>{tr('cronjobs.table.images', 'Images')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('cronjobs.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedCronJobs.map((cronjob, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${cronjob.namespace}/${cronjob.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'CronJob',
                   name: cronjob.name,
@@ -143,12 +119,12 @@ export function CronJobTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={cronjob.namespace}>{cronjob.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{cronjob.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{cronjob.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{cronjob.schedule || '-'}</span></td>
                 <td className="py-3 px-4">
-                  <span className={`badge ${cronjob.suspend ? 'badge-warning' : 'badge-success'}`}>
+                  <Badge tone={cronjob.suspend ? 'warning' : 'positive'}>
                     {cronjob.suspend ? tr('common.yes', 'Yes') : tr('common.no', 'No')}
-                  </span>
+                  </Badge>
                 </td>
                 <td className="py-3 px-4 text-xs font-mono">{cronjob.active || 0}</td>
                 <td className="py-3 px-4 text-xs font-mono" title={absoluteTitle(cronjob.last_schedule_time)}>{formatAge(cronjob.last_schedule_time)}</td>
@@ -159,26 +135,18 @@ export function CronJobTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 10 : 9} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={showNamespaceColumn ? 10 : 9} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedCronJobsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 10 : 9} resource="cronjobs" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedCronJobs.length} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedCronJobs.length} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="workloads/cronjobs" currentPage={currentPage} totalPages={totalPages} total={sortedCronJobsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

@@ -13,7 +13,7 @@ vi.mock('./feedback', async (orig) => ({ ...(await orig<typeof import('./feedbac
 vi.mock('@/utils/floatingChatDraft', () => ({ openFloatingChatWith }))
 
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 
 import { AnswerMarks, EvidenceLines, PanelQuestions, TokenLine } from './AnswerParts'
 

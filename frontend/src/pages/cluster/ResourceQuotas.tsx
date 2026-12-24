@@ -11,7 +11,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   resourceQuotaToRawJson,
@@ -24,6 +24,10 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function ResourceQuotas() {
   const queryClient = useQueryClient()
@@ -203,37 +207,31 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('resourceQuotas.title', 'ResourceQuotas')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('resourceQuotas.subtitle', 'Manage resource quotas across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('resourceQuotas.title', 'ResourceQuotas')}
+        description={tr('resourceQuotas.subtitle', 'Manage resource quotas across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('resourceQuotas.create', 'Create ResourceQuota')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
-            disabled={isRefreshing}
             title={tr('resourceQuotas.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('resourceQuotas.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -246,23 +244,14 @@ spec:
         namespaces={namespaces}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('resourceQuotas.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('resourceQuotas.stats.withCpu', 'With CPU quotas')}</p>
-          <p className="stat-value">{cards.withCpu}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('resourceQuotas.stats.withMemory', 'With memory quotas')}</p>
-          <p className="stat-value">{cards.withMemory}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+        <Stat label={tr('resourceQuotas.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('resourceQuotas.stats.withCpu', 'With CPU quota')} value={cards.withCpu} />
+        <Stat label={tr('resourceQuotas.stats.withMemory', 'With memory quota')} value={cards.withMemory} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('resourceQuotas.matchCount', '{{count}} resource quota{{suffix}} match.', {
             count: filteredResourceQuotas.length,
             suffix: filteredResourceQuotas.length === 1 ? '' : 's',
@@ -305,6 +294,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

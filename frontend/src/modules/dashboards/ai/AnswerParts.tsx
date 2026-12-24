@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, Database, FileText, ThumbsDown, ThumbsUp, Waypoints } from 'lucide-react'
+import { Activity, Database, FileText, ThumbsDown, ThumbsUp, Waypoints } from '@/components/ui/icons'
 
 import { ExploreLinksOf } from '@/components/ChatExploreLinks'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { turnUsageText } from '@/utils/turnUsage'
 import { failureText } from '@/utils/failureText'
 import { FEEDBACK_REASONS, sendFeedback, type FeedbackReason, type FeedbackSurface, type FeedbackTask } from './feedback'
@@ -30,16 +31,16 @@ export function EvidenceLines({ evidence }: { evidence: Evidence[] | undefined }
   const { t } = useTranslation()
   if (!evidence || evidence.length === 0) return null
   return (
-    <section className="flex flex-col gap-1 text-xs text-slate-300" aria-label={t('dashboards.ai.evidenceTitle')} data-testid="ai-evidence">
-      <h4 className="font-semibold text-ink">{t('dashboards.ai.evidenceTitle')}</h4>
+    <section className="flex flex-col gap-1 text-xs text-fg-neutral" aria-label={t('dashboards.ai.evidenceTitle')} data-testid="ai-evidence">
+      <h4 className="font-semibold text-fg-neutral">{t('dashboards.ai.evidenceTitle')}</h4>
       <ul className="flex flex-col gap-1">
         {evidence.map((e) => {
           const kind = storeKindOf(e.store)
           const Icon = STORE_ICONS[kind]
           return (
           <li key={e.path} className="flex flex-wrap items-center gap-2" data-testid="ai-evidence-line">
-            <span title={e.store} data-testid="ai-evidence-store" data-store-kind={kind}><Icon aria-hidden className="h-3 w-3 shrink-0 text-slate-400" /><span className="sr-only">{e.store}</span></span>
-            {e.ref_id && <span className="font-mono text-ink">{e.ref_id}</span>}
+            <span title={e.store} data-testid="ai-evidence-store" data-store-kind={kind}><Icon aria-hidden className="h-3 w-3 shrink-0 text-fg-neutral-muted" /><span className="sr-only">{e.store}</span></span>
+            {e.ref_id && <span className="font-mono text-fg-neutral">{e.ref_id}</span>}
             <code className="font-mono [overflow-wrap:anywhere]">{e.query}</code>
             <ExploreLinksOf call={{ explore_links: [e] }} compact />
           </li>
@@ -56,7 +57,7 @@ export function TokenLine({ estimate, usage, model }: { estimate: number | null;
   const shown = turnUsageText(t, turnUsageOf(usage, model))
   if (estimate === null && !shown) return null
   return (
-    <p className="flex flex-wrap gap-x-3 text-xs text-slate-400" data-testid="ai-tokens">
+    <p className="flex flex-wrap gap-x-3 text-xs text-fg-neutral-muted" data-testid="ai-tokens">
       {estimate !== null && <span title={t('dashboards.ai.estimateTitle')} data-testid="ai-tokens-estimate">{t('dashboards.ai.estimate', { count: estimate, tokens: estimate.toLocaleString() })}</span>}
       {shown && <span title={shown.title} data-testid="ai-tokens-actual">{shown.text}</span>}
     </p>
@@ -94,27 +95,26 @@ export function AnswerMarks({ surface, task, cluster, dashboardId, answerId, mod
       setBusy(false)
     }
   }
-  const button = 'btn-row inline-flex items-center gap-1'
   return (
     <div className="flex flex-col gap-1" data-testid="ai-marks">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral-muted">
         <span>{t('dashboards.ai.feedback.ask')}</span>
-        <button type="button" className={button} disabled={busy} aria-pressed={value === 'up'} onClick={() => void send('up', '')} data-testid="ai-mark-up">
-          <ThumbsUp aria-hidden className="h-3.5 w-3.5" />{t('dashboards.ai.feedback.up')}
-        </button>
-        <button type="button" className={button} disabled={busy} aria-pressed={value === 'down'} onClick={() => void send('down', value === 'down' ? reason : '')} data-testid="ai-mark-down">
-          <ThumbsDown aria-hidden className="h-3.5 w-3.5" />{t('dashboards.ai.feedback.down')}
-        </button>
+        <ActionButton size="xsmall" disabled={busy} pressed={value === 'up'} onClick={() => void send('up', '')} data-testid="ai-mark-up" prefixIcon={<ThumbsUp aria-hidden className="h-3.5 w-3.5" />}>
+          {t('dashboards.ai.feedback.up')}
+        </ActionButton>
+        <ActionButton size="xsmall" disabled={busy} pressed={value === 'down'} onClick={() => void send('down', value === 'down' ? reason : '')} data-testid="ai-mark-down" prefixIcon={<ThumbsDown aria-hidden className="h-3.5 w-3.5" />}>
+          {t('dashboards.ai.feedback.down')}
+        </ActionButton>
         {value && failed === null && <span role="status" data-testid="ai-mark-thanks">{t('dashboards.ai.feedback.thanks')} {t('dashboards.ai.feedback.counted')}</span>}
-        {failed !== null && <span role="alert" className="text-notice-text-failed" data-testid="ai-mark-failed">{t('dashboards.ai.feedback.failed', { reason: failed })}</span>}
+        {failed !== null && <span role="alert" className="text-fg-critical" data-testid="ai-mark-failed">{t('dashboards.ai.feedback.failed', { reason: failed })}</span>}
       </div>
       {value === 'down' && (
         <ul className="flex flex-wrap items-center gap-2 text-xs" aria-label={t('dashboards.ai.feedback.reasonLabel')} data-testid="ai-mark-reasons">
           {FEEDBACK_REASONS.map((r) => (
             <li key={r}>
-              <button type="button" className="btn-row" disabled={busy} aria-pressed={reason === r} onClick={() => void send('down', r)} data-testid={`ai-mark-reason-${r}`}>
+              <ActionButton size="xsmall" disabled={busy} pressed={reason === r} onClick={() => void send('down', r)} data-testid={`ai-mark-reason-${r}`}>
                 {t(`dashboards.ai.feedback.reason.${r}`)}
-              </button>
+              </ActionButton>
             </li>
           ))}
         </ul>
@@ -132,7 +132,7 @@ export function PanelQuestions({ onAsk, disabled = false }: { onAsk: (question: 
     <ul className="flex flex-wrap gap-2" aria-label={t('dashboards.ai.panelQuestions')} data-testid="ai-panel-questions">
       {PANEL_QUESTIONS.map((k) => (
         <li key={k}>
-          <button type="button" className="btn-row" disabled={disabled} onClick={() => onAsk(t(`dashboards.ai.panelQ.${k}`))} data-testid={`ai-panel-q-${k}`}>{t(`dashboards.ai.panelQ.${k}`)}</button>
+          <ActionButton size="xsmall" disabled={disabled} onClick={() => onAsk(t(`dashboards.ai.panelQ.${k}`))} data-testid={`ai-panel-q-${k}`}>{t(`dashboards.ai.panelQ.${k}`)}</ActionButton>
         </li>
       ))}
     </ul>

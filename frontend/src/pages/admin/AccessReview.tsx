@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, ClipboardCheck, Download, History, Loader2, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, ClipboardCheck, Download, History, RefreshCw, X } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import {
@@ -14,11 +14,20 @@ import { formatDuration, formatWhen } from './accessRequestFormat'
 import { apiKeyTabCount, historyPage, requestsCut } from './accessReviewView'
 import { answerPageSize } from '@/utils/fitServerPage'
 import { keepSameRead } from '@/utils/keepSameRead'
-import { ListPager } from '@/components/ListPager'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { Dialog } from '@/components/ui/Dialog'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Textarea, TextField } from '@/components/ui/TextField'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { pageOf } from '@/utils/listPages'
 import { utcTitle } from '@/utils/time'
@@ -27,6 +36,7 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { ActionFailure } from '@/components/ActionFailure'
 import { useDownload } from '@/hooks/useDownload'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { AccessReviewRolePermissions } from './AccessReviewRolePermissions'
 
 // Admin → Access review: the report of who has what (accounts, per-cluster
@@ -40,22 +50,22 @@ type Tab = AccessReviewSection | 'history'
 
 const HISTORY_COLUMNS = 5
 
-const FLAG_TONE: Record<string, string> = {
-  global_admin: 'badge-error',
-  lock_exempt: 'badge-warning',
-  api_key_only: 'badge-neutral',
-  admin_role: 'badge-error',
-  has_admin_permissions: 'badge-error',
-  sensitive_access: 'badge-warning',
-  dormant: 'badge-error',
-  expired: 'badge-error',
-  locked: 'badge-warning',
-  dormant_locked: 'badge-error',
-  never_logged_in: 'badge-warning',
-  expiring_30d: 'badge-warning',
-  unused_30d: 'badge-warning',
-  unused: 'badge-warning',
-  temporary: 'badge-info',
+const FLAG_TONE: Record<string, Tone> = {
+  global_admin: 'critical',
+  lock_exempt: 'warning',
+  api_key_only: 'neutral',
+  admin_role: 'critical',
+  has_admin_permissions: 'critical',
+  sensitive_access: 'warning',
+  dormant: 'critical',
+  expired: 'critical',
+  locked: 'warning',
+  dormant_locked: 'critical',
+  never_logged_in: 'warning',
+  expiring_30d: 'warning',
+  unused_30d: 'warning',
+  unused: 'warning',
+  temporary: 'informative',
 }
 
 interface Column<T> {
@@ -109,9 +119,9 @@ export default function AccessReview() {
   const flags = (list: string[]) => (
     <div className="flex flex-wrap gap-1">
       {list.map((f) => (
-        <span key={f} className={`badge ${FLAG_TONE[f] ?? 'badge-neutral'}`} title={f}>
+        <Badge key={f} tone={FLAG_TONE[f]} title={f}>
           {flagLabel(f)}
-        </span>
+        </Badge>
       ))}
     </div>
   )
@@ -121,8 +131,8 @@ export default function AccessReview() {
 
   const columns = useMemo<Record<AccessReviewSection, Column<any>[]>>(() => ({
     users: [
-      { key: 'email', label: tr('accessReview.col.email', 'Email'), render: (r) => <span className="text-ink">{r.email}</span>, text: (r) => r.email },
-      { key: 'name', label: tr('accessReview.col.name', 'Name'), render: (r) => r.name, text: (r) => r.name },
+      { key: 'email', label: tr('accessReview.col.email', 'Email'), render: (r) => <span className="whitespace-nowrap">{r.email}</span>, text: (r) => r.email },
+      { key: 'name', label: tr('accessReview.col.name', 'Name'), render: (r) => <span className="whitespace-nowrap">{r.name}</span>, text: (r) => r.name },
       { key: 'team', label: tr('accessReview.col.team', 'Team'), render: (r) => r.team || '-', text: (r) => r.team },
       { key: 'global_role', label: tr('accessReview.col.globalRole', 'Global role'), render: (r) => r.global_role, text: (r) => r.global_role },
       { key: 'auth_source', label: tr('accessReview.col.authSource', 'Sign-in'), render: (r) => (r.auth_source ? tr(`accessReview.auth.${r.auth_source}`, r.auth_source) : '-') },
@@ -132,7 +142,7 @@ export default function AccessReview() {
       { key: 'flags', label: tr('accessReview.col.flags', 'Flags'), render: (r) => flags(r.flags), text: (r) => r.flags.join(' ') },
     ],
     cluster_roles: [
-      { key: 'user_email', label: tr('accessReview.col.email', 'Email'), render: (r) => <span className="text-ink">{r.user_email}</span>, text: (r) => r.user_email },
+      { key: 'user_email', label: tr('accessReview.col.email', 'Email'), render: (r) => <span className="whitespace-nowrap">{r.user_email}</span>, text: (r) => r.user_email },
       { key: 'cluster', label: tr('accessReview.col.cluster', 'Cluster'), render: (r) => r.cluster, text: (r) => r.cluster },
       { key: 'role', label: tr('accessReview.col.role', 'Role'), render: (r) => r.role, text: (r) => r.role },
       { key: 'namespaces', label: tr('accessReview.col.namespaces', 'Namespaces'), render: (r) => (r.namespaces?.length ? r.namespaces.join(', ') : tr('accessReview.wholeCluster', 'whole cluster')), text: (r) => (r.namespaces ?? []).join(' ') },
@@ -142,7 +152,7 @@ export default function AccessReview() {
       { key: 'flags', label: tr('accessReview.col.flags', 'Flags'), render: (r) => flags(r.flags), text: (r) => r.flags.join(' ') },
     ],
     api_keys: [
-      { key: 'owner_email', label: tr('accessReview.col.owner', 'Owner'), render: (r) => <span className="text-ink">{r.owner_email}</span>, text: (r) => r.owner_email },
+      { key: 'owner_email', label: tr('accessReview.col.owner', 'Owner'), render: (r) => <span className="whitespace-nowrap">{r.owner_email}</span>, text: (r) => r.owner_email },
       { key: 'name', label: tr('accessReview.col.name', 'Name'), render: (r) => `${r.name} (${r.key_prefix}…)`, text: (r) => `${r.name} ${r.key_prefix}` },
       { key: 'clusters', label: tr('accessReview.col.clusters', 'Clusters'), render: (r) => (r.clusters.length ? r.clusters.join(', ') : tr('accessReview.allClusters', 'all')), text: (r) => r.clusters.join(' ') },
       { key: 'role_ceiling', label: tr('accessReview.col.roleCeiling', 'Role ceiling'), render: (r) => r.role_ceiling },
@@ -152,7 +162,7 @@ export default function AccessReview() {
       { key: 'flags', label: tr('accessReview.col.flags', 'Flags'), render: (r) => flags(r.flags), text: (r) => r.flags.join(' ') },
     ],
     access_requests: [
-      { key: 'requester_email', label: tr('accessReview.col.requester', 'Requester'), render: (r) => <span className="text-ink">{r.requester_email}</span>, text: (r) => r.requester_email },
+      { key: 'requester_email', label: tr('accessReview.col.requester', 'Requester'), render: (r) => <span className="whitespace-nowrap">{r.requester_email}</span>, text: (r) => r.requester_email },
       { key: 'cluster', label: tr('accessReview.col.cluster', 'Cluster'), render: (r) => `${r.cluster} · ${r.role}`, text: (r) => `${r.cluster} ${r.role}` },
       { key: 'duration', label: tr('accessReview.col.duration', 'Duration'), render: (r) => formatDuration(r.duration_minutes, t) },
       { key: 'reason', label: tr('accessReview.col.reason', 'Reason'), render: (r) => <span className="line-clamp-2">{r.reason}</span>, text: (r) => r.reason },
@@ -161,7 +171,7 @@ export default function AccessReview() {
       { key: 'decided', label: tr('accessReview.col.decided', 'Decided'), render: (r) => (r.decided_at ? `${when(r.decided_at)} · ${r.decided_by_email ?? ''}${r.decision_note ? ` · ${r.decision_note}` : ''}` : '-'), text: (r) => r.decided_by_email ?? '' },
     ],
     roles: [
-      { key: 'name', label: tr('accessReview.col.role', 'Role'), render: (r) => <span className="text-ink">{r.name}{r.is_system ? ` (${tr('accessReview.system', 'system')})` : ''}</span>, text: (r) => r.name },
+      { key: 'name', label: tr('accessReview.col.role', 'Role'), render: (r) => <span className="text-fg-neutral">{r.name}{r.is_system ? ` (${tr('accessReview.system', 'system')})` : ''}</span>, text: (r) => r.name },
       { key: 'description', label: tr('accessReview.col.description', 'Description'), render: (r) => r.description || '-', text: (r) => r.description },
       { key: 'permissions', label: tr('accessReview.col.permissions', 'Permissions'), render: (r) => <AccessReviewRolePermissions key={`${viewId ?? 'live'}:${r.name}`} role={r} />, text: (r) => r.permissions.join(' ') },
       { key: 'users', label: tr('accessReview.col.usersBindings', 'Users / bindings'), render: (r) => `${r.users} / ${r.cluster_bindings}` },
@@ -218,59 +228,60 @@ export default function AccessReview() {
   const keyCount = report ? apiKeyTabCount(report) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-start gap-4 shrink-0">
-        <div>
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-6 h-6 text-slate-400" />
-            <h1 className="text-3xl font-semibold text-ink">{tr('accessReview.title', 'Access Review')}</h1>
-          </div>
-          <p className="text-slate-400 text-sm mt-1">
-            {tr('accessReview.subtitle', 'Who can do what right now: accounts, per-cluster grants, API keys, temporary grants since the last review, roles. Review, export, sign off.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-start gap-4 shrink-0"
+        title={<span className="flex items-center gap-2"><ClipboardCheck className="w-6 h-6 text-fg-neutral-muted" />{tr('accessReview.title', 'Access Review')}</span>}
+        description={tr('accessReview.subtitle', 'Who can do what right now: accounts, per-cluster grants, API keys, temporary grants since the last review, roles. Review, export, sign off.')}
+        actions={<>
           {/* signing off stores the report as it stands now, not a stored one being viewed */}
           {!viewId && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => { setError(null); setSignoffOpen(true) }}
               disabled={!live}
               data-testid="access-review-signoff-open"
-              className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
             >
               <ClipboardCheck className="w-4 h-4" />
               {tr('accessReview.signoff.button', 'Sign off')}
-            </button>
+            </ActionButton>
           )}
-          <button
+          <ActionButton
+            variant="brandSolid"
+            hcPrimary
             onClick={() => refetch()}
             disabled={isFetching || !!viewId}
-            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
+            loading={isFetching}
           >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className="w-4 h-4" />
             {tr('accessReview.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       {viewId && viewed && (
-        <div className="callout callout-info shrink-0 flex items-center justify-between gap-3" data-testid="access-review-snapshot-banner">
+        <Callout
+          tone="informative"
+          className="shrink-0"
+          data-testid="access-review-snapshot-banner"
+          icon={<History />}
+          action={
+            <ActionButton size="xsmall" onClick={() => setViewId(null)} className="hit-area-40">
+              <X className="w-3 h-3" /> {tr('accessReview.snapshot.back', 'Back to now')}
+            </ActionButton>
+          }
+        >
           <span>
-            <History className="inline w-4 h-4 mr-1" />
             {tr('accessReview.snapshot.viewing', 'Viewing the report as signed off on {{when}} by {{who}}.', { when: formatWhen(viewed.reviewed_at), who: viewed.reviewed_by_email })}
-            {viewed.note && <span className="text-primary-300"> · {viewed.note}</span>}
+            {viewed.note && <span className="text-fg-brand-contrast"> · {viewed.note}</span>}
           </span>
-          <button onClick={() => setViewId(null)} className="btn-row flex items-center gap-1 hit-area-40">
-            <X className="w-3 h-3" /> {tr('accessReview.snapshot.back', 'Back to now')}
-          </button>
-        </div>
+        </Callout>
       )}
 
       {reportError && !report && (
-        <div className="callout callout-critical shrink-0 block" data-testid="access-review-error">
+        <Callout tone="critical" className="shrink-0" data-testid="access-review-error">
           {failureText(reportError)}
-        </div>
+        </Callout>
       )}
       {/* a Refresh that failed while a report is on screen: that report is the one before */}
       <RefreshFailure failure={!viewId && live ? failureOf(reportError, reportErrorAt) : null} />
@@ -285,87 +296,90 @@ export default function AccessReview() {
             // a report that keeps the lock's settings counts dormant as the lock does (older sign-offs: sign-ins only)
             ['dormant', summary.dormant, 'accessReview.card.dormant', 'Dormant', undefined,
               report?.settings.lock_enabled === undefined ? undefined
-                : tr('accessReview.card.dormantHint', 'No sign-in or API key use for {{days}} days — the activity the dormant lock checks', { days: report.settings.dormant_days })],
+                : tr('accessReview.card.dormantHint', 'No sign-in or API key use for {{days}} days: the activity the dormant lock checks', { days: report.settings.dormant_days })],
             ['never_logged_in', summary.never_logged_in, 'accessReview.card.neverLoggedIn', 'Never signed in'],
             ['cluster_grants', summary.cluster_grants, 'accessReview.card.clusterGrants', 'Cluster grants'],
             ['temporary_grants', summary.temporary_grants, 'accessReview.card.temporaryGrants', 'Temporary'],
             ['api_keys_active', summary.api_keys_active, 'accessReview.card.apiKeys', 'Active API keys'],
             ['api_keys_expiring', summary.api_keys_expiring, 'accessReview.card.apiKeysExpiring', 'Keys expiring ≤30d'],
           ] as [string, number, string, string, string?, string?][]).map(([key, value, i18nKey, fallback, sub, hint]) => (
-            <div key={key} className="tile p-3" data-testid={`access-review-card-${key}`} title={hint}>
-              <div className="text-xs text-slate-400">{tr(i18nKey, fallback)}</div>
-              <div className={`text-2xl font-semibold ${['dormant', 'global_admins', 'api_keys_expiring'].includes(key) && value > 0 ? 'text-yellow-300' : 'text-ink'}`}>{value}</div>
-              {sub !== undefined && <div className="text-[11px] text-slate-400" data-testid={`access-review-card-${key}-sub`}>{sub}</div>}
-            </div>
+            <Stat
+              key={key}
+              data-testid={`access-review-card-${key}`}
+              title={hint}
+              label={tr(i18nKey, fallback)}
+              tone={['dormant', 'global_admins', 'api_keys_expiring'].includes(key) && value > 0 ? 'warning' : undefined}
+              value={value}
+              hint={sub !== undefined ? <span data-testid={`access-review-card-${key}-sub`}>{sub}</span> : undefined}
+            />
           ))}
         </div>
       )}
 
       {report && (
-        <div className="tile shrink-0 p-3 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="access-review-last-review">
-          <span className="text-slate-300">
+        <Card padding="sm" className="shrink-0 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="access-review-last-review">
+          <span className="text-fg-neutral">
             {report.last_review
               ? tr('accessReview.lastReview', 'Last review {{when}} by {{who}}', { when: formatWhen(report.last_review.reviewed_at), who: report.last_review.reviewed_by_email })
-              : tr('accessReview.noReview', 'No review signed off yet')}
+              : tr('accessReview.noReview', 'No review signed off yet.')}
           </span>
-          <span className={report.overdue ? 'text-red-300 font-medium' : 'text-slate-300'}>
+          <span className={report.overdue ? 'text-fg-critical-contrast font-medium' : 'text-fg-neutral'}>
             {report.next_due_at
               ? tr(report.overdue ? 'accessReview.overdue' : 'accessReview.nextDue', report.overdue ? 'Overdue since {{when}}' : 'Next due {{when}}', { when: formatWhen(report.next_due_at) })
               : tr('accessReview.intervalHint', 'A review is due every {{days}} days.', { days: report.settings.interval_days })}
             {report.overdue && <AlertTriangle className="inline w-4 h-4 ml-1" />}
           </span>
-          <span className="text-slate-500">
+          <span className="text-fg-neutral-subtle">
             {tr('accessReview.generatedAt', 'Report as of {{when}}; requests since {{since}}.', { when: formatWhen(report.generated_at), since: formatWhen(report.since) })}
           </span>
-          {message && !viewId && <span className="text-green-300" data-testid="access-review-signoff-message">{message}</span>}
-        </div>
+          {message && !viewId && <SnackbarNotice message={message} tone="positive" testId="access-review-signoff-message" onShown={() => setMessage(null)} />}
+        </Card>
       )}
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
-        {ACCESS_REVIEW_SECTIONS.map((s) => (
-          <button
-            key={s}
-            onClick={() => setTab(s)}
-            data-testid={`access-review-tab-${s}`}
-            className="chip"
-            data-on={tab === s}
+        <ChipGroup aria-label={tr('accessReview.title', 'Access Review')}>
+          {ACCESS_REVIEW_SECTIONS.map((s) => (
+            <Chip
+              key={s}
+              onClick={() => setTab(s)}
+              data-testid={`access-review-tab-${s}`}
+              selected={tab === s}
+              count={report ? (s === 'api_keys' && keyCount && keyCount.expired > 0
+                ? tr('accessReview.tabCountExpired', '({{count}} · {{expired}} expired)', { count: keyCount.all, expired: keyCount.expired })
+                : `(${(report[s] ?? []).length})`) : undefined}
+            >
+              {sectionLabel(s)}{' '}
+            </Chip>
+          ))}
+          <Chip
+            onClick={() => setTab('history')}
+            data-testid="access-review-tab-history"
+            selected={tab === 'history'}
           >
-            {sectionLabel(s)}{' '}
-            {report ? (
-              <span className="text-xs">
-                {s === 'api_keys' && keyCount && keyCount.expired > 0
-                  ? tr('accessReview.tabCountExpired', '({{count}} · {{expired}} expired)', { count: keyCount.all, expired: keyCount.expired })
-                  : `(${(report[s] ?? []).length})`}
-              </span>
-            ) : null}
-          </button>
-        ))}
-        <button
-          onClick={() => setTab('history')}
-          data-testid="access-review-tab-history"
-          className="chip"
-            data-on={tab === 'history'}
-        >
-          <History className="w-4 h-4" /> {tr('accessReview.section.history', 'Past reviews')}
-        </button>
+            <History className="w-4 h-4" /> {tr('accessReview.section.history', 'Past reviews')}
+          </Chip>
+        </ChipGroup>
         {tab !== 'history' && (
           <div className="ml-auto flex items-center gap-2">
-            <input
-              type="text"
+            <TextField
+              size="small"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={tr('accessReview.search', 'Search...')}
-              className="field h-auto w-32 self-stretch xl:w-48"
+              placeholder={tr('accessReview.search', 'Search…')}
+              className="w-32 lg:w-48"
             />
-            <button
+            <ActionButton
+              variant="brandSolid"
+              hcPrimary
+              size="small"
               onClick={() => download(tab)}
               disabled={!report || !!downloading}
+              loading={!!downloading}
               data-testid="access-review-export"
-              className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
             >
-              {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              {downloading ? tr('common.downloading', 'Downloading...') : 'CSV'}
-            </button>
+              <Download className="w-4 h-4" />
+              {downloading ? tr('common.downloading', 'Downloading…') : 'CSV'}
+            </ActionButton>
           </div>
         )}
       </div>
@@ -373,71 +387,71 @@ export default function AccessReview() {
       <ActionFailure error={downloadFailure?.error} action="download" testId="access-review-export-failed" className="shrink-0" />
 
       {tab === 'access_requests' && cut && (
-        <div className="callout callout-warning shrink-0 block" data-testid="access-review-requests-cut">
+        <Callout tone="warning" className="shrink-0" data-testid="access-review-requests-cut">
           {tr('accessReview.requestsCut', 'The newest {{shown}} of {{total}} requests since {{since}} are listed here and in the CSV.', { shown: cut.shown, total: cut.total, since: formatWhen(cut.since) })}
-        </div>
+        </Callout>
       )}
 
-      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card {...{ ref: containerRef }} fill>
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
           {tab === 'history' ? (
-            <table className="min-w-full text-sm" data-testid="access-review-history-table">
-              <thead ref={theadRef} className="text-slate-400">
+            <Table className="min-w-full" data-testid="access-review-history-table">
+              <TableHead ref={theadRef}>
                 <tr>
-                  <th className="px-3 py-2 text-left">{tr('accessReview.col.reviewedAt', 'Signed off')}</th>
-                  <th className="px-3 py-2 text-left">{tr('accessReview.col.reviewedBy', 'By')}</th>
-                  <th className="px-3 py-2 text-left">{tr('accessReview.col.note', 'Note')}</th>
-                  <th className="px-3 py-2 text-left">{tr('accessReview.col.counts', 'Accounts / admins / dormant / keys')}</th>
-                  <th className="px-3 py-2" />
+                  <Th>{tr('accessReview.col.reviewedAt', 'Signed off')}</Th>
+                  <Th>{tr('accessReview.col.reviewedBy', 'By')}</Th>
+                  <Th>{tr('accessReview.col.note', 'Note')}</Th>
+                  <Th>{tr('accessReview.col.counts', 'Accounts / admin permissions / dormant / keys')}</Th>
+                  <Th />
                 </tr>
-              </thead>
-              <tbody>
+              </TableHead>
+              <TableBody>
                 {history.map((h, idx) => (
-                  <tr key={h.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline text-slate-300" data-testid="access-review-history-row">
-                    <td className="px-3 py-2 whitespace-nowrap text-ink" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
-                    <td className="px-3 py-2">{h.reviewed_by_email}</td>
-                    <td className="px-3 py-2">{h.note || '-'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{h.counts?.users ?? '-'} / {h.counts?.global_admins ?? '-'} / {h.counts?.dormant ?? '-'} / {h.counts?.api_keys_active ?? '-'}</td>
-                    <td className="px-3 py-2 text-right">
-                      <button onClick={() => { setViewId(h.id); setTab('users') }} className="btn-row">
+                  <tr key={h.id} ref={idx === 0 ? firstRowRef : undefined} className="text-fg-neutral" data-testid="access-review-history-row">
+                    <td className="px-4 py-2 whitespace-nowrap text-fg-neutral" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
+                    <td className="px-4 py-2">{h.reviewed_by_email}</td>
+                    <td className="px-4 py-2">{h.note || '-'}</td>
+                    <td className="px-4 py-2 whitespace-nowrap">{h.counts?.users ?? '-'} / {h.counts?.global_admins ?? '-'} / {h.counts?.dormant ?? '-'} / {h.counts?.api_keys_active ?? '-'}</td>
+                    <td className="px-4 py-2 text-right">
+                      <ActionButton size="xsmall" onClick={() => { setViewId(h.id); setTab('users') }}>
                         {tr('accessReview.open', 'Open')}
-                      </button>
+                      </ActionButton>
                     </td>
                   </tr>
                 ))}
-                {history.length === 0 && (
-                  <TableEmptyRow colSpan={HISTORY_COLUMNS} resource="access-review-history" className="p-6 text-center text-slate-400">
-                    {historyLoading ? (
-                      <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('accessReview.loading', 'Loading...')}</span>
-                    ) : historyError && !past ? (
-                      <span className="text-red-300">{(historyError as any)?.response?.data?.detail || (historyError as Error).message}</span>
+                {history.length === 0 && (historyLoading ? (
+                  <TableSkeletonRows columns={HISTORY_COLUMNS} label={tr('accessReview.loading', 'Loading…')} />
+                ) : (
+                  <TableEmptyRow colSpan={HISTORY_COLUMNS} resource="access-review-history">
+                    {historyError && !past ? (
+                      <span className="text-fg-critical-contrast">{(historyError as any)?.response?.data?.detail || (historyError as Error).message}</span>
                     ) : tr('accessReview.noHistory', 'No review has been signed off yet.')}
                   </TableEmptyRow>
-                )}
-              </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - history.length} columnCount={HISTORY_COLUMNS} cellClassName="py-2" />
-            </table>
+                ))}
+              </TableBody>
+              <TableFillerRows count={rowsPerPage - history.length} columnCount={HISTORY_COLUMNS} cellClassName="py-2" />
+            </Table>
           ) : (
-            <table className="min-w-full text-sm" data-testid="access-review-table">
-              <thead ref={theadRef} className="text-slate-400">
-                <tr>{columns[tab].map((c) => <th key={c.key} className="px-3 py-2 text-left">{c.label}</th>)}</tr>
-              </thead>
-              <tbody>
+            <Table className="min-w-full" data-testid="access-review-table">
+              <TableHead ref={theadRef}>
+                <tr>{columns[tab].map((c) => <Th key={c.key} className="whitespace-nowrap !px-3">{c.label}</Th>)}</tr>
+              </TableHead>
+              <TableBody>
                 {shown.rows.map((r, i) => (
-                  <tr key={i} ref={i === 0 ? firstRowRef : undefined} className="border-t border-hairline text-slate-300 align-top" data-testid="access-review-row">
+                  <tr key={i} ref={i === 0 ? firstRowRef : undefined} className="text-fg-neutral align-top" data-testid="access-review-row">
                     {columns[tab].map((c) => <td key={c.key} className="px-3 py-2">{c.render(r)}</td>)}
                   </tr>
                 ))}
-                {shown.rows.length === 0 && (
-                  <TableEmptyRow colSpan={columns[tab].length} resource="access-review" className="p-6 text-center text-slate-400">
-                    {isLoading || (viewId && !viewed) ? (
-                      <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('accessReview.loading', 'Loading...')}</span>
-                    ) : search.trim() ? tr('common.noSearchResults', 'No results found.') : tr('accessReview.empty', 'Nothing to show.')}
+                {shown.rows.length === 0 && (isLoading || (viewId && !viewed) ? (
+                  <TableSkeletonRows columns={columns[tab].length} label={tr('accessReview.loading', 'Loading…')} />
+                ) : (
+                  <TableEmptyRow colSpan={columns[tab].length} resource="access-review">
+                    {search.trim() ? tr('common.noSearchResults', 'No results found.') : tr('accessReview.empty', 'Nothing to show.')}
                   </TableEmptyRow>
-                )}
-              </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={columns[tab].length} cellClassName="py-2" />
-            </table>
+                ))}
+              </TableBody>
+              <TableFillerRows count={rowsPerPage - shown.rows.length} columnCount={columns[tab].length} cellClassName="py-2" />
+            </Table>
           )}
         </div>
         {tab === 'history' ? (
@@ -461,47 +475,47 @@ export default function AccessReview() {
             testId="access-review-pager"
           />
         )}
-      </div>
+      </Card>
 
-      {signoffOpen && !viewId && (
-        <ModalFrame
-          size="md"
-          title={tr('accessReview.signoff.title', 'Sign off this review')}
-          subtitle={tr('accessReview.signoff.hint', 'Stores the report as it stands with your name, the time and your note, so the review can be shown later. Change any access on the Users, Clusters and API keys pages first.')}
-          onClose={() => setSignoffOpen(false)}
-          busy={signoff.isPending}
-          testId="access-review-signoff-panel"
-          footerStart={error ? <span className="text-red-300" role="alert">{error}</span> : undefined}
-          footer={
-            <>
-              <button type="button" onClick={() => setSignoffOpen(false)} className={modalButton.cancel} disabled={signoff.isPending}>
-                {tr('common.cancel', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={() => signoff.mutate()}
-                disabled={signoff.isPending || !live}
-                data-testid="access-review-signoff"
-                className={modalButton.primary}
-              >
-                {signoff.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ClipboardCheck className="w-4 h-4" />}
-                {tr('accessReview.signoff.button', 'Sign off')}
-              </button>
-            </>
-          }
-        >
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={2000}
-            rows={4}
-            autoFocus
-            placeholder={tr('accessReview.signoff.notePlaceholder', 'Findings and actions taken (optional)')}
-            data-testid="access-review-signoff-note"
-            className="field w-full"
-          />
-        </ModalFrame>
-      )}
-    </div>
+      <Dialog
+        open={signoffOpen && !viewId}
+        size="md"
+        title={tr('accessReview.signoff.title', 'Sign off this review')}
+        subtitle={tr('accessReview.signoff.hint', 'Stores the report as it stands with your name, the time and your note, so the review can be shown later. Change any access on the Users, Clusters and API keys pages first.')}
+        onClose={() => setSignoffOpen(false)}
+        busy={signoff.isPending}
+        testId="access-review-signoff-panel"
+        footerStart={error ? <span className="text-fg-critical-contrast" role="alert">{error}</span> : undefined}
+        footer={
+          <>
+            <ActionButton size="small" className="hit-area-40" onClick={() => setSignoffOpen(false)} disabled={signoff.isPending}>
+              {tr('common.cancel', 'Cancel')}
+            </ActionButton>
+            <ActionButton
+              size="small"
+              variant="brandSolid"
+              onClick={() => signoff.mutate()}
+              disabled={signoff.isPending || !live}
+              loading={signoff.isPending}
+              data-testid="access-review-signoff"
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              {tr('accessReview.signoff.button', 'Sign off')}
+            </ActionButton>
+          </>
+        }
+      >
+        <Textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={2000}
+          rows={4}
+          autoFocus
+          placeholder={tr('accessReview.signoff.notePlaceholder', 'Findings and actions taken (optional)')}
+          data-testid="access-review-signoff-note"
+          className="w-full"
+        />
+      </Dialog>
+    </PageShell>
   )
 }

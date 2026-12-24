@@ -97,3 +97,19 @@ describe('the label a custom legend starts with', () => {
     expect(legendLabel('not (a query')).toBe('pod')
   })
 })
+
+describe('the time shift field', () => {
+  const hintOf = (problem: string | undefined) => {
+    const card = fakeRender(() => QueryCards({
+      queries: [A], cluster: 'c1', logStore: 'loki', source: {} as never, completion: {} as never, modes: {}, stale: false,
+      onChange: vi.fn(), onRun: vi.fn(), onLeave: vi.fn(), onRefresh: vi.fn(), onMode: vi.fn(), onMetric: vi.fn(), kind: 'timeseries',
+      time: { from: '', shift: 'soon' }, onTime: vi.fn(), problem: () => problem,
+    }))
+    const field = elementsOf(card, (p) => (p as { label?: string }).label === 'dashboards.edit.qcard.timeShift')[0] as El
+    return field.props.hint
+  }
+  it('says an unread value once: in the error when there is one, else in the help', () => {
+    expect(hintOf('unread')).toBeUndefined()
+    expect(hintOf(undefined)).toBe('dashboards.edit.qcard.timeShiftUnread')
+  })
+})

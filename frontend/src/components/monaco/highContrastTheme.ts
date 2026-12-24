@@ -32,6 +32,7 @@ export const HC_COLOURS: Record<string, string> = {
   // hc-black draws focus and the active line of its lists in orange: they take the console's blue
   focusBorder: '#8fd0ff',
   contrastActiveBorder: '#8fd0ff',
+  'editor.lineHighlightBorder': '#8fd0ff',
   'editorHoverWidget.highlightForeground': '#8fd0ff',
 }
 

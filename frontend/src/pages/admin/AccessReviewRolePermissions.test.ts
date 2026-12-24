@@ -14,8 +14,9 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: unknown) => ui.la
 vi.mock('react-router-dom', async (original) => ({ ...(await original<typeof import('react-router-dom')>()), useLocation: () => ({ pathname: '/admin/access-review' }) }))
 
 import { AccessReviewRolePermissions } from './AccessReviewRolePermissions'
-import { ModalFrame } from '@/components/ModalFrame'
-import { ListPager } from '@/components/ListPager'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { ListPager } from '@/components/ui/TablePagination'
 import { PageContextProvider } from '@/components/PageContextProvider'
 
 beforeAll(async () => {
@@ -33,8 +34,8 @@ const one = (tree: unknown, match: (props: Props, type: unknown) => boolean) => 
   expect(found).toHaveLength(1)
   return found[0].props
 }
-const opener = (tree: unknown) => one(tree, (p, type) => type === 'button' && p['aria-haspopup'] === 'dialog')
-const windowOf = (tree: unknown) => one(tree, (_p, type) => type === ModalFrame)
+const opener = (tree: unknown) => one(tree, (p, type) => type === ActionButton && p['aria-haspopup'] === 'dialog')
+const windowOf = (tree: unknown) => one(tree, (_p, type) => type === Dialog)
 const pagerOf = (tree: unknown) => one(tree, (_p, type) => type === ListPager)
 const shownPermissions = (tree: unknown) => elementsOf(tree, (_p, type) => type === 'li').map((el) => textsOf(el).join(''))
 const press = (p: Props) => (p.onClick as () => void)()
@@ -44,7 +45,7 @@ describe('Access Review: the permissions of one role', () => {
   it('keeps an empty permission cell as a dash and opens no window', () => {
     const tree = cell(role([]))
     expect(textsOf(tree)).toEqual(['-'])
-    expect(elementsOf(tree, (_p, type) => type === 'button' || type === ModalFrame)).toEqual([])
+    expect(elementsOf(tree, (_p, type) => type === ActionButton || type === Dialog)).toEqual([])
     expect(ui.layer).toHaveBeenLastCalledWith(null)
   })
 
@@ -87,9 +88,9 @@ describe('Access Review: the permissions of one role', () => {
       expect(shownPermissions(tree)).toEqual(r.permissions.slice(20))
       const frame = windowOf(tree)
       if (how === 'frame') (frame.onClose as () => void)()
-      else press(one(frame.footer, (_p, type) => type === 'button'))
+      else press(one(frame.footer, (_p, type) => type === ActionButton))
       tree = cell(r)
-      expect(elementsOf(tree, (_p, type) => type === ModalFrame)).toEqual([])
+      expect(elementsOf(tree, (_p, type) => type === Dialog)).toEqual([])
       expect(ui.layer).toHaveBeenLastCalledWith(null)
       tree = open(r)
       expect(pagerOf(tree).currentPage).toBe(1)
@@ -121,7 +122,7 @@ describe('Access Review: the permissions of one role', () => {
     expect(shownPermissions(tree)).toEqual(['admin.audit.read'])
   })
 
-  it('uses native buttons for keyboard activation and the shared frame for dismissal', () => {
+  it('uses a native button (ActionButton, type=button) for keyboard activation and the shared frame for dismissal', () => {
     const tree = open(role(['admin.audit.read']))
     expect(opener(tree).type).toBe('button')
     expect(opener(tree).onKeyDown).toBeUndefined()

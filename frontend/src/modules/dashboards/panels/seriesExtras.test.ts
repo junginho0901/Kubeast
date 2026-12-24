@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
@@ -82,7 +82,7 @@ describe('links on a pie chart', () => {
     expect(count(html, 'data-testid="piechart-row-menu"')).toBe(2)
     expect(count(html, 'data-menu="slice"')).toBe(2)
     expect(count(html, 'table-row-extras')).toBe(0)
-    expect(html).not.toContain('border-hairline')
+    expect(html).not.toContain('border-stroke-neutral-muted')
     expect(count(draw(PieChartPanel, linked, { frames }), 'piechart-row-menu')).toBe(0)
   })
 

@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Clock } from 'lucide-react'
-import SuggestInput from '@/components/SuggestInput'
+import { Clock } from '@/components/ui/icons'
+import SuggestInput from '@/components/ui/SuggestInput'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { SectionHead } from '@/components/ui/SectionHead'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { knownZone, setTimeZone, timeZoneKept, useTimeZone } from '@/utils/timeZonePref'
 import { isImeKey } from '@/utils/ime'
 
@@ -21,21 +26,21 @@ export default function TimeZoneSection() {
     { value: 'UTC', label: 'UTC' },
   ]
   return (
-    <div className="card" data-testid="account-time-zone">
+    <Card data-testid="account-time-zone">
       <div className="mb-4 flex items-center gap-3">
-        <div className="callout p-2 block"><Clock className="h-5 w-5 text-slate-400" /></div>
-        <div>
-          <h2 className="text-lg font-semibold text-ink">{tr('account.timeZone.title', 'Time zone')}</h2>
-          <p className="text-sm text-slate-400">{tr('account.timeZone.hint', 'Dashboards that set no time zone of their own open in this one. Kept in this browser.')}</p>
-        </div>
+        <Callout className="p-2"><Clock className="h-5 w-5 text-fg-neutral-muted" /></Callout>
+        <SectionHead
+          title={tr('account.timeZone.title', 'Time zone')}
+          description={tr('account.timeZone.hint', 'Dashboards that set no time zone of their own open in this one. Kept in this browser.')}
+        />
       </div>
-      <div role="radiogroup" aria-label={tr('account.timeZone.title', 'Time zone')} className="seg">
-        {options.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={choice === o.value} data-testid={`time-zone-${o.value}`} onClick={() => setTimeZone(o.value === 'browser' ? '' : o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        aria-label={tr('account.timeZone.title', 'Time zone')}
+        semantics="radio"
+        value={choice}
+        onValueChange={(v) => setTimeZone(v === 'browser' ? '' : v)}
+        options={options.map((o) => ({ ...o, testId: `time-zone-${o.value}` }))}
+      />
       <div className="mt-3 flex items-center gap-2">
         <SuggestInput
           value={typed}
@@ -44,13 +49,14 @@ export default function TimeZoneSection() {
           onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) take() }}
           placeholder={choice === 'region' ? mine : 'Asia/Seoul'}
           aria-label={tr('account.timeZone.title', 'Time zone')}
-          className="field w-64"
+          size="small"
+          className="w-64"
           data-testid="time-zone-input"
         />
-        <button type="button" className="btn btn-secondary h-9 py-0" disabled={!knownZone(typed.trim())} onClick={take} data-testid="time-zone-save">{t('common.save', 'Save')}</button>
+        <ActionButton size="small" disabled={!knownZone(typed.trim())} onClick={take} data-testid="time-zone-save">{t('common.save', 'Save')}</ActionButton>
       </div>
-      {choice === 'region' && <p className="mt-2 text-sm text-slate-300" data-testid="time-zone-current">{mine}</p>}
-      {!timeZoneKept() && <p className="mt-2 text-sm text-notice-text-warning" role="status">{tr('account.timeZone.notKept', 'This browser does not keep it: it lasts until this tab closes.')}</p>}
-    </div>
+      {choice === 'region' && <p className="mt-2 text-sm text-fg-neutral" data-testid="time-zone-current">{mine}</p>}
+      {!timeZoneKept() && <p className="mt-2 text-sm text-fg-warning-contrast" role="status">{tr('account.timeZone.notKept', 'This browser does not keep it: it lasts until this tab closes.')}</p>}
+    </Card>
   )
 }

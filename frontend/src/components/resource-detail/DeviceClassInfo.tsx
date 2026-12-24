@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from './DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx, SectionLoading, SectionEmpty, SectionFailed } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { configParameterMap } from './draText'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -74,7 +75,7 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
   return (
     <>
       <InfoSection title="DeviceClass info">
-        {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading DeviceClass details...</Tx></p>}
+        {isLoading && <SectionLoading label={<Tx>Loading DeviceClass details...</Tx>} />}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         <div className="space-y-2">
@@ -87,20 +88,20 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
       {selectorExpressions.length > 0 && (
         <InfoSection title="Selectors">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[300px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[300px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1 w-full">Expression</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {selectorExpressions.map((expr, idx) => (
-                  <tr key={idx} className="text-slate-200">
+                  <tr key={idx} className="text-fg-neutral">
                     <td className="py-1 pr-2 wrap-break-word font-mono">{expr}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -124,27 +125,27 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
 
       <InfoSection title="Used by ResourceClaims ({{n}})" titleValues={{ n: describe?.used_by ? usingClaims.length : '-' }}>
         {describe?.used_by_error ? (
-          <p className="text-xs text-red-400">{describe.used_by_error}</p>
+          <SectionFailed>{describe.used_by_error}</SectionFailed>
         ) : describeError && !describe ? (
-          <p className="text-xs text-slate-500">—</p>
+          <p className="text-xs text-fg-neutral-subtle">—</p>
         ) : usingClaims.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No ResourceClaim in the cluster references this DeviceClass.</Tx></p>
+          <SectionEmpty><Tx>No ResourceClaim in the cluster references this DeviceClass.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Namespace</Th>
                   <Th className="text-left py-1">ResourceClaim</Th>
                   <Th className="text-left py-1">Requests</Th>
                   <Th className="text-left py-1">State</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedUsingClaims.map((c) => (
                   <tr
                     key={`${c.namespace}/${c.name}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'ResourceClaim', name: c.name, namespace: c.namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{c.namespace || '-'}</td>
@@ -153,8 +154,8 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
                     <td className="py-1 pr-2 font-mono">{c.state || '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {usingClaimsNav}
           </div>
         )}

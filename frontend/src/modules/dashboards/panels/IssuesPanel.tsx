@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { formatAge } from '@/utils/time'
@@ -12,7 +16,7 @@ import { issueDetail, issueOpens, issuesRows } from './issuesList'
 import { SelfNote } from './selfRead'
 import { listEvery, readState, useTell } from './selfState'
 
-const TONE: Record<string, string> = { critical: 'badge-error', warning: 'badge-warning', info: 'badge-neutral' }
+const TONE: Record<string, Tone> = { critical: 'critical', warning: 'warning', info: 'neutral' }
 
 // A checks list panel: the console's issue check of the panel's cluster (failing pods, workloads below their replicas,
 // unhealthy nodes, unbound claims, Warning events), the worst first, at most maxItems. One read of /cluster/issues as the
@@ -44,11 +48,11 @@ export default function IssuesPanel({ panel, cluster, active = false, live, writ
     const refused = state.state === 'refused'
     return (
       <SelfNote tone={state.state === 'limited' ? 'quiet' : 'failed'} text={refused ? t('dashboards.lists.refused', { reason: state.reason }) : t('dashboards.lists.failed', { reason: state.reason })} testId="issues-error">
-        {!refused && <button type="button" className="btn-row" onClick={() => void read.refetch()} data-testid="issues-retry">{t('dashboards.issue.retry')}</button>}
+        {!refused && <ActionButton size="xsmall" onClick={() => void read.refetch()} data-testid="issues-retry">{t('dashboards.issue.retry')}</ActionButton>}
       </SelfNote>
     )
   }
-  if (!shown) return <p className="text-xs text-slate-400" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
+  if (!shown) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   const readAt = read.data?.generated_at
     ? <span data-testid="issues-read-at"> {t('dashboards.lists.issues.readAt', { time: new Date(read.data.generated_at).toLocaleTimeString() })}</span>
     : null
@@ -56,7 +60,7 @@ export default function IssuesPanel({ panel, cluster, active = false, live, writ
     return (
       <div>
         <SelfNote tone="quiet" text={panel.fieldDefaults?.noValue || t('dashboards.lists.issues.none')} testId="issues-none" />
-        <p className="pt-1 text-[11px] text-slate-400">{readAt}</p>
+        <p className="pt-1 text-t1 text-fg-neutral-muted">{readAt}</p>
       </div>
     )
   }
@@ -64,22 +68,22 @@ export default function IssuesPanel({ panel, cluster, active = false, live, writ
   const opens = !!cluster && cluster === currentCluster
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="issues-panel">
-      <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-auto text-xs">
+      <ul className="min-h-0 flex-1 divide-y divide-stroke-neutral-muted overflow-auto text-xs">
         {shown.rows.map((i) => (
           <li key={i.id} className="grid min-h-8 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1" data-testid="issues-row" data-severity={i.severity} data-kind={i.kind}>
-            <span className={`badge justify-self-start ${TONE[i.severity] ?? 'badge-neutral'}`}>{t(`dashboards.lists.issues.severity.${i.severity}`)}</span>
-            <span className="min-w-0 truncate text-ink" title={issueDetail(i)}>
+            <Badge tone={TONE[i.severity] ?? 'neutral'} className="justify-self-start">{t(`dashboards.lists.issues.severity.${i.severity}`)}</Badge>
+            <span className="min-w-0 truncate text-fg-neutral" title={issueDetail(i)}>
               {opens && issueOpens(i)
-                ? <button type="button" className="link-button" data-testid="issues-open" onClick={() => open({ kind: i.kind, name: i.name, namespace: i.namespace, apiVersion: i.api_version })}>{i.kind}/{i.name}</button>
+                ? <LinkButton data-testid="issues-open" onClick={() => open({ kind: i.kind, name: i.name, namespace: i.namespace, apiVersion: i.api_version })}>{i.kind}/{i.name}</LinkButton>
                 : <span>{i.kind}/{i.name}</span>}
-              {i.namespace && <span className="text-slate-400"> ({i.namespace})</span>}
-              <span className="text-slate-400"> · {issueDetail(i)}</span>
+              {i.namespace && <span className="text-fg-neutral-muted"> ({i.namespace})</span>}
+              <span className="text-fg-neutral-muted"> · {issueDetail(i)}</span>
             </span>
-            <span className="text-slate-400">{i.last_seen ? formatAge(Date.parse(i.last_seen)) : ''}</span>
+            <span className="text-fg-neutral-muted">{i.last_seen ? formatAge(Date.parse(i.last_seen)) : ''}</span>
           </li>
         ))}
       </ul>
-      <p className="shrink-0 pt-1 text-[11px] text-slate-400" data-testid="issues-source">
+      <p className="shrink-0 pt-1 text-t1 text-fg-neutral-muted" data-testid="issues-source">
         {t('dashboards.lists.issues.source')}
         {readAt}
         {shown.total > shown.rows.length && <span data-testid="issues-more"> {t('dashboards.lists.issues.more', { shown: shown.rows.length, total: shown.total })}</span>}

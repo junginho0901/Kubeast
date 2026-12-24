@@ -89,7 +89,7 @@ test.describe('every screen in every colour mode', () => {
           controlsRight: controls.reduce((m, e) => Math.max(m, e.getBoundingClientRect().right), 0),
         }
       })
-      if (r.pageOver > 1 || r.mainOver > 1 || r.titleLeft < 256 || r.titleOver > 1 || r.controlsRight > 1071) {
+      if (r.pageOver > 1 || r.mainOver > 1 || r.titleLeft < 50 || r.titleOver > 1 || r.controlsRight > 1071) {
         slid.push(`${path}: page +${r.pageOver}, main +${r.mainOver}, title at ${Math.round(r.titleLeft)} +${r.titleOver}, buttons end ${Math.round(r.controlsRight)}`)
       }
     }

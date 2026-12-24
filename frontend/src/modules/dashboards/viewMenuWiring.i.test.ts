@@ -15,18 +15,18 @@ describe('the view page and the panel menu', () => {
     expect(page).toMatch(/timeSettings: \(\) => setTimeOf\(name\)/)
     expect(page).toMatch(/withPanelTime\(withQuick\(/)
     expect(page).toMatch(/<PanelTimeDialog/)
-    expect(source('PanelMenu.tsx')).toMatch(/actions\.timeSettings && <button[^\n]*panel-menu-time/)
+    expect(source('PanelMenu.tsx')).toMatch(/actions\.timeSettings && <MenuItem[^\n]*panel-menu-time/)
   })
 
   it('New library panel: offered in the edit mode to a panel that is not a library panel, and opens the library part of the editor', () => {
     expect(page).toMatch(/editing && mayWrite && !large && spec\.panels\[name\] && !spec\.panels\[name\]\.libraryPanel \? \{ newLibraryPanel:/)
     expect(page).toMatch(/\[data-testid="library-section"\]/)
-    expect(source('PanelMenu.tsx')).toMatch(/actions\.newLibraryPanel && <button[^\n]*panel-menu-new-library/)
+    expect(source('PanelMenu.tsx')).toMatch(/actions\.newLibraryPanel && <MenuItem[^\n]*panel-menu-new-library/)
   })
 
   it('the enlarged window fills the window, with its own crosshair group', () => {
-    expect(page).toMatch(/<ModalFrame\s+size="full"\s+title=\{t\('dashboards\.panel\.enlargedTitle'/)
-    expect(source('../../components/ModalFrame.tsx')).toMatch(/full: 'max-w-\[calc\(100vw-2rem\)\]'/)
+    expect(page).toMatch(/<Dialog\s+size="full"\s+title=\{t\('dashboards\.panel\.enlargedTitle'/)
+    expect(source('../../components/ui/Dialog.tsx')).toMatch(/full: 'max-w-\[calc\(100vw-2rem\)\]'/)
     expect(page).toMatch(/syncKey=\{large && syncKey \? `\$\{syncKey\}:enlarged` : syncKey\}/)
   })
 

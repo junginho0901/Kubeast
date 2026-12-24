@@ -111,7 +111,7 @@ test.describe('dashboards 25 · variables, filters, zone, lock', () => {
     await expect(page.getByTestId('dashboard-locked')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByTestId('dashboard-edit')).toHaveCount(0)
     await page.getByTestId('dashboard-unlock').click()
-    await page.getByRole('dialog').getByRole('button', { name: /unlock|잠금 풀기/i }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: /unlock|잠금 풀기/i }).click()
     await expect(page.getByTestId('dashboard-locked')).toHaveCount(0, { timeout: 20_000 })
     await expect(page.getByTestId('dashboard-edit')).toBeVisible()
   })

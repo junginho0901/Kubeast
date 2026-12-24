@@ -1,17 +1,20 @@
 import { Fragment, useState } from 'react'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Tabs } from '@/components/ui/Tabs'
 import { useTranslation } from 'react-i18next'
 
-import { INSPECT_TABS, nextInspectTab, type Inspect, type InspectTab } from './inspect'
+import { INSPECT_TABS, type Inspect, type InspectTab } from './inspect'
 import { formatTime } from '@/utils/time'
 import { formatTime as dataTime } from './zoneTime'
 import AskNote from './ai/AskNote'
 import { RULE_EXPR_MAX, recordingNote } from './ai/notes'
 import Cardinality from './Cardinality'
 import { recordingRuleYaml, ruleable, ruleDraftProblem } from './recordingRule'
+import { Divider } from '@/components/ui/Divider'
 
 const TABS = INSPECT_TABS
 type Tab = InspectTab
-const nextTab = nextInspectTab
 
 const when = (v: number | string | undefined): string => (typeof v === 'number' ? dataTime(v * 1000) : (v ?? '-'))
 
@@ -24,36 +27,14 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
   const [tab, setTab] = useState<Tab>('request')
   const { stats } = inspect
   return (
-    <div className="mt-1 border-t border-hairline pt-1" data-testid="query-inspector">
-      <div
-        role="tablist"
+    <div className="mt-1" data-testid="query-inspector">
+      <Divider className="mb-1" />
+      <Tabs
         aria-label={t('dashboards.inspect.tabs')}
-        className="tabs"
-        onKeyDown={(e) => {
-          const next = nextTab(tab, e.key)
-          if (!next) return
-          e.preventDefault()
-          setTab(next)
-          requestAnimationFrame(() => document.getElementById(`inspect-tab-${next}`)?.focus())
-        }}
-      >
-        {TABS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            id={`inspect-tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls={`inspect-panel-${k}`}
-            tabIndex={tab === k ? 0 : -1}
-            onClick={() => setTab(k)}
-            className="py-1 text-xs"
-            data-testid={`inspect-tab-${k}`}
-          >
-            {t(`dashboards.inspect.${k}`)}
-          </button>
-        ))}
-      </div>
+        value={tab}
+        onValueChange={setTab}
+        tabs={TABS.map((k) => ({ value: k, label: t(`dashboards.inspect.${k}`), id: `inspect-tab-${k}`, controls: `inspect-panel-${k}`, testId: `inspect-tab-${k}` }))}
+      />
       <div role="tabpanel" id={`inspect-panel-${tab}`} aria-labelledby={`inspect-tab-${tab}`} className="py-1" data-testid={`inspect-panel-${tab}`}>
         {tab === 'request' && (
           <ul className="space-y-0.5">
@@ -61,7 +42,7 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
               <li key={r.refId} className="font-mono [overflow-wrap:anywhere]">
                 {r.refId}: {r.skipped ? t('dashboards.inspect.notSent', { reason: r.skipped }) : `${r.kind}${r.instant ? ' instant' : ''} ${when(r.start)} - ${when(r.end)}${r.step ? ` step ${r.step}s` : ''}${r.tookMs === undefined ? '' : ` · ${r.tookMs} ms`}`}
                 {r.answer && !r.skipped && (
-                  <span className="block text-slate-400" data-testid="inspect-answer-span">
+                  <span className="block text-fg-neutral-muted" data-testid="inspect-answer-span">
                     {t('dashboards.edit.qcard.answerSpan', { from: when(r.answer.from), to: when(r.answer.to) })}{r.answer.stepSec !== undefined ? ` · ${t('dashboards.edit.qcard.answerStep', { step: r.answer.stepSec })}` : ''}
                   </span>
                 )}
@@ -79,7 +60,7 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
             {inspect.series.length === 0 && <p>{t('dashboards.inspect.noSeries')}</p>}
             <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-mono" data-testid="inspect-json">{inspect.json}</pre>
             {inspect.jsonCut && <p>{t('dashboards.inspect.jsonCut')}</p>}
-            <button type="button" className="btn-row" onClick={() => void navigator.clipboard?.writeText(inspect.json)} data-testid="inspect-copy">{t('dashboards.inspect.copy')}</button>
+            <ActionButton size="xsmall" onClick={() => void navigator.clipboard?.writeText(inspect.json)} data-testid="inspect-copy">{t('dashboards.inspect.copy')}</ActionButton>
           </div>
         )}
         {tab === 'stats' && (
@@ -98,7 +79,7 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
         {tab === 'panel' && (
           <div>
             <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono" data-testid="inspect-panel-json">{panelJson ?? ''}</pre>
-            <button type="button" className="btn-row" onClick={() => void navigator.clipboard?.writeText(panelJson ?? '')} data-testid="inspect-panel-copy">{t('dashboards.inspect.copy')}</button>
+            <ActionButton size="xsmall" onClick={() => void navigator.clipboard?.writeText(panelJson ?? '')} data-testid="inspect-panel-copy">{t('dashboards.inspect.copy')}</ActionButton>
           </div>
         )}
         {tab === 'queries' && (
@@ -107,18 +88,17 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
               <li key={r.refId} className="font-mono [overflow-wrap:anywhere]">
                 {r.refId}: {r.expr}
                 {ruleable(r.kind, r.expr) && (
-                  <details className="disclosure mt-0.5 px-2 pb-1 font-sans" data-testid={`inspect-rule-${r.refId}`}>
-                    <summary className="-mx-2 text-slate-400">{t('dashboards.inspect.rule')}</summary>
-                    <p className="text-slate-400">{t('dashboards.inspect.ruleHint')}</p>
+                  <Accordion title={t('dashboards.inspect.rule')} className="mt-0.5 font-sans" data-testid={`inspect-rule-${r.refId}`}>
+                    <p className="text-fg-neutral-muted">{t('dashboards.inspect.ruleHint')}</p>
                     <pre className="overflow-x-auto font-mono">{recordingRuleYaml(r.expr)}</pre>
-                    <button type="button" className="btn-row" onClick={() => void navigator.clipboard?.writeText(recordingRuleYaml(r.expr))}>{t('dashboards.inspect.copy')}</button>
+                    <ActionButton size="xsmall" onClick={() => void navigator.clipboard?.writeText(recordingRuleYaml(r.expr))}>{t('dashboards.inspect.copy')}</ActionButton>
                     <div className="mt-1">
                       <AskNote
                         request={() => ({ task: 'draft_recording_rule', note: recordingNote(r.expr) })} label={t('dashboards.ai.cells.draftRule')} testId={`inspect-rule-ai-${r.refId}`} card
                         disabled={r.expr.length > RULE_EXPR_MAX} validate={(text) => ruleDraftProblem(text, r.expr)}
                       />
                     </div>
-                  </details>
+                  </Accordion>
                 )}
               </li>
             ))}

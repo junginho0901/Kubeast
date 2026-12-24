@@ -1,5 +1,5 @@
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import type { CRDInfo, PolicyReportResult, OptimizationRow } from '@/services/api/types'
 import type { HygieneFinding } from '@/services/api/hygiene'

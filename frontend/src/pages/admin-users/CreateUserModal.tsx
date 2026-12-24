@@ -6,9 +6,12 @@
 
 import type { UseMutationResult } from '@tanstack/react-query'
 import type { RoleWithDetails } from '@/services/api'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 import { createRefusalText } from './bulkCreate'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
 
@@ -35,8 +38,6 @@ interface Props {
   tr: (key: string, fallback: string, opts?: any) => string
 }
 
-const inputClass = 'field w-full h-9'
-
 export function CreateUserModal({
   open,
   newUser,
@@ -55,7 +56,7 @@ export function CreateUserModal({
     ? createRefusalText(tr, refused.reason, refused.reason_detail, refused)
     : refused?.detail || mutation.error?.message || ''
   return (
-    <ModalFrame
+    <Dialog
       size="md"
       title={tr('adminUsers.createUserTitle', 'Add user')}
       subtitle={tr('adminUsers.createUserSubtitle', 'Create a new user account with a specified role.')}
@@ -64,14 +65,14 @@ export function CreateUserModal({
       testId="create-user-dialog"
       footer={
         <>
-          <button type="button" onClick={onClose} className={modalButton.cancel} disabled={mutation.isPending}>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={mutation.isPending}>
             {tr('adminUsers.form.cancel', 'Cancel')}
-          </button>
-          <button type="submit" form="create-user-form" disabled={mutation.isPending || incomplete} className={modalButton.primary}>
+          </ActionButton>
+          <ActionButton size="small" variant="brandSolid" type="submit" form="create-user-form" progressWords loading={mutation.isPending} disabled={mutation.isPending || incomplete}>
             {mutation.isPending
-              ? tr('adminUsers.form.creating', 'Creating...')
-              : tr('adminUsers.form.create', 'Create')}
-          </button>
+              ? tr('adminUsers.form.creating', 'Adding…')
+              : tr('adminUsers.form.create', 'Add')}
+          </ActionButton>
         </>
       }
     >
@@ -84,19 +85,21 @@ export function CreateUserModal({
           mutation.mutate()
         }}
       >
-        <div>
-          <label className="field-label">{tr('adminUsers.form.name', 'Name')}</label>
-          <input
-            value={newUser.name}
-            maxLength={USER_NAME_MAX}
-            onChange={(e) => onChangeNewUser((p) => ({ ...p, name: e.target.value }))}
-            className={inputClass}
-            placeholder={tr('adminUsers.form.namePlaceholder', 'Jane Doe')}
-            autoFocus
-          />
-        </div>
+        <Field label={tr('adminUsers.form.name', 'Name')} required>
+          {(ids) => (
+            <TextField
+              {...ids}
+              value={newUser.name}
+              maxLength={USER_NAME_MAX}
+              onChange={(e) => onChangeNewUser((p) => ({ ...p, name: e.target.value }))}
+              className="w-full"
+              placeholder={tr('adminUsers.form.namePlaceholder', 'Jane Doe')}
+              autoFocus
+            />
+          )}
+        </Field>
 
-        <CustomDropdown
+        <Select
           label={tr('adminUsers.form.team', 'Team')}
           placeholder={tr('adminUsers.form.selectTeam', 'Select team')}
           options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
@@ -104,52 +107,58 @@ export function CreateUserModal({
           onChange={(v) => onChangeNewUser((p) => ({ ...p, team: v }))}
         />
 
-        <div>
-          <label className="field-label">{tr('adminUsers.form.email', 'Email')}</label>
-          <input
-            value={newUser.email}
-            onChange={(e) => onChangeNewUser((p) => ({ ...p, email: e.target.value }))}
-            className={inputClass}
-            placeholder="user@example.com"
-            type="email"
-          />
-        </div>
+        <Field label={tr('adminUsers.form.email', 'Email')} required>
+          {(ids) => (
+            <TextField
+              {...ids}
+              value={newUser.email}
+              onChange={(e) => onChangeNewUser((p) => ({ ...p, email: e.target.value }))}
+              className="w-full"
+              placeholder="user@example.com"
+              type="email"
+            />
+          )}
+        </Field>
 
-        <div>
-          <label className="field-label">{tr('adminUsers.form.password', 'Password')}</label>
-          <input
-            value={newUser.password}
-            onChange={(e) => onChangeNewUser((p) => ({ ...p, password: e.target.value }))}
-            className={inputClass}
-            placeholder={tr('adminUsers.form.passwordPlaceholder', 'Initial password')}
-            type="password"
-          />
-        </div>
+        <Field label={tr('adminUsers.form.password', 'Password')} required>
+          {(ids) => (
+            <TextField
+              {...ids}
+              value={newUser.password}
+              onChange={(e) => onChangeNewUser((p) => ({ ...p, password: e.target.value }))}
+              className="w-full"
+              placeholder={tr('adminUsers.form.passwordPlaceholder', 'Initial password')}
+              type="password"
+            />
+          )}
+        </Field>
 
-        <div>
-          <label className="field-label">{tr('adminUsers.form.role', 'Role')}</label>
-          {/* Global role = account level only. Admin (global superuser) or
-              Member (access via per-cluster grants). Read/Write are granted
-              per-cluster, not globally. */}
-          <CustomDropdown
-            testId="create-user-role"
-            value={String(newUser.role_id || 0)}
-            onChange={(v) => onChangeNewUser((p) => ({ ...p, role_id: Number(v) }))}
-            options={[
-              { value: '0', label: tr('adminUsers.form.selectRole', 'Select role') },
-              ...roles.filter((r) => r.name === 'Admin' || r.name === 'Member').map((r) => ({ value: String(r.id), label: r.name })),
-            ]}
-          />
-        </div>
+        {/* Global role = account level only. Admin (global superuser) or
+            Member (access via per-cluster grants). Read/Write are granted
+            per-cluster, not globally. */}
+        <Field label={tr('adminUsers.form.role', 'Role')} required>
+          {(ids) => (
+            <Select
+              id={ids.id}
+              testId="create-user-role"
+              value={String(newUser.role_id || 0)}
+              onChange={(v) => onChangeNewUser((p) => ({ ...p, role_id: Number(v) }))}
+              options={[
+                { value: '0', label: tr('adminUsers.form.selectRole', 'Select role') },
+                ...roles.filter((r) => r.name === 'Admin' || r.name === 'Member').map((r) => ({ value: String(r.id), label: r.name })),
+              ]}
+            />
+          )}
+        </Field>
 
         {mutation.isError && (
-          <div className="callout callout-critical block" data-testid="create-user-error">
+          <Callout tone="critical" data-testid="create-user-error">
             {refusal
-              ? tr('adminUsers.createUserRefused', 'Failed to create user: {{detail}}', { detail: refusal })
-              : tr('adminUsers.createUserError', 'Failed to create user.')}
-          </div>
+              ? tr('adminUsers.createUserRefused', 'Could not create the user: {{detail}}', { detail: refusal })
+              : tr('adminUsers.createUserError', 'Could not create the user. Try again in a moment.')}
+          </Callout>
         )}
       </form>
-    </ModalFrame>
+    </Dialog>
   )
 }

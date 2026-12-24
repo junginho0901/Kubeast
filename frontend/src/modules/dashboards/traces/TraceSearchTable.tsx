@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table, TableBody, TableHead, Td, Th } from '@/components/ui/Table'
 
 import { formatTime } from '../zoneTime'
 import { traceApi, type FoundTrace, type TraceSearchRead } from '../api'
@@ -72,21 +74,21 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
     <div className="h-full overflow-auto" data-list-bounded data-testid="trace-search-table">
       <TraceScatter rows={base} picks={picks} onPick={(id) => setPicks((p) => togglePick(p, id))} />
       <div className="flex flex-wrap items-center gap-3 px-1 py-1 text-xs">
-        <span className="text-slate-300" data-testid="trace-search-summary">
+        <span className="font-medium text-fg-neutral" data-testid="trace-search-summary">
           {ms === undefined ? t('dashboards.traces.found', { count: rows.length }) : t('dashboards.traces.foundIn', { count: rows.length, ms: Math.round(ms) })}
         </span>
         {canMore && (reading
-          ? <span className="text-slate-400" data-testid="trace-more-reading">{t('dashboards.traces.readingMore')}</span>
-          : <button type="button" className="btn-row h-8" onClick={() => void loadMore()} data-testid="trace-more">{t('dashboards.traces.loadMore', { count: Math.min(TRACE_SEARCH_MAX, limit + TRACE_SEARCH_LIMIT) })}</button>)}
-        {failure && <span className="text-notice-text-failed" role="alert" data-testid="trace-more-failed">{t('dashboards.traces.moreFailed', { reason: failure })}</span>}
+          ? <span className="text-fg-neutral-muted" data-testid="trace-more-reading">{t('dashboards.traces.readingMore')}</span>
+          : <ActionButton size="xsmall" onClick={() => void loadMore()} data-testid="trace-more">{t('dashboards.traces.loadMore', { count: Math.min(TRACE_SEARCH_MAX, limit + TRACE_SEARCH_LIMIT) })}</ActionButton>)}
+        {failure && <span className="text-fg-critical" role="alert" data-testid="trace-more-failed">{t('dashboards.traces.moreFailed', { reason: failure })}</span>}
         {picks.length === 2 ? (
-          <Link to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1]) }} className="link-button inline-flex items-center" data-testid="trace-compare-link">
+          <LinkButton to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1]) }} className="inline-flex items-center" data-testid="trace-compare-link">
             {t('dashboards.traces.compare.open')}
-          </Link>
-        ) : <span className="text-slate-400" data-testid="trace-compare-hint">{t('dashboards.traces.compare.pickTwoPaths', { count: picks.length })}</span>}
-        <button type="button" className="btn-row h-8" aria-expanded={picking} onClick={() => setPicking((p) => !p)} data-testid="trace-columns">{t('dashboards.traces.columns')}</button>
+          </LinkButton>
+        ) : <span className="text-fg-neutral-muted" data-testid="trace-compare-hint">{t('dashboards.traces.compare.pickTwoPaths', { count: picks.length })}</span>}
+        <ActionButton size="xsmall" aria-expanded={picking} onClick={() => setPicking((p) => !p)} data-testid="trace-columns">{t('dashboards.traces.columns')}</ActionButton>
         {picking && (
-          <fieldset className="flex flex-wrap items-center gap-3 text-slate-300" data-testid="trace-columns-list">
+          <fieldset className="flex flex-wrap items-center gap-3 text-fg-neutral-muted" data-testid="trace-columns-list">
             <legend className="sr-only">{t('dashboards.traces.columns')}</legend>
             {TRACE_COLUMNS.map((c) => (
               <Toggle key={c} on={!hidden.has(c)} onChange={() => setHidden((h) => toggleColumn(h, c))} testId={`trace-column-${c}`}>
@@ -95,59 +97,52 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
             ))}
           </fieldset>
         )}
-        <Link to={{ pathname: location.pathname, search: withFiles(location.search) }} className="link-button inline-flex items-center" data-testid="trace-files-link">
+        <LinkButton to={{ pathname: location.pathname, search: withFiles(location.search) }} className="inline-flex items-center" data-testid="trace-files-link">
           {t('dashboards.traces.files.link')}
-        </Link>
+        </LinkButton>
       </div>
-      <table className="w-full text-left text-xs">
+      <Table size="dense" className="text-left">
         <caption className="sr-only">{t('dashboards.traces.searchCaption', { title, count: rows.length })}</caption>
-        <thead className="sticky top-0 bg-slate-800 text-slate-400">
+        <TableHead sticky>
           <tr>
             {columns.map((c) => {
               const active = sort?.key === c.key
+              const desc = c.key === 'duration' || c.key === 'start' || c.key === 'matched' || c.key === 'errors'
               return (
-                <th key={c.key} scope="col" className={`px-1 py-0.5 font-medium ${c.numeric ? 'text-right' : ''}`} aria-sort={active ? (sort?.desc ? 'descending' : 'ascending') : 'none'}>
-                  {c.sortable ? (
-                    <button
-                      type="button"
-                      className="inline-flex min-h-6 items-center gap-1 rounded-sm px-1 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400"
-                      onClick={() => setSort(active ? { key: c.key as NonNullable<TraceSort>['key'], desc: !sort?.desc } : { key: c.key as NonNullable<TraceSort>['key'], desc: c.key === 'duration' || c.key === 'start' || c.key === 'matched' || c.key === 'errors' })}
-                    >
-                      {c.label}
-                      {active && (sort?.desc ? <ArrowDown aria-hidden className="h-3 w-3" /> : <ArrowUp aria-hidden className="h-3 w-3" />)}
-                    </button>
-                  ) : <span className="inline-flex min-h-6 items-center px-1">{c.label}</span>}
-                </th>
+                <Th key={c.key} scope="col" align={c.numeric ? 'right' : 'left'} className="font-medium" {...(active ? {} : { 'aria-sort': 'none' as const })}
+                  sort={c.sortable ? (active ? (sort?.desc ? 'desc' : 'asc') : false) : undefined}
+                  onSort={c.sortable ? () => setSort({ key: c.key as NonNullable<TraceSort>['key'], desc: active ? !sort?.desc : desc }) : undefined}>
+                  {c.label}
+                </Th>
               )
             })}
           </tr>
-        </thead>
-        <tbody className="text-slate-100">
+        </TableHead>
+        <TableBody divided={false} className="text-fg-neutral">
           {rows.map((r) => (
-            <tr key={r.traceId} className="border-t border-hairline" data-testid="trace-search-row">
-              <td className="px-2 py-1">
+            <tr key={r.traceId} className="border-t border-stroke-neutral-muted" data-testid="trace-search-row">
+              <Td>
                 <Toggle on={picks.includes(r.traceId)} onChange={() => setPicks((p) => togglePick(p, r.traceId))} testId="trace-search-pick"><span className="sr-only">{t('dashboards.traces.compare.pick', { id: r.traceId.slice(0, 16) })}</span></Toggle>
-              </td>
-              <td className="px-2 py-1 font-mono">
-                <Link
+              </Td>
+              <Td className="font-mono">
+                <LinkButton
                   to={{ pathname: location.pathname, search: withTrace(location.search, r.traceId) }}
-                  className="link-button"
                   aria-label={t('dashboards.traces.open', { id: r.traceId })}
                   data-testid="trace-search-link"
                 >
                   {r.traceId.slice(0, 16)}
-                </Link>
-              </td>
-              {show('start') && <td className="px-2 py-1 whitespace-nowrap">{Number.isNaN(r.startMs) ? '-' : formatTime(r.startMs)}</td>}
-              {show('service') && <td className="px-2 py-1">{r.service || '-'}</td>}
-              {show('name') && <td className="px-2 py-1">{r.name || '-'}</td>}
-              {show('duration') && <td className="px-2 py-1 text-right font-mono">{formattedText(formatValue(r.durationMs, 'ms'))}</td>}
-              {show('matched') && <td className="px-2 py-1 text-right font-mono">{r.matched}</td>}
-              {show('errors') && <td className="px-2 py-1 text-right font-mono">{r.errors > 0 ? r.errors : '-'}</td>}
+                </LinkButton>
+              </Td>
+              {show('start') && <Td className="whitespace-nowrap">{Number.isNaN(r.startMs) ? '-' : formatTime(r.startMs)}</Td>}
+              {show('service') && <Td>{r.service || '-'}</Td>}
+              {show('name') && <Td>{r.name || '-'}</Td>}
+              {show('duration') && <Td align="right" className="font-mono">{formattedText(formatValue(r.durationMs, 'ms'))}</Td>}
+              {show('matched') && <Td align="right" className="font-mono">{r.matched}</Td>}
+              {show('errors') && <Td align="right" className="font-mono">{r.errors > 0 ? r.errors : '-'}</Td>}
             </tr>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

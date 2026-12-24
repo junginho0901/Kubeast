@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -54,7 +54,8 @@ const failWith = (status: number, detail: string) => (qc: QueryClient) => {
 describe('Policy Reports Results tab, told to the floating chat', () => {
   it('counts nothing while the first read of the results is on its way', () => {
     const { html, layer } = open(() => {})
-    expect(html).toContain('animate-spin')
+    // the first read of a table draws its skeleton rows
+    expect(html).toContain('class="skeleton-row"')
     expect(layer.data?.filters?.tab).toBe('results')
     expect(layer.data?.pagination).toBeUndefined()
     expect(layer.data?.visible_items).toBeUndefined()

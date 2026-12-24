@@ -19,7 +19,7 @@ test.describe('Chat list and model field', () => {
       }
       await page.goto('/ai-chat?cluster=self')
       // the two newest conversations, next to each other at the top of the list
-      const cards = titles.map((title) => page.locator('div.group.list-row.cursor-pointer').filter({ hasText: title }))
+      const cards = titles.map((title) => page.locator('button.list-row').filter({ hasText: title }))
       for (const card of cards) await expect(card).toBeVisible()
       const box = (card: typeof cards[number]) => card.evaluate((c) => {
         const r = c.getBoundingClientRect()

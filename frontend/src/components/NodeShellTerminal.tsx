@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -12,6 +12,8 @@ import { terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
 import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
 
 interface NodeShellTerminalProps {
@@ -80,7 +82,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
     }
     attach(term)
 
-    term.writeln(tRef.current('nodes.shell.connectingTo', 'Connecting to {{node}}...', { node: nodeName }))
+    term.writeln(tRef.current('nodes.shell.connectingTo', 'Connecting to {{node}}…', { node: nodeName }))
 
     // Auth rides on the HttpOnly login cookie (same origin); never in the URL.
     const clusterId = getCurrentClusterID()
@@ -137,7 +139,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
 
     ws.onerror = () => {
       setStatus('error')
-      term.writeln(tRef.current('nodes.shell.connectionError', 'Connection error.'))
+      term.writeln(tRef.current('nodes.shell.connectionError', 'Connection error. Reconnect.'))
     }
 
     ws.onclose = (event) => {
@@ -187,16 +189,16 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stroke-neutral-muted px-4 py-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <p className="text-sm font-semibold text-ink">
+          <p className="text-sm font-semibold text-fg-neutral">
             {title || t('nodes.shell.title', 'Shell: {{node}}', { node: nodeName })}
           </p>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-fg-neutral-muted">
             {status === 'connecting'
-              ? t('nodes.shell.statusConnecting', 'Connecting...')
+              ? t('nodes.shell.statusConnecting', 'Connecting…')
               : status === 'starting'
-                ? t('nodes.shell.statusStarting', 'Starting the debug Pod...')
+                ? t('nodes.shell.statusStarting', 'Starting the debug Pod…')
                 : status === 'connected'
                   ? t('nodes.shell.statusConnected', 'Connected')
                   : status === 'closed'
@@ -206,9 +208,8 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
         </div>
         <div className="flex items-center gap-2">
           {ended && (
-            <button
-              type="button"
-              className="btn-row"
+            <ActionButton
+              size="xsmall"
               onClick={() => {
                 againRef.current = 1
                 setEnded(null)
@@ -217,11 +218,12 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
               }}
             >
               {t('serverShutdown.reconnect', 'Reconnect')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
-            className="btn-icon shrink-0 hit-area-40"
+          <IconButton
+            className="shrink-0"
+            hitArea
+            icon={<X className="w-4 h-4" />}
             aria-label={t('common.close', 'Close')}
             onClick={() => {
               try {
@@ -231,9 +233,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
               } catch { /* socket already closing */ }
               onClose()
             }}
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
       </div>
       <div className="min-h-0 min-w-0 flex-1 [&_.xterm-viewport]:bg-transparent! [&_.xterm]:p-2" style={{ backgroundColor: terminalTheme(colorMode === 'hc').background }} ref={containerRef} />

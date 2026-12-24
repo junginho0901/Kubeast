@@ -2,10 +2,15 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Copy } from 'lucide-react'
+import { Copy } from '@/components/ui/icons'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { ListItem } from '@/components/ui/ListItem'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Card } from '@/components/ui/Card'
 import { api } from '@/services/api'
 import { dashboardsApi } from '../api'
 import type { Panel } from '../model'
@@ -44,42 +49,40 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
     navigate(copyDestination(target))
   }
 
-  const input = 'field h-9 w-full'
   return (
-    <ModalFrame
+    <Dialog
       title={t('dashboards.edit.copyTo.title')}
       subtitle={t('dashboards.edit.copyTo.subtitle')}
-      icon={<Copy aria-hidden className="h-5 w-5 text-slate-400" />}
+      icon={<Copy aria-hidden className="h-5 w-5 text-fg-neutral-muted" />}
       onClose={onClose}
       testId="copy-to-dialog"
-      footerStart={notSaved ? <span className="text-notice-text-failed" role="alert">{t('dashboards.edit.clip.notSaved')}</span> : undefined}
+      footerStart={notSaved ? <span className="text-fg-critical" role="alert">{t('dashboards.edit.clip.notSaved')}</span> : undefined}
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} data-testid="copy-to-cancel">{t('common.cancel')}</button>
-          <button type="button" className={modalButton.primary} onClick={go} disabled={!picked} data-testid="copy-to-go">{t('dashboards.edit.copyTo.go')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} data-testid="copy-to-cancel">{t('common.cancel')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={go} disabled={!picked} data-testid="copy-to-go">{t('dashboards.edit.copyTo.go')}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-2">
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('dashboards.edit.copyTo.filter')} aria-label={t('dashboards.edit.copyTo.filter')} className={input} data-initial-focus data-testid="copy-to-filter" />
-        {(list.isPending || me.isPending) && <p className="text-xs text-slate-400" data-testid="copy-to-loading">{t('dashboards.edit.copyTo.loading')}</p>}
-        {list.isError && <p className="text-xs text-notice-text-failed" data-testid="copy-to-failed">{t('dashboards.edit.copyTo.failed', { reason: errorText(list.error) })}</p>}
+        <SearchInput value={search} onValueChange={setSearch} placeholder={t('dashboards.edit.copyTo.filter')} aria-label={t('dashboards.edit.copyTo.filter')} className="w-full" data-initial-focus data-testid="copy-to-filter" />
+        {(list.isPending || me.isPending) && <LoadingSection size={24} label={t('dashboards.edit.copyTo.loading')} testId="copy-to-loading" />}
+        {list.isError && <ResultSection size="small" tone="critical" title={t('dashboards.edit.copyTo.failed', { reason: errorText(list.error) })} data-testid="copy-to-failed" />}
         {list.data && !me.isPending && (
-          <ul className="card max-h-60 overflow-y-auto p-1!" data-list-bounded="the first page of the dashboards the service lists, kept to the ones the person may change, at most 200" data-testid="copy-to-targets">
+          <Card as="ul" padding="sm" className="max-h-60 overflow-y-auto" data-list-bounded="the first page of the dashboards the service lists, kept to the ones the person may change, at most 200" data-testid="copy-to-targets">
             {shown.map((d) => (
               <li key={d.id}>
-                <button type="button" aria-pressed={picked === d.id} onClick={() => setPicked(d.id)} className="menu-item min-h-8 px-2 py-1" data-testid={`copy-to-${d.id}`}>
-                  <span className="min-w-0 flex-1 truncate">{d.title}</span>
-                  <span className="shrink-0 text-xs text-slate-400">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>
-                </button>
+                <ListItem selected={picked === d.id} onPress={() => setPicked(d.id)} data-testid={`copy-to-${d.id}`} suffix={<span className="text-xs text-fg-neutral-muted">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>}>
+                  <span className="block truncate">{d.title}</span>
+                </ListItem>
               </li>
             ))}
-            {shown.length === 0 && <li className="px-2 py-1 text-xs text-slate-400" data-testid="copy-to-none">{targets.length === 0 ? t('dashboards.edit.copyTo.none') : t('dashboards.edit.copyTo.noMatch')}</li>}
-          </ul>
+            {shown.length === 0 && <li><ResultSection size="small" title={targets.length === 0 ? t('dashboards.edit.copyTo.none') : t('dashboards.edit.copyTo.noMatch')} data-testid="copy-to-none" /></li>}
+          </Card>
         )}
-        {list.data?.more && <p className="text-xs text-slate-400" data-testid="copy-to-more">{t('dashboards.edit.copyTo.more', { rows: list.data.items.length.toLocaleString() })}</p>}
-        <p className="text-xs text-slate-400">{t('dashboards.edit.copyTo.hint')}</p>
+        {list.data?.more && <p className="text-xs text-fg-neutral-muted" data-testid="copy-to-more">{t('dashboards.edit.copyTo.more', { rows: list.data.items.length.toLocaleString() })}</p>}
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.copyTo.hint')}</p>
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

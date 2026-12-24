@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
-import { WarningBox } from '@/components/TypeToConfirm'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { WarningBox } from '@/components/ui/AlertDialog'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
+import { QuantityPicker } from '@/components/ui/QuantityPicker'
+import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useCluster } from '@/contexts/ClusterContext'
@@ -55,8 +60,8 @@ const ACTION_EN: Record<BulkAction, string> = { delete: 'Delete', restart: 'Rest
 const STATE_EN: Record<BulkState, string> = { waiting: 'Waiting', running: 'Running', done: 'Done', gone: 'Already gone', failed: 'Failed', noAnswer: 'No answer: it may have been done', notSent: 'Not sent' }
 const STATE_KEY: Record<BulkState, string> = { waiting: 'bulk.waiting', running: 'bulk.running', done: 'bulk.done', gone: 'bulk.gone', failed: 'bulk.failed', noAnswer: 'bulk.noAnswer', notSent: 'bulk.notSent' }
 const STATE_TONE: Record<BulkState, string> = {
-  waiting: 'text-slate-400', running: 'text-slate-300', done: 'text-emerald-300', gone: 'text-slate-300',
-  failed: 'text-red-300', noAnswer: 'text-amber-300', notSent: 'text-slate-400',
+  waiting: 'text-fg-neutral-muted', running: 'text-fg-neutral', done: 'text-fg-positive-contrast', gone: 'text-fg-neutral-muted',
+  failed: 'text-fg-critical-contrast', noAnswer: 'text-fg-warning-contrast', notSent: 'text-fg-neutral-muted',
 }
 
 function createdSeconds(t: BulkTarget): number | undefined {
@@ -164,6 +169,8 @@ export function BulkActionDialog({ helpers, action, kind, targets, onClose }: Pr
   const typedRight = argoReady && typed.trim() === String(count) && count > 0
   const results = tally(phase === 'confirm' ? [] : rows.filter((_, i) => !plan[i].blocked))
   const busy = phase === 'running'
+  // the rows with an answer or given up on, for the bar
+  const settled = rows.filter((r, i) => !plan[i].blocked && r.state !== 'waiting' && r.state !== 'running').length
 
   // Leaving the screen (another page, another cluster) while the run goes on stops what is not yet sent, and the window is
   // gone to say so: the page the person lands on says it, as it says a delete that ended. What was in flight may have been done.
@@ -242,7 +249,7 @@ export function BulkActionDialog({ helpers, action, kind, targets, onClose }: Pr
   const saidFailed = phase === 'result' || results.failed === 0 ? results.failed : Math.max(1, Math.floor(results.failed / step) * step)
 
   return (
-    <ModalFrame
+    <Dialog
       size="md"
       title={title}
       subtitle={(
@@ -258,31 +265,31 @@ export function BulkActionDialog({ helpers, action, kind, targets, onClose }: Pr
       footer={
         <>
           {busy && (
-            <button ref={stopButton} type="button" className={modalButton.cancel} onClick={() => { stopRequested.current = true }} data-testid="bulk-stop">
+            <ActionButton ref={stopButton} size="small" className="hit-area-40" onClick={() => { stopRequested.current = true }} data-testid="bulk-stop">
               {tr('bulk.stop', 'Stop')}
-            </button>
+            </ActionButton>
           )}
           {phase === 'result' && (
             <>
-              <button type="button" className={modalButton.cancel} onClick={copyList} data-testid="bulk-copy">{tr('bulk.copyList', 'Copy the list')}</button>
+              <ActionButton size="small" className="hit-area-40" onClick={copyList} data-testid="bulk-copy">{tr('bulk.copyList', 'Copy the list')}</ActionButton>
               {failedIndexes.length > 0 && (
-                <button type="button" className={modalButton.primary} onClick={() => void send(failedIndexes)} data-testid="bulk-retry">
+                <ActionButton size="small" variant="brandSolid" onClick={() => void send(failedIndexes)} data-testid="bulk-retry">
                   {tr('bulk.retry', 'Try the failed again')}
-                </button>
+                </ActionButton>
               )}
             </>
           )}
-          {!busy && <button ref={closeButton} type="button" className={modalButton.cancel} onClick={close} data-testid="bulk-close">{tr('common.close', 'Close')}</button>}
+          {!busy && <ActionButton ref={closeButton} size="small" className="hit-area-40" onClick={close} data-testid="bulk-close">{tr('common.close', 'Close')}</ActionButton>}
           {phase === 'confirm' && (
-            <button
-              type="button"
-              className={action === 'delete' ? modalButton.danger : modalButton.primary}
+            <ActionButton
+              size="small"
+              variant={action === 'delete' ? 'criticalSolid' : 'brandSolid'}
               disabled={!typedRight || !valid}
               onClick={() => void send(sendable)}
               data-testid="bulk-confirm"
             >
               {ACTION_EN[action]}
-            </button>
+            </ActionButton>
           )}
         </>
       }
@@ -302,56 +309,58 @@ export function BulkActionDialog({ helpers, action, kind, targets, onClose }: Pr
           <WarningBox>{tr('bulk.system', 'Some of these are in a system namespace. They are listed first.')}</WarningBox>
         )}
         {phase === 'confirm' && action === 'scale' && (
-          <label className="block">
-            <span className="block text-xs font-semibold text-slate-400 mb-1">{tr('bulk.replicas', 'Replicas for each')}</span>
-            <input
-              value={replicasText}
-              onChange={(e) => setReplicasText(e.target.value)}
-              inputMode="numeric"
-              data-testid="bulk-replicas"
-              className="field w-32 h-9"
-            />
-          </label>
+          <Field label={tr('bulk.replicas', 'Replicas for each')}>
+            {(ids) => <QuantityPicker {...ids} value={replicasText} onChange={setReplicasText} data-testid="bulk-replicas" />}
+          </Field>
         )}
-        <ul className="max-h-72 overflow-y-auto rounded-xl border border-hairline divide-y divide-slate-700/60" data-testid="bulk-list">
+        {phase !== 'confirm' && (
+          <ProgressBar aria-label={tr('bulk.result', '{{done}} of {{total}} done', { done: results.done, total: results.total })} value={settled} max={results.total} />
+        )}
+        <ul className="max-h-72 overflow-y-auto rounded-xl border border-stroke-neutral-muted divide-y divide-stroke-neutral-subtle/60" data-testid="bulk-list">
           {order.map((i) => {
             const p = plan[i]
             const r = shownRows[i]
             return (
               <li key={bulkKey(p.target)} className="px-3 py-2">
                 <div className="flex items-start justify-between gap-3">
-                  <span className="font-mono text-xs break-all text-ink">{bulkKey(p.target)}</span>
+                  <span className="font-mono text-xs break-all text-fg-neutral">{bulkKey(p.target)}</span>
                   {phase !== 'confirm' || p.blocked ? (
-                    <span className={`shrink-0 text-xs ${STATE_TONE[r.state]}`}>{tr(STATE_KEY[r.state], STATE_EN[r.state])}</span>
+                    <span className={`inline-flex shrink-0 items-center gap-1 text-xs ${STATE_TONE[r.state]}`}>
+                      {r.state === 'running' && <ProgressCircle size={14} />}
+                      {tr(STATE_KEY[r.state], STATE_EN[r.state])}
+                    </span>
                   ) : null}
                 </div>
-                {r.message && phase !== 'confirm' && <p className="mt-1 text-xs text-slate-300 [overflow-wrap:anywhere]">{r.message}</p>}
-                {phase === 'confirm' && p.blocked && <p className="mt-1 text-xs text-amber-300">{r.message}</p>}
+                {r.message && phase !== 'confirm' && <p className="mt-1 text-xs text-fg-neutral [overflow-wrap:anywhere]">{r.message}</p>}
+                {phase === 'confirm' && p.blocked && <p className="mt-1 text-xs text-fg-warning-contrast">{r.message}</p>}
                 {phase === 'confirm' && !p.blocked && p.argoApp && (
-                  <p className="mt-1 text-xs text-amber-300">{tr('bulk.argoWarn', 'Argo CD application "{{app}}" manages it: the next sync reverts this.', { app: p.argoApp })}</p>
+                  <p className="mt-1 text-xs text-fg-warning-contrast">{tr('bulk.argoWarn', 'Argo CD application "{{app}}" manages it: the next sync reverts this.', { app: p.argoApp })}</p>
                 )}
-                {phase === 'confirm' && p.argoUnknown && <p className="mt-1 text-xs text-slate-400">{tr('bulk.argoUnknown', 'Could not check Argo CD')}</p>}
-                {phase === 'confirm' && p.hpa && <p className="mt-1 text-xs text-amber-300">{tr('bulk.hpa', 'HPA "{{hpa}}" scales it and may set it back.', { hpa: p.hpa })}</p>}
-                {phase === 'confirm' && p.system && <p className="mt-1 text-xs text-red-300">{tr('bulk.systemRow', 'System namespace')}</p>}
+                {phase === 'confirm' && p.argoUnknown && <p className="mt-1 text-xs text-fg-neutral-muted">{tr('bulk.argoUnknown', 'Could not check Argo CD.')}</p>}
+                {phase === 'confirm' && p.hpa && <p className="mt-1 text-xs text-fg-warning-contrast">{tr('bulk.hpa', 'HPA "{{hpa}}" scales it and may set it back.', { hpa: p.hpa })}</p>}
+                {phase === 'confirm' && p.system && <p className="mt-1 text-xs text-fg-critical-contrast">{tr('bulk.systemRow', 'System namespace')}</p>}
               </li>
             )
           })}
         </ul>
         {phase === 'confirm' && (
-          <label className="block">
-            <span className="block text-xs font-semibold text-slate-400 mb-1">{tr('bulk.typeCount', 'Type {{count}} to confirm', { count })}</span>
-            <input
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              autoComplete="off"
-              inputMode="numeric"
-              placeholder={String(count)}
-              data-testid="bulk-type-count"
-              className="field w-32 h-9 font-mono"
-            />
-          </label>
+          <Field label={tr('bulk.typeCount', 'Type {{count}} to confirm', { count })}>
+            {(ids) => (
+              <TextField
+                {...ids}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                inputMode="numeric"
+                placeholder={String(count)}
+                data-testid="bulk-type-count"
+                mono
+                className="w-32"
+              />
+            )}
+          </Field>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

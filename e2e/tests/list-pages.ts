@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-// Reading a list that has the ListPager footer (components/ListPager.tsx) across its pages. The list pages page as
+// Reading a list that has the ListPager footer (components/ui/TablePagination.tsx) across its pages. The list pages page as
 // many rows as fit the screen (or the footer's fixed choice), so a row a test made is not always on the first page.
 
 // how long a footer may take to come: the chromium project sets no action timeout

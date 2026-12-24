@@ -4,6 +4,8 @@ import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHook
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key} ${JSON.stringify(o)}` : key) }) }))
 
+import { SuggestList, SuggestOption } from '@/components/ui/SuggestList'
+import { Textarea } from '@/components/ui/TextField'
 import QueryBox from './QueryBox'
 import { boxKey } from './keys'
 import type { CompletionContext, Suggestion } from './completion'
@@ -72,9 +74,9 @@ describe('the query box', () => {
     store: 'prometheus', value, onChange: (v) => { value = v }, onRun: () => { runs += 1 }, source,
     label: 'Query', placeholder: 'PromQL', hint: 'the keys', debounceMs: 0,
   }))
-  const area = () => elementsOf(draw(), (_p, type) => type === 'textarea')[0].props
-  const list = () => elementsOf(draw(), (p) => p.role === 'listbox')[0].props
-  const options = () => elementsOf(draw(), (p) => p.role === 'option').map((o) => o.props)
+  const area = () => elementsOf(draw(), (_p, type) => type === Textarea)[0].props
+  const list = () => elementsOf(draw(), (_p, type) => type === SuggestList)[0].props
+  const options = () => elementsOf(draw(), (_p, type) => type === SuggestOption).map((o) => o.props)
   // typed a key at a time, as a person types: each change is one letter more at the end
   const type = (text: string) => {
     for (let i = value.length + 1; i <= text.length; i++) {
@@ -102,7 +104,7 @@ describe('the query box', () => {
     const props = area()
     expect([props['aria-autocomplete'], props['aria-haspopup'], props['aria-activedescendant'], props['aria-label']]).toEqual(['list', 'listbox', undefined, 'Query'])
     expect(props['aria-controls']).toBe(list().id)
-    expect(list().hidden).toBe(true)
+    expect(list().listed).toBe(false)
     const hint = elementsOf(draw(), (p) => p.id === props['aria-describedby'])[0]
     expect(textsOf(hint)).toEqual(['the keys'])
   })
@@ -111,15 +113,15 @@ describe('the query box', () => {
     value = ''
     type('ra')
     await settle()
-    expect(list().hidden).toBe(false)
-    expect(options().map((o) => [o.id, o['aria-selected']])).toEqual([[`${list().id}-o0`, true], [`${list().id}-o1`, false], [`${list().id}-o2`, false]])
+    expect(list().listed).toBe(true)
+    expect(options().map((o) => [o.id, o.active])).toEqual([[`${list().id}-o0`, true], [`${list().id}-o1`, false], [`${list().id}-o2`, false]])
     expect(area()['aria-activedescendant']).toBe(`${list().id}-o0`)
     expect(textsOf(elementsOf(draw(), (p) => p['data-testid'] === 'explore-suggestions-said')[0])).toEqual(['dashboards.explore.suggestionsCount {"count":3}'])
     expect(press('ArrowDown').prevented).toBe(true)
     expect(area()['aria-activedescendant']).toBe(`${list().id}-o1`)
     press('Enter')
     expect(value).toBe('rate_limit_hits')
-    expect(list().hidden).toBe(true)
+    expect(list().listed).toBe(false)
     expect(runs).toBe(0)
   })
 
@@ -128,10 +130,10 @@ describe('the query box', () => {
     type('ra')
     ;(area().onBlur as () => void)()
     await settle()
-    expect(list().hidden).toBe(true)
+    expect(list().listed).toBe(false)
     type('rat')
     await settle()
-    expect(list().hidden).toBe(false)
+    expect(list().listed).toBe(true)
   })
 
   it('closes the list with Escape, which goes no further, then runs on Enter', async () => {
@@ -139,7 +141,7 @@ describe('the query box', () => {
     type('ra')
     await settle()
     const esc = press('Escape')
-    expect([esc.prevented, esc.stopped, list().hidden]).toEqual([true, true, true])
+    expect([esc.prevented, esc.stopped, !list().listed]).toEqual([true, true, true])
     press('Enter')
     expect(runs).toBe(1)
     expect(press('Enter', { shiftKey: true }).prevented).toBe(false)
@@ -166,7 +168,7 @@ describe('the query box', () => {
     const failing: CompletionSource = { suggest: async (ctx) => { asked.push(ctx); return { items: [], failed: 'Prometheus did not answer' } } }
     const box = () => fakeRender(() => QueryBox({ store: 'prometheus', value, onChange: (v) => { value = v }, onRun: () => {}, source: failing, label: 'Query', placeholder: '', hint: '', debounceMs: 0 }))
     const e = { key: ' ', ctrlKey: true, keyCode: 32, nativeEvent: { isComposing: false }, preventDefault() {}, stopPropagation() {} }
-    ;(elementsOf(box(), (_p, t) => t === 'textarea')[0].props.onKeyDown as (e: unknown) => void)(e)
+    ;(elementsOf(box(), (_p, t) => t === Textarea)[0].props.onKeyDown as (e: unknown) => void)(e)
     box()
     await new Promise((r) => setTimeout(r, 5))
     const tree = box()

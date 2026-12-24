@@ -5,14 +5,21 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search, History, Waypoints } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { Search, History, Waypoints } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import Select from '@/components/ui/Select'
+import { Textarea } from '@/components/ui/TextField'
+import { ToggleButton } from '@/components/ui/ToggleButton'
 import { api } from '@/services/api'
 import type { LogSearchLine } from '@/services/api/types'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { formatBytes, highlightParts, keepsLines, logSearchRead, rangeOptions } from '@/utils/logSearch'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { moduleOn, traceStoreEnabledFor, traceTemplates } from '@/utils/features'
 import { useTraceReadsServed } from '@/hooks/useTraceReadsServed'
 import { consoleLineTraceId, withTraceId } from '@/utils/signalLinks'
@@ -169,8 +176,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
   }
 
   const sm = size === 'sm'
-  const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm'
-  const toggleSize = sm ? 'h-8 w-8 text-xs' : 'h-9 w-9 py-0 text-sm'
+  const buttonSize = sm ? 'xsmall' : 'small'
   const showPod = !pod
   const showContainer = !container
   const rangeLabel = (m: number) =>
@@ -180,11 +186,12 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
     <div className={sm ? 'min-w-0 space-y-2' : 'flex min-h-0 min-w-0 flex-col h-full'} data-testid="logsearch-view">
       <form
         onSubmit={onSubmit}
-        className={sm ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap items-end gap-4 pb-4 shrink-0 border-b border-slate-700'}
+        className={sm ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap items-end gap-4 pb-4 shrink-0 border-b border-stroke-neutral-subtle'}
       >
         {leading}
         {logql ? (
-          <textarea
+          <Textarea
+            mono
             data-testid="logsearch-logql-query"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -193,22 +200,22 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             spellCheck={false}
             placeholder={vl ? t('clusterView.logSearch.logsqlPlaceholder', '{k8s.container.name="api"} error') : t('clusterView.logSearch.logqlPlaceholder', '{} |= "error" | json | level="error"')}
             aria-label={vl ? t('clusterView.logSearch.logsqlLabel', 'LogsQL query') : t('clusterView.logSearch.logqlLabel', 'LogQL query')}
-            className={`${sm ? 'text-xs min-w-[140px]' : 'text-sm min-w-[260px]'} flex-1 field py-2 font-mono`}
+            className={`${sm ? 'min-w-[140px]' : 'min-w-[260px]'} flex-1`}
           />
         ) : (
-          <input
-            type="search"
+          <SearchInput
+            size="small"
             data-testid="logsearch-text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onValueChange={setText}
             maxLength={256}
             placeholder={regex ? t('clusterView.logSearch.regexPlaceholder', 'Regular expression (RE2)') : t('clusterView.logSearch.placeholder', 'Text in the line')}
             aria-label={t('clusterView.logSearch.textLabel', 'Search text')}
-            className={`${sm ? 'h-8 text-xs min-w-[140px]' : 'h-9 text-sm min-w-[260px]'} flex-1 field`}
+            className={`${sm ? 'min-w-[140px]' : 'min-w-[260px]'} flex-1`}
           />
         )}
-        <CustomDropdown
-          size={sm ? 'sm' : 'md'}
+        <Select
+          size={buttonSize}
           className={sm ? 'w-24' : 'min-w-[110px]'}
           testId="logsearch-range"
           value={String(minutes)}
@@ -217,57 +224,59 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         />
         <div className="flex items-center gap-1">
           {logqlAllowed && (
-            <button
-              type="button"
+            <ToggleButton
+              size={buttonSize}
               data-testid="logsearch-logql"
-              aria-pressed={logql}
+              pressed={logql}
+              onPressedChange={setLogql}
               title={vl
                 ? t('clusterView.logSearch.logsqlTitle', 'Write the query yourself in LogsQL (VictoriaLogs). The cluster and namespace filter is added to the query and its subqueries.')
                 : t('clusterView.logSearch.logqlTitle', 'Write the query yourself. The cluster and namespace matchers are added to every selector.')}
-              onClick={() => setLogql((v) => !v)}
-              className={`btn ${sm ? 'h-8 px-2 text-xs' : 'h-9 px-3 py-0 text-sm'} font-mono btn-secondary`}
+              className="font-mono"
             >
               {vl ? t('clusterView.logSearch.logsql', 'LogsQL') : t('clusterView.logSearch.logql', 'LogQL')}
-            </button>
+            </ToggleButton>
           )}
           {!logql && (
-          <button
-            type="button"
+          <ToggleButton
+            size={buttonSize}
             data-testid="logsearch-regex"
-            aria-pressed={regex}
+            pressed={regex}
+            onPressedChange={setRegex}
             title={t('clusterView.logSearch.regex', 'Regular expression')}
             aria-label={t('clusterView.logSearch.regex', 'Regular expression')}
-            onClick={() => setRegex((r) => !r)}
-            className={`btn px-0 ${toggleSize} font-mono btn-secondary`}
+            className="font-mono"
           >
             .*
-          </button>
+          </ToggleButton>
           )}
           {!logql && (
-          <button
-            type="button"
+          <ToggleButton
+            size={buttonSize}
             data-testid="logsearch-match-case"
-            aria-pressed={!ignoreCase}
+            pressed={!ignoreCase}
+            onPressedChange={(on) => setIgnoreCase(!on)}
             title={t('clusterView.logSearch.matchCase', 'Match case')}
             aria-label={t('clusterView.logSearch.matchCase', 'Match case')}
-            onClick={() => setIgnoreCase((c) => !c)}
-            className={`btn px-0 ${toggleSize} font-mono btn-secondary`}
+            className="font-mono"
           >
             Aa
-          </button>
+          </ToggleButton>
           )}
         </div>
-        <button
+        <ActionButton
           type="submit"
+          variant="brandSolid"
+          size={buttonSize}
           data-testid="logsearch-submit"
           disabled={busy}
-          className={`btn btn-primary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
+          loading={busy}
+          prefixIcon={<Search className={sm ? 'w-3 h-3' : 'w-4 h-4'} />}
         >
-          <Search className={sm ? 'w-3 h-3' : 'w-4 h-4'} />
           {t('clusterView.logSearch.search', 'Search')}
-        </button>
+        </ActionButton>
       </form>
-      <p className={`text-xs text-slate-500 ${sm ? '' : 'mt-3'}`} data-testid="logsearch-summary">
+      <p className={`text-xs text-fg-neutral-subtle ${sm ? '' : 'mt-3'}`} data-testid="logsearch-summary">
         {submitted && !busy && !error
           ? (vl
               ? t('clusterView.logSearch.summaryNoBytes', '{{count}} lines from the last {{range}}.', {
@@ -283,12 +292,12 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         {t('clusterView.logSearch.notice', 'Lines come from the log store, including pods that are gone. Each search is recorded in the audit log.')}
       </p>
       {effective && !error && (
-        <p className="mt-1 font-mono text-[11px] text-slate-400 break-all" data-testid="logsearch-effective">
+        <p className="mt-1 font-mono text-t1 text-fg-neutral-muted break-all" data-testid="logsearch-effective">
           {t('clusterView.logSearch.effective', 'Sent: {{query}}', { query: effective })}
         </p>
       )}
       {warnings.length > 0 && !error && (
-        <p className="mt-1 text-xs text-notice-text-warning whitespace-pre-wrap" data-testid="logsearch-warnings">
+        <p className="mt-1 text-xs text-fg-warning-contrast whitespace-pre-wrap" data-testid="logsearch-warnings">
           {t('clusterView.logSearch.warnings', 'The store warned about this read:\n{{warnings}}', { warnings: warnings.join('\n') })}
         </p>
       )}
@@ -298,16 +307,16 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         tabIndex={0}
         className={`${
           sm
-            ? 'bg-slate-900 border border-hairline rounded-xl p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto'
-            : 'flex-1 min-h-0 bg-slate-900 border border-hairline rounded-xl p-4 mt-3 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto'
-        } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400`}
+            ? 'bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl p-3 font-mono text-xs text-fg-neutral max-h-[400px] overflow-auto'
+            : 'flex-1 min-h-0 bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl p-4 mt-3 font-mono text-sm text-fg-neutral overflow-x-auto overflow-y-auto'
+        } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring`}
       >
         {error ? (
-          <p className="text-red-400 whitespace-pre-wrap" data-testid="logsearch-error">{error}</p>
+          <ResultSection size="small" tone="critical" data-testid="logsearch-error" title={<span className="whitespace-pre-wrap">{error}</span>} />
         ) : busy && lines.length === 0 ? (
-          <p className="text-slate-500">{t('clusterView.logSearch.searching', 'Searching...')}</p>
+          <LoadingSection size={24} label={t('clusterView.logSearch.searching', 'Searching…')} />
         ) : lines.length === 0 ? (
-          <p className="text-slate-500" data-testid="logsearch-empty">{t('clusterView.logSearch.noLines', 'No lines in this range.')}</p>
+          <ResultSection size="small" data-testid="logsearch-empty" title={t('clusterView.logSearch.noLines', 'No lines in this range.')} />
         ) : (
           <ul className="space-y-0.5">
             {lines.map((l, i) => {
@@ -315,40 +324,42 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
               const inKubeast = kubeastTraceId(l)
               return (
                 <li key={`${l.ts}-${i}`} data-testid="logsearch-line" className="flex gap-3">
-                  <span className="shrink-0 text-slate-500 tabular-nums" title={absoluteTitle(l.ts)}>{formatTime(l.ts)}</span>
-                  {showPod && <span className="shrink-0 text-slate-300" data-testid="logsearch-line-pod">{l.pod}</span>}
-                  {showContainer && <span className="shrink-0 text-slate-400">{l.container}</span>}
+                  <span className="shrink-0 text-fg-neutral-subtle tabular-nums" title={absoluteTitle(l.ts)}>{formatTime(l.ts)}</span>
+                  {showPod && <span className="shrink-0 text-fg-neutral" data-testid="logsearch-line-pod">{l.pod}</span>}
+                  {showContainer && <span className="shrink-0 text-fg-neutral-muted">{l.container}</span>}
                   <span className="min-w-0 whitespace-pre-wrap wrap-break-word" data-testid="logsearch-line-text">
                     {highlightParts(l.line, submitted?.q ?? '', submitted?.regex ?? false, submitted?.ignoreCase ?? false).map((p, j) =>
                       p.match ? (
-                        <mark key={j} className="bg-amber-500/30 text-amber-200 rounded-sm">{p.text}</mark>
+                        <mark key={j} className="bg-bg-warning-solid/30 text-fg-warning-strong rounded-sm">{p.text}</mark>
                       ) : (
                         <span key={j}>{p.text}</span>
                       ),
                     )}
                   </span>
                   {inKubeast ? (
-                    <Link
+                    <LinkButton
+                      size="xs"
                       to={{ pathname: location.pathname, search: withTraceId(location.search, inKubeast), hash: location.hash }}
                       data-testid="logsearch-line-trace"
                       title={t('clusterView.logSearch.traceKubeastTitle', 'Open trace {{id}} in Kubeast', { id: inKubeast })}
-                      className="shrink-0 self-start ml-auto inline-flex items-center gap-1 text-primary-400 hover:text-primary-300"
+                      className="shrink-0 self-start ml-auto inline-flex items-center gap-1"
                     >
                       <Waypoints className="w-3 h-3" />
                       {t('clusterView.logSearch.trace', 'Trace')}
-                    </Link>
+                    </LinkButton>
                   ) : href && (
-                    <a
+                    <LinkButton
+                      size="xs"
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="logsearch-line-trace"
                       title={t('clusterView.logSearch.traceTitle', 'Open trace {{id}} in a new tab', { id: l.traceId })}
-                      className="shrink-0 self-start ml-auto inline-flex items-center gap-1 text-primary-400 hover:text-primary-300"
+                      className="shrink-0 self-start ml-auto inline-flex items-center gap-1"
                     >
                       <Waypoints className="w-3 h-3" />
                       {t('clusterView.logSearch.trace', 'Trace')}
-                    </a>
+                    </LinkButton>
                   )}
                 </li>
               )
@@ -357,16 +368,16 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         )}
       </div>
       {truncated && !error && submitted && oldest && (
-        <button
-          type="button"
+        <ActionButton
+          size={buttonSize}
           data-testid="logsearch-older"
           disabled={busy}
+          loading={busy}
           onClick={() => void run(submitted, oldest)}
-          className={`btn btn-secondary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
+          prefixIcon={<History className={sm ? 'w-3 h-3' : 'w-4 h-4'} />}
         >
-          <History className={sm ? 'w-3 h-3' : 'w-4 h-4'} />
           {t('clusterView.logSearch.older', 'Load older')}
-        </button>
+        </ActionButton>
       )}
     </div>
   )

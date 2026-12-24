@@ -7,6 +7,8 @@ import { readPodPageSince } from '@/services/podPageRead'
 import { unlessRefused } from '@/services/queryDefaults'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { Tx } from './DetailCommon'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Divider } from '@/components/ui/Divider'
 
 export type ServerPodFilter = Omit<PodPageParams, 'offset' | 'limit'>
 
@@ -86,23 +88,24 @@ export function pagerNav(page: number, pageSize: number, total: number, setPage:
   const start = (page - 1) * pageSize + 1
   const end = Math.min(page * pageSize, total)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1 border-t border-hairline mt-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-neutral-muted mt-2">
+      <Divider className="w-full" />
       <span>{start}-{end} / {total}</span>
       <div className="flex gap-1">
-        <button
-          type="button"
+        <ActionButton
+          size="tiny"
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page <= 1}
-          className="btn-row px-2 min-h-6 py-0.5"
+          className="min-h-6"
         >
-          <Tx>Prev</Tx></button>
-        <button
-          type="button"
+          <Tx>Prev</Tx></ActionButton>
+        <ActionButton
+          size="tiny"
           onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           disabled={page >= totalPages}
-          className="btn-row px-2 min-h-6 py-0.5"
+          className="min-h-6"
         >
-          <Tx>Next</Tx></button>
+          <Tx>Next</Tx></ActionButton>
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import type { NodeBoxRow } from '@/services/api'
@@ -19,7 +19,6 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
   // Cluster View shows one namespace: a list in the address is read as all namespaces and taken out of it
   const [selectedNamespace, setSelectedNamespace] = useNamespaceParam({ multi: false })
   const [isNamespaceDropdownOpen, setIsNamespaceDropdownOpen] = useState(false)
-  const namespaceDropdownRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState<string>('')
   // ?node=, ?nodePage= and ?pod= keep the node's own view, so a reload or a link opens it again; other parameters stay.
   // Opening and closing it push a history entry, so Back returns to every node; a page turned replaces the entry.
@@ -61,8 +60,6 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
   const [execCommand, setExecCommand] = useState<string>('/bin/sh')
   const [isExecContainerDropdownOpen, setIsExecContainerDropdownOpen] = useState(false)
   const [isExecShellDropdownOpen, setIsExecShellDropdownOpen] = useState(false)
-  const execContainerDropdownRef = useRef<HTMLDivElement>(null)
-  const execShellDropdownRef = useRef<HTMLDivElement>(null)
 
   const [podContextMenu, setPodContextMenu] = useState<PodContextMenuPosition | null>(null)
   const [deleteTargetPod, setDeleteTargetPod] = useState<NodeBoxRow | null>(null)
@@ -101,7 +98,6 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
     tr, locale, emptyValue,
     selectedNamespace, setSelectedNamespace,
     isNamespaceDropdownOpen, setIsNamespaceDropdownOpen,
-    namespaceDropdownRef,
     searchQuery, setSearchQuery,
     nodeView, openNodeView, setNodeViewPage, moveNodeView, closeNodeView,
     selectedPod, setSelectedPod,
@@ -113,7 +109,6 @@ export function ClusterViewProvider({ children }: { children: ReactNode }) {
     execCommand, setExecCommand,
     isExecContainerDropdownOpen, setIsExecContainerDropdownOpen,
     isExecShellDropdownOpen, setIsExecShellDropdownOpen,
-    execContainerDropdownRef, execShellDropdownRef,
     podContextMenu, setPodContextMenu,
     deleteTargetPod,
     deleteError, setDeleteError,

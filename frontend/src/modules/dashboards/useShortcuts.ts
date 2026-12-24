@@ -17,7 +17,7 @@ export function useShortcuts(scope: Scope, handlers: Partial<Record<Shortcut, ()
     if (!enabled || typeof window === 'undefined') return
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      if (document.querySelector(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')) return
       const typing = typingIn(e.target as HTMLElement | null)
       const h = latest.current
       const waiting = Date.now() - armedAt.current < SEQUENCE_MS ? armedKey.current : null

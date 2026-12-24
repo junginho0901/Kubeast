@@ -32,7 +32,7 @@ describe('the editor page', () => {
   const page = read('DashboardEditor.tsx')
 
   it('shows the open button to who may change the dashboard, in the settings tab', () => {
-    expect(page).toMatch(/\{mayChange && <div className="mt-4"><button[^\n]*editor-json-open/)
+    expect(page).toMatch(/\{mayChange && <div className="mt-4"><ActionButton[^\n]*editor-json-open/)
     expect(page).toContain('{jsonOpen && <JsonEditor doc={doc} onApply={applyJson}')
   })
 

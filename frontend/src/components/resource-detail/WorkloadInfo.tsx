@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useCanI } from '@/hooks/useCanCreate'
 import { deleteTarget } from './crDetail'
 import { useTranslation } from 'react-i18next'
-import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, SectionLoading } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { ResourceLink } from './ResourceLink'
 import { boolText, formatToleration } from './workload-info/workloadInfoFormatters'
@@ -25,6 +25,8 @@ import WorkloadDialogs from './workload-info/WorkloadDialogs'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
 import WorkloadLogsSection from './WorkloadLogsSection'
 import DiagnosisSection from './diagnosis/DiagnosisSection'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 interface Props {
   name: string
@@ -115,7 +117,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
   const canSuspend = useCanI('resource.cronjob.suspend', 'patch', isCronJob ? { group: 'batch', resource: 'cronjobs', namespace, name } : undefined)
   const canTrigger = useCanI('resource.cronjob.trigger', 'create', isCronJob ? { group: 'batch', resource: 'jobs', namespace } : undefined)
 
-  if (isLoading && needsDescribe) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading && needsDescribe) return <SectionLoading label={tr('common.loading', 'Loading…')} />
 
   return (
     <div className="space-y-4">
@@ -133,13 +135,13 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
       />
 
       <InfoSection title="Basic info" actions={isRollbackKind && mayRollback && !writesBlocked ? (
-        <button
+        <ActionButton
           data-testid="workload-rollback"
           onClick={() => { rollbackMut.reset(); setRollbackDialogOpen(true) }}
-          className="btn-row"
+          size="xsmall"
         >
           {tr('rollback.title', 'Rollback')}
-        </button>
+        </ActionButton>
       ) : undefined}>
         <div className="space-y-2">
           <InfoRow label="Kind" value={kind} />
@@ -206,7 +208,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
       {selectorExpressions.length > 0 && (
         <InfoSection title="Selector expressions">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {selectorExpressions.map((expr: any, idx: number) => (
               <div key={`${expr.key || 'expr'}-${idx}`}>
                 {expr.key || '-'} {expr.operator || '-'} {Array.isArray(expr.values) && expr.values.length > 0 ? expr.values.join(', ') : ''}
@@ -236,10 +238,10 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
       {/* STS volumeClaimTemplates: verified — shows name / storage class / access modes / size */}
       {isStatefulSet && volumeClaimTemplates.length > 0 && (
         <InfoSection title="Volume claim templates">
-          <div className="space-y-2 text-xs text-slate-200">
+          <div className="space-y-2 text-xs text-fg-neutral">
             {volumeClaimTemplates.map((vct: any, idx: number) => (
-              <div key={`${vct.name || 'vct'}-${idx}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1 break-words">
-                <div className="font-medium text-ink">{vct.name || '-'}</div>
+              <div key={`${vct.name || 'vct'}-${idx}`} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 space-y-1 break-words">
+                <div className="font-medium text-fg-neutral">{vct.name || '-'}</div>
                 <div>StorageClass: {vct.storage_class_name || vct.spec?.storageClassName || '-'}</div>
                 <div>
                   Access modes: {(() => {
@@ -263,7 +265,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
       {tolerations.length > 0 && (
         <InfoSection title="Tolerations">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {tolerations.map((tol: any, idx: number) => (
               <div key={`${tol.key || 'tol'}-${idx}`}>{formatToleration(tol)}</div>
             ))}
@@ -305,21 +307,21 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         <InfoSection
           title="Log search"
           actions={
-            <button
-              type="button"
+            <LinkButton
               data-testid="workload-logsearch-toggle"
               aria-expanded={logSearchOpen}
               onClick={() => setLogSearchOpen((o) => !o)}
-              className="link-button inline-flex min-h-6 items-center text-xs whitespace-nowrap"
+              size="xs"
+              className="inline-flex min-h-6 items-center whitespace-nowrap"
             >
               {logSearchOpen ? tr('clusterView.logSearch.hide', 'Hide') : tr('clusterView.logSearch.open', 'Search logs')}
-            </button>
+            </LinkButton>
           }
         >
           {logSearchOpen ? (
             <LogSearchView size="sm" namespace={namespace} workload={{ kind, name }} />
           ) : (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-fg-neutral-subtle">
               {tr('clusterView.logSearch.workloadHint', "Search this {{kind}}'s pods in the log store, including pods that are gone.", { kind })}
             </p>
           )}

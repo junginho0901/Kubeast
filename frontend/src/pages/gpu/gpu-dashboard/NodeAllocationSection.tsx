@@ -4,13 +4,16 @@
 // 노드 row 클릭 시 ResourceDetail 열기. xl 그리드의 col-span-2 위치.
 
 import { Link } from 'react-router-dom'
-import { Server, ArrowRight } from 'lucide-react'
+import { Server, ArrowRight } from '@/components/ui/icons'
 import { nodeStatusBadge, nodeStatusParts } from '@/utils/nodeStatus'
 import type { GPUNodeVendor } from '@/services/api'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { nodeVendorText } from '../gpuNumbers'
 import { openOnPress } from '@/components/openOnPress'
+import { Badge } from '@/components/ui/Badge'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { Card } from '@/components/ui/Card'
 
 // Nodes per page of the section: the dashboard scrolls, so a fixed count (as the drawers' tables) rather than a fit
 const NODE_ALLOCATION_PER_PAGE = 10
@@ -37,23 +40,23 @@ interface Props {
 export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotReadyCount, openDetail, tr }: Props) {
   const { items: pagedNodes, page, totalPages, total, setPage } = usePagedItems(nodeAllocation, NODE_ALLOCATION_PER_PAGE)
   return (
-    <div className="card xl:col-span-2">
+    <Card className="lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Server className="h-4 w-4 text-slate-400" />
-          <h2 className="text-lg font-semibold text-ink">
-            {tr('gpuDashboardPage.nodeAllocation.title', 'Node GPU allocation')}
+          <Server className="h-4 w-4 text-fg-neutral-muted" />
+          <h2 className="text-section-title text-fg-neutral">
+            {tr('gpuDashboardPage.nodeAllocation.title', 'GPU allocation by Node')}
           </h2>
-          <span className="badge badge-neutral" data-testid="gpu-node-readiness">
-            <span>{nodeReadyCount} {tr('gpuDashboardPage.nodeAllocation.ready', 'ready')}
+          <Badge data-testid="gpu-node-readiness">
+            <span>{nodeReadyCount} {tr('gpuDashboardPage.nodeAllocation.ready', 'Ready')}
               {nodeNotReadyCount > 0 && (
-                <span className="text-red-400"> / {nodeNotReadyCount} {tr('gpuDashboardPage.nodeAllocation.notReady', 'not ready')}</span>
+                <span className="text-fg-critical"> / {nodeNotReadyCount} {tr('gpuDashboardPage.nodeAllocation.notReady', 'Not ready')}</span>
               )}</span>
-          </span>
+          </Badge>
         </div>
         <Link
           to="/gpu/nodes"
-          className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-ink transition-colors"
+          className="inline-flex items-center gap-1 text-xs text-fg-neutral-muted hover:text-fg-neutral transition-colors"
         >
           {tr('gpuDashboardPage.viewAll', 'View all')}
           <ArrowRight className="h-3 w-3" />
@@ -71,33 +74,26 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
                 key={node.name}
                 data-testid="gpu-node-allocation"
                 data-node={node.name}
-                className="rounded-lg px-3 py-3 cursor-pointer hover:bg-slate-700/30 transition-colors"
+                className="rounded-lg px-3 py-3 cursor-pointer hover:bg-bg-neutral-weak/30 transition-colors"
                 {...openOnPress(() => openDetail({ kind: 'Node', name: node.name }), { button: true })}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="text-sm font-medium text-ink break-all">{node.name}</span>
+                    <span className="text-sm font-medium text-fg-neutral break-all">{node.name}</span>
                     {nodeStatusParts(node.status).map((part) => (
-                      <span key={part} className={`badge ${nodeStatusBadge(part)}`}>{part}</span>
+                      <Badge key={part} tone={nodeStatusBadge(part)}>{part}</Badge>
                     ))}
                   </div>
                   {/* each company's GPUs of the node: its name (unless the model starts with it), model and memory */}
-                  <span className="text-xs text-slate-400 break-words" data-testid="gpu-node-allocation-models">
+                  <span className="text-xs text-fg-neutral-muted break-words" data-testid="gpu-node-allocation-models">
                     {(node.gpu_vendors ?? []).map((v) => nodeVendorText(v, tr('common.unknown', 'Unknown'))).join(' / ')}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="progress flex-1 h-2.5">
-                    <div
-                      className={`h-full rounded-full transition-all motion-reduce:transition-none ${
-                        usedPct >= 80 ? 'bg-red-500' : usedPct >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'
-                      }`}
-                      style={{ width: `${Math.min(usedPct, 100)}%` }}
-                    />
-                  </div>
-                  <span className="text-xs font-mono text-slate-300 whitespace-nowrap" data-testid="gpu-node-allocation-value">
+                  <ProgressBar aria-label={node.name} className="flex-1 h-2.5" value={usedPct} tone={usedPct >= 80 ? 'critical' : usedPct >= 50 ? 'warning' : 'brand'} />
+                  <span className="text-xs font-mono text-fg-neutral whitespace-nowrap" data-testid="gpu-node-allocation-value">
                     {node.gpu_used}/{node.gpu_allocatable}
-                    <span className="text-slate-500 ml-1">({usedPct}%)</span>
+                    <span className="text-fg-neutral-subtle ml-1">({usedPct}%)</span>
                   </span>
                 </div>
               </div>
@@ -109,8 +105,8 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
         </div>
         </>
       ) : (
-        <p className="text-sm text-slate-400">{tr('gpuDashboardPage.nodeAllocation.empty', 'No GPU nodes available.')}</p>
+        <p className="text-sm text-fg-neutral-muted">{tr('gpuDashboardPage.nodeAllocation.empty', 'No GPU nodes available.')}</p>
       )}
-    </div>
+    </Card>
   )
 }

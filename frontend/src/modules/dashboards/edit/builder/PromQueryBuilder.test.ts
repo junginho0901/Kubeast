@@ -8,6 +8,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 import PromQueryBuilder from './PromQueryBuilder'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import SearchPicker from '../SearchPicker'
 import { filterPickerItems, pickerMove } from '../pickerList'
 import { useDebounced } from '../useDebounced'
@@ -31,13 +32,22 @@ const draw = (value: string, extra: Record<string, unknown> = {}) =>
   fakeRender(() => PromQueryBuilder({ value, onChange: () => {}, onRun: () => {}, source, completion, ...extra }))
 const byId = (tree: unknown, id: string) => elementsOf(tree, (p) => p['data-testid'] === id || p.testId === id)
 
+// the Builder | Code switch: its chosen value and its two segments
+const modeSwitch = (tree: unknown) => {
+  const [el] = elementsOf(tree, (_p, type) => type === SegmentedControl)
+  const props = (el as unknown as { props: { value: string; onValueChange: (v: string) => void; options: { value: string; disabled?: boolean; testId?: string }[] } }).props
+  const [builder, code] = props.options
+  expect([builder.testId, code.testId]).toEqual(['prom-builder-mode-builder', 'prom-builder-mode-code'])
+  return { ...props, builder, code }
+}
+
 describe('the query builder as it opens', () => {
   it('shows the form for a query it holds, with the mode switch on Builder', () => {
     const tree = draw('sum(rate(x_total[5m]))')
     expect(byId(tree, 'prom-builder-form')).toHaveLength(1)
     expect(byId(tree, 'prom-builder-code')).toHaveLength(0)
     expect(byId(tree, 'prom-builder-unsupported')).toHaveLength(0)
-    expect(byId(tree, 'prom-builder-mode-builder')[0].props['aria-pressed']).toBe(true)
+    expect(modeSwitch(tree).value).toBe('builder')
     expect(textsOf(byId(tree, 'prom-builder-query')[0])).toEqual(['sum(rate(x_total[5m]))'])
   })
 
@@ -53,8 +63,8 @@ describe('the query builder as it opens', () => {
     expect(byId(tree, 'prom-builder-code')).toHaveLength(1)
     const note = byId(tree, 'prom-builder-unsupported')[0]
     expect(note.props['data-code']).toBe('subquery')
-    expect(byId(tree, 'prom-builder-mode-builder')[0].props.disabled).toBe(true)
-    expect(byId(tree, 'prom-builder-mode-code')[0].props['aria-pressed']).toBe(true)
+    expect(modeSwitch(tree).builder.disabled).toBe(true)
+    expect(modeSwitch(tree).value).toBe('code')
   })
 
   it('shows the code box when the mode asked is code, whatever the query', () => {
@@ -66,7 +76,7 @@ describe('the query builder as it opens', () => {
   it('tells the editor which mode was asked for', () => {
     const asked: string[] = []
     const tree = draw('up', { mode: 'builder', onModeChange: (m: string) => asked.push(m) })
-    ;(byId(tree, 'prom-builder-mode-code')[0].props.onClick as () => void)()
+    modeSwitch(tree).onValueChange('code')
     expect(asked).toEqual(['code'])
   })
 
@@ -98,9 +108,10 @@ describe('the search list', () => {
 
   it('draws closed with its placeholder, then the picked item', () => {
     const closed = (value: string) => fakeRender(() => SearchPicker({ items, value, onPick: () => {}, placeholder: 'Pick', searchPlaceholder: 's', ariaLabel: 'Metric', emptyText: 'none', testId: 'p' }))
-    expect(textsOf(byId(closed(''), 'p')[0])).toEqual(['Pick'])
-    expect(textsOf(byId(closed('http_cpu_wait'), 'p')[0])).toEqual(['http_cpu_wait'])
-    expect(byId(closed(''), 'p')[0].props['aria-expanded']).toBe(false)
+    // the closed field is a FieldButton: an empty value shows the placeholder
+    expect(byId(closed(''), 'p')[0].props).toMatchObject({ value: '', placeholder: 'Pick' })
+    expect(byId(closed('http_cpu_wait'), 'p')[0].props.value).toBe('http_cpu_wait')
+    expect(byId(closed(''), 'p')[0].props.open).toBe(false)
   })
 })
 

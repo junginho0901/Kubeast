@@ -4,10 +4,12 @@
 // 기본 표시되는 정보 (Kind / State / Node / Created at + container 목록 + Health).
 // 컨테이너 검색 입력은 사용자 모달 안에서만 의미가 있어 부모가 state 관리.
 
-import { CheckCircle, XCircle, Search, X } from 'lucide-react'
+import { CheckCircle, XCircle } from '@/components/ui/icons'
 import { getPodHealth, getHealthIcon } from './podHealth'
 import type { PodDetail } from './types'
 import { formatTime, utcTitle } from '@/utils/time'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
 
 interface Props {
   pod: PodDetail
@@ -39,20 +41,20 @@ export function PodSummaryTab({
       {/* 기본 정보 */}
       <div className="grid grid-cols-2 gap-x-5 gap-y-3 text-sm">
         <div>
-          <p className="text-xs text-slate-400">{tr('clusterView.summary.kind', 'Kind')}</p>
-          <p className="text-ink font-medium">{tr('clusterView.summary.kindPod', 'Pod')}</p>
+          <p className="text-xs text-fg-neutral-muted">{tr('clusterView.summary.kind', 'Kind')}</p>
+          <p className="text-fg-neutral font-medium">{tr('clusterView.summary.kindPod', 'Pod')}</p>
         </div>
         <div>
-          <p className="text-xs text-slate-400">{tr('clusterView.summary.state', 'State')}</p>
-          <p className="text-ink font-medium">{health.reason}</p>
+          <p className="text-xs text-fg-neutral-muted">{tr('clusterView.summary.state', 'State')}</p>
+          <p className="text-fg-neutral font-medium">{health.reason}</p>
         </div>
         <div>
-          <p className="text-xs text-slate-400">{tr('clusterView.summary.node', 'Node')}</p>
-          <p className="text-ink font-medium break-all">{pod.node || emptyValue}</p>
+          <p className="text-xs text-fg-neutral-muted">{tr('clusterView.summary.node', 'Node')}</p>
+          <p className="text-fg-neutral font-medium break-all">{pod.node || emptyValue}</p>
         </div>
         <div>
-          <p className="text-xs text-slate-400">{tr('clusterView.summary.createdAt', 'Created at')}</p>
-          <p className="text-ink font-medium">
+          <p className="text-xs text-fg-neutral-muted">{tr('clusterView.summary.createdAt', 'Created at')}</p>
+          <p className="text-fg-neutral font-medium">
             {pod.created_at ? <span title={utcTitle(pod.created_at)}>{formatTime(pod.created_at)}</span> : emptyValue}
           </p>
         </div>
@@ -61,55 +63,43 @@ export function PodSummaryTab({
       {/* 컨테이너 상태 */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-semibold text-ink">
+          <h3 className="text-section-title text-fg-neutral">
             {tr('clusterView.containers.title', 'Container state')}
           </h3>
         </div>
         {/* 컨테이너 검색창 */}
         {pod.containers && pod.containers.length > 0 && (
-          <div className="relative mb-3">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder={tr('clusterView.containers.searchPlaceholder', 'Search containers...')}
-              value={containerSearchQuery}
-              onChange={(e) => onContainerSearchChange(e.target.value)}
-              className="field w-full pl-10 pr-10"
-            />
-            {containerSearchQuery && (
-              <button
-                onClick={() => onContainerSearchChange('')}
-                className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
-                aria-label={tr('common.clearSearch', 'Clear the search')}
-              >
-                <X className="w-4 h-4 text-slate-400" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            aria-label={tr('clusterView.containers.searchPlaceholder', 'Search containers…')}
+            placeholder={tr('clusterView.containers.searchPlaceholder', 'Search containers…')}
+            value={containerSearchQuery}
+            onValueChange={onContainerSearchChange}
+            className="mb-3 w-full"
+          />
         )}
-        <div className="divide-y divide-slate-700/70">
+        <div className="divide-y divide-stroke-neutral-subtle/70">
           {filteredContainers.length > 0 ? (
             filteredContainers.map((container) => {
               // state 객체에서 상태 추출
               let stateText = tr('clusterView.containers.state.unknown', 'Unknown')
-              let stateColor = 'text-slate-400'
+              let stateColor = 'text-fg-neutral-muted'
 
               if (container.state && typeof container.state === 'object') {
                 const state = container.state as any
                 if (state.running) {
                   stateText = tr('clusterView.containers.state.running', 'Running')
-                  stateColor = 'text-green-400'
+                  stateColor = 'text-fg-positive'
                 } else if (state.waiting) {
                   stateText = tr('clusterView.containers.state.waiting', 'Waiting: {{reason}}', {
                     reason: state.waiting.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
                   })
-                  stateColor = 'text-yellow-400'
+                  stateColor = 'text-fg-warning'
                 } else if (state.terminated) {
                   stateText = tr('clusterView.containers.state.terminated', 'Terminated: {{reason}} (exit code: {{code}})', {
                     reason: state.terminated.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
                     code: state.terminated.exit_code ?? emptyValue,
                   })
-                  stateColor = 'text-red-400'
+                  stateColor = 'text-fg-critical'
                 }
               }
 
@@ -118,19 +108,19 @@ export function PodSummaryTab({
                   <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2 min-w-0">
                       {container.ready ? (
-                        <CheckCircle className="w-5 h-5 shrink-0 text-green-400" />
+                        <CheckCircle className="w-5 h-5 shrink-0 text-fg-positive" />
                       ) : (
-                        <XCircle className="w-5 h-5 shrink-0 text-red-400" />
+                        <XCircle className="w-5 h-5 shrink-0 text-fg-critical" />
                       )}
-                      <span className="text-sm font-medium text-ink break-all">{container.name}</span>
+                      <span className="text-sm font-medium text-fg-neutral break-all">{container.name}</span>
                     </div>
                     <span className={`text-sm break-words ${stateColor}`}>{stateText}</span>
                   </div>
-                  <p className="text-sm text-slate-400 truncate" title={container.image}>
+                  <p className="text-sm text-fg-neutral-muted truncate" title={container.image}>
                     {tr('clusterView.containers.imageLabel', 'Image')}: {container.image}
                   </p>
                   {container.restart_count > 0 && (
-                    <p className="text-sm text-yellow-400 mt-1">
+                    <p className="text-sm text-fg-warning mt-1">
                       {tr('clusterView.containers.restartsLabel', 'Restarts')}: {container.restart_count}
                     </p>
                   )}
@@ -138,25 +128,23 @@ export function PodSummaryTab({
               )
             })
           ) : (
-            <div className="state py-8">
-              <p className="text-slate-400">
-                {containerSearchQuery
-                  ? tr('common.noSearchResults', 'No results found.')
-                  : tr('clusterView.containers.none', 'No containers')}
-              </p>
-            </div>
+            <ResultSection size="small"
+              title={containerSearchQuery
+                ? tr('common.noSearchResults', 'No results found.')
+                : tr('clusterView.containers.none', 'No containers.')}
+            />
           )}
         </div>
       </div>
 
       {/* Health */}
       <div>
-        <h3 className="text-lg font-semibold text-ink mb-3">
+        <h3 className="text-section-title text-fg-neutral mb-3">
           {tr('clusterView.health.title', 'Health')}
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           {getHealthIcon(health.level, health.reason)}
-          <span className="text-ink font-medium">{health.reason}</span>
+          <span className="text-fg-neutral font-medium">{health.reason}</span>
         </div>
       </div>
     </div>

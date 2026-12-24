@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, ConditionsTable, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { ResourceLink } from './ResourceLink'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { VPA_POLICY_EXTRA_HEAD, vpaEvictionText, vpaPolicyExtraRows, vpaRecommendersText, vpaStartupBoostText, vpaValue } from './vpaDetail'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -55,13 +56,13 @@ export default function VPAInfo({ name, namespace }: Props) {
   } : null
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const containerPolicies: any[] = desc.container_policies || []
@@ -73,7 +74,7 @@ export default function VPAInfo({ name, namespace }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Mode" value={desc.update_mode || '-'} color="default" />
         <SummaryBadge
           label="Provided"
@@ -82,7 +83,7 @@ export default function VPAInfo({ name, namespace }: Props) {
         />
         <SummaryBadge label="CPU" value={desc.cpu_target || '-'} color="default" />
         <SummaryBadge label="Memory" value={desc.memory_target || '-'} color="default" />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -137,8 +138,8 @@ export default function VPAInfo({ name, namespace }: Props) {
       {containerPolicies.length > 0 && (
         <InfoSection title="Container policies">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px] max-sm:min-w-[942px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px] max-sm:min-w-[942px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[17%]">Container</Th>
                   <Th className="text-left py-2 w-[11%]">Mode</Th>
@@ -147,10 +148,10 @@ export default function VPAInfo({ name, namespace }: Props) {
                   <Th className="text-left py-2 w-[19%]">Min allowed</Th>
                   <Th className="text-left py-2 w-[19%]">Max allowed</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {containerPolicies.map((cp: any, idx: number) => (
-                  <tr key={idx} className="text-slate-200">
+                  <tr key={idx} className="text-fg-neutral">
                     <td className="py-2 pr-2 align-top break-all whitespace-normal">{cp.container_name || '-'}</td>
                     <td className="py-2 pr-2 align-top">{cp.mode || '-'}</td>
                     <td className="py-2 pr-2 align-top break-all whitespace-normal">
@@ -165,25 +166,25 @@ export default function VPAInfo({ name, namespace }: Props) {
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           {policyExtras.length > 0 && (
             <div className="overflow-x-auto mt-3">
-              <table className="w-full text-xs table-fixed min-w-[640px] max-sm:min-w-[1067px]">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[640px] max-sm:min-w-[1067px]">
+                <TableHead>
                   <tr>
                     {VPA_POLICY_EXTRA_HEAD.map((h, i) => <Th key={h} className={`text-left py-2 ${['w-[15%]', 'w-[13%]', 'w-[13%]', 'w-[17%]', 'w-[17%]', 'w-[25%]'][i]}`}>{h}</Th>)}
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {policyExtras.map((row, idx) => (
-                    <tr key={idx} className="text-slate-200">
+                    <tr key={idx} className="text-fg-neutral">
                       {row.map((cell, i) => <td key={i} className="py-2 pr-2 align-top break-all whitespace-normal">{cell}</td>)}
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </InfoSection>
@@ -193,8 +194,8 @@ export default function VPAInfo({ name, namespace }: Props) {
       {recommendations.length > 0 && (
         <InfoSection title="Recommendations">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px] max-sm:min-w-[889px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px] max-sm:min-w-[889px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[18%]">Container</Th>
                   <Th className="text-left py-2 w-[18%]">Lower bound</Th>
@@ -202,10 +203,10 @@ export default function VPAInfo({ name, namespace }: Props) {
                   <Th className="text-left py-2 w-[18%]">Upper bound</Th>
                   <Th className="text-left py-2 w-[28%]">Uncapped target</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {recommendations.map((rec: any, idx: number) => (
-                  <tr key={idx} className="text-slate-200">
+                  <tr key={idx} className="text-fg-neutral">
                     <td className="py-2 pr-2 align-top break-all whitespace-normal">{rec.container_name || '-'}</td>
                     <td className="py-2 pr-2 align-top break-all whitespace-normal">{formatResourceMap(rec.lower_bound)}</td>
                     <td className="py-2 pr-2 align-top break-all whitespace-normal font-medium">{formatResourceMap(rec.target)}</td>
@@ -213,8 +214,8 @@ export default function VPAInfo({ name, namespace }: Props) {
                     <td className="py-2 pr-2 align-top break-all whitespace-normal">{formatResourceMap(rec.uncapped_target)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}

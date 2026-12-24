@@ -5,13 +5,18 @@
 import { useMemo, useRef, useState } from 'react'
 import { useAIContext } from '@/hooks/useAIContext'
 import { podLogTail, type PodLogRead } from '@/components/resource-detail/podLogTail'
-import { Search, X, ChevronDown, Check } from 'lucide-react'
+import { Check } from '@/components/ui/icons'
 import { LogFilesView, LogSourceToggle, type LogSource } from '@/components/LogFilesView'
 import { LogSearchView } from '@/components/LogSearchView'
 import PodLogView from '@/components/logs/PodLogView'
 import { useLogSearchAvailable } from '@/hooks/useLogSearchAvailable'
 import { useLogFilesAvailable } from '@/hooks/useLogFilesAvailable'
-import { useDismiss } from '@/hooks/useDismiss'
+import { Fieldset } from '@/components/ui/Field'
+import { FieldButton } from '@/components/ui/FieldButton'
+import { ListItem } from '@/components/ui/ListItem'
+import Popover from '@/components/ui/Popover'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
 
 interface PodLike {
   name: string
@@ -44,7 +49,7 @@ export function PodLogsTab({
   const showSearch = logSearchAvailable && source === 'search'
   const sources: LogSource[] = ['stdout', ...(logFilesAvailable ? (['files'] as const) : []), ...(logSearchAvailable ? (['search'] as const) : [])]
 
-  const containerDropdownRef = useRef<HTMLDivElement>(null)
+  const containerButtonRef = useRef<HTMLButtonElement>(null)
 
   // the chat is told how the log is set and its last 1,500 characters, once lines are shown (as the drawers' views do)
   const [read, setRead] = useState<PodLogRead>({ shown: false, data: undefined })
@@ -54,95 +59,43 @@ export function PodLogsTab({
   )
   useAIContext(layer, [layer])
 
-  // 컨테이너 드롭다운 외부 클릭
-  useDismiss(isContainerDropdownOpen, containerDropdownRef, setIsContainerDropdownOpen)
-
-  // 컨테이너 선택 - 커스텀 드롭다운 (컨테이너 출력·로그 파일 공용)
+  // 컨테이너 선택 (컨테이너 출력·로그 파일 공용): 검색 칸이 있는 팝오버
+  const query = containerSearchQuery.trim() ? containerSearchQuery.toLowerCase() : ''
+  const shownContainers = (pod.containers ?? []).filter((container) => !query || container.name.toLowerCase().includes(query))
+  const searchLabel = tr('clusterView.logs.containerSearchPlaceholder', 'Search containers…')
   const containerPicker = (
-        <div className={showFiles || showSearch ? 'relative min-w-0 w-full sm:w-[200px]' : 'flex-1 min-w-[160px] relative'} ref={containerDropdownRef}>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">
-            {tr('clusterView.logs.containerLabel', 'Container')}
-          </label>
-          <button
-            onClick={() => setIsContainerDropdownOpen(!isContainerDropdownOpen)}
-            aria-expanded={isContainerDropdownOpen}
-            className="field w-full flex items-center gap-2 justify-between"
-          >
-            <span className="text-sm min-w-0 truncate font-medium" title={selectedContainer}>
-              {selectedContainer || tr('clusterView.logs.selectContainer', 'Select container')}
-            </span>
-            <ChevronDown
-              className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${
-                isContainerDropdownOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-
-          {isContainerDropdownOpen && (
-            <div className="menu absolute top-full left-0 mt-2 w-full z-50 max-h-[300px] overflow-y-auto">
-              {/* 컨테이너 드롭다운 검색창 */}
-              <div className="p-2 border-b border-hairline sticky top-0 bg-slate-800">
-                <div className="relative">
-                  <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder={tr('clusterView.logs.containerSearchPlaceholder', 'Search containers...')}
-                    value={containerSearchQuery}
-                    onChange={(e) => onContainerSearchChange(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="field w-full pl-8 pr-8 h-8"
-                  />
-                  {containerSearchQuery && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onContainerSearchChange('')
-                      }}
-                      className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
-                      aria-label={tr('common.clearSearch', 'Clear the search')}
-                    >
-                      <X className="w-3 h-3 text-slate-400" />
-                    </button>
-                  )}
-                </div>
-              </div>
-              {pod.containers &&
-              pod.containers.filter((container) => {
-                if (!containerSearchQuery.trim()) return true
-                const query = containerSearchQuery.toLowerCase()
-                return container.name.toLowerCase().includes(query)
-              }).length > 0 ? (
-                pod.containers
-                  .filter((container) => {
-                    if (!containerSearchQuery.trim()) return true
-                    const query = containerSearchQuery.toLowerCase()
-                    return container.name.toLowerCase().includes(query)
-                  })
-                  .map((container) => (
-                    <button
-                      key={container.name}
-                      onClick={() => {
-                        onSelectContainer(container.name)
-                        setIsContainerDropdownOpen(false)
-                      }}
-                      className="menu-item"
-                    >
-                      <span className={selectedContainer === container.name ? 'font-bold break-all' : 'font-normal break-all'}>
-                        {container.name}
-                      </span>
-                      {selectedContainer === container.name && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
-                    </button>
-                  ))
-              ) : (
-                <div className="p-4 text-center text-sm text-slate-400">
-                  {containerSearchQuery
-                    ? tr('common.noSearchResults', 'No results found.')
-                    : tr('clusterView.logs.noContainers', 'No containers')}
-                </div>
-              )}
-            </div>
+    <Fieldset label={tr('clusterView.logs.containerLabel', 'Container')} className={showFiles || showSearch ? 'w-full sm:w-[200px]' : 'flex-1 min-w-[160px]'}>
+      <FieldButton
+        ref={containerButtonRef}
+        open={isContainerDropdownOpen}
+        onClick={() => setIsContainerDropdownOpen(!isContainerDropdownOpen)}
+        title={selectedContainer}
+        value={selectedContainer}
+        placeholder={tr('clusterView.logs.selectContainer', 'Select container')}
+      />
+      {isContainerDropdownOpen && (
+        <Popover aria-label={tr('clusterView.logs.containerLabel', 'Container')} anchorRef={containerButtonRef} onClose={() => setIsContainerDropdownOpen(false)} className="w-64">
+          <SearchInput size="small" aria-label={searchLabel} placeholder={searchLabel} value={containerSearchQuery} onValueChange={onContainerSearchChange} className="mb-2 w-full" />
+          {shownContainers.length > 0 ? (
+            shownContainers.map((container) => (
+              <ListItem
+                key={container.name}
+                selected={selectedContainer === container.name}
+                suffix={selectedContainer === container.name ? <Check className="h-4 w-4 text-fg-brand" /> : undefined}
+                onPress={() => {
+                  onSelectContainer(container.name)
+                  setIsContainerDropdownOpen(false)
+                }}
+              >
+                <span className="break-all">{container.name}</span>
+              </ListItem>
+            ))
+          ) : (
+            <ResultSection size="small" title={containerSearchQuery ? tr('common.noSearchResults', 'No results found.') : tr('clusterView.logs.noContainers', 'No containers.')} />
           )}
-        </div>
+        </Popover>
+      )}
+    </Fieldset>
   )
 
   return (

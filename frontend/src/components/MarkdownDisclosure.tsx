@@ -1,5 +1,6 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ToggleButton } from '@/components/ui/ToggleButton'
 
 // <details>/<summary> in chat markdown (tool calls with their arguments and results) as a disclosure button and
 // region that opens with the sidebar groups' height transition. The closed region is inert, so what is inside is
@@ -41,9 +42,9 @@ export function MarkdownDetails({ children, open }: { children?: ReactNode; open
         <div className="min-h-0 overflow-hidden">
           {holdsResult && (
             <div className="mx-4 mt-2 flex justify-end">
-              <button type="button" className="btn-row min-h-[24px] px-2 py-0.5 text-[11px]" aria-pressed={wrapped} onClick={() => setWrapped((w) => !w)} data-testid="md-wrap-toggle">
+              <ToggleButton size="tiny" className="min-h-[24px] text-t1" pressed={wrapped} onPressedChange={setWrapped} data-testid="md-wrap-toggle">
                 {wrapped ? t('aiChat.toolResults.noWrap') : t('aiChat.toolResults.wrap')}
-              </button>
+              </ToggleButton>
             </div>
           )}
           {parts.filter((c) => c !== summary)}

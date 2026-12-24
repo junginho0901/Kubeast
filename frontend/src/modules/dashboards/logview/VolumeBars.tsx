@@ -39,7 +39,7 @@ export default function VolumeBars({ volume, readLines, onNarrow }: { volume: Vo
         {volume.bars.map((b, i) => {
           const h = barHeights(b, volume.max)
           return (
-            <div key={i} className={`flex h-full min-w-0 flex-1 flex-col justify-end${i >= lo && i <= hi ? ' bg-slate-600/60' : ''}`} data-testid="logs-volume-bar" data-total={b.total} data-unread={b.unread}
+            <div key={i} className={`flex h-full min-w-0 flex-1 flex-col justify-end${i >= lo && i <= hi ? ' bg-bg-neutral-weak-pressed/60' : ''}`} data-testid="logs-volume-bar" data-total={b.total} data-unread={b.unread}
               style={b.unread ? { backgroundImage: 'repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--color-slate-400) 35%, transparent) 3px 4px)' } : undefined}
               title={b.unread ? t('dashboards.logView.barUnread', { time: formatTime(new Date(b.startMs).toISOString()) }) : t('dashboards.logView.barTitle', { time: formatTime(new Date(b.startMs).toISOString()), count: b.total, error: b.error, warn: b.warn })}>
               <div style={{ height: `${h.other}%`, backgroundColor: tokenColor('neutral') }} />
@@ -49,8 +49,8 @@ export default function VolumeBars({ volume, readLines, onNarrow }: { volume: Vo
           )
         })}
       </div>
-      {volume.bars.some((b) => b.unread) && readLines !== undefined && <p className="mt-0.5 text-[11px] text-slate-400" data-testid="logs-volume-basis">{t('dashboards.logView.volumeBasis', { count: readLines })}</p>}
-      {onNarrow && <p className="mt-0.5 text-[11px] text-slate-400">{t('dashboards.logView.dragHint')}</p>}
+      {volume.bars.some((b) => b.unread) && readLines !== undefined && <p className="mt-0.5 text-t1 text-fg-neutral-muted" data-testid="logs-volume-basis">{t('dashboards.logView.volumeBasis', { count: readLines })}</p>}
+      {onNarrow && <p className="mt-0.5 text-t1 text-fg-neutral-muted">{t('dashboards.logView.dragHint')}</p>}
     </div>
   )
 }

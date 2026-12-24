@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -98,7 +98,7 @@ describe('the plan table', () => {
     const html = table(PASSED)
     expect(html).toContain('data-testid="dashboard-plan"')
     expect(html).toContain('Dashboard plan: Web RED')
-    expect(html).toContain('<code class="text-slate-100">c1</code>')
+    expect(html).toContain('<code class="text-fg-neutral">c1</code>')
     expect(html).toContain('now-6h to now')
     expect(html).toContain('Checked: 2 panels, 1 queries ran as you. Approve the card to save it.')
     expect(html).toContain('sum(rate(http_requests_total{namespace=~&quot;$namespace&quot;}[$__rate_interval]))')
@@ -123,15 +123,15 @@ describe('the plan table', () => {
     const html = table(HELD)
     expect(html).toContain('data-plan-problems="3"')
     expect(html).toContain('Not saved: the check found 3 problems, so no card was made. The AI is told what to fix.')
-    expect(html).toContain('<code class="text-slate-100">metadata.name</code> must be lowercase letters, digits and dashes')
+    expect(html).toContain('<code class="text-fg-neutral">metadata.name</code> must be lowercase letters, digits and dashes')
     expect(html).toContain('✗ No data')
     expect(html).toContain('✗ Error')
     expect(html).toContain('parse error: unclosed left parenthesis')
     expect(html).toContain("✗ kind &#x27;piechart&#x27; is not drawn yet")
     expect(html).toContain('Not checked')
     expect(html).toContain('Failed 2 checks')
-    expect(html).toContain('text-notice-text-failed')
-    expect(html).toContain('text-notice-text-warning')
+    expect(html).toContain('text-fg-critical')
+    expect(html).toContain('text-fg-warning-contrast')
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 
@@ -167,7 +167,7 @@ describe('the approval card of a dashboards builder write', () => {
   it('shows the plan and the cluster, and folds the document it sends below them', () => {
     const html = card(PASSED)
     expect(html).toContain('data-testid="dashboard-plan"')
-    expect(html).toContain('cluster <code class="text-slate-100">c2</code>')
+    expect(html).toContain('cluster <code class="text-fg-neutral">c2</code>')
     expect(html).toContain('data-testid="tool-approval-document"')
     expect(html).toContain('The document as it will be sent')
     expect(html.indexOf('data-testid="dashboard-plan"')).toBeLessThan(html.indexOf('data-testid="tool-approval-document"'))

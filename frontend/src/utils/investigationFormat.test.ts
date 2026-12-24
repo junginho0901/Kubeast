@@ -16,9 +16,9 @@ describe('why an investigation was skipped', () => {
     const r = { skip_reason: 'investigation cap (100 new per webhook message)', skip_reason_key: 'investigation_cap', skip_reason_args: { limit: 100 } }
     const koText = skipReason(r, await trFor('ko'))
     expect(koText.label).toBe('조사 한도로 건너뜀')
-    expect(koText.why).toBe('웹훅 한 통에서 새 조사는 100개까지 시작하고, 나머지는 알림함에 두었다가 Alertmanager가 다시 보낼 때 다시 시도함')
+    expect(koText.why).toBe('웹훅 한 통에서 새 조사는 100개까지 시작함. 나머지는 알림함에 두었다가 Alertmanager가 다시 보낼 때 다시 시도함')
     const enText = skipReason(r, await trFor('en'))
-    expect(enText.text).toBe('Skipped by the investigation limit — one webhook message starts at most 100 new investigations; the rest are kept in the inbox and tried again when Alertmanager sends them again')
+    expect(enText.text).toBe('Skipped by the investigation limit — one webhook message starts at most 100 new investigations. The rest are kept in the inbox and tried again when Alertmanager sends them again')
   })
 
   it('words the earlier reasons too, a pause with the times in the viewer zone', async () => {

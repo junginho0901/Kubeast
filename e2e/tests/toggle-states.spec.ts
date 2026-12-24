@@ -20,8 +20,8 @@ const SAMPLES: [string, string, 'fill' | 'word'][] = [
   ['tile', '<button class="tile" {p}>Toggle</button>', 'fill'],
   ['choice card', '<button class="choice-card" {p}>Toggle</button>', 'fill'],
   ['link button', '<button class="link-button" {p}>Toggle</button>', 'word'],
-  ['table row name', '<button data-testid="table-row-select" class="text-primary-400" {p}>Toggle</button>', 'word'],
-  ['chart row name', '<button data-testid="barchart-select" class="text-slate-400" {p}>Toggle</button>', 'word'],
+  ['table row name', '<button data-testid="table-row-select" class="text-fg-brand" {p}>Toggle</button>', 'word'],
+  ['chart row name', '<button data-testid="barchart-select" class="text-fg-neutral-muted" {p}>Toggle</button>', 'word'],
 ]
 
 test('a pressed toggle is told from a released one in every colour mode', async ({ page }) => {

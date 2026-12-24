@@ -10,11 +10,17 @@ import { api, type Member, type RoleWithDetails } from '@/services/api'
 import { roleReachesEveryCluster } from '@/utils/adminAccess'
 import ClusterRoleMatrix from '@/pages/admin/ClusterRoleMatrix'
 import UserApiKeys from './UserApiKeys'
-import { Pencil, X } from 'lucide-react'
-import { ModalOverlay } from '@/components/ModalOverlay'
-import CustomDropdown from '@/components/CustomDropdown'
+import { Pencil } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
-import { modalButton } from '@/components/modalStyles'
+import { Avatar } from '@/components/ui/Avatar'
+import { Divider } from '@/components/ui/Divider'
 
 interface DetailDraft {
   name: string
@@ -66,201 +72,175 @@ export function UserDetailModal({
   const userRole = roles.find((r) => r.id === (detailEditing ? detailDraft.role_id : u.role?.id ?? 0))
   const permissions = userRole?.permissions ?? []
   return (
-    <ModalOverlay onClose={closeDetail}>
-      <div
-        className="dialog w-full max-w-2xl p-6 max-h-[85vh] flex flex-col"
-        role="dialog"
-        aria-modal="true"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-5 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700">
-              <span className="text-sm font-semibold text-slate-300">
-                {u.name.slice(0, 1).toUpperCase()}
-              </span>
-            </div>
-            <div>
-              <h2 className="dialog-title">
-                {tr('adminUsers.detail.title', 'User details')}
-              </h2>
-              <p className="text-sm text-slate-400 break-all">{u.email ?? '-'}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {canEditUsers && !detailEditing && (
-              <button
-                type="button"
-                onClick={() => { setDetailEditing(true); setDetailError(null) }}
-                className="btn-row inline-flex items-center gap-1.5"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                {tr('adminUsers.detail.edit', 'Edit')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={closeDetail}
-              className="btn-icon hit-area-40"
-              aria-label={tr('common.close', 'Close')}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-  
-        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="field-label">
-                {tr('adminUsers.form.name', 'Name')}
-              </label>
-              {detailEditing ? (
-                <input
+    <Dialog
+      size="mdl"
+      body="scroll"
+      title={tr('adminUsers.detail.title', 'User details')}
+      subtitle={<span className="break-all">{u.email ?? '-'}</span>}
+      icon={
+        <Avatar letter={u.name} size={40} />
+      }
+      onClose={closeDetail}
+      footerStart={canEditUsers && !detailEditing ? (
+        <ActionButton
+          size="xsmall"
+          onClick={() => { setDetailEditing(true); setDetailError(null) }}
+          prefixIcon={<Pencil className="w-3.5 h-3.5" />}
+        >
+          {tr('adminUsers.detail.edit', 'Edit')}
+        </ActionButton>
+      ) : undefined}
+      footer={detailEditing ? (
+        <>
+          <ActionButton
+            size="small"
+            className="hit-area-40"
+            onClick={() => {
+              setDetailEditing(false)
+              setDetailError(null)
+              setDetailDraft({
+                name: u.name,
+                team: u.team ?? '',
+                role_id: u.role?.id ?? 0,
+              })
+            }}
+          >
+            {tr('adminUsers.form.cancel', 'Cancel')}
+          </ActionButton>
+          <ActionButton
+            size="small"
+            variant="brandSolid"
+            progressWords loading={updateUserMutation.isPending}
+            disabled={updateUserMutation.isPending || !detailDraft.name.trim()}
+            onClick={() => {
+              const payload: { name?: string; team?: string; role_id?: number } = {}
+              if (detailDraft.name.trim() !== u.name) payload.name = detailDraft.name.trim()
+              if (detailDraft.team !== (u.team ?? '')) payload.team = detailDraft.team
+              if (detailDraft.role_id !== (u.role?.id ?? 0)) payload.role_id = detailDraft.role_id
+              if (Object.keys(payload).length === 0) {
+                setDetailEditing(false)
+                return
+              }
+              updateUserMutation.mutate({ userId: u.id, payload })
+            }}
+          >
+            {updateUserMutation.isPending
+              ? tr('adminUsers.detail.saving', 'Saving…')
+              : tr('adminUsers.detail.save', 'Save')}
+          </ActionButton>
+        </>
+      ) : (
+        <ActionButton size="small" className="hit-area-40" onClick={closeDetail}>
+          {tr('adminUsers.detail.close', 'Close')}
+        </ActionButton>
+      )}
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          {detailEditing ? (
+            <Field label={tr('adminUsers.form.name', 'Name')} required>
+              {(ids) => (
+                <TextField
+                  {...ids}
                   value={detailDraft.name}
                   maxLength={USER_NAME_MAX}
                   onChange={(e) => setDetailDraft((p) => ({ ...p, name: e.target.value }))}
-                  className="field w-full"
+                  className="w-full"
                 />
-              ) : (
-                <div className="py-2 text-sm text-slate-200 break-all">{u.name}</div>
               )}
-            </div>
+            </Field>
+          ) : (
             <div>
-              <label className="field-label">
-                {tr('adminUsers.form.email', 'Email')}
-              </label>
-              <div className="py-2 text-sm text-slate-300 break-all">{u.email ?? '-'}</div>
+              <p className="mb-1 text-label-title text-fg-neutral-muted">{tr('adminUsers.form.name', 'Name')}</p>
+              <div className="py-2 text-sm text-fg-neutral break-all">{u.name}</div>
             </div>
-            <div>
-              <label className="field-label">
-                {tr('adminUsers.form.team', 'Team')}
-              </label>
-              {detailEditing ? (
-                <CustomDropdown
+          )}
+          <div>
+            <p className="mb-1 text-label-title text-fg-neutral-muted">{tr('adminUsers.form.email', 'Email')}</p>
+            <div className="py-2 text-sm text-fg-neutral break-all">{u.email ?? '-'}</div>
+          </div>
+          {detailEditing ? (
+            <Field label={tr('adminUsers.form.team', 'Team')}>
+              {(ids) => (
+                <Select
+                  id={ids.id}
                   placeholder={tr('adminUsers.form.selectTeam', 'Select team')}
                   options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
                   value={detailDraft.team}
                   onChange={(v) => setDetailDraft((p) => ({ ...p, team: v }))}
                 />
-              ) : (
-                <div className="py-2 text-sm text-slate-200 break-all">{u.team || '-'}</div>
               )}
+            </Field>
+          ) : (
+            <div>
+              <p className="mb-1 text-label-title text-fg-neutral-muted">{tr('adminUsers.form.team', 'Team')}</p>
+              <div className="py-2 text-sm text-fg-neutral break-all">{u.team || '-'}</div>
             </div>
-            <div className="col-span-2">
-              <label className="field-label">
-                {tr('adminUsers.form.role', 'Role')}
-              </label>
-              {detailEditing ? (
-                /* Global role = account level (Admin / Member / Pending).
-                   Cluster access is granted per-cluster below, not here. */
-                <CustomDropdown
-                  testId="user-detail-role"
-                  value={String(detailDraft.role_id)}
-                  onChange={(v) => setDetailDraft((p) => ({ ...p, role_id: Number(v) }))}
-                  options={roles
-                    .filter((r) => ['Admin', 'Member', 'Pending'].includes(r.name))
-                    .map((r) => ({ value: String(r.id), label: r.name }))}
-                />
-              ) : (
-                <div className="py-2 text-sm text-slate-200 break-all">
+          )}
+          <div className="col-span-2">
+            {detailEditing ? (
+              /* Global role = account level (Admin / Member / Pending).
+                 Cluster access is granted per-cluster below, not here. */
+              <Field label={tr('adminUsers.form.role', 'Role')}>
+                {(ids) => (
+                  <Select
+                    id={ids.id}
+                    testId="user-detail-role"
+                    value={String(detailDraft.role_id)}
+                    onChange={(v) => setDetailDraft((p) => ({ ...p, role_id: Number(v) }))}
+                    options={roles
+                      .filter((r) => ['Admin', 'Member', 'Pending'].includes(r.name))
+                      .map((r) => ({ value: String(r.id), label: r.name }))}
+                  />
+                )}
+              </Field>
+            ) : (
+              <>
+                <p className="mb-1 text-label-title text-fg-neutral-muted">{tr('adminUsers.form.role', 'Role')}</p>
+                <div className="py-2 text-sm text-fg-neutral break-all">
                   {u.role?.name ?? '-'}
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
-  
-          <div>
-            <h3 className="text-xs font-semibold text-slate-400 mb-2">
-              {tr('adminUsers.detail.permissions', 'Permissions')}
-            </h3>
-            <div className="border-t border-hairline pt-3">
-              {permissions.length === 0 ? (
-                <p className="text-xs text-slate-500">{tr('adminUsers.detail.noPerms', 'No permissions assigned')}</p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {permissions.map((p) => (
-                    <span
-                      key={p}
-                      className="badge badge-neutral font-mono"
-                    >
-                      {p}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* both read through admin.users.update APIs */}
-          {canEditUsers && (
-            <ClusterRoleMatrix
-              userID={u.id}
-              canEdit={canEditUsers}
-              userIsGlobalAdmin={roleReachesEveryCluster(permissions)}
-              isSelf={!!me?.id && me.id === u.id}
-            />
-          )}
-
-          {canEditUsers && <UserApiKeys userID={u.id} canEdit={canEditUsers} tr={tr} />}
         </div>
+
+        <div>
+          <h3 className="text-label-title text-fg-neutral-muted mb-2">
+            {tr('adminUsers.detail.permissions', 'Permissions')}
+          </h3>
+          <div>
+            <Divider className="mb-3" />
+            {permissions.length === 0 ? (
+              <p className="text-xs text-fg-neutral-subtle">{tr('adminUsers.detail.noPerms', 'No permissions assigned.')}</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {permissions.map((p) => (
+                  <Badge key={p} className="font-mono">{p}</Badge>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* both read through admin.users.update APIs */}
+        {canEditUsers && (
+          <ClusterRoleMatrix
+            userID={u.id}
+            canEdit={canEditUsers}
+            userIsGlobalAdmin={roleReachesEveryCluster(permissions)}
+            isSelf={!!me?.id && me.id === u.id}
+          />
+        )}
+
+        {canEditUsers && <UserApiKeys userID={u.id} canEdit={canEditUsers} tr={tr} />}
 
         {detailError && (
-          <div className="callout callout-critical mt-4 block">
+          <Callout tone="critical">
             {detailError}
-          </div>
+          </Callout>
         )}
-  
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 shrink-0">
-          {detailEditing ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setDetailEditing(false)
-                  setDetailError(null)
-                  setDetailDraft({
-                    name: u.name,
-                    team: u.team ?? '',
-                    role_id: u.role?.id ?? 0,
-                  })
-                }}
-                className={modalButton.cancel}
-              >
-                {tr('adminUsers.form.cancel', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={updateUserMutation.isPending || !detailDraft.name.trim()}
-                onClick={() => {
-                  const payload: { name?: string; team?: string; role_id?: number } = {}
-                  if (detailDraft.name.trim() !== u.name) payload.name = detailDraft.name.trim()
-                  if (detailDraft.team !== (u.team ?? '')) payload.team = detailDraft.team
-                  if (detailDraft.role_id !== (u.role?.id ?? 0)) payload.role_id = detailDraft.role_id
-                  if (Object.keys(payload).length === 0) {
-                    setDetailEditing(false)
-                    return
-                  }
-                  updateUserMutation.mutate({ userId: u.id, payload })
-                }}
-                className={modalButton.primary}
-              >
-                {updateUserMutation.isPending
-                  ? tr('adminUsers.detail.saving', 'Saving...')
-                  : tr('adminUsers.detail.save', 'Save')}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={closeDetail}
-              className={modalButton.cancel}
-            >
-              {tr('adminUsers.detail.close', 'Close')}
-            </button>
-          )}
-        </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   )
 }

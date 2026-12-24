@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import en from '@/i18n/locales/en.json'
@@ -25,7 +25,7 @@ const cutText = (listed: number, total: number) =>
 describe('what a silence would mute', () => {
   it('lists every alert ten to a page, with the range of all of them, under the count of all', () => {
     const out = html(preview(11))
-    expect(out).toContain('11 alert(s)')
+    expect(out).toContain('11 alerts')
     expect(rows(out)).toBe(10)
     expect(out).toContain('<span>1-10 / 11</span>')
     expect(out).toContain('Alert009')
@@ -41,7 +41,7 @@ describe('what a silence would mute', () => {
 
   it("says so when the store cut the list at its limit, with the store's own numbers", () => {
     const out = html(preview(100, 105))
-    expect(out).toContain('105 alert(s)')
+    expect(out).toContain('105 alerts')
     expect(out).toContain('<span>1-10 / 100</span>')
     expect(out).toContain(cutText(100, 105))
   })

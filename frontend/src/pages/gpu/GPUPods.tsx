@@ -12,7 +12,7 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 import { podNotRunning } from '@/utils/aiContext/podCounts'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { RefreshCw, BarChart3, ChevronDown, ChevronUp } from 'lucide-react'
+import { RefreshCw, BarChart3, ChevronDown, ChevronUp } from '@/components/ui/icons'
 
 import type { GPUDashboardData, GPUMetricsData, GPUPodInfo } from '@/services/api'
 import { parseAgeSeconds, type SortKey, type SummaryCard } from './gpupods/gpuPodsHelpers'
@@ -22,6 +22,10 @@ import { GPUPodsTable } from './gpupods/GPUPodsTable'
 import { GPUPodsCharts } from './gpupods/GPUPodsCharts'
 import { gpuPodCounts, gpuPodStatuses, gpuPodsByNode, gpuPodsNotRunning, gpuPodVendorCounts, podGpuUsage, vendorNames } from './gpuNumbers'
 import { everyUntilRefused, retryUnlessRefused } from '@/services/queryDefaults'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
+import { summaryTone } from '@/pages/workloads/summaryTone'
 
 export default function GPUPods() {
   const { t } = useTranslation()
@@ -86,12 +90,12 @@ export default function GPUPods() {
     () => {
       const n = (v: number) => (forbidden || !data ? NOT_COUNTED : v)
       return [
-        [tr('gpuPods.stats.total', 'Total Pods'), n(stats.total), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-        [tr('gpuPods.stats.running', 'Running'), n(stats.running), 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
-        [tr('gpuPods.stats.pending', 'Pending'), n(stats.pending), 'border-slate-700 bg-slate-900/50', 'text-yellow-300'],
-        [tr('gpuPods.stats.failed', 'Failed'), n(stats.failed), 'border-slate-700 bg-slate-900/50', 'text-summary-text-failed'],
-        [tr('gpuPods.stats.gpuRequested', 'GPUs requested'), n(stats.totalGpuRequested), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-        [tr('gpuPods.stats.namespaces', 'Namespaces'), n(stats.namespaces), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+        [tr('gpuPods.stats.total', 'Total Pods'), n(stats.total), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
+        [tr('gpuPods.stats.running', 'Running'), n(stats.running), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-positive-contrast'],
+        [tr('gpuPods.stats.pending', 'Pending'), n(stats.pending), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-warning-contrast'],
+        [tr('gpuPods.stats.failed', 'Failed'), n(stats.failed), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-summary-text-failed'],
+        [tr('gpuPods.stats.gpuRequested', 'GPUs requested'), n(stats.totalGpuRequested), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
+        [tr('gpuPods.stats.namespaces', 'Namespaces'), n(stats.namespaces), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
       ]
     },
     [stats, tr, forbidden, data],
@@ -188,47 +192,39 @@ export default function GPUPods() {
   return (
     <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]'}`}>
       {/* Header */}
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('gpuPods.title', 'GPU Pods')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('gpuPods.subtitle', 'Pods consuming GPU resources across the cluster.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+      <PageHead className="items-center shrink-0"
+        title={tr('gpuPods.title', 'GPU Pods')}
+        description={tr('gpuPods.subtitle', 'Pods using GPU resources in the cluster.')}
+        actions={<>
+          <ActionButton
             onClick={() => setShowCharts((prev) => !prev)}
-            aria-pressed={showCharts}
-            className="btn btn-secondary flex items-center gap-2"
-          >
+            aria-pressed={showCharts}>
             <BarChart3 className="w-4 h-4" />
             {tr('gpuPods.metrics', 'Metrics')}
             {showCharts ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}>
+            <RefreshCw className="w-4 h-4" />
             {tr('gpuPods.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <GPUPodsFilters
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        searchPlaceholder={tr('gpuPods.searchPlaceholder', 'Search by pod name, namespace, node, or vendor...')}
+        searchPlaceholder={tr('gpuPods.searchPlaceholder', 'Search by pod name, namespace, node, or vendor…')}
       />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelColor]) => (
-          <div key={label} data-list-summary-card="" className={`rounded-lg border px-3 py-2.5 ${boxClass}`}>
-            <div className={`text-xs leading-4 break-words ${labelColor}`}>{label}</div>
-            <div className="mt-1 text-lg font-semibold text-ink">{value}</div>
-          </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <Stat key={label} data-list-summary-card="" label={label} value={value} tone={summaryTone(labelClass)} />
         ))}
       </div>
 

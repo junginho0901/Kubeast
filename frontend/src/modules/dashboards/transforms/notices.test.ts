@@ -17,9 +17,14 @@ describe('the notices', () => {
     expect(notices).toContain(`\`elkjs\` ${version('elkjs')}`)
     expect(notices).toContain('EPL-2.0')
     expect(notices).toContain('https://github.com/kieler/elkjs')
-    for (const name of ['@prometheus-io/lezer-promql', '@grafana/lezer-logql', '@grafana/lezer-traceql', 'asciinema-player', '@profoundlogic/hogan', '@seed-design/css']) {
+    for (const name of ['@prometheus-io/lezer-promql', '@grafana/lezer-logql', '@grafana/lezer-traceql', 'asciinema-player', '@profoundlogic/hogan', '@seed-design/css', '@karrotmarket/react-monochrome-icon']) {
       expect(notices).toContain(`| \`${name}\` | ${version(name)} |`)
     }
+  })
+  it('the bundled font and the icons keep their notices', () => {
+    expect(file('../../../../public/fonts/pretendard/LICENSE.txt')).toContain('SIL OPEN FONT LICENSE Version 1.1')
+    expect(file('../../../../public/fonts/pretendard/LICENSE.txt')).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.')
+    expect(file('../../../../node_modules/@karrotmarket/react-monochrome-icon/NOTICE')).toContain('Seed Icon')
   })
   it('the collected notices hold third party files and the licence a README carries', () => {
     const root = mkdtempSync(join(tmpdir(), 'licences-'))

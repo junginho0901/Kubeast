@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SuggestList, SuggestOption } from '@/components/ui/SuggestList'
+import { Textarea } from '@/components/ui/TextField'
 import { showOption } from '../edit/pickerList'
 import { applySuggestion, contextAt, opensBy, type CompletionContext, type QueryStore, type Suggestion } from './completion'
 import { boxKey } from './keys'
@@ -162,8 +164,9 @@ export default function QueryBox({ store, value, onChange, onRun, source, label,
 
   return (
     <div className="relative min-w-0 flex-1">
-      <textarea
+      <Textarea
         ref={area}
+        mono
         value={value}
         rows={lines}
         spellCheck={false}
@@ -182,39 +185,36 @@ export default function QueryBox({ store, value, onChange, onRun, source, label,
         onClick={() => { if (open) close() }}
         onFocus={() => { focused.current = true }}
         onBlur={() => { focused.current = false; if (open) close() }}
-        className={`field block w-full resize-y ${minLines === 1 ? 'min-h-8 py-1' : 'py-2'} font-mono`}
+        className={`block w-full resize-y ${minLines === 1 ? 'min-h-8 py-1' : 'py-2'}`}
         data-testid={testId}
       />
-      <ul
+      <SuggestList
         id={listId}
-        role="listbox"
+        listed={listed}
         aria-label={t('dashboards.explore.suggestions')}
-        hidden={!listed}
-        className="menu absolute left-0 top-full z-30 mt-1 max-h-72 w-full max-w-160 overflow-y-auto p-1"
+        className="top-full z-30 mt-1 w-full max-w-160"
+        listClassName="max-h-72"
         data-testid="explore-suggestions"
         data-list-bounded="the store's first names for one word, at most 50"
       >
         {listed && items.map((s, i) => (
-          <li
+          <SuggestOption
             key={`${s.kind}:${s.label}`}
             id={optionId(i)}
-            role="option"
-            aria-selected={i === active}
-            onMouseDown={(e) => e.preventDefault()}
+            active={i === active}
             onClick={() => accept(i)}
-            className="menu-item min-h-7 cursor-pointer px-2 py-1 text-xs"
             data-highlighted={i === active}
             data-testid="explore-suggestion"
             data-kind={s.kind}
           >
             <span className="min-w-0 flex-1 truncate font-mono">{s.label}</span>
-            <span className="shrink-0 text-slate-400">{s.detail ? `${t(`dashboards.explore.kind.${s.kind}`)} · ${s.detail}` : t(`dashboards.explore.kind.${s.kind}`)}</span>
-          </li>
+            <span className="shrink-0 text-fg-neutral-muted">{s.detail ? `${t(`dashboards.explore.kind.${s.kind}`)} · ${s.detail}` : t(`dashboards.explore.kind.${s.kind}`)}</span>
+          </SuggestOption>
         ))}
-      </ul>
+      </SuggestList>
       {(tools ?? testId === 'explore-query') && <QueryTools store={store} source={source} value={value} onChange={onChange} />}
-      <p id={hintId} className={hintHidden ? 'sr-only' : 'mt-1 text-xs text-slate-400'}>{hint}</p>
-      {failed && <p className="mt-1 text-xs text-notice-text-failed" data-testid="explore-suggestions-failed">{said}</p>}
+      <p id={hintId} className={hintHidden ? 'sr-only' : 'mt-1 text-xs text-fg-neutral-muted'}>{hint}</p>
+      {failed && <p className="mt-1 text-xs text-fg-critical" data-testid="explore-suggestions-failed">{said}</p>}
       <p aria-live="polite" className="sr-only" data-testid="explore-suggestions-said">{said}</p>
     </div>
   )

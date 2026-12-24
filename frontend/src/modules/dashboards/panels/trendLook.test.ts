@@ -341,8 +341,8 @@ describe('a trend panel', () => {
     const second = byId(m, 'xy-y2-axis')[0]
     expect(String(second.style.width)).toBe('80px')
     expect(first.style.width).toBeUndefined()
-    expect(String(second.attributes.class)).toContain('border-hairline')
-    expect(String(first.attributes.class)).not.toContain('border-hairline')
+    expect(String(second.attributes.class)).toContain('border-stroke-neutral-muted')
+    expect(String(first.attributes.class)).not.toContain('border-stroke-neutral-muted')
   })
 
   it('puts two axes on the same side one after the other, beside the plot', async () => {

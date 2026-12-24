@@ -1,8 +1,10 @@
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp } from '@/components/ui/icons'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ExternalHttpLink } from '@/components/ExternalHttpLink'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
 import type { AlertPanelProps } from '@/modules/contract'
 import '../../strings'
 import type { EnrichKind, EnrichTarget } from './kinds'
@@ -45,24 +47,25 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
   const nodeFor = reads.node.state === 'ok' ? reads.node.data : null
 
   return (
-    <section className="box space-y-3 p-3" data-testid="alert-enrich" data-kind={kind}>
+    <Box padding="sm" className="space-y-3" data-testid="alert-enrich" data-kind={kind}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-xs font-semibold text-slate-400">{t(`${P}.title`)}</h3>
-          {reads.allowed && <p className="text-xs text-slate-500">{t(`${P}.note`)}</p>}
+          <h3 className="text-label-title text-fg-neutral-muted">{t(`${P}.title`)}</h3>
+          {reads.allowed && <p className="text-xs text-fg-neutral-subtle">{t(`${P}.note`)}</p>}
         </div>
-        <button type="button" className="btn-row shrink-0" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="enrich-fold">
-          {open ? <ChevronUp aria-hidden className="h-3 w-3" /> : <ChevronDown aria-hidden className="h-3 w-3" />}{t(`${P}.${open ? 'fold' : 'unfold'}`)}
-        </button>
+        <ActionButton size="xsmall" className="shrink-0" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="enrich-fold"
+          prefixIcon={open ? <ChevronUp aria-hidden className="h-3 w-3" /> : <ChevronDown aria-hidden className="h-3 w-3" />}>
+          {t(`${P}.${open ? 'fold' : 'unfold'}`)}
+        </ActionButton>
       </div>
-      {phrases.state && <p className="text-sm font-medium text-slate-100" data-testid="enrich-state">{phrases.state}</p>}
+      {phrases.state && <p className="text-sm font-medium text-fg-neutral" data-testid="enrich-state">{phrases.state}</p>}
       {open && <>
       <div className="grid gap-x-6 gap-y-2 text-xs md:grid-cols-2">
-        <p className="text-slate-300" data-testid="enrich-meaning"><span className="font-semibold text-slate-400">{t(`${P}.meaningTitle`)}: </span>{phrases.meaning}</p>
-        <p className="text-slate-300" data-testid="enrich-action"><span className="font-semibold text-slate-400">{t(`${P}.actionTitle`)}: </span>{phrases.action}</p>
+        <p className="text-fg-neutral" data-testid="enrich-meaning"><span className="font-semibold text-fg-neutral-muted">{t(`${P}.meaningTitle`)}: </span>{phrases.meaning}</p>
+        <p className="text-fg-neutral" data-testid="enrich-action"><span className="font-semibold text-fg-neutral-muted">{t(`${P}.actionTitle`)}: </span>{phrases.action}</p>
       </div>
       {runbook && <p className="text-xs" data-testid="enrich-runbook"><ExternalHttpLink url={runbook}>{t(`${P}.runbook`)}</ExternalHttpLink></p>}
-      {reads.otherCluster && <p className="text-xs text-slate-400" data-testid="enrich-other-cluster">{t(`${P}.otherCluster`, { cluster: alert.cluster })}</p>}
+      {reads.otherCluster && <p className="text-xs text-fg-neutral-muted" data-testid="enrich-other-cluster">{t(`${P}.otherCluster`, { cluster: alert.cluster })}</p>}
       {reads.allowed && (
         <>
           <PartNote part={reads.pod} name="pod" />
@@ -70,21 +73,21 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
           <PartNote part={reads.job} name="job" />
           {pod || reads.job.state === 'ok' || reads.nodeEvents.state === 'ok' ? (
             <div>
-              <h4 className="mb-1 text-xs font-semibold text-slate-400">{t(`${P}.events`)}</h4>
+              <h4 className="mb-1 text-label-title text-fg-neutral-muted">{t(`${P}.events`)}</h4>
               <EventsTable events={events} total={eventsTotal} />
             </div>
           ) : null}
           <PartNote part={reads.nodeEvents} name="nodeEvents" />
           {reads.logs.state === 'ok' && <LogTail text={reads.logs.data} containers={restarted} chosen={chosen} onChoose={onChooseContainer} />}
           <PartNote part={reads.logs} name="logs" />
-          {usage && <div><h4 className="mb-1 text-xs font-semibold text-slate-400">{t(`${P}.usage`)}</h4><UsageTable rows={usage} /><UsageBars rows={usage} graph={target?.kind === 'pod' ? { cluster: alert.cluster, namespace: target.namespace, pod: target.pod, startsAt: alert.starts_at, resolvedAt: alert.resolved_at } : undefined} /></div>}
+          {usage && <div><h4 className="mb-1 text-label-title text-fg-neutral-muted">{t(`${P}.usage`)}</h4><UsageTable rows={usage} /><UsageBars rows={usage} graph={target?.kind === 'pod' ? { cluster: alert.cluster, namespace: target.namespace, pod: target.pod, startsAt: alert.starts_at, resolvedAt: alert.resolved_at } : undefined} /></div>}
           <PartNote part={reads.usage} name="usage" />
           {nodeFor && <NodeAllocation node={nodeFor} use={reads.nodeUsage.state === 'ok' ? reads.nodeUsage.data : null} />}
           {reads.jobPods.state === 'ok' && <JobPodsList pods={reads.jobPods.data} />}
         </>
       )}
       </>}
-    </section>
+    </Box>
   )
 }
 

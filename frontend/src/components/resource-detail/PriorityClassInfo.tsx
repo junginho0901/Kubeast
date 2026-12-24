@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from '@/components/ui/icons'
 import { api, type PriorityClassInfo as PriorityClassRow } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
 import { useKubeWatchList } from '@/services/useKubeWatchList'
 import { applyPriorityClassWatchEvent } from '@/pages/cluster/priorityclasses/priorityClassWatchNormalize'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, SummaryText, StatusBadge, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, SummaryText, StatusBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
@@ -14,8 +14,11 @@ import { preemptionPolicy } from './clusterDetail'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { Callout } from '@/components/ui/Callout'
 
 interface Props {
   name: string
@@ -61,13 +64,13 @@ export default function PriorityClassInfo({ name }: Props) {
   useResourceDetailOverlay({ kind: 'PriorityClass', name, describe: desc })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const value = desc.value ?? 0
@@ -84,11 +87,11 @@ export default function PriorityClassInfo({ name }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Value" value={value} />
         <SummaryText label="Global default" value={globalDefault ? 'Yes' : 'No'} />
         <SummaryBadge label="Preemption" value={preemption} />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -110,30 +113,32 @@ export default function PriorityClassInfo({ name }: Props) {
 
       {collidingGlobalDefaults.length > 0 && (
         <InfoSection title="Global default conflict">
-          <div data-detail-card="" className="callout callout-warning flex-col gap-1.5 p-2 text-xs">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200">
+          <Callout tone="warning" data-detail-card="" className="text-xs">
+          <div className="flex flex-col gap-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-warning-strong">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden />
               <span><Tx text="Multiple globalDefault PriorityClasses ({{n}}) — only one is honored" values={{ n: collidingGlobalDefaults.length + 1 }} /></span>
             </div>
             <div className="flex flex-wrap gap-1">
               {[{ name } as { name: string }, ...collidingGlobalDefaults].map((pc) => (
-                <span key={pc.name} data-detail-chip="" className={`value-chip break-all font-mono ${pc.name === name ? 'font-bold text-amber-300' : ''}`}>
+                <ValueChip mono key={pc.name} data-detail-chip="" tone={pc.name === name ? 'warning' : undefined} className={`break-all ${pc.name === name ? 'font-bold' : ''}`}>
                   {pc.name}
-                </span>
+                </ValueChip>
               ))}
             </div>
           </div>
+          </Callout>
         </InfoSection>
       )}
 
       <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount({ unread: usingPods.unread, total: usingTotal }) }}>
         <PodsReadNote pods={usingPods} />
         {usingPods.unread ? null : usingTotal === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No pod in the cluster uses this PriorityClass.</Tx></p>
+          <SectionEmpty><Tx>No pod in the cluster uses this PriorityClass.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Namespace</Th>
                   <Th className="text-left py-1">Pod</Th>
@@ -141,23 +146,23 @@ export default function PriorityClassInfo({ name }: Props) {
                   <Th className="text-left py-1">Node</Th>
                   <Th className="text-left py-1">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedPods.map((p: any) => (
                   <tr
                     key={`${p.namespace}/${p.name}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{p.namespace}</td>
                     <td className="py-1 pr-2 font-mono">{p.name}</td>
-                    <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                    <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                     <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
-                    <td className="py-1 pr-2 text-slate-400">{fmtRel(p.created_at)}</td>
+                    <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel(p.created_at)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {podsNav}
           </div>
         )}
@@ -165,7 +170,7 @@ export default function PriorityClassInfo({ name }: Props) {
 
       {/* Description */}
       <InfoSection title="Description">
-        <div className="text-sm text-slate-200 whitespace-pre-wrap wrap-break-word">
+        <div className="text-sm text-fg-neutral whitespace-pre-wrap wrap-break-word">
           {description}
         </div>
       </InfoSection>

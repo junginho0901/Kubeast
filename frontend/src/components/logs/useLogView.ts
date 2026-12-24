@@ -245,7 +245,7 @@ export function useLogView(input: LogViewInput): LogView {
       }
       if (es.readyState === EventSource.CLOSED) {
         setPhase('failed')
-        setReason((r) => r ?? trRef.current('clusterView.logs.streamError', 'An error occurred while streaming logs.'))
+        setReason((r) => r ?? trRef.current('clusterView.logs.streamError', 'Could not stream the logs. Open them again.'))
       } else {
         dropped = true
       }

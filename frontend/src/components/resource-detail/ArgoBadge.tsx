@@ -1,4 +1,5 @@
-import { GitBranch } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+import { GitBranch } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 
 import type { ArgoManaged } from './gitops'
@@ -10,26 +11,19 @@ export function ArgoBadge({ argo, url, blocked }: { argo: ArgoManaged | null; ur
   if (!argo) return null
   const label = t('common.gitops.managedBy', { app: argo.app, defaultValue: 'Argo CD · {{app}}' })
   const hint = blocked
-    ? t('common.gitops.blocked', { defaultValue: 'Managed by Argo CD — change it in Git. Writes from the console are refused.' })
-    : t('common.gitops.warn', { defaultValue: 'Managed by Argo CD — a change made here is reverted on the next sync. Change it in Git.' })
-  const cls = 'mt-1.5 inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-lg bg-amber-500/10 px-2 py-0.5 text-xs text-amber-200'
-  const badge = url ? (
-    <a href={url} target="_blank" rel="noreferrer" className={cls} title={hint} data-testid="argo-badge">
-      <GitBranch className="w-3 h-3 shrink-0" />
-      <span className="min-w-0 font-medium break-all">{label}</span>
-    </a>
-  ) : (
-    <span className={cls} title={hint} data-testid="argo-badge">
-      <GitBranch className="w-3 h-3 shrink-0" />
-      <span className="min-w-0 font-medium break-all">{label}</span>
-    </span>
+    ? t('common.gitops.blocked', { defaultValue: 'Managed by Argo CD. Change it in Git. Writes from the console are refused.' })
+    : t('common.gitops.warn', { defaultValue: 'Managed by Argo CD. A change made here is reverted on the next sync. Change it in Git.' })
+  const badge = (
+    <Badge tone="warning" href={url || undefined} title={hint} data-testid="argo-badge" wrap className="mt-1.5 gap-1.5" icon={<GitBranch />}>
+      <span className="min-w-0">{label}</span>
+    </Badge>
   )
   // In block mode the write buttons are gone; say why instead of a tooltip only.
   if (!blocked) return badge
   return (
     <>
       {badge}
-      <p className="mt-1 text-xs text-amber-200/80" data-testid="argo-blocked-hint">{hint}</p>
+      <p className="mt-1 text-xs text-fg-warning-strong/80" data-testid="argo-blocked-hint">{hint}</p>
     </>
   )
 }

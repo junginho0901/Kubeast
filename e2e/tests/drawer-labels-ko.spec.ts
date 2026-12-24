@@ -51,6 +51,6 @@ test.describe('drawer labels in Korean', () => {
     // capacity table head and the pods list (node-info/) through the same catalog
     await expect(drawer.locator('th', { hasText: /^용량$/ }).first()).toBeVisible()
     await expect(drawer.locator('th', { hasText: /^재시작$/ }).first()).toBeVisible()
-    await expect(drawer.getByPlaceholder('필터...')).toBeVisible()
+    await expect(drawer.getByPlaceholder('필터…')).toBeVisible()
   })
 })

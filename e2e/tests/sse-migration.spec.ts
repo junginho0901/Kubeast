@@ -62,7 +62,7 @@ function runningPodNames(): Set<string> {
 
 /** The first pod button of the page whose first container is running, or null. */
 async function firstRunningPod(page: Page) {
-  const pods = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)')
+  const pods = page.getByTestId('cluster-view-node').locator('button:has(svg[data-icon="box"])')
   const running = runningPodNames()
   const count = await pods.count()
   for (let i = 0; i < count; i++) {
@@ -76,7 +76,7 @@ async function openFirstPod(page: Page) {
   const firstPod = await firstRunningPod(page)
   if (!firstPod) return null
   await firstPod.click()
-  await expect(page.locator('button').filter({ has: page.locator('svg.lucide-x.w-5') }).first())
+  await expect(page.locator('button').filter({ has: page.locator('svg[data-icon="x"].w-5') }).first())
     .toBeVisible({ timeout: 10000 })
   return firstPod
 }
@@ -108,7 +108,7 @@ test.describe('SSE migration — Pod Logs', () => {
     const errors = await gotoClusterView(page)
     await page.waitForTimeout(2000)
 
-    const pods = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)')
+    const pods = page.getByTestId('cluster-view-node').locator('button:has(svg[data-icon="box"])')
     const count = await pods.count()
     test.skip(count < 3, '3개 이상 Pod 필요')
 
@@ -116,7 +116,7 @@ test.describe('SSE migration — Pod Logs', () => {
     for (let i = 0; i < 5; i++) {
       const podIdx = i % Math.min(count, 5)
       await pods.nth(podIdx).click()
-      await expect(page.locator('button').filter({ has: page.locator('svg.lucide-x.w-5') }).first())
+      await expect(page.locator('button').filter({ has: page.locator('svg[data-icon="x"].w-5') }).first())
         .toBeVisible({ timeout: 10000 })
       await page.waitForTimeout(500)  // 로그 도착 시간
       await closeModal(page)
@@ -169,7 +169,7 @@ test.describe('SSE migration — Pod Logs', () => {
 
     // 다시 Pod 클릭 → 로그 영역 mount
     await page.waitForTimeout(2000)
-    const pods = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)')
+    const pods = page.getByTestId('cluster-view-node').locator('button:has(svg[data-icon="box"])')
     await expect(pods.first()).toBeVisible({ timeout: 10000 })
     const running = await firstRunningPod(page)
     test.skip(!running, 'Running Pod 없음')

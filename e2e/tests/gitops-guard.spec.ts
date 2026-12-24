@@ -17,6 +17,9 @@ async function login(request: APIRequestContext) {
   return { Authorization: `Bearer ${sessionToken(res)}` }
 }
 
+// the message of an Apply that wrote is the page's snackbar, outside the drawer
+const APPLIED_MESSAGE = '[data-testid="yaml-applied"], [data-testid="yaml-apply-toast"][data-tone="positive"]'
+
 test.describe('Argo CD guard', () => {
   test('features report the guard, a managed object is refused with 409, an unmanaged one is not', async ({ request }) => {
     test.skip(!ADMIN_PASSWORD, 'E2E_USER_PASSWORD not set')
@@ -208,6 +211,7 @@ test.describe('Argo CD guard', () => {
     await dialog.getByRole('button', { name: /^(cancel|취소)$/i }).click()
     await expect(dialog).toHaveCount(0)
     await expect(drawer.getByText(/^(Applied|적용됨)$/)).toHaveCount(0)
+    await expect(page.locator(APPLIED_MESSAGE)).toHaveCount(0)
     await expect(apply, 'the edit stays').toHaveCount(1)
     await expect(drawer.getByRole('button', { name: /^(edit|편집)$/i }), 'the edit stays').toHaveCount(0)
     expect(writes).toEqual([])
@@ -217,6 +221,7 @@ test.describe('Argo CD guard', () => {
     await dialog.getByTestId('confirm-dialog-ok').click()
     await expect(drawer.getByText('managed by Argo CD application e2e-app; change it in Git').first()).toBeVisible({ timeout: 15000 })
     await expect(drawer.getByText(/^(Applied|적용됨)$/)).toHaveCount(0)
+    await expect(page.locator(APPLIED_MESSAGE)).toHaveCount(0)
     expect(writes).toHaveLength(1)
   })
 })

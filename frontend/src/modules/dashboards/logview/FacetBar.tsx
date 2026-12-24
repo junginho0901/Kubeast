@@ -1,9 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Box } from '@/components/ui/Box'
+import { Chip } from '@/components/ui/Chip'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
 import { tokenColor } from '../format'
 import type { Density, Facet, Field, Pick } from './facets'
 import type { Pin, PinKind, PinnedValue, PinWrite } from './pins'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 /** The level density: how many of the lines are errors, warnings and others; a press keeps or drops that level. */
 export function DensityChips({ density, picks, onPick }: { density: Density; picks: Pick[]; onPick: (p: Pick) => void }) {
@@ -12,12 +19,11 @@ export function DensityChips({ density, picks, onPick }: { density: Density; pic
     const n = density[level]
     const on = picks.some((p) => p.field === 'level' && p.value === level && p.mode === 'include')
     return (
-      <button key={level} type="button" disabled={n === 0} aria-pressed={on} data-testid={`logs-density-${level}`}
-        className="chip chip-small h-6 px-2"
-        onClick={() => onPick({ field: 'level', value: level, mode: 'include' })}>
-        <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+      <Chip key={level} size="tiny" disabled={n === 0} selected={on} data-testid={`logs-density-${level}`}
+        onClick={() => onPick({ field: 'level', value: level, mode: 'include' })}
+        prefixIcon={<span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />}>
         {t(`dashboards.logView.density.${level}`, { count: n })}
-      </button>
+      </Chip>
     )
   }
   return (
@@ -49,37 +55,39 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
   const press = async (kind: PinKind, pin: Pin, on: boolean) => {
     const out = await pins?.onWrite(kind, pin, on)
     setSharing(null)
-    if (out && !out.ok) setStatus(out.full ? t('dashboards.logView.pinsFull', { count: 50, defaultValue: 'At most {{count}} pins' }) : out.reason)
+    if (out && !out.ok) setStatus(out.full ? t('dashboards.logView.pinsFull', { count: 50, defaultValue: 'At most {{count}} pins.' }) : out.reason)
     else setStatus('')
   }
   const missing = (pins?.labels ?? []).filter((f) => !facets.some((x) => x.field === f)).filter((f): f is Facet['field'] => ['level', 'namespace', 'pod', 'container', 'service'].includes(f))
   const groups: Facet[] = [...facets, ...missing.map((field) => ({ field, values: [], more: 0 }))]
-  if (groups.length === 0 && !pins?.values.length && !pins?.failure) return <p className="text-xs text-slate-400">{t('dashboards.logView.noFacets')}</p>
+  if (groups.length === 0 && !pins?.values.length && !pins?.failure) return <p className="text-xs text-fg-neutral-muted">{t('dashboards.logView.noFacets')}</p>
   const pinButton = (pin: Pin) => {
     if (!pins?.canWrite) return null
     const at = pins.isPinned(pin)
     const name = `${pin.field}${pin.value === undefined ? '' : `=${pin.value}`}`
     return at ? (
-      <button type="button" className="btn-icon h-[24px] w-[24px] text-primary-400" aria-pressed aria-label={`${t('dashboards.logView.unpin', 'Unpin')}: ${name}`} data-testid="logs-pin-off" onClick={() => void press(at, pin, false)}>★</button>
+      <IconButton size="tiny" pressed aria-label={`${t('dashboards.logView.unpin', 'Unpin')}: ${name}`} data-testid="logs-pin-off" onClick={() => void press(at, pin, false)} icon="★" />
     ) : (
-      <button type="button" className="btn-icon h-[24px] w-[24px]" aria-pressed={false} aria-label={`${t('dashboards.logView.pinMine', 'Pin for me')}: ${name}`} data-testid="logs-pin-on" onClick={() => setSharing(pin)}>☆</button>
+      <IconButton size="tiny" pressed={false} aria-label={`${t('dashboards.logView.pinMine', 'Pin for me')}: ${name}`} data-testid="logs-pin-on" onClick={() => setSharing(pin)} icon="☆" />
     )
   }
   return (
-    <div className="max-h-40 shrink-0 space-y-1 overflow-auto text-xs" data-testid="logs-facets">
+    <ScrollFog className="max-h-40 shrink-0 space-y-1 text-xs" data-testid="logs-facets">
       {(pins?.values.length || pins?.failure || pins?.loading) ? (
         <div data-testid="logs-pinned">
-          <p className="text-slate-400">{t('dashboards.logView.pinned', 'Pinned')}</p>
-          {pins.failure && <p role="alert" className="text-notice-text-failed" data-testid="logs-pins-failed">{t('dashboards.logView.pinsFailed', { reason: pins.failure, defaultValue: 'The pins could not be read: {{reason}}' })}</p>}
+          <p className="text-fg-neutral-muted">{t('dashboards.logView.pinned', 'Pinned')}</p>
+          {pins.failure && <p role="alert" className="text-fg-critical" data-testid="logs-pins-failed">{t('dashboards.logView.pinsFailed', { reason: pins.failure, defaultValue: 'The pins could not be read: {{reason}}' })}</p>}
           <ul className="flex flex-wrap gap-1">
             {pins.values.map((v) => {
               const mode = picks.find((p) => p.field === v.field && p.value === v.value)?.mode
               return (
-                <li key={`${v.field}=${v.value}`} className={`badge ${mode === 'include' ? 'badge-info' : 'badge-neutral'} min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
-                  <button type="button" className="h-6 rounded-md px-2" aria-pressed={mode === 'include'} data-testid="logs-pinned-keep" onClick={() => onPick({ field: v.field, value: v.value, mode: 'include' })}>
-                    <span className="text-slate-400">{t(`dashboards.logView.field.${v.field}`, v.field)}: </span>{v.value} <span className="text-slate-400">{v.count}</span>
-                  </button>
-                  {pinButton({ field: v.field, value: v.value })}
+                <li key={`${v.field}=${v.value}`}>
+                  <Badge tone={mode === 'include' ? 'informative' : 'neutral'} className={`min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
+                    <ActionButton variant="ghost" size="tiny" pressed={mode === 'include'} data-testid="logs-pinned-keep" onClick={() => onPick({ field: v.field, value: v.value, mode: 'include' })}>
+                      <span className="text-fg-neutral-muted">{t(`dashboards.logView.field.${v.field}`, v.field)}: </span>{v.value} <span className="text-fg-neutral-muted">{v.count}</span>
+                    </ActionButton>
+                    {pinButton({ field: v.field, value: v.value })}
+                  </Badge>
                 </li>
               )
             })}
@@ -87,35 +95,37 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
         </div>
       ) : null}
       {sharing && (
-        <div className="box flex flex-wrap items-center gap-2 p-2" role="group" data-testid="logs-pin-where">
-          <button type="button" className="btn-row" data-testid="logs-pin-mine" onClick={() => void press('mine', sharing, true)}>{t('dashboards.logView.pinMine', 'Pin for me')}</button>
-          <button type="button" className="btn-row" data-testid="logs-pin-shared" onClick={() => void press('shared', sharing, true)}>{t('dashboards.logView.pinShared', 'Pin for everyone on this cluster')}</button>
-          <span className="text-slate-400">{t('dashboards.logView.pinSharedHint', 'Everyone who reads this cluster\'s dashboards sees this value.')}</span>
-        </div>
+        <Box padding="sm" className="flex flex-wrap items-center gap-2" role="group" data-testid="logs-pin-where">
+          <ActionButton size="xsmall" data-testid="logs-pin-mine" onClick={() => void press('mine', sharing, true)}>{t('dashboards.logView.pinMine', 'Pin for me')}</ActionButton>
+          <ActionButton size="xsmall" data-testid="logs-pin-shared" onClick={() => void press('shared', sharing, true)}>{t('dashboards.logView.pinShared', 'Pin for everyone on this cluster')}</ActionButton>
+          <span className="text-fg-neutral-muted">{t('dashboards.logView.pinSharedHint', 'Everyone who reads this cluster\'s dashboards sees this value.')}</span>
+        </Box>
       )}
-      {status && <p role="status" className="text-notice-text-failed" data-testid="logs-pin-status">{status}</p>}
-      {picks.length > 0 && <button type="button" className="link-button min-h-6" onClick={onClear}>{t('dashboards.logView.clearPicks', { count: picks.length })}</button>}
+      {status && <p role="status" className="text-fg-critical" data-testid="logs-pin-status">{status}</p>}
+      {picks.length > 0 && <LinkButton className="min-h-6" onClick={onClear}>{t('dashboards.logView.clearPicks', { count: picks.length })}</LinkButton>}
       {groups.map((f) => (
         <div key={f.field}>
-          <p className="text-slate-400">{t(`dashboards.logView.field.${f.field}`)}{pinButton({ field: f.field })}</p>
+          <p className="text-fg-neutral-muted">{t(`dashboards.logView.field.${f.field}`)}{pinButton({ field: f.field })}</p>
           <ul className="flex flex-wrap gap-1">
             {f.values.map((v) => {
               const mode = picks.find((p) => p.field === f.field && p.value === v.value)?.mode
               return (
-                <li key={v.value} className={`badge ${mode === 'include' ? 'badge-info' : 'badge-neutral'} min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
-                  <button type="button" className="h-6 rounded-md px-2" aria-pressed={mode === 'include'} data-testid="logs-facet-keep" onClick={() => onPick({ field: f.field, value: v.value, mode: 'include' })}>
-                    {v.value} <span className="text-slate-400">{v.count}</span>
-                  </button>
-                  <button type="button" className="btn-icon h-[24px] w-[24px]" aria-pressed={mode === 'exclude'} aria-label={t('dashboards.logView.dropValue', { value: v.value })} data-testid="logs-facet-drop"
-                    onClick={() => onPick({ field: f.field, value: v.value, mode: 'exclude' })}>−</button>
-                  {pinButton({ field: f.field, value: v.value })}
+                <li key={v.value}>
+                  <Badge tone={mode === 'include' ? 'informative' : 'neutral'} className={`min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
+                    <ActionButton variant="ghost" size="tiny" pressed={mode === 'include'} data-testid="logs-facet-keep" onClick={() => onPick({ field: f.field, value: v.value, mode: 'include' })}>
+                      {v.value} <span className="text-fg-neutral-muted">{v.count}</span>
+                    </ActionButton>
+                    <IconButton size="tiny" pressed={mode === 'exclude'} aria-label={t('dashboards.logView.dropValue', { value: v.value })} data-testid="logs-facet-drop"
+                      onClick={() => onPick({ field: f.field, value: v.value, mode: 'exclude' })} icon="−" />
+                    {pinButton({ field: f.field, value: v.value })}
+                  </Badge>
                 </li>
               )
             })}
-            {f.more > 0 && <li className="px-1 text-slate-400">{t('dashboards.logView.moreValues', { count: f.more })}</li>}
+            {f.more > 0 && <li className="px-1 text-fg-neutral-muted">{t('dashboards.logView.moreValues', { count: f.more })}</li>}
           </ul>
         </div>
       ))}
-    </div>
+    </ScrollFog>
   )
 }

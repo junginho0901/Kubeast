@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { TextField } from '@/components/ui/TextField'
 import { client } from '@/services/api/client'
 import { useCluster } from '@/contexts/ClusterContext'
 import { usePermission } from '@/hooks/usePermission'
@@ -59,36 +67,35 @@ export default function AlertRulesTab() {
   return (
     <div className="flex flex-col gap-3" data-testid="alert-rules">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-slate-400">{t('dashboards.alertRules.about')}</p>
+        <p className="text-sm text-fg-neutral-muted">{t('dashboards.alertRules.about')}</p>
         {!limited && (
-          <button type="button" className="btn btn-primary seed-secondary ml-auto flex items-center gap-2 disabled:opacity-50" onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="alert-rules-refresh">
-            <RefreshCw size={14} aria-hidden /> {t('dashboards.alertRules.refresh')}
-          </button>
+          <ActionButton hcPrimary className="ml-auto" loading={read.isFetching} onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="alert-rules-refresh" prefixIcon={<RefreshCw size={14} aria-hidden />}>
+            {t('dashboards.alertRules.refresh')}
+          </ActionButton>
         )}
       </div>
-      {limited && <p className="text-sm text-slate-400" data-testid="alert-rules-limited">{t('dashboards.alertRules.limited')}</p>}
-      {!limited && read.isPending && <p className="text-sm text-slate-400" data-testid="alert-rules-reading">{t('dashboards.alertRules.reading')}</p>}
-      {!limited && read.isError && <p className="text-sm text-slate-400" data-testid="alert-rules-failed">{t('dashboards.alertRules.failed', { reason: failureText(read.error) })}</p>}
-      {view?.kind === 'none' && <p className="text-sm text-slate-400" data-testid="alert-rules-none">{t('dashboards.alertRules.none')}</p>}
+      {limited && <ResultSection size="small" title={t('dashboards.alertRules.limited')} data-testid="alert-rules-limited" />}
+      {!limited && read.isPending && <LoadingSection size={24} label={t('dashboards.alertRules.reading')} testId="alert-rules-reading" />}
+      {!limited && read.isError && <ResultSection size="small" tone="critical" title={t('dashboards.alertRules.failed', { reason: failureText(read.error) })} data-testid="alert-rules-failed" />}
+      {view?.kind === 'none' && <ResultSection size="small" title={t('dashboards.alertRules.none')} data-testid="alert-rules-none" />}
       {view?.kind === 'rules' && (
         <>
-          {view.shared && <p className="text-xs text-slate-400" data-testid="alert-rules-shared">{t('dashboards.alertRules.shared')}</p>}
-          <input
-            type="text"
+          {view.shared && <p className="text-xs text-fg-neutral-muted" data-testid="alert-rules-shared">{t('dashboards.alertRules.shared')}</p>}
+          <TextField
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={200}
             placeholder={t('dashboards.alertRules.filter')}
             aria-label={t('dashboards.alertRules.filter')}
             data-testid="alert-rules-filter"
-            className="field h-9 w-full max-w-md"
+            className="w-full max-w-md"
           />
           {view.rows.length === 0 ? (
-            <p className="text-sm text-slate-400" data-testid="alert-rules-empty">{t('dashboards.alertRules.empty')}</p>
+            <ResultSection size="small" title={t('dashboards.alertRules.empty')} data-testid="alert-rules-empty" />
           ) : (
-            <div className="card overflow-x-auto">
-              <table className="w-full text-left text-sm" data-testid="alert-rules-table">
-                <thead className="text-xs text-slate-400">
+            <Card scrollX>
+              <Table className="text-left" data-testid="alert-rules-table">
+                <TableHead className="text-xs">
                   <tr>
                     <th className="px-3 py-2">{t('dashboards.alertRules.col.name')}</th>
                     <th className="px-3 py-2">{t('dashboards.alertRules.col.group')}</th>
@@ -98,32 +105,32 @@ export default function AlertRulesTab() {
                     <th className="px-3 py-2">{t('dashboards.alertRules.col.query')}</th>
                     <th className="px-3 py-2">{t('dashboards.alertRules.col.coverage')}</th>
                   </tr>
-                </thead>
-                <tbody>
+                </TableHead>
+                <TableBody divided={false}>
                   {rows.slice(0, SHOWN).map((r) => (
-                    <tr key={r.key} className="border-t border-slate-800 align-top" data-testid="alert-rules-row">
-                      <td className="px-3 py-2 text-ink">{r.name}</td>
-                      <td className="px-3 py-2 text-slate-300">{r.group}</td>
-                      <td className="px-3 py-2 text-slate-300">
-                        <span className={`badge ${r.state === 'firing' ? 'badge-error' : r.state === 'pending' ? 'badge-warning' : 'badge-neutral'}`}>{r.state}{r.firing > 0 ? ` (${r.firing})` : r.pending > 0 ? ` (${r.pending})` : ''}</span>
+                    <tr key={r.key} className="border-t border-stroke-neutral-faint align-top" data-testid="alert-rules-row">
+                      <td className="px-3 py-2 text-fg-neutral">{r.name}</td>
+                      <td className="px-3 py-2 text-fg-neutral">{r.group}</td>
+                      <td className="px-3 py-2 text-fg-neutral-muted">
+                        <Badge tone={r.state === 'firing' ? 'critical' : r.state === 'pending' ? 'warning' : 'neutral'}>{r.state}{r.firing > 0 ? ` (${r.firing})` : r.pending > 0 ? ` (${r.pending})` : ''}</Badge>
                       </td>
-                      <td className={`px-3 py-2 ${unhealthy(r) ? 'text-red-300' : 'text-slate-300'}`}>
+                      <td className={`px-3 py-2 ${unhealthy(r) ? 'text-fg-critical-contrast' : 'text-fg-neutral'}`}>
                         {r.health}
                         {r.lastError && <div className="max-w-xs break-words text-xs" data-testid="alert-rules-error">{r.lastError}</div>}
                         {aiOn && unhealthy(r) && (
-                          <button type="button" className="btn-row mt-1" onClick={() => fix(r)} data-testid="alert-rules-fix">{t('dashboards.alertRules.fix')}</button>
+                          <ActionButton size="xsmall" className="mt-1" onClick={() => fix(r)} data-testid="alert-rules-fix">{t('dashboards.alertRules.fix')}</ActionButton>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-slate-300">{r.forSeconds > 0 ? `${r.forSeconds}s` : '-'}</td>
-                      <td className="px-3 py-2"><code className="break-all text-xs text-slate-300">{r.query}</code></td>
-                      <td className="px-3 py-2"><Link className="link-button underline" to={`/coverage?rule=${encodeURIComponent(r.name)}`} data-testid="alert-rules-coverage">{t('dashboards.alertRules.col.coverage')}</Link></td>
+                      <td className="px-3 py-2 text-fg-neutral">{r.forSeconds > 0 ? `${r.forSeconds}s` : '-'}</td>
+                      <td className="px-3 py-2"><code className="break-all text-xs text-fg-neutral">{r.query}</code></td>
+                      <td className="px-3 py-2"><LinkButton className="underline" to={`/coverage?rule=${encodeURIComponent(r.name)}`} data-testid="alert-rules-coverage">{t('dashboards.alertRules.col.coverage')}</LinkButton></td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+            </Card>
           )}
-          {rows.length > SHOWN && <p className="text-xs text-slate-400" data-testid="alert-rules-more">{t('dashboards.alertRules.more', { shown: SHOWN, total: rows.length })}</p>}
+          {rows.length > SHOWN && <p className="text-xs text-fg-neutral-muted" data-testid="alert-rules-more">{t('dashboards.alertRules.more', { shown: SHOWN, total: rows.length })}</p>}
         </>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -66,7 +66,7 @@ describe.each(WINDOWS)('the $name drawer\'s pods', (w) => {
     const html = draw(w, {})
     expect(html).not.toContain(w.none)
     expect(html).not.toMatch(/Pods? \(0\)/)
-    expect(html).toContain('Loading...')
+    expect(html).toContain('data-testid="section-loading"')
   })
 
   it('an answered empty list says none, and a 502 behind rows held keeps the rows with the failure line', () => {

@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
-import { Box, Loader2, Search, Server } from 'lucide-react'
+import { Box, Search, Server } from '@/components/ui/icons'
 import { api, type NodeBoxRow } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { useAIContext } from '@/hooks/useAIContext'
-import { ListPager } from '@/components/ListPager'
-import { nodeStatusBadge, nodeStatusParts } from '@/utils/nodeStatus'
+import { ListPager } from '@/components/ui/TablePagination'
+import { nodeStatusParts } from '@/utils/nodeStatus'
+import { nodeTone } from '@/pages/cluster-nodes/clusterNodeHelpers'
 import { boxPodHealth, getHealthIcon } from './podHealth'
 import { useClusterView } from './ClusterViewContext'
 import { openPodWindow } from './podDetailRead'
@@ -19,6 +20,14 @@ import {
 } from './nodeBoxPages'
 import { UNSCHEDULED, type NodeEntry } from './hooks/useClusterDerived'
 import type { ClusterViewNode } from './hooks/useClusterPodsQuery'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SelectBox } from '@/components/ui/SelectBox'
+import { Divider } from '@/components/ui/Divider'
 
 // The node map, then the overview: a box per node, NODE_BOXES_PER_PAGE boxes a page in the map's order, each drawing
 // at most BOX_PREVIEW_CARDS pod cards (problems first) and "show all" for the rest. A click on a map cell or on "show
@@ -149,9 +158,9 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
       />
 
       {searchQuery && (
-        <div className="text-sm text-slate-400" data-testid="cluster-view-search-count">
+        <div className="text-sm text-fg-neutral-muted" data-testid="cluster-view-search-count">
           {tr('clusterView.searchResults', 'Results')}:{' '}
-          <span className="text-ink font-medium">{matched}</span>{' '}
+          <span className="text-fg-neutral font-medium">{matched}</span>{' '}
           {tr('clusterView.countSuffix', 'items', { count: matched })}
           {matched !== all && (
             <span className="ml-2">
@@ -164,16 +173,16 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
       {viewEntry ? (
         <>
           <nav ref={navRef} className="flex flex-wrap items-center gap-2 text-sm scroll-mt-20" aria-label={tr('clusterView.nodeView.path', 'Cluster View path')} data-testid="cluster-view-node-view">
-            <button type="button" className="btn-row" onClick={back} data-testid="cluster-view-all-nodes">
+            <ActionButton size="xsmall" onClick={back} data-testid="cluster-view-all-nodes">
               {tr('clusterView.nodeView.all', 'All Nodes')}
-            </button>
-            <span className="text-slate-500" aria-hidden="true">/</span>
-            <span className="text-ink font-medium" data-testid="cluster-view-node-view-name">{viewEntry.label}</span>
+            </ActionButton>
+            <span className="text-fg-neutral-subtle" aria-hidden="true">/</span>
+            <span className="text-fg-neutral font-medium" data-testid="cluster-view-node-view-name">{viewEntry.label}</span>
           </nav>
           {missing ? (
-            <div className="card text-sm text-slate-300" data-testid="cluster-view-node-missing">
-              {tr('clusterView.nodeView.missing', 'Node {{node}} is not in this cluster.', { node: viewEntry.label })}
-            </div>
+            <Card padding="none" data-testid="cluster-view-node-missing">
+              <ResultSection size="small" title={tr('clusterView.nodeView.missing', 'Node {{node}} is not in this cluster.', { node: viewEntry.label })} />
+            </Card>
           ) : (
             <NodeBox key={keyOf(viewEntry)} entry={viewEntry} canDeletePod={canDeletePod} mode="all" onNavigate={() => setNavScroll(true)} />
           )}
@@ -181,12 +190,9 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
       ) : (
         <>
           {searchQuery && matched === 0 && !isLoading && (
-            <div className="card text-center py-12">
-              <Search className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-              <p className="text-slate-400">
-                {tr('clusterView.noSearchResults', 'No pods found for "{{query}}"', { query: searchQuery })}
-              </p>
-            </div>
+            <Card padding="none">
+              <ResultSection size="small" icon={<Search />} title={tr('clusterView.noSearchResults', 'No pods found for "{{query}}".', { query: searchQuery })} />
+            </Card>
           )}
 
           {listed.length > 0 ? (
@@ -210,10 +216,9 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
             </div>
           ) : (
             !searchQuery && !isLoading && (
-              <div className="card text-center py-12">
-                <Box className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-                <p className="text-slate-400">{tr('clusterView.noPods', 'No pods found')}</p>
-              </div>
+              <Card padding="none">
+                <ResultSection size="small" icon={<Box />} title={tr('clusterView.noPods', 'No pods found.')} />
+              </Card>
             )
           )}
 
@@ -368,47 +373,51 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
     const hit = mode === 'all' && matches(pod)
     const focused = focus !== null && key === focus
     return (
-      <button
+      <SelectBox
+        size="small"
         key={`${pod.namespace}-${pod.name}-${idx}`}
-        data-testid="cluster-view-pod"
+        testId="cluster-view-pod"
         data-match={hit ? 'true' : undefined}
         data-focus={focused ? 'true' : undefined}
-        onClick={() => handlePodClick(pod)}
+        onSelect={() => handlePodClick(pod)}
         onContextMenu={(event) => {
           if (!isDeleting) handlePodContextMenu(event, pod)
         }}
         disabled={isDeleting}
-        className={`tile flex flex-col items-stretch justify-start min-w-0 min-h-[132px] p-2.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400 ${focused ? 'ring-2 ring-primary-400' : hit ? 'ring-1 ring-primary-400' : ''} ${isDeleting ? 'opacity-60 cursor-not-allowed' : ''}`}
-      >
-        <div className="flex items-start justify-between mb-2">
-          <Box className="w-4 h-4 text-slate-400 shrink-0" />
-          {isDeleting ? (
-            <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />
-          ) : (
-            getHealthIcon(health.level, health.reason)
-          )}
-        </div>
-        <div className="min-w-0 h-[2.5rem] text-sm font-medium text-ink break-all line-clamp-2" title={pod.name} data-testid="cluster-view-pod-name">
+        className={`justify-start min-h-[132px] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stroke-focus-ring ${focused ? 'ring-2 ring-stroke-focus-ring' : hit ? 'ring-1 ring-stroke-focus-ring' : ''} ${isDeleting ? 'opacity-60 cursor-not-allowed' : ''}`}
+        media={
+          <div className="flex items-start justify-between mb-2">
+            <Box className="w-4 h-4 text-fg-neutral-muted shrink-0" />
+            {isDeleting ? (
+              <ProgressCircle />
+            ) : (
+              getHealthIcon(health.level, health.reason)
+            )}
+          </div>
+        }
+        title={<div className="min-w-0 h-[2.5rem] text-sm font-medium text-fg-neutral break-all line-clamp-2" title={pod.name} data-testid="cluster-view-pod-name">
           {pod.name}
+        </div>}
+        description={<>
+        <div title={pod.namespace} className="text-xs text-fg-neutral-muted mt-1 break-all">{pod.namespace}</div>
+        <div className={`text-xs mt-1 min-h-[16px] break-words ${isDeleting ? 'text-fg-warning' : 'text-fg-neutral'}`}>
+          {isDeleting ? tr('clusterView.podDeleting', 'Deleting…') : health.reason}
         </div>
-        <div title={pod.namespace} className="text-xs text-slate-400 mt-1 break-all">{pod.namespace}</div>
-        <div className={`text-xs mt-1 min-h-[16px] break-words ${isDeleting ? 'text-amber-400' : 'text-slate-300'}`}>
-          {isDeleting ? tr('clusterView.podDeleting', 'Deleting...') : health.reason}
-        </div>
-        <div className="text-xs text-yellow-400 mt-1 min-h-[16px] tabular-nums">
+        <div className="text-xs text-fg-warning mt-1 min-h-[16px] tabular-nums">
           {pod.restart_count > 0 &&
             tr('clusterView.restarts', 'Restarts: {{count}}', { count: pod.restart_count })}
         </div>
-      </button>
+        </>}
+      />
     )
   }
   const placeholders = (n: number) => Array.from({ length: n }, (_, i) => (
-    <div key={i} className="h-[132px] rounded-xl bg-slate-700/50" aria-hidden="true" data-testid="cluster-view-card-placeholder" />
+    <div key={i} className="h-[132px] rounded-xl bg-bg-neutral-weak/50" aria-hidden="true" data-testid="cluster-view-card-placeholder" />
   ))
-  const grid = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3'
+  const grid = 'grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3'
   // the node's STATUS parts but Ready, as the Nodes list draws them (NotReady, Unknown, SchedulingDisabled)
   const statusBadges = nodeStatusParts(entry.status).filter((part) => part !== 'Ready').map((part) => (
-    <span key={part} className={`badge ${nodeStatusBadge(part)}`} data-testid="cluster-view-node-status">{part}</span>
+    <Badge key={part} tone={nodeTone(part)} data-testid="cluster-view-node-status">{part}</Badge>
   ))
 
   if (mode === 'preview') {
@@ -422,27 +431,28 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
       onNavigate?.()
     }
     return (
-      <div className="border-t border-hairline pt-4" data-testid="cluster-view-node" data-node={entry.node}>
+      <div data-testid="cluster-view-node" data-node={entry.node}>
+        <Divider className="mb-4" />
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <Server className="w-4 h-4 text-slate-400 shrink-0" />
-          <h2 className="text-base font-medium text-ink break-all">{entry.label}</h2>
-          <span className="badge badge-neutral tabular-nums" data-testid="cluster-view-node-count">
+          <Server className="w-4 h-4 text-fg-neutral-muted shrink-0" />
+          <h2 className="text-card-title text-fg-neutral break-all">{entry.label}</h2>
+          <Badge className="tabular-nums" data-testid="cluster-view-node-count">
             {tr('clusterView.nodePodsCount', '{{count}} Pods', { count })}
-          </span>
+          </Badge>
           {statusBadges}
           {hidden > 0 && (
-            <span className="text-xs text-slate-400" data-testid="cluster-view-node-shown">
+            <span className="text-xs text-fg-neutral-muted" data-testid="cluster-view-node-shown">
               {tr('clusterView.box.shown', 'Showing {{shown}} of {{total}} Pods', { shown: count - hidden, total: count })}
             </span>
           )}
           {(hidden > 0 || q !== '') && (
-            <button type="button" className="btn-row ml-auto" onClick={openAll} data-testid="cluster-view-node-more">
+            <ActionButton size="xsmall" className="ml-auto" onClick={openAll} data-testid="cluster-view-node-more">
               {hidden > 0 && q !== ''
                 ? tr('clusterView.box.moreMatching', '+{{count}} matching · show all Pods on this Node', { count: hidden })
                 : hidden > 0
                   ? tr('clusterView.box.more', '+{{count}} show all on this Node', { count: hidden })
                   : tr('clusterView.box.open', 'Show all Pods on this Node')}
-            </button>
+            </ActionButton>
           )}
         </div>
         <div className={grid} data-list-bounded={`at most ${BOX_PREVIEW_CARDS} pod cards; the node's own view pages the rest`}>
@@ -455,42 +465,41 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
   const drawn = ordered.slice(shownPage.start, shownPage.end)
   return (
     <>
-      <div className="border-t border-hairline pt-4" data-testid="cluster-view-node" data-node={entry.node}>
+      <div data-testid="cluster-view-node" data-node={entry.node}>
+        <Divider className="mb-4" />
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <Server className="w-4 h-4 text-slate-400 shrink-0" />
-          <h2 className="text-base font-medium text-ink break-all">{entry.label}</h2>
-          <span className="badge badge-neutral tabular-nums" data-testid="cluster-view-node-count">
+          <Server className="w-4 h-4 text-fg-neutral-muted shrink-0" />
+          <h2 className="text-card-title text-fg-neutral break-all">{entry.label}</h2>
+          <Badge className="tabular-nums" data-testid="cluster-view-node-count">
             {tr('clusterView.nodePodsCount', '{{count}} Pods', { count: pods ? list.length : entry.counts.total })}
-          </span>
+          </Badge>
           {statusBadges}
           {focusHidden && focus !== null && (
-            <span className="text-xs text-notice-text-warning" data-testid="cluster-view-node-pod-gone" data-reason={focusHidden}>
+            <span className="text-xs text-fg-warning-contrast" data-testid="cluster-view-node-pod-gone" data-reason={focusHidden}>
               {focusHidden === 'filtered'
                 ? tr('clusterView.nodeView.filtered', 'Pod {{pod}} is outside the namespace filter ({{namespace}}).', { pod: focus, namespace: selectedNamespace })
                 : tr('clusterView.nodeView.gone', 'Pod {{pod}} is no longer on this Node; a search finds it if it runs on another.', { pod: focus })}
             </span>
           )}
           {q !== '' && pods && (
-            <span className="text-xs text-slate-400" data-testid="cluster-view-node-matches">
+            <span className="text-xs text-fg-neutral-muted" data-testid="cluster-view-node-matches">
               {tr('clusterView.nodeView.matches', 'Pods matching "{{query}}" are outlined: {{count}} on this Node.', { query: searchQuery.trim(), count: matchCount })}
             </span>
           )}
-          <label className="ml-auto inline-flex items-center gap-2 text-sm text-slate-300">
-            <input
-              type="checkbox"
-              checked={problemsOnly}
-              onChange={(event) => {
-                setProblemsOnly(event.target.checked)
-                setNodeViewPage(1)
-                onNavigate?.()
-              }}
-              data-testid="cluster-view-problems-only"
-            />
-            {tr('clusterView.nodeView.problemsOnly', 'Problem Pods only')}
-          </label>
+          <Checkbox
+            className="ml-auto"
+            checked={problemsOnly}
+            onCheckedChange={(checked) => {
+              setProblemsOnly(checked)
+              setNodeViewPage(1)
+              onNavigate?.()
+            }}
+            data-testid="cluster-view-problems-only"
+            label={tr('clusterView.nodeView.problemsOnly', 'Problem Pods only')}
+          />
         </div>
         {pods && ordered.length === 0 ? (
-          <p className="text-sm text-notice-text-empty" data-testid="cluster-view-node-empty">
+          <p className="text-sm text-fg-neutral-muted" data-testid="cluster-view-node-empty">
             {problemsOnly ? tr('common.noSearchResults', 'No results found.') : tr('common.listEmpty', 'No items.')}
           </p>
         ) : (

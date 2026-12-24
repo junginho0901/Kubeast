@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
-import { Network, RefreshCw } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Tabs } from '@/components/ui/Tabs'
+import { Network, RefreshCw } from '@/components/ui/icons'
 
 import { useCluster } from '@/contexts/ClusterContext'
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import { useAIContext } from '@/hooks/useAIContext'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import '../strings'
@@ -58,32 +62,26 @@ export default function AppMapPage() {
   }
   return (
     <div className="flex flex-col gap-4" data-testid="app-map-page">
-      <div className="page-head items-center">
-        <div>
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <Network aria-hidden className="h-7 w-7 text-slate-400" />
-            {t('dashboards.appMap.title')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{t('dashboards.appMap.about')}</p>
-        </div>
-        {named && <button type="button" className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" onClick={reread} disabled={read.isFetching} data-testid="app-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>}
-      </div>
+      <PageHead
+        className="items-center"
+        title={<span className="flex items-center gap-3"><Network aria-hidden className="h-7 w-7 text-fg-neutral-muted" />{t('dashboards.appMap.title')}</span>}
+        description={t('dashboards.appMap.about')}
+        actions={named && <ActionButton hcPrimary onClick={reread} loading={read.isFetching} disabled={read.isFetching} prefixIcon={<RefreshCw size={14} aria-hidden />} data-testid="app-map-refresh">{t('dashboards.serviceMap.refresh')}</ActionButton>}
+      />
       {named && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span data-testid="app-map-app">{`${kind} ${name} · ${namespace}`}</span>
           <div className="flex items-center gap-2">
             <span>{t('dashboards.serviceMap.range')}</span>
-            <CustomDropdown size="sm" className="w-[9rem]" value={range} onChange={setRange} options={SERVICE_MAP_RANGES.map((r) => ({ value: r, label: t(`dashboards.serviceMap.ranges.${r}`) }))} ariaLabel={t('dashboards.serviceMap.range')} testId="app-map-range" />
+            <Select size="xsmall" className="w-[9rem]" value={range} onChange={setRange} options={SERVICE_MAP_RANGES.map((r) => ({ value: r, label: t(`dashboards.serviceMap.ranges.${r}`) }))} ariaLabel={t('dashboards.serviceMap.range')} testId="app-map-range" />
           </div>
         </div>
       )}
       {named && isAppKind(kind) && (
-        <div role="tablist" className="tabs" aria-label={t('dashboards.appMap.title')}>
-          {(['calls', 'zones'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} data-testid={`app-map-tab-${v}`}>{t(`dashboards.appMap.views.${v}`)}</button>)}
-        </div>
+        <Tabs activation="manual" aria-label={t('dashboards.appMap.title')} value={tab} onValueChange={setTab} tabs={(['calls', 'zones'] as const).map((v) => ({ value: v, label: t(`dashboards.appMap.views.${v}`), testId: `app-map-tab-${v}` }))} />
       )}
       {named && isAppKind(kind) && <ConnectionsBar conn={conn} zones={tab === 'zones'} />}
-      {named && tab === 'zones' && isAppKind(kind) ? <ZonesView conn={conn} dir={dir} setDir={setDir} /> : named ? <AppMapView cluster={cluster} namespace={namespace} kind={kind} name={name} range={range} read={read} conn={conn} /> : <p className="text-sm text-slate-400" data-testid="app-map-pick">{t('dashboards.appMap.pick')}</p>}
+      {named && tab === 'zones' && isAppKind(kind) ? <ZonesView conn={conn} dir={dir} setDir={setDir} /> : named ? <AppMapView cluster={cluster} namespace={namespace} kind={kind} name={name} range={range} read={read} conn={conn} /> : <ResultSection size="small" title={t('dashboards.appMap.pick')} data-testid="app-map-pick" />}
     </div>
   )
 }

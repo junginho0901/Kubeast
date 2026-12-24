@@ -7,10 +7,9 @@
 // (다른 Gateway 페이지보다 좁음 — 5 컬럼이라 작음).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { ReferenceGrantInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import {
   formatAge,
@@ -19,10 +18,8 @@ import {
   referenceGrantToRawJson,
   type SortKey,
 } from './referenceGrantHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -87,45 +84,37 @@ export function ReferenceGrantTable({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[800px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={800} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('referenceGrantsPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
+                <Th low className="w-[170px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                  {tr('referenceGrantsPage.table.namespace', 'Namespace')}
+                </Th>
               )}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('referenceGrantsPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[280px] cursor-pointer" {...sortHead('from')}>
-                <SortButton>{tr('referenceGrantsPage.table.from', 'From')}{renderSortIcon('from')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[280px] cursor-pointer" {...sortHead('to')}>
-                <SortButton>{tr('referenceGrantsPage.table.to', 'To')}{renderSortIcon('to')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('referenceGrantsPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th className="w-[220px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                {tr('referenceGrantsPage.table.name', 'Name')}
+              </Th>
+              <Th className="w-[280px]" data-col="from" sort={sortKey === 'from' && sortDir} onSort={() => handleSort('from')}>
+                {tr('referenceGrantsPage.table.from', 'From')}
+              </Th>
+              <Th className="w-[280px]" data-col="to" sort={sortKey === 'to' && sortDir} onSort={() => handleSort('to')}>
+                {tr('referenceGrantsPage.table.to', 'To')}
+              </Th>
+              <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                {tr('referenceGrantsPage.table.age', 'Age')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedReferenceGrants.map((item, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${item.namespace}/${item.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'ReferenceGrant',
                   name: item.name,
@@ -134,33 +123,23 @@ export function ReferenceGrantTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={item.namespace}><span className="block truncate">{item.namespace}</span></td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{formatFrom(item)}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{formatTo(item)}</span></td>
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
               </tr>
             ))}
-            {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 5 : 4} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 5 : 4} label={tr('common.loading', 'Loading…')} />}
 
             {sortedReferenceGrantsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 5 : 4} resource="referencegrants" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedReferenceGrants.length} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedReferenceGrants.length - (isLoading ? 5 : 0)} columnCount={4 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="gateway/referencegrants" currentPage={currentPage} totalPages={totalPages} total={sortedReferenceGrantsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

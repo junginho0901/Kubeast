@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react'
 import { NamespacePicker } from '@/components/NamespacePicker'
+import { SearchInput } from '@/components/ui/SearchInput'
 import type { NamespaceSetter } from '@/hooks/useNamespaceParam'
 
 export interface NamespaceFiltersProps {
@@ -24,30 +24,26 @@ export function NamespaceFilters({
   namespaces,
   searchPlaceholder,
   allNamespacesLabel,
-  tall,
-}: NamespaceFiltersProps & { tall?: boolean }) {
-  const height = tall ? 'h-12' : 'h-9'
+}: NamespaceFiltersProps) {
   const chosen = selectedNamespaces ?? (selectedNamespace === 'all' ? [] : [selectedNamespace])
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 shrink-0">
-      <div className="xl:col-span-2">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder={searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className={`${height} w-full field pl-10 pr-4`}
-          />
-        </div>
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 shrink-0">
+      <div className="lg:col-span-2">
+        <SearchInput
+          size="small"
+          aria-label={searchPlaceholder}
+          placeholder={searchPlaceholder}
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          className="w-full"
+        />
       </div>
       <NamespacePicker
         namespaces={namespaces}
         selected={chosen}
         onChange={(next) => setSelectedNamespace(next)}
         allLabel={allNamespacesLabel}
-        heightClass={height}
+        size="small"
       />
     </div>
   )

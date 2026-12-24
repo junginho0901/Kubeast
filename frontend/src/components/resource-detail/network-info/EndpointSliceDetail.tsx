@@ -3,12 +3,13 @@ import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from '../DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx, SectionEmpty } from '../DetailCommon'
 import { eventsForAI, fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
 import { PodsReadNote } from '../PodsReadNote'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -18,7 +19,7 @@ interface Props {
 
 // an endpoint condition as Yes/No text (Unknown when the slice leaves it out), not a coloured chip
 function ConditionValue({ label, value }: { label: string; value: unknown }) {
-  return <span className="text-slate-300">{label}: <Tx>{value == null ? 'Unknown' : value === true ? 'Yes' : 'No'}</Tx></span>
+  return <span className="text-fg-neutral-muted">{label}: <span className="text-fg-neutral"><Tx>{value == null ? 'Unknown' : value === true ? 'Yes' : 'No'}</Tx></span></span>
 }
 
 // an endpoint's zone or node hints: names from a list row, [{ name }] from the object opened by link
@@ -83,26 +84,26 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
       {ports.length > 0 && (
         <InfoSection title="Ports">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[460px]">
-              <thead className="text-slate-400">
+            <Table size="dense" className="min-w-[460px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Name</Th>
                   <Th className="text-left py-1">Port</Th>
                   <Th className="text-left py-1">Protocol</Th>
                   <Th className="text-left py-1">App protocol</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {ports.map((p: any, i: number) => (
-                  <tr key={i} className="text-slate-200">
+                  <tr key={i} className="text-fg-neutral">
                     <td className="py-1 pr-2">{p?.name || '-'}</td>
                     <td className="py-1 pr-2">{p?.port ?? '-'}</td>
                     <td className="py-1 pr-2">{p?.protocol || 'TCP'}</td>
                     <td className="py-1 pr-2">{p?.app_protocol || p?.appProtocol || '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -118,26 +119,26 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
                 const forZones = hintNames(ep?.hints?.for_zones, ep?.hints?.forZones)
                 const forNodes = hintNames(ep?.hints?.for_nodes, ep?.hints?.forNodes)
                 return (
-                  <div key={(endpointsPage - 1) * 10 + i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-2" data-testid="endpointslice-endpoint">
-                    <div className="text-xs text-slate-200 break-all">
-                      <span className="text-slate-400"><Tx>Addresses:</Tx></span> {addresses.length > 0 ? addresses.join(', ') : '-'}
+                  <div key={(endpointsPage - 1) * 10 + i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-3 space-y-2" data-testid="endpointslice-endpoint">
+                    <div className="text-xs text-fg-neutral break-all">
+                      <span className="text-fg-neutral-muted"><Tx>Addresses:</Tx></span> {addresses.length > 0 ? addresses.join(', ') : '-'}
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                      <div className="text-slate-200 break-all"><span className="text-slate-400"><Tx>Hostname:</Tx></span> {ep?.hostname || '-'}</div>
-                      <div className="text-slate-200 break-all"><span className="text-slate-400"><Tx>Node:</Tx></span> {ep?.node_name || ep?.nodeName || '-'}</div>
-                      <div className="text-slate-200 break-all"><span className="text-slate-400"><Tx>Zone:</Tx></span> {ep?.zone || '-'}</div>
-                      <div className="text-slate-200 break-all"><span className="text-slate-400"><Tx>TargetRef:</Tx></span> {refText}</div>
+                      <div className="text-fg-neutral break-all"><span className="text-fg-neutral-muted"><Tx>Hostname:</Tx></span> {ep?.hostname || '-'}</div>
+                      <div className="text-fg-neutral break-all"><span className="text-fg-neutral-muted"><Tx>Node:</Tx></span> {ep?.node_name || ep?.nodeName || '-'}</div>
+                      <div className="text-fg-neutral break-all"><span className="text-fg-neutral-muted"><Tx>Zone:</Tx></span> {ep?.zone || '-'}</div>
+                      <div className="text-fg-neutral break-all"><span className="text-fg-neutral-muted"><Tx>TargetRef:</Tx></span> {refText}</div>
                     </div>
                     {/* topology-aware-routing hints — Service annotation 의 topology-aware-hints 가 켜져 있으면 EndpointSlice 에 hints.forZones 가 채워짐 */}
                     {forZones.length > 0 && (
-                      <div className="text-xs text-slate-200 break-all">
-                        <span className="text-slate-400"><Tx>Hints (for zones):</Tx></span>{' '}
+                      <div className="text-xs text-fg-neutral break-all">
+                        <span className="text-fg-neutral-muted"><Tx>Hints (for zones):</Tx></span>{' '}
                         <span className="font-mono">{forZones.join(', ')}</span>
                       </div>
                     )}
                     {forNodes.length > 0 && (
-                      <div className="text-xs text-slate-200 break-all">
-                        <span className="text-slate-400"><Tx>Hints (for nodes):</Tx></span>{' '}
+                      <div className="text-xs text-fg-neutral break-all">
+                        <span className="text-fg-neutral-muted"><Tx>Hints (for nodes):</Tx></span>{' '}
                         <span className="font-mono">{forNodes.join(', ')}</span>
                       </div>
                     )}
@@ -159,22 +160,22 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
         <InfoSection title={!Array.isArray(nsSlices) ? 'Peer EndpointSlices for {{service}}' : 'Peer EndpointSlices for {{service}} ({{n}})'} titleValues={{ service: serviceName, n: peerSlices.length }}>
           <PodsReadNote pods={{ unread: !Array.isArray(nsSlices), error: peersError }} list={`Peer EndpointSlices for ${serviceName}`} />
           {!Array.isArray(nsSlices) ? null : peerSlices.length === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No other EndpointSlice for this Service in the namespace.</Tx></p>
+            <SectionEmpty><Tx>No other EndpointSlice for this Service in the namespace.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Name</Th>
                     <Th className="text-left py-1">Address type</Th>
                     <Th className="text-left py-1">Ready / Total</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {pagedPeerSlices.map((s: any) => (
                     <tr
                       key={s.name}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'EndpointSlice', name: s.name, namespace: s.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{s.name}</td>
@@ -182,8 +183,8 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
                       <td className="py-1 pr-2 font-mono">{(s.endpoints_ready ?? 0)}/{(s.endpoints_total ?? 0)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {peerSlicesNav}
             </div>
           )}

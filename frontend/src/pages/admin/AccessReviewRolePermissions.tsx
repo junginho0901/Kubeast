@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ListPager } from '@/components/ListPager'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import type { AccessReviewRoleRow } from '@/services/api/access_review'
 import { pageOf } from '@/utils/listPages'
@@ -29,35 +30,36 @@ export function AccessReviewRolePermissions({ role }: { role: AccessReviewRoleRo
 
   return (
     <>
-      {total === 0 ? <span className="font-mono text-[11px]">-</span> : (
-        <button
+      {total === 0 ? <span className="font-mono text-t1">-</span> : (
+        <ActionButton
+          size="xsmall"
           type="button"
           aria-haspopup="dialog"
           // relative: the sr-only role name is placed against this button, not the page, so the table's scroll box holds it
-          className="btn-row relative whitespace-nowrap tabular-nums"
+          className="relative whitespace-nowrap tabular-nums"
           onClick={() => { setPage(1); setOpen(true) }}
         >
           {count}<span className="sr-only"> — {role.name}</span>
-        </button>
+        </ActionButton>
       )}
       {open && (
-        <ModalFrame
+        <Dialog
           size="md"
           body="fill"
           title={<>{role.name} — {t('accessReview.col.permissions', 'Permissions')}</>}
           subtitle={t('accessReview.rolePermissions.description', { count: total, defaultValue: 'Permissions in this role: {{count}}.' })}
           onClose={close}
           testId="access-review-role-permissions"
-          footer={<button type="button" onClick={close} className={modalButton.cancel}>{t('common.close', 'Close')}</button>}
+          footer={<ActionButton size="small" className="hit-area-40" onClick={close}>{t('common.close', 'Close')}</ActionButton>}
         >
-          <div className="editor-frame min-h-0 flex flex-col overflow-hidden">
+          <EditorFrame className="min-h-0 flex flex-col overflow-hidden">
             <div className="min-h-0 overflow-y-auto">
-              <ul data-list="Role permissions" className="divide-y divide-hairline">
+              <ul data-list="Role permissions" className="divide-y divide-stroke-neutral-muted">
                 {shown.rows.map((permission, index) => (
-                  <li key={`${shown.page}:${index}`} className="px-3 py-2 font-mono text-xs text-ink [overflow-wrap:anywhere]">{permission}</li>
+                  <li key={`${shown.page}:${index}`} className="px-3 py-2 font-mono text-xs text-fg-neutral [overflow-wrap:anywhere]">{permission}</li>
                 ))}
               </ul>
-              {total === 0 && <p className="px-3 py-2 text-sm text-slate-400">{t('common.none', 'None')}</p>}
+              {total === 0 && <p className="px-3 py-2 text-sm text-fg-neutral-muted">{t('common.none', 'None')}</p>}
             </div>
             <ListPager
               currentPage={shown.page}
@@ -68,8 +70,8 @@ export function AccessReviewRolePermissions({ role }: { role: AccessReviewRoleRo
               showPageSize={false}
               testId="access-review-role-permissions-pager"
             />
-          </div>
-        </ModalFrame>
+          </EditorFrame>
+        </Dialog>
       )}
     </>
   )

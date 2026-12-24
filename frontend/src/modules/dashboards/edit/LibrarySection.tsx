@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { TextField } from '@/components/ui/TextField'
 import { useConfirm } from '@/services/confirm'
 import { libraryPanelsApi, contentOf, refOf, saveToLibrary, type LibraryVisibility } from '../libraryPanels'
 import type { LibraryRef, Panel } from '../model'
 import { errorText } from '../variableState'
 import { FieldSelect } from './controls'
 import { Field } from './fields'
-import { inputClass } from './formText'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 
 interface Props {
   // the panel's link as the editor holds it, or none
@@ -30,6 +33,7 @@ interface Props {
 // (it stays as it is here, and nothing else changes). The dashboard is saved only by its own Save.
 export default function LibrarySection({ link, written, changed, cluster, defaultName, onLink, onUnlink, onSaved }: Props) {
   const { t } = useTranslation()
+  const [told, tell] = useState<{ message: string; testId: string } | null>(null)
   const confirm = useConfirm()
   const [name, setName] = useState(defaultName)
   const [visibility, setVisibility] = useState<LibraryVisibility>('shared')
@@ -40,7 +44,8 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
     setBusy(true)
     setMessage(null)
     try {
-      setMessage({ ok: true, text: await fn() })
+      const text = await fn()
+      if (text) setMessage({ ok: true, text })
     } catch (err) {
       setMessage({ ok: false, text: told?.(err) ?? t('dashboards.library.failed', { reason: errorText(err) }) })
     } finally {
@@ -60,35 +65,36 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
     await run(async () => {
       const saved = await saveToLibrary(libraryPanelsApi, link, contentOf(written))
       onSaved(refOf(saved))
-      return t('dashboards.library.saved', { version: saved.version })
+      tell({ message: t('dashboards.library.saved', { version: saved.version }), testId: 'library-saved' })
+      return ''
     }, (err) => ((err as { response?: { status?: number } })?.response?.status === 409 ? t('dashboards.library.conflict') : null))
   }
 
   return (
-    <section className="card flex flex-col gap-2 p-3!" aria-label={t('dashboards.library.heading')} data-testid="library-section">
-      <h3 className="text-sm font-medium text-ink">{t('dashboards.library.heading')}</h3>
+    <Card as="section" padding="sm" className="flex flex-col gap-2" aria-label={t('dashboards.library.heading')} data-testid="library-section">
+      <h3 className="text-subsection-title text-fg-neutral">{t('dashboards.library.heading')}</h3>
       {link ? (
         <>
-          <p className="text-xs text-slate-300" data-testid="library-linked">
+          <p className="text-xs text-fg-neutral" data-testid="library-linked">
             {link.missing
               ? t('dashboards.library.missing')
               : link.tooLarge ? t('dashboards.library.tooLarge')
               : (link.uses ?? 0) > 0 ? t('dashboards.library.linked', { name: link.name ?? '', version: link.version ?? 1, count: link.uses ?? 0 }) : t('dashboards.library.linkedNew', { name: link.name ?? '' })}
           </p>
-          {changed && !link.missing && !link.tooLarge && <p role="status" className="text-xs text-notice-text-warning" data-testid="library-changed">{t('dashboards.library.changed', { count: link.uses ?? 0 })}</p>}
+          {changed && !link.missing && !link.tooLarge && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="library-changed">{t('dashboards.library.changed', { count: link.uses ?? 0 })}</p>}
           <div className="flex flex-wrap items-center gap-2">
             {changed && !link.missing && !link.tooLarge && (
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => void saveChanges()} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</button>
+              <ActionButton size="xsmall" onClick={() => void saveChanges()} loading={busy} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</ActionButton>
             )}
-            <button type="button" className="btn btn-secondary btn-small" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</button>
+            <ActionButton size="xsmall" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</ActionButton>
           </div>
-          <p className="text-xs text-slate-400">{t('dashboards.library.unlinkHint')}</p>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.library.unlinkHint')}</p>
         </>
       ) : (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Field label={t('dashboards.library.name')}>
-              {(ids) => <input {...ids} className={inputClass} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-testid="library-name" />}
+              {(ids) => <TextField {...ids} className="w-full min-w-0" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-testid="library-name" />}
             </Field>
             <Field label={t('dashboards.library.visibility')}>
               {(ids) => (
@@ -103,11 +109,12 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
             </Field>
           </div>
           <div>
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => void create()} disabled={busy || name.trim() === ''} data-testid="library-create">{t('dashboards.library.create')}</button>
+            <ActionButton size="xsmall" onClick={() => void create()} loading={busy} disabled={busy || name.trim() === ''} data-testid="library-create">{t('dashboards.library.create')}</ActionButton>
           </div>
         </div>
       )}
-      {message && <p role={message.ok ? 'status' : 'alert'} className={`text-xs ${message.ok ? 'text-slate-300' : 'text-notice-text-failed'}`} data-testid="library-message">{message.text}</p>}
-    </section>
+      {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
+      {message && <p role={message.ok ? 'status' : 'alert'} className={`text-xs ${message.ok ? 'text-fg-neutral-muted' : 'text-fg-critical'}`} data-testid="library-message">{message.text}</p>}
+    </Card>
   )
 }

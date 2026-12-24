@@ -25,7 +25,10 @@ afterEach(async () => {
 type Listener = (e: { target: unknown }) => void
 const listened = () => {
   const by: Record<string, Listener> = {}
-  vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: Listener) => { by[type] = fn }) as never)
+  const keep = ((type: string, fn: Listener) => { by[type] = fn }) as never
+  // the menu hears the scroll on the page and the resize on the window
+  vi.spyOn(window, 'addEventListener').mockImplementation(keep)
+  vi.spyOn(document, 'addEventListener').mockImplementation(keep)
   return by
 }
 const proto = () => Object.getPrototypeOf(document.createElement('div')) as { querySelectorAll?: () => unknown[] }

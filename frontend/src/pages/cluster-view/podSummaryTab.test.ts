@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import rowCases from '@/services/watchRows.cases.json'
 import { PodSummaryTab } from './PodSummaryTab'
@@ -16,7 +16,7 @@ const rows = rowCases.filter((c) => c.resource === 'pods').map((c) => ({ name: c
 const tr = (_key: string, fallback: string) => fallback
 const summary = (pod: PodDetail) => {
   const html = renderToStaticMarkup(createElement(PodSummaryTab, { pod, containerSearchQuery: '', onContainerSearchChange: () => {}, emptyValue: '-', tr }))
-  const [, icon, health] = />Health<\/h3><div[^>]*>(.*?)<span class="text-ink[^"]*">([^<]*)<\/span>/.exec(html) ?? []
+  const [, icon, health] = />Health<\/h3><div[^>]*>(.*?)<span class="text-fg-neutral[^"]*">([^<]*)<\/span>/.exec(html) ?? []
   return { state: />State<\/p><p[^>]*>([^<]*)</.exec(html)?.[1], health, icon }
 }
 // as PodNodeGrid draws the card

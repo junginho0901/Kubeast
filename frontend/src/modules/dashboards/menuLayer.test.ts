@@ -42,7 +42,7 @@ const drawInWindows = async (el: ReactNode) => {
   return m
 }
 const z = (m: Mounted, id: string) => Number(m.find(id)?.style.zIndex)
-const windowZ = (m: Mounted) => Number(m.findAll((n) => String(n.attributes?.class ?? '').includes('bg-black/50')).at(-1)?.style.zIndex)
+const windowZ = (m: Mounted) => Number(m.findAll((n) => n.attributes?.['data-overlay'] !== undefined).at(-1)?.style.zIndex)
 
 const panelMenu = createElement(PanelMenu, {
   label: 'menu', tableView: false, canTable: true, showQueries: false, onTable: () => undefined, onQueries: () => undefined, explore: null, onCsv: null, actions: {},

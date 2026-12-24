@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import { AnswerMarks, EvidenceLines, TokenLine } from './AnswerParts'
 import { useAnswerId } from './useAnswerId'
 import { ReadReport } from './AssistParts'
@@ -17,26 +17,26 @@ export default function ViewExplain({ input, heading, note, onClose }: { input: 
   const answerId = useAnswerId(e.explanation)
   useEffect(() => { void run() }, [run])
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       title={heading ?? t('dashboards.ai.explainTitle', { title: input.title, interpolation: { escapeValue: false } })}
       onClose={onClose}
       busy={e.busy}
       testId="view-explain"
-      footer={<button type="button" className={modalButton.cancel} onClick={onClose} disabled={e.busy}>{t('common.close', { defaultValue: 'Close' })}</button>}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={e.busy}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>}
     >
       <div className="flex flex-col gap-2">
-        {note && <p className="text-xs text-slate-400" data-testid="view-explain-note">{note}</p>}
-        {e.busy && <p className="text-xs text-slate-400" role="status">{t('dashboards.ai.working')}</p>}
-        {e.failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="view-explain-failure">{t('dashboards.ai.failed', { reason: e.failure })}</p>}
+        {note && <p className="text-xs text-fg-neutral-muted" data-testid="view-explain-note">{note}</p>}
+        {e.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
+        {e.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="view-explain-failure">{t('dashboards.ai.failed', { reason: e.failure })}</p>}
         {e.explanation && <ReadReport summary={e.readSummary} />}
-        {e.explanation && <p className="whitespace-pre-wrap text-sm text-ink [overflow-wrap:anywhere]" data-testid="view-explain-text">{e.explanation}</p>}
+        {e.explanation && <p className="whitespace-pre-wrap text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="view-explain-text">{e.explanation}</p>}
         {e.explanation && <EvidenceLines evidence={e.evidence} />}
         <TokenLine estimate={e.estimate} usage={e.usage} model={e.model} />
         {!e.busy && e.explanation && (
           <AnswerMarks key={answerId} surface="view" task="explain_panel" cluster={input.cluster} dashboardId={input.dashboardId} answerId={answerId} model={e.model} />
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

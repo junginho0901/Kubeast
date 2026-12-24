@@ -1,8 +1,15 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronUp, Download, Radio, RefreshCw } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Radio } from '@/components/ui/icons'
 import { api } from '@/services/api'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Chip } from '@/components/ui/Chip'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
+import { SearchInput } from '@/components/ui/SearchInput'
+import Select from '@/components/ui/Select'
 import { failureText } from '@/utils/failureText'
 import { prettyLine } from '@/utils/logLines/logLines'
 import { stepMatch } from '@/utils/logLines/logLines'
@@ -66,13 +73,13 @@ const LogLine = memo(function LogLine({ row, timestamps, json, tag, current, who
   const text = useMemo(() => lineText(row, timestamps, json), [row, timestamps, json])
   const long = text.length > LINE_SHOWN_CHARS
   return (
-    <div data-row={row.key} className={current ? 'bg-primary-600/30 text-ink' : row.pod < 0 ? 'text-notice-text-reconnecting' : ''}>
-      {tag && <span className="mr-2 select-none text-slate-500">{tag}</span>}
+    <div data-row={row.key} className={current ? 'bg-bg-brand-solid/30 text-fg-neutral' : row.pod < 0 ? 'text-fg-neutral-subtle' : ''}>
+      {tag && <span className="mr-2 select-none text-fg-neutral-subtle">{tag}</span>}
       {shownPart(text, whole)}
       {long && !whole && (
-        <button type="button" onClick={() => onWhole(row.key)} className="link-button ml-2">
+        <LinkButton onClick={() => onWhole(row.key)} className="ml-2">
           {showWhole}
-        </button>
+        </LinkButton>
       )}
     </div>
   )
@@ -186,16 +193,11 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
   }, [onRead, started, shown.length, tail, effectiveMode, view.paused, container, previous, since, level, find, held.length, view.store.dropped, merged, view.podNames])
 
   const sm = size === 'sm'
-  // one height and one type size for every control of the two tool rows: that of a .field and a select
-  const tall = sm ? 'h-8 text-xs' : 'h-9 text-sm'
-  const btn = `btn btn-secondary ${sm ? 'btn-small' : ''} ${tall} inline-flex items-center justify-center gap-2 whitespace-nowrap`
-  const arrow = `${btn} ${sm ? 'w-8' : 'w-9'} px-0`
   // on is solid neutral, off is outlined: the one filled accent button stays the screen's
-  const chip = `chip whitespace-nowrap ${tall} ${sm ? '' : 'px-4'}`
-  const toggle = (label: string, value: boolean, set: (v: boolean) => void, testId: string, disabled = false) => (
-    <button type="button" data-testid={testId} aria-pressed={value} disabled={disabled} onClick={() => set(!value)} className={chip}>
+  const toggle = (label: string, value: boolean, set: (v: boolean) => void, testId: string) => (
+    <Chip size="medium" data-testid={testId} selected={value} onClick={() => set(!value)} className="whitespace-nowrap">
       {label}
-    </button>
+    </Chip>
   )
 
   const copy = async () => {
@@ -262,7 +264,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
 
   let body: ReactNode = null
   if (!started) body = tr('logs.notLoaded', 'Press Load logs to read the log.')
-  else if (view.phase === 'reading' && held.length === 0) body = tr('clusterView.logs.loading', 'Loading logs...')
+  else if (view.phase === 'reading' && held.length === 0) body = <LoadingSection size={24} label={tr('clusterView.logs.loading', 'Loading logs…')} />
   else if (view.reason && held.length === 0) body = null
   else if (view.phase === 'failed' && held.length === 0) body = null
   else if (view.phase === 'refused') body = null
@@ -285,17 +287,24 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         {leading}
         {!merged && (
           <div className="flex items-center gap-2">
-            <button type="button" data-testid="log-follow" aria-pressed={effectiveMode === 'follow'} disabled={previous} onClick={() => (followOver ? reopen() : setMode('follow'))} className={chip}>
-              <Radio className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${effectiveMode === 'follow' && view.phase === 'open' ? 'animate-pulse motion-reduce:animate-none' : ''}`} />
+            <Chip
+              size="medium"
+              data-testid="log-follow"
+              selected={effectiveMode === 'follow'}
+              disabled={previous}
+              onClick={() => (followOver ? reopen() : setMode('follow'))}
+              className="whitespace-nowrap"
+              prefixIcon={<Radio className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${effectiveMode === 'follow' && view.phase === 'open' ? 'animate-pulse motion-reduce:animate-none' : ''}`} />}
+            >
               {tr('logs.follow', 'Follow')}
-            </button>
-            <button type="button" data-testid="log-once" aria-pressed={effectiveMode === 'once'} onClick={() => setMode('once')} className={chip}>
+            </Chip>
+            <Chip size="medium" data-testid="log-once" selected={effectiveMode === 'once'} onClick={() => setMode('once')} className="whitespace-nowrap">
               {tr('logs.once', 'Once')}
-            </button>
+            </Chip>
           </div>
         )}
-        <CustomDropdown
-          size={sm ? 'sm' : 'md'}
+        <Select
+          size="small"
           className="min-w-[7rem]"
           testId="pod-logs-lines"
           ariaLabel={tr('logs.linesName', 'Lines')}
@@ -303,8 +312,8 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
           onChange={(v) => setLines(Number(v))}
           options={LINE_CHOICES.map((n) => ({ value: String(n), label: tr('clusterView.logs.linesCount', '{{count}} lines', { count: n }) }))}
         />
-        <CustomDropdown
-          size={sm ? 'sm' : 'md'}
+        <Select
+          size="small"
           className="min-w-24"
           testId="pod-logs-since"
           ariaLabel={tr('logs.sinceName', 'Time range')}
@@ -313,48 +322,44 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
           options={SINCE_CHOICES.map((s) => ({ value: String(s), label: tr(SINCE_LABEL[s][0], SINCE_LABEL[s][1]) }))}
         />
         {!merged && (
-          <label className={`flex items-center gap-2 ${tall} text-ink`}>
-            <input type="checkbox" data-testid="log-previous" checked={previous} onChange={(e) => setPrevious(e.target.checked)} />
-            {tr('logs.previous', 'Previous container')}
-          </label>
+          <Checkbox className="h-9" data-testid="log-previous" checked={previous} onCheckedChange={setPrevious} label={tr('logs.previous', 'Previous container')} />
         )}
         {(manual || effectiveMode === 'once' || followOver) && (
-          <button type="button" data-testid="log-load" onClick={reopen} className={`btn-row ${tall}`}>
-            {view.phase === 'reading' ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+          <ActionButton size="small" data-testid="log-load" onClick={reopen} prefixIcon={view.phase === 'reading' ? <ProgressCircle size={14} /> : <Download className="w-3 h-3" />}>
             {followOver ? tr('logs.followAgain', 'Follow again') : started ? tr('logs.refresh', 'Refresh') : tr('logs.load', 'Load logs')}
-          </button>
+          </ActionButton>
         )}
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
-        <input
-          type="search"
+        <SearchInput
+          size="small"
           data-testid="log-find"
           value={find}
           placeholder={tr('logs.find', 'Find')}
           aria-label={tr('logs.find', 'Find')}
-          onChange={(e) => {
-            setFind(e.target.value)
+          onValueChange={(v) => {
+            setFind(v)
             setAtKey(null)
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !isImeKey(e)) stepFind(e.shiftKey ? -1 : 1)
           }}
-          className={`${tall} w-44 field`}
+          className="w-44"
         />
-        <button type="button" aria-label={tr('logs.previousMatch', 'Previous match')} disabled={matches.length === 0} onClick={() => stepFind(-1)} className={arrow}>
+        <ActionButton size="small" aria-label={tr('logs.previousMatch', 'Previous match')} disabled={matches.length === 0} onClick={() => stepFind(-1)} className="w-9 px-0">
           <ChevronUp className="w-3 h-3" />
-        </button>
-        <button type="button" aria-label={tr('logs.nextMatch', 'Next match')} disabled={matches.length === 0} onClick={() => stepFind(1)} className={arrow}>
+        </ActionButton>
+        <ActionButton size="small" aria-label={tr('logs.nextMatch', 'Next match')} disabled={matches.length === 0} onClick={() => stepFind(1)} className="w-9 px-0">
           <ChevronDown className="w-3 h-3" />
-        </button>
+        </ActionButton>
         {find.trim() !== '' && (
-          <span data-testid="log-match-count" className={`flex items-center ${sm ? 'h-8' : 'h-9'} text-xs text-slate-400`}>
+          <span data-testid="log-match-count" className="flex h-9 items-center text-xs text-fg-neutral-muted">
             {matches.length === 0 ? tr('logs.noMatches', 'No match') : tr('logs.matchOf', '{{n}} of {{total}}', { n: current === null ? 0 : matches.indexOf(current) + 1, total: matches.length })}
           </span>
         )}
-        <CustomDropdown
-          size={sm ? 'sm' : 'md'}
+        <Select
+          size="small"
           className="min-w-28"
           testId="pod-logs-level"
           ariaLabel={tr('logs.levelName', 'Level')}
@@ -369,15 +374,15 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         {toggle(tr('logs.timestamps', 'Timestamps'), stamps, setStamps, 'log-timestamps')}
         {toggle(tr('logs.wrap', 'Wrap'), wrap, setWrap, 'log-wrap')}
         {toggle(tr('logs.json', 'JSON'), json, setJson, 'log-json')}
-        <button type="button" data-testid="log-copy" disabled={shown.length === 0} onClick={() => void copy()} className={btn}>
+        <ActionButton size="small" data-testid="log-copy" disabled={shown.length === 0} onClick={() => void copy()}>
           {tr('logs.copy', 'Copy')}
-        </button>
-        <button type="button" data-testid="log-clear" disabled={held.length === 0} onClick={view.clear} className={btn}>
+        </ActionButton>
+        <ActionButton size="small" data-testid="log-clear" disabled={held.length === 0} onClick={view.clear}>
           {tr('logs.clear', 'Clear')}
-        </button>
+        </ActionButton>
         {pod && (
-          <CustomDropdown
-            size={sm ? 'sm' : 'md'}
+          <Select
+            size="small"
             className="min-w-28"
             testId="pod-logs-download-lines"
             ariaLabel={tr('logs.downloadLinesName', 'Download lines')}
@@ -386,55 +391,58 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
             options={[100, 500, 1000, 5000, 10000].map((n) => ({ value: String(n), label: tr('clusterView.logs.linesCount', '{{count}} lines', { count: n }) }))}
           />
         )}
-        <button type="button" data-testid="log-download" disabled={!container || downloading || (!pod && shown.length === 0)} onClick={() => void download()} className={btn}>
-          <Download className={sm ? 'w-3 h-3' : 'w-4 h-4'} />
-          {downloading ? tr('clusterView.logs.downloading', 'Downloading...') : tr('clusterView.logs.download', 'Download')}
-        </button>
+        <ActionButton
+          size="small"
+          data-testid="log-download"
+          loading={downloading}
+          disabled={!container || downloading || (!pod && shown.length === 0)}
+          onClick={() => void download()}
+          prefixIcon={<Download className={sm ? 'w-3 h-3' : 'w-4 h-4'} />}
+        >
+          {tr('clusterView.logs.download', 'Download')}
+        </ActionButton>
         {downloadFailed && (
-          <span className="text-xs text-notice-text-failed break-words" role="alert" data-testid="pod-logs-download-error">
+          <span className="text-xs text-fg-critical break-words" role="alert" data-testid="pod-logs-download-error">
             {tr('clusterView.logs.downloadError', 'Logs not downloaded: {{reason}}', { reason: downloadFailed })}
           </span>
         )}
         {copyFailed && (
-          <span className="text-xs text-notice-text-failed" role="alert">
+          <span className="text-xs text-fg-critical" role="alert">
             {tr('logs.copyFailed', 'The browser did not allow copying.')}
           </span>
         )}
       </div>
 
       {merged && view.total > 0 && (
-        <div className="space-y-1 text-xs text-slate-400" data-testid="log-pods">
+        <div className="space-y-1 text-xs text-fg-neutral-muted" data-testid="log-pods">
           {view.total > following && (
             <p>
               {tr('logs.podsCut', 'Following {{shown}} of {{total}} pods. Choose which ones.', { shown: following, total: view.total })}{' '}
-              <button type="button" className="link-button" onClick={() => setChoosing((c) => !c)}>
+              <LinkButton onClick={() => setChoosing((c) => !c)}>
                 {tr('logs.choosePods', 'Choose pods')}
-              </button>
+              </LinkButton>
             </p>
           )}
           {view.total <= following && view.allPods.length > 1 && (
-            <button type="button" className="link-button" onClick={() => setChoosing((c) => !c)}>
+            <LinkButton onClick={() => setChoosing((c) => !c)}>
               {tr('logs.choosePods', 'Choose pods')}
-            </button>
+            </LinkButton>
           )}
           {choosing && (
-            <ul className="max-h-40 overflow-auto rounded-xl border border-hairline p-2" data-testid="log-pod-choice">
+            <ul className="max-h-40 overflow-auto rounded-xl border border-stroke-neutral-muted p-2" data-testid="log-pod-choice">
               {view.allPods.map((n) => {
                 // a chosen pod that is gone is not sent again
                 const base = (chosen.length > 0 ? chosen : podNames).filter((x) => view.allPods.includes(x))
                 const picked = base.includes(n)
                 return (
                   <li key={n}>
-                    <label className="flex items-center gap-2 text-ink">
-                      <input
-                        type="checkbox"
-                        checked={picked}
-                        // the last pod stays: with none chosen the server would follow its own choice, all of them
-                        disabled={(!picked && base.length >= 10) || (picked && base.length <= 1)}
-                        onChange={(e) => setChosen(e.target.checked ? [...base, n] : base.filter((x) => x !== n))}
-                      />
-                      <span className="break-all">{n}</span>
-                    </label>
+                    <Checkbox
+                      checked={picked}
+                      // the last pod stays: with none chosen the server would follow its own choice, all of them
+                      disabled={(!picked && base.length >= 10) || (picked && base.length <= 1)}
+                      onCheckedChange={(on) => setChosen(on ? [...base, n] : base.filter((x) => x !== n))}
+                      label={<span className="break-all">{n}</span>}
+                    />
                   </li>
                 )
               })}
@@ -445,23 +453,23 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
       )}
 
       {view.store.dropped > 0 && (
-        <p className="text-xs text-notice-text-reconnecting" data-testid="log-dropped">
+        <p className="text-xs text-fg-neutral-subtle" data-testid="log-dropped">
           {tr('logs.dropped', 'Only the last {{kept}} lines are kept here. {{dropped}} earlier lines were dropped.', { kept: LOG_KEPT.toLocaleString(), dropped: view.store.dropped.toLocaleString() })}
         </p>
       )}
       {ends.map(([podName, e]) =>
         e.state === 'ended' ? (
-          <p key={podName} className="text-xs text-slate-400 break-words" data-testid="log-pod-ended">
+          <p key={podName} className="text-xs text-fg-neutral-muted break-words" data-testid="log-pod-ended">
             {view.looking.includes(podName)
               ? tr('logs.podEndedLooking', 'Pod {{pod}} ended. Its next run is looked for, for up to 6 minutes.', { pod: podName })
               : tr('logs.podEnded', 'Pod {{pod}} ended: its log writes no more.', { pod: podName })}
           </p>
         ) : e.state === 'retry' ? (
-          <p key={podName} role="status" className="text-xs text-notice-text-reconnecting break-words" data-testid="log-pod-retry">
+          <p key={podName} role="status" className="text-xs text-fg-neutral-subtle break-words" data-testid="log-pod-retry">
             {tr('logs.podRetry', 'The log of pod {{pod}} cannot be opened for now and is tried again, for up to 6 minutes: {{reason}}', { pod: podName, reason: e.reason })}
           </p>
         ) : (
-          <p key={podName} role="alert" className="text-xs text-notice-text-failed break-words" data-testid="log-pod-problem">
+          <p key={podName} role="alert" className="text-xs text-fg-critical break-words" data-testid="log-pod-problem">
             {e.state === 'limit'
               ? tr('logs.podLimit', 'Pod {{pod}} is not followed: {{reason}}', { pod: podName, reason: e.reason })
               : tr('logs.podFailed', 'Pod {{pod}} stopped: {{reason}}', { pod: podName, reason: e.reason })}
@@ -470,25 +478,25 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         ),
       )}
       {view.note && (
-        <p className="text-xs text-slate-400 break-words" data-testid="log-ended">
+        <p className="text-xs text-fg-neutral-muted break-words" data-testid="log-ended">
           {view.note}
         </p>
       )}
       {view.stopped && (
-        <p role="alert" className="text-xs text-notice-text-failed break-words" data-testid="log-stopped">
+        <p role="alert" className="text-xs text-fg-critical break-words" data-testid="log-stopped">
           {view.stopped}
         </p>
       )}
       {view.paused && (
         <div>
-          <button type="button" data-testid="log-resume" className={`btn btn-primary ${sm ? 'btn-small' : ''} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => { view.resume(); if (box.current) box.current.scrollTop = box.current.scrollHeight }}>
+          <ActionButton variant="brandSolid" size={sm ? 'xsmall' : 'small'} data-testid="log-resume" onClick={() => { view.resume(); if (box.current) box.current.scrollTop = box.current.scrollHeight }}>
             {tr('logs.resume', 'Resume (+{{count}} lines)', { count: view.store.pending.length })}
-          </button>
+          </ActionButton>
         </div>
       )}
 
       {reasonText && (
-        <p role="alert" data-testid="pod-logs-error" className="text-xs text-red-400 break-words">
+        <p role="alert" data-testid="pod-logs-error" className="text-xs text-fg-critical break-words">
           {reasonText}
         </p>
       )}
@@ -497,7 +505,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         ref={box}
         tabIndex={0}
         data-testid="pod-log-box"
-        className={`${sm ? 'max-h-[400px] p-3 text-xs' : 'flex-1 min-h-0 p-4 text-sm'} bg-slate-900 border border-hairline rounded-xl font-mono text-slate-300 overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}
+        className={`${sm ? 'max-h-[400px] p-3 text-xs' : 'flex-1 min-h-0 p-4 text-sm'} bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl font-mono text-fg-neutral overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}
       >
         {body && <div>{body}</div>}
         {shown.map((r) => (

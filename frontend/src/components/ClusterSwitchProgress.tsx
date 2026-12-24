@@ -1,4 +1,5 @@
-import { Loader2 } from 'lucide-react'
+import { Card } from '@/components/ui/Card'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
 import { useTranslation } from 'react-i18next'
 
 import { useCluster } from '@/contexts/ClusterContext'
@@ -18,18 +19,19 @@ export default function ClusterSwitchProgress() {
   return (
     <>
       {/* indeterminate top bar — a segment slides across the track */}
-      <div className="fixed top-0 left-[var(--app-sidebar-w,16rem)] right-0 z-50 h-1 overflow-hidden bg-primary-900/40">
-        <div className="absolute top-0 h-full rounded-full bg-primary-500 animate-indeterminate-bar" />
+      <div className="fixed top-0 left-[var(--app-sidebar-w,16rem)] right-0 z-50 h-1 overflow-hidden bg-bg-brand-tint/40">
+        <div className="absolute top-0 h-full rounded-full bg-bg-brand-solid-muted animate-indeterminate-bar" />
       </div>
       {/* status pill (carries the testid — it has real dimensions) */}
-      <div
+      <Card
+        padding="none"
         data-testid="cluster-switch-progress"
         aria-live="polite"
-        className="fixed top-3 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 menu px-3 py-1.5 text-xs text-slate-200 shadow-lg"
+        className="fixed top-3 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 text-xs text-fg-neutral shadow-lg"
       >
-        <Loader2 className="h-3 w-3 shrink-0 animate-spin text-primary-500" />
+        <ProgressCircle size={14} tone="brand" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{t('cluster.switching', 'Switching to {{cluster}}…', { cluster: currentCluster })}</span>
-      </div>
+      </Card>
     </>
   )
 }

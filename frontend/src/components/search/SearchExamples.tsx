@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Lightbulb } from 'lucide-react'
+import { Lightbulb } from '@/components/ui/icons'
+import { ActionCard } from '@/components/ui/ActionCard'
+import { Badge } from '@/components/ui/Badge'
 import { EXAMPLE_QUERIES } from './exampleQueries'
 
 interface Props {
@@ -11,7 +13,7 @@ export default function SearchExamples({ onSelect }: Props) {
 
   return (
     <div className="flex flex-col items-center gap-4 py-8">
-      <div className="flex items-center gap-2 text-slate-400">
+      <div className="flex items-center gap-2 text-fg-neutral-muted">
         <Lightbulb className="w-5 h-5" />
         <span className="text-sm font-medium">
           {t('advancedSearch.examplesTitle', 'Example queries')}
@@ -19,21 +21,19 @@ export default function SearchExamples({ onSelect }: Props) {
       </div>
       <div className="flex flex-wrap gap-2 justify-center max-w-2xl">
         {EXAMPLE_QUERIES.map((ex, i) => (
-          <button
+          <ActionCard
             key={i}
             onClick={() => onSelect(ex.types, ex.query)}
-            className="choice-card group flex max-w-full flex-col items-start gap-1"
+            className="group flex max-w-full flex-col items-start gap-1"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="badge badge-neutral px-1.5 py-0.5 text-[10px]">
-                {ex.types.length === 0 ? t('advancedSearch.examplesAll', 'All') : ex.label}
-              </span>
-              <span className="text-xs text-slate-500">{t(`advancedSearch.examples.${ex.key}`, ex.description)}</span>
+              <Badge>{ex.types.length === 0 ? t('advancedSearch.examplesAll', 'All') : ex.label}</Badge>
+              <span className="text-xs text-fg-neutral-subtle">{t(`advancedSearch.examples.${ex.key}`, ex.description)}</span>
             </div>
-            <code className="text-xs text-slate-300 font-mono [overflow-wrap:anywhere] group-hover:text-ink transition-colors">
+            <code className="text-xs text-fg-neutral font-mono [overflow-wrap:anywhere] group-hover:text-fg-neutral transition-colors">
               {ex.query}
             </code>
-          </button>
+          </ActionCard>
         ))}
       </div>
     </div>

@@ -219,7 +219,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
     </PlotOverlayContext.Provider>
     </YAxisContext.Provider>
     </div>
-    {!ascending && <p className="shrink-0 text-xs text-slate-400" role="status" data-testid="trend-not-ascending">{t('dashboards.panel.trendNotAscending', { x: xName })}</p>}
+    {!ascending && <p className="shrink-0 text-xs text-fg-neutral-muted" role="status" data-testid="trend-not-ascending">{t('dashboards.panel.trendNotAscending', { x: xName })}</p>}
     {click.menu}
     </div>
   )

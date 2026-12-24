@@ -113,7 +113,7 @@ test.describe('A delete says what it deleted', () => {
     await page.goto(`/cluster-view?cluster=${CLUSTER}`)
     await expect(page.getByTestId('cluster-view-map')).toBeVisible()
     await page.getByRole('button', { name: /All namespaces|전체 네임스페이스/ }).first().click()
-    await page.getByRole('button', { name: NS, exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: NS, exact: true }).click()
     const card = page.getByTestId('cluster-view-node').locator('button').filter({ hasText: 'e2e-ds-pod' })
     await card.click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()

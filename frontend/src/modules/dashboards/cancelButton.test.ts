@@ -59,7 +59,7 @@ vi.hoisted(() => {
 })
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('@/components/CustomDropdown', () => ({ default: () => null }))
+vi.mock('@/components/ui/Select', () => ({ default: () => null }))
 
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

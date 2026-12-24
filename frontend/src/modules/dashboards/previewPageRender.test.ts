@@ -22,7 +22,7 @@ vi.mock('./TimeRangePicker', () => ({ default: () => null }))
 vi.mock('./VariablesBar', () => ({ default: () => null }))
 vi.mock('./ViewMenu', () => ({ default: (props: { items: Array<{ key: string }> }) => { seen.menu = props; return null } }))
 vi.mock('./NotesBar', () => ({ default: () => { seen.dashboardReads++; return null } }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { children?: unknown }) => props.children ?? null }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./ExportDialog', () => ({ default: () => null }))
 vi.mock('./api', () => ({ dashboardsApi: { get: async () => { seen.dashboardReads++; throw new Error('a stored dashboard was read') } } }))
 vi.mock('@/services/api/ai', () => ({

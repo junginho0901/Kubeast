@@ -1,16 +1,29 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Card } from '@/components/ui/Card'
+import { Badge } from '@/components/ui/Badge'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import { TableSkeletonRows } from '@/components/ui/Skeleton'
+import PageShell from '@/components/ui/PageShell'
+import { PageHead } from '@/components/ui/PageHead'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Chip } from '@/components/ui/Chip'
+import { Tabs } from '@/components/ui/Tabs'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FileUp, LayoutGrid, Plus, RefreshCw, Search, Star, X } from 'lucide-react'
+import { FileUp, LayoutGrid, Plus, RefreshCw, Star, X } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { TableFillerRows } from '@/components/ui/TableFillerRows'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { pageOf } from '@/utils/listPages'
 import { formatTime, utcTitle } from '@/utils/time'
@@ -41,9 +54,9 @@ function StartLinks({ links }: { links: StartLink[] }) {
   const { t } = useTranslation()
   return (
     <span className="flex flex-col items-center gap-3" data-testid="dashboards-start">
-      <span className="text-slate-400">{t('dashboards.list.startHint')}</span>
+      <span className="text-fg-neutral-muted">{t('dashboards.list.startHint')}</span>
       <span className="flex flex-wrap justify-center gap-2">
-        {links.map((l) => <Link key={l.key} to={l.to} state={l.state} className="btn-row" data-testid={`dashboards-start-${l.key}`}>{t(l.label)}</Link>)}
+        {links.map((l) => <LinkActionButton key={l.key} size="xsmall" to={l.to} state={l.state} data-testid={`dashboards-start-${l.key}`}>{t(l.label)}</LinkActionButton>)}
       </span>
     </span>
   )
@@ -146,7 +159,7 @@ export default function DashboardListPage() {
   // an address can name a tab past the strip's edge: the strip, not the page, is scrolled to it
   const tabStrip = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const strip = tabStrip.current
+    const strip = tabStrip.current?.querySelector<HTMLElement>('[role="tablist"]')
     const chosen = strip?.querySelector('[aria-selected="true"]')
     if (!strip || !chosen) return
     const a = chosen.getBoundingClientRect(), b = strip.getBoundingClientRect()
@@ -162,68 +175,60 @@ export default function DashboardListPage() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] max-w-[1400px] flex-col gap-4" data-testid="dashboards-list-page">
-      <div className="page-head items-center">
-        <div>
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <LayoutGrid aria-hidden className="h-7 w-7 text-slate-400" />
+    <PageShell className="mx-auto h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] max-w-[1400px] gap-4" data-testid="dashboards-list-page">
+      <PageHead
+        className="items-center"
+        title={(
+          <span className="flex items-center gap-3">
+            <LayoutGrid aria-hidden className="h-7 w-7 text-fg-neutral-muted" />
             {t('nav.dashboards')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">{t('dashboards.list.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {mayWrite && (
-            <>
-              <Link to="/dashboards/import" className="btn btn-primary seed-secondary flex items-center gap-2" data-testid="dashboards-import">
-                <FileUp aria-hidden className="h-4 w-4" />
-                {t('dashboards.list.import')}
-              </Link>
-              <Link to="/dashboards/new" className="btn btn-primary flex items-center gap-2" data-testid="dashboards-new">
-                <Plus aria-hidden className="h-4 w-4" />
-                {t('dashboards.list.new')}
-              </Link>
-            </>
-          )}
-          <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" data-testid="dashboards-refresh">
-            <RefreshCw aria-hidden className={`h-4 w-4 ${list.isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
-            {t('dashboards.view.refresh')}
-          </button>
-        </div>
-      </div>
+          </span>
+        )}
+        description={t('dashboards.list.subtitle')}
+        actions={(
+          <>
+            {mayWrite && (
+              <>
+                <LinkActionButton to="/dashboards/import" variant="brandSolid" hcPrimary prefixIcon={<FileUp aria-hidden className="h-4 w-4" />} data-testid="dashboards-import">
+                  {t('dashboards.list.import')}
+                </LinkActionButton>
+                <LinkActionButton to="/dashboards/new" variant="brandSolid" prefixIcon={<Plus aria-hidden className="h-4 w-4" />} data-testid="dashboards-new">
+                  {t('dashboards.list.new')}
+                </LinkActionButton>
+              </>
+            )}
+            <ActionButton variant="brandSolid" hcPrimary onClick={() => void list.refetch()} loading={list.isFetching} disabled={list.isFetching} prefixIcon={<RefreshCw aria-hidden className="h-4 w-4" />} data-testid="dashboards-refresh">
+              {t('dashboards.view.refresh')}
+            </ActionButton>
+          </>
+        )}
+      />
 
       {tabs.length > 1 && (
-        <div ref={tabStrip} role="tablist" aria-label={t('dashboards.tabs.label')} className="tabs shrink-0" data-testid="dashboards-tabs">
-          {tabs.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === x.id}
-              onClick={() => chooseTab(x.id)}
-              className="px-4 whitespace-nowrap focus-visible:-outline-offset-2"
-              data-testid={x.testId}
-            >
-              {t(x.label)}
-            </button>
-          ))}
+        <div ref={tabStrip} className="shrink-0">
+          <Tabs
+            activation="manual"
+            aria-label={t('dashboards.tabs.label')}
+            data-testid="dashboards-tabs"
+            value={tab}
+            onValueChange={chooseTab}
+            tabs={tabs.map((x) => ({ value: x.id, label: t(x.label), testId: x.testId }))}
+          />
         </div>
       )}
 
       {Body ? <Body /> : (<>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <div className="search-field min-w-64 flex-1">
-          <Search aria-hidden />
-          <input
-            ref={searchBox}
-            type="search"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-            placeholder={t('dashboards.list.search')}
-            aria-label={t('dashboards.list.search')}
-            className="field h-9"
-            data-testid="dashboards-search"
-          />
-        </div>
+        <SearchInput
+          ref={searchBox}
+          size="small"
+          value={search}
+          onValueChange={(v) => { setSearch(v); setPage(1) }}
+          placeholder={t('dashboards.list.search')}
+          aria-label={t('dashboards.list.search')}
+          className="min-w-64 flex-1"
+          data-testid="dashboards-search"
+        />
         {me.data?.id && (
           <Toggle on={mine} onChange={(on) => { setMine(on); setPage(1) }} testId="dashboards-author">{t('dashboards.stars.author')}</Toggle>
         )}
@@ -231,19 +236,19 @@ export default function DashboardListPage() {
           <Toggle on={onlyStarred} onChange={(on) => { setOnlyStarred(on); setPage(1) }} testId="dashboards-starred-only">{t('dashboards.stars.starredOnly')}</Toggle>
         )}
         {folder && (
-          <button type="button" onClick={() => { setFolder(''); setPage(1) }} className="btn-row min-h-[24px]" aria-label={t('dashboards.stars.clearFolder', { folder })} data-testid="dashboards-folder-filter">
+          <ActionButton size="xsmall" onClick={() => { setFolder(''); setPage(1) }} aria-label={t('dashboards.stars.clearFolder', { folder })} data-testid="dashboards-folder-filter">
             {folder}
             <X aria-hidden className="h-3 w-3" />
-          </button>
+          </ActionButton>
         )}
         {tags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="dashboards-tag-filter">
-            <span className="text-xs text-slate-400">{t('dashboards.list.tags')}</span>
+            <span className="text-xs text-fg-neutral-muted">{t('dashboards.list.tags')}</span>
             {tags.map((tag) => (
-              <button key={tag} type="button" onClick={() => toggleTag(tag)} className="btn-row min-h-[24px]" aria-label={t('dashboards.list.removeTag', { tag })}>
+              <ActionButton key={tag} size="xsmall" onClick={() => toggleTag(tag)} aria-label={t('dashboards.list.removeTag', { tag })}>
                 {tag}
                 <X aria-hidden className="h-3 w-3" />
-              </button>
+              </ActionButton>
             ))}
           </div>
         )}
@@ -251,53 +256,54 @@ export default function DashboardListPage() {
 
       {list.data && list.error && status !== 403 && status !== 404 && <RefreshFailure failure={failureOf(list.error, list.errorUpdatedAt)} />}
       {status === 403 || status === 404 ? (
-        <p className="text-sm text-notice-text-failed" data-testid="dashboards-refused">
-          {status === 403 ? t('dashboards.error.refused', { reason: errorText(list.error) }) : t('dashboards.error.notServed', { reason: errorText(list.error) })}
-        </p>
+        <ResultSection
+          tone="critical"
+          title={status === 403 ? t('dashboards.error.refused', { reason: errorText(list.error) }) : t('dashboards.error.notServed', { reason: errorText(list.error) })}
+          data-testid="dashboards-refused"
+        />
       ) : (
-        <div ref={containerRef} className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
+        <Card ref={containerRef} fill padding="none" className="overflow-hidden">
           <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-x-auto">
-            <table className="w-full text-sm" data-testid="dashboards-table">
-              <thead ref={theadRef} className="bg-slate-800 text-slate-400">
-                <tr className="text-left">
-                  <th scope="col" className="w-10 px-4 py-3"><span className="sr-only">{t('dashboards.stars.colStar')}</span></th>
-                  <th scope="col" className="px-4 py-3">{t('dashboards.list.colTitle')}</th>
-                  <th scope="col" className="px-4 py-3">{t('dashboards.list.colFolder')}</th>
-                  <th scope="col" className="px-4 py-3">{t('dashboards.list.colTags')}</th>
-                  <th scope="col" className="px-4 py-3">{t('dashboards.list.colCluster')}</th>
-                  <th scope="col" className="px-4 py-3">{t('dashboards.list.colVisibility')}</th>
-                  <th scope="col" className="px-4 py-3">{t('dashboards.list.colUpdated')}</th>
+            <Table data-testid="dashboards-table">
+              <TableHead ref={theadRef} className="bg-bg-layer-default">
+                <tr>
+                  <Th scope="col" className="w-10"><span className="sr-only">{t('dashboards.stars.colStar')}</span></Th>
+                  <Th scope="col">{t('dashboards.list.colTitle')}</Th>
+                  <Th scope="col">{t('dashboards.list.colFolder')}</Th>
+                  <Th scope="col">{t('dashboards.list.colTags')}</Th>
+                  <Th scope="col">{t('dashboards.list.colCluster')}</Th>
+                  <Th scope="col">{t('dashboards.list.colVisibility')}</Th>
+                  <Th scope="col">{t('dashboards.list.colUpdated')}</Th>
                 </tr>
-              </thead>
-              <tbody>
+              </TableHead>
+              <TableBody divided={false}>
                 {shown.rows.map((d, i) => (
-                  <tr key={d.id} ref={i === 0 ? firstRowRef : undefined} className="border-t border-slate-700 text-slate-100" data-testid="dashboards-row">
+                  <tr key={d.id} ref={i === 0 ? firstRowRef : undefined} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="dashboards-row">
                     <td className="px-4 py-3">
                       {starred && (
-                        <button
-                          type="button"
+                        <IconButton
+                          size="tiny"
                           onClick={() => toggleStar.mutate({ id: d.id, on: !starred.has(d.id) })}
                           disabled={toggleStar.isPending}
-                          aria-pressed={starred.has(d.id)}
+                          pressed={starred.has(d.id)}
                           aria-label={t(starred.has(d.id) ? 'dashboards.stars.unstar' : 'dashboards.stars.star', { title: d.title })}
-                          className="btn-icon h-[24px] w-[24px] aria-pressed:text-primary-400"
+                          className="aria-pressed:text-fg-brand"
                           data-testid="dashboards-star"
-                        >
-                          <Star aria-hidden className={`h-4 w-4 ${starred.has(d.id) ? 'fill-current' : ''}`} />
-                        </button>
+                          icon={<Star on={starred.has(d.id)} className="h-4 w-4" />}
+                        />
                       )}
                     </td>
                     <td className="px-4 py-3 font-medium">
-                      <Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="link-button">{d.title}</Link>
-                      {d.expires_at && <span className="badge badge-neutral ml-2 px-1.5 font-normal" title={utcTitle(d.expires_at)} data-testid="dashboards-row-temporary">{t('dashboards.temporary.tag')} · {t('dashboards.temporary.ends', { time: formatTime(d.expires_at) })}</span>}
+                      <LinkButton to={`/dashboards/${encodeURIComponent(d.id)}`}>{d.title}</LinkButton>
+                      {d.expires_at && <Badge className="ml-2" title={utcTitle(d.expires_at)} data-testid="dashboards-row-temporary">{t('dashboards.temporary.tag')} · {t('dashboards.temporary.ends', { time: formatTime(d.expires_at) })}</Badge>}
                     </td>
-                    <td className="px-4 py-3 text-slate-400">
+                    <td className="px-4 py-3 text-fg-neutral-muted">
                       {folderParts(d.folder).length === 0 ? '-' : (
                         <span className="flex flex-wrap items-center gap-x-1" data-testid="dashboards-folder-path">
                           {folderParts(d.folder).map((name, i) => (
                             <span key={i} className="flex items-center gap-x-1">
                               {i > 0 && <span aria-hidden>/</span>}
-                              <button type="button" onClick={() => { setFolder(folderPrefix(d.folder, i + 1)); setPage(1) }} className="link-button">{name}</button>
+                              <LinkButton onClick={() => { setFolder(folderPrefix(d.folder, i + 1)); setPage(1) }}>{name}</LinkButton>
                             </span>
                           ))}
                         </span>
@@ -307,22 +313,16 @@ export default function DashboardListPage() {
                       {d.tags.length === 0 ? '-' : (
                         <span className="flex flex-wrap gap-1">
                           {d.tags.map((tag) => (
-                            <button
-                              key={tag}
-                              type="button"
-                              onClick={() => toggleTag(tag)}
-                              aria-pressed={tags.includes(tag)}
-                              className="chip h-6 px-2 text-xs"
-                            >
+                            <Chip key={tag} size="tiny" selected={tags.includes(tag)} onClick={() => toggleTag(tag)}>
                               {tag}
-                            </button>
+                            </Chip>
                           ))}
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-400">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
-                    <td className="px-4 py-3 text-slate-400">{d.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
-                    <td className="px-4 py-3 text-slate-400" title={utcTitle(d.updated_at)}>{formatTime(d.updated_at)}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted">{d.visibility === 'shared' ? t('dashboards.list.shared') : t('dashboards.list.private')}</td>
+                    <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(d.updated_at)}>{formatTime(d.updated_at)}</td>
                   </tr>
                 ))}
                 {!list.isLoading && items.length === 0 && (
@@ -331,17 +331,17 @@ export default function DashboardListPage() {
                   </TableEmptyRow>
                 )}
                 {list.isLoading && (
-                  <tr><td colSpan={COLUMNS} className="px-4 py-6 text-center text-notice-text-waiting">{t('dashboards.list.loading')}</td></tr>
+                  <TableSkeletonRows columns={COLUMNS} label={t('dashboards.list.loading')} />
                 )}
-              </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={COLUMNS} />
-            </table>
+              </TableBody>
+              <TableFillerRows count={rowsPerPage - shown.rows.length} columnCount={COLUMNS} />
+            </Table>
           </div>
-          {list.data?.more && <p className="border-t border-hairline px-4 py-2 text-xs text-slate-400" data-testid="dashboards-more">{t('dashboards.list.more', { rows: items.length.toLocaleString() })}</p>}
+          {list.data?.more && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral-muted" data-testid="dashboards-more">{t('dashboards.list.more', { rows: items.length.toLocaleString() })}</p>}
           <ListPager columnsId="dashboards/list" currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="dashboards-pager" />
-        </div>
+        </Card>
       )}
       </>)}
-    </div>
+    </PageShell>
   )
 }

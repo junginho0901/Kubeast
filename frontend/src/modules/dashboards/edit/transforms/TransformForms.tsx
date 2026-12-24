@@ -1,5 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { Plus, X } from 'lucide-react'
+import { Plus, X } from '@/components/ui/icons'
+
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Chip } from '@/components/ui/Chip'
+import { IconButton } from '@/components/ui/IconButton'
+import { TextField } from '@/components/ui/TextField'
 
 import { REDUCER_IDS } from '../../transforms/reducers'
 import { stringToJsRegex } from '../../transforms/pattern'
@@ -7,7 +12,6 @@ import { APPLY_TO_IDS } from '../../transforms/configFromData'
 import { fieldName, type Table } from '../../transforms/types'
 import type { TransformRow } from '../draft'
 import { FieldSelect, Segmented, Toggle } from '../controls'
-import { iconButtonClass, inputClass } from '../formText'
 import { useSettledText } from './useSettledText'
 import { COMMON_REDUCERS, FILTER_CONDITIONS, MAX_CONDITIONS, MAX_SORTS, optionsOf, organizedOrder, patchOptions } from './transformEdit'
 
@@ -33,20 +37,20 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 /** A text box that writes its text to the form 300 ms after the typing stops, so a key does not run the step again. */
 function DebouncedText({ value, onCommit, label, placeholder, testId }: { value: string; onCommit: (text: string) => void; label: string; placeholder?: string; testId?: string }) {
   const { text, setText, flush } = useSettledText(value, onCommit)
-  return <input type="text" aria-label={label} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={flush} className={inputClass} data-testid={testId} />
+  return <TextField size="small" aria-label={label} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={flush} className="w-full min-w-0" data-testid={testId} />
 }
 
 /** A field of the tables, chosen from the names they hold; a text box while none are known. */
 function FieldPick({ value, fields, onChange, label, testId }: { value: string; fields: string[]; onChange: (name: string) => void; label: string; testId?: string }) {
   if (fields.length === 0) return <DebouncedText value={value} onCommit={onChange} label={label} testId={testId} />
   const names = value && !fields.includes(value) ? [value, ...fields] : fields
-  return <FieldSelect value={value} onChange={onChange} ariaLabel={label} testId={testId} placeholder={label} options={names.map((n) => ({ value: n, label: n }))} />
+  return <FieldSelect size="small" value={value} onChange={onChange} ariaLabel={label} testId={testId} placeholder={label} options={names.map((n) => ({ value: n, label: n }))} />
 }
 
 const Line = ({ children }: { children: React.ReactNode }) => <div className="flex flex-wrap items-center gap-2">{children}</div>
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-semibold text-ink">{children}</p>
+  return <p className="text-xs font-semibold text-fg-neutral">{children}</p>
 }
 
 export function ReduceForm({ row, onChange }: FormProps) {
@@ -65,13 +69,13 @@ export function ReduceForm({ row, onChange }: FormProps) {
       <Label>{t('dashboards.edit.xform.calculations')}</Label>
       <Line>
         {[...COMMON_REDUCERS, ...reducers.filter((r) => !COMMON_REDUCERS.includes(r))].map((id) => (
-          <button key={id} type="button" aria-pressed={reducers.includes(id)} onClick={() => toggle(id)} className="chip px-2.5 text-xs" data-testid={`xform-reducer-${id}`}>{id}</button>
+          <Chip key={id} selected={reducers.includes(id)} onClick={() => toggle(id)} data-testid={`xform-reducer-${id}`}>{id}</Chip>
         ))}
-        <FieldSelect value="" onChange={(v) => v && toggle(v)} ariaLabel={t('dashboards.edit.xform.moreCalculations')} placeholder={t('dashboards.edit.xform.moreCalculations')} options={more.map((r) => ({ value: r, label: r }))} />
+        <FieldSelect size="small" value="" onChange={(v) => v && toggle(v)} ariaLabel={t('dashboards.edit.xform.moreCalculations')} placeholder={t('dashboards.edit.xform.moreCalculations')} options={more.map((r) => ({ value: r, label: r }))} />
       </Line>
       <Label>{t('dashboards.edit.xform.fieldsPattern')}</Label>
       <DebouncedText value={pattern} onCommit={(v) => onChange(patchOptions(row, { fields: v ? { ...rec(o.fields), [patternKey]: v } : undefined }))} label={t('dashboards.edit.xform.fieldsPattern')} placeholder={t('dashboards.edit.xform.fieldsPatternHint')} testId="xform-reduce-fields" />
-      {bad && <p className="text-xs text-notice-text-failed" data-testid="xform-reduce-regexp">{t('dashboards.edit.problem.regexp')}</p>}
+      {bad && <p className="text-xs text-fg-critical" data-testid="xform-reduce-regexp">{t('dashboards.edit.problem.regexp')}</p>}
       {mode === 'reduceFields'
         ? <Toggle on={o.includeTimeField === true} onChange={(on) => onChange(patchOptions(row, { includeTimeField: on ? true : undefined }))}>{t('dashboards.edit.xform.includeTime')}</Toggle>
         : <Toggle on={o.labelsToFields === true} onChange={(on) => onChange(patchOptions(row, { labelsToFields: on ? true : undefined }))}>{t('dashboards.edit.xform.labelsToFields')}</Toggle>}
@@ -97,20 +101,20 @@ export function OrganizeForm({ row, onChange, fields }: FormProps) {
     ;[next[at], next[to]] = [next[to], next[at]]
     onChange(patchOptions(row, { indexByName: { ...index, ...Object.fromEntries(next.map((x, i) => [x, i])) } }))
   }
-  if (fields.length === 0 && gone.length === 0) return <p className="text-xs text-slate-400" data-testid="xform-organize-empty">{t('dashboards.edit.xform.noFields')}</p>
+  if (fields.length === 0 && gone.length === 0) return <p className="text-xs text-fg-neutral-muted" data-testid="xform-organize-empty">{t('dashboards.edit.xform.noFields')}</p>
   return (
     <ul className="flex flex-col gap-1" data-testid="xform-organize">
       {shown.map((n, i) => (
         <li key={n} className="flex items-center gap-2" data-testid="xform-organize-row">
           <Toggle on={exclude[n] !== true} onChange={(on) => setShown(n, on)}><span className="sr-only">{t('dashboards.edit.xform.show', { name: n })}</span></Toggle>
-          <span className="w-40 min-w-0 shrink-0 truncate text-xs text-ink" title={n}>{n}</span>
+          <span className="w-40 min-w-0 shrink-0 truncate text-xs text-fg-neutral" title={n}>{n}</span>
           <DebouncedText value={str(names[n])} onCommit={(v) => setName(n, v)} label={t('dashboards.edit.xform.renameTo', { name: n })} placeholder={t('dashboards.edit.xform.renamePlaceholder')} />
-          {i > 0 && <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.up', { name: n })} onClick={() => move(n, -1)}>↑</button>}
-          {i < shown.length - 1 && <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.down', { name: n })} onClick={() => move(n, 1)}>↓</button>}
+          {i > 0 && <IconButton size="tiny" aria-label={t('dashboards.edit.xform.up', { name: n })} onClick={() => move(n, -1)} icon="↑" />}
+          {i < shown.length - 1 && <IconButton size="tiny" aria-label={t('dashboards.edit.xform.down', { name: n })} onClick={() => move(n, 1)} icon="↓" />}
         </li>
       ))}
       {gone.map((n) => (
-        <li key={`gone-${n}`} className="text-xs text-slate-400" data-testid="xform-organize-gone">{n} ({t('dashboards.edit.xform.notInInput')})</li>
+        <li key={`gone-${n}`} className="text-xs text-fg-neutral-muted" data-testid="xform-organize-gone">{n} ({t('dashboards.edit.xform.notInInput')})</li>
       ))}
     </ul>
   )
@@ -118,7 +122,7 @@ export function OrganizeForm({ row, onChange, fields }: FormProps) {
 
 export function MergeForm() {
   const { t } = useTranslation()
-  return <p className="text-xs text-slate-400" data-testid="xform-merge">{t('dashboards.edit.xform.mergeText')}</p>
+  return <p className="text-xs text-fg-neutral-muted" data-testid="xform-merge">{t('dashboards.edit.xform.mergeText')}</p>
 }
 
 const CALC_MODES = ['reduceRow', 'binary', 'unary', 'index']
@@ -135,7 +139,7 @@ function Operand({ spec, fields, onChange, label }: { spec: unknown; fields: str
   const names = name && !fields.includes(name) ? [name, ...fields] : fields
   return (
     <Line>
-      <FieldSelect value={isNumber ? NUMBER : name} onChange={(v) => onChange(v === NUMBER ? { fixed: '0' } : fieldSpec(v))} ariaLabel={label} placeholder={label}
+      <FieldSelect size="small" value={isNumber ? NUMBER : name} onChange={(v) => onChange(v === NUMBER ? { fixed: '0' } : fieldSpec(v))} ariaLabel={label} placeholder={label}
         options={[{ value: NUMBER, label: t('dashboards.edit.xform.number') }, ...names.map((n) => ({ value: n, label: n }))]} />
       {isNumber && <DebouncedText value={String(s.fixed ?? '')} onCommit={(v) => onChange({ fixed: v })} label={`${label} ${t('dashboards.edit.xform.number')}`} />}
       {!isNumber && fields.length === 0 && <DebouncedText value={name} onCommit={(v) => onChange(fieldSpec(v))} label={label} />}
@@ -154,29 +158,29 @@ export function CalculateFieldForm({ row, onChange, fields }: FormProps) {
   return (
     <div className="flex flex-col gap-2" data-testid="xform-calc">
       <Line>
-        <FieldSelect value={known ? mode : 'other'} onChange={(v) => v !== 'other' && onChange(patchOptions(row, { mode: v }))} ariaLabel={t('dashboards.edit.xform.mode')} testId="xform-calc-mode"
+        <FieldSelect size="small" value={known ? mode : 'other'} onChange={(v) => v !== 'other' && onChange(patchOptions(row, { mode: v }))} ariaLabel={t('dashboards.edit.xform.mode')} testId="xform-calc-mode"
           options={[...CALC_MODES.map((m) => ({ value: m, label: t(`dashboards.edit.xform.calc.${m}`) })), ...(known ? [] : [{ value: 'other', label: mode }])]} />
         <DebouncedText value={str(o.alias)} onCommit={(v) => onChange(patchOptions(row, { alias: v || undefined }))} label={t('dashboards.edit.xform.alias')} placeholder={t('dashboards.edit.xform.alias')} testId="xform-calc-alias" />
       </Line>
       {mode === 'reduceRow' && (
-        <FieldSelect value={str(reduce.reducer) || 'sum'} onChange={(v) => onChange(patchOptions(row, { reduce: { ...reduce, reducer: v } }))} ariaLabel={t('dashboards.edit.xform.calculations')}
+        <FieldSelect size="small" value={str(reduce.reducer) || 'sum'} onChange={(v) => onChange(patchOptions(row, { reduce: { ...reduce, reducer: v } }))} ariaLabel={t('dashboards.edit.xform.calculations')}
           options={[...new Set([str(reduce.reducer) || 'sum', ...COMMON_REDUCERS])].map((r) => ({ value: r, label: r }))} />
       )}
       {mode === 'binary' && (
         <div className="flex flex-col gap-2">
           <Operand spec={binary.left} fields={fields} label={t('dashboards.edit.xform.left')} onChange={(s) => onChange(patchOptions(row, { binary: { ...binary, left: s } }))} />
-          <FieldSelect value={str(binary.operator) || '+'} onChange={(v) => onChange(patchOptions(row, { binary: { ...binary, operator: v } }))} ariaLabel={t('dashboards.edit.xform.operator')} testId="xform-calc-operator" options={BINARY_OPS.map((x) => ({ value: x, label: x }))} />
+          <FieldSelect size="small" value={str(binary.operator) || '+'} onChange={(v) => onChange(patchOptions(row, { binary: { ...binary, operator: v } }))} ariaLabel={t('dashboards.edit.xform.operator')} testId="xform-calc-operator" options={BINARY_OPS.map((x) => ({ value: x, label: x }))} />
           <Operand spec={binary.right} fields={fields} label={t('dashboards.edit.xform.right')} onChange={(s) => onChange(patchOptions(row, { binary: { ...binary, right: s } }))} />
         </div>
       )}
       {mode === 'unary' && (
         <Line>
           <FieldPick value={str(unary.fieldName)} fields={fields} label={t('dashboards.edit.xform.field')} onChange={(v) => onChange(patchOptions(row, { unary: { ...unary, fieldName: v } }))} />
-          <FieldSelect value={str(unary.operator) || 'abs'} onChange={(v) => onChange(patchOptions(row, { unary: { ...unary, operator: v } }))} ariaLabel={t('dashboards.edit.xform.operator')} options={UNARY_OPS.map((x) => ({ value: x, label: x }))} />
+          <FieldSelect size="small" value={str(unary.operator) || 'abs'} onChange={(v) => onChange(patchOptions(row, { unary: { ...unary, operator: v } }))} ariaLabel={t('dashboards.edit.xform.operator')} options={UNARY_OPS.map((x) => ({ value: x, label: x }))} />
         </Line>
       )}
       {mode === 'index' && <Toggle on={rec(o.index).asPercentile === true} onChange={(on) => onChange(patchOptions(row, { index: { ...rec(o.index), asPercentile: on ? true : undefined } }))}>{t('dashboards.edit.xform.asPercentile')}</Toggle>}
-      {!known && <p className="text-xs text-slate-400" data-testid="xform-calc-json-only">{t('dashboards.edit.xform.calcJsonOnly')}</p>}
+      {!known && <p className="text-xs text-fg-neutral-muted" data-testid="xform-calc-json-only">{t('dashboards.edit.xform.calcJsonOnly')}</p>}
       <Toggle on={o.replaceFields === true} onChange={(on) => onChange(patchOptions(row, { replaceFields: on ? true : undefined }))}>{t('dashboards.edit.xform.replaceAll')}</Toggle>
     </div>
   )
@@ -202,7 +206,7 @@ export function FilterByValueForm({ row, onChange, fields }: FormProps) {
         return (
           <Line key={i}>
             <FieldPick value={str(f.fieldName)} fields={fields} label={t('dashboards.edit.xform.field')} onChange={(v) => edit(i, { fieldName: v })} />
-            <FieldSelect value={id} onChange={(v) => edit(i, { config: { id: v, options: v === 'between' || v === 'range' ? { from: '', to: '' } : ['isNull', 'isNotNull'].includes(v) ? {} : { value: '' } } })} ariaLabel={t('dashboards.edit.xform.condition')} options={conditions.map((c) => ({ value: c, label: c }))} />
+            <FieldSelect size="small" value={id} onChange={(v) => edit(i, { config: { id: v, options: v === 'between' || v === 'range' ? { from: '', to: '' } : ['isNull', 'isNotNull'].includes(v) ? {} : { value: '' } } })} ariaLabel={t('dashboards.edit.xform.condition')} options={conditions.map((c) => ({ value: c, label: c }))} />
             {(id === 'between' || id === 'range') && (
               <>
                 <DebouncedText value={String(optsOf(f).from ?? '')} onCommit={(v) => edit(i, { config: { id, options: { ...optsOf(f), from: v } } })} label={t('dashboards.edit.xform.from')} placeholder={t('dashboards.edit.xform.from')} />
@@ -212,14 +216,14 @@ export function FilterByValueForm({ row, onChange, fields }: FormProps) {
             {!['between', 'range', 'isNull', 'isNotNull'].includes(id) && (
               <DebouncedText value={String(optsOf(f).value ?? '')} onCommit={(v) => edit(i, { config: { id, options: { ...optsOf(f), value: v } } })} label={t('dashboards.edit.xform.value')} placeholder={t('dashboards.edit.xform.value')} />
             )}
-            <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.removeCondition')} onClick={() => set(filters.filter((_, j) => j !== i))}><X aria-hidden className="h-4 w-4" /></button>
+            <IconButton size="tiny" aria-label={t('dashboards.edit.xform.removeCondition')} onClick={() => set(filters.filter((_, j) => j !== i))} icon={<X aria-hidden className="h-4 w-4" />} />
           </Line>
         )
       })}
       {filters.length < MAX_CONDITIONS && (
-        <button type="button" className="btn-row self-start" onClick={() => set([...filters, { fieldName: fields[0] ?? '', config: { id: 'equal', options: { value: '' } } }])} data-testid="xform-filter-add">
+        <ActionButton size="xsmall" className="self-start" onClick={() => set([...filters, { fieldName: fields[0] ?? '', config: { id: 'equal', options: { value: '' } } }])} data-testid="xform-filter-add">
           <Plus aria-hidden className="h-3.5 w-3.5" />{t('dashboards.edit.xform.addCondition')}
-        </button>
+        </ActionButton>
       )}
     </div>
   )
@@ -237,13 +241,13 @@ export function SortByForm({ row, onChange, fields }: FormProps) {
         <Line key={i}>
           <FieldPick value={str(s.field)} fields={fields} label={t('dashboards.edit.xform.field')} onChange={(v) => edit(i, { field: v })} />
           <Segmented label={t('dashboards.edit.xform.direction')} value={s.desc === true ? 'desc' : 'asc'} onChange={(v) => edit(i, { desc: v === 'desc' ? true : undefined })} options={[{ value: 'asc', label: t('dashboards.edit.xform.ascending') }, { value: 'desc', label: t('dashboards.edit.xform.descending') }]} />
-          <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.removeField')} onClick={() => set(sorts.filter((_, j) => j !== i))}><X aria-hidden className="h-4 w-4" /></button>
+          <IconButton size="tiny" aria-label={t('dashboards.edit.xform.removeField')} onClick={() => set(sorts.filter((_, j) => j !== i))} icon={<X aria-hidden className="h-4 w-4" />} />
         </Line>
       ))}
       {sorts.length < MAX_SORTS && (
-        <button type="button" className="btn-row self-start" onClick={() => set([...sorts, { field: fields[0] ?? '' }])} data-testid="xform-sort-add">
+        <ActionButton size="xsmall" className="self-start" onClick={() => set([...sorts, { field: fields[0] ?? '' }])} data-testid="xform-sort-add">
           <Plus aria-hidden className="h-3.5 w-3.5" />{t('dashboards.edit.xform.addField')}
-        </button>
+        </ActionButton>
       )}
     </div>
   )
@@ -270,43 +274,43 @@ export function ConfigFromDataForm({ row, onChange, input = [], refIds = [] }: F
     <div className="flex flex-col gap-2" data-testid="xform-config">
       <Line>
         <Label>{t('dashboards.edit.xform.cfgQuery')}</Label>
-        <FieldSelect value={refId} onChange={(v) => onChange(patchOptions(row, { configRefId: v }))} ariaLabel={t('dashboards.edit.xform.cfgQuery')} testId="xform-config-query"
+        <FieldSelect size="small" value={refId} onChange={(v) => onChange(patchOptions(row, { configRefId: v }))} ariaLabel={t('dashboards.edit.xform.cfgQuery')} testId="xform-config-query"
           options={(queries.includes(refId) ? queries : [refId, ...queries]).map((q) => ({ value: q, label: q }))} />
       </Line>
-      {queries.length > 0 && !queries.includes(refId) && <p className="text-xs text-notice-text-failed" data-testid="xform-config-noquery">{t('dashboards.edit.xform.cfgNoQuery', { refId })}</p>}
+      {queries.length > 0 && !queries.includes(refId) && <p className="text-xs text-fg-critical" data-testid="xform-config-noquery">{t('dashboards.edit.xform.cfgNoQuery', { refId })}</p>}
       <Line>
         <Label>{t('dashboards.edit.xform.applyTo')}</Label>
-        <FieldSelect value={applyId} onChange={(v) => setApply(v)} ariaLabel={t('dashboards.edit.xform.applyTo')} testId="xform-config-apply"
+        <FieldSelect size="small" value={applyId} onChange={(v) => setApply(v)} ariaLabel={t('dashboards.edit.xform.applyTo')} testId="xform-config-apply"
           options={[...new Set([applyId, ...APPLY_TO_IDS])].map((id) => ({ value: id, label: t(`dashboards.edit.xform.${id === 'byType' ? 'cfgApplyType' : id === 'byName' ? 'cfgApplyName' : id === 'byFrameRefID' ? 'cfgApplyQuery' : 'cfgApplyValue'}`) }))} />
-        {applyId === 'byType' && <FieldSelect value={str(apply.options) || 'number'} onChange={(v) => setApply('byType', v)} ariaLabel={t('dashboards.edit.xform.cfgApplyValue')} options={APPLY_TYPES.map((x) => ({ value: x, label: x }))} />}
+        {applyId === 'byType' && <FieldSelect size="small" value={str(apply.options) || 'number'} onChange={(v) => setApply('byType', v)} ariaLabel={t('dashboards.edit.xform.cfgApplyValue')} options={APPLY_TYPES.map((x) => ({ value: x, label: x }))} />}
         {applyId === 'byName' && <DebouncedText value={str(apply.options)} onCommit={(v) => setApply('byName', v)} label={t('dashboards.edit.xform.cfgApplyValue')} />}
-        {applyId === 'byFrameRefID' && <FieldSelect value={str(apply.options)} onChange={(v) => setApply('byFrameRefID', v)} ariaLabel={t('dashboards.edit.xform.cfgApplyValue')} placeholder={t('dashboards.edit.xform.cfgApplyQuery')} options={queries.map((q) => ({ value: q, label: q }))} />}
+        {applyId === 'byFrameRefID' && <FieldSelect size="small" value={str(apply.options)} onChange={(v) => setApply('byFrameRefID', v)} ariaLabel={t('dashboards.edit.xform.cfgApplyValue')} placeholder={t('dashboards.edit.xform.cfgApplyQuery')} options={queries.map((q) => ({ value: q, label: q }))} />}
       </Line>
-      {!APPLY_TO_IDS.includes(applyId) && <p className="text-xs text-notice-text-failed" data-testid="xform-config-badapply">{t('dashboards.edit.xform.cfgBadApply')}</p>}
-      {mappings.length === 0 && <p className="text-xs text-slate-400">{t('dashboards.edit.xform.cfgAuto')}</p>}
+      {!APPLY_TO_IDS.includes(applyId) && <p className="text-xs text-fg-critical" data-testid="xform-config-badapply">{t('dashboards.edit.xform.cfgBadApply')}</p>}
+      {mappings.length === 0 && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.xform.cfgAuto')}</p>}
       {mappings.map((m, i) => {
         const key = str(m.handlerKey) || 'min'
         const color = str(rec(rec(m.handlerArguments).threshold).color)
         return (
           <Line key={i}>
             <FieldPick value={str(m.fieldName)} fields={configNames} label={t('dashboards.edit.xform.cfgField')} onChange={(v) => edit(i, { fieldName: v })} />
-            <FieldSelect value={key} onChange={(v) => edit(i, { handlerKey: v })} ariaLabel={t('dashboards.edit.xform.cfgUseAs')} testId="xform-config-use"
+            <FieldSelect size="small" value={key} onChange={(v) => edit(i, { handlerKey: v })} ariaLabel={t('dashboards.edit.xform.cfgUseAs')} testId="xform-config-use"
               options={(CONFIG_USES.includes(key) ? CONFIG_USES : [key, ...CONFIG_USES]).map((u) => ({ value: u, label: CONFIG_USES.includes(u) ? t(`dashboards.edit.xform.cfgUse.${u}`) : u }))} />
             {key !== '__ignore' && (
-              <FieldSelect value={str(m.reducerId) || 'lastNotNull'} onChange={(v) => edit(i, { reducerId: v })} ariaLabel={t('dashboards.edit.xform.cfgSelect')}
+              <FieldSelect size="small" value={str(m.reducerId) || 'lastNotNull'} onChange={(v) => edit(i, { reducerId: v })} ariaLabel={t('dashboards.edit.xform.cfgSelect')}
                 options={[...new Set([str(m.reducerId) || 'lastNotNull', ...COMMON_REDUCERS])].map((r) => ({ value: r, label: r }))} />
             )}
             {key === 'threshold1' && (
               <DebouncedText value={color} onCommit={(v) => edit(i, { handlerArguments: v ? { ...rec(m.handlerArguments), threshold: { ...rec(rec(m.handlerArguments).threshold), color: v } } : without(rec(m.handlerArguments), 'threshold') })}
                 label={t('dashboards.edit.xform.cfgThresholdColor')} placeholder="red" />
             )}
-            <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.xform.cfgRemoveMapping')} onClick={() => set(mappings.filter((_, j) => j !== i))}><X aria-hidden className="h-4 w-4" /></button>
+            <IconButton size="tiny" aria-label={t('dashboards.edit.xform.cfgRemoveMapping')} onClick={() => set(mappings.filter((_, j) => j !== i))} icon={<X aria-hidden className="h-4 w-4" />} />
           </Line>
         )
       })}
-      <button type="button" className="btn-row self-start" onClick={() => set([...mappings, { fieldName: configNames[0] ?? '', handlerKey: 'max', reducerId: 'lastNotNull' }])} data-testid="xform-config-add">
+      <ActionButton size="xsmall" className="self-start" onClick={() => set([...mappings, { fieldName: configNames[0] ?? '', handlerKey: 'max', reducerId: 'lastNotNull' }])} data-testid="xform-config-add">
         <Plus aria-hidden className="h-3.5 w-3.5" />{t('dashboards.edit.xform.cfgAddMapping')}
-      </button>
+      </ActionButton>
     </div>
   )
 }
@@ -343,7 +347,7 @@ export function HeatmapForm({ row, onChange, input = [] }: FormProps) {
           <DebouncedText value={String(y.value ?? '')} onCommit={(v) => setY({ value: v || undefined })} label={t('dashboards.edit.xform.hmValue')} placeholder="20" testId="xform-heatmap-y" />
         </Line>
       )}
-      {noTime && <p className="text-xs text-notice-text-failed" data-testid="xform-heatmap-notime">{t('dashboards.edit.xform.hmNoTime')}</p>}
+      {noTime && <p className="text-xs text-fg-critical" data-testid="xform-heatmap-notime">{t('dashboards.edit.xform.hmNoTime')}</p>}
     </div>
   )
 }

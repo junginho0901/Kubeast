@@ -1,9 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 
 import { getJobStatusColor } from '@/pages/workloads/jobs/jobHelpers'
 import { StatusBadge } from './DetailCommon'
+import { BADGE_CLASS } from '@/components/ui/badgeTone'
 
 // The CronJob drawer's Jobs table draws a Job's status with this badge: each word kubectl's printJob prints in the colour
 // of what it means, none in the blue of a value that says nothing.
@@ -19,12 +20,12 @@ describe('StatusBadge draws a Job status by what it means', () => {
   }
   for (const [status, colour] of Object.entries(colours)) {
     it(`${status} is ${colour}`, () => {
-      const html = renderToStaticMarkup(createElement(StatusBadge, { status }))
+      const html = renderToStaticMarkup(createElement(StatusBadge, { status, tone: getJobStatusColor(status) }))
       expect(/badge-\w+/.exec(html)?.[0]).toBe(colour)
       expect(html).toContain(`>${status}<`)
     })
     it(`${status} is the same in the Jobs list`, () => {
-      expect(getJobStatusColor(status)).toBe(colour)
+      expect(BADGE_CLASS[getJobStatusColor(status)]).toBe(colour)
     })
   }
 })

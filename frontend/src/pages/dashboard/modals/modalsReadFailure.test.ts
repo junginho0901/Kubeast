@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -16,7 +16,7 @@ vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => tru
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: {} }) }))
 vi.mock('@/hooks/useCanCreate', () => ({ useWritesRefusedIn: () => () => false }))
 vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: unknown }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: unknown }) => children }))
 type Layer = { source?: string; summary?: string; data?: Record<string, any> }
 const layers: Layer[] = []
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: Layer | null) => { if (input) layers.push(input) } }))
@@ -46,7 +46,7 @@ describe('Optimization window table failure', () => {
   it('a failed read says failed with the status and reason', () => {
     const html = render(optimization('table timed out', err(500, 'table timed out')))
     expect(html).toContain('optimization-table-error')
-    expect(layers.at(-1)?.summary).toContain('Failed to load the table: table timed out')
+    expect(layers.at(-1)?.summary).toContain('Could not load the table: table timed out')
     expect(layers.at(-1)?.data).toMatchObject({ failed: { status: 500, reason: 'table timed out' } })
   })
 

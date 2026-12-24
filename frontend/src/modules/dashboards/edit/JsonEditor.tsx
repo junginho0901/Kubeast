@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { ConfirmContext } from '@/services/confirm'
 
 import Editor from '@/components/monaco/CodeEditor'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import { dashboardsApi } from '../api'
 import type { Dashboard, Problem } from '../model'
 import { errorText } from '../variableState'
@@ -80,28 +80,28 @@ export default function JsonEditor({ doc, onApply, onClose }: JsonEditorProps) {
   }
 
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       title={t('dashboards.edit.json.title')}
       onClose={() => void close()}
       busy={busy}
       testId="json-editor"
       body="fill"
-      footerStart={checked === 'valid' ? <span role="status" className="text-ink" data-testid="json-valid">{t('dashboards.edit.json.valid')}</span> : undefined}
+      footerStart={checked === 'valid' ? <span role="status" className="text-fg-neutral" data-testid="json-valid">{t('dashboards.edit.json.valid')}</span> : undefined}
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={() => void close()} disabled={busy} data-testid="json-cancel">{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={modalButton.cancel} onClick={() => void check()} disabled={busy} data-testid="json-check">{t('dashboards.edit.json.check')}</button>
-          <button type="button" className={modalButton.primary} onClick={apply} disabled={busy} data-testid="json-apply">{t('dashboards.edit.json.apply')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={() => void close()} disabled={busy} data-testid="json-cancel">{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton size="small" className="hit-area-40" onClick={() => void check()} loading={busy} disabled={busy} data-testid="json-check">{t('dashboards.edit.json.check')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={apply} disabled={busy} data-testid="json-apply">{t('dashboards.edit.json.apply')}</ActionButton>
         </>
       )}
     >
-      <p className="px-5 py-2 text-xs text-slate-400">{t('dashboards.edit.json.hint')}</p>
-      <div className="h-[55vh] min-h-[320px] border-y border-hairline" data-testid="json-text">
+      <p className="px-5 py-2 text-xs text-fg-neutral-muted">{t('dashboards.edit.json.hint')}</p>
+      <div className="h-[55vh] min-h-[320px] border-y border-stroke-neutral-muted" data-testid="json-text">
         <Editor height="100%" theme="vs-dark" language="json" value={text} onChange={edit} options={OPTIONS} />
       </div>
-      {checked === 'failed' && <p role="alert" className="px-5 pt-2 text-xs text-notice-text-failed" data-testid="json-failed">{t('dashboards.edit.json.failed', { reason })}</p>}
+      {checked === 'failed' && <p role="alert" className="px-5 pt-2 text-xs text-fg-critical" data-testid="json-failed">{t('dashboards.edit.json.failed', { reason })}</p>}
       {problems.length > 0 && <div className="px-5 pt-2"><ServiceProblems problems={problems} title={t('dashboards.edit.json.problems')} testId="json-problems" /></div>}
-    </ModalFrame>
+    </Dialog>
   )
 }

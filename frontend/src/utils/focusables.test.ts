@@ -57,6 +57,12 @@ describe('Tab stops', () => {
     expect(focusables(as(s.drawer)).map((el) => as<El>(el).name)).toEqual(['close', 'edit', 'editor'])
   })
 
+  it('leave out a control inside an inert box, as the links of a folded menu group', () => {
+    const s = scene()
+    ;(s.editor as unknown as { closest: (q: string) => unknown }).closest = (q) => (q === '[inert]' ? s.drawer : null)
+    expect(focusables(as(s.drawer)).map((el) => as<El>(el).name)).toEqual(['close', 'edit'])
+  })
+
   it('Tab from the editor, the last stop, goes round to the first and not out to the chat button', () => {
     const s = scene()
     s.page.active = s.editor

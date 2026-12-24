@@ -10,9 +10,18 @@
 import type { TFunction } from 'i18next'
 import type { Session } from '@/services/api'
 import { ActionFailure } from '@/components/ActionFailure'
-import { Plus, MessageSquare, Trash2, Edit2, Check, X } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { IconButton } from '@/components/ui/IconButton'
+import { ListItem } from '@/components/ui/ListItem'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { Menu, MenuItem } from '@/components/ui/Menu'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { TextField } from '@/components/ui/TextField'
+import { Plus, MessageSquare, Trash2, Edit2, Check, X } from '@/components/ui/icons'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { isImeKey } from '@/utils/ime'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 interface ContextMenuState {
   x: number
@@ -104,69 +113,52 @@ export function SessionSidebar({
 }: Props) {
   return (
     <>
-      <div className="w-64 bg-slate-800 border-r border-hairline flex flex-col">
-        <div className={`p-4 border-b border-slate-700 space-y-2 flex flex-col justify-center transition-all motion-reduce:transition-none ${
+      <div className="w-64 bg-bg-layer-default border-r border-stroke-neutral-muted flex flex-col">
+        <div className={`p-4 border-b border-stroke-neutral-subtle space-y-2 flex flex-col justify-center transition-all motion-reduce:transition-none ${
           isMultiSelectMode ? 'h-[160px]' : 'h-[100px]'
         }`}>
-          <button
+          <ActionButton
+            variant="brandSolid"
             onClick={handleNewChat}
-            className="w-full btn btn-primary flex items-center justify-center gap-2"
-            disabled={createSessionMutation.isPending}
+            className="w-full"
+            loading={createSessionMutation.isPending}
+            prefixIcon={<Plus className="h-4 w-4" />}
           >
-            <Plus className="w-4 h-4" />
             {t('aiChat.newChat')}
-          </button>
-          
+          </ActionButton>
+
           {/* 다중 선택 모드 토글 */}
           {sessionsList.length > 0 && (
-            <button
+            <ActionButton
+              variant={isMultiSelectMode ? 'neutralWeak' : 'criticalWeak'}
               onClick={handleToggleMultiSelect}
-              className={`w-full shrink-0 justify-center ${isMultiSelectMode ? 'btn-row' : 'btn-row-danger'}`}
+              className="w-full shrink-0 justify-center"
+              prefixIcon={isMultiSelectMode ? <X className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
             >
-              {isMultiSelectMode ? (
-                <>
-                  <X className="w-4 h-4" />
-                  {t('aiChat.multiSelectCancel')}
-                </>
-              ) : (
-                <>
-                  <Trash2 className="w-4 h-4" />
-                  {t('aiChat.multiSelectDelete')}
-                </>
-              )}
-            </button>
+              {isMultiSelectMode ? t('aiChat.multiSelectCancel') : t('aiChat.multiSelectDelete')}
+            </ActionButton>
           )}
-          
+
           {/* 다중 선택 모드일 때 액션 버튼들 */}
           {isMultiSelectMode && (
             <div className="flex gap-2">
-              <button
-                onClick={handleSelectAll}
-                className="btn-row flex-1 justify-center"
-              >
+              <ActionButton size="xsmall" onClick={handleSelectAll} className="flex-1 justify-center">
                 {t('aiChat.selectAll')}
-              </button>
-              <button
-                onClick={handleDeselectAll}
-                className="btn-row flex-1 justify-center"
-              >
+              </ActionButton>
+              <ActionButton size="xsmall" onClick={handleDeselectAll} className="flex-1 justify-center">
                 {t('aiChat.deselectAll')}
-              </button>
-              <button
-                onClick={handleDeleteSelected}
-                disabled={selectedSessionIds.size === 0}
-                className="btn-row-danger flex-1 justify-center"
-              >
+              </ActionButton>
+              <ActionButton size="xsmall" variant="criticalWeak" onClick={handleDeleteSelected} disabled={selectedSessionIds.size === 0} className="flex-1 justify-center">
                 {t('aiChat.deleteWithCount', { count: selectedSessionIds.size })}
-              </button>
+              </ActionButton>
             </div>
           )}
         </div>
-      
+
         {listFailure && <ActionFailure error={listFailure.error} action={listFailure.action} testId="session-list-error" className="mx-3 mt-2 text-xs" />}
-        <div className="flex-1 overflow-y-auto p-2" ref={sessionsScrollRef} onScroll={handleSessionsScroll}>
+        <ScrollFog className="flex-1 p-2" ref={sessionsScrollRef} onScroll={handleSessionsScroll}>
           {sessionsLoading && sessionsList.length === 0 ? (
-            <div className="text-slate-400 text-sm text-center py-4">{t('aiChat.loading')}</div>
+            <LoadingSection size={24} label={t('aiChat.loading')} className="py-4" />
           ) : sessionsList.length > 0 ? (
             (() => {
               // a card is as high as its title and message count (61 px), with 4 px between cards
@@ -189,18 +181,19 @@ export function SessionSidebar({
                     <div
                       key="__load_more__"
                       style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: rowHeight }}
-                      className="flex items-center justify-center text-slate-400 text-xs"
+                      className="flex items-center justify-center text-fg-neutral-muted text-xs"
                     >
                       {sessionsHasNextPage ? (
-                        <button
-                          type="button"
-                          className="h-full w-full focus-visible:-outline-offset-2"
+                        <ActionButton
+                          variant="ghost"
+                          size="small"
+                          className="h-full w-full"
                           onClick={() => {
                             if (!sessionsFetchingNextPage) void fetchNextSessions()
                           }}
                         >
                           {t(sessionsFetchingNextPage ? 'aiChat.loadMoreLoading' : 'aiChat.loadMore')}
-                        </button>
+                        </ActionButton>
                       ) : sessionsFetchingNextPage ? (
                         t('aiChat.loadMoreLoading')
                       ) : (
@@ -219,77 +212,48 @@ export function SessionSidebar({
                   <div
                     key={session.id}
                     style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: cardHeight }}
-                    onClick={() => handleSelectSession(session.id)}
                     onContextMenu={(e) => handleContextMenu(session, e)}
-                    className={`group relative list-row block cursor-pointer overflow-hidden p-0 ${
-                      isSelected ? 'box text-ink font-bold' : 'hover:bg-slate-700/50 text-slate-300'
-                    }`}
                   >
-                    {/* 다중 선택 모드일 때 체크박스 표시 */}
-                    {isMultiSelectMode && (
-                      <div
-                        className="absolute left-2 top-1/2 -translate-y-1/2"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleSelectSession(session.id)
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedSessionIds.has(session.id)}
-                          onChange={() => {}}
-                          className="w-4 h-4 cursor-pointer"
-                        />
-                      </div>
-                    )}
-      
                     {editingSessionId === session.id ? (
-                      <div
-                        className="flex items-center gap-2 p-3 h-full"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="text"
+                      <div className="flex items-center gap-2 p-3 h-full">
+                        <TextField
                           value={editingTitle}
                           maxLength={NAME_MAX}
                           onChange={(e) => setEditingTitle(e.target.value)}
-                          className="field flex-1 min-w-0"
+                          className="flex-1 min-w-0"
                           autoFocus
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && !isImeKey(e)) handleSaveEdit(session.id)
                             if (e.key === 'Escape') handleCancelEdit()
                           }}
                         />
-                        <button
-                          onClick={() => handleSaveEdit(session.id)}
-                          className="btn-icon shrink-0"
-                          aria-label={t('common.save')}
-                        >
-                          <Check className="w-4 h-4 text-green-400" />
-                        </button>
-                        <button
-                          onClick={handleCancelEdit}
-                          className="btn-icon shrink-0"
-                          aria-label={t('common.cancel')}
-                        >
-                          <X className="w-4 h-4 text-red-400" />
-                        </button>
+                        <IconButton onClick={() => handleSaveEdit(session.id)} className="shrink-0" aria-label={t('common.save')} icon={<Check className="h-4 w-4" />} />
+                        <IconButton onClick={handleCancelEdit} className="shrink-0" aria-label={t('common.cancel')} icon={<X className="h-4 w-4" />} />
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        className={`flex w-full items-start gap-2 p-3 h-full rounded-lg text-left focus-visible:-outline-offset-2 ${isMultiSelectMode ? 'pl-9' : ''}`}
+                      <ListItem
+                        className={`h-full ${isMultiSelectMode ? 'pl-9' : ''}`}
+                        align="top"
+                        selected={isSelected}
+                        onPress={() => handleSelectSession(session.id)}
+                        prefix={<MessageSquare className="mt-0.5 h-4 w-4" />}
+                        detail={t('aiChat.messageCount', { count: session.message_count })}
                       >
-                        <MessageSquare className="w-4 h-4 mt-0.5 shrink-0" />
-                        <span className="block flex-1 min-w-0">
-                          <span className="block text-sm font-medium truncate" title={session.title}>
-                            {session.title}
-                          </span>
-                          <span className="block text-xs mt-1 text-slate-400">
-                            {t('aiChat.messageCount', { count: session.message_count })}
-                          </span>
+                        <span className="block truncate font-medium" title={session.title}>
+                          {session.title}
                         </span>
-                      </button>
+                      </ListItem>
+                    )}
+
+                    {/* 다중 선택 모드일 때 체크박스 표시 — beside the row's button, not in it */}
+                    {isMultiSelectMode && (
+                      <span className="absolute left-2 top-1/2 -translate-y-1/2 flex">
+                        <Checkbox
+                          checked={selectedSessionIds.has(session.id)}
+                          onCheckedChange={() => handleSelectSession(session.id)}
+                          aria-label={session.title}
+                        />
+                      </span>
                     )}
                   </div>,
                 )
@@ -302,61 +266,30 @@ export function SessionSidebar({
               )
             })()
           ) : (
-            <div className="text-slate-400 text-sm text-center py-4">{t('aiChat.noSessions')}</div>
+            <ResultSection size="small" className="py-4" title={t('aiChat.noSessions')} />
           )}
-        </div>
+        </ScrollFog>
       </div>
 
       {/* 우클릭 컨텍스트 메뉴 */}
-      {contextMenu && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={handleCloseContextMenu}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              handleCloseContextMenu()
-            }}
-          />
-          <div
-            className="menu fixed z-50 min-w-[120px]"
-            style={{
-              left: `${contextMenu.x}px`,
-              top: `${contextMenu.y}px`,
-            }}
-          >
-            {sessionsList.length > 0 && (() => {
-              const session = sessionsList.find(s => s.id === contextMenu.sessionId)
-              if (!session) return null
-              return (
-                <>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleEditSession(session, e)
-                    }}
-                    className="menu-item"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                    {t('aiChat.rename')}
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleDeleteSession(contextMenu.sessionId, e)
-                      handleCloseContextMenu()
-                    }}
-                    className="menu-item menu-item-danger"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    {t('aiChat.delete')}
-                  </button>
-                </>
-              )
-            })()}
-          </div>
-        </>
-      )}
+      {contextMenu && (() => {
+        const session = sessionsList.find(s => s.id === contextMenu.sessionId)
+        if (!session) return null
+        return (
+          <Menu aria-label={session.title} at={{ x: contextMenu.x, y: contextMenu.y }} onClose={handleCloseContextMenu} className="min-w-[120px]">
+            <MenuItem icon={<Edit2 className="h-4 w-4" />} onSelect={() => handleEditSession(session)}>
+              {t('aiChat.rename')}
+            </MenuItem>
+            <MenuItem
+              tone="critical"
+              icon={<Trash2 className="h-4 w-4" />}
+              onSelect={() => void handleDeleteSession(contextMenu.sessionId, { stopPropagation: () => {} } as React.MouseEvent)}
+            >
+              {t('aiChat.delete')}
+            </MenuItem>
+          </Menu>
+        )
+      })()}
     </>
   )
 }

@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { Chip } from '@/components/ui/Chip'
+import { RefreshCw } from '@/components/ui/icons'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import type { GraphView, TrafficSource } from './traffic'
 
 // The header's switch between the objects (structure), who talks to whom (traffic) and both, with the
@@ -25,39 +27,41 @@ export function TrafficControls({ view, setView, sources, source, setSource, met
   }
   return (
     <>
-      <div className="seg" role="group" aria-label={t('resourceGraph.traffic.viewLabel', 'What the lines show')}>
-        {views.map(([v, label]) => (
-          <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} data-testid={`graph-view-${v}`}>
-            {t(`resourceGraph.traffic.view.${v}`, label)}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        activation="manual"
+        aria-label={t('resourceGraph.traffic.viewLabel', 'What the lines show')}
+        value={view}
+        onValueChange={setView}
+        options={views.map(([v, label]) => ({ value: v, label: t(`resourceGraph.traffic.view.${v}`, label), testId: `graph-view-${v}` }))}
+      />
       {view !== 'structure' && (
         <>
           {sources.length > 0 && (
-            <div className="seg" role="group" aria-label={t('resourceGraph.traffic.sourceLabel', 'Traffic source')}>
-              {sources.map((s) => (
-                <button key={s} type="button" onClick={() => setSource(s)} aria-pressed={source === s} data-testid={`traffic-source-${s}`}>
-                  {sourceLabel[s]}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<TrafficSource>
+              activation="manual"
+              aria-label={t('resourceGraph.traffic.sourceLabel', 'Traffic source')}
+              value={source as TrafficSource}
+              onValueChange={setSource}
+              options={sources.map((s) => ({ value: s, label: sourceLabel[s], testId: `traffic-source-${s}` }))}
+            />
           )}
           {metricsFailure && (
-            <span className="max-w-xs truncate text-xs text-amber-300" title={metricsFailure} data-testid="traffic-metrics-failure">
+            <span className="max-w-xs truncate text-xs text-fg-warning-contrast" title={metricsFailure} data-testid="traffic-metrics-failure">
               {t('dashboard.prometheusNotAnswering', { defaultValue: 'Prometheus did not answer: {{reason}}', reason: metricsFailure })}
             </span>
           )}
-          <button
-            type="button"
+          {/* the outline of the chips beside it */}
+          <Chip
+            size="medium"
             onClick={onRefresh}
-            className="chip h-9 w-9 shrink-0 justify-center px-0"
+            loading={fetching}
+            className="w-9 shrink-0 justify-center px-0!"
             aria-label={t('resourceGraph.traffic.refresh', 'Read the traffic again')}
             title={t('resourceGraph.traffic.refresh', 'Read the traffic again')}
             data-testid="traffic-refresh"
           >
-            <RefreshCw className={`w-4 h-4 ${fetching ? 'animate-spin' : ''}`} />
-          </button>
+            <RefreshCw className="h-4 w-4" />
+          </Chip>
         </>
       )}
     </>

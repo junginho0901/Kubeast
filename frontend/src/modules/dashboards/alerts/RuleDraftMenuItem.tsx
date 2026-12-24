@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
+import { MenuItem } from '@/components/ui/Menu'
 import { useObsSources } from '@/hooks/useObsSources'
 import { ruleDraftOn } from './ruleDraft'
 import { useRuleCrd } from './useRuleCrd'
@@ -15,5 +16,5 @@ export default function RuleDraftMenuItem({ cluster, className, onOpen }: { clus
   const sources = useObsSources(cluster)
   const crd = useRuleCrd(cluster, sources.sources.prometheus === 'on' && sources.sources.ai === 'on')
   if (!ruleDraftOn(sources, crd)) return null
-  return <button type="button" className={className} onClick={onOpen} data-testid="panel-menu-rule-draft">{t('dashboards.panel.ruleDraft')}</button>
+  return <MenuItem className={className} onSelect={onOpen} testId="panel-menu-rule-draft">{t('dashboards.panel.ruleDraft')}</MenuItem>
 }

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
@@ -20,13 +20,13 @@ const used: TurnUsage = { prompt_tokens: 100, completion_tokens: 5, model_calls:
 describe('the line under an answer a fallback model gave', () => {
   it('names who answered, who failed and why, in both languages', async () => {
     const usage = { ...used, fallback: [{ from: 'main', to: 'backup', kind: 'rate' }] }
-    expect(fallbackText(await tFor('en'), usage)).toBe('Answered by backup — main failed (rate limited)')
-    expect(fallbackText(await tFor('ko'), usage)).toBe('backup이(가) 답했습니다 — main 실패(요청 한도 초과)')
+    expect(fallbackText(await tFor('en'), usage)).toBe('Answered by backup. main failed (rate limited)')
+    expect(fallbackText(await tFor('ko'), usage)).toBe('main 실패(요청 한도 초과). 답한 모델: backup')
   })
 
   it('has one clause for each hand-over and keeps an unknown reason as written', async () => {
     const usage = { ...used, fallback: [{ from: 'a', to: 'b', kind: 'credit' }, { from: 'b', to: 'c', kind: 'newkind' }] }
-    expect(fallbackText(await tFor('en'), usage)).toBe('Answered by b — a failed (out of credit) · Answered by c — b failed (newkind)')
+    expect(fallbackText(await tFor('en'), usage)).toBe('Answered by b. a failed (out of credit) · Answered by c. b failed (newkind)')
   })
 
   it('draws nothing without the field, with an empty one or with a step that names no model', async () => {
@@ -49,8 +49,8 @@ describe('the line under an answer a fallback model gave', () => {
     expect(without).not.toContain('answer-feedback') // no session given: no buttons
     const withIt = bubble({ ...used, fallback: [{ from: 'main', to: 'backup', kind: 'unavailable' }] })
     expect(withIt).toContain('data-testid="turn-fallback"')
-    expect(withIt).toContain('Answered by backup — main failed (unavailable)')
-    expect(withIt.replace(/<p class="mt-2 text-\[11px\] text-slate-400" data-testid="turn-fallback">[^<]*<\/p>/, '')).toBe(without)
+    expect(withIt).toContain('Answered by backup. main failed (unavailable)')
+    expect(withIt.replace(/<p class="mt-2 text-t1 text-fg-neutral-muted" data-testid="turn-fallback">[^<]*<\/p>/, '')).toBe(without)
   })
 })
 

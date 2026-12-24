@@ -36,8 +36,8 @@ describe('a text panel in code mode', () => {
     expect(el.attributes['data-language']).toBe('json')
     expect(el.textContent).toBe('{\n  "a": "x",\n  "n": 12 # c\n}')
     const classes = walk(el).map((n) => String(n.attributes.class ?? ''))
-    expect(classes.some((c) => c.includes('notice-text-succeeded'))).toBe(true)
-    expect(classes.some((c) => c.includes('notice-text-warning'))).toBe(true)
+    expect(classes.some((c) => c.includes('text-fg-positive-contrast'))).toBe(true)
+    expect(classes.some((c) => c.includes('text-fg-warning-contrast'))).toBe(true)
   })
 
   it('numbers the lines when asked', async () => {

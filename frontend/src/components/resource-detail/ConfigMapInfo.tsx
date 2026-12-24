@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
-import { InfoSection, InfoRow, KeyValueTags, EventsSection, StatusBadge, Th, Tx } from './DetailCommon'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
+import { InfoSection, InfoRow, KeyValueTags, EventsSection, StatusBadge, Th, Tx, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { useNamespacePodTable } from './useNamespacePodTable'
@@ -14,6 +14,11 @@ import { PodsReadNote } from './PodsReadNote'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { TextField } from '@/components/ui/TextField'
+import { ListItem } from '@/components/ui/ListItem'
 
 interface Props {
   name: string
@@ -81,7 +86,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
     })
   }
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // nothing below was read: the bindings, keys and versions come from the describe answer only
   if (describeError && !describe) return <DescribeFailure error={describeError} className="py-4" />
 
@@ -105,12 +110,12 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
       <InfoSection title="Data ({{n}}{{total}})" titleValues={{ n: filteredDataKeys.length, total: dataSearch ? ` / ${dataKeys.length}` : '' }}>
         {dataKeys.length > DATA_PER_PAGE && (
           <div className="mb-2">
-            <input
-              type="text"
+            <TextField
               placeholder={dl('Search keys...')}
               value={dataSearch}
               onChange={(e) => { setDataSearch(e.target.value); setDataPage(1) }}
-              className="field h-8 w-full"
+              size="small"
+              className="w-full"
             />
           </div>
         )}
@@ -123,21 +128,18 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
               const isLong = value && value.length > 200
 
               return (
-                <div key={key} data-detail-card="" className="border-b border-hairline last:border-b-0">
-                  <button
-                    type="button"
-                    onClick={() => toggleKey(key)}
-                    className="list-row justify-between rounded-none px-3 py-2"
+                <div key={key} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0">
+                  <ListItem
+                    onPress={() => toggleKey(key)}
+                    className="px-3 py-2"
+                    suffix={<span className="text-xs text-fg-neutral-subtle">{value ? dl('{{n}} chars', { n: value.length }) : dl('empty')}</span>}
                   >
-                    <span className="font-mono text-xs text-slate-200 break-all">{key}</span>
-                    <span className="text-xs text-slate-500 ml-2 shrink-0">
-                      {value ? dl('{{n}} chars', { n: value.length }) : dl('empty')}
-                    </span>
-                  </button>
+                    <span className="font-mono text-xs text-fg-neutral break-all">{key}</span>
+                  </ListItem>
                   {isExpanded && (
-                    <div className="px-3 pb-2 border-t border-hairline">
-                      <pre className={`text-xs text-slate-300 whitespace-pre-wrap wrap-break-word mt-1.5 ${isLong ? 'max-h-[300px] overflow-y-auto' : ''}`}>
-                        {value || <span className="text-slate-400 italic"><Tx>(empty)</Tx></span>}
+                    <div className="px-3 pb-2 border-t border-stroke-neutral-muted">
+                      <pre className={`text-xs text-fg-neutral whitespace-pre-wrap wrap-break-word mt-1.5 ${isLong ? 'max-h-[300px] overflow-y-auto' : ''}`}>
+                        {value || <span className="text-fg-neutral-muted italic"><Tx>(empty)</Tx></span>}
                       </pre>
                     </div>
                   )}
@@ -146,15 +148,15 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
             })}
           </div>
         ) : (
-          <p className="text-xs text-slate-500">{dataSearch ? t('common.noSearchResults', { defaultValue: 'No results found.' }) : <Tx>No data entries.</Tx>}</p>
+          <SectionEmpty>{dataSearch ? t('common.noSearchResults', { defaultValue: 'No results found.' }) : <Tx>No data entries.</Tx>}</SectionEmpty>
         )}
 
         {filteredDataKeys.length > DATA_PER_PAGE && (
           <div className="flex items-center justify-between mt-2">
-            <span className="text-xs text-slate-500">{dataPage} / {dataTotalPages}</span>
+            <span className="text-xs text-fg-neutral-subtle">{dataPage} / {dataTotalPages}</span>
             <div className="flex gap-1">
-              <button type="button" onClick={() => setDataPage((p) => Math.max(1, p - 1))} disabled={dataPage <= 1} className="btn-row px-2 py-0.5"><Tx>Prev</Tx></button>
-              <button type="button" onClick={() => setDataPage((p) => Math.min(dataTotalPages, p + 1))} disabled={dataPage >= dataTotalPages} className="btn-row px-2 py-0.5"><Tx>Next</Tx></button>
+              <ActionButton size="tiny" onClick={() => setDataPage((p) => Math.max(1, p - 1))} disabled={dataPage <= 1}><Tx>Prev</Tx></ActionButton>
+              <ActionButton size="tiny" onClick={() => setDataPage((p) => Math.min(dataTotalPages, p + 1))} disabled={dataPage >= dataTotalPages}><Tx>Next</Tx></ActionButton>
             </div>
           </div>
         )}
@@ -164,9 +166,9 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
         <InfoSection title="Binary data keys ({{n}})" titleValues={{ n: binaryKeys.length }}>
           <div className="flex flex-wrap gap-1">
             {binaryKeys.map((key: string) => (
-              <span key={key} data-detail-chip="" className="value-chip font-mono">
+              <ValueChip mono key={key} data-detail-chip="">
                 {key}
-              </span>
+              </ValueChip>
             ))}
           </div>
         </InfoSection>
@@ -177,11 +179,11 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
           {usingPods.note}
           <PodsReadNote pods={usingPods} />
           {usingPods.unread ? null : usingPods.total === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No pod in this namespace references this ConfigMap.</Tx></p>
+            <SectionEmpty><Tx>No pod in this namespace references this ConfigMap.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Pod</Th>
                     <Th className="text-left py-1">Status</Th>
@@ -189,23 +191,23 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
                     <Th className="text-left py-1">Node</Th>
                     <Th className="text-left py-1">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {usingPods.items.map((p) => (
                     <tr
                       key={`${p.namespace}/${p.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{p.name}</td>
-                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                       <td className="py-1 pr-2">{p.ready ?? '-'}</td>
                       <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
-                      <td className="py-1 pr-2 text-slate-400">{fmtRel(p.created_at)}</td>
+                      <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel(p.created_at)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {usingPods.nav}
             </div>
           )}

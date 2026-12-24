@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import i18next from 'i18next'
@@ -22,6 +22,7 @@ import { statStates } from './panels/summary'
 import type { Panel } from './model'
 import type { Frame } from './queries'
 import type { PanelProps, PanelResult } from './panels/common'
+import { rolesRead, withSteps } from '@/testing/colourRoles'
 
 // The view's controls (time range popover, refresh, pause), the one line the head says for reads that failed alike,
 // what the floating chat is told of them, and that the view draws no browser form control.
@@ -251,11 +252,24 @@ describe('the view draws no browser form control', () => {
     expect(text).not.toMatch(/type=\{multi \?/)
   })
 
+  // read as written and with each role named as its step
+  const OLD = /text-\[11px\]|\btext-t1\b|text-slate-(200|300)|slate-900\/95|hover:bg-bg-neutral-weak-pressed/
+  const broken = (text: string) => OLD.test(text) || OLD.test(withSteps(text))
+
+  it('finds the small text and the pale text under both their old and new names', () => {
+    expect(rolesRead).toBeGreaterThan(0)
+    expect(['text-[11px]', 'text-t1', 'text-slate-300', 'hover:bg-bg-neutral-weak-pressed'].map((c) => broken(`<i className="${c}" />`))).toEqual([true, true, true, true])
+    expect(broken('<i className="text-xs text-fg-neutral-muted" />')).toBe(false)
+  })
+
   it('keeps the DESIGN rules the sweep fixed (no 11px, no slate-200 or 300 text, no half-clear tooltip ground, no btn-row on a page action)', () => {
     for (const file of ['DashboardViewPage.tsx', 'ChoicePicker.tsx', 'TimeRangePicker.tsx', 'RefreshControls.tsx', 'panels/StatPanel.tsx', 'panels/TimeseriesPanel.tsx']) {
       const text = readFileSync(join(root, file), 'utf8')
-      expect(text, file).not.toMatch(/text-\[11px\]|text-slate-(200|300)|slate-900\/95|hover:bg-slate-600/)
+      expect(broken(text), file).toBe(false)
     }
-    expect(readFileSync(join(root, 'DashboardViewPage.tsx'), 'utf8')).not.toContain('btn-row')
+    // the height of a button in a table's row, by its class or by the part's size
+    const ROW_HEIGHT = /\bbtn-row\b|<(?:ActionButton|LinkButton|LinkActionButton|IconButton|ToggleButton)\b[^>]*\ssize="xsmall"/
+    expect(readFileSync(join(root, 'DashboardViewPage.tsx'), 'utf8')).not.toMatch(ROW_HEIGHT)
+    expect(['className="btn btn-secondary btn-row"', '<ActionButton variant="secondary" size="xsmall">'].map((s) => ROW_HEIGHT.test(s))).toEqual([true, true])
   })
 })

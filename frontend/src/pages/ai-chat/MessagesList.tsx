@@ -13,8 +13,9 @@ import { hiddenEarlier, prependEarlier } from '@/services/sessionMessages'
 import { useStickToBottom } from '@/hooks/useStickToBottom'
 import { useEarlierMessages } from '@/hooks/useEarlierMessages'
 import EarlierMessages from '@/components/EarlierMessages'
-import JumpToLatest from '@/components/JumpToLatest'
+import { JumpToLatest } from '@/components/ui/FloatingButton'
 import type { CopyResult } from './hooks/useMessageActions'
+import { Divider } from '@/components/ui/Divider'
 
 // 메시지 리스트. 맨 아래에 있을 때만 새 글을 따라가고, 위로 올리면 멈추고 "맨 아래로" 버튼을 보인다.
 // 새 질문을 보내면 부드럽게 맨 아래로. 말풍선 key 는 대화 + 순서 — 답이 끝나 서버 목록으로 바뀔 때
@@ -67,10 +68,10 @@ export function MessagesList({ sessionDetail, copyResult, onCopy, onDownloadJson
           {messages.map((message, idx) => (
           <Fragment key={`${selectedSessionId ?? 'new'}:${idx - above}`}>
             {idx === dividerAt && (
-              <div role="separator" className="flex items-center gap-3 px-5 py-1 text-[11px] text-slate-400" data-testid="chat-summary-divider">
-                <span className="h-px flex-1 bg-hairline" />
+              <div role="separator" className="flex items-center gap-3 px-5 py-1 text-t1 text-fg-neutral-muted" data-testid="chat-summary-divider">
+                <Divider aria-hidden="true" className="flex-1" />
                 <span>{t('aiChat.context.divider')}</span>
-                <span className="h-px flex-1 bg-hairline" />
+                <Divider aria-hidden="true" className="flex-1" />
               </div>
             )}
             <MessageBubble

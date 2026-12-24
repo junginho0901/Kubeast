@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   computeDeploymentStatus,
@@ -28,9 +28,11 @@ import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
-import { StatCards } from '@/components/StatCards'
+import { StatCards } from '@/components/ui/Stat'
 import { useStateParam } from '@/hooks/useStateParam'
 import { DEPLOYMENT_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 export default function Deployments() {
   const queryClient = useQueryClient()
@@ -262,36 +264,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('deployments.title', 'Deployments')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('deployments.subtitle', 'Inspect rollout health across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('deployments.title', 'Deployments')}
+        description={tr('deployments.subtitle', 'Inspect rollout health across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('deployments.create', 'Create Deployment')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('deployments.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('deployments.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('deployments.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -302,25 +295,25 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('deployments.searchPlaceholder', 'Search deployments by name, namespace, image or status...')}
+        searchPlaceholder={tr('deployments.searchPlaceholder', 'Search deployments by name, namespace, image or status…')}
         allNamespacesLabel={tr('deployments.allNamespaces', 'All namespaces')}
       />
 
       <StatCards
         cards={[
-          { state: null, label: tr('deployments.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
-          { state: 'healthy', label: tr('deployments.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-emerald-300' },
-          { state: 'degraded', label: tr('deployments.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-amber-300' },
-          { state: 'unavailable', label: tr('deployments.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-red-300' },
+          { state: null, label: tr('deployments.stats.total', 'Total'), value: cards.total, labelClass: 'text-fg-neutral-muted' },
+          { state: 'healthy', label: tr('deployments.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-fg-positive-contrast' },
+          { state: 'degraded', label: tr('deployments.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-fg-warning-contrast' },
+          { state: 'unavailable', label: tr('deployments.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-fg-critical-contrast' },
         ]}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 lg:grid-cols-4 shrink-0"
+        className="grid grid-cols-2 md:grid-cols-4 shrink-0"
         testId="deployments-stat-cards"
       />
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('deployments.matchCount', '{{count}} deployment{{suffix}} match.', {
             count: filteredDeployments.length,
             suffix: filteredDeployments.length === 1 ? '' : 's',

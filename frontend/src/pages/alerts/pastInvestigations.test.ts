@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,13 +39,13 @@ describe("the alert window's past investigations", () => {
     const html = await render(ITEMS)
     const rows = html.split('<li ').slice(1)
     expect(rows.map((r) => r.match(/data-testid="alert-past-(inv-\d)"/)?.[1])).toEqual(['inv-2', 'inv-1', 'inv-0'])
-    expect(rows[0]).toContain('data-outcome="cause_found">Cause found<')
+    expect(rows[0]).toContain('data-outcome="cause_found" class="badge badge-error shrink-0">Cause found<')
     expect(rows[0]).toContain('CronJob/shop/notify')
     expect(rows[0]).toContain('dependency_slow')
     expect(rows[0].match(/Checked by the server/g)).toHaveLength(1)
     expect(rows[0].match(/Not verified/g)).toHaveLength(1)
     expect(rows[0]).toContain('+1 more')
-    expect(rows[1]).toContain('data-outcome="cannot_tell">Cannot tell<')
+    expect(rows[1]).toContain('data-outcome="cannot_tell" class="badge badge-warning shrink-0">Cannot tell<')
     expect(rows[1]).not.toContain('alert-past-cause')
     expect(rows[2]).not.toContain('data-outcome')
     expect(html.match(/data-testid="alert-past-report"/g)).toHaveLength(3)
@@ -56,9 +56,9 @@ describe("the alert window's past investigations", () => {
   it('says None for a result that names no cause, and adds nothing to one with no result or with causes', async () => {
     const rows = (await render(ITEMS)).split('<li ').slice(1)
     expect(rows[0]).not.toContain('alert-past-no-causes')
-    expect(rows[1]).toContain('<span class="block text-notice-text-muted" data-testid="alert-past-no-causes">None<')
+    expect(rows[1]).toContain('<span class="block text-fg-neutral-subtle" data-testid="alert-past-no-causes">None<')
     expect(rows[2]).not.toContain('alert-past-no-causes')
-    expect(rows[2]).toContain('<span class="shrink-0 text-slate-500">-</span>')
+    expect(rows[2]).toContain('<span class="shrink-0 text-fg-neutral-subtle">-</span>')
     expect(await render([ITEMS[1]], 'ko')).toContain(`data-testid="alert-past-no-causes">${ko.common.none}<`)
   })
 

@@ -1,13 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Library, LayoutGrid, Plus, Redo2, Save, Undo2 } from 'lucide-react'
+import { Library, LayoutGrid, Plus, Redo2, Save, Undo2 } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { useConfirm } from '@/services/confirm'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { PageHead } from '@/components/ui/PageHead'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Tabs } from '@/components/ui/Tabs'
+import { TextField } from '@/components/ui/TextField'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
 import { useAIState } from '@/hooks/usePrometheusQuery'
 import { getCurrentClusterID } from '@/services/clusterRef'
@@ -33,12 +40,10 @@ import { isNaiveTime, keptRange, useShownZone } from '../zoneTime'
 import { editSections } from './layoutEdit'
 import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFormOf } from './docOps'
 import { ServiceProblems } from './fields'
-import { inputClass } from './formText'
 import LayoutEditor from './LayoutEditor'
 import StaleDraftNotice from './StaleDraftNotice'
 import { SaveAiChanges } from '../ai/AssistParts'
 import DraftBox from '../ai/draft/DraftBox'
-import { tabTarget } from '../panels/roving'
 import { metricNamesOfCache } from '../explore/source'
 import { draftOffered, mergeDraft, saveMessage } from '../ai/draft/draft'
 import { useAiChanged, type AiApply } from '../ai/useAiChanged'
@@ -51,6 +56,7 @@ import SettingsEditor from './SettingsEditor'
 import JsonEditor from './JsonEditor'
 import TemporaryChoice from './TemporaryChoice'
 import './edit.css'
+import { Divider } from '@/components/ui/Divider'
 
 const WRITE = 'resource.dashboard.write'
 const TABS = ['layout', 'variables', 'settings'] as const
@@ -139,7 +145,6 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const [deleteError, setDeleteError] = useState('')
   const start = useRef(JSON.stringify([envelope?.dashboard ?? null, envelope?.visibility ?? 'private', envelope?.visibility === 'team' ? teamIdsOf(envelope.teams ?? []) : []]))
   const left = useRef(false)
-  const tabRefs = useRef(new Map<Tab, HTMLButtonElement>())
 
   // a grant limited to namespaces holds write and changes no dashboard: no Save or Delete the service would refuse (a
   // new dashboard: while some cluster's grant may change dashboards, as the list offers New)
@@ -335,141 +340,123 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
     }
   }
 
-  // the tabs: arrows, Home and End move between them (APG Tabs, automatic activation)
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const to = e.altKey || e.ctrlKey || e.metaKey ? null : tabTarget(e.key, TABS.indexOf(tab), TABS.length)
-    const next = to === null ? null : TABS[to]
-    if (!next) return
-    e.preventDefault()
-    setTab(next)
-    tabRefs.current.get(next)?.focus()
-  }
   const tabName = (k: Tab) => (k === 'layout' ? t('dashboards.edit.tabLayout') : k === 'variables' ? t('dashboards.edit.tabVariables') : t('dashboards.edit.tabSettings'))
 
   return (
     <div className="mx-auto flex max-w-[1800px] flex-col gap-3" data-testid="dashboard-editor">
-      <Link
+      <LinkButton
         to={back}
         onClick={(e) => { e.preventDefault(); void leave() }}
-        className="link-button w-fit text-xs"
+        size="xs"
+        className="w-fit"
         data-testid="editor-back"
       >
         {isNew ? t('dashboards.view.back') : t('dashboards.edit.backToDashboard')}
-      </Link>
-      <div className="page-head items-start">
-        {/* basis-auto: the buttons take the next line before the title is cut */}
-        <div className="min-w-0 basis-auto">
-          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
-            <LayoutGrid aria-hidden className="h-7 w-7 shrink-0 text-slate-400" />
+      </LinkButton>
+      {/* basis-auto: the buttons take the next line before the title is cut */}
+      <PageHead
+        className="items-start [&>div:first-child]:min-w-0 [&>div:first-child]:basis-auto"
+        title={(
+          <span className="flex items-center gap-3">
+            <LayoutGrid aria-hidden className="h-7 w-7 shrink-0 text-fg-neutral-muted" />
             <span className="truncate">{isNew ? t('dashboards.edit.newTitle') : t('dashboards.edit.title', { title: envelope?.dashboard.metadata.title })}</span>
-          </h1>
-          <p className="mt-1 text-xs text-slate-400" data-testid="editor-state">
+          </span>
+        )}
+        description={(
+          <span className="text-xs" data-testid="editor-state">
             {dirty ? t('dashboards.edit.unsaved') : isNew ? ' ' : t('dashboards.edit.atVersion', { version: envelope?.dashboard.metadata.version ?? 0 })}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={undoChange} disabled={!history.canUndo} className="btn btn-secondary flex items-center gap-2" title={t('dashboards.edit.undoHint')} data-testid="editor-undo" data-by={history.lastBy}>
-            <Undo2 aria-hidden className="h-4 w-4" />
-            {t('dashboards.edit.undo')}
-          </button>
-          <button type="button" onClick={redoChange} disabled={!history.canRedo} className="btn btn-secondary flex items-center gap-2" title={t('dashboards.edit.redoHint')} data-testid="editor-redo">
-            <Redo2 aria-hidden className="h-4 w-4" />
-            {t('dashboards.edit.redo')}
-          </button>
-          {mayChange && (
-            <button type="button" onClick={openSave} className="btn btn-primary flex items-center gap-2" data-testid="editor-save">
-              <Save aria-hidden className="h-4 w-4" />
-              {t('dashboards.edit.save')}
-            </button>
-          )}
-        </div>
-      </div>
+          </span>
+        )}
+        actions={(
+          <>
+            <ActionButton onClick={undoChange} disabled={!history.canUndo} prefixIcon={<Undo2 aria-hidden className="h-4 w-4" />} title={t('dashboards.edit.undoHint')} data-testid="editor-undo" data-by={history.lastBy}>
+              {t('dashboards.edit.undo')}
+            </ActionButton>
+            <ActionButton onClick={redoChange} disabled={!history.canRedo} prefixIcon={<Redo2 aria-hidden className="h-4 w-4" />} title={t('dashboards.edit.redoHint')} data-testid="editor-redo">
+              {t('dashboards.edit.redo')}
+            </ActionButton>
+            {mayChange && (
+              <ActionButton variant="brandSolid" onClick={openSave} prefixIcon={<Save aria-hidden className="h-4 w-4" />} data-testid="editor-save">
+                {t('dashboards.edit.save')}
+              </ActionButton>
+            )}
+          </>
+        )}
+      />
       {movedOn && (
-        <div role="status" className="flex flex-wrap items-center gap-3 text-xs text-notice-text-warning" data-testid="editor-changed-elsewhere">
+        <div role="status" className="flex flex-wrap items-center gap-3 text-xs text-fg-warning-contrast" data-testid="editor-changed-elsewhere">
           <span>{t('dashboards.view.changedElsewhereEditing')}</span>
-          <button type="button" className="btn-row" onClick={() => void reloadMoved()} data-testid="editor-changed-reload">{t('dashboards.view.changedReload')}</button>
+          <ActionButton size="xsmall" onClick={() => void reloadMoved()} data-testid="editor-changed-reload">{t('dashboards.view.changedReload')}</ActionButton>
         </div>
       )}
       {readFailed && (
-        <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-notice-text-failed" data-testid="editor-read-failed">
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-fg-critical" data-testid="editor-read-failed">
           {t(gone ? 'dashboards.view.goneKept' : 'dashboards.view.readFailedKept', { reason: readFailed })}
-          <button type="button" className="btn-row" onClick={onRetry}>{t('dashboards.view.readRetry')}</button>
+          <ActionButton size="xsmall" onClick={onRetry}>{t('dashboards.view.readRetry')}</ActionButton>
         </p>
       )}
       {restored && dirty && (
-        <div role="status" className="flex flex-wrap items-center gap-3 text-xs text-notice-text-warning" data-testid="editor-restored">
+        <div role="status" className="flex flex-wrap items-center gap-3 text-xs text-fg-warning-contrast" data-testid="editor-restored">
           <span>{t('dashboards.edit.restored')}</span>
-          <button type="button" className="btn btn-secondary btn-small" onClick={discardRestored} data-testid="editor-restored-discard">{t('dashboards.edit.restoredDiscard')}</button>
+          <ActionButton size="xsmall" onClick={discardRestored} data-testid="editor-restored-discard">{t('dashboards.edit.restoredDiscard')}</ActionButton>
         </div>
       )}
       {!isNew && !keptMine && (doc.metadata.version ?? 0) < baseVersion && <StaleDraftNotice where="editor" draft={doc} saved={envelope.dashboard} onKeep={() => setKeptMine(true)} onTake={() => void takeSaved()} />}
-      {notKept && dirty && <p role="alert" className="text-xs text-notice-text-failed" data-testid="editor-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
+      {notKept && dirty && <p role="alert" className="text-xs text-fg-critical" data-testid="editor-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
 
-      {allowed && locked && <p className="text-xs text-notice-text-warning" data-testid="editor-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
-      {noSave === 'no_write' && <p className="text-xs text-notice-text-warning" data-testid="editor-no-write">{t('dashboards.edit.noWrite', { permission: WRITE })}</p>}
-      {noSave === 'namespaces_only' && <p className="text-xs text-notice-text-warning" data-testid="editor-limited">{t('dashboards.edit.limited')}</p>}
-      {teamsHeld.failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="dashboard-teams-refresh-failed">{t('dashboards.edit.teamsRefreshFailed', { reason: errorText(teamChoices.error) })}</p>}
-      {teamChoices.isError && !teamsHeld.failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid={unreadableState(failedStatusOf(teamChoices.error)) === 'refused' ? 'dashboard-teams-refused' : 'dashboard-teams-failed'}>{t(unreadableState(failedStatusOf(teamChoices.error)) === 'refused' ? 'dashboards.edit.teamsRefused' : 'dashboards.edit.teamsFailed', { reason: errorText(teamChoices.error) })}</p>}
-      {limitsAgainFailed && <p role="alert" className="text-xs text-notice-text-failed" data-testid="dashboard-temporary-refresh-failed">{t('dashboards.edit.temporaryRefreshFailed', { reason: errorText(temporary.error) })}</p>}
-      {limitsFailed && <p role="alert" className="text-xs text-notice-text-failed" data-testid={failedStatusOf(temporary.error) === 403 ? 'dashboard-temporary-refused' : 'dashboard-temporary-failed'}>{t(failedStatusOf(temporary.error) === 403 ? 'dashboards.edit.temporaryRefused' : 'dashboards.edit.temporaryFailed', { reason: errorText(temporary.error) })}</p>}
+      {allowed && locked && <p className="text-xs text-fg-warning-contrast" data-testid="editor-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
+      {noSave === 'no_write' && <p className="text-xs text-fg-warning-contrast" data-testid="editor-no-write">{t('dashboards.edit.noWrite', { permission: WRITE })}</p>}
+      {noSave === 'namespaces_only' && <p className="text-xs text-fg-warning-contrast" data-testid="editor-limited">{t('dashboards.edit.limited')}</p>}
+      {teamsHeld.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-teams-refresh-failed">{t('dashboards.edit.teamsRefreshFailed', { reason: errorText(teamChoices.error) })}</p>}
+      {teamChoices.isError && !teamsHeld.failure && <p role="alert" className="text-xs text-fg-critical" data-testid={unreadableState(failedStatusOf(teamChoices.error)) === 'refused' ? 'dashboard-teams-refused' : 'dashboard-teams-failed'}>{t(unreadableState(failedStatusOf(teamChoices.error)) === 'refused' ? 'dashboards.edit.teamsRefused' : 'dashboards.edit.teamsFailed', { reason: errorText(teamChoices.error) })}</p>}
+      {limitsAgainFailed && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-temporary-refresh-failed">{t('dashboards.edit.temporaryRefreshFailed', { reason: errorText(temporary.error) })}</p>}
+      {limitsFailed && <p role="alert" className="text-xs text-fg-critical" data-testid={failedStatusOf(temporary.error) === 403 ? 'dashboard-temporary-refused' : 'dashboard-temporary-failed'}>{t(failedStatusOf(temporary.error) === 403 ? 'dashboards.edit.temporaryRefused' : 'dashboards.edit.temporaryFailed', { reason: errorText(temporary.error) })}</p>}
       {outcome?.kind === 'invalid' && <ServiceProblems problems={outcome.problems} title={t('dashboards.edit.invalid')} testId="editor-problems" />}
       {outcome?.kind === 'conflict' && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-xs" data-testid="editor-conflict">
-          <p className="text-notice-text-failed">{t('dashboards.edit.conflict', { reason: outcome.reason })}</p>
-          <button type="button" className="btn-row" onClick={readAgain} data-testid="editor-read-again">{t('dashboards.edit.readAgain')}</button>
+          <p className="text-fg-critical">{t('dashboards.edit.conflict', { reason: outcome.reason })}</p>
+          <ActionButton size="xsmall" onClick={readAgain} data-testid="editor-read-again">{t('dashboards.edit.readAgain')}</ActionButton>
         </div>
       )}
-      {settingsIssues.length > 0 && tab !== 'settings' && <p className="text-xs text-notice-text-warning">{t('dashboards.edit.settingsProblems')}</p>}
+      {settingsIssues.length > 0 && tab !== 'settings' && <p className="text-xs text-fg-warning-contrast">{t('dashboards.edit.settingsProblems')}</p>}
 
       {draftShown && <DraftBox cluster={consoleCluster} scopeCluster={cluster} names={metricNamesOfCache(queryClient.getQueriesData({ queryKey: ['dashboards', 'explore', 'metrics', consoleCluster, ''] }))} onUse={putDraft} />}
-      {!draftShown && fromDraft && history.lastBy === 'ai' && <p role="status" className="text-xs text-slate-300" data-testid="ai-draft-loaded">{t('dashboards.ai.draft.loaded')}</p>}
+      {!draftShown && fromDraft && history.lastBy === 'ai' && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="ai-draft-loaded">{t('dashboards.ai.draft.loaded')}</p>}
 
-      <div role="tablist" aria-label={t('dashboards.edit.tabs')} className="tabs">
-        {TABS.map((k) => (
-          <button
-            key={k}
-            ref={(el) => { if (el) tabRefs.current.set(k, el); else tabRefs.current.delete(k) }}
-            type="button"
-            role="tab"
-            id={`dash-tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls={`dash-panel-${k}`}
-            tabIndex={tab === k ? 0 : -1}
-            onClick={() => setTab(k)}
-            onKeyDown={onTabKey}
-            className="dash-edit-tab min-h-8 px-3 py-1.5"
-            data-testid={`editor-tab-${k}`}
-          >
-            {tabName(k)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        activation="manual"
+        aria-label={t('dashboards.edit.tabs')}
+        value={tab}
+        onValueChange={setTab}
+        tabs={TABS.map((k) => ({ value: k, label: tabName(k), id: `dash-tab-${k}`, controls: `dash-panel-${k}`, testId: `editor-tab-${k}` }))}
+      />
 
       <div role="tabpanel" id={`dash-panel-${tab}`} aria-labelledby={`dash-tab-${tab}`} className="flex flex-col gap-3 pt-1">
         {tab === 'layout' && (
           <>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary flex items-center gap-2 text-sm" onClick={addPanel} data-testid="editor-add-panel">
-                <Plus aria-hidden className="h-4 w-4" />
+              <ActionButton onClick={addPanel} prefixIcon={<Plus aria-hidden className="h-4 w-4" />} data-testid="editor-add-panel">
                 {t('dashboards.edit.panel.add')}
-              </button>
-              <button type="button" className="btn btn-secondary flex items-center gap-2 text-sm" onClick={() => setPicking(true)} data-testid="editor-add-library-panel">
-                <Library aria-hidden className="h-4 w-4" />
+              </ActionButton>
+              <ActionButton onClick={() => setPicking(true)} prefixIcon={<Library aria-hidden className="h-4 w-4" />} data-testid="editor-add-library-panel">
                 {t('dashboards.library.add')}
-              </button>
+              </ActionButton>
             </div>
             <DuplicateQueriesNote panels={doc.spec.panels ?? {}} onShare={shareQuery} />
             {Object.keys(doc.spec.panels ?? {}).length === 0
               ? (
-                <div className="card flex flex-col items-center gap-2">
-                  <p className="state py-6">{t('dashboards.view.noPanels')}</p>
-                  {isNew && mayChange && (
-                    <div className="flex flex-wrap gap-2" data-testid="editor-start">
-                      <button type="button" className="btn-row" onClick={() => void go('/dashboards?tab=templates')} data-testid="editor-start-templates">{t('dashboards.edit.startTemplates')}</button>
-                      <button type="button" className="btn-row" onClick={() => void go('/dashboards/import')} data-testid="editor-start-import">{t('dashboards.edit.startImport')}</button>
-                    </div>
-                  )}
-                </div>
+                <Card className="flex flex-col items-center">
+                  <ResultSection
+                    size="small"
+                    title={t('dashboards.view.noPanels')}
+                    action={isNew && mayChange ? (
+                      <div className="flex flex-wrap gap-2" data-testid="editor-start">
+                        <ActionButton size="xsmall" onClick={() => void go('/dashboards?tab=templates')} data-testid="editor-start-templates">{t('dashboards.edit.startTemplates')}</ActionButton>
+                        <ActionButton size="xsmall" onClick={() => void go('/dashboards/import')} data-testid="editor-start-import">{t('dashboards.edit.startImport')}</ActionButton>
+                      </div>
+                    ) : undefined}
+                  />
+                </Card>
               )
               : <LayoutEditor layout={doc.spec.layout} panels={panelSummaries} onLayout={setLayout} onEdit={editPanel} onDuplicate={duplicatePanel} onDelete={(k) => void deletePanel(k)} />}
           </>
@@ -478,14 +465,15 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
         {tab === 'settings' && (
           <>
             <SettingsEditor logReads={logReads} form={settings} problems={settingsIssues} onChange={changeSettings} isNew={isNew} ownsIt={ownsIt} clusters={clusterRows} teamChoices={teamsHeld.data?.teams ?? []} teamMore={teamsHeld.data?.more ?? false} teamMine={teamsHeld.data?.mine ?? []} onTeamSearch={setTeamSearch} />
-            {mayChange && <div className="mt-4"><button type="button" className="btn btn-secondary btn-small" onClick={() => setJsonOpen(true)} data-testid="editor-json-open">{t('dashboards.edit.json.open')}</button></div>}
+            {mayChange && <div className="mt-4"><ActionButton size="xsmall" onClick={() => setJsonOpen(true)} data-testid="editor-json-open">{t('dashboards.edit.json.open')}</ActionButton></div>}
             {isNew && temporaryHeld.data && <TemporaryChoice hours={temporaryHours} maxHours={temporaryHeld.data.max_hours} onChange={setTemporaryHours} />}
             {mayDelete && (
-              <div className="mt-4 flex flex-col gap-2 border-t border-hairline pt-4">
+              <div className="mt-4 flex flex-col gap-2">
+                <Divider className="mb-2" />
                 <div>
-                  <button type="button" className="btn-row-danger" onClick={() => void deleteDashboard()} data-testid="editor-delete">{t('dashboards.edit.delete')}</button>
+                  <ActionButton size="xsmall" variant="criticalWeak" onClick={() => void deleteDashboard()} data-testid="editor-delete">{t('dashboards.edit.delete')}</ActionButton>
                 </div>
-                {deleteError && <p role="alert" className="text-xs text-notice-text-failed">{t('dashboards.edit.deleteFailed', { reason: deleteError })}</p>}
+                {deleteError && <p role="alert" className="text-xs text-fg-critical">{t('dashboards.edit.deleteFailed', { reason: deleteError })}</p>}
               </div>
             )}
           </>
@@ -517,29 +505,28 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       )}
 
       {saving && (
-        <ModalFrame
+        <Dialog
           size="sm"
           title={isNew ? t('dashboards.edit.saveNewTitle') : t('dashboards.edit.saveTitle')}
           onClose={() => setSaving(false)}
           busy={busy}
           testId="editor-save-dialog"
           footerStart={outcome && outcome.kind !== 'invalid' && outcome.kind !== 'conflict' && outcome.kind !== 'saved'
-            ? <span role="alert" className="text-notice-text-failed" data-testid="editor-save-failed">{t('dashboards.edit.saveFailed', { reason: 'locked' in outcome && outcome.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : outcome.reason })}</span>
+            ? <span role="alert" className="text-fg-critical" data-testid="editor-save-failed">{t('dashboards.edit.saveFailed', { reason: 'locked' in outcome && outcome.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : outcome.reason })}</span>
             : undefined}
           footer={(
             <>
-              <button type="button" className={modalButton.cancel} onClick={() => setSaving(false)} disabled={busy}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-              <button type="button" className={modalButton.primary} onClick={() => void save()} disabled={busy} data-testid="editor-save-confirm">{busy ? t('dashboards.edit.saving') : t('dashboards.edit.save')}</button>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setSaving(false)} disabled={busy}>{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+              <ActionButton size="small" variant="brandSolid" onClick={() => void save()} loading={busy} disabled={busy} data-testid="editor-save-confirm">{t('dashboards.edit.save')}</ActionButton>
             </>
           )}
         >
-          {fromDraft && <p className="text-xs text-slate-300" data-testid="save-ai-draft">{t('dashboards.ai.draft.saveLine', { count: panelCount })}</p>}
+          {fromDraft && <p className="text-xs text-fg-neutral-muted" data-testid="save-ai-draft">{t('dashboards.ai.draft.saveLine', { count: panelCount })}</p>}
           <SaveAiChanges byPanel={aiChanged.byPanel} />
-          <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
-            {t('dashboards.edit.message')}
-            <input type="text" value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} className={inputClass} placeholder={t('dashboards.edit.messageHint')} data-testid="editor-message" />
-          </label>
-        </ModalFrame>
+          <Field label={t('dashboards.edit.message')}>
+            {(ids) => <TextField {...ids} value={message} maxLength={MAX_MESSAGE} onChange={(e) => setMessage(e.target.value)} className="w-full min-w-0" placeholder={t('dashboards.edit.messageHint')} data-testid="editor-message" />}
+          </Field>
+        </Dialog>
       )}
     </div>
   )

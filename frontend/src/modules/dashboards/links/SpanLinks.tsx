@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Activity, Box, FileText } from 'lucide-react'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Activity, Box, FileText } from '@/components/ui/icons'
 
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
@@ -58,18 +60,18 @@ export default function SpanLinks({ span, traceId, cluster, onState }: SpanLinks
         {SPAN_LINK_KINDS.map((kind) => {
           const Icon = ICONS[kind]
           return (
-            <button
+            <ActionButton size="xsmall"
               key={kind}
-              type="button"
-              className="btn-row"
+             
+              
               data-testid={`span-link-${kind}`}
-              aria-busy={asking === kind}
+              loading={asking === kind}
               disabled={asking !== null}
               onClick={() => void click(kind)}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               {asking === kind ? t('dashboards.links.asking') : t(LABELS[kind])}
-            </button>
+            </ActionButton>
           )
         })}
       </div>
@@ -85,15 +87,15 @@ export function SpanLinkNote({ result }: { result: SpanLinkResult }) {
   const { t } = useTranslation()
   switch (result.state) {
     case 'off':
-      return <p className="text-slate-400" data-testid="span-link-reason" data-kind={result.kind}>{t('dashboards.links.off', { reason: result.reason })}</p>
+      return <p className="text-fg-neutral-muted" data-testid="span-link-reason" data-kind={result.kind}>{t('dashboards.links.off', { reason: result.reason })}</p>
     case 'failed':
-      return <p className="text-notice-text-failed" data-testid="span-link-reason" data-kind={result.kind}>{t('dashboards.links.failed', { reason: result.reason })}</p>
+      return <p className="text-fg-critical" data-testid="span-link-reason" data-kind={result.kind}>{t('dashboards.links.failed', { reason: result.reason })}</p>
     case 'approximate':
       return (
-        <p className="text-notice-text-warning" data-testid="span-link-approximate">
+        <p className="text-fg-warning-contrast" data-testid="span-link-approximate">
           {t('dashboards.links.approximate')}{' '}
           {result.dropped.length > 0 && <>{t('dashboards.links.dropped', { labels: result.dropped.join(', ') })}{' '}</>}
-          <Link to={result.href} className="link-button underline" data-testid="span-link-open-lines">{t('dashboards.links.openLines')}</Link>
+          <LinkButton to={result.href} className="underline" data-testid="span-link-open-lines">{t('dashboards.links.openLines')}</LinkButton>
         </p>
       )
     case 'menu':
@@ -102,12 +104,12 @@ export function SpanLinkNote({ result }: { result: SpanLinkResult }) {
           <ul className="flex flex-wrap gap-x-3 gap-y-1">
             {result.queries.map((q) => (
               <li key={`${q.store}-${q.name}`}>
-                <Link to={q.href} className="link-button underline" data-testid="span-link-metric-query" data-store={q.store}>{q.name}</Link>
+                <LinkButton to={q.href} className="underline" data-testid="span-link-metric-query" data-store={q.store}>{q.name}</LinkButton>
               </li>
             ))}
           </ul>
           {result.off.map((o) => (
-            <p key={o.name} className="text-slate-400" data-testid="span-link-metric-off">{t('dashboards.links.metricsOff', { name: o.name, reason: o.reason })}</p>
+            <p key={o.name} className="text-fg-neutral-muted" data-testid="span-link-metric-off">{t('dashboards.links.metricsOff', { name: o.name, reason: o.reason })}</p>
           ))}
         </div>
       )

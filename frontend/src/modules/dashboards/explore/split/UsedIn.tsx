@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
 import '../../strings'
 import { mayAsk, panelHref, readPanelsUsing, type UsedPanel } from './panelsUsing'
 
@@ -39,18 +40,18 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
   }
   return (
     <div className="flex flex-col gap-1" data-testid="explore-used-in">
-      <button type="button" className="btn-row self-start" onClick={ask} disabled={state.kind === 'reading'} data-testid="explore-used-in-ask">
+      <ActionButton size="xsmall" className="self-start" onClick={ask} disabled={state.kind === 'reading'} loading={state.kind === 'reading'} data-testid="explore-used-in-ask">
         {t('dashboards.explore.usedIn.ask')}
-      </button>
-      {state.kind === 'failed' && <p className="text-xs text-notice-text-failed" role="alert" data-testid="explore-used-in-failed">{t('dashboards.explore.usedIn.failed')}</p>}
-      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-slate-400" role="status" data-testid="explore-used-in-none">{t('dashboards.explore.usedIn.none')}</p>}
+      </ActionButton>
+      {state.kind === 'failed' && <p className="text-xs text-fg-critical" role="alert" data-testid="explore-used-in-failed">{t('dashboards.explore.usedIn.failed')}</p>}
+      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-none">{t('dashboards.explore.usedIn.none')}</p>}
       {state.kind === 'done' && state.items.length > 0 && (
         <ul className="flex flex-col gap-0.5" aria-label={t('dashboards.explore.usedIn.list')} data-testid="explore-used-in-list">
           {state.items.map((p) => (
             <li key={`${p.dashboard_id}/${p.panel}`}>
-              <Link to={panelHref(p)} className="link-button text-sm" data-testid="explore-used-in-link">
+              <LinkButton to={panelHref(p)} size="sm" data-testid="explore-used-in-link">
                 {p.dashboard_title} · {p.panel_title || p.panel}
-              </Link>
+              </LinkButton>
             </li>
           ))}
         </ul>

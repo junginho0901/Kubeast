@@ -144,7 +144,7 @@ test.describe('terminals and followed logs on their own server', () => {
     expect((await terminalOn(raw)).text).toContain('the server was replaced')
 
     await expect(drawer.getByRole('button', { name: /^(Reconnect|다시 연결)$/ })).toHaveText(/Reconnect|다시 연결/, { timeout: 30_000 })
-    await expect(drawer.locator('.xterm-rows')).toContainText(/server was replaced|서버가 교체/)
+    await expect(drawer.locator('.xterm-rows')).toContainText(/server was replaced|서버가 바뀌/)
     await drawer.getByRole('button', { name: /^(Reconnect|다시 연결)$/ }).click()
     await expect(drawer.locator('.xterm-rows')).toContainText(/Connected\.|연결됨\./, { timeout: 20_000 })
     await expect(drawer.getByRole('button', { name: /^(Reconnect|다시 연결)$/ })).toHaveCount(0)

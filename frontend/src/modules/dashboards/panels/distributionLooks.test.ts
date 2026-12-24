@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -44,7 +44,7 @@ describe('bar chart looks', () => {
   })
   it('lights the whole group only when asked, and not for a stack', () => {
     // the bar groups' own tags: the legend's rows light on hover with the same colour
-    const lit = (o: Record<string, unknown>) => (draw(BarChartPanel, panelOf('barchart', o)).match(/<li[^>]*data-testid="barchart-group"[^>]*>/g) ?? []).join('').includes('hover:bg-slate-700/40')
+    const lit = (o: Record<string, unknown>) => (draw(BarChartPanel, panelOf('barchart', o)).match(/<li[^>]*data-testid="barchart-group"[^>]*>/g) ?? []).join('').includes('hover:bg-bg-neutral-weak/40')
     expect(lit({})).toBe(false)
     expect(lit({ fullHighlight: true })).toBe(true)
     expect(lit({ fullHighlight: true, stacking: 'normal' })).toBe(false)
@@ -259,8 +259,8 @@ describe('the bar chart ticks and highlight on the screen', () => {
     const html = draw(BarChartPanel, panelOf('barchart', { fullHighlight: true, orientation: 'horizontal' }))
     expect(html).toContain('grid-cols-[minmax(0,30%)_1fr_auto]')
     const groups = (h: string) => (h.match(/<li[^>]*data-testid="barchart-group"[^>]*>/g) ?? []).join('')
-    expect(groups(html)).toContain('hover:bg-slate-700/40')
-    expect(groups(draw(BarChartPanel, panelOf('barchart', { orientation: 'horizontal' })))).not.toContain('hover:bg-slate-700/40')
+    expect(groups(html)).toContain('hover:bg-bg-neutral-weak/40')
+    expect(groups(draw(BarChartPanel, panelOf('barchart', { orientation: 'horizontal' })))).not.toContain('hover:bg-bg-neutral-weak/40')
   })
 })
 

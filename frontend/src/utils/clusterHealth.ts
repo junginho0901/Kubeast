@@ -2,6 +2,6 @@
 // unreachable after a failed Test) or a Test result just made.
 export function healthDotClass(status: string | undefined): string {
   if (status === 'healthy') return 'bg-mark-healthy'
-  if (status === 'unreachable' || status === 'unhealthy' || status === 'disconnected') return 'bg-red-500'
-  return 'bg-slate-500'
+  if (status === 'unreachable' || status === 'unhealthy' || status === 'disconnected') return 'bg-bg-critical-solid'
+  return 'bg-bg-neutral-solid-muted'
 }

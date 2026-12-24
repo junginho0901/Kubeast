@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api } from '@/services/api'
 import { isValidNsName } from './namespaceHelpers'
@@ -47,7 +49,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
   }
 
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={tr('namespaces.create.title', 'Create new Namespace')}
       onClose={onClose}
@@ -55,45 +57,48 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
       testId="namespace-create-dialog"
       footer={
         <>
-          <button type="button" onClick={onClose} className={modalButton.cancel} disabled={isCreating}>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={isCreating}>
             {tr('namespaces.create.cancel', 'Cancel')}
-          </button>
-          <button type="button" data-testid="namespace-create-confirm" onClick={handleCreate} disabled={!isValidNsName(newNsName) || isCreating} className={modalButton.primary}>
+          </ActionButton>
+          <ActionButton size="small" variant="brandSolid" data-testid="namespace-create-confirm" onClick={handleCreate} progressWords loading={isCreating} disabled={!isValidNsName(newNsName) || isCreating}>
             {isCreating
-              ? tr('namespaces.create.creating', 'Creating...')
+              ? tr('namespaces.create.creating', 'Creating…')
               : tr('namespaces.create.submit', 'Create')}
-          </button>
+          </ActionButton>
         </>
       }
     >
-      <input
-        type="text"
-        value={newNsName}
-        onChange={(e) => {
-          setNewNsName(e.target.value.toLowerCase())
-          setCreateError(null)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !isImeKey(e)) {
-            e.preventDefault()
-            handleCreate()
-          }
-        }}
-        placeholder={tr('namespaces.create.namePlaceholder', 'Enter namespace name')}
-        className="field w-full"
-        autoFocus
-      />
-      <p className="mt-1 text-xs text-slate-400">
-        {tr('namespaces.create.nameHelp', 'Lowercase, numbers, and hyphens only (max 63 chars)')}
-      </p>
-      {newNsName && !isValidNsName(newNsName) && (
-        <p className="mt-1 text-xs text-red-400 break-words">
-          {newNsName.length > 63
+      <Field
+        label={tr('namespaces.table.name', 'Name')}
+        hint={tr('namespaces.create.nameHelp', 'Lowercase, numbers, and hyphens only (max 63 chars)')}
+        problem={newNsName && !isValidNsName(newNsName)
+          ? newNsName.length > 63
             ? tr('namespaces.create.nameTooLong', 'Name must be 63 characters or less.')
-            : tr('namespaces.create.nameInvalid', 'Invalid name.')}
-        </p>
-      )}
-      {createError && <p role="alert" data-testid="namespace-create-error" className="mt-1 text-xs text-red-400 break-words">{createError}</p>}
-    </ModalFrame>
+            : tr('namespaces.create.nameInvalid', 'Invalid name. Use lowercase letters, numbers, and hyphens only, starting and ending with an alphanumeric character.')
+          : undefined}
+        required
+      >
+        {(ids) => (
+          <TextField
+            {...ids}
+            value={newNsName}
+            onChange={(e) => {
+              setNewNsName(e.target.value.toLowerCase())
+              setCreateError(null)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !isImeKey(e)) {
+                e.preventDefault()
+                handleCreate()
+              }
+            }}
+            placeholder={tr('namespaces.create.namePlaceholder', 'Enter namespace name')}
+            className="w-full"
+            autoFocus
+          />
+        )}
+      </Field>
+      {createError && <p role="alert" data-testid="namespace-create-error" className="mt-1 text-xs text-fg-critical break-words">{createError}</p>}
+    </Dialog>
   )
 }

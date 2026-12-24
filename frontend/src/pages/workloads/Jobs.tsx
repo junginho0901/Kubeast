@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   computeJobStatus,
@@ -30,9 +30,11 @@ import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
 import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
-import { StatCards } from '@/components/StatCards'
+import { StatCards } from '@/components/ui/Stat'
 import { useStateParam } from '@/hooks/useStateParam'
 import { JOB_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 export default function Jobs() {
   const queryClient = useQueryClient()
@@ -237,34 +239,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('jobs.title', 'Jobs')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('jobs.subtitle', 'Inspect and manage Jobs across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('jobs.title', 'Jobs')}
+        description={tr('jobs.subtitle', 'Inspect and manage Jobs across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('jobs.create', 'Create Job')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('jobs.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('jobs.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('jobs.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -275,27 +270,27 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('jobs.searchPlaceholder', 'Search jobs by name, namespace, status, container or image...')}
+        searchPlaceholder={tr('jobs.searchPlaceholder', 'Search jobs by name, namespace, status, container or image…')}
         allNamespacesLabel={tr('jobs.allNamespaces', 'All namespaces')}
       />
 
       <StatCards
         cards={[
-          { state: null, label: tr('jobs.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
-          { state: 'completed', label: tr('jobs.stats.completed', 'Completed'), value: cards.completed, labelClass: 'text-emerald-300' },
-          { state: 'running', label: tr('jobs.stats.running', 'Running'), value: cards.running, labelClass: 'text-emerald-300' },
-          // yellow as a suspended Job's badge-warning
-          { state: 'suspended', label: tr('jobs.stats.suspended', 'Suspended'), value: cards.suspended, labelClass: 'text-yellow-300' },
-          { state: 'failed', label: tr('jobs.stats.failed', 'Failed'), value: cards.failed, labelClass: 'text-red-300' },
+          { state: null, label: tr('jobs.stats.total', 'Total'), value: cards.total, labelClass: 'text-fg-neutral-muted' },
+          { state: 'completed', label: tr('jobs.stats.completed', 'Completed'), value: cards.completed, labelClass: 'text-fg-positive-contrast' },
+          { state: 'running', label: tr('jobs.stats.running', 'Running'), value: cards.running, labelClass: 'text-fg-positive-contrast' },
+          // yellow as a suspended Job's badge
+          { state: 'suspended', label: tr('jobs.stats.suspended', 'Suspended'), value: cards.suspended, labelClass: 'text-fg-warning-contrast' },
+          { state: 'failed', label: tr('jobs.stats.failed', 'Failed'), value: cards.failed, labelClass: 'text-fg-critical-contrast' },
         ]}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 lg:grid-cols-5 shrink-0"
+        className="grid grid-cols-2 md:grid-cols-5 shrink-0"
         testId="jobs-stat-cards"
       />
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('jobs.matchCount', '{{count}} job{{suffix}} match.', {
             count: filteredJobs.length,
             suffix: filteredJobs.length === 1 ? '' : 's',

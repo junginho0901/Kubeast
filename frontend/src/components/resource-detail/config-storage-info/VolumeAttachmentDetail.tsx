@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx } from '../DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx, SectionEmpty } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { podsCount } from '../useServerPods'
@@ -12,6 +12,12 @@ import { volumeAttachmentState } from '../netstoreDetail'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Callout } from '@/components/ui/Callout'
+import { statusBadgeTone as attachmentTone } from '@/pages/storage/volumeattachments/volumeAttachmentHelpers'
+import { statusBadgeTone as pvTone } from '@/pages/storage/pvs/pvHelpers'
+import { podStatusTone } from '@/pages/workloads/pods/podHelpers'
 
 interface VolumeAttachmentDescribeResponse {
   uid?: string
@@ -111,7 +117,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
   const chainUnread = !Array.isArray(pvcDescribe?.used_by_pods)
   // the claim's describe answered but its pods were not listed (the server says why): that is a failure, not a wait
   const podsNotListed = !!pvcDescribe && chainUnread
-    ? new Error(typeof pvcDescribe.used_by_pods_error === 'string' && pvcDescribe.used_by_pods_error ? pvcDescribe.used_by_pods_error : t('volumeattachments.podsNotListed', 'The pods of this claim were not listed'))
+    ? new Error(typeof pvcDescribe.used_by_pods_error === 'string' && pvcDescribe.used_by_pods_error ? pvcDescribe.used_by_pods_error : t('volumeattachments.podsNotListed', 'The pods of this claim were not listed.'))
     : null
   const { items: pagedChainPods, nav: chainPodsNav } = usePagination(chainPods, 10)
 
@@ -120,31 +126,29 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
       <InfoSection title="VolumeAttachment info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
-          <InfoRow label="Status" value={<StatusBadge status={state.status} label={t(`volumeattachments.status.${state.status}`, state.status)} />} />
+          <InfoRow label="Status" value={<StatusBadge status={state.status} tone={attachmentTone(state.status)} label={t(`volumeattachments.status.${state.status}`, state.status)} />} />
           <InfoRow label="Attached" value={state.attached} />
           <InfoRow label="Attacher" value={attacher} />
           <InfoRow
             label="Node"
             value={nodeName !== '-' ? (
-              <button
-                type="button"
-                className="link-button break-all text-left"
+              <LinkButton
+                className="break-all text-left"
                 onClick={() => openDetail({ kind: 'Node', name: nodeName })}
               >
                 {nodeName}
-              </button>
+              </LinkButton>
             ) : '-'}
           />
           <InfoRow
             label="PersistentVolume"
             value={pvName !== '-' ? (
-              <button
-                type="button"
-                className="link-button break-all text-left"
+              <LinkButton
+                className="break-all text-left"
                 onClick={() => openDetail({ kind: 'PersistentVolume', name: pvName })}
               >
                 {pvName}
-              </button>
+              </LinkButton>
             ) : '-'}
           />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{String(describe.uid)}</span>} />}
@@ -152,7 +156,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
         </div>
       </InfoSection>
-      {isLoading && <p className="text-xs text-slate-400"><Tx>Loading details...</Tx></p>}
+      {isLoading && <p className="text-xs text-fg-neutral-muted"><Tx>Loading details...</Tx></p>}
       <DescribeFailure error={describe ? null : describeError} showingRow />
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
 
@@ -160,18 +164,18 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
         <InfoSection title="Attach/Detach errors">
           <div className="space-y-2">
             {attachErrorMessage && (
-              <div data-detail-card="" className="callout callout-critical flex-col gap-0 p-3 text-xs">
-                <p className="text-red-300 font-medium"><Tx>Attach error</Tx></p>
-                <p className="mt-1 text-slate-200 whitespace-pre-wrap wrap-break-word">{attachErrorMessage}</p>
-                {attachErrorTime && <p className="mt-1 text-slate-400">{fmtTs(attachErrorTime)} ({fmtRel(attachErrorTime)})</p>}
-              </div>
+              <Callout data-detail-card="" tone="critical" className="text-xs">
+                <p className="text-fg-critical-contrast font-medium"><Tx>Attach error</Tx></p>
+                <p className="mt-1 text-fg-neutral whitespace-pre-wrap wrap-break-word">{attachErrorMessage}</p>
+                {attachErrorTime && <p className="mt-1 text-fg-neutral-muted">{fmtTs(attachErrorTime)} ({fmtRel(attachErrorTime)})</p>}
+              </Callout>
             )}
             {detachErrorMessage && (
-              <div data-detail-card="" className="callout callout-critical flex-col gap-0 p-3 text-xs">
-                <p className="text-red-300 font-medium"><Tx>Detach error</Tx></p>
-                <p className="mt-1 text-slate-200 whitespace-pre-wrap wrap-break-word">{detachErrorMessage}</p>
-                {detachErrorTime && <p className="mt-1 text-slate-400">{fmtTs(detachErrorTime)} ({fmtRel(detachErrorTime)})</p>}
-              </div>
+              <Callout data-detail-card="" tone="critical" className="text-xs">
+                <p className="text-fg-critical-contrast font-medium"><Tx>Detach error</Tx></p>
+                <p className="mt-1 text-fg-neutral whitespace-pre-wrap wrap-break-word">{detachErrorMessage}</p>
+                {detachErrorTime && <p className="mt-1 text-fg-neutral-muted">{fmtTs(detachErrorTime)} ({fmtRel(detachErrorTime)})</p>}
+              </Callout>
             )}
           </div>
         </InfoSection>
@@ -189,16 +193,15 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
             <InfoRow
               label="Name"
               value={(
-                <button
-                  type="button"
-                  className="link-button break-all text-left"
+                <LinkButton
+                  className="break-all text-left"
                   onClick={() => openDetail({ kind: 'PersistentVolume', name: String(pvSummary.name) })}
                 >
                   {String(pvSummary.name)}
-                </button>
+                </LinkButton>
               )}
             />
-            <InfoRow label="Status" value={<StatusBadge status={String(pvSummary.status ?? '-')} />} />
+            <InfoRow label="Status" value={<StatusBadge status={String(pvSummary.status ?? '-')} tone={pvTone(String(pvSummary.status ?? '-'))} />} />
             <InfoRow label="Capacity" value={String(pvSummary.capacity ?? '-')} />
             <InfoRow label="Access modes" value={Array.isArray(pvSummary.access_modes) ? pvSummary.access_modes.join(', ') || '-' : '-'} />
             <InfoRow label="StorageClass" value={String(pvSummary.storage_class ?? '-')} />
@@ -217,38 +220,37 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
             <InfoRow
               label="PVC"
               value={(
-                <button
-                  type="button"
-                  className="link-button break-all text-left"
+                <LinkButton
+                  className="break-all text-left"
                   onClick={() => openDetail({ kind: 'PersistentVolumeClaim', name: boundClaim.name!, namespace: boundClaim.namespace! })}
                 >
                   {boundClaim.namespace}/{boundClaim.name}
-                </button>
+                </LinkButton>
               )}
             />
             <PodsReadNote pods={{ unread: chainUnread, error: pvcError ?? podsNotListed }} list="Pods" />
             {chainUnread ? null : chainPods.length === 0 ? (
-              <p className="text-xs text-slate-400"><Tx>No pod currently mounts this PVC.</Tx></p>
+              <SectionEmpty><Tx>No pod currently mounts this PVC.</Tx></SectionEmpty>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="text-slate-400">
+                <Table size="dense">
+                  <TableHead>
                     <tr><Th className="text-left py-1">Pod</Th><Th className="text-left py-1">Status</Th><Th className="text-left py-1">Node</Th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800">
+                  </TableHead>
+                  <TableBody>
                     {pagedChainPods.map((p: any) => (
                       <tr
                         key={`${p.namespace}/${p.name}`}
-                        className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                        className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                         {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                       >
                         <td className="py-1 pr-2 font-mono">{p.name}</td>
-                        <td className="py-1 pr-2"><StatusBadge status={String(p.status ?? p.phase ?? '-')} /></td>
+                        <td className="py-1 pr-2"><StatusBadge status={String(p.status ?? p.phase ?? '-')} tone={podStatusTone(p)} /></td>
                         <td className="py-1 pr-2 font-mono">{p.node_name ?? '-'}</td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
                 {chainPodsNav}
               </div>
             )}
@@ -258,7 +260,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
 
       {inlineVolumeSpec && (
         <InfoSection title="Inline volume spec">
-          <pre className="text-xs text-slate-300 bg-slate-800 rounded-lg p-3 max-h-[220px] overflow-auto whitespace-pre-wrap wrap-break-word">
+          <pre className="text-xs text-fg-neutral bg-bg-layer-default rounded-lg p-3 max-h-[220px] overflow-auto whitespace-pre-wrap wrap-break-word">
             {typeof inlineVolumeSpec === 'string' ? inlineVolumeSpec : JSON.stringify(inlineVolumeSpec, null, 2)}
           </pre>
         </InfoSection>
@@ -266,7 +268,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
 
       {finalizers.length > 0 && (
         <InfoSection title="Finalizers">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {finalizers.map((finalizer: string, idx: number) => (
               <div key={`${finalizer}-${idx}`} className="font-mono break-all">{finalizer}</div>
             ))}

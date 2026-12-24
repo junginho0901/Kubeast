@@ -11,12 +11,12 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../strings', () => ({}))
 vi.mock('../useTraceStore', () => ({ useTraceStore: () => state.store }))
 // the window layer (focus and Escape) has its own test; this DOM has no focus
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: (p: { children: unknown }) => p.children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: (p: { children: unknown }) => p.children }))
 vi.mock('../api', () => ({ queryApi: { instant: state.instant }, traceApi: { search: state.search } }))
 const answer = (_c: string, q: string) => Promise.resolve({ available: true, results: q.startsWith('group by (service_name)') ? state.services.map((s) => ({ metric: { service_name: s }, value: 1 })) : q.includes('SERVER') ? [{ metric: { span_name: 'GET /a' }, value: 40 }] : [] })
 // the reads of a chosen service: every instant query but the names
 const serviceReads = () => state.instant.mock.calls.filter((c) => !(c[1] as string).startsWith('group by')).length
-vi.mock('@/components/CustomDropdown', () => ({
+vi.mock('@/components/ui/Select', () => ({
   default: (p: { options: { value: string }[]; onChange: (v: string) => void; testId: string }) =>
     createElement('button', { type: 'button', 'data-testid': p.testId, onClick: () => p.onChange(p.options[1].value) }),
 }))

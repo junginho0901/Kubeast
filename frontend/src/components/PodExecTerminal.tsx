@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -12,6 +12,8 @@ import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
 import { createAttachKeys, ATTACH_HOLD_MS } from '@/utils/podAttachKeys'
 import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
 
@@ -125,7 +127,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
     attach(term)
 
     term.writeln(tRef.current('pods.exec.connectingTo', {
-      defaultValue: 'Connecting to {{pod}}/{{container}}...',
+      defaultValue: 'Connecting to {{pod}}/{{container}}…',
       pod: podName,
       container,
     }))
@@ -167,7 +169,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
     const explainNoShell = (text: string) => {
       if (!/no such file or directory|executable file not found|not found in \$PATH/i.test(text)) return false
       term.writeln(tRef.current('pods.exec.noShell', {
-        defaultValue: 'This container has no "{{command}}" — the image ships no shell (distroless) or it lives elsewhere. Pick another shell (bash, ash) or another container of the pod.',
+        defaultValue: 'This container has no "{{command}}": the image ships no shell (distroless) or it lives elsewhere. Pick another shell (bash, ash) or another container of the pod.',
         command,
       }))
       return true
@@ -199,7 +201,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
     }
     ws.onerror = () => {
       setStatus('error')
-      term.writeln(tRef.current('pods.exec.connectionError', { defaultValue: 'Connection error.' }))
+      term.writeln(tRef.current('pods.exec.connectionError', { defaultValue: 'Connection error. Reconnect.' }))
     }
 
     ws.onclose = (event) => {
@@ -298,9 +300,9 @@ export default function PodExecTerminal({ podName, namespace, container, command
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stroke-neutral-muted px-4 py-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <p className="text-sm font-semibold text-ink">
+          <p className="text-sm font-semibold text-fg-neutral">
             {isAttach
               ? t('pods.attach.title', { defaultValue: 'Attach: {{pod}} / {{container}}', pod: podName, container })
               : t('pods.exec.title', {
@@ -309,9 +311,9 @@ export default function PodExecTerminal({ podName, namespace, container, command
                 container,
               })}
           </p>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-fg-neutral-muted">
             {status === 'connecting'
-              ? t('pods.exec.statusConnecting', { defaultValue: 'Connecting...' })
+              ? t('pods.exec.statusConnecting', { defaultValue: 'Connecting…' })
               : status === 'connected'
                 ? t('pods.exec.statusConnected', { defaultValue: 'Connected' })
                 : status === 'closed'
@@ -321,9 +323,8 @@ export default function PodExecTerminal({ podName, namespace, container, command
         </div>
         <div className="flex items-center gap-2">
           {ended && (
-            <button
-              type="button"
-              className="btn-row"
+            <ActionButton
+              size="xsmall"
               onClick={() => {
                 againRef.current = 1
                 setEnded(null)
@@ -332,11 +333,12 @@ export default function PodExecTerminal({ podName, namespace, container, command
               }}
             >
               {t('serverShutdown.reconnect', { defaultValue: 'Reconnect' })}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
-            className="btn-icon shrink-0 hit-area-40"
+          <IconButton
+            className="shrink-0"
+            hitArea
+            icon={<X className="w-4 h-4" />}
             aria-label={t('common.close', { defaultValue: 'Close' })}
             onClick={() => {
               try {
@@ -346,29 +348,27 @@ export default function PodExecTerminal({ podName, namespace, container, command
               } catch { /* socket already closing */ }
               onClose()
             }}
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
       </div>
       {isAttach && (
-        <div className="shrink-0 space-y-1 border-b border-hairline px-4 py-2 text-xs text-slate-300" data-testid="attach-notes">
+        <div className="shrink-0 space-y-1 border-b border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral" data-testid="attach-notes">
           <p>{t('attach.warning', { defaultValue: 'You are typing into the running program itself, not a new shell. Closing this window leaves it running.' })}</p>
-          <p className="text-slate-400">
+          <p className="text-fg-neutral-muted">
             {t('attach.noEarlierOutput', { defaultValue: 'What the program printed before you attached is not shown. Read it in Logs.' })}
             {' '}
             {t('attach.pressEnter', { defaultValue: 'Press Enter if you see no prompt: Enter goes to the program.' })}
           </p>
-          <p className="text-slate-400" data-testid="attach-keys-note">
+          <p className="text-fg-neutral-muted" data-testid="attach-keys-note">
             {t('attach.keysNote', { defaultValue: 'Ctrl-C, Ctrl-D, Ctrl-\\ and Ctrl-Z are held back once; pressing one again within 3 seconds sends it, and it may stop or pause the program, which closing this window does not undo. Ctrl-S is never sent. Everything else you type reaches the program, including a command it reads.' })}
           </p>
           {droppedKey && (
-            <p role="status" className="text-amber-300" data-testid="attach-dropped-key">
+            <p role="status" className="text-fg-warning-contrast" data-testid="attach-dropped-key">
               {t('attach.neverKey', { defaultValue: '{{key}} would freeze the program\'s output, so it is not sent. Ctrl-Q lets a stopped output run again.', key: droppedKey })}
             </p>
           )}
           {heldKey && (
-            <p role="status" className="text-amber-300" data-testid="attach-held-key">
+            <p role="status" className="text-fg-warning-contrast" data-testid="attach-held-key">
               {t('attach.holdKey', { defaultValue: '{{key}} goes to the program and may stop it. Press it again within 3 seconds to send it.', key: heldKey })}
             </p>
           )}

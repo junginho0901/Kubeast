@@ -80,7 +80,7 @@ async function readDrawer(page: Page): Promise<View> {
       const out: Record<string, string> = {}
       for (const d of els) {
         const label = d.firstElementChild
-        if (!label || label.tagName !== 'SPAN' || !has(label, 'text-slate-400') || !txt(label).endsWith(':')) continue
+        if (!label || label.tagName !== 'SPAN' || !has(label, 'text-fg-neutral-muted') || !txt(label).endsWith(':')) continue
         out[txt(label).slice(0, -1)] = txt(d).slice(txt(label).length).trim()
       }
       return out

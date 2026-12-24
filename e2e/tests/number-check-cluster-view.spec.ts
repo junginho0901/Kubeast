@@ -92,14 +92,14 @@ async function cardLevels(page: Page, node: string) {
   const cards = nodeBox(page, node).getByTestId('cluster-view-pod')
   const n = (sel: string) => cards.locator(sel).count()
   return {
-    ok: await n('svg.lucide-circle-check, svg.lucide-check-circle, svg.lucide-circle-check-big, svg.lucide-check-circle-2'),
-    warn: await n('svg.lucide-circle-alert, svg.lucide-alert-circle'),
-    error: await n('svg.lucide-circle-x, svg.lucide-x-circle'),
+    ok: await n('svg[data-icon="check-circle"]'),
+    warn: await n('svg[data-icon="alert-circle"]'),
+    error: await n('svg[data-icon="x-circle"]'),
   }
 }
 async function chooseNamespace(page: Page, ns: string) {
   await page.getByRole('button', { name: /All namespaces|전체 네임스페이스/ }).first().click()
-  await page.getByRole('button', { name: ns, exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: ns, exact: true }).click()
 }
 
 test.describe('Cluster View — number check', () => {

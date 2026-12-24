@@ -1,3 +1,7 @@
+import { Card } from '@/components/ui/Card'
+import { ListItem } from '@/components/ui/ListItem'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -38,11 +42,11 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
     const reason = errorText(read.error)
     return (
       <SelfNote tone="failed" text={t(refused ? 'dashboards.lists.refused' : 'dashboards.lists.failed', { reason })} testId={refused ? 'app-map-refused' : 'app-map-error'}>
-        {!refused && <button type="button" className="btn-row" onClick={() => void read.refetch()} data-testid="app-map-retry">{t('dashboards.issue.retry')}</button>}
+        {!refused && <ActionButton size="xsmall" onClick={() => void read.refetch()} data-testid="app-map-retry">{t('dashboards.issue.retry')}</ActionButton>}
       </SelfNote>
     )
   }
-  if (!view) return <p className="text-xs text-slate-400" data-testid="app-map-loading">{t('dashboards.panel.loading')}</p>
+  if (!view) return <LoadingSection size={24} label={t('dashboards.panel.loading')} testId="app-map-loading" />
   if (!view.graph.app) return <SelfNote tone="quiet" text={t('dashboards.appMap.missing', { kind, name, namespace })} testId="app-map-missing" />
   const { calls } = view
   const set = conn?.set ?? null
@@ -56,10 +60,10 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
         <Middle view={view} namespace={namespace} held={held} />
         <Side kind="callees" side={view.callees} readable={calls.available} partial={view.unread.length > 0} cut={!!calls.truncated} cluster={cluster} range={range} held={held} />
       </div>
-      {set && set.conns.length > 0 && unplacedCount(set.conns, boxIds) > 0 && <p className="text-xs text-slate-400" data-testid="app-map-unplaced">{t('dashboards.appMap.conn.unplaced', { count: unplacedCount(set.conns, boxIds) })}</p>}
-      {view.self > 0 && <p className="text-xs text-slate-400" data-testid="app-map-self">{t('dashboards.appMap.self', { count: view.self })}</p>}
-      {view.unread.map((s) => <p key={s.source} className="text-xs text-slate-400" data-testid="app-map-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
-      {calls.available && calls.truncated && <p className="text-xs text-slate-400" data-testid="app-map-cut">{t('dashboards.lists.graph.more', { shown: calls.edges.length, total: calls.edges_total })}</p>}
+      {set && set.conns.length > 0 && unplacedCount(set.conns, boxIds) > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-unplaced">{t('dashboards.appMap.conn.unplaced', { count: unplacedCount(set.conns, boxIds) })}</p>}
+      {view.self > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-self">{t('dashboards.appMap.self', { count: view.self })}</p>}
+      {view.unread.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="app-map-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
+      {calls.available && calls.truncated && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-cut">{t('dashboards.lists.graph.more', { shown: calls.edges.length, total: calls.edges_total })}</p>}
     </div>
   )
 }
@@ -71,15 +75,15 @@ function Side({ kind, side, readable, partial, cut, cluster, range, held }: { ki
   const more = side.peers.length - shown.length
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={t(`dashboards.appMap.${kind}`)} data-testid={`app-map-${kind}`} data-count={side.peers.length}>
-      <h2 className="text-sm font-medium text-slate-400">{t(`dashboards.appMap.${kind}`)}</h2>
+      <h2 className="text-subsection-title text-fg-neutral-muted">{t(`dashboards.appMap.${kind}`)}</h2>
       {side.peers.length === 0 && (
-        <p className="text-xs text-slate-400" data-testid={`app-map-${kind}-none`}>
+        <p className="text-xs text-fg-neutral-muted" data-testid={`app-map-${kind}-none`}>
           {!readable ? t('dashboards.appMap.notRead') : cut ? t('dashboards.appMap.noneCut') : partial ? t('dashboards.appMap.noneRead') : t(`dashboards.appMap.${kind}None`)}
         </p>
       )}
       {shown.map((p) => <PeerBox key={p.id} peer={p} cluster={cluster} range={range} kind={kind} held={held} />)}
-      {more > 0 && <button type="button" className="btn-row self-start" onClick={() => setAll(true)} data-testid={`app-map-${kind}-more`}>{t('dashboards.appMap.more', { count: more })}</button>}
-      {all && side.peers.length > APP_SIDE_MAX && <button type="button" className="btn-row self-start" onClick={() => setAll(false)} data-testid={`app-map-${kind}-fewer`}>{t('dashboards.appMap.fewer')}</button>}
+      {more > 0 && <ActionButton size="xsmall" className="self-start" onClick={() => setAll(true)} data-testid={`app-map-${kind}-more`}>{t('dashboards.appMap.more', { count: more })}</ActionButton>}
+      {all && side.peers.length > APP_SIDE_MAX && <ActionButton size="xsmall" className="self-start" onClick={() => setAll(false)} data-testid={`app-map-${kind}-fewer`}>{t('dashboards.appMap.fewer')}</ActionButton>}
     </section>
   )
 }
@@ -106,9 +110,9 @@ function PeerBox({ peer, cluster, range, kind, held }: { peer: AppPeer; cluster:
       <button ref={button} type="button" disabled={entries.length === 0} aria-haspopup={entries.length ? 'menu' : undefined} onClick={open} className="tile flex min-w-0 flex-col gap-1 px-3 py-2 text-sm disabled:cursor-default" style={{ opacity: lit ? 1 : 0.35 }} data-testid="app-map-peer" data-direction={kind} data-token={peer.token} data-failing={peer.failing ? 'true' : undefined}>
         <span className="flex items-center gap-2">
           <span aria-hidden className="inline-block w-6 shrink-0 rounded-full" style={{ height: peer.width * 2, background: tokenColor(peer.token) }} data-testid="app-map-line" />
-          <span className="min-w-0 truncate font-medium text-ink" title={label}>{peer.failing ? '! ' : ''}{label}</span>
+          <span className="min-w-0 truncate font-medium text-fg-neutral" title={label}>{peer.failing ? '! ' : ''}{label}</span>
         </span>
-        <span className="text-xs text-slate-400">{peerText(t, peer)}</span>
+        <span className="text-xs text-fg-neutral-muted">{peerText(t, peer)}</span>
       </button>
       {held && <PeerPods peerId={peer.id} held={held} />}
       {anchor && <ValueMenu items={NO_ITEMS} entries={entries} anchor={anchor} header={label} listTestId="app-map-menu" trigger={button} onClose={(restore) => { setAnchor(null); if (restore) button.current?.focus() }} />}
@@ -125,19 +129,19 @@ function Middle({ view, namespace, held }: { view: View; namespace: string; held
   const more = pods.length - shown.length
   if (!app) return null
   return (
-    <section className="card flex min-w-0 flex-col gap-2 p-3" aria-label={app.name} data-testid="app-map-center" data-health={app.health}>
+    <Card as="section" padding="sm" className="flex min-w-0 flex-col gap-2" aria-label={app.name} data-testid="app-map-center" data-health={app.health}>
       <div className="min-w-0">
-        <h2 className="truncate text-base font-medium text-ink" title={app.name}>{app.name}</h2>
-        <p className="text-xs text-slate-400">{[app.kind, namespace, app.status, app.ready].filter(Boolean).join(' · ')}</p>
+        <h2 className="truncate text-card-title text-fg-neutral" title={app.name}>{app.name}</h2>
+        <p className="text-xs text-fg-neutral-muted">{[app.kind, namespace, app.status, app.ready].filter(Boolean).join(' · ')}</p>
       </div>
-      <h3 className="text-xs font-medium text-slate-400">{t('dashboards.appMap.pods', { count: pods.length })}</h3>
-      {pods.length === 0 && <p className="text-xs text-slate-400" data-testid="app-map-pods-none">{t(view.graph.podsForbidden ? 'dashboards.appMap.podsForbidden' : 'dashboards.appMap.podsNone')}</p>}
+      <h3 className="text-label-title text-fg-neutral-muted">{t('dashboards.appMap.pods', { count: pods.length })}</h3>
+      {pods.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-pods-none">{t(view.graph.podsForbidden ? 'dashboards.appMap.podsForbidden' : 'dashboards.appMap.podsNone')}</p>}
       <ul className="flex flex-col gap-1" data-testid="app-map-pods">
         {shown.map((p) => <PodRow key={p.name} pod={p} held={held} />)}
       </ul>
-      {more > 0 && <button type="button" className="btn-row self-start" onClick={() => setAll(true)} data-testid="app-map-pods-more">{t('dashboards.appMap.more', { count: more })}</button>}
-      {all && pods.length > APP_SIDE_MAX && <button type="button" className="btn-row self-start" onClick={() => setAll(false)} data-testid="app-map-pods-fewer">{t('dashboards.appMap.fewer')}</button>}
-    </section>
+      {more > 0 && <ActionButton size="xsmall" className="self-start" onClick={() => setAll(true)} data-testid="app-map-pods-more">{t('dashboards.appMap.more', { count: more })}</ActionButton>}
+      {all && pods.length > APP_SIDE_MAX && <ActionButton size="xsmall" className="self-start" onClick={() => setAll(false)} data-testid="app-map-pods-fewer">{t('dashboards.appMap.fewer')}</ActionButton>}
+    </Card>
   )
 }
 
@@ -149,15 +153,15 @@ function PodRow({ pod, held }: { pod: AppPod; held: Held | null }) {
   const body = (
     <>
       <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: tokenColor(token) }} />
-      <span className="min-w-0 truncate text-ink" title={pod.name}>{pod.name}</span>
-      <span className="shrink-0 text-slate-400">{pod.status}</span>
+      <span className="min-w-0 truncate text-fg-neutral" title={pod.name}>{pod.name}</span>
+      <span className="shrink-0 text-fg-neutral-muted">{pod.status}</span>
     </>
   )
   if (!held) return <li className="flex min-w-0 items-center gap-2 text-xs" data-testid="app-map-pod" data-health={pod.health}>{body}</li>
   const pick: Pick = { side: 'own', key: pod.name }
   return (
     <li className="min-w-0" data-testid="app-map-pod" data-health={pod.health} data-lit={lit ? 'true' : 'false'} style={{ opacity: lit ? 1 : 0.35 }}>
-      <button type="button" aria-pressed={isPinned(held, 'own', pod.name)} className="list-row min-h-6 min-w-0 gap-2 px-1 py-0 text-xs" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onClick={() => held.pin(pick)} data-testid="app-map-pod-button">{body}</button>
+      <ListItem selected={isPinned(held, 'own', pod.name)} className="min-h-6 min-w-0 gap-2 px-1 py-0 text-xs" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onPress={() => held.pin(pick)} data-testid="app-map-pod-button"><span className="flex min-w-0 items-center gap-2">{body}</span></ListItem>
     </li>
   )
 }
@@ -176,14 +180,16 @@ function PeerPods({ peerId, held }: { peerId: string; held: Held }) {
         const pick: Pick = { side: 'peer', key: p.key }
         return (
           <li key={p.key} style={{ opacity: lit ? 1 : 0.35 }} data-lit={lit ? 'true' : 'false'}>
-            <button type="button" aria-pressed={isPinned(held, 'peer', p.key)} className="list-row min-h-6 min-w-0 gap-2 px-1 py-0 text-xs" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onClick={() => held.pin(pick)} data-testid="app-map-peer-pod">
-              <span className="min-w-0 truncate text-ink" title={p.label}>{p.label}</span>
-              <span className="shrink-0 text-slate-400">{p.count}</span>
-            </button>
+            <ListItem selected={isPinned(held, 'peer', p.key)} className="min-h-6 min-w-0 gap-2 px-1 py-0 text-xs" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onPress={() => held.pin(pick)} data-testid="app-map-peer-pod">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 truncate text-fg-neutral" title={p.label}>{p.label}</span>
+                <span className="shrink-0 text-fg-neutral-muted">{p.count}</span>
+              </span>
+            </ListItem>
           </li>
         )
       })}
-      {peers.length > shown.length && <li><button type="button" className="btn-row" onClick={() => setAll(true)} data-testid="app-map-peer-pods-more">{t('dashboards.appMap.more', { count: peers.length - shown.length })}</button></li>}
+      {peers.length > shown.length && <li><ActionButton size="xsmall" onClick={() => setAll(true)} data-testid="app-map-peer-pods-more">{t('dashboards.appMap.more', { count: peers.length - shown.length })}</ActionButton></li>}
     </ul>
   )
 }

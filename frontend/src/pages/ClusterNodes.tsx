@@ -5,7 +5,7 @@ import { api, isMetricsUnavailableError } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
-import { Plus, RefreshCw, Search } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useCanCreate } from '@/hooks/useCanCreate'
@@ -27,6 +27,10 @@ import {
 import { useClusterNodesAISnapshot } from './cluster-nodes/useClusterNodesAISnapshot'
 import NodeTopUsageCard from './cluster-nodes/NodeTopUsageCard'
 import NodeTable from './cluster-nodes/NodeTable'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
 
 const METRICS_KEY = ['cluster', 'node-metrics']
 
@@ -157,48 +161,45 @@ export default function ClusterNodes() {
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('nodes.title', 'Nodes')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('nodes.subtitle', 'Inspect cluster node status and capacity.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself')}
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('nodes.title', 'Nodes')}
+        description={tr('nodes.subtitle', 'Inspect cluster node status and capacity.')}
+        actions={
+          <>
+            {canCreate && (
+              <ActionButton
+                variant="brandSolid"
+                onClick={() => setCreateDialogOpen(true)}
+                title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself.')}
+                prefixIcon={<Plus className="w-4 h-4" />}
+              >
+                {tr('nodes.create', 'Create Node')}
+              </ActionButton>
+            )}
+            <ActionButton
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              loading={isRefreshing}
+              title={tr('nodes.refreshTitle', 'Force refresh')}
+              prefixIcon={<RefreshCw className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
-              {tr('nodes.create', 'Create Node')}
-            </button>
-          )}
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            title={tr('nodes.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            {tr('nodes.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+              {tr('nodes.refresh', 'Refresh')}
+            </ActionButton>
+          </>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <input
-          type="text"
-          placeholder={tr('nodes.searchPlaceholder', 'Search nodes by name...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="field w-full pl-10 pr-4"
-        />
-      </div>
+      <SearchInput size="small"
+        className="shrink-0"
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        placeholder={tr('nodes.searchPlaceholder', 'Search nodes by name…')}
+        aria-label={tr('nodes.searchPlaceholder', 'Search nodes by name…')}
+      />
 
       <NodeTopUsageCard
         metrics={metrics}
@@ -241,6 +242,6 @@ export default function ClusterNodes() {
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

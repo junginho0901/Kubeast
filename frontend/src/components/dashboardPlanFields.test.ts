@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -63,16 +63,16 @@ describe('the fields of a dashboards builder plan', () => {
     const html = table(CREATE)
     expect(html).toContain('data-testid="dashboard-plan-fields"')
     expect(html).toContain('Settings')
-    expect(html).toContain('Visibility</span>: <code class="text-slate-100">shared</code>')
-    expect(html).toContain('t9</code><span class="text-slate-400"> and 5 more</span>')
-    expect(html).toContain(`${'d'.repeat(300)}</code><span class="text-slate-400"> and 700 more characters</span>`)
+    expect(html).toContain('Visibility</span>: <code class="text-fg-neutral">shared</code>')
+    expect(html).toContain('t9</code><span class="text-fg-neutral-muted"> and 5 more</span>')
+    expect(html).toContain(`${'d'.repeat(300)}</code><span class="text-fg-neutral-muted"> and 700 more characters</span>`)
   })
 
   it("show a change's fields with the value each had, the change, a field outside the named ones by its path, and the fields left out", () => {
     const html = table(CHANGE)
-    expect(html).toContain('Refresh</span>: <code class="text-slate-100">1m</code><span class="text-slate-400"> (was <code class="text-slate-100">30s</code>)</span><span class="text-slate-300"> · changed</span>')
+    expect(html).toContain('Refresh</span>: <code class="text-fg-neutral">1m</code><span class="text-fg-neutral-muted"> (was <code class="text-fg-neutral">30s</code>)</span><span class="text-fg-neutral-muted"> · changed</span>')
     expect(html).toContain('https://runbook.example.invalid/login')
-    expect(html).toContain('Folder</span>: -<span class="text-slate-400"> (was <code class="text-slate-100">ops</code>)</span><span class="text-slate-300"> · removed</span>')
+    expect(html).toContain('Folder</span>: -<span class="text-fg-neutral-muted"> (was <code class="text-fg-neutral">ops</code>)</span><span class="text-fg-neutral-muted"> · removed</span>')
     expect(html).toContain('<code>spec.ext</code>')
     expect(html).toContain('3 more fields are not shown')
   })
@@ -81,7 +81,7 @@ describe('the fields of a dashboards builder plan', () => {
     const html = table(CHANGE, 'ko')
     const words = ko.aiChat.plan
     expect(html).toContain(words.settings)
-    expect(html).toContain(`${words.fields.refresh}</span>: <code class="text-slate-100">1m</code><span class="text-slate-400"> (${words.was} <code class="text-slate-100">30s</code>)</span>`)
+    expect(html).toContain(`${words.fields.refresh}</span>: <code class="text-fg-neutral">1m</code><span class="text-fg-neutral-muted"> (${words.was} <code class="text-fg-neutral">30s</code>)</span>`)
     expect(html).toContain(words.moreFields.replace('{{count}}', '3'))
     expect(table(CREATE, 'ko')).toContain(words.cut.replace('{{count}}', '700'))
   })
@@ -113,7 +113,7 @@ describe('a query the check did not read', () => {
     const busy = table(notRead('busy', 'not checked: your query reads for this minute are used up (429)'))
     expect(busy).toContain('data-check="busy"')
     expect(busy).toContain('<span class="font-medium">Not checked: busy, your reads a minute are used up</span>')
-    expect(busy).toContain('class="px-2 py-1 align-top text-notice-text-muted"')
+    expect(busy).toContain('class="px-2 py-1 align-top text-fg-neutral-subtle"')
     expect(busy).not.toContain('✗')
     expect(table(notRead('busy', ''), 'ko')).toContain(ko.aiChat.plan.checks.busy)
   })

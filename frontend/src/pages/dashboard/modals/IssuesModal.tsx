@@ -7,10 +7,18 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, CheckCircle, RefreshCw, Search, X } from 'lucide-react'
+import { AlertCircle, CheckCircle } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Box } from '@/components/ui/Box'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 
-import { ListPager } from '@/components/ListPager'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Dialog } from '@/components/ui/Dialog'
 import { useAIContext } from '@/hooks/useAIContext'
 import { buildResourceLink } from '@/utils/resourceLink'
 import type { IssueItem, IssueKind, IssueSeverity } from '../types'
@@ -106,44 +114,33 @@ export function IssuesModal({
   const nowMs = Date.now()
 
   return (
-    <ModalOverlay onClose={onClose}>
-      <div
-        className="dialog max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="max-h-[50%] overflow-y-auto p-5 border-b border-hairline shrink-0">
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div>
-              <h2 className="dialog-title">{tr('dashboard.issues.title', 'Issues')}</h2>
-              <p className="text-sm text-slate-400">
-                {tr(
-                  'dashboard.issues.subtitle',
-                  'Pods, workloads, nodes, PVCs and the Warning events of the last {{window}}, with the reason and the last message.',
-                  { window: windowLabel(effectiveWindow) },
-                )}
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="btn-icon hit-area-40"
-              aria-label={tr('common.close', 'Close')}
-            >
-              <X className="w-5 h-5 text-slate-400" />
-            </button>
-          </div>
-
+    <Dialog
+      size="lg"
+      fill={80}
+      keepChat
+      footer={null}
+      onClose={onClose}
+      title={tr('dashboard.issues.title', 'Issues')}
+      subtitle={tr(
+        'dashboard.issues.subtitle',
+        'Pods, workloads, nodes, PVCs and the Warning events of the last {{window}}, with the reason and the last message.',
+        { window: windowLabel(effectiveWindow) },
+      )}
+    >
+      <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+        <div className="max-h-[50%] overflow-y-auto px-6 pb-5 border-b border-stroke-neutral-muted shrink-0">
           <div className="flex flex-wrap items-center gap-2 mb-4">
-            <span className="text-xs text-slate-400">{tr('dashboard.issues.totalLabel', 'Total')}</span>
-            <span className="badge badge-neutral" data-testid="issues-total">
+            <span className="text-xs text-fg-neutral-muted">{tr('dashboard.issues.totalLabel', 'Total')}</span>
+            <Badge data-testid="issues-total">
               {issuesSummary.total !== issuesSummary.all
                 ? tr('dashboard.resourceModal.totalFiltered', '{{shown}} of {{count}}', { shown: issuesSummary.total, count: issuesSummary.all })
                 : tr('dashboard.issues.totalCount', '{{count}}', { count: issuesSummary.total })}
-            </span>
-            <span className="badge badge-error">{tr('dashboard.issues.criticalLabel', 'Critical')} {issuesSummary.critical}</span>
-            <span className="badge badge-warning">{tr('dashboard.issues.warningLabel', 'Warning')} {issuesSummary.warning}</span>
-            <span className="badge badge-info">{tr('dashboard.issues.infoLabel', 'Info')} {issuesSummary.info}</span>
+            </Badge>
+            <Badge tone="critical">{tr('dashboard.issues.criticalLabel', 'Critical')} {issuesSummary.critical}</Badge>
+            <Badge tone="warning">{tr('dashboard.issues.warningLabel', 'Warning')} {issuesSummary.warning}</Badge>
+            <Badge tone="informative">{tr('dashboard.issues.infoLabel', 'Info')} {issuesSummary.info}</Badge>
             {generatedAt && (
-              <span className="text-xs text-slate-500 ml-auto">
+              <span className="text-xs text-fg-neutral-subtle ml-auto">
                 {tr('dashboard.issues.generatedAt', 'Collected {{age}} ago', { age: formatAge(nowMs - Date.parse(generatedAt)) })}
               </span>
             )}
@@ -152,125 +149,99 @@ export function IssuesModal({
           <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-stretch">
             <div className="flex flex-wrap items-center justify-between gap-3 py-2 sm:shrink-0">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-200">{tr('dashboard.issues.window', 'Events window')}</p>
-                <p className="text-xs text-slate-400">
+                <p className="text-sm font-medium text-fg-neutral">{tr('dashboard.issues.window', 'Events window')}</p>
+                <p className="text-xs text-fg-neutral-muted">
                   {tr('dashboard.issues.windowHint', 'Warning events newer than this are attached to their object.')}
                 </p>
               </div>
-              <div className="seg" role="group" aria-label={tr('dashboard.issues.window', 'Events window')}>
-                {windowOptions.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    data-testid={`issues-window-${m}`}
-                    aria-pressed={m === effectiveWindow}
-                    onClick={() => setWindowMinutes(m === defaultWindowMinutes ? null : m)}
-                  >
-                    {windowLabel(m)}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                aria-label={tr('dashboard.issues.window', 'Events window')}
+                value={String(effectiveWindow)}
+                onValueChange={(v) => setWindowMinutes(Number(v) === defaultWindowMinutes ? null : Number(v))}
+                options={windowOptions.map((m) => ({ value: String(m), label: windowLabel(m), testId: `issues-window-${m}` }))}
+              />
             </div>
 
             <label className="flex flex-1 items-center justify-between gap-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-200">
+                <p className="text-sm font-medium text-fg-neutral">
                   {tr('dashboard.issues.includeRestarts', 'Include restart history')}
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-fg-neutral-muted">
                   {tr(
                     'dashboard.issues.includeRestartsHint',
                     'Include past restarts for currently healthy (Running/Ready) pods as Info.',
                   )}
                 </p>
               </div>
-              <input
-                type="checkbox"
-                checked={includeRestartHistory}
-                onChange={(e) => setIncludeRestartHistory(e.target.checked)}
-                className="h-4 w-4"
-              />
+              <Checkbox checked={includeRestartHistory} onCheckedChange={setIncludeRestartHistory} />
             </label>
           </div>
 
           {hasTopics && (
-            <div className="seg mb-3" role="group" aria-label={tr('dashboard.issues.groupBy', 'Group by')}>
-              <span className="text-xs text-slate-400">{tr('dashboard.issues.groupBy', 'Group by')}</span>
-              {(['kind', 'topic'] as const).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  data-testid={`issues-group-${g}`}
-                  aria-pressed={groupBy === g}
-                  onClick={() => setGroupBy(g)}
-                >
-                  {g === 'kind' ? 'Kind' : 'Topic'}
-                </button>
-              ))}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-fg-neutral-muted">{tr('dashboard.issues.groupBy', 'Group by')}</span>
+              <SegmentedControl
+                aria-label={tr('dashboard.issues.groupBy', 'Group by')}
+                value={groupBy}
+                onValueChange={setGroupBy}
+                options={(['kind', 'topic'] as const).map((g) => ({ value: g, label: g === 'kind' ? 'Kind' : 'Topic', testId: `issues-group-${g}` }))}
+              />
             </div>
           )}
 
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder={tr('dashboard.issues.searchPlaceholder', 'Search issues (name/namespace/kind/severity/message)...')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="field w-full pl-10 pr-10"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
-                aria-label={tr('common.clearSearch', 'Clear the search')}
-              >
-                <X className="w-4 h-4 text-slate-400" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+            aria-label={tr('dashboard.issues.searchPlaceholder', 'Search issues (name/namespace/kind/severity/message)…')}
+            placeholder={tr('dashboard.issues.searchPlaceholder', 'Search issues (name/namespace/kind/severity/message)…')}
+            className="w-full"
+          />
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-full min-h-[240px]">
-              <RefreshCw className="w-7 h-7 text-primary-400 animate-spin mb-3" />
-              <p className="text-slate-400">{tr('dashboard.issues.loading', 'Collecting issues...')}</p>
-            </div>
+            <LoadingSection label={tr('dashboard.issues.loading', 'Collecting issues…')} className="h-full min-h-[240px] justify-center" />
           ) : error ? (
-            <div className="flex flex-col items-center justify-center h-full min-h-[240px]" data-testid="issues-error">
-              <AlertCircle className="w-9 h-9 text-red-400 mb-3" />
-              <p className="text-slate-300 font-medium">{tr('dashboard.issues.error', 'Failed to collect issues')}</p>
-              <p className="text-sm text-slate-400 mt-1 wrap-break-word">{error}</p>
-            </div>
+            <ResultSection size="small"
+              tone="critical"
+              data-testid="issues-error"
+              className="h-full min-h-[240px] justify-center"
+              icon={<AlertCircle />}
+              title={tr('dashboard.issues.error', 'Could not collect the issues. Try again in a moment.')}
+              description={<p className="wrap-break-word">{error}</p>}
+            />
           ) : sortedIssues.length === 0 && searchQuery.trim() ? (
             // a search that kept none of them is not a cluster without issues: no green check
-            <div className="flex flex-col items-center justify-center h-full min-h-[240px]" data-testid="issues-no-search-results">
-              <p className="text-slate-300 font-medium">{tr('common.noSearchResults', 'No results found.')}</p>
-              <button type="button" onClick={() => setSearchQuery('')} className="btn btn-ghost btn-small mt-2">
-                {tr('common.clearSearch', 'Clear the search')}
-              </button>
-            </div>
+            <ResultSection
+              data-testid="issues-no-search-results"
+              className="h-full min-h-[240px] justify-center"
+              title={tr('common.noSearchResults', 'No results found.')}
+              action={
+                <ActionButton variant="ghost" size="xsmall" onClick={() => setSearchQuery('')}>
+                  {tr('common.clearSearch', 'Clear the search')}
+                </ActionButton>
+              }
+            />
           ) : sortedIssues.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full min-h-[240px]">
-              <CheckCircle className="w-9 h-9 text-green-400 mb-3" />
-              <p className="text-slate-300 font-medium">{tr('dashboard.issues.none', 'No issues detected')}</p>
-              <p className="text-sm text-slate-400 mt-1">
-                {tr('dashboard.issues.noneHint', 'Check your filters/search terms')}
-              </p>
-            </div>
+            <ResultSection size="small"
+              className="h-full min-h-[240px] justify-center"
+              icon={<CheckCircle />}
+              title={tr('dashboard.issues.none', 'No issues detected.')}
+              description={tr('dashboard.issues.noneHint', 'Check your filters/search terms')}
+            />
           ) : (
             <div className="space-y-6">
               {shown.groups.map(({ kind, total: kindTotal, rows: items }) => {
                 return (
                   <div key={kind} className="space-y-2" data-testid={`issues-kind-${kind}`}>
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold text-slate-200">{kindLabel(kind)}</h3>
-                      <span className="text-xs text-slate-400">
+                      <h3 className="text-subsection-title text-fg-neutral">{kindLabel(kind)}</h3>
+                      <span className="text-xs text-fg-neutral-muted">
                         {tr('dashboard.issues.count', '{{count}}', { count: kindTotal })}
                       </span>
                     </div>
-                    <div className="box divide-y divide-hairline overflow-hidden">
+                    <Box padding="none" className="divide-y divide-stroke-neutral-muted overflow-hidden">
                       {items.map((issue) => {
                         const openable = !NO_DRAWER_KINDS.has(issue.kind)
                         return (
@@ -282,39 +253,32 @@ export function IssuesModal({
                           onClick={openable ? () => onOpenIssue(issue) : undefined}
                           onKeyDown={openable ? (e) => { if (e.key === 'Enter') onOpenIssue(issue) } : undefined}
                           title={openable ? tr('dashboard.issues.openHint', 'Open details') : undefined}
-                          className={`p-3 bg-slate-900/20 ${openable ? 'cursor-pointer hover:bg-slate-700/40 transition-colors' : ''}`}
+                          className={`p-3 bg-bg-layer-basement/20 ${openable ? 'cursor-pointer hover:bg-bg-neutral-weak/40 transition-colors' : ''}`}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`badge ${issue.severity === 'critical'
-                                      ? 'badge-error'
-                                      : issue.severity === 'warning'
-                                        ? 'badge-warning'
-                                        : 'badge-info'
-                                    }`}
-                                >
+                                <Badge tone={issue.severity === 'critical' ? 'critical' : issue.severity === 'warning' ? 'warning' : 'informative'}>
                                   {issueSeverityLabels[issue.severity] || issue.severity.toUpperCase()}
-                                </span>
-                                <p className="text-sm font-medium text-ink truncate" title={issue.title}>
+                                </Badge>
+                                <p className="text-sm font-medium text-fg-neutral truncate" title={issue.title}>
                                   {issue.title}
                                 </p>
                                 {byTopic && (
-                                  <span className="text-xs text-slate-400" data-testid="issue-row-kind">{tr(`dashboard.issues.kind.${issue.kind.toLowerCase()}`, issue.kind)}</span>
+                                  <span className="text-xs text-fg-neutral-muted" data-testid="issue-row-kind">{tr(`dashboard.issues.kind.${issue.kind.toLowerCase()}`, issue.kind)}</span>
                                 )}
                                 {issue.namespace && (
-                                  <span className="text-xs text-slate-400">
+                                  <span className="text-xs text-fg-neutral-muted">
                                     <span className="font-medium">{tr('dashboard.labels.namespaceShort', 'ns:')}</span> {issue.namespace}
                                   </span>
                                 )}
                               </div>
                               {issue.subtitle && (
-                                <p className="mt-1 text-xs text-slate-400 line-clamp-2 wrap-break-word" title={issue.subtitle}>{issue.subtitle}</p>
+                                <p className="mt-1 text-xs text-fg-neutral-muted line-clamp-2 wrap-break-word" title={issue.subtitle}>{issue.subtitle}</p>
                               )}
                             </div>
                             {(issue.lastSeen || issue.restarts || issue.failed || issue.events) && (
-                              <div className="shrink-0 text-right text-xs text-slate-500 space-y-0.5">
+                              <div className="shrink-0 text-right text-xs text-fg-neutral-subtle space-y-0.5">
                                 {issue.lastSeen && (
                                   <p>{tr('dashboard.issues.lastSeen', 'last {{age}} ago', { age: formatAge(nowMs - Date.parse(issue.lastSeen)) })}</p>
                                 )}
@@ -329,7 +293,7 @@ export function IssuesModal({
                         </div>
                         )
                       })}
-                    </div>
+                    </Box>
                   </div>
                 )
               })}
@@ -348,6 +312,6 @@ export function IssuesModal({
           />
         )}
       </div>
-    </ModalOverlay>
+    </Dialog>
   )
 }

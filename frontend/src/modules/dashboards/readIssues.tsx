@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert } from '@/components/ui/icons'
 
 import { commonReasonOf, type PanelShownStore } from './panelState'
 import { CommonReason, retryFilters, useCountdown } from './readIssuesState'
@@ -28,12 +30,18 @@ export function ReadIssuesBar({ store, cluster }: { store: PanelShownStore; clus
   if (!common) return null
   const retry = () => void queryClient.refetchQueries(retryFilters(cluster))
   return (
-    <div className="callout flex-wrap items-center" data-testid="dashboard-read-issue">
-      <CircleAlert aria-hidden className="h-4 w-4 shrink-0 text-notice-text-failed" />
-      <p role="alert" className="min-w-0 flex-1 text-xs text-notice-text-failed [overflow-wrap:anywhere]">{t('dashboards.issue.head', { count: common.panels, reason: common.reason })}</p>
-      <button type="button" className="btn btn-secondary" disabled={left > 0} onClick={retry} data-testid="dashboard-read-retry">
-        {left > 0 ? t('dashboards.issue.retryIn', { seconds: left }) : t('dashboards.issue.retry')}
-      </button>
-    </div>
+    <Callout
+      tone="critical"
+      icon={<CircleAlert aria-hidden />}
+      className="items-center"
+      data-testid="dashboard-read-issue"
+      action={(
+        <ActionButton size="small" disabled={left > 0} onClick={retry} data-testid="dashboard-read-retry">
+          {left > 0 ? t('dashboards.issue.retryIn', { seconds: left }) : t('dashboards.issue.retry')}
+        </ActionButton>
+      )}
+    >
+      <p role="alert" className="text-xs">{t('dashboards.issue.head', { count: common.panels, reason: common.reason })}</p>
+    </Callout>
   )
 }

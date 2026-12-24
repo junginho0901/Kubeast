@@ -13,6 +13,9 @@
 //   named-colour     white, red, tomato … as a style value or an SVG paint attribute
 //   off-palette      a hue DESIGN.md keeps off the console as a class: orange, lime, teal, cyan, sky, blue, indigo,
 //                    violet, purple, fuchsia, pink, rose, zinc, neutral, stone
+//   step-class       a colour step or a step's old name as a class (bg-slate-800, text-red-400, border-hairline,
+//                    text-ink, text-notice-…): screens write SEED's role names (index.css), bg-bg-layer-default,
+//                    text-fg-critical, border-stroke-neutral-muted
 // Not counted: a token's own definition (a custom property in index.css), a token read with a fallback
 // (cssColor('--color-x', '#hex')), the browser console's %c styles, import paths, href and id values, tests.
 // What the exempt file lets through is listed apart with its why; --strict exits 1 on anything else, and on an
@@ -25,7 +28,7 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OFF_PALETTE = ['orange', 'lime', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose', 'zinc', 'neutral', 'stone']
-const STATE_HUES = ['red', 'amber', 'yellow', 'emerald', 'green']
+const STEP_HUES = ['slate', 'gray', 'primary', 'red', 'amber', 'yellow', 'emerald', 'green']
 const UTILITIES = 'bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|divide|placeholder|accent|caret|shadow'
 const NAMED = new Set(('white black red green blue yellow orange purple pink gray grey silver navy teal cyan magenta lime maroon olive ' +
   'aqua fuchsia gold indigo violet brown tomato coral salmon crimson khaki beige ivory azure lavender orchid plum tan wheat ' +
@@ -42,8 +45,8 @@ const PATTERNS = {
   'colour-function': /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*(?:[-+.\d]|\$\{)/g,
   'arbitrary-class': /(?<![\w-])!?[a-z][\w-]*-\[(?:#|%23|rgba?\(|hsla?\(|oklch\(|oklab\(|color:)[^\]\s]*\]|\[color:[^\]\s]+\]/g,
   'off-palette': new RegExp(`(?<![\\w-])!?(?:[\\w-]+:)*(?:${UTILITIES})-(?:${OFF_PALETTE.join('|')})-\\d{2,3}(?:/\\d{1,3})?(?![\\w-])`, 'g'),
+  'step-class': new RegExp(`(?<![\\w-])!?(?:[\\w-]+:)*(?:${UTILITIES})-(?:(?:${STEP_HUES.join('|')})-(?:\\d{2,3}|bright)|ink|hairline|control|notice-[a-z][a-z-]*)(?:/\\d{1,3})?(?![\\w-])`, 'g'),
 }
-const STATE = new RegExp(`(?<![\\w-])!?(?:[\\w-]+:)*(?:${UTILITIES})-(${STATE_HUES.join('|')})-\\d{2,3}(?:/\\d{1,3})?(?![\\w-])`, 'g')
 
 function args(argv) {
   const out = {}
@@ -77,7 +80,7 @@ function scan(text, kinds = Object.keys(PATTERNS)) {
 
 // ---- TypeScript: the strings a file writes, with where they stand ----
 
-function tsFindings(ts, file, text, add, state) {
+function tsFindings(ts, file, text, add) {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1
   const skip = (node) => {
@@ -104,7 +107,6 @@ function tsFindings(ts, file, text, add, state) {
       const why = skip(node)
       if (!why) {
         for (const f of scan(s.text)) add({ ...f, line: lineOf(node.getStart(sf)) })
-        for (const m of s.text.matchAll(STATE)) state.set(m[1], (state.get(m[1]) ?? 0) + 1)
       }
       if (ts.isTemplateExpression(node)) for (const span of node.templateSpans) visit(span.expression)
       return
@@ -127,7 +129,7 @@ function tsFindings(ts, file, text, add, state) {
 
 // ---- CSS: declarations with their line, a custom property in index.css being a token's definition ----
 
-function cssFindings(file, text, add, state) {
+function cssFindings(file, text, add) {
   const css = text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
   const tokenFile = file.endsWith(join('src', 'index.css'))
   let buf = ''
@@ -143,8 +145,7 @@ function cssFindings(file, text, add, state) {
     const name = colon > 0 ? decl.slice(0, colon).trim() : ''
     if (tokenFile && name.startsWith('--')) return
     if (name.startsWith('@apply') || decl.startsWith('@apply')) {
-      for (const f of scan(decl, ['arbitrary-class', 'off-palette'])) add({ ...f, line })
-      for (const m of decl.matchAll(STATE)) state.set(m[1], (state.get(m[1]) ?? 0) + 1)
+      for (const f of scan(decl, ['arbitrary-class', 'off-palette', 'step-class'])) add({ ...f, line })
       return
     }
     if (!name || decl.startsWith('@')) return
@@ -191,13 +192,12 @@ function main() {
   const ts = createRequire(join(o.frontend, 'package.json'))('typescript')
   const rules = loadExempt(o.exempt)
   const found = []
-  const state = new Map()
   for (const file of walk(src)) {
     const rel = relative(repo, file)
     const text = readFileSync(file, 'utf8')
     const add = (f) => found.push({ file: rel, ...f })
-    if (file.endsWith('.css')) cssFindings(file, text, add, state)
-    else tsFindings(ts, file, text, add, state)
+    if (file.endsWith('.css')) cssFindings(file, text, add)
+    else tsFindings(ts, file, text, add)
   }
   // one line, one kind, one text: a class string read twice (a template's parts) counts once
   const seen = new Set()
@@ -215,14 +215,13 @@ function main() {
   }
   const stale = rules.filter((r) => r.used === 0)
 
-  const kinds = ['hex', 'colour-function', 'arbitrary-class', 'named-colour', 'off-palette']
+  const kinds = ['hex', 'colour-function', 'arbitrary-class', 'named-colour', 'off-palette', 'step-class']
   console.log(`# hand-written colours — typescript ${ts.version}\n`)
   console.log('| kind | found | exempt | left |\n|---|---|---|---|')
   for (const k of kinds) console.log(`| ${k} | ${unique.filter((f) => f.kind === k).length} | ${exempt.filter((f) => f.kind === k).length} | ${left.filter((f) => f.kind === k).length} |`)
-  console.log(`\nstate hue classes (read only — a later move to role tokens): ${STATE_HUES.map((h) => `${h} ${state.get(h) ?? 0}`).join(' · ')}`)
   if (left.length) console.log(`\n## left\n\n${left.map((f) => `- ${f.file}:${f.line} ${f.kind} \`${f.text.slice(0, 60)}\``).join('\n')}`)
   if (stale.length) console.log(`\n## exempt rules that let nothing through\n\n${stale.map((r) => `- ${r.file} ${r.kinds?.join(',') ?? 'all'}${r.match ? ` "${r.match}"` : ''}`).join('\n')}`)
-  if (o.json) writeFileSync(o.json, JSON.stringify({ typescript: ts.version, left, exempt, stale: stale.map(({ used, ...r }) => r), state: Object.fromEntries(state) }, null, 1))
+  if (o.json) writeFileSync(o.json, JSON.stringify({ typescript: ts.version, left, exempt, stale: stale.map(({ used, ...r }) => r) }, null, 1))
   if (o.strict && (left.length > 0 || stale.length > 0)) process.exit(1)
 }
 

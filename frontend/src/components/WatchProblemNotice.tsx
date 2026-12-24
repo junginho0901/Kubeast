@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Radio } from 'lucide-react'
+import { Radio } from '@/components/ui/icons'
+import { PageBanner } from '@/components/ui/PageBanner'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useForbiddenLists } from '@/services/forbiddenStore'
 import { useWatchProblem } from '@/services/watchProblemStore'
@@ -25,14 +26,8 @@ export default function WatchProblemNotice() {
   useAIContext(problem && text ? { source: 'WatchProblemNotice', summary: text, data: { live_updates: liveUpdates, reason: problem } } : null, [problem, text])
   if (!problem) return null
   return (
-    <div
-      role="status"
-      data-testid="watch-problem-notice"
-      data-problem={problem}
-      className="callout mb-4 bg-notice-surface-warning/20 text-notice-text-warning-heading"
-    >
-      <Radio className="mt-0.5 h-4 w-4 shrink-0 text-notice-icon-warning" />
-      <div className="min-w-0 [overflow-wrap:anywhere]">{text}</div>
-    </div>
+    <PageBanner tone="warning" data-testid="watch-problem-notice" data-problem={problem} className="mb-4" icon={<Radio />}>
+      {text}
+    </PageBanner>
   )
 }

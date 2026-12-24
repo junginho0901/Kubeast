@@ -4,21 +4,21 @@ import { useTranslation } from 'react-i18next'
 import { formatTime } from '@/utils/time'
 import {
   Box,
-  RefreshCw,
   Activity,
   HardDrive,
   Cpu,
   Clock,
-} from 'lucide-react'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+} from '@/components/ui/icons'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Card } from '@/components/ui/Card'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableFillerRows, TableHead, Th, TableSkeletonRows } from '@/components/ui/Table'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { RefusedMetrics } from '@/components/RefusedMetrics'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
 import { usageTone } from './podUsage'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 import { nextSort, sortForChat, sortRows, type PodSortKey, type SortState } from './monitoringSort'
 import {
@@ -185,34 +185,34 @@ export default function MonitoringPods({
   const latestPodMetricTime = getLatestMetricTimestamp(podMetrics)
 
   return (
-    <div className="card overflow-visible flex-1 min-h-0 flex flex-col">
+    <Card fill className="overflow-visible">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-slate-700/60">
-            <Box className="w-6 h-6 text-slate-300" />
+          <div className="p-2 rounded-lg bg-bg-neutral-weak/60">
+            <Box className="w-6 h-6 text-fg-neutral-muted" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-ink">{t('monitoring.pods.title')}</h2>
-            <p className="text-sm text-slate-400">{t('monitoring.pods.subtitle')}</p>
+            <h2 className="text-section-title text-fg-neutral">{t('monitoring.pods.title')}</h2>
+            <p className="text-sm text-fg-neutral-muted">{t('monitoring.pods.subtitle')}</p>
           </div>
         </div>
         {selectedNamespace && (
           <div className="flex flex-col items-end gap-1 text-right">
             {latestPodMetricTime && (
-              <div className="flex items-center gap-2 text-sm text-slate-400">
+              <div className="flex items-center gap-2 text-sm text-fg-neutral-muted">
                 <div className={`w-2 h-2 rounded-full ${refreshFailure ? 'bg-mark-warning' : 'bg-mark-healthy'}`}></div>
-                <span className="text-slate-400">{t('monitoring.autoRefresh')}</span>
+                <span className="text-fg-neutral-muted">{t('monitoring.autoRefresh')}</span>
               </div>
             )}
             {latestPodMetricTime && (
-              <p className="text-xs text-slate-400 flex items-center gap-2">
+              <p className="text-xs text-fg-neutral-muted flex items-center gap-2">
                 <Clock className="w-4 h-4" />
                 <span>
                   {t('monitoring.metricTimestamp', { time: formatTime(latestPodMetricTime) })}
                 </span>
               </p>
             )}
-            <p className="text-xs text-slate-500">{t('monitoring.fetchNote')}</p>
+            <p className="text-xs text-fg-neutral-subtle">{t('monitoring.fetchNote')}</p>
           </div>
         )}
       </div>
@@ -225,21 +225,18 @@ export default function MonitoringPods({
           onChange={setSelectedNamespace}
         />
         {selectedNamespace && podMetrics && podMetrics.length > 0 && (
-          <MonitoringSearch className="flex-1 min-w-64" value={search} onChange={setSearch} placeholder={t('monitoring.pods.searchPlaceholder', 'Search pods by name...')} testId="monitoring-pod-search" />
+          <MonitoringSearch className="flex-1 min-w-64" value={search} onChange={setSearch} placeholder={t('monitoring.pods.searchPlaceholder', 'Search pods by name…')} testId="monitoring-pod-search" />
         )}
       </div>
 
       {/* 네임스페이스 미선택 시 안내 메시지 */}
       {!selectedNamespace && (
-        <div className="state py-8 border-t border-hairline">
-          <Box className="w-12 h-12 text-slate-500 mx-auto mb-4" />
-          <p className="text-slate-400 text-lg font-medium">
-            {t('monitoring.namespace.promptTitle')}
-          </p>
-          <p className="text-sm text-slate-500 mt-2">
-            {t('monitoring.namespace.promptSubtitle')}
-          </p>
-        </div>
+        <ResultSection size="small"
+          className="py-8 border-t border-stroke-neutral-muted"
+          icon={<Box />}
+          title={t('monitoring.namespace.promptTitle')}
+          description={t('monitoring.namespace.promptSubtitle')}
+        />
       )}
 
       {selectedNamespace && refreshFailure && <MetricsRefreshFailed failure={refreshFailure} testId="pod-metrics-refresh-failed" />}
@@ -253,78 +250,55 @@ export default function MonitoringPods({
             [Cpu, t('monitoring.pods.totalCpu'), podStats ? `${podStats.totalCpu}m` : '-'],
             [HardDrive, t('monitoring.pods.totalMemory'), podStats ? `${podStats.totalMemory}Mi` : '-'],
           ] as const).map(([Icon, label, value]) => (
-            <div key={label} className="px-4 py-2 border-l border-slate-700 flex items-center gap-3">
-              <Icon className="w-5 h-5 text-slate-500 shrink-0" />
-              <p className="flex-1 min-w-0 text-sm text-slate-400">{label}</p>
-              <p className="text-2xl font-medium text-ink tabular-nums">{value}</p>
+            <div key={label} className="px-4 py-2 border-l border-stroke-neutral-subtle flex items-center gap-3">
+              <Icon className="w-5 h-5 text-fg-neutral-subtle shrink-0" />
+              <p className="flex-1 min-w-0 text-sm text-fg-neutral-muted">{label}</p>
+              <p className="text-2xl font-medium text-fg-neutral tabular-nums">{value}</p>
             </div>
           ))}
         </div>
       )}
 
       {view === 'loading' ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <RefreshCw className="w-8 h-8 text-primary-400 animate-spin mb-4" />
-          <p className="text-slate-400">{t('monitoring.loading')}</p>
-        </div>
+        <Card className="overflow-hidden"><Table><TableBody divided={false}><TableSkeletonRows columns={6} label={t('monitoring.loading')} /></TableBody></Table></Card>
       ) : view === 'rows' ? (
         <div ref={containerRef} className="flex-1 min-h-0 flex flex-col">
           <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full">
-            <thead ref={theadRef}>
-              <tr className="border-b border-slate-700">
-                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{t('monitoring.table.pod')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{t('monitoring.table.namespace')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('cpu')}>
-                  <SortButton>
-                    <Cpu className="w-4 h-4" />
-                    {t('monitoring.table.cpuUsage')}
-                  </SortButton>
-                </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" title={t('monitoring.table.sortByLimitPct', 'Sorted by the % of the limit')} {...sortHead('cpuLimit')}>
-                  <SortButton>
-                    <Cpu className="w-4 h-4" />
-                    {t('monitoring.table.cpuLimit')}
-                  </SortButton>
-                </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" {...sortHead('memory')}>
-                  <SortButton>
-                    <HardDrive className="w-4 h-4" />
-                    {t('monitoring.table.memoryUsage')}
-                  </SortButton>
-                </th>
-                <th className="text-left py-3 px-4 text-slate-400 font-medium cursor-pointer" title={t('monitoring.table.sortByLimitPct', 'Sorted by the % of the limit')} {...sortHead('memoryLimit')}>
-                  <SortButton>
-                    <HardDrive className="w-4 h-4" />
-                    {t('monitoring.table.memoryLimit')}
-                  </SortButton>
-                </th>
+          <Table>
+            <TableHead ref={theadRef}>
+              <tr className="border-b border-stroke-neutral-subtle">
+                <Th {...sortHead('name')} sort={sort?.key === 'name' && sort.dir}>{t('monitoring.table.pod')}</Th>
+                <Th {...sortHead('namespace')} sort={sort?.key === 'namespace' && sort.dir}>{t('monitoring.table.namespace')}</Th>
+                <Th {...sortHead('cpu')} sort={sort?.key === 'cpu' && sort.dir}><Cpu className="w-4 h-4" />
+                    {t('monitoring.table.cpuUsage')}</Th>
+                <Th title={t('monitoring.table.sortByLimitPct', 'Sorted by the % of the limit.')} {...sortHead('cpuLimit')} sort={sort?.key === 'cpuLimit' && sort.dir}><Cpu className="w-4 h-4" />
+                    {t('monitoring.table.cpuLimit')}</Th>
+                <Th {...sortHead('memory')} sort={sort?.key === 'memory' && sort.dir}><HardDrive className="w-4 h-4" />
+                    {t('monitoring.table.memoryUsage')}</Th>
+                <Th title={t('monitoring.table.sortByLimitPct', 'Sorted by the % of the limit.')} {...sortHead('memoryLimit')} sort={sort?.key === 'memoryLimit' && sort.dir}><HardDrive className="w-4 h-4" />
+                    {t('monitoring.table.memoryLimit')}</Th>
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {pagedRows.map(({ metric: podMetric, cpuLimit, memoryLimit, cpuPct, memoryPct }, idx) => (
                 <tr
                   key={`${podMetric.namespace}-${podMetric.name}`}
                   ref={idx === 0 ? firstRowRef : undefined}
                   {...openOnPress(() => openDetail({ kind: 'Pod', name: podMetric.name, namespace: podMetric.namespace }))}
                   data-testid="monitoring-pod-row"
-                  className="border-b border-slate-700/50 hover:bg-slate-700/30 cursor-pointer"
+                  className="border-b border-stroke-neutral-subtle/50 hover:bg-bg-neutral-weak/30 cursor-pointer"
                 >
-                  <td className="py-3 px-4 text-ink font-mono text-sm">{podMetric.name}</td>
-                  <td className="py-3 px-4 font-mono text-xs text-slate-300">{podMetric.namespace}</td>
+                  <td className="py-3 px-4 text-fg-neutral font-mono text-sm">{podMetric.name}</td>
+                  <td className="py-3 px-4 font-mono text-xs text-fg-neutral">{podMetric.namespace}</td>
                   <td className="py-3 px-4">
                     <span className={`font-mono ${usageTone(cpuPct)}`} data-testid="monitoring-pod-cpu">{podMetric.cpu}</span>
                   </td>
                   <td className="py-3 px-4 font-mono text-sm">
                     {cpuLimit === null ? (
-                      <span className="text-slate-500">-</span>
+                      <span className="text-fg-neutral-subtle">-</span>
                     ) : (
-                      <span className="text-slate-300">
-                        {cpuLimit}m <span className="text-slate-400" data-testid="monitoring-pod-cpu-pct">({Math.round(cpuPct ?? 0)}%)</span>
+                      <span className="text-fg-neutral">
+                        {cpuLimit}m <span className="text-fg-neutral" data-testid="monitoring-pod-cpu-pct">({Math.round(cpuPct ?? 0)}%)</span>
                       </span>
                     )}
                   </td>
@@ -333,10 +307,10 @@ export default function MonitoringPods({
                   </td>
                   <td className="py-3 px-4 font-mono text-sm">
                     {memoryLimit === null ? (
-                      <span className="text-slate-500">-</span>
+                      <span className="text-fg-neutral-subtle">-</span>
                     ) : (
-                      <span className="text-slate-300">
-                        {Math.round(memoryLimit / MIB)}Mi <span className="text-slate-400">({Math.round(memoryPct ?? 0)}%)</span>
+                      <span className="text-fg-neutral">
+                        {Math.round(memoryLimit / MIB)}Mi <span className="text-fg-neutral">({Math.round(memoryPct ?? 0)}%)</span>
                       </span>
                     )}
                   </td>
@@ -344,45 +318,49 @@ export default function MonitoringPods({
               ))}
               {filteredRows.length === 0 && (
                 <tr>
-                  <td colSpan={COLUMNS} className="py-10 px-4 text-center text-slate-400" data-testid="monitoring-pod-empty">
+                  <td colSpan={COLUMNS} className="py-10 px-4 text-center text-fg-neutral-muted" data-testid="monitoring-pod-empty">
                     {t('common.noSearchResults', 'No results found.')}
                   </td>
                 </tr>
               )}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedRows.length - (filteredRows.length === 0 ? 1 : 0)} columnCount={COLUMNS} />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedRows.length - (filteredRows.length === 0 ? 1 : 0)} columnCount={COLUMNS} />
+          </Table>
           </div>
           <ListPager columnsId="monitoring/pods" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="monitoring-pod-pager" />
         </div>
       ) : view === 'refused' && refusal ? (
         <RefusedMetrics path="/cluster/metrics/pods" reason={refusal.reason} testId="pod-metrics-forbidden" />
       ) : view === 'failed' && error ? (
-        <div className="state py-12">
-          <div className="flex flex-col items-center gap-4">
-            <Activity className="w-12 h-12 text-red-400 animate-pulse motion-reduce:animate-none" />
-            <div>
-              <p className="text-red-400 font-medium" data-testid="pod-metrics-error">{t('monitoring.pods.errorTitle')}</p>
-              {(error as any).response?.data?.detail && <p className="text-sm text-slate-400 mt-2">{(error as any).response.data.detail}</p>}
-              <p className="text-sm text-slate-500 mt-2">{t('monitoring.pods.retrying')}</p>
-            </div>
-          </div>
-        </div>
+        <ResultSection size="small"
+          className="py-12"
+          icon={<Activity />}
+          title={<span className="text-fg-critical" data-testid="pod-metrics-error">{t('monitoring.pods.errorTitle')}</span>}
+          description={
+            <>
+              {(error as any).response?.data?.detail && <p>{(error as any).response.data.detail}</p>}
+              <p>{t('monitoring.pods.retrying')}</p>
+            </>
+          }
+        />
       ) : view === 'none_in_namespace' ? (
-        <div className="state py-12">
-          <p className="text-slate-400" data-testid="pod-metrics-none-in-namespace">{t('monitoring.pods.noPodsInNamespace', { namespace: selectedNamespace })}</p>
-        </div>
+        <ResultSection size="small"
+          className="py-12"
+          title={<span data-testid="pod-metrics-none-in-namespace">{t('monitoring.pods.noPodsInNamespace', { namespace: selectedNamespace })}</span>}
+        />
       ) : view === 'none_in_grant' ? (
-        <div className="state py-12">
-          <p className="text-notice-text-empty" data-testid="pod-metrics-none-in-grant">{t('monitoring.pods.noneInGrant')}</p>
-          <p className="text-sm text-notice-text-muted mt-2">{t('monitoring.pods.noneInGrantHint', { namespaces: limitedTo?.join(', ') })}</p>
-        </div>
+        <ResultSection size="small"
+          className="py-12"
+          title={<span data-testid="pod-metrics-none-in-grant">{t('monitoring.pods.noneInGrant')}</span>}
+          description={t('monitoring.pods.noneInGrantHint', { namespaces: limitedTo?.join(', ') })}
+        />
       ) : view === 'unavailable' || view === 'no_samples' ? (
-        <div className="state py-12">
-          <p className="text-slate-400" data-testid="pod-metrics-not-available">{t('monitoring.pods.unavailableAll')}</p>
-          <p className="text-sm text-slate-500 mt-2">{t('monitoring.metricsServerHint')}</p>
-        </div>
+        <ResultSection size="small"
+          className="py-12"
+          title={<span data-testid="pod-metrics-not-available">{t('monitoring.pods.unavailableAll')}</span>}
+          description={t('monitoring.metricsServerHint')}
+        />
       ) : null}
-    </div>
+    </Card>
   )
 }

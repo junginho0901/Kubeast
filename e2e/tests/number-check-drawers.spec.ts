@@ -116,7 +116,7 @@ async function readDrawer(page: Page): Promise<Drawer> {
     const rows: [string, string][] = []
     for (const g of root.querySelectorAll('div.grid')) {
       const spans = [...g.children].filter((c) => c.tagName === 'SPAN') as HTMLElement[]
-      if (spans.length === 2 && spans[0].className.includes('text-slate-400')) rows.push([spans[0].innerText.trim(), spans[1].innerText.trim()])
+      if (spans.length === 2 && spans[0].className.includes('text-fg-neutral-muted')) rows.push([spans[0].innerText.trim(), spans[1].innerText.trim()])
     }
     const labelled = (sel: string) => {
       const out: Record<string, string> = {}

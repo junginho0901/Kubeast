@@ -1,5 +1,6 @@
 import type { HelmReleaseSummary } from '@/services/api'
 import { formatTime } from '@/utils/time'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export type SortKey =
   | null
@@ -14,7 +15,7 @@ export type SortKey =
 
 export type SortDir = 'asc' | 'desc'
 
-export type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+export type SummaryCard = [label: string, value: number | string, tone?: Tone]
 
 // Empty state buttons point at Helm's public docs. The "install guide"
 // link targets the subchapter most useful to a first-time user
@@ -26,12 +27,12 @@ export function formatUpdated(iso: string): string {
   return formatTime(iso)
 }
 
-export function statusBadge(status: string): string {
+export function statusBadgeTone(status: string): Tone {
   const s = status.toLowerCase()
-  if (s === 'deployed') return 'badge-success'
-  if (s === 'failed') return 'badge-error'
-  if (s.startsWith('pending')) return 'badge-warning'
-  return 'badge-neutral'
+  if (s === 'deployed') return 'positive'
+  if (s === 'failed') return 'critical'
+  if (s.startsWith('pending')) return 'warning'
+  return 'neutral'
 }
 
 export function sortReleases(

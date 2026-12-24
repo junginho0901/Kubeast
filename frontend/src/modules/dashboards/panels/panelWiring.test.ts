@@ -302,7 +302,7 @@ describe('the trace span search', () => {
     await call(byTestId(container, 'trace-span-search') as FakeNode, 'onChange', { target: { value: 'postgres' } })
     expect(rows().map((r) => r.attributes['data-match'])).toEqual(['false', 'true', 'false'])
     expect(byTestId(container, 'trace-span-matches')?.textContent).toContain('1')
-    expect(rows().map((r) => cls(r).includes('border-l-primary-400'))).toEqual([false, true, false])
+    expect(rows().map((r) => cls(r).includes('border-l-fg-brand'))).toEqual([false, true, false])
     for (const r of walk(container)) expect(cls(r)).not.toMatch(/(?<!disabled:)opacity-/)
     await call(byTestId(container, 'trace-span-search') as FakeNode, 'onChange', { target: { value: 'checkout' } })
     expect(byTestId(container, 'trace-span-matches')?.textContent).toContain('2')

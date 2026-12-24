@@ -7,13 +7,13 @@ import { healthDotClass } from './clusterHealth'
 // row's word "Unreachable" means, in the picker and on the admin page.
 describe('healthDotClass', () => {
   it('draws every word for a cluster that does not answer in red', () => {
-    for (const status of ['unreachable', 'unhealthy', 'disconnected']) expect(healthDotClass(status), status).toBe('bg-red-500')
+    for (const status of ['unreachable', 'unhealthy', 'disconnected']) expect(healthDotClass(status), status).toBe('bg-bg-critical-solid')
   })
 
   it('keeps green for a healthy cluster and grey for one not checked', () => {
     expect(healthDotClass('healthy')).toBe('bg-mark-healthy')
-    expect(healthDotClass('unknown')).toBe('bg-slate-500')
-    expect(healthDotClass(undefined)).toBe('bg-slate-500')
+    expect(healthDotClass('unknown')).toBe('bg-bg-neutral-solid-muted')
+    expect(healthDotClass(undefined)).toBe('bg-bg-neutral-solid-muted')
   })
 
   it('is the one rule of the picker and the admin page', () => {

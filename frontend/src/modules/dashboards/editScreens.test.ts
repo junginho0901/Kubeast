@@ -1,5 +1,5 @@
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -60,9 +60,9 @@ describe('the history', () => {
     expect(html.match(/data-testid="history-current"/g)).toHaveLength(1)
     expect([...html.matchAll(/aria-label="(Restore version \d+)"/g)].map((m) => m[1])).toEqual(['Restore version 2', 'Restore version 1'])
     expect(html).toContain('History of Nodes')
-    expect(html).toMatch(/<td[^>]*>You<\/td>/)
+    expect(html).toMatch(/<td[^>]*>.*?You<\/span><\/td>/)
     expect(html).toContain('>u2</span>')
-    expect(html).toContain('<td class="px-4 py-3 text-slate-400 [overflow-wrap:anywhere]">-</td>')
+    expect(html).toContain('<td class="px-4 py-3 text-fg-neutral-muted [overflow-wrap:anywhere]">-</td>')
     expect(html).toContain('href="/dashboards/d1"')
   })
 
@@ -80,7 +80,7 @@ describe('the history', () => {
 
   it('offers a View of each version, also to a person who may only read it, none pressed at first', () => {
     const html = draw(createElement(HistoryView, props), reader)
-    expect([...html.matchAll(/class="btn-row" aria-pressed="false" aria-label="(View version \d+)" data-testid="history-view">View</g)].map((m) => m[1]))
+    expect([...html.matchAll(/aria-pressed="false" aria-label="(View version \d+)" data-testid="history-view" class="[^"]*btn-row[^"]*">View</g)].map((m) => m[1]))
       .toEqual(['View version 3', 'View version 2', 'View version 1'])
     expect(html).not.toContain('data-testid="history-version"')
   })
@@ -105,12 +105,13 @@ describe('a kept version', () => {
     expect(html).toMatch(/<pre tabindex="0" aria-label="The JSON of version 1" class="[^"]*overflow-auto[^"]*" data-testid="history-version-json">/)
     expect(html).toContain('&quot;title&quot;: &quot;Nodes, first&quot;')
     expect(html).not.toMatch(/<input|<textarea|<select|history-restore/)
-    expect(html).toContain('data-testid="history-version-close">Close</button>')
+    expect(html).toMatch(/data-testid="history-version-close" class="[^"]*">Close<\/button>/)
   })
 
   it('says a version the same as the current one, its wait, one no longer kept and a failure in the service\'s words', () => {
     expect(view({ answer: { version: 3, dashboard: current }, version: 3 })).toContain('The same as the current version.')
-    expect(view({ loading: true })).toMatch(/role="status"[^>]*>Reading version 1…<\/p>/)
+    // the shared loading block holds its room and says nothing for a moment
+    expect(view({ loading: true })).toMatch(/role="status"[^>]*data-stage="quiet"/)
     const err = (status: number) => ({ response: { status, data: { detail: 'The dashboard keeps no version 1' } } })
     expect(section(view({ error: err(404) }))).toMatch(/role="alert"[^>]*>The service no longer keeps this version.<\/p>/)
     expect(view({ error: err(503) })).toContain('Could not read the version: The dashboard keeps no version 1')
@@ -163,10 +164,10 @@ describe('the import report', () => {
     const html = draw(createElement(ImportReportView, { report, renamedFrom: 'nodes', name: 'nodes-2' }))
     expect(html).toContain('12 panels. 1 adjusted to draw, 0 not drawn yet, 2 left out, 2 kept for export.')
     expect(html).toContain('nodes was taken in the folder: named nodes-2.')
-    expect(html).toContain('<code class="font-mono text-slate-400">panels[2].fieldConfig.defaults.color.fixedColor</code> <span class="text-slate-100">#ff0000 drawn as the theme colour state-crit (original kept)</span>')
+    expect(html).toContain('<code class="font-mono text-fg-neutral-muted">panels[2].fieldConfig.defaults.color.fixedColor</code> <span class="text-fg-neutral">#ff0000 drawn as the theme colour state-crit (original kept)</span>')
     expect(html).toMatch(/data-testid="import-unsupported"><h3[^>]*>Not drawn yet \(0\)<\/h3><p[^>]*>[^<]+<\/p><p[^>]*>None<\/p>/)
-    expect(html).toMatch(/<details open="" class="disclosure[^"]*" data-testid="import-dropped">/)
-    expect(html).toMatch(/<details class="disclosure[^"]*" data-testid="import-preserved">/)
+    expect(html).toMatch(/<details data-testid="import-dropped" open="" class="accordion disclosure[^"]*">/)
+    expect(html).toMatch(/<details data-testid="import-preserved" class="accordion disclosure[^"]*">/)
     expect(html).toContain('<li class="[overflow-wrap:anywhere]">graphTooltip</li>')
   })
 
@@ -177,7 +178,7 @@ describe('the import report', () => {
     expect(valid).toContain('data-testid="import-report"')
     const refused = draw(createElement(PreviewResult, { check: { kind: 'preview', preview: { valid: false, problems: [{ path: 'metadata.title', message: 'must be at most 100 characters' }], dashboard: doc, visibility: 'private', report } } }))
     expect(refused).toContain('The import would be refused:')
-    expect(refused).toContain('<code class="font-mono text-ink">metadata.title</code>: must be at most 100 characters')
+    expect(refused).toContain('<code class="font-mono text-fg-neutral">metadata.title</code>: must be at most 100 characters')
     expect(draw(createElement(PreviewResult, { check: { kind: 'noPreview' } }))).toContain('This service does not check an import before storing it: the report comes after the import.')
     expect(draw(createElement(PreviewResult, { check: null }))).toBe('')
   })
@@ -192,9 +193,8 @@ describe('the variables tab', () => {
   it('lists the variables in their order, with up and down for each that can move and a name on every button', () => {
     const html = draw(createElement(VariablesEditor, { variables: [{ name: 'cluster', kind: 'cluster' }, { name: 'ns', kind: 'query', label: 'Namespace' }, { name: 'pod', kind: 'query' }], onChange: () => {}, cluster: 'c1' }))
     expect([...html.matchAll(/<button[^>]*aria-label="([^"]+)"[^>]*>/g)].map((m) => m[1]).slice(0, 4)).toEqual(['Move cluster up', 'Move cluster down', 'Edit cluster', 'Remove cluster'])
-    expect(html).toMatch(/<button type="button" class="[^"]*" disabled="" aria-label="Move cluster up"/)
-    expect(html).toMatch(/<button type="button" class="[^"]*" disabled="" aria-label="Move pod down"/)
-    expect(html).not.toMatch(/disabled="" aria-label="Move ns (up|down)"/)
+    const off = (html.match(/<button[^>]*>/g) ?? []).filter((b) => b.includes('disabled=""')).map((b) => /aria-label="(Move [^"]+)"/.exec(b)?.[1]).filter(Boolean)
+    expect(off).toEqual(['Move cluster up', 'Move pod down'])
     expect(html).toContain('<caption class="sr-only">Variables</caption>')
   })
 })
@@ -206,7 +206,7 @@ describe('the settings tab', () => {
     expect(html).toMatch(/readOnly=""|readonly=""/)
     expect(html.match(/<button[^>]*disabled=""[^>]*data-testid="settings-visibility-/g)).toHaveLength(2)
     expect(html).toContain('Only the dashboard&#x27;s owner changes this.')
-    expect(html).toMatch(/data-testid="settings-cluster-kept" value="prod"/)
+    expect(html).toMatch(/data-testid="settings-cluster-kept"[^>]* value="prod"/)
     expect(html).not.toContain('data-testid="settings-cluster"')
   })
 
@@ -215,7 +215,7 @@ describe('the settings tab', () => {
     const input = /<input[^>]*data-testid="settings-name"[^>]*>/.exec(html)?.[0] ?? ''
     expect(input).toContain('aria-invalid="true"')
     const describedBy = /aria-describedby="([^"]+)"/.exec(input)?.[1].split(' ') ?? []
-    expect(describedBy.some((id) => html.includes(`id="${id}" class="text-xs text-notice-text-failed" data-testid="field-problem">Lower-case letters, digits and dashes, at most 63.`))).toBe(true)
+    expect(describedBy.some((id) => html.includes(`id="${id}" class="text-xs text-fg-critical" data-testid="field-problem">Lower-case letters, digits and dashes, at most 63.`))).toBe(true)
   })
 })
 

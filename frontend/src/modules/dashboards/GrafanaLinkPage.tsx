@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link as RouterLink, Navigate, useLocation, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 
+import { LinkButton } from '@/components/ui/LinkButton'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
 import { errorText } from './variableState'
@@ -28,23 +29,23 @@ export default function GrafanaLinkPage() {
   const state = found.isError ? (unreadableState((found.error as { response?: { status?: number } } | null)?.response?.status) === 'refused' ? 'refused' : 'failed') : picked && 'choose' in picked ? 'choose' : goPath ? null : 'not_found'
   const reason = found.isError ? errorText(found.error) : ''
   useAIContext(!found.isPending && state ? grafanaLinkLayer(uid, state, reason, picked && 'choose' in picked ? picked.choose.length : 0) : null, [uid, found.isPending, state, reason, picked && 'choose' in picked ? picked.choose.length : 0])
-  if (found.isPending) return <p className="text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
-  if (found.isError) return <p className="text-sm text-notice-text-failed" role="status" data-testid="dashboard-grafana-link-failed">{t('dashboards.view.linkedLookupFailed', { reason })}</p>
+  if (found.isPending) return <p className="text-sm text-fg-neutral-muted" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
+  if (found.isError) return <p className="text-sm text-fg-critical" role="status" data-testid="dashboard-grafana-link-failed">{t('dashboards.view.linkedLookupFailed', { reason })}</p>
   if (goPath) return <Navigate to={goPath} replace />
   if (picked && 'choose' in picked) {
     return (
       <div className="flex flex-col gap-2 text-sm" data-testid="dashboard-grafana-link-choose">
-        <p className="text-ink">{t('dashboards.view.linkedChoose')}</p>
+        <p className="text-fg-neutral">{t('dashboards.view.linkedChoose')}</p>
         <ul className="flex flex-col gap-1">
           {picked.choose.map((d) => (
             <li key={d.id}>
-              <RouterLink to={storedDashboardPath(d.id, query) ?? `/dashboards/${d.id}`} className="link-button" data-testid="dashboard-grafana-link-choice">{d.title}</RouterLink>
-              <span className="text-xs text-slate-400"> · {d.scope.cluster} · {formatTime(d.updated_at)}</span>
+              <LinkButton to={storedDashboardPath(d.id, query) ?? `/dashboards/${d.id}`} data-testid="dashboard-grafana-link-choice">{d.title}</LinkButton>
+              <span className="text-xs text-fg-neutral-muted"> · {d.scope.cluster} · {formatTime(d.updated_at)}</span>
             </li>
           ))}
         </ul>
       </div>
     )
   }
-  return <p className="text-sm text-notice-text-failed" role="status" data-testid="dashboard-grafana-link-missing">{t('dashboards.view.linkedNotFound')}</p>
+  return <p className="text-sm text-fg-critical" role="status" data-testid="dashboard-grafana-link-missing">{t('dashboards.view.linkedNotFound')}</p>
 }

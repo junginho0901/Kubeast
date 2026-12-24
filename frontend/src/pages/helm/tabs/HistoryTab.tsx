@@ -1,12 +1,17 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { History as HistoryIcon, Loader2 } from 'lucide-react'
+import { History as HistoryIcon } from '@/components/ui/icons'
 import { api } from '@/services/api'
 import { usePermission } from '@/hooks/usePermission'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { usePagedItems } from '@/hooks/usePagedItems'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
 import { formatTime, utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
 import { classifyReadFailure } from '@/utils/aiContext/readFailure'
@@ -14,6 +19,7 @@ import { forbiddenResourceFromUrl } from '@/utils/forbiddenResource'
 import RollbackModal from '../modals/RollbackModal'
 import RevisionDetailModal from '../modals/RevisionDetailModal'
 import { openOnPress } from '@/components/openOnPress'
+import { Card } from '@/components/ui/Card'
 
 export default function HistoryTab({
   namespace,
@@ -49,11 +55,7 @@ export default function HistoryTab({
   const current = !releaseNotReadAgain ? currentRevision : newest !== undefined && newest >= currentRevision ? newest : null
 
   if (historyQuery.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-10 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
-      </div>
-    )
+    return <LoadingSection size={24} />
   }
 
   // a read that failed is not a release with no history: its reason, as a list says it, and a refusal as the lists say
@@ -61,16 +63,18 @@ export default function HistoryTab({
   if (historyQuery.isError && !historyQuery.data) {
     const refused = classifyReadFailure(historyQuery.error).refused
     return (
-      <p role="alert" data-testid={refused ? 'helm-history-refused' : 'helm-history-read-failed'} className="text-sm text-red-400 break-words">
-        {refused
+      <ResultSection size="small"
+        tone="critical"
+        data-testid={refused ? 'helm-history-refused' : 'helm-history-read-failed'}
+        title={refused
           ? t('common.forbiddenEmpty', { defaultValue: 'You do not have permission to view {{resource}} in this cluster.', resource: forbiddenResourceFromUrl('/cluster/helm/releases') })
           : t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(historyQuery.error) })}
-      </p>
+      />
     )
   }
 
   if (items.length === 0) {
-    return <div className="text-sm text-slate-400">{t('helmReleaseDetail.history.empty')}</div>
+    return <ResultSection size="small" title={t('helmReleaseDetail.history.empty')} />
   }
 
   const canRollback = has('resource.helm.rollback')
@@ -78,14 +82,14 @@ export default function HistoryTab({
   return (
     <>
       {current === null && canRollback && (
-        <p role="status" data-testid="helm-rollback-off" className="shrink-0 text-sm text-amber-300 break-words">
+        <p role="status" data-testid="helm-rollback-off" className="shrink-0 text-sm text-fg-warning-contrast break-words">
           {t('helmReleaseDetail.history.rollbackOff')}
         </p>
       )}
-      <div ref={containerRef} className="card p-0! flex-1 min-h-0 flex flex-col overflow-hidden">
+      <Card ref={containerRef} fill padding="none" className="overflow-hidden">
         <div ref={bodyRef} className="overflow-auto flex-1 min-h-0">
-        <table className="w-full text-sm">
-          <thead ref={theadRef} className="bg-slate-800 text-slate-400 text-left">
+        <Table>
+          <TableHead ref={theadRef} className="bg-bg-layer-default text-left">
             <tr>
               <th className="px-3 py-2">{t('helmReleaseDetail.history.col.revision', 'Revision')}</th>
               <th className="px-3 py-2">{t('helmReleaseDetail.history.col.status', 'Status')}</th>
@@ -95,36 +99,36 @@ export default function HistoryTab({
               <th className="px-3 py-2">{t('helmReleaseDetail.history.col.description', 'Description')}</th>
               <th className="px-3 py-2 w-px" />
             </tr>
-          </thead>
-          <tbody className="bg-slate-900/40 divide-y divide-hairline">
+          </TableHead>
+          <TableBody>
             {paged.map((h, idx) => {
               const isCurrent = h.revision === current
               return (
                 <tr
                   key={h.revision}
                   ref={idx === 0 ? firstRowRef : undefined}
-                  className="hover:bg-slate-800/60 cursor-pointer"
+                  className="hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => setInspectTarget(h.revision))}
                 >
-                  <td className="px-3 py-2 text-ink font-medium">
+                  <td className="px-3 py-2 text-fg-neutral font-medium">
                     {h.revision}
                     {isCurrent && (
-                      <span className="badge badge-info ml-2">
+                      <Badge tone="informative" className="ml-2">
                         {t('helmReleaseDetail.history.current')}
-                      </span>
+                      </Badge>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-slate-300">{h.status}</td>
-                  <td className="px-3 py-2 text-slate-300">{h.chartVersion}</td>
-                  <td className="px-3 py-2 text-slate-300">{h.appVersion}</td>
-                  <td className="px-3 py-2 text-slate-400 whitespace-nowrap" title={utcTitle(h.updated)}>
+                  <td className="px-3 py-2 text-fg-neutral">{h.status}</td>
+                  <td className="px-3 py-2 text-fg-neutral">{h.chartVersion}</td>
+                  <td className="px-3 py-2 text-fg-neutral">{h.appVersion}</td>
+                  <td className="px-3 py-2 text-fg-neutral-muted whitespace-nowrap" title={utcTitle(h.updated)}>
                     {formatTime(h.updated)}
                   </td>
-                  <td className="px-3 py-2 text-slate-300">{h.description}</td>
+                  <td className="px-3 py-2 text-fg-neutral">{h.description}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     {!isCurrent && canRollback && (
-                      <button
-                        type="button"
+                      <ActionButton
+                        size="xsmall"
                         data-testid={`helm-rollback-${h.revision}`}
                         disabled={current === null}
                         title={current === null ? t('helmReleaseDetail.history.rollbackOff') : undefined}
@@ -134,21 +138,20 @@ export default function HistoryTab({
                           e.stopPropagation()
                           setRollbackTarget(h.revision)
                         }}
-                        className="btn-row text-amber-300"
+                        prefixIcon={<HistoryIcon className="w-3 h-3" />}
                       >
-                        <HistoryIcon className="w-3 h-3" />
                         {t('helmReleaseDetail.rollback.button')}
-                      </button>
+                      </ActionButton>
                     )}
                   </td>
                 </tr>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         </div>
         <ListPager columnsId="helm/release-history" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="helm-history-pager" />
-      </div>
+      </Card>
 
       {rollbackTarget !== null && (
         <RollbackModal

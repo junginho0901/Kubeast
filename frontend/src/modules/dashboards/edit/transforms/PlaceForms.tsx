@@ -30,8 +30,8 @@ function Choice({ label, value, options, onChange, testId }: { label: string; va
   const all = value && !options.some((o) => o.value === value) ? [{ value, label: value }, ...options] : options
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-semibold text-ink">{label}</span>
-      <FieldSelect value={value} onChange={onChange} ariaLabel={label} testId={testId} placeholder={label} options={all} />
+      <span className="text-xs font-semibold text-fg-neutral">{label}</span>
+      <FieldSelect size="small" value={value} onChange={onChange} ariaLabel={label} testId={testId} placeholder={label} options={all} />
     </div>
   )
 }
@@ -53,7 +53,7 @@ export function FieldLookupForm({ row, onChange, fields }: FormProps) {
     <div className="flex flex-col gap-2" data-testid="xform-fieldlookup">
       <Choice label={t('dashboards.edit.xform.lkField')} value={str(o.lookupField)} options={named(fields)} onChange={(v) => onChange(patchOptions(row, { lookupField: v }))} testId="xform-lookup-field" />
       <GazetteerChoice value={o.gazetteer} onChange={(v) => onChange(patchOptions(row, { gazetteer: v }))} />
-      <p className="text-xs text-slate-400">{t('dashboards.edit.xform.lkAbout')}</p>
+      <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.xform.lkAbout')}</p>
     </div>
   )
 }
@@ -68,7 +68,7 @@ function LocationFields({ location, set, fields, testId, label }: { location: Op
   )
   return (
     <div className="flex flex-col gap-2" role="group" aria-label={label || t('dashboards.edit.xform.spMode')}>
-      {label && <p className="text-xs font-semibold text-ink">{label}</p>}
+      {label && <p className="text-xs font-semibold text-fg-neutral">{label}</p>}
       <Choice label={t('dashboards.edit.xform.spMode')} value={mode} options={words(MODES)} onChange={(v) => set({ mode: v })} testId={`${testId}-mode`} />
       {mode === 'coords' && <>{fieldChoice('latitude', t('dashboards.edit.xform.spLat'))}{fieldChoice('longitude', t('dashboards.edit.xform.spLon'))}</>}
       {mode === 'geohash' && fieldChoice('geohash', t('dashboards.edit.xform.spGeohash'))}
@@ -95,7 +95,7 @@ export function SpatialForm({ row, onChange, fields }: FormProps) {
       {action === 'modify' && <Choice label={t('dashboards.edit.xform.spOperation')} value={op} options={words(MODIFY_OPS)} onChange={(v) => onChange(patchOptions(row, { modify: { ...rec(o.modify), op: v } }))} testId="xform-spatial-op" />}
       <LocationFields location={source} set={setSource} fields={fields} testId="xform-spatial" label={builder ? 'Source' : ''} />
       {builder && <LocationFields location={target} set={setTarget} fields={fields} testId="xform-target" label="Target" />}
-      <p className="text-xs text-slate-400">{t(`dashboards.edit.xform.${action === 'calculate' ? 'spCalcAbout' : builder ? 'spLineAbout' : action === 'modify' ? 'spModifyAbout' : 'spPrepareAbout'}`)}</p>
+      <p className="text-xs text-fg-neutral-muted">{t(`dashboards.edit.xform.${action === 'calculate' ? 'spCalcAbout' : builder ? 'spLineAbout' : action === 'modify' ? 'spModifyAbout' : 'spPrepareAbout'}`)}</p>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-// What a showing tooltip does when the page changes under it (components/TitleTooltip.tsx).
+// What a showing tooltip does when the page changes under it (components/ui/Tooltip.tsx).
 
 export const OFF_ATTRIBUTES = ['disabled', 'aria-disabled']
 

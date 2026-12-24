@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -45,8 +45,8 @@ describe('the route step\'s card', () => {
     expect(html).toContain('1 Services, 1 HTTPRoutes, 0 Ingresses')
     expect(html).toContain('HTTPRoute shop lists no hostnames')
     expect(html).toContain('Gateway edge is not programmed (AddressNotAssigned).')
-    expect(html).toMatch(/data-severity="problem"[^>]*class="text-xs text-red-300"/)
-    expect(html).toMatch(/data-severity="note"[^>]*class="text-xs text-amber-300"/)
+    expect(html).toMatch(/data-severity="problem"[^>]*class="text-xs text-fg-critical-contrast"/)
+    expect(html).toMatch(/data-severity="note"[^>]*class="text-xs text-fg-warning-contrast"/)
     expect(html).toContain('7 reads of the cluster, as you')
     expect(html).not.toContain('guided-routes-clear')
     expect(html).not.toContain('guided-say')

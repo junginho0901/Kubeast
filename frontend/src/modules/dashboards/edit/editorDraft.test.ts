@@ -28,6 +28,8 @@ vi.mock('./VariablesEditor', () => ({ default: () => null }))
 vi.mock('./SettingsEditor', () => ({ default: () => null }))
 vi.mock('../ai/draft/DraftBox', () => ({ default: () => null }))
 
+import { Field } from '@/components/ui/Field'
+import { Tabs } from '@/components/ui/Tabs'
 import type { DashboardEnvelope } from '../model'
 import DraftBox from '../ai/draft/DraftBox'
 import DashboardEditor from './DashboardEditor'
@@ -56,6 +58,9 @@ afterEach(() => {
 const draw = () => fakeRender(() => DashboardEditor({ envelope: null }))
 const byId = (tree: unknown, id: string) => elementsOf(tree, (p) => p['data-testid'] === id)[0] as El | undefined
 const one = (tree: unknown, type: unknown) => elementsOf(tree, (_p, t) => t === type)[0] as El | undefined
+// ui/Tabs draws its buttons from a list, and ui/Field draws its input from a function
+const openLayout = (tree: unknown) => call(one(tree, Tabs)!, 'onValueChange', 'layout')
+const messageBox = (tree: unknown) => byId((one(tree, Field)!.props.children as (ids: object) => unknown)({ id: 'f' }), 'editor-message')!
 const order = (tree: unknown) => elementsOf(tree, () => true)
 
 const drafted: DashboardEnvelope = {
@@ -73,7 +78,7 @@ const drafted: DashboardEnvelope = {
 
 describe('the start buttons of a new dashboard with no panel', () => {
   it('are the two ways Templates and Grafana JSON on the layout tab of a new dashboard', () => {
-    call(byId(draw(), 'editor-tab-layout')!, 'onClick')
+    openLayout(draw())
     const tree = draw()
     expect(byId(tree, 'editor-start-templates')).toBeDefined()
     expect(byId(tree, 'editor-start-import')).toBeDefined()
@@ -81,7 +86,7 @@ describe('the start buttons of a new dashboard with no panel', () => {
 
   it('are not there for a person who may not change dashboards (a grant limited to namespaces)', () => {
     ai.me = { ...FULL, cluster_namespaces: { c1: ['prod'] } }
-    call(byId(draw(), 'editor-tab-layout')!, 'onClick')
+    openLayout(draw())
     expect(byId(draw(), 'editor-start')).toBeUndefined()
   })
 
@@ -101,7 +106,7 @@ describe('the AI box on a new dashboard', () => {
     const tree = draw()
     const all = order(tree)
     const box = one(tree, DraftBox)
-    const tabs = all.find((e) => e.props.role === 'tablist')
+    const tabs = one(tree, Tabs)
     expect(box).toBeDefined()
     expect(all.indexOf(box!)).toBeLessThan(all.indexOf(tabs!))
   })
@@ -115,7 +120,7 @@ describe('the AI box on a new dashboard', () => {
   it('puts the draft in as one AI change, which one Undo takes out and the box comes back', () => {
     call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
     const tree = draw()
-    expect(byId(tree, 'editor-tab-layout')!.props['aria-selected']).toBe(true)
+    expect(one(tree, Tabs)!.props.value).toBe('layout')
     expect(Object.keys(one(tree, LayoutEditor)!.props.panels as object)).toEqual(['a', 'b'])
     expect(byId(tree, 'editor-undo')!.props['data-by']).toBe('ai')
     expect(one(tree, DraftBox)).toBeUndefined()
@@ -131,7 +136,7 @@ describe('the AI box on a new dashboard', () => {
     call(byId(draw(), 'editor-save')!, 'onClick')
     const tree = draw()
     expect(byId(tree, 'save-ai-draft')).toBeDefined()
-    expect(byId(tree, 'editor-message')!.props.value).toBe('dashboards.ai.draft.saveMessage')
+    expect(messageBox(tree).props.value).toBe('dashboards.ai.draft.saveMessage')
   })
 
   it('keeps the card id in the tab draft and a restored tab draft still names it in the Save dialog', () => {
@@ -146,7 +151,7 @@ describe('the AI box on a new dashboard', () => {
     call(byId(draw(), 'editor-save')!, 'onClick')
     const dialog = draw()
     expect(byId(dialog, 'save-ai-draft')).toBeDefined()
-    expect(byId(dialog, 'editor-message')!.props.value).toBe('dashboards.ai.draft.saveMessage')
+    expect(messageBox(dialog).props.value).toBe('dashboards.ai.draft.saveMessage')
   })
 
   it('a tab draft with no card id gives no AI line in the Save dialog', () => {

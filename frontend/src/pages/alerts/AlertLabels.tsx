@@ -6,18 +6,18 @@ export function AlertLabels({ labels, annotations }: { labels: Record<string, st
   const tr = (key: string, fallback: string) => t(key, { defaultValue: fallback })
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold text-slate-400">{tr('alertInbox.section.labels', 'Labels and annotations')}</h3>
+      <h3 className="mb-2 text-label-title text-fg-neutral-muted">{tr('alertInbox.section.labels', 'Labels and annotations')}</h3>
       <div className="grid gap-3 md:grid-cols-2">
-        <dl className="border-t border-hairline py-2 text-xs" data-testid="alert-labels">
+        <dl className="border-t border-stroke-neutral-muted py-2 text-xs" data-testid="alert-labels">
           {Object.entries(labels).map(([k, v]) => (
-            <div key={k} className="flex gap-2 py-0.5"><dt className="w-[110px] shrink-0 break-all text-slate-500">{k}</dt><dd className="min-w-0 break-all font-mono text-slate-200">{v || '-'}</dd></div>
+            <div key={k} className="flex gap-2 py-0.5"><dt className="w-[110px] shrink-0 break-all text-fg-neutral-subtle">{k}</dt><dd className="min-w-0 break-all font-mono text-fg-neutral">{v || '-'}</dd></div>
           ))}
         </dl>
-        <dl className="border-t border-hairline py-2 text-xs">
+        <dl className="border-t border-stroke-neutral-muted py-2 text-xs">
           {Object.entries(annotations).map(([k, v]) => (
-            <div key={k} className="flex gap-2 py-0.5"><dt className="w-[110px] shrink-0 break-all text-slate-500">{k}</dt><dd className="min-w-0 break-words text-slate-200">{v || '-'}</dd></div>
+            <div key={k} className="flex gap-2 py-0.5"><dt className="w-[110px] shrink-0 break-all text-fg-neutral-subtle">{k}</dt><dd className="min-w-0 break-words text-fg-neutral">{v || '-'}</dd></div>
           ))}
-          {Object.keys(annotations).length === 0 && <div className="text-slate-500">{tr('common.none', 'None')}</div>}
+          {Object.keys(annotations).length === 0 && <div className="text-fg-neutral-subtle">{tr('common.none', 'None')}</div>}
         </dl>
       </div>
     </section>

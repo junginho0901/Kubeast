@@ -1,20 +1,18 @@
 import { createElement, type FunctionComponent } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import en from '../../i18n/locales/en.json'
+import type { PopoverProps } from '@/components/ui/Popover'
 import ResourceTypePicker from './ResourceTypePicker'
 import SearchSettings from './SearchSettings'
 
-// The Advanced Search toolbar's panels that close on a press outside close on Escape too (usePanelEscape, whose
-// behaviour useDismiss.test.ts holds): each panel hands it its open state, its setter and its button's ref.
-const calls = vi.hoisted(() => [] as unknown[][])
-vi.mock('@/hooks/useDismiss', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/hooks/useDismiss')>()),
-  usePanelEscape: (...args: unknown[]) => { calls.push(args) },
-}))
+// The Advanced Search toolbar's panels that close on a press outside close on Escape too: each is the shared Popover
+// (which does both), handed its open state, its closer and its button's ref.
+const calls = vi.hoisted(() => [] as PopoverProps[])
+vi.mock('@/components/ui/Popover', () => ({ default: (props: PopoverProps) => { calls.push(props); return null } }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -29,13 +27,13 @@ describe('Advanced Search toolbar panels on Escape', () => {
   it.each([
     ['Select resources', () => render(ResourceTypePicker, { selected: new Set<string>(), onChange: () => {} })],
     ['Settings', () => render(SearchSettings, { maxItemsPerResource: 10000, setMaxItemsPerResource: () => {}, refetchIntervalMs: 0, setRefetchIntervalMs: () => {} })],
-  ])('%s hands its closed state, its button and its setter to usePanelEscape', (name, draw) => {
+  ])('%s hands its closed state, its button and its closer to Popover', (name, draw) => {
     const html = draw()
     expect(html).toContain(name)
     expect(calls).toHaveLength(1)
-    const [open, opener, setOpen] = calls[0]
+    const { open, anchorRef, onClose } = calls[0]
     expect(open).toBe(false)
-    expect(opener).toEqual({ current: null })
-    expect(typeof setOpen).toBe('function')
+    expect(anchorRef).toEqual({ current: null })
+    expect(typeof onClose).toBe('function')
   })
 })

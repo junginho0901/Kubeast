@@ -7,10 +7,9 @@
 // 모두 sortable. min-w-[1120px]. HTTPRoutes 와 동일 layout.
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { GRPCRouteInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import {
   formatAge,
@@ -18,10 +17,8 @@ import {
   grpcRouteToRawJson,
   type SortKey,
 } from './grpcRouteHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -86,54 +83,46 @@ export function GRPCRouteTable({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1120px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1120} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('grpcRoutesPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
+                <Th low className="w-[170px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                  {tr('grpcRoutesPage.table.namespace', 'Namespace')}
+                </Th>
               )}
-              <th className="text-left py-3 px-4 w-[230px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('grpcRoutesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[260px] cursor-pointer" {...sortHead('hostnames')}>
-                <SortButton>{tr('grpcRoutesPage.table.hostnames', 'Hostnames')}{renderSortIcon('hostnames')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('parents')}>
-                <SortButton>{tr('grpcRoutesPage.table.parentRefs', 'Parent refs')}{renderSortIcon('parents')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('rules')}>
-                <SortButton>{tr('grpcRoutesPage.table.rules', 'Rules')}{renderSortIcon('rules')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('backends')}>
-                <SortButton>{tr('grpcRoutesPage.table.backendRefs', 'Backend refs')}{renderSortIcon('backends')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('grpcRoutesPage.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('grpcRoutesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th className="w-[230px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                {tr('grpcRoutesPage.table.name', 'Name')}
+              </Th>
+              <Th className="w-[260px]" data-col="hostnames" sort={sortKey === 'hostnames' && sortDir} onSort={() => handleSort('hostnames')}>
+                {tr('grpcRoutesPage.table.hostnames', 'Hostnames')}
+              </Th>
+              <Th className="w-[130px]" data-col="parents" sort={sortKey === 'parents' && sortDir} onSort={() => handleSort('parents')}>
+                {tr('grpcRoutesPage.table.parentRefs', 'Parent refs')}
+              </Th>
+              <Th className="w-[110px]" data-col="rules" sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')}>
+                {tr('grpcRoutesPage.table.rules', 'Rules')}
+              </Th>
+              <Th className="w-[130px]" data-col="backends" sort={sortKey === 'backends' && sortDir} onSort={() => handleSort('backends')}>
+                {tr('grpcRoutesPage.table.backendRefs', 'Backend refs')}
+              </Th>
+              <Th className="w-[150px]" data-col="status" sort={sortKey === 'status' && sortDir} onSort={() => handleSort('status')}>
+                {tr('grpcRoutesPage.table.status', 'Status')}
+              </Th>
+              <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                {tr('grpcRoutesPage.table.age', 'Age')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedGRPCRoutes.map((item, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${item.namespace}/${item.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'GRPCRoute',
                   name: item.name,
@@ -142,7 +131,7 @@ export function GRPCRouteTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={item.namespace}><span className="block truncate">{item.namespace}</span></td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{formatHostnames(item)}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{item.parent_refs_count || 0}</td>
                 <td className="py-3 px-4 text-xs font-mono">{item.rule_count || 0}</td>
@@ -151,27 +140,17 @@ export function GRPCRouteTable({
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(item.created_at)}</td>
               </tr>
             ))}
-            {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 8 : 7} label={tr('common.loading', 'Loading…')} />}
 
             {sortedGRPCRoutesLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="grpcroutes" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedGRPCRoutes.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedGRPCRoutes.length - (isLoading ? 5 : 0)} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="gateway/grpcroutes" currentPage={currentPage} totalPages={totalPages} total={sortedGRPCRoutesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

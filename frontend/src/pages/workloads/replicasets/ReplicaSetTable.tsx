@@ -5,11 +5,8 @@
 // 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { ReplicaSetInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   formatAge,
   getReplicaSetStatusColor,
@@ -18,10 +15,12 @@ import {
   type SortKey,
 } from './replicaSetHelpers'
 import { workloadStatusLabel, workloadStatusTitle } from '@/utils/workloadStatus'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -87,59 +86,32 @@ export function ReplicaSetTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1480px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1480} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('replicasets.table.namespace', 'Namespace')}</th>}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('replicasets.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('current')}>
-                <SortButton>{tr('replicasets.table.current', 'Current')}{renderSortIcon('current')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('desired')}>
-                <SortButton>{tr('replicasets.table.desired', 'Desired')}{renderSortIcon('desired')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('ready')}>
-                <SortButton>{tr('replicasets.table.ready', 'Ready')}{renderSortIcon('ready')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('available')}>
-                <SortButton>{tr('replicasets.table.available', 'Available')}{renderSortIcon('available')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('replicasets.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('containers')}>
-                <SortButton>{tr('replicasets.table.containers', 'Containers')}{renderSortIcon('containers')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[230px] cursor-pointer" {...sortHead('images')}>
-                <SortButton>{tr('replicasets.table.images', 'Images')}{renderSortIcon('images')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('selector')}>
-                <SortButton>{tr('replicasets.table.selector', 'Selector')}{renderSortIcon('selector')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[160px]">{tr('replicasets.table.owner', 'Owner')}</th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('replicasets.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              {showNamespaceColumn && <Th data-col="namespace" low width={140}>{tr('replicasets.table.namespace', 'Namespace')}</Th>}
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('replicasets.table.name', 'Name')}</Th>
+              <Th width={90} {...sortHead('current')} sort={sortKey === 'current' && sortDir}>{tr('replicasets.table.current', 'Current')}</Th>
+              <Th width={90} {...sortHead('desired')} sort={sortKey === 'desired' && sortDir}>{tr('replicasets.table.desired', 'Desired')}</Th>
+              <Th width={90} {...sortHead('ready')} sort={sortKey === 'ready' && sortDir}>{tr('replicasets.table.ready', 'Ready')}</Th>
+              <Th width={100} {...sortHead('available')} sort={sortKey === 'available' && sortDir}>{tr('replicasets.table.available', 'Available')}</Th>
+              <Th width={130} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('replicasets.table.status', 'Status')}</Th>
+              <Th width={220} {...sortHead('containers')} sort={sortKey === 'containers' && sortDir}>{tr('replicasets.table.containers', 'Containers')}</Th>
+              <Th width={230} className="col-optional" {...sortHead('images')} sort={sortKey === 'images' && sortDir}>{tr('replicasets.table.images', 'Images')}</Th>
+              <Th width={180} className="col-optional" {...sortHead('selector')} sort={sortKey === 'selector' && sortDir}>{tr('replicasets.table.selector', 'Selector')}</Th>
+              <Th width={160} className="col-optional">{tr('replicasets.table.owner', 'Owner')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('replicasets.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedReplicaSets.map((rs, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${rs.namespace}/${rs.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'ReplicaSet',
                   name: rs.name,
@@ -148,12 +120,12 @@ export function ReplicaSetTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={rs.namespace}>{rs.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{rs.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{rs.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{rs.current_replicas ?? 0}</td>
                 <td className="py-3 px-4 text-xs font-mono">{rs.replicas ?? 0}</td>
                 <td className="py-3 px-4 text-xs font-mono">{rs.ready_replicas ?? 0}</td>
                 <td className="py-3 px-4 text-xs font-mono">{rs.available_replicas ?? 0}</td>
-                <td className="py-3 px-4"><span className={`badge ${getReplicaSetStatusColor(rs.status)}`} title={workloadStatusTitle(rs.status)}>{workloadStatusLabel(tr, rs.status)}</span></td>
+                <td className="py-3 px-4"><Badge tone={getReplicaSetStatusColor(rs.status)} title={workloadStatusTitle(rs.status)}>{workloadStatusLabel(tr, rs.status)}</Badge></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{(rs.containers || []).join(', ') || '-'}</span></td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{(rs.images || [rs.image]).filter(Boolean).join(', ') || '-'}</span></td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{Object.entries(rs.selector || {}).map(([k, v]) => `${k}=${v}`).join(', ') || '-'}</span></td>
@@ -162,26 +134,18 @@ export function ReplicaSetTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 12 : 11} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={showNamespaceColumn ? 12 : 11} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedReplicaSetsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 12 : 11} resource="replicasets" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedReplicaSets.length} columnCount={11 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedReplicaSets.length} columnCount={11 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="workloads/replicasets" currentPage={currentPage} totalPages={totalPages} total={sortedReplicaSetsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

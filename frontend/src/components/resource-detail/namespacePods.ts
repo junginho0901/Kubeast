@@ -1,6 +1,7 @@
 import { podWindowBadge } from '@/pages/dashboard/modals/podWindowBadge'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { notRunningFirst, podCounts } from '@/utils/aiContext/podCounts'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export interface NamespacePodRow {
   name: string
@@ -13,7 +14,7 @@ export interface NamespacePodRow {
 }
 
 // The Namespace window's Pods table says what the Pods list says of a pod, in its colour; the phase stays on hover.
-export function namespacePodBadge(pod: NamespacePodRow, tr?: Parameters<typeof podWindowBadge>[1]): { text: string; badge: string; title?: string } {
+export function namespacePodBadge(pod: NamespacePodRow, tr?: Parameters<typeof podWindowBadge>[1]): { text: string; badge: Tone; title?: string } {
   const { text, badge, title } = podWindowBadge(pod, tr)
   return { text, badge, title }
 }

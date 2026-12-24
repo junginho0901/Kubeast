@@ -71,7 +71,7 @@ test.describe('the Pods list footer', () => {
     try {
       await page.goto('/workloads/pods?cluster=self')
       await expect.poll(held.held, { message: 'the first read is held' }).toBeGreaterThan(0)
-      await expect(page.locator('main tbody').first()).toContainText('Loading...')
+      await expect(page.locator('main tbody').first()).toContainText('Loading…')
       await expect(page.getByTestId('list-pager')).toContainText(NOT_COUNTED)
     } finally {
       await held.release()

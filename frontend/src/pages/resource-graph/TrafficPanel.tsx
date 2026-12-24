@@ -1,6 +1,9 @@
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
+import PanelFrame from '@/components/ui/PanelFrame'
+import { X } from '@/components/ui/icons'
 import { usePanelEscape } from '@/hooks/useDismiss'
 import { modalOpen } from '@/hooks/useModalStack'
 import type { TrafficEnd, TrafficLine, TrafficResult } from '@/services/api'
@@ -36,23 +39,21 @@ export function TrafficPanel({ line, result, opener, titleRef, onClose, onWhy, o
   const win = relay ? result.since ?? '' : result.range ?? ''
   const end = (e: TrafficEnd) => (
     <span className="min-w-0">
-      {e.kind && <span className="text-slate-400 mr-1">{e.kind}</span>}
-      <span className="font-mono text-ink break-all">{endText(e)}</span>
+      {e.kind && <span className="text-fg-neutral-muted mr-1">{e.kind}</span>}
+      <span className="font-mono text-fg-neutral break-all">{endText(e)}</span>
     </span>
   )
   return (
-    <div className="dialog absolute top-3 right-3 bottom-3 z-20 w-[360px] max-w-[calc(100%-24px)] overflow-y-auto p-4 text-sm break-words" data-testid="traffic-panel">
+    <PanelFrame place="float" className="absolute! top-3! right-3! bottom-3! z-20! w-[360px]! max-w-[calc(100%-24px)]! overflow-y-auto p-4 text-sm break-words" data-testid="traffic-panel">
       <div className="flex items-start justify-between gap-2 mb-2">
-        <h2 ref={titleRef} tabIndex={-1} className="rounded-md text-lg font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400" data-testid="traffic-panel-title">
+        <h2 ref={titleRef} tabIndex={-1} className="rounded-md text-section-title text-fg-neutral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus-ring" data-testid="traffic-panel-title">
           {tr('resourceGraph.traffic.panelTitle', 'Traffic')}
         </h2>
-        <button type="button" onClick={closeToLine} className="btn-icon hit-area-40" aria-label={tr('common.close', 'Close')} data-testid="traffic-panel-close">
-          <X className="w-4 h-4" />
-        </button>
+        <IconButton onClick={closeToLine} hitArea aria-label={tr('common.close', 'Close')} data-testid="traffic-panel-close" icon={<X className="h-4 w-4" />} />
       </div>
       <div className="space-y-1 mb-3">
-        <div className="flex gap-1.5"><span className="text-slate-500 w-10 shrink-0">{tr('resourceGraph.traffic.from', 'From')}</span>{end(line.from)}</div>
-        <div className="flex gap-1.5"><span className="text-slate-500 w-10 shrink-0">{tr('resourceGraph.traffic.to', 'To')}</span>{end(line.to)}</div>
+        <div className="flex gap-1.5"><span className="text-fg-neutral-subtle w-10 shrink-0">{tr('resourceGraph.traffic.from', 'From')}</span>{end(line.from)}</div>
+        <div className="flex gap-1.5"><span className="text-fg-neutral-subtle w-10 shrink-0">{tr('resourceGraph.traffic.to', 'To')}</span>{end(line.to)}</div>
       </div>
       <p className="mb-2" style={{ color: lineText[state] }} data-testid="traffic-panel-counts">
         {relay
@@ -60,45 +61,45 @@ export function TrafficPanel({ line, result, opener, titleRef, onClose, onWhy, o
           : tr('resourceGraph.traffic.countsMetrics', '{{allowed}} TCP connections opened · {{dropped}} packets dropped in the last {{w}}', { allowed: line.allowed, dropped: line.dropped, w: win })}
       </p>
       {(line.ports?.length ?? 0) > 0 && (
-        <p className="mb-2 text-slate-300"><span className="text-slate-500">{tr('resourceGraph.traffic.ports', 'Ports')}: </span>
+        <p className="mb-2 text-fg-neutral"><span className="text-fg-neutral-subtle">{tr('resourceGraph.traffic.ports', 'Ports')}: </span>
           <span className="font-mono" data-testid="traffic-panel-ports">{line.ports!.map((p) => `${p.protocol ?? ''} ${p.port ?? ''}`.trim()).join(', ')}</span>
         </p>
       )}
       {(line.reasons?.length ?? 0) > 0 && (
         <div className="mb-2">
-          <div className="text-slate-500">{tr('resourceGraph.traffic.reasons', 'Drop reasons')}</div>
-          <ul className="ml-3 list-disc list-inside text-slate-300" data-testid="traffic-panel-reasons">
+          <div className="text-fg-neutral-subtle">{tr('resourceGraph.traffic.reasons', 'Drop reasons')}</div>
+          <ul className="ml-3 list-disc list-inside text-fg-neutral" data-testid="traffic-panel-reasons">
             {line.reasons!.map((r) => <li key={r.reason}><span className="font-mono">{r.reason || '-'}</span> {r.count}</li>)}
           </ul>
         </div>
       )}
       {(line.denied_by?.length ?? 0) > 0 && (
-        <p className="mb-2 text-slate-300"><span className="text-slate-500">{tr('resourceGraph.traffic.deniedBy', 'Denied by')}: </span>
+        <p className="mb-2 text-fg-neutral"><span className="text-fg-neutral-subtle">{tr('resourceGraph.traffic.deniedBy', 'Denied by')}: </span>
           <span className="font-mono">{line.denied_by!.map((p) => (p.namespace ? `${p.namespace}/${p.name}` : p.name)).join(', ')}</span>
         </p>
       )}
-      {line.last && <p className="mb-2 text-slate-400">{tr('resourceGraph.traffic.last', 'Last seen {{time}}', { time: formatTime(line.last) })}</p>}
+      {line.last && <p className="mb-2 text-fg-neutral-muted">{tr('resourceGraph.traffic.last', 'Last seen {{time}}', { time: formatTime(line.last) })}</p>}
       <div className="flex flex-wrap gap-2 mb-3">
         {check && (
-          <button type="button" onClick={() => onWhy(check)} className="btn-row-danger" data-testid="traffic-panel-why">
+          <ActionButton variant="criticalWeak" size="xsmall" onClick={() => onWhy(check)} data-testid="traffic-panel-why">
             {tr('netdrops.why', 'Why?')}
-          </button>
+          </ActionButton>
         )}
         {[line.from, line.to].filter(openableEnd).map((e) => (
-          <button key={`${e.kind}/${e.namespace}/${e.name}`} type="button" onClick={() => onOpen(e)} className="btn-row max-w-full whitespace-normal text-left break-all" data-testid="traffic-panel-open">
+          <ActionButton key={`${e.kind}/${e.namespace}/${e.name}`} size="xsmall" onClick={() => onOpen(e)} className="max-w-full whitespace-normal text-left break-all" data-testid="traffic-panel-open">
             {tr('resourceGraph.traffic.open', 'Open {{name}}', { name: e.name })}
-          </button>
+          </ActionButton>
         ))}
       </div>
       {relay && (line.connections?.length ?? 0) > 0 && (
         <div>
-          <div className="text-slate-500 mb-1">{tr('resourceGraph.traffic.connections', 'Latest connections')}</div>
-          <ul className="divide-y divide-hairline text-xs" data-testid="traffic-panel-connections">
+          <div className="text-fg-neutral-subtle mb-1">{tr('resourceGraph.traffic.connections', 'Latest connections')}</div>
+          <ul className="divide-y divide-stroke-neutral-muted text-xs" data-testid="traffic-panel-connections">
             {line.connections!.map((g, i) => (
               <li key={i} className="py-2">
-                <div className="font-mono text-slate-200 break-all">{endLabel(g.source, '')} → {endLabel(g.destination, '')}{g.destination.port ? `:${g.destination.port}` : ''}</div>
-                <div className="text-slate-400">
-                  <span className={g.verdict === 'DROPPED' ? 'text-red-300' : g.verdict === 'AUDIT' ? 'text-amber-300' : 'text-emerald-300'}>{g.verdict}</span>
+                <div className="font-mono text-fg-neutral break-all">{endLabel(g.source, '')} → {endLabel(g.destination, '')}{g.destination.port ? `:${g.destination.port}` : ''}</div>
+                <div className="text-fg-neutral-muted">
+                  <span className={g.verdict === 'DROPPED' ? 'text-fg-critical-contrast' : g.verdict === 'AUDIT' ? 'text-fg-warning-contrast' : 'text-fg-positive-contrast'}>{g.verdict}</span>
                   {g.drop_reason ? ` ${g.drop_reason}` : ''} · {tr('resourceGraph.traffic.flowsCount', '{{n}} flows', { n: g.count + g.replies, count: g.count + g.replies })} · {formatTime(g.last)}
                 </div>
               </li>
@@ -106,13 +107,13 @@ export function TrafficPanel({ line, result, opener, titleRef, onClose, onWhy, o
           </ul>
         </div>
       )}
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-fg-neutral-subtle">
         {!relay
           ? tr('resourceGraph.traffic.aboutMetrics', "From the Hubble metrics in the cluster's Prometheus: TCP connections opened (SYN) and dropped packets. UDP traffic such as DNS is not counted.")
           : result.provider === 'calico'
             ? tr('resourceGraph.traffic.aboutCalico', "From Calico's Whisker: the flows Calico's Goldmane aggregated, read once and counted in packets. Each end's drawer shows its recent flows.")
             : tr('resourceGraph.traffic.aboutRelay', "From the cluster's Hubble Relay: the latest flows it keeps, read once. Each end's drawer shows its recent flows.")}
       </p>
-    </div>
+    </PanelFrame>
   )
 }

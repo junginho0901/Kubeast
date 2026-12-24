@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -27,12 +27,12 @@ describe('the line under a terminal says how to leave it by keyboard', () => {
   it('names Ctrl+M off a Mac and Ctrl+Shift+M on one, in English and Korean', () => {
     expect(hint('Win32', false).text).toBe('Tab and Esc go to the shell. Press Ctrl+M to move the focus with Tab instead.')
     expect(hint('MacIntel', false).text).toBe('Tab and Esc go to the shell. Press Ctrl+Shift+M to move the focus with Tab instead.')
-    expect(hint('Linux x86_64', false, 'ko').text).toBe('Tab과 Esc는 셸로 갑니다. Tab으로 초점을 옮기려면 Ctrl+M을 누르세요.')
+    expect(hint('Linux x86_64', false, 'ko').text).toBe('Tab과 Esc는 셸로 갑니다. Tab으로 초점을 옮기려면 Ctrl+M 키를 누르세요.')
   })
 
   it('says what Tab does after the switch, as a status a screen reader reads out', () => {
     expect(hint('Win32', true)).toEqual({ text: 'Tab moves the focus out of the terminal. Press Ctrl+M to send Tab to the shell again.', role: 'status' })
-    expect(hint('MacIntel', true, 'ko').text).toBe('Tab이 초점을 터미널 밖으로 옮깁니다. Tab을 다시 셸로 보내려면 Ctrl+Shift+M을 누르세요.')
+    expect(hint('MacIntel', true, 'ko').text).toBe('Tab이 초점을 터미널 밖으로 옮깁니다. Tab을 다시 셸로 보내려면 Ctrl+Shift+M 키를 누르세요.')
   })
 
   // The node shell and the pod exec are two components; Cluster View's Exec tab is the pod exec one.

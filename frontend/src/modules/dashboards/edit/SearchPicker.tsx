@@ -1,5 +1,8 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { CheckCircle, ChevronDown, Search } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { CheckCircle } from '@/components/ui/icons'
+import { FieldButton } from '@/components/ui/FieldButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { SuggestList, SuggestOption } from '@/components/ui/SuggestList'
 
 import { useDismiss } from '@/hooks/useDismiss'
 import { isImeKey } from '@/utils/ime'
@@ -101,75 +104,82 @@ export default function SearchPicker({
   let lastGroup: string | undefined
   return (
     <div className={`relative ${className}`} ref={box}>
-      <button
-        type="button"
+      <FieldButton
+        size="small"
         data-testid={testId}
         onClick={() => { if (disabled) return; setActive(0); setOpen(!open) }}
         aria-haspopup="listbox"
-        aria-expanded={open}
+        open={open}
         aria-label={closed === ariaLabel ? ariaLabel : `${ariaLabel}: ${closed}`}
         disabled={disabled}
-        className="field flex h-8 w-full items-center justify-between gap-2 text-xs disabled:cursor-not-allowed"
-      >
-        <span className={`truncate font-medium ${selected || value ? '' : 'text-slate-400'}`}>{closed}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
-      </button>
+        value={selected || value ? closed : ''}
+        placeholder={placeholder}
+      />
       {open && (
-        <div className="menu absolute left-0 top-full z-200 mt-2 w-max min-w-full max-w-[min(26rem,90vw)]">
-          <div className="relative border-b border-hairline p-2">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              ref={input}
-              value={text}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={keyDown}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-              aria-controls={listId}
-              aria-activedescendant={shown.length ? `${listId}-o${active}` : undefined}
-              spellCheck={false}
-              autoComplete="off"
-              className="field h-9 w-full pl-8 text-xs"
-              data-testid={testId ? `${testId}-search` : undefined}
-            />
-          </div>
-          <ul id={listId} role="listbox" aria-label={ariaLabel} className="max-h-64 overflow-y-auto py-1" data-list-bounded={`at most ${PICKER_ROWS} rows; the search narrows the rest`}>
-            {shown.map((item, i) => {
-              const head = item.group && item.group !== lastGroup && groupLabel ? groupLabel(item.group) : null
-              lastGroup = item.group
-              return (
-                <li key={`${item.group ?? ''}:${item.value}`} role="presentation">
-                  {head && <div className="menu-label pt-2">{head}</div>}
-                  <div
-                    id={`${listId}-o${i}`}
-                    role="option"
-                    aria-selected={item.value === value}
-                    onMouseDown={(e) => e.preventDefault()}
-                    // a move of the pointer, not a list scrolled under it by the keys
-                    onMouseMove={() => setActive(i)}
-                    onClick={() => choose(i)}
-                    data-highlighted={i === active}
-                    className="menu-item cursor-pointer items-start py-1.5 text-xs"
-                    data-testid={testId ? `${testId}-option` : undefined}
-                  >
-                    <span className="mt-0.5 w-4 shrink-0">{item.value === value && <CheckCircle className="h-4 w-4 text-primary-400" />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline gap-2">
-                        <span className="truncate font-mono">{item.label}</span>
-                        {item.hint && <span className="shrink-0 text-xs text-slate-400">{item.hint}</span>}
-                      </span>
-                      {item.detail && <span className={`block truncate ${item.recommended ? 'text-primary-300' : 'text-slate-400'}`}>{item.detail}</span>}
+        <SuggestList
+          listed
+          className="top-full z-200 mt-2 w-max min-w-full max-w-[min(26rem,90vw)]"
+          listClassName="max-h-64"
+          id={listId}
+          aria-label={ariaLabel}
+          data-list-bounded={`at most ${PICKER_ROWS} rows; the search narrows the rest`}
+          header={(
+            <div className="border-b border-stroke-neutral-muted p-2">
+              <SearchInput
+                ref={input}
+                size="small"
+                value={text}
+                onValueChange={type}
+                onKeyDown={keyDown}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                aria-controls={listId}
+                aria-activedescendant={shown.length ? `${listId}-o${active}` : undefined}
+                spellCheck={false}
+                autoComplete="off"
+                className="w-full"
+                data-testid={testId ? `${testId}-search` : undefined}
+              />
+            </div>
+          )}
+          footer={(
+            <>
+              {(note || cut) && <p className="border-t border-stroke-neutral-muted px-3 py-1.5 text-xs text-fg-neutral-muted">{[cut ? `${PICKER_ROWS} / ${matches.length}` : '', note].filter(Boolean).join(' · ')}</p>}
+              {footer}
+            </>
+          )}
+        >
+          {shown.map((item, i) => {
+            const head = item.group && item.group !== lastGroup && groupLabel ? groupLabel(item.group) : null
+            lastGroup = item.group
+            return (
+              <Fragment key={`${item.group ?? ''}:${item.value}`}>
+                {head && <li role="presentation" className="px-3 pt-2 pb-1 font-medium text-fg-neutral-muted">{head}</li>}
+                <SuggestOption
+                  id={`${listId}-o${i}`}
+                  active={i === active}
+                  aria-selected={item.value === value}
+                  // a move of the pointer, not a list scrolled under it by the keys
+                  onMouseMove={() => setActive(i)}
+                  onClick={() => choose(i)}
+                  className="items-start"
+                  data-testid={testId ? `${testId}-option` : undefined}
+                >
+                  <span className="mt-0.5 w-4 shrink-0">{item.value === value && <CheckCircle className="h-4 w-4 text-fg-brand" />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="truncate font-mono">{item.label}</span>
+                      {item.hint && <span className="shrink-0 text-xs text-fg-neutral-muted">{item.hint}</span>}
                     </span>
-                  </div>
-                </li>
-              )
-            })}
-            {shown.length === 0 && !loading && <li className="px-3 py-2 text-xs text-slate-400">{emptyText}</li>}
-            {loading && <li className="px-3 py-2 text-xs text-slate-400" aria-busy="true">…</li>}
-          </ul>
-          {(note || cut) && <p className="border-t border-hairline px-3 py-1.5 text-xs text-slate-400">{[cut ? `${PICKER_ROWS} / ${matches.length}` : '', note].filter(Boolean).join(' · ')}</p>}
-          {footer}
-        </div>
+                    {item.detail && <span className={`block truncate ${item.recommended ? 'text-fg-brand-contrast' : 'text-fg-neutral-muted'}`}>{item.detail}</span>}
+                  </span>
+                </SuggestOption>
+              </Fragment>
+            )
+          })}
+          {shown.length === 0 && !loading && <li className="px-3 py-2 text-xs text-fg-neutral-muted">{emptyText}</li>}
+          {loading && <li className="px-3 py-2 text-xs text-fg-neutral-muted" aria-busy="true">…</li>}
+        </SuggestList>
       )}
     </div>
   )

@@ -119,16 +119,14 @@ export function applyColorMode(mode: ColorMode): void {
   if (base === 'default') delete root.dataset.colorMode
   else root.dataset.colorMode = base
   const accent = accentOf(mode)
-  if (accent) {
-    root.dataset.accent = accent
-    // the grounds of an accent mode are SEED's (ui-theme.css)
-    root.dataset.seedColorMode = base === 'light' ? 'light-only' : 'dark-only'
-  } else {
-    delete root.dataset.accent
-    delete root.dataset.seedColorMode
-  }
+  if (accent) root.dataset.accent = accent
+  else delete root.dataset.accent
+  // SEED's own variables (its shadows, the grounds of an accent mode) take the brightness from here
+  root.dataset.seedColorMode = seedColorMode(base)
   applyFavicon()
 }
+
+const seedColorMode = (base: BaseColorMode) => (base === 'light' ? 'light-only' : 'dark-only')
 
 // The tab's icon follows the accent; without one, index.html's own links come back.
 function applyFavicon(): void {
@@ -145,7 +143,7 @@ function applyFavicon(): void {
 export function restoreColorMode(): void {
   const mode = getColorMode()
   const root = document.documentElement.dataset
-  if ((root.colorMode ?? 'default') !== baseColorMode(mode) || root.accent !== accentOf(mode)) applyColorMode(mode)
+  if ((root.colorMode ?? 'default') !== baseColorMode(mode) || root.accent !== accentOf(mode) || root.seedColorMode !== seedColorMode(baseColorMode(mode))) applyColorMode(mode)
   else if (root.accent) applyFavicon()
   watchSystemContrast()
 }

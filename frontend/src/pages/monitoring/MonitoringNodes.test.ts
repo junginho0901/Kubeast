@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -46,8 +46,8 @@ const render = (qc: QueryClient, lng = 'en') => renderToStaticMarkup(createEleme
   createElement(QueryClientProvider, { client: qc }, createElement(MonitoringNodes, { pageNotice: false, onMetricsUnavailable: () => {} }))))
 
 const httpError = (status: number, data?: unknown) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data } })
-const NOT_AVAILABLE = 'Node metrics are not available'
-const FAILED = 'Failed to load node metrics'
+const NOT_AVAILABLE = 'Node metrics are not available.'
+const FAILED = 'Could not load node metrics'
 
 describe('the Monitoring Nodes tab', () => {
   it('a gateway\'s 503 shows the failure and that it retries, not that the metrics are missing', () => {
@@ -67,7 +67,7 @@ describe('the Monitoring Nodes tab', () => {
   })
 
   it('the failure is in the screen\'s language', () => {
-    expect(render(failed(httpError(503)), 'ko')).toContain('Node 메트릭을 불러오는 중 오류가 발생했습니다')
+    expect(render(failed(httpError(503)), 'ko')).toContain('Node 메트릭을 불러오지 못했습니다')
   })
 
   it('an empty answer, the cluster without metrics-server, still says the metrics are not available', () => {
@@ -151,14 +151,18 @@ describe('the Monitoring Nodes tab', () => {
     })
   })
 
-  // A bar past 60 % is mark-warning, which light sets to a shade that keeps 3:1 on the bar's track.
-  it('draws a usage bar in the accent, then mark-warning from 60 %, then red from 80 %', () => {
+  // A bar past 60 % takes the warning tone, from 80 % the critical one.
+  it('draws a usage bar in the accent, then the warning tone from 60 %, then the critical one from 80 %', () => {
     const bars = (percent: string) => {
       const qc = seeded()
       qc.setQueryData(KEY, [{ name: 'n1', cpu: '100m', cpu_percent: percent, memory: '10Mi', memory_percent: '1%' }])
-      return render(qc).match(/class="progress[^"]*"><div class="[^"]*"/)?.[0] ?? ''
+      // the bar's tone is said on the track; the accent is the fill's own colour (ui-components.css)
+      const track = render(qc).match(/role="progressbar"[^>]*class="(progress[^"]*)"/)?.[1] ?? ''
+      // the warning fill is the mark colour, darker than the warning ground (ui/ProgressBar)
+      const fill = /bg-(mark-warning|bg-critical-solid)/.exec(track)?.[1]
+      return fill === 'mark-warning' ? 'warning' : fill ? 'critical' : 'accent'
     }
-    expect([bars('59%'), bars('60%'), bars('80%')].map((b) => b.match(/bg-(primary-bright|mark-warning|red-500)/)?.[1])).toEqual(['primary-bright', 'mark-warning', 'red-500'])
+    expect([bars('59%'), bars('60%'), bars('80%')]).toEqual(['accent', 'warning', 'critical'])
   })
 
   it('a failed refresh keeps the last numbers on screen', () => {
@@ -189,12 +193,12 @@ describe('the Monitoring Nodes tab', () => {
     it('say that the refresh failed and how old they are', () => {
       const html = render(aged(httpError(503)))
       expect(html).toContain('data-testid="node-metrics-refresh-failed"')
-      expect(html).toContain('Refresh failed. These values are from 42s ago.')
+      expect(html).toContain('Could not refresh. These values are from 42s ago.')
       expect(html).toContain('100m')
     })
 
     it('say so in the screen\'s language', () => {
-      expect(render(aged(httpError(503)), 'ko')).toContain('새로고침에 실패했습니다. 42s 전 값입니다.')
+      expect(render(aged(httpError(503)), 'ko')).toContain('새로고침하지 못했습니다. 42s 전 값입니다.')
     })
 
     it('give the server\'s reason when there is one', () => {

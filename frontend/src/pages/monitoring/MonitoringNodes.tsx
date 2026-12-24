@@ -5,20 +5,22 @@ import { formatTime } from '@/utils/time'
 import {
   Activity,
   Server,
-  RefreshCw,
   Clock,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 import {
   api,
   isMetricsUnavailableError,
 } from '@/services/api'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 import { RefusedMetrics } from '@/components/RefusedMetrics'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCluster } from '@/contexts/ClusterContext'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Card } from '@/components/ui/Card'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableFillerRows, TableHead, Th, TableSkeletonRows } from '@/components/ui/Table'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { usePagedItems } from '@/hooks/usePagedItems'
@@ -28,7 +30,6 @@ import { metricsReadPace, metricsRefreshFailure, metricsRefusal, refreshFailureF
 import { metricsNotShownLayer, metricsTabView } from './metricsTabView'
 import type { NodeMetric } from './types'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 import { cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
 import { nextSort, percentOf, sortForChat, sortRows, type NodeSortKey, type SortState } from './monitoringSort'
@@ -36,16 +37,13 @@ import { nextSort, percentOf, sortForChat, sortRows, type NodeSortKey, type Sort
 const COLUMNS = 5
 
 // A node's share of its allocatable as kubectl top prints it, with a bar: the accent, yellow from 60 %, red from 80 %.
-function UsageCell({ text, testId }: { text: string; testId: string }) {
+function UsageCell({ text, testId, label }: { text: string; testId: string; label: string }) {
   // a node without a sample ('-') draws an empty bar
   const percent = parseFloat(text) || 0
-  const bar = percent >= 80 ? 'bg-red-500' : percent >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'
-  const tone = percent >= 80 ? 'text-red-400' : percent >= 60 ? 'text-yellow-400' : 'text-slate-200'
+  const tone = percent >= 80 ? 'text-fg-critical' : percent >= 60 ? 'text-fg-warning' : 'text-fg-neutral'
   return (
     <div className="flex items-center gap-3">
-      <div className="progress flex-1 h-2.5">
-        <div className={`h-full transition-all motion-reduce:transition-none duration-500 ${bar}`} style={{ width: `${Math.min(percent, 100)}%` }} />
-      </div>
+      <ProgressBar aria-label={label} value={percent} tone={percent >= 80 ? 'critical' : percent >= 60 ? 'warning' : 'brand'} className="h-2.5 flex-1" />
       <span className={`w-12 text-right font-medium tabular-nums ${tone}`} data-testid={testId}>{text}</span>
     </div>
   )
@@ -207,34 +205,34 @@ export default function MonitoringNodes({
   const openNode = (name: string) => openDetail({ kind: 'Node', name })
 
   return (
-    <div className="card flex-1 min-h-0 flex flex-col">
+    <Card fill>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-6 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-slate-700/60">
-            <Server className="w-6 h-6 text-slate-300" />
+          <div className="p-2 rounded-lg bg-bg-neutral-weak/60">
+            <Server className="w-6 h-6 text-fg-neutral-muted" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-ink">{t('monitoring.nodes.title')}</h2>
+            <h2 className="text-section-title text-fg-neutral">{t('monitoring.nodes.title')}</h2>
           </div>
         </div>
         <div className="flex flex-col items-end gap-1 text-right">
           {latestNodeMetricTime && (
-            <div className="flex items-center gap-2 text-sm text-slate-400">
+            <div className="flex items-center gap-2 text-sm text-fg-neutral-muted">
               <div className={`w-2 h-2 rounded-full ${refreshFailure ? 'bg-mark-warning' : 'bg-mark-healthy'}`}></div>
-              <span className="text-slate-400">{t('monitoring.autoRefresh')}</span>
+              <span className="text-fg-neutral-muted">{t('monitoring.autoRefresh')}</span>
             </div>
           )}
           {latestNodeMetricTime && (
-            <p className="text-xs text-slate-400 flex items-center gap-2">
+            <p className="text-xs text-fg-neutral-muted flex items-center gap-2">
               <Clock className="w-4 h-4" />
               <span>
                 {t('monitoring.metricTimestamp', { time: formatTime(latestNodeMetricTime) })}
               </span>
             </p>
           )}
-          <p className="text-xs text-slate-500">{t('monitoring.fetchNote')}</p>
+          <p className="text-xs text-fg-neutral-subtle">{t('monitoring.fetchNote')}</p>
           {(nodeList || nodeMetrics) && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-fg-neutral-muted">
               {t('monitoring.nodes.total', { count: allNodes.length })}
             </p>
           )}
@@ -242,28 +240,25 @@ export default function MonitoringNodes({
       </div>
 
       {view === 'loading' ? (
-        <div className="flex flex-col items-center justify-center py-12">
-          <RefreshCw className="w-8 h-8 text-primary-400 animate-spin mb-4" />
-          <p className="text-slate-400">{t('monitoring.loading')}</p>
-        </div>
+        <Card className="overflow-hidden"><Table><TableBody divided={false}><TableSkeletonRows columns={6} label={t('monitoring.loading')} /></TableBody></Table></Card>
       ) : view === 'rows' ? (
         <div className="flex-1 min-h-0 flex flex-col">
         {refreshFailure && <MetricsRefreshFailed failure={refreshFailure} testId="node-metrics-refresh-failed" />}
-        <MonitoringSearch value={search} onChange={setSearch} placeholder={t('monitoring.nodes.searchPlaceholder', 'Search nodes by name...')} testId="monitoring-node-search" />
+        <MonitoringSearch value={search} onChange={setSearch} placeholder={t('monitoring.nodes.searchPlaceholder', 'Search nodes by name…')} testId="monitoring-node-search" />
         {/* one row a node, the columns kubectl top nodes prints */}
         <div ref={containerRef} className="flex-1 min-h-0 flex flex-col">
           <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-            <table className="w-full text-sm min-w-[760px] table-fixed">
-              <thead ref={theadRef} className="text-slate-400">
+            <Table minWidth={760} fixed>
+              <TableHead ref={theadRef}>
                 <tr>
-                  <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('name')}><SortButton>{t('monitoring.table.node', 'Node')}</SortButton></th>
-                  <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('cpu')}><SortButton>{t('monitoring.table.cpuUsage')}</SortButton></th>
-                  <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('cpuPct')}><SortButton>{t('monitoring.table.cpuPercent', 'CPU (% of allocatable)')}</SortButton></th>
-                  <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('memory')}><SortButton>{t('monitoring.table.memoryUsage')}</SortButton></th>
-                  <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('memoryPct')}><SortButton>{t('monitoring.table.memoryPercent', 'Memory (% of allocatable)')}</SortButton></th>
+                  <Th {...sortHead('name')} sort={sort?.key === 'name' && sort.dir}>{t('monitoring.table.node', 'Node')}</Th>
+                  <Th width={130} {...sortHead('cpu')} sort={sort?.key === 'cpu' && sort.dir}>{t('monitoring.table.cpuUsage')}</Th>
+                  <Th width={240} {...sortHead('cpuPct')} sort={sort?.key === 'cpuPct' && sort.dir}>{t('monitoring.table.cpuPercent', 'CPU (% of allocatable)')}</Th>
+                  <Th width={150} {...sortHead('memory')} sort={sort?.key === 'memory' && sort.dir}>{t('monitoring.table.memoryUsage')}</Th>
+                  <Th width={240} {...sortHead('memoryPct')} sort={sort?.key === 'memoryPct' && sort.dir}>{t('monitoring.table.memoryPercent', 'Memory (% of allocatable)')}</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-700">
+              </TableHead>
+              <TableBody>
                 {pagedNodes.map((node, idx) => (
                   <tr
                     key={node.name}
@@ -271,28 +266,28 @@ export default function MonitoringNodes({
                     // the row opens its Node from the keyboard too, as the card button it replaced did
                     {...openOnPress(() => openNode(node.name))}
                     data-testid="monitoring-node"
-                    className="text-slate-200 hover:bg-slate-700/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-neutral-weak/40 cursor-pointer"
                   >
-                    <td className="py-3 px-4 font-medium text-ink">
+                    <td className="py-3 px-4 font-medium text-fg-neutral">
                       <span className="flex items-center gap-2 min-w-0">
-                        <Server className="w-4 h-4 text-slate-400 shrink-0" />
+                        <Server className="w-4 h-4 text-fg-neutral-muted shrink-0" />
                         <span className="truncate" title={node.name}>{node.name}</span>
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-300">{node.cpu}</td>
-                    <td className="py-3 px-4"><UsageCell text={node.cpu_percent} testId="monitoring-node-cpu-pct" /></td>
-                    <td className="py-3 px-4 font-mono text-slate-300">{node.memory}</td>
-                    <td className="py-3 px-4"><UsageCell text={node.memory_percent} testId="monitoring-node-memory-pct" /></td>
+                    <td className="py-3 px-4 font-mono text-fg-neutral">{node.cpu}</td>
+                    <td className="py-3 px-4"><UsageCell text={node.cpu_percent} testId="monitoring-node-cpu-pct" label={`${node.name} ${t('monitoring.table.cpuPercent', 'CPU (% of allocatable)')}`} /></td>
+                    <td className="py-3 px-4 font-mono text-fg-neutral">{node.memory}</td>
+                    <td className="py-3 px-4"><UsageCell text={node.memory_percent} testId="monitoring-node-memory-pct" label={`${node.name} ${t('monitoring.table.memoryPercent', 'Memory (% of allocatable)')}`} /></td>
                   </tr>
                 ))}
                 {filteredNodes.length === 0 && (
                   <tr>
-                    <td colSpan={COLUMNS} className="py-10 px-4 text-center text-slate-400" data-testid="monitoring-node-empty">{t('common.noSearchResults', 'No results found.')}</td>
+                    <td colSpan={COLUMNS} className="py-10 px-4 text-center text-fg-neutral-muted" data-testid="monitoring-node-empty">{t('common.noSearchResults', 'No results found.')}</td>
                   </tr>
                 )}
-              </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - pagedNodes.length - (filteredNodes.length === 0 ? 1 : 0)} columnCount={COLUMNS} />
-            </table>
+              </TableBody>
+              <TableFillerRows count={rowsPerPage - pagedNodes.length - (filteredNodes.length === 0 ? 1 : 0)} columnCount={COLUMNS} />
+            </Table>
           </div>
           <ListPager columnsId="monitoring/nodes" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="monitoring-node-pager" />
         </div>
@@ -300,22 +295,24 @@ export default function MonitoringNodes({
       ) : view === 'refused' && refusal ? (
         <RefusedMetrics path="/cluster/metrics/nodes" reason={refusal.reason} testId="node-metrics-forbidden" />
       ) : view === 'failed' && error ? (
-        <div className="state py-12">
-          <div className="flex flex-col items-center gap-4">
-            <Activity className="w-12 h-12 text-red-400 animate-pulse motion-reduce:animate-none" />
-            <div>
-              <p className="text-red-400 font-medium" data-testid="node-metrics-error">{t('monitoring.nodes.errorTitle')}</p>
-              {(error as any).response?.data?.detail && <p className="text-sm text-slate-400 mt-2">{(error as any).response.data.detail}</p>}
-              <p className="text-sm text-slate-500 mt-2">{t('monitoring.pods.retrying')}</p>
-            </div>
-          </div>
-        </div>
+        <ResultSection size="small"
+          className="py-12"
+          icon={<Activity />}
+          title={<span className="text-fg-critical" data-testid="node-metrics-error">{t('monitoring.nodes.errorTitle')}</span>}
+          description={
+            <>
+              {(error as any).response?.data?.detail && <p>{(error as any).response.data.detail}</p>}
+              <p>{t('monitoring.pods.retrying')}</p>
+            </>
+          }
+        />
       ) : (
-        <div className="state py-12">
-          <p className="text-slate-400" data-testid="node-metrics-not-available">{t('monitoring.nodes.unavailable')}</p>
-          <p className="text-sm text-slate-500 mt-2">{t('monitoring.metricsServerHint')}</p>
-        </div>
+        <ResultSection size="small"
+          className="py-12"
+          title={<span data-testid="node-metrics-not-available">{t('monitoring.nodes.unavailable')}</span>}
+          description={t('monitoring.metricsServerHint')}
+        />
       )}
-    </div>
+    </Card>
   )
 }

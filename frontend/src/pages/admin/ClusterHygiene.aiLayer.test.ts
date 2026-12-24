@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -80,7 +80,7 @@ const counted = (data: Record<string, any> | undefined) => Object.keys(data ?? {
 describe('Cluster Hygiene, told to the floating chat', () => {
   it('says the first scan with the sentence the page shows, and no count', () => {
     const { html, layer } = open()
-    expect(html).toContain('Scanning...')
+    expect(html).toContain('Scanning…')
     expect(layer?.summary).toBe('cluster hygiene check — c1: scanning...')
     expect(layer?.data).toEqual({ cluster: 'c1', tab: 'findings', viewing_snapshot: false, scanning: true })
     expect(counted(layer?.data)).toEqual([])
@@ -93,7 +93,7 @@ describe('Cluster Hygiene, told to the floating chat', () => {
     })
     expect(html).toContain('data-testid="hygiene-error"')
     expect(html).toContain('listing pods timed out')
-    expect(html).not.toContain('Scanning...')
+    expect(html).not.toContain('Scanning…')
     expect(layer?.summary).toBe('cluster hygiene check — c1: listing pods timed out')
     expect(layer?.data?.report_failed).toEqual({ status: 500, reason: 'listing pods timed out' })
     expect(counted(layer?.data)).toEqual([])
@@ -131,7 +131,7 @@ describe('Cluster Hygiene past sign-offs, told to the floating chat', () => {
     pick.view = 's1'
     pick.nulls = 0
     const { html, layer } = open((qc) => { qc.setQueryData(REPORT_KEY, answer); failing(qc, 'snapshot', 502, 'the stored report did not answer') })
-    expect(html).not.toContain('Scanning...')
+    expect(html).not.toContain('Scanning…')
     expect(html).toContain('the stored report did not answer')
     expect(layer?.data?.scanning).toBeUndefined()
     expect(layer?.data?.report_failed).toEqual({ status: 502, reason: 'the stored report did not answer' })

@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { WarningBox } from '@/components/TypeToConfirm'
+import { WarningBox } from '@/components/ui/AlertDialog'
 import { ResourceLink } from './ResourceLink'
 import { podRemovalModes, type PdbBlock, type PodRemovalMode, type SeenState } from './podRemoval'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { RadioGroup } from '@/components/ui/RadioGroup'
 
 interface Props {
   namespace: string
@@ -36,53 +39,54 @@ export function PodDeleteChoice({ namespace, mode, onMode, terminating, graceOve
   return (
     <div className="mt-4" data-testid="pod-delete-choice">
       {seen === 'reading' && (
-        <p className="mb-3 text-sm text-slate-400" data-testid="pod-seen-reading">
+        <p className="mb-3 text-sm text-fg-neutral-muted" data-testid="pod-seen-reading">
           {t('podDelete.seenReading', { defaultValue: 'Reading the pod. Removing it waits until it is read.' })}
         </p>
       )}
       {seen === 'unknown' && (
-        <p className="mb-3 text-sm text-amber-300 [overflow-wrap:anywhere]" data-testid="pod-seen-unknown">
+        <p className="mb-3 text-sm text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="pod-seen-unknown">
           {t('podDelete.seenUnknown', { defaultValue: 'Could not confirm this is the pod you were looking at.' })}
         </p>
       )}
       {noController && (
-        <p className="callout callout-warning mb-3 [overflow-wrap:anywhere]" data-testid="pod-no-controller">
+        <Callout tone="warning" className="mb-3 [overflow-wrap:anywhere]" data-testid="pod-no-controller">
           {t('podDelete.noController', { defaultValue: 'Nothing will create this pod again.' })}
-        </p>
+        </Callout>
       )}
       {ownerCheckFailed && (
-        <p className="mb-3 text-sm text-amber-300 [overflow-wrap:anywhere]" data-testid="pod-owner-unread">
+        <p className="mb-3 text-sm text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="pod-owner-unread">
           {t('podDelete.ownerUnread', { defaultValue: 'Could not read whether anything creates this pod again.' })}
         </p>
       )}
-      <div role="radiogroup" aria-label={t('podDelete.how', { defaultValue: 'How to remove the pod' })} className="flex flex-col gap-2">
-        {podRemovalModes(terminating, graceOver).map((m) => {
+      <RadioGroup
+        aria-label={t('podDelete.how', { defaultValue: 'How to remove the pod' })}
+        name="pod-removal-mode"
+        value={mode}
+        onValueChange={(v) => onMode(v as PodRemovalMode)}
+        disabled={busy}
+        options={podRemovalModes(terminating, graceOver).map((m) => {
           const shut = m === 'evict' && evictRefusal !== null
-          return (
-            <label key={m} className={`flex flex-wrap items-center gap-x-2 text-sm ${shut ? 'text-slate-500' : 'text-slate-300'}`}>
-              <input
-                type="radio"
-                name="pod-removal-mode"
-                data-testid={`pod-mode-${m}`}
-                checked={mode === m}
-                disabled={busy || shut}
-                onChange={() => onMode(m)}
-                className="w-4 h-4"
-              />
-              <span>{label[m]}</span>
-              {m === 'evict' && !shut && <span className="text-xs text-slate-400">{t('podDelete.evictHint', { defaultValue: 'Respects PodDisruptionBudgets' })}</span>}
-            </label>
-          )
+          return {
+            value: m,
+            testId: `pod-mode-${m}`,
+            disabled: shut,
+            label: (
+              <>
+                {label[m]}
+                {m === 'evict' && !shut && <span className="ml-2 text-xs text-fg-neutral-muted">{t('podDelete.evictHint', { defaultValue: 'Respects PodDisruptionBudgets.' })}</span>}
+              </>
+            ),
+          }
         })}
-      </div>
+      />
       {evictRefusal !== null && !terminating && (
-        <p className="mt-2 text-sm text-red-400 [overflow-wrap:anywhere]" data-testid="pod-evict-refused">
+        <p className="mt-2 text-sm text-fg-critical [overflow-wrap:anywhere]" data-testid="pod-evict-refused">
           {t('podDelete.evictRefused', { reason: evictRefusal, defaultValue: 'Evict is not available: {{reason}}' })}
         </p>
       )}
       {mode === 'force' && <WarningBox>{t('podDelete.forceWarning', { defaultValue: 'The API server forgets this pod at once. Its containers may still be running on the node, and a StatefulSet can then have two pods with the same name.' })}</WarningBox>}
       {pdb && mode === 'evict' && (
-        <div role="alert" className="callout callout-critical mt-3 flex-col gap-0 [overflow-wrap:anywhere]" data-testid="pod-pdb-blocked">
+        <Callout tone="critical" role="alert" className="mt-3 [overflow-wrap:anywhere]" data-testid="pod-pdb-blocked">
           <p className="font-semibold">{t('podDelete.pdbBlocked', { defaultValue: 'Not evicted: a PodDisruptionBudget does not allow it now.' })}</p>
           {pdb.message && <p className="mt-1">{pdb.message}</p>}
           {pdb.pdb && (
@@ -90,19 +94,20 @@ export function PodDeleteChoice({ namespace, mode, onMode, terminating, graceOve
               <ResourceLink kind="PodDisruptionBudget" name={pdb.pdb} namespace={namespace} />
             </p>
           )}
-          <button
-            type="button"
+          <ActionButton
+            size="xsmall"
+            variant="criticalWeak"
             data-testid="pod-evict-retry"
-            className="btn-row-danger mt-2"
+            className="mt-2"
             onClick={onRetry}
             disabled={busy}
           >
             {t('podDelete.tryAgain', { defaultValue: 'Try again' })}
-          </button>
-        </div>
+          </ActionButton>
+        </Callout>
       )}
       {pdb && mode === 'delete' && (
-        <p className="mt-2 text-xs text-slate-400" data-testid="pod-delete-skips-pdb">
+        <p className="mt-2 text-xs text-fg-neutral-muted" data-testid="pod-delete-skips-pdb">
           {t('podDelete.deleteSkipsPdb', { defaultValue: 'Delete does not check PodDisruptionBudgets.' })}
         </p>
       )}

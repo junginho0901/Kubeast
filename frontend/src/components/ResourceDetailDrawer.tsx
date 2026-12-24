@@ -1,6 +1,7 @@
-import { Suspense, useState, useEffect, useId, useMemo, useRef } from 'react'
+import { Suspense, useState, useEffect, useContext, useId, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import PanelFrame from '@/components/ui/PanelFrame'
 import { useResourceDetail } from './ResourceDetailContext'
 import { useCanI } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
@@ -35,16 +36,18 @@ import { WorkloadActionButtons } from './resource-detail/workload-actions/Worklo
 import { WORKLOAD_RESTART_PERMISSION, workloadActionsFor } from './resource-detail/workload-actions/workloadActions'
 import YamlEditor from './YamlEditor'
 import YamlPreviewModal from './resource-detail/YamlPreviewModal'
-import { ModalFrame } from './ModalFrame'
-import { modalButton } from './modalStyles'
-import { TypeToConfirm, WarningBox } from './TypeToConfirm'
+import { ActionButton } from './ui/ActionButton'
+import { Callout } from './ui/Callout'
+import { Dialog } from './ui/Dialog'
+import { LoadingSection } from './ui/LoadingSection'
+import { TypeToConfirm, WarningBox } from './ui/AlertDialog'
 import { systemObject, type SystemReason } from './resource-detail/systemObject'
 import { customResourceTarget, deleteTarget, drawerObjectKey, needsCustomResourceLookup, objectResourceType } from './resource-detail/crDetail'
 import { drawerObjectLayer, followsObjectForChat, objectReadInterval } from './resource-detail/drawerObjectLayer'
 import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFollowsRead'
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
 import { ObjectUnreadable } from './resource-detail/DetailCommon'
-import { useConfirm } from '@/services/confirm'
+import { useConfirm, useShownSignal } from '@/services/confirm'
 import type { DrawerTab, DrawerTabAccess } from '@/modules/contract'
 
 import NodeInfo from './resource-detail/NodeInfo'
@@ -87,6 +90,7 @@ import GenericInfo from './resource-detail/GenericInfo'
 import PolicyViolations from './resource-detail/PolicyViolations'
 import { violationsAfterInfo, violationsApiVersion } from './resource-detail/violationsView'
 import { failureText } from '@/utils/failureText'
+import { SnackbarContext } from '@/components/ui/snackbarContext'
 
 const SYSTEM_REASON_EN: Record<SystemReason, string> = {
   immortalNamespace: 'Kubernetes keeps this namespace.',
@@ -139,6 +143,10 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const labelId = useId()
   const deleteMessageId = useId()
   const focusListOnClose = useDrawerFocus(objectId, panelRef, titleRef)
+  // what the drawer said of an object leaves with it
+  const snackbar = useContext(SnackbarContext)
+  const yamlNoticeKey = `drawer:yaml:${objectId}`
+  useEffect(() => () => snackbar?.clear('drawer:'), [objectId, snackbar])
 
   const {
     deleteDialogOpen,
@@ -246,10 +254,13 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const argo = argoCfg?.enabled ? { managed: argoManaged, url: argoManaged ? argoAppUrl(argoCfg, argoManaged.app) : null, blocked: argoBlocked } : undefined
   const argoWarnText = t('common.gitops.confirm', { app: argoManaged?.app ?? '', defaultValue: 'Argo CD application "{{app}}" manages this object; a change made here is reverted on the next sync. Change it in Git instead. Continue anyway?' })
   const confirm = useConfirm()
+  const shownSignal = useShownSignal(objectId)
   const appliedRef = useRef({ kept: 0, unchanged: false })
   const handleApplyYamlGuarded = async (rawYaml: string, opened: string) => {
+    snackbar?.clear(yamlNoticeKey)
+    setApplyToast(null)
     appliedRef.current = { kept: 0, unchanged: false }
-    if (argoManaged && !argoBlocked && !(await confirm({ title: t('common.gitops.confirmTitle', { defaultValue: 'Managed by Argo CD' }), message: argoWarnText, confirmLabel: t('common.gitops.applyAnyway', { defaultValue: 'Apply anyway' }) }))) return false
+    if (argoManaged && !argoBlocked && !(await confirm({ title: t('common.gitops.confirmTitle', { defaultValue: 'Managed by Argo CD' }), message: argoWarnText, confirmLabel: t('common.gitops.applyAnyway', { defaultValue: 'Apply anyway' }), signal: shownSignal() }))) return false
     appliedRef.current = await handleApplyYaml(rawYaml, opened)
     return true
   }
@@ -338,6 +349,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
       message: t('common.yamlUnsaved', { defaultValue: 'You have unsaved YAML changes. Discard them?' }),
       confirmLabel: t('common.discard', { defaultValue: 'Discard' }),
       danger: true,
+      signal: shownSignal(),
     })
   }
 
@@ -386,7 +398,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   if (!target) return null
 
   const renderInfoContent = () => {
-    if (resolving) return <p className="text-slate-400">{t('common.loading', 'Loading...')}</p>
+    if (resolving) return <LoadingSection size={24} />
     if (kind === 'Node') return <NodeInfo name={name} />
     if (kind === 'Namespace') return <NamespaceInfo name={name} />
     if (kind === 'Pod' && ns) return <PodInfo name={name} namespace={ns} rawJson={effectiveRawJson} />
@@ -426,14 +438,14 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
     if (NETWORK_KINDS.has(kind)) return <NetworkInfo name={name} namespace={ns} kind={kind} rawJson={effectiveRawJson} />
     if (CONFIG_STORAGE_KINDS.has(kind)) return <ConfigStorageInfo name={name} namespace={ns} kind={kind} rawJson={effectiveRawJson} />
     // the other views load what they show; this one shows only the object, so it waits for the object
-    if (linkPending) return <p className="text-slate-400">{t('common.loading', 'Loading...')}</p>
+    if (linkPending) return <LoadingSection size={24} />
     return <GenericInfo name={name} namespace={ns} kind={kind} apiVersion={target.apiVersion} rawJson={effectiveRawJson} />
   }
 
   return (
     <>
       <div
-        className="fixed inset-0 bg-black/30"
+        className="fixed inset-0 bg-bg-overlay-muted"
         style={{ zIndex }}
         onClick={() => {
           // 위에 중첩된 모달이 떠 있으면 backdrop 클릭은 그 모달이 먹어야 한다.
@@ -442,13 +454,14 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
         }}
       />
       <LayerContext.Provider value={zIndex + 1}>
-      <div
+      <PanelFrame
+        place="side"
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${labelId}-kind ${labelId}-title`}
         data-testid="resource-drawer"
-        className="fixed inset-y-0 right-0 w-full max-w-[740px] side-panel border-l rounded-l-2xl overflow-hidden flex flex-col chat-scroll-surface"
+        className="border-l overflow-hidden flex flex-col chat-scroll-surface"
         style={{ zIndex: zIndex + 1 }}
       >
         <ResourceDetailHeader
@@ -485,7 +498,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
 
         {/* Content */}
         {/* the header already draws a line: a section or panel that comes first draws none */}
-        <div ref={contentScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [&>div>.border-t:first-child]:mt-0 [&>div>.border-t:first-child]:border-t-0 [&>div>.border-t:first-child]:pt-0 [&>div>:first-child>.border-t:first-child]:mt-0 [&>div>:first-child>.border-t:first-child]:border-t-0 [&>div>:first-child>.border-t:first-child]:pt-0">
+        <div ref={contentScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [&>div>:first-child]:mt-0 [&>div>.border-t:first-child]:border-t-0 [&>div>.border-t:first-child]:pt-0 [&>div>:first-child>.border-t:first-child]:mt-0 [&>div>:first-child>.border-t:first-child]:border-t-0 [&>div>:first-child>.border-t:first-child]:pt-0">
           {tab === 'info' && (
             <DrawerObjectReadContext.Provider value={objectRead}>
             {/* keyed by the object: what a view holds (a value shown, a log or shell window, a page of a list) starts over for the next one */}
@@ -506,7 +519,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                 canEdit={canEditYaml && !argoBlocked && !unreadable}
                 isLoading={yamlLoading}
                 isRefreshing={yamlFetching}
-                error={yamlError ? `${t('common.yamlError', { defaultValue: 'Failed to load YAML.' })} ${failureText(yamlError)}` : null}
+                error={yamlError ? `${t('common.yamlError', { defaultValue: 'Could not load the YAML.' })} ${failureText(yamlError)}` : null}
                 onRefresh={() => setYamlRefreshNonce(prev => prev + 1)}
                 onApply={canEditYaml && !argoBlocked && !unreadable ? handleApplyYamlGuarded : undefined}
                 renderPreview={canEditYaml && !argoBlocked && !unreadable ? (p) => (
@@ -519,7 +532,11 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                     ? t('common.unchanged', { defaultValue: 'Unchanged: the object is already as this YAML says.' })
                     : kept > 0 ? t('secretInfo.appliedKeptMasked', { count: kept, defaultValue: 'Applied. Hidden values left as they were: {{count}}' }) : t('common.applied', { defaultValue: 'Applied' }) })
                 }}
-                onApplyError={(msg) => setApplyToast({ of: objectId, type: 'error', message: msg || t('common.applyError', { defaultValue: 'Apply failed.' }) })}
+                onApplyError={(msg) => {
+                  const reason = msg || t('common.applyError', { defaultValue: 'Could not apply. Check the content and apply again.' })
+                  setApplyToast({ of: objectId, type: 'error', message: reason.includes(name) ? reason : `${displayKind} ${name}: ${reason}` })
+                }}
+                noticeKey={yamlNoticeKey}
                 onDirtyChange={setIsYamlDirty}
                 showInlineApplied={false}
                 toast={applyToast?.of === objectId ? applyToast : null}
@@ -530,14 +547,14 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                   copy: t('common.copy', { defaultValue: 'Copy' }),
                   edit: t('common.edit', { defaultValue: 'Edit' }),
                   apply: t('common.apply', { defaultValue: 'Apply' }),
-                  applying: t('common.applying', { defaultValue: 'Applying...' }),
+                  applying: t('common.applying', { defaultValue: 'Applying…' }),
                   cancel: t('common.cancel', { defaultValue: 'Cancel' }),
-                  loading: t('common.loading', { defaultValue: 'Loading...' }),
+                  loading: t('common.loading', { defaultValue: 'Loading…' }),
                   error: t('common.error', { defaultValue: 'Error' }),
                   readonly: t('common.readonly', { defaultValue: 'Read-only' }),
                   editHint: t('common.editHint', { defaultValue: 'Edit YAML' }),
                   applied: t('common.applied', { defaultValue: 'Applied' }),
-                  refreshing: t('common.refreshing', { defaultValue: 'Refreshing...' }),
+                  refreshing: t('common.refreshing', { defaultValue: 'Refreshing…' }),
                 }}
               />
             </div>
@@ -547,7 +564,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
           {tab !== 'info' && tab !== 'yaml' && (() => {
             const TabPanel = shownTabs.find((x) => x.id === tab)?.panel
             return TabPanel ? (
-              <Suspense fallback={<p className="p-5 text-xs text-slate-400">{t('common.loading', { defaultValue: 'Loading...' })}</p>}>
+              <Suspense fallback={<LoadingSection size={24} />}>
                 <div className="p-5" key={objectId}>
                   <TabPanel kind={kind} name={name} namespace={ns ?? undefined} cluster={currentCluster ?? ''} rawJson={target?.rawJson} />
                 </div>
@@ -555,12 +572,13 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
             ) : null
           })()}
         </div>
-      </div>
+      </PanelFrame>
       </LayerContext.Provider>
 
       {/* as the shared confirm window: it opens on Cancel (Close when the delete is refused) and its message describes it */}
       {deleteDialogOpen && (
-        <ModalFrame
+        <Dialog
+          alert
           size="sm"
           title={t('common.deleteKind', { kind: displayKind, defaultValue: 'Delete {{kind}}' })}
           subtitle={<CurrentClusterMark />}
@@ -569,44 +587,45 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
           testId="delete-dialog"
           describedBy={deleteMessageId}
           footer={system.blocked ? (
-            <button type="button" className={modalButton.cancel} onClick={() => setDeleteDialogOpen(false)} data-initial-focus="">
+            <ActionButton size="small" className="hit-area-40" onClick={() => setDeleteDialogOpen(false)} data-initial-focus="">
               {t('common.close', { defaultValue: 'Close' })}
-            </button>
+            </ActionButton>
           ) : (
             <>
-              <button type="button" className={modalButton.cancel} onClick={() => setDeleteDialogOpen(false)} disabled={deletePending} data-initial-focus="">
+              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleteDialogOpen(false)} disabled={deletePending} data-initial-focus="">
                 {t('common.cancel', { defaultValue: 'Cancel' })}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                size="small"
+                variant="criticalSolid"
+                progressWords loading={deletePending}
                 data-testid="delete-dialog-confirm"
-                className={modalButton.danger}
                 onClick={() => deleteObject(podMode, podCreated)}
                 disabled={deletePending || systemMetaPending || podShut || (kind === 'Pod' && podSeen === 'reading') || (typeName && typedName !== name)}
               >
                 {deletePending
-                  ? t('common.deleting', { defaultValue: 'Deleting...' })
+                  ? t('common.deleting', { defaultValue: 'Deleting…' })
                   : podMode === 'evict' ? t('podDelete.modeEvict', { defaultValue: 'Evict' })
                     : podMode === 'force' ? t('podDelete.modeForce', { defaultValue: 'Force delete' })
                       : t('common.delete', { defaultValue: 'Delete' })}
-              </button>
+              </ActionButton>
             </>
           )}
         >
           {system.blocked ? (
-            <p id={deleteMessageId} className="text-sm text-slate-300 [overflow-wrap:anywhere]" data-testid="delete-refused">
+            <p id={deleteMessageId} className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="delete-refused">
               {t('common.deleteRefused', { kind: displayKind, name, defaultValue: 'Kubernetes does not allow deleting {{kind}} "{{name}}".' })}
             </p>
           ) : (
             <>
-              <p id={deleteMessageId} className="text-sm text-slate-300 [overflow-wrap:anywhere]">
+              <p id={deleteMessageId} className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
                 {ns
                   // `ns` is i18next's namespace option, so the value goes in as `namespace`
-                  ? t('common.deleteKindConfirmNs', { kind: displayKind, name, namespace: ns, defaultValue: 'Are you sure you want to delete {{kind}} "{{name}}" in "{{namespace}}"?' })
-                  : t('common.deleteKindConfirm', { kind: displayKind, name, defaultValue: 'Are you sure you want to delete {{kind}} "{{name}}"?' })}
+                  ? t('common.deleteKindConfirmNs', { kind: displayKind, name, namespace: ns, defaultValue: 'Delete {{kind}} "{{name}}" in "{{namespace}}"?' })
+                  : t('common.deleteKindConfirm', { kind: displayKind, name, defaultValue: 'Delete {{kind}} "{{name}}"?' })}
               </p>
               {argoManaged && !argoBlocked && (
-                <p className="callout callout-warning mt-3 [overflow-wrap:anywhere]">{argoWarnText}</p>
+                <Callout tone="warning" className="mt-3">{argoWarnText}</Callout>
               )}
               {kind === 'Pod' && ns && (
                 <PodDeleteChoice
@@ -628,7 +647,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                 <WarningBox>{t('nodes.delete.warning', { defaultValue: 'Deleting a node can disrupt workloads scheduled on it.' })}</WarningBox>
               )}
               {kind === 'Namespace' && (
-                <WarningBox>{t('namespaces.delete.warning', { defaultValue: 'All resources in this namespace will be permanently deleted.' })}</WarningBox>
+                <WarningBox>{t('namespaces.delete.warning', { defaultValue: '⚠ All resources (Pods, Services, Deployments, etc.) in this namespace will be permanently deleted.' })}</WarningBox>
               )}
               {typeName && (
                 <>
@@ -643,8 +662,8 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
               )}
             </>
           )}
-          {deleteError && <p className="mt-3 text-sm text-red-400 [overflow-wrap:anywhere]">{deleteError}</p>}
-        </ModalFrame>
+          {deleteError && <p className="mt-3 text-sm text-fg-critical [overflow-wrap:anywhere]">{deleteError}</p>}
+        </Dialog>
       )}
     </>
   )

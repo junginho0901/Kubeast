@@ -41,7 +41,7 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
 
     // 노드 구역 안의 첫 Pod 버튼 찾기.
     await page.waitForTimeout(2000)  // pod load
-    const firstPodButton = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)').first()
+    const firstPodButton = page.getByTestId('cluster-view-node').locator('button:has(svg[data-icon="box"])').first()
     if ((await firstPodButton.count()) === 0) {
       test.skip(true, 'Pod 카드 없음')
       return
@@ -50,14 +50,14 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
     await firstPodButton.click()
 
     // 모달 mount — ModalOverlay 안의 close X 버튼이 보이면 모달 열렸음
-    const modalCloseBtn = page.locator('button').filter({ has: page.locator('svg.lucide-x.w-5') }).first()
+    const modalCloseBtn = page.locator('button').filter({ has: page.locator('svg[data-icon="x"].w-5') }).first()
     await expect(modalCloseBtn).toBeVisible({ timeout: 10000 })
     // the modal is the pod that was clicked (the node cards have h2 titles too)
     await expect(page.getByRole('heading', { level: 2, name: podName!, exact: true })).toHaveCount(1)
 
     // Logs 탭 default 표시 — the selected tab
     const logsTab = page.locator('button').filter({ hasText: /^Logs$|^로그$/i }).first()
-    await expect(logsTab).toHaveAttribute('data-on', 'true')
+    await expect(logsTab).toHaveAttribute('aria-selected', 'true')
 
     // ESC close — modal 의 X 버튼이 hidden 되어야
     await page.keyboard.press('Escape')
@@ -70,7 +70,7 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
     const errors = await gotoClusterView(page)
 
     await page.waitForTimeout(2000)
-    const firstPodButton = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)').first()
+    const firstPodButton = page.getByTestId('cluster-view-node').locator('button:has(svg[data-icon="box"])').first()
     if ((await firstPodButton.count()) === 0) {
       test.skip(true, 'Pod 카드 없음')
       return
@@ -85,8 +85,8 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
       const tabBtn = page.locator('button').filter({ hasText: new RegExp(`^(${tabName})$`, 'i') }).first()
       await tabBtn.click()
       // exactly one tab is selected, the one clicked
-      await expect(tabBtn).toHaveAttribute('data-on', 'true')
-      await expect(page.locator('.tabs').filter({ has: tabBtn }).locator('[data-on="true"]')).toHaveCount(1)
+      await expect(tabBtn).toHaveAttribute('aria-selected', 'true')
+      await expect(page.locator('.tabs').filter({ has: tabBtn }).locator('[aria-selected="true"]')).toHaveCount(1)
     }
 
     await page.keyboard.press('Escape')
@@ -100,11 +100,8 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
     const dropdown = page.getByRole('button', { name: /All namespaces|모든 Namespace/i })
     await dropdown.click()
 
-    // default option 클릭 (사이드바 ClusterPicker 버튼도 "default" 라벨을 가지므로 제외)
-    const opt = page
-      .locator('button:not([data-testid="cluster-picker"])')
-      .filter({ hasText: /^default$/ })
-      .first()
+    // default option 클릭
+    const opt = page.getByRole('menuitemcheckbox', { name: 'default', exact: true })
     if ((await opt.count()) === 0) {
       test.skip(true, 'default namespace 없음')
       return
@@ -114,7 +111,7 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
 
     // 버튼 텍스트 변경 확인 — the picker reads default and its option list is closed
     await expect(page.getByRole('button', { name: /^default$/ }).first()).toHaveText('default')
-    await expect(page.locator('button').filter({ hasText: /^kube-system$/ })).toHaveCount(0)
+    await expect(page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true })).toHaveCount(0)
 
     assertNoCriticalErrors(errors)
   })
@@ -130,7 +127,7 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
     await expect(page.locator('text=/No pods found|찾을 수 없습니다/i').first()).toBeVisible({ timeout: 3000 })
 
     // X clear 버튼
-    const clearBtn = page.locator('button').filter({ has: page.locator('svg.lucide-x') }).first()
+    const clearBtn = page.getByRole('button', { name: /^(Clear|지우기)$/ })
     await clearBtn.click()
     await expect(search).toHaveValue('')
 

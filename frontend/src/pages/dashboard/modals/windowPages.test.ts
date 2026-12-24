@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -13,7 +13,7 @@ import { WINDOW_PAGE, issuesOnPage } from './windowPages'
 // issues and a big one thousands of claims, volumes and topology lines. They page them 50 at a time as the window
 // behind a stat card does, with the list footer, and each kind's heading in Issues keeps the count of its whole kind.
 
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
 const i18n = i18next.createInstance()
@@ -53,7 +53,7 @@ describe('a page of the Issues window', () => {
     expect(html.match(/data-testid="issue-row"/g)).toHaveLength(50)
     expect(html).toContain('pod-049')
     expect(html).not.toContain('pod-050')
-    expect(html).toMatch(/data-testid="issues-kind-Pod"[\s\S]*?<span class="text-xs text-slate-400">70<\/span>/)
+    expect(html).toMatch(/data-testid="issues-kind-Pod"[\s\S]*?<span class="text-xs text-fg-neutral-muted">70<\/span>/)
     expect(html).toContain('data-testid="issues-pager"')
     expect(html).toContain('Showing 1-50 of 120')
     // a title cut at the row's width keeps its whole text on hover

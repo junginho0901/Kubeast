@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { srcSources } from '@/testing/srcFiles'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { html as diffToHtml, parse, type Diff2HtmlConfig } from 'diff2html'
 import { ColorSchemeType, OutputFormatType } from 'diff2html/lib/types'
 import { describe, expect, it, vi } from 'vitest'

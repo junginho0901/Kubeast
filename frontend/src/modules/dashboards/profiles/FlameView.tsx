@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
 import '../strings'
 import { tokenColor } from '../format'
 import { FlameBasisButton, FlameMenu, FlameMinimap } from '../panels/flame/FlameParts'
@@ -67,10 +68,10 @@ export default function FlameView({ tree, units, search, valueMode, diff, onPick
   return (
     <div ref={box} className="flex min-h-0 flex-col gap-1" data-testid={testId} data-rects={layout.rects.length}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="truncate text-slate-400" data-testid="profile-flame-top">{t('dashboards.profiles.top', { name: top.name, total: text(top) })}</span>
-        {focus.length > 0 && <button type="button" className="btn-row" onClick={() => setFocus([])} data-testid="profile-flame-reset">{t('dashboards.profiles.reset')}</button>}
+        <span className="truncate text-fg-neutral-muted" data-testid="profile-flame-top">{t('dashboards.profiles.top', { name: top.name, total: text(top) })}</span>
+        {focus.length > 0 && <ActionButton size="xsmall" onClick={() => setFocus([])} data-testid="profile-flame-reset">{t('dashboards.profiles.reset')}</ActionButton>}
         {!diff && zoomed && <FlameBasisButton basis={basis} onChange={setBasis} testId="profile-flame-basis" />}
-        {onPick && zoomed && <button type="button" className="btn-row" onClick={() => onPick(top.name)} data-testid="profile-flame-sandwich">{t('dashboards.profiles.sandwichOf', { name: top.name })}</button>}
+        {onPick && zoomed && <ActionButton size="xsmall" onClick={() => onPick(top.name)} data-testid="profile-flame-sandwich">{t('dashboards.profiles.sandwichOf', { name: top.name })}</ActionButton>}
       </div>
       {diff && <DiffLegend max={diff.max} compared={compared} />}
       {menu && menuNode && <FlameMenu name={menuNode.name} path={menu} onClose={() => setMenu(null)} onSandwich={onPick} testId="profile-flame-menu" />}
@@ -99,7 +100,7 @@ export default function FlameView({ tree, units, search, valueMode, diff, onPick
           ))}
         </svg>
       </div>
-      {layout.folded > 0 && <p className="text-xs text-slate-400" data-testid="profile-flame-more">{t('dashboards.profiles.more', { count: layout.folded })}</p>}
+      {layout.folded > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="profile-flame-more">{t('dashboards.profiles.more', { count: layout.folded })}</p>}
     </div>
   )
 }

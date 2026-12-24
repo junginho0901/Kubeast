@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -60,7 +60,7 @@ describe('a panel query with a textbox value outside its strings', () => {
 
   it('is not sent, and the panel says which query and which variable', async () => {
     const html = frameOf({ kind: 'timeseries', title: 'Top pods', queries: [{ refId: 'A', expr: 'topk($pod, up)' }] }, await opened('5) or vector(1'))
-    expect(html).toContain('Query A was not sent: the value of $pod stands outside a quoted string, where only a number, a duration or a name is taken.')
+    expect(html).toContain('Query A was not sent. The value of $pod stands outside a quoted string, where only a number, a duration or a name is taken.')
     expect(Object.values(api).map((f) => f.mock.calls.length)).toEqual([0, 0, 0, 0, 0])
   })
 
@@ -79,7 +79,7 @@ describe('a query variable with a textbox value outside its strings', () => {
     const top = vars.find((v) => v.name === 'top') as ResolvedVariable
     expect([top.refused, top.value, top.error]).toEqual(['pod', ['web'], undefined])
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(VariablesBar, { variables: vars, onChange: vi.fn() })))
-    expect(html).toContain('top: its query was not sent, since the value of $pod stands outside a quoted string, where only a number, a duration or a name is taken. The value in the address, or else the saved one, stays.')
+    expect(html).toContain('top: its query was not sent. The value of $pod stands outside a quoted string, where only a number, a duration or a name is taken. The value in the address, or else the saved one, stays.')
   })
 
   it('sends its query with a plain name or a number written in', async () => {

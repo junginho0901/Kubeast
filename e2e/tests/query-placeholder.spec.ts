@@ -13,7 +13,7 @@ for (const path of ['/explore', '/cluster/search']) {
       test.skip(!!skip, skip)
       await page.addInitScript((m) => localStorage.setItem('kubeast.colorMode', m), mode)
       await page.goto(path)
-      const editor = page.locator('.field .monaco-editor').first()
+      const editor = page.locator(':is(.field, [data-monaco-clear]) .monaco-editor').first()
       await expect(editor).toBeVisible({ timeout: 20_000 })
       const grounds = await editor.evaluate((el) =>
         [el, ...el.querySelectorAll('.monaco-editor-background, .margin')].map((n) => getComputedStyle(n).backgroundColor))

@@ -260,7 +260,7 @@ test.describe('number check — the alert store limit', () => {
         const meta = page.getByTestId('alert-detail').getByTestId('alert-detail-meta')
         await expect(meta).toBeVisible({ timeout: 15_000 })
         // the window's "Alertmanager now: …" entry, or null without one
-        const shownLine = () => meta.evaluate((m, label) => [...m.children].map((c) => (c.textContent ?? '').replace(/\s+/g, ' ').trim())
+        const shownLine = () => meta.evaluate((m, label) => [...m.children].map((c) => ((c.lastElementChild ?? c).textContent ?? '').replace(/\s+/g, ' ').trim())
           .find((t) => t.startsWith(`${label}:`)) ?? null, EN.alertInbox.liveLabel)
         const lineOf = (l: Obj) => (l.truncated
           ? `${EN.alertInbox.liveLabel}: ${EN.alertInbox.liveUnknown.cut.replace('{{listed}}', String(l.alerts.length)).replace('{{total}}', String(l.total))}`

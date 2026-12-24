@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
@@ -108,7 +108,8 @@ describe('choosing another namespace on the Pods tab', () => {
       loading: waiting.isLoading,
       rowOnScreen: html.includes('web-0'),
       numberOnScreen: html.includes('123m'),
-      spinner: html.includes(en.monitoring.loading),
+      // the placeholder rows stay unseen for their first second
+      spinner: html.includes('class="skeleton-row"'),
       chat: chat.current?.summary,
     }).toEqual({ rows: undefined, loading: true, rowOnScreen: false, numberOnScreen: false, spinner: true, chat: undefined })
     stop()
@@ -160,12 +161,12 @@ describe('numbers a refresh of the Pods tab could not replace', () => {
     const html = render(client(ROWS, httpError(503)))
     expect(html).toContain('123m')
     expect(html).toContain('data-testid="pod-metrics-refresh-failed"')
-    expect(html).toContain('Refresh failed. These values are from 42s ago.')
-    expect(html).not.toContain('Failed to load pod metrics')
+    expect(html).toContain('Could not refresh. These values are from 42s ago.')
+    expect(html).not.toContain('Could not load pod metrics')
   })
 
   it('say so in the screen\'s language', () => {
-    expect(render(client(ROWS, httpError(503)), 'ko')).toContain('새로고침에 실패했습니다. 42s 전 값입니다.')
+    expect(render(client(ROWS, httpError(503)), 'ko')).toContain('새로고침하지 못했습니다. 42s 전 값입니다.')
   })
 
   it('give the server\'s reason when there is one', () => {
@@ -220,7 +221,7 @@ describe('numbers a refresh of the Pods tab could not replace', () => {
 
   it('a first read that fails still shows the failure, with no numbers to keep', () => {
     const html = render(client(null, httpError(503)))
-    expect(html).toContain('Failed to load pod metrics')
+    expect(html).toContain('Could not load pod metrics')
     expect(html).not.toContain('pod-metrics-refresh-failed')
   })
 })
@@ -243,7 +244,7 @@ describe('a pod metrics read the cluster refused', () => {
     expect(html).toContain('data-testid="pod-metrics-forbidden"')
     expect(html).toContain('You do not have permission to view metrics in this cluster.')
     expect(html).toContain(REFUSED.replace(/"/g, '&quot;'))
-    expect(html).not.toContain('Failed to load pod metrics')
+    expect(html).not.toContain('Could not load pod metrics')
     expect(html).not.toContain('Retrying automatically')
   })
 
@@ -311,7 +312,9 @@ describe('what sits above the pod table', () => {
   it('gives the picker and the search box one height, the field\'s', () => {
     const html = render(client(ROWS, null))
     const field = (testId: string) => /\bfield\b/.test(html.match(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '')
-    expect([field('monitoring-namespace'), field('monitoring-pod-search'), heightOf(html, 'monitoring-namespace'), heightOf(html, 'monitoring-pod-search')]).toEqual([true, true, null, null])
+    // the search's height is its box's: the box holds the mark, the words and the clear button
+    const searchBox = html.match(/<span class="field field-box search-field (h-\d+)/)?.[1]
+    expect([field('monitoring-namespace'), heightOf(html, 'monitoring-namespace'), searchBox]).toEqual([true, 'h-9', 'h-9'])
   })
 
   it('keeps the picker\'s label in its name, before the namespace it shows, in the screen\'s language', () => {

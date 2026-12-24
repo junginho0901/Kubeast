@@ -1,12 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpDown, Columns3, Copy, GripVertical, Pencil, Trash2 } from 'lucide-react'
+import { ArrowUpDown, Columns3, Copy, GripVertical, Pencil, Trash2 } from '@/components/ui/icons'
 
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
 import type { Spec } from '../model'
 import { editSections, fillRow, findPanel, ghostsOf, matchHeight, place, withItems, writeLayout, type EditItem, type EditSection } from './layoutEdit'
 import { letGo, moveKey, sayStep, type Held, type MoveStep } from './moveKeys'
 import { cellDelta, dragTarget, gridMetrics, type GridMetrics } from './pointer'
-import { iconButtonClass } from './formText'
 import './edit.css'
 
 export interface LayoutEditorProps {
@@ -182,7 +183,7 @@ export default function LayoutEditor({ layout, panels, onLayout, onEdit, onDupli
   const shown = sections.map((s, i) => ({ s, i })).filter(({ s, i }) => s.row || i === 0)
   return (
     <div className="flex flex-col gap-3" data-testid="layout-editor">
-      <p id={hintId} className="text-xs text-slate-400">{t('dashboards.edit.move.hint')}</p>
+      <p id={hintId} className="text-xs text-fg-neutral-muted">{t('dashboards.edit.move.hint')}</p>
       <p role="status" aria-live="polite" className="sr-only" data-testid="layout-said">{said}</p>
       {shown.map(({ s, i }) => (
         <SectionGrid
@@ -258,12 +259,12 @@ function SectionGrid(p: SectionGridProps) {
   return (
     <section aria-label={title ?? t('dashboards.edit.layout.top')} className="flex flex-col gap-2" data-testid="layout-section" data-section={p.index}>
       {title !== undefined && (
-        <h3 className="text-sm font-medium text-ink">
+        <h3 className="text-subsection-title text-fg-neutral">
           {title}
-          {p.section.row?.collapsed && <span className="ml-2 text-xs font-normal text-slate-400">{t('dashboards.edit.layout.folded')}</span>}
+          {p.section.row?.collapsed && <span className="ml-2 text-xs font-normal text-fg-neutral-muted">{t('dashboards.edit.layout.folded')}</span>}
         </h3>
       )}
-      {sorted.length === 0 && <p className="text-xs text-slate-400">{t('dashboards.edit.layout.emptyRow')}</p>}
+      {sorted.length === 0 && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.layout.emptyRow')}</p>}
       <div ref={p.gridRef} className="grid grid-cols-24 gap-2 [grid-auto-rows:30px]" data-testid="layout-grid">
         {sorted.map((item) => {
           const panel = p.panels[item.panel]
@@ -283,13 +284,13 @@ function SectionGrid(p: SectionGridProps) {
                 {p.renderBody(item.panel)}
                 {/* the tools sit over the panel's own header, whole (its title line is 38px: 6px above, 32px of line), so the title shows once, on the bar; the panel under them is read as it is, while it is held, dragged or resized only an outline moves */}
                 <div className="dash-edit-bar absolute inset-x-0 top-0 z-10 flex h-[38px] items-center gap-1 px-1.5">
-                  <button
+                  <IconButton
+                    size="tiny"
                     ref={(el) => p.handleRef(item.panel, el)}
-                    type="button"
                     aria-label={t('dashboards.edit.move.button', { title: name })}
-                    aria-pressed={held}
+                    pressed={held}
                     aria-describedby={p.hintId}
-                    className={`${iconButtonClass} cursor-grab touch-none active:cursor-grabbing`}
+                    className="cursor-grab touch-none active:cursor-grabbing"
                     onKeyDown={(e) => p.onKey(item.panel, e)}
                     onClick={(e) => p.onClick(item.panel, e)}
                     onBlur={() => p.onBlur(item.panel)}
@@ -298,27 +299,16 @@ function SectionGrid(p: SectionGridProps) {
                     onPointerUp={p.onPointerUp}
                     onPointerCancel={p.onPointerCancel}
                     data-testid="layout-move"
-                  >
-                    <GripVertical aria-hidden className="h-4 w-4" />
-                  </button>
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink" title={name}>{name}</span>
-                  <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.edit', { title: name })} onClick={() => p.onEdit(item.panel)} data-testid="layout-edit">
-                    <Pencil aria-hidden className="h-3.5 w-3.5" />
-                  </button>
+                    icon={<GripVertical aria-hidden className="h-4 w-4" />}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-fg-neutral" title={name}>{name}</span>
+                  <IconButton size="tiny" aria-label={t('dashboards.edit.panel.edit', { title: name })} onClick={() => p.onEdit(item.panel)} data-testid="layout-edit" icon={<Pencil aria-hidden className="h-3.5 w-3.5" />} />
                   {/* in a narrow panel the other tools drop to a strip under the bar, shown while the panel is hovered or holds focus, so the title keeps its room */}
                   <div className="contents @max-[16rem]:absolute @max-[16rem]:inset-x-0 @max-[16rem]:top-[38px] @max-[16rem]:flex @max-[16rem]:items-center @max-[16rem]:justify-end @max-[16rem]:gap-1 dash-edit-tools @max-[16rem]:px-1.5 @max-[16rem]:py-0.5 @max-[16rem]:opacity-0 @max-[16rem]:group-hover/box:opacity-100 @max-[16rem]:group-focus-within/box:opacity-100 @max-[16rem]:[@media(hover:none)]:opacity-100" data-testid="layout-more-tools">
-                    <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.live.fillRow', { title: name })} title={t('dashboards.edit.live.fillRowTip')} onClick={() => p.onFill(item.panel)} data-testid="layout-fill-row">
-                      <Columns3 aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.live.matchHeight', { title: name })} title={t('dashboards.edit.live.matchHeightTip')} onClick={() => p.onMatch(item.panel)} data-testid="layout-match-height">
-                      <ArrowUpDown aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.duplicate', { title: name })} onClick={() => p.onDuplicate(item.panel)} data-testid="layout-duplicate">
-                      <Copy aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.delete', { title: name })} onClick={() => p.onDelete(item.panel)} data-testid="layout-delete">
-                      <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                    </button>
+                    <IconButton size="tiny" aria-label={t('dashboards.edit.live.fillRow', { title: name })} title={t('dashboards.edit.live.fillRowTip')} onClick={() => p.onFill(item.panel)} data-testid="layout-fill-row" icon={<Columns3 aria-hidden className="h-3.5 w-3.5" />} />
+                    <IconButton size="tiny" aria-label={t('dashboards.edit.live.matchHeight', { title: name })} title={t('dashboards.edit.live.matchHeightTip')} onClick={() => p.onMatch(item.panel)} data-testid="layout-match-height" icon={<ArrowUpDown aria-hidden className="h-3.5 w-3.5" />} />
+                    <IconButton size="tiny" aria-label={t('dashboards.edit.panel.duplicate', { title: name })} onClick={() => p.onDuplicate(item.panel)} data-testid="layout-duplicate" icon={<Copy aria-hidden className="h-3.5 w-3.5" />} />
+                    <IconButton size="tiny" aria-label={t('dashboards.edit.panel.delete', { title: name })} onClick={() => p.onDelete(item.panel)} data-testid="layout-delete" icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
                   </div>
                 </div>
                 <div
@@ -334,22 +324,23 @@ function SectionGrid(p: SectionGridProps) {
             )
           }
           return (
-            <div
+            <Card
               key={item.panel}
-              className={`card relative flex min-w-0 flex-col overflow-hidden p-0! ${active ? 'dash-edit-held' : ''}`}
+              padding="none"
+              className={`relative flex min-w-0 flex-col overflow-hidden ${active ? 'dash-edit-held' : ''}`}
               style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` } as CSSProperties}
               data-testid="layout-box"
               data-panel={item.panel}
               data-place={`${item.x},${item.y},${item.w},${item.h}`}
             >
               <div className="flex min-h-8 items-center gap-1 px-1.5 pt-1">
-                <button
+                <IconButton
+                  size="tiny"
                   ref={(el) => p.handleRef(item.panel, el)}
-                  type="button"
                   aria-label={t('dashboards.edit.move.button', { title: name })}
-                  aria-pressed={held}
+                  pressed={held}
                   aria-describedby={p.hintId}
-                  className={`${iconButtonClass} cursor-grab touch-none active:cursor-grabbing`}
+                  className="cursor-grab touch-none active:cursor-grabbing"
                   onKeyDown={(e) => p.onKey(item.panel, e)}
                   onClick={(e) => p.onClick(item.panel, e)}
                   onBlur={() => p.onBlur(item.panel)}
@@ -358,24 +349,17 @@ function SectionGrid(p: SectionGridProps) {
                   onPointerUp={p.onPointerUp}
                   onPointerCancel={p.onPointerCancel}
                   data-testid="layout-move"
-                >
-                  <GripVertical aria-hidden className="h-4 w-4" />
-                </button>
-                <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink" title={name}>{name}</span>
-                <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.edit', { title: name })} onClick={() => p.onEdit(item.panel)} data-testid="layout-edit">
-                  <Pencil aria-hidden className="h-3.5 w-3.5" />
-                </button>
-                <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.duplicate', { title: name })} onClick={() => p.onDuplicate(item.panel)} data-testid="layout-duplicate">
-                  <Copy aria-hidden className="h-3.5 w-3.5" />
-                </button>
-                <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.panel.delete', { title: name })} onClick={() => p.onDelete(item.panel)} data-testid="layout-delete">
-                  <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                </button>
+                  icon={<GripVertical aria-hidden className="h-4 w-4" />}
+                />
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-fg-neutral" title={name}>{name}</span>
+                <IconButton size="tiny" aria-label={t('dashboards.edit.panel.edit', { title: name })} onClick={() => p.onEdit(item.panel)} data-testid="layout-edit" icon={<Pencil aria-hidden className="h-3.5 w-3.5" />} />
+                <IconButton size="tiny" aria-label={t('dashboards.edit.panel.duplicate', { title: name })} onClick={() => p.onDuplicate(item.panel)} data-testid="layout-duplicate" icon={<Copy aria-hidden className="h-3.5 w-3.5" />} />
+                <IconButton size="tiny" aria-label={t('dashboards.edit.panel.delete', { title: name })} onClick={() => p.onDelete(item.panel)} data-testid="layout-delete" icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
               </div>
-              <p className="truncate px-2.5 text-xs text-slate-400">
+              <p className="truncate px-2.5 text-xs text-fg-neutral-muted">
                 {panel?.kind ?? '-'} · {t('dashboards.edit.layout.size', { col: item.x + 1, line: item.y + 1, w: item.w, h: item.h })}
               </p>
-              {held && <p className="px-2.5 text-xs font-medium text-ink">{t('dashboards.edit.move.holding')}</p>}
+              {held && <p className="px-2.5 text-xs font-medium text-fg-neutral">{t('dashboards.edit.move.holding')}</p>}
               {/* the pointer's resize corner; the keyboard resizes with Shift and the arrows on the move button */}
               <div
                 aria-hidden
@@ -386,7 +370,7 @@ function SectionGrid(p: SectionGridProps) {
                 onPointerCancel={p.onPointerCancel}
                 data-testid="layout-resize"
               />
-            </div>
+            </Card>
           )
         })}
         {p.ghosts.map((g) => (

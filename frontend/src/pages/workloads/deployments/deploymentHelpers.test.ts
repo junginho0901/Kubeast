@@ -8,7 +8,7 @@ import { classifyDeploymentStatus, getDeploymentStatusColor } from './deployment
 describe('Deployment status buckets', () => {
   it('none available is Unavailable whatever the status text', () => {
     expect(classifyDeploymentStatus('Progressing', { replicas: 2, available_replicas: 0 })).toBe('unavailable')
-    expect(getDeploymentStatusColor('Progressing', { replicas: 2, available_replicas: 0 })).toBe('badge-error')
+    expect(getDeploymentStatusColor('Progressing', { replicas: 2, available_replicas: 0 })).toBe('critical')
   })
 
   it('some available follows the status text', () => {

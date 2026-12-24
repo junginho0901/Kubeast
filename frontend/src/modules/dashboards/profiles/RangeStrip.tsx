@@ -1,3 +1,4 @@
+import { Box } from '@/components/ui/Box'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -25,11 +26,12 @@ export default function RangeStrip({ fromMs, toMs, picked, onPick }: {
   const stamp = (ms: number) => formatTime(ms)
   return (
     <div className="flex flex-col gap-1 text-xs" data-testid="profiles-strip">
-      <div
+      <Box
+        padding="none"
         ref={ref}
         role="img"
         aria-label={t('dashboards.profiles.stripLabel', { from: stamp(fromMs), to: stamp(toMs) })}
-        className="relative h-6 w-full max-w-xl cursor-col-resize touch-none select-none box"
+        className="relative h-6 w-full max-w-xl cursor-col-resize touch-none select-none"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); setDrag({ x0: local(e.clientX), x1: local(e.clientX) }) }}
         onPointerMove={(e) => { if (drag) setDrag({ x0: drag.x0, x1: local(e.clientX) }) }}
         onPointerUp={(e) => {
@@ -40,9 +42,9 @@ export default function RangeStrip({ fromMs, toMs, picked, onPick }: {
         onPointerCancel={() => setDrag(null)}
         data-testid="profiles-strip-bar"
       >
-        {shown && <div className="absolute inset-y-0 rounded-md bg-primary-500/40 ring-1 ring-primary-500" style={{ left: `${shown.left * 100}%`, width: `${shown.width * 100}%` }} data-testid="profiles-strip-picked" />}
-      </div>
-      <span className="text-slate-400">{t('dashboards.profiles.stripHint')}</span>
+        {shown && <div className="absolute inset-y-0 rounded-md bg-bg-brand-solid-muted/40 ring-1 ring-stroke-brand-solid" style={{ left: `${shown.left * 100}%`, width: `${shown.width * 100}%` }} data-testid="profiles-strip-picked" />}
+      </Box>
+      <span className="text-fg-neutral-muted">{t('dashboards.profiles.stripHint')}</span>
     </div>
   )
 }

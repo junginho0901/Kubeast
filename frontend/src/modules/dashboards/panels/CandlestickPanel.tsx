@@ -116,7 +116,7 @@ function CandlestickBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, syncKe
           </g>
         )
       })}
-      {axis.frac !== null && <line x1={axis.frac * 100} x2={axis.frac * 100} y1={0} y2={100} className="stroke-slate-400" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" data-testid="shared-cursor" />}
+      {axis.frac !== null && <line x1={axis.frac * 100} x2={axis.frac * 100} y1={0} y2={100} className="stroke-fg-neutral-muted" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" data-testid="shared-cursor" />}
     </XYPlot>
     </div>
     <DragBand selection={axis.selection} />

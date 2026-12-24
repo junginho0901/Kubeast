@@ -224,7 +224,7 @@ export function useModelForm() {
         rest = parsed
         setFormOptionsError(null)
       } catch {
-        setFormOptionsError(t('admin.aiModels.optionsInvalidJson', { defaultValue: 'Invalid JSON' }))
+        setFormOptionsError(t('admin.aiModels.optionsInvalidJson', { defaultValue: 'Invalid JSON. Check the brackets and quotes.' }))
         return undefined
       }
     }
@@ -304,7 +304,7 @@ export function useModelForm() {
     } catch (e: any) {
       // ai-service says why in detail (e.g. the key variable is not set); axios' message only has the status
       const detail = e?.response?.data?.detail
-      setTestResult({ success: false, message: (typeof detail === 'string' && detail) || e?.message || t('admin.aiModels.testFailed', { defaultValue: 'Test failed' }) })
+      setTestResult({ success: false, message: (typeof detail === 'string' && detail) || e?.message || t('admin.aiModels.testFailed', { defaultValue: 'The connection test failed. Check the model settings.' }) })
     } finally {
       setTesting(false)
     }

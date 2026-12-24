@@ -6,7 +6,7 @@ import { putValues, wholeValue } from '../variables'
 import { tonePieces, type Tone } from '../logview/lineView'
 import { codeLanguageOf, optionsOf, type PanelProps } from './common'
 
-const CODE_TONE: Record<Tone, string> = { string: 'text-notice-text-succeeded', number: 'text-notice-text-warning', key: 'font-semibold', comment: 'text-slate-400' }
+const CODE_TONE: Record<Tone, string> = { string: 'text-fg-positive-contrast', number: 'text-fg-warning-contrast', key: 'font-semibold', comment: 'text-fg-neutral-muted' }
 
 function isWebAddress(s: string): boolean {
   try {
@@ -38,20 +38,20 @@ export default function TextPanel({ panel, writeText }: PanelProps) {
     const lineOf = (l: string) => (coloured ? tonePieces(l).map((p, k) => (p.tone ? <span key={k} className={CODE_TONE[p.tone]}>{p.text}</span> : p.text)) : l)
     if (code.showLineNumbers === true) {
       return (
-        <ol className="h-full list-none overflow-auto font-mono text-xs text-slate-100" data-testid="text-panel" data-mode="code" data-language={language} data-line-numbers>
+        <ol className="h-full list-none overflow-auto font-mono text-xs text-fg-neutral" data-testid="text-panel" data-mode="code" data-language={language} data-line-numbers>
           {body.split('\n').map((l, k) => (
-            <li key={k} className="flex gap-2"><span aria-hidden className="w-8 shrink-0 select-none text-right text-slate-400">{k + 1}</span><span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{lineOf(l)}</span></li>
+            <li key={k} className="flex gap-2"><span aria-hidden className="w-8 shrink-0 select-none text-right text-fg-neutral-muted">{k + 1}</span><span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{lineOf(l)}</span></li>
           ))}
         </ol>
       )
     }
-    return <pre className="h-full overflow-auto whitespace-pre-wrap font-mono text-xs text-slate-100" data-testid="text-panel" data-mode="code" data-language={language}>{coloured ? body.split('\n').map((l, k) => <Fragment key={k}>{k > 0 ? '\n' : ''}{lineOf(l)}</Fragment>) : body}</pre>
+    return <pre className="h-full overflow-auto whitespace-pre-wrap font-mono text-xs text-fg-neutral" data-testid="text-panel" data-mode="code" data-language={language}>{coloured ? body.split('\n').map((l, k) => <Fragment key={k}>{k > 0 ? '\n' : ''}{lineOf(l)}</Fragment>) : body}</pre>
   }
   return (
     <div className="h-full overflow-auto" data-testid="text-panel" data-mode={mode}>
-      {mode === 'html' && <p className="mb-1 text-xs text-slate-400">{t('dashboards.panel.htmlAsText')}</p>}
+      {mode === 'html' && <p className="mb-1 text-xs text-fg-neutral-muted">{t('dashboards.panel.htmlAsText')}</p>}
       {mode === 'html'
-        ? <pre className="whitespace-pre-wrap font-mono text-xs text-slate-100">{putValues(text, values)}</pre>
+        ? <pre className="whitespace-pre-wrap font-mono text-xs text-fg-neutral">{putValues(text, values)}</pre>
         : <div className="prose prose-invert prose-sm max-w-none"><AIMarkdown rehypeAfter={[valuesAsWords(values)]}>{text}</AIMarkdown></div>}
     </div>
   )

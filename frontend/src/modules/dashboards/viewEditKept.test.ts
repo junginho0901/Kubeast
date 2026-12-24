@@ -15,9 +15,9 @@ vi.mock('./screenHooks', () => ({
   usePageVisible: () => true,
   useWidth: () => [{ current: null }, 800],
 }))
-vi.mock('@/components/ModalFrame', async () => {
+vi.mock('@/components/ui/Dialog', async () => {
   const { createElement: h } = await import('react')
-  return { ModalFrame: (p: { children?: unknown; footer?: unknown }) => h('div', null, p.children as never, p.footer as never) }
+  return { Dialog: (p: { children?: unknown; footer?: unknown }) => h('div', null, p.children as never, p.footer as never) }
 })
 vi.mock('./handAnnotations', async (importActual) => ({ ...(await importActual<typeof import('./handAnnotations')>()), handAnnotationsApi: { list: async () => ({ annotations: [] }) } }))
 vi.mock('./RefreshControls', () => ({ default: () => null }))

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { isMetricsUnavailableError } from '@/services/api'
 import { failureText } from '@/utils/failureText'
-import { InfoSection, InfoRow, KeyValueTags, UsageCard, EventsSection, SummaryBadge, SummaryText, Th, NoneText, Tx, ObjectUnreadable, InfoGrid } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, UsageCard, EventsSection, SummaryBadge, SummaryText, Th, Tx, ObjectUnreadable, InfoGrid, SummaryRow, SectionLoading, SectionEmpty, SectionFailed } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { DescribeFailure } from './DescribeFailure'
@@ -11,6 +11,8 @@ import NodeActions from './node-info/NodeActions'
 import NodeGpuInfo from './node-info/NodeGpuInfo'
 import NodePrometheusMetrics from './node-info/NodePrometheusMetrics'
 import NodePodsList from './node-info/NodePodsList'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
 
 interface Props { name: string }
 
@@ -48,12 +50,12 @@ export default function NodeInfo({ name }: Props) {
   // metrics-server missing is the one answer that says "not installed"; a refusal or a failure says its reason instead
   const noMetricsText = metricsError && !isMetricsUnavailableError(metricsError)
     ? failureText(metricsError)
-    : tr('nodes.detail.noMetrics', 'No metrics (metrics-server not installed)')
+    : tr('nodes.detail.noMetrics', 'No metrics')
 
-  if (isLoading) return <p className="text-slate-400">{tr('nodes.detail.loading', 'Loading node details...')}</p>
+  if (isLoading) return <SectionLoading label={tr('nodes.detail.loading', 'Loading node details…')} />
   if (forbidden) return <ObjectUnreadable kind="Node" name={name} />
   if (isError) return <DescribeFailure error={describeError} />
-  if (!nodeDescribe) return <p className="text-slate-400">{tr('nodes.detail.notFound', 'Node details not found.')}</p>
+  if (!nodeDescribe) return <p className="text-fg-neutral-muted">{tr('nodes.detail.notFound', 'Node details not found.')}</p>
 
   const allocated = nodeAllocatedView(nodeDescribe)
 
@@ -67,21 +69,21 @@ export default function NodeInfo({ name }: Props) {
           const ready = nodeDescribe.conditions?.find((c: any) => c.type === 'Ready')
           const isReady = ready?.status === 'True'
           return (
-            <>
+            <SummaryRow>
               <SummaryText label="Ready" value={isReady ? 'Yes' : 'No'} />
               <SummaryBadge label="Taints" value={nodeDescribe.taints?.length || 0} color={nodeDescribe.taints?.length > 0 ? 'amber' : 'default'} />
               <SummaryBadge label="Conditions" value={nodeDescribe.conditions?.length || 0} />
               <SummaryBadge label="Roles" value={nodeRoles.length > 0 ? nodeRoles.join(', ') : 'worker'} />
-            </>
+            </SummaryRow>
           )
         })()}
       </div>
 
       {/* Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="border-l border-hairline px-4 py-2">
-          <p className="text-xs text-slate-400"><Tx>Since Ready changed</Tx></p>
-          <p className="text-base text-ink mt-1">{fmtRel(readyChangedAt(nodeDescribe.conditions))}</p>
+        <div className="border-l border-stroke-neutral-muted px-4 py-2">
+          <p className="text-xs text-fg-neutral-muted"><Tx>Since Ready changed</Tx></p>
+          <p className="text-base text-fg-neutral mt-1">{fmtRel(readyChangedAt(nodeDescribe.conditions))}</p>
         </div>
         <UsageCard
           label="CPU usage"
@@ -121,60 +123,60 @@ export default function NodeInfo({ name }: Props) {
       <InfoSection title="Capacity / Allocatable">
         {capacityRows.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[540px] table-fixed">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[540px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[38%]">Resource</Th>
                   <Th className="text-left py-2 w-[31%]">Allocatable</Th>
                   <Th className="text-left py-2 w-[31%]">Capacity</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {capacityRows.map((row) => (
-                  <tr key={row.key} className="text-slate-200">
+                  <tr key={row.key} className="text-fg-neutral">
                     <td className="py-2 pr-2 font-mono">{row.key}</td>
                     <td className="py-2 pr-2">{row.allocatable}</td>
                     <td className="py-2 pr-2">{row.capacity}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
-        ) : <NoneText />}
+        ) : <SectionEmpty />}
       </InfoSection>
 
       {/* Allocated Resources: kubectl describe node's */}
       <InfoSection title="Allocated resources">
         {allocated.error ? (
-          <p className="text-xs text-red-400" data-testid="node-allocated-error"><Tx text="Could not read the node's pods: {{error}}" values={{ error: allocated.error }} /></p>
+          <SectionFailed data-testid="node-allocated-error"><Tx text="Could not read the node's pods: {{error}}" values={{ error: allocated.error }} /></SectionFailed>
         ) : allocated.rows.length > 0 ? (
           <>
-            <p className="text-xs text-slate-400 mb-2"><Tx>Total limits may be over 100 percent, i.e., overcommitted.</Tx></p>
+            <p className="text-xs text-fg-neutral-muted mb-2"><Tx>Total limits may be over 100 percent, i.e., overcommitted.</Tx></p>
             {allocated.scope && (
-              <p className="text-xs text-slate-400 mb-2" data-testid="node-allocated-scope"><Tx text="Counts only the pods in your namespaces ({{namespaces}})." values={{ namespaces: allocated.scope.join(', ') }} /></p>
+              <p className="text-xs text-fg-neutral-muted mb-2" data-testid="node-allocated-scope"><Tx text="Counts only the pods in your namespaces ({{namespaces}})." values={{ namespaces: allocated.scope.join(', ') }} /></p>
             )}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs min-w-[540px] table-fixed" data-testid="node-allocated">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[540px]" data-testid="node-allocated">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-2 w-[38%]">Resource</Th>
                     <Th className="text-left py-2 w-[31%]">Requests</Th>
                     <Th className="text-left py-2 w-[31%]">Limits</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {allocated.rows.map((row) => (
-                    <tr key={row.resource} className="text-slate-200">
+                    <tr key={row.resource} className="text-fg-neutral">
                       <td className="py-2 pr-2 font-mono">{row.resource}</td>
                       <td className="py-2 pr-2">{row.requests}</td>
                       <td className="py-2 pr-2">{row.limits}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
-        ) : <NoneText />}
+        ) : <SectionEmpty />}
       </InfoSection>
 
       <NodeGpuInfo nodeDescribe={nodeDescribe} tr={tr} />
@@ -188,34 +190,34 @@ export default function NodeInfo({ name }: Props) {
       {/* Conditions */}
       <InfoSection title={tr('nodes.detail.conditions', 'Conditions')}>
         {nodeDescribe.conditions?.length > 0 ? (
-          <div className="space-y-2 text-xs text-slate-200">
+          <div className="space-y-2 text-xs text-fg-neutral">
             {nodeDescribe.conditions.map((c: any, i: number) => (
               <div key={`${c.type}-${i}`} className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="font-medium text-ink">{c.type}</div>
-                  <div className="text-slate-400">{c.reason || '-'}</div>
+                  <div className="font-medium text-fg-neutral">{c.type}</div>
+                  <div className="text-fg-neutral-muted">{c.reason || '-'}</div>
                 </div>
-                <div className="text-right text-slate-400">
+                <div className="text-right text-fg-neutral-muted">
                   <div>{c.status}</div>
                   <div>{fmtRel(c.last_transition_time)}</div>
                 </div>
               </div>
             ))}
           </div>
-        ) : <NoneText />}
+        ) : <SectionEmpty />}
       </InfoSection>
 
       {/* Addresses & Taints */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <InfoSection title={tr('nodes.detail.addresses', 'Addresses')}>
-          <div className="text-xs text-slate-200 whitespace-pre-wrap break-all">
-            {nodeDescribe.addresses?.length > 0 ? nodeDescribe.addresses.map((a: any) => `${a.type}: ${a.address}`).join('\n') : tr('common.none', 'None')}
-          </div>
+          {nodeDescribe.addresses?.length > 0
+            ? <div className="text-xs text-fg-neutral whitespace-pre-wrap break-all">{nodeDescribe.addresses.map((a: any) => `${a.type}: ${a.address}`).join('\n')}</div>
+            : <SectionEmpty>{tr('common.none', 'None')}</SectionEmpty>}
         </InfoSection>
         <InfoSection title={tr('nodes.detail.taints', 'Taints')}>
-          <div className="text-xs text-slate-200 whitespace-pre-wrap break-all">
-            {nodeDescribe.taints?.length > 0 ? nodeDescribe.taints.map((t: any) => `${t.key || ''}=${t.value || ''}:${t.effect || ''}`).join('\n') : tr('common.none', 'None')}
-          </div>
+          {nodeDescribe.taints?.length > 0
+            ? <div className="text-xs text-fg-neutral whitespace-pre-wrap break-all">{nodeDescribe.taints.map((t: any) => `${t.key || ''}=${t.value || ''}:${t.effect || ''}`).join('\n')}</div>
+            : <SectionEmpty>{tr('common.none', 'None')}</SectionEmpty>}
         </InfoSection>
       </div>
 
@@ -286,24 +288,24 @@ function NodeImages({ images }: { images: any }) {
   return (
     <InfoSection title="Images ({{n}})" titleValues={{ n: total }}>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs table-fixed min-w-[400px]">
-          <thead className="text-slate-400">
+        <Table size="dense" fixed className="min-w-[400px]">
+          <TableHead>
             <tr>
               <Th className="text-left py-1 w-[80%]">Name</Th>
               <Th className="text-left py-1 w-[20%]">Size</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800">
+          </TableHead>
+          <TableBody>
             {paged.map((img: any, i: number) => (
-              <tr key={i} className="text-slate-200">
+              <tr key={i} className="text-fg-neutral">
                 <td className="py-1 pr-2 font-mono break-all">
                   {Array.isArray(img?.names) && img.names.length > 0 ? img.names[0] : '-'}
                 </td>
                 <td className="py-1 pr-2 font-mono">{fmtSize(img?.size)}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {nav}
     </InfoSection>
@@ -321,35 +323,35 @@ function NodeVolumes({ volumesAttached, volumesInUse }: { volumesAttached: any; 
       <div className="space-y-3">
         {attached.length > 0 && (
           <div>
-            <div className="text-xs font-semibold text-slate-300 mb-1"><Tx text="Attached ({{n}})" values={{ n: attached.length }} /></div>
+            <div className="text-xs font-semibold text-fg-neutral-muted mb-1"><Tx text="Attached ({{n}})" values={{ n: attached.length }} /></div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs table-fixed min-w-[400px]">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[400px]">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1 w-[60%]">Volume name</Th>
                     <Th className="text-left py-1 w-[40%]">Device path</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {attached.map((va: any, i: number) => (
-                    <tr key={i} className="text-slate-200">
+                    <tr key={i} className="text-fg-neutral">
                       <td className="py-1 pr-2 font-mono break-all">{va.name || '-'}</td>
                       <td className="py-1 pr-2 font-mono break-all">{va.device_path || '-'}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         )}
         {inUse.length > 0 && (
           <div>
-            <div className="text-xs font-semibold text-slate-300 mb-1"><Tx text="In use ({{n}})" values={{ n: inUse.length }} /></div>
+            <div className="text-xs font-semibold text-fg-neutral-muted mb-1"><Tx text="In use ({{n}})" values={{ n: inUse.length }} /></div>
             <div className="flex flex-wrap gap-1">
               {inUse.map((vi: string, i: number) => (
-                <span key={i} data-detail-chip="" className="value-chip font-mono break-all">
+                <ValueChip mono key={i} data-detail-chip="" className="break-all">
                   {vi}
-                </span>
+                </ValueChip>
               ))}
             </div>
           </div>

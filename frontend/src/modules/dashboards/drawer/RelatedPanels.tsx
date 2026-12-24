@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { RefreshCw } from '@/components/ui/icons'
 
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
@@ -43,17 +44,17 @@ export default function RelatedPanels({ kind, name, namespace, cluster, rawJson 
   useAIContext(layer, [layer])
 
   if (nodeWait) {
-    return <p className="text-xs text-slate-400" data-testid="related-node-address">{describe.isLoading ? t('dashboards.panel.loading') : t('dashboards.related.noAddress')}</p>
+    return <p className="text-xs text-fg-neutral-muted" data-testid="related-node-address">{describe.isLoading ? t('dashboards.panel.loading') : t('dashboards.related.noAddress')}</p>
   }
   if (items.length === 0) return null
   return (
     <section className="flex flex-col gap-3" aria-label={t('dashboards.related.label', { kind, name })} data-testid="related-panels">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-slate-400" data-testid="related-range">{t('dashboards.related.range')}</p>
-        <button type="button" className="btn-row flex items-center gap-1.5" onClick={() => setNowMs(Date.now())} data-testid="related-refresh">
+        <p className="text-xs text-fg-neutral-muted" data-testid="related-range">{t('dashboards.related.range')}</p>
+        <ActionButton size="xsmall" className="flex items-center gap-1.5" onClick={() => setNowMs(Date.now())} data-testid="related-refresh">
           <RefreshCw aria-hidden className="h-3.5 w-3.5" />
           {t('dashboards.related.refresh')}
-        </button>
+        </ActionButton>
       </div>
       {items.map((it, i) => (
         <div key={`${i}-${it.title}`} className="h-[220px]" data-testid="related-panel">

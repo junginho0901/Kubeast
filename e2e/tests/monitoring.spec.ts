@@ -28,7 +28,7 @@ test.describe('Monitoring', () => {
       await expect(link).toBeVisible({ timeout: 15_000 })
       await expect(link).toHaveAttribute('href', /^\/metrics/)
     } else {
-      await expect(page.locator('h1.text-3xl').first()).toBeVisible()
+      await expect(page.locator('h1.text-screen-title').first()).toBeVisible()
       await expect(link).toHaveCount(0)
     }
   })
@@ -37,7 +37,7 @@ test.describe('Monitoring', () => {
     await page.goto('/monitoring')
     await page.waitForLoadState('networkidle')
     // Page title is the stable selector (i18n: "리소스 모니터링" / "Resource Monitoring").
-    await expect(page.locator('h1.text-3xl').first()).toBeVisible()
+    await expect(page.locator('h1.text-screen-title').first()).toBeVisible()
 
     // Each node card shows live CPU/Memory percentages + progress bars
     // that move every 5s. Mask the per-node card bodies plus the
@@ -59,7 +59,7 @@ test.describe('Monitoring', () => {
       mask: [
         // the menu lists a group more with a module on (Observability): the page is the picture, not the menu's entries
         page.getByTestId('sidebar-nav'),
-        page.locator('.bg-slate-700.rounded-lg'),
+        page.locator('.bg-bg-neutral-weak.rounded-lg'),
         // the node rows' live numbers and bars
         page.getByTestId('monitoring-node'),
         page.locator('text=/Metrics sampled at|메트릭 기준 수집 시각/'),
@@ -99,7 +99,7 @@ test.describe('Monitoring', () => {
       let failing = true
       await page.route('**/api/v1/cluster/metrics/nodes*', (route) => (failing ? route.fulfill(gateway503) : route.continue()))
       await page.goto('/monitoring?cluster=default')
-      await expect(page.getByTestId('node-metrics-error')).toHaveText(/Failed to load node metrics|Node 메트릭을 불러오는/, { timeout: 30_000 })
+      await expect(page.getByTestId('node-metrics-error')).toHaveText(/Could not load node metrics|Node 메트릭을 불러오지/, { timeout: 30_000 })
       await expect(page.getByText(MISSING)).toHaveCount(0)
 
       failing = false
@@ -114,7 +114,7 @@ test.describe('Monitoring', () => {
       await page.getByRole('button', { name: /pod resources|pod 리소스/i }).first().click()
       await page.getByTestId('monitoring-namespace').click()
       await page.getByTestId('monitoring-namespace-opt-kube-system').click()
-      await expect(page.getByTestId('pod-metrics-error')).toHaveText(/Failed to load pod metrics|Pod 메트릭을 불러오는/, { timeout: 30_000 })
+      await expect(page.getByTestId('pod-metrics-error')).toHaveText(/Could not load pod metrics|Pod 메트릭을 불러오지/, { timeout: 30_000 })
       await expect(page.getByText(MISSING)).toHaveCount(0)
 
       failing = false
@@ -188,7 +188,7 @@ test.describe('Monitoring', () => {
       await page.getByTestId('monitoring-namespace').click()
       await page.getByTestId('monitoring-namespace-opt-monitoring').click()
       await expect(rows).toHaveCount(0)
-      await expect(page.getByText(/^(Loading data\.\.\.|데이터를 불러오는 중\.\.\.)$/)).toHaveCount(1)
+      await expect(page.getByText(/^(Loading data…|데이터를 불러오는 중…)$/)).toHaveCount(1)
       expect(await numbers.allInnerTexts(), 'the cards keep their place with no number').toEqual(['-', '-', '-'])
 
       release()

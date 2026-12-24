@@ -20,6 +20,11 @@ import WithValueLinks from './WithValueLinks'
 import { Toggle } from '../edit/controls'
 import type { PanelViewer } from '../panelState'
 import { appMapAddress, isAppKind } from '../appMap/appMap'
+import { Box } from '@/components/ui/Box'
+import HoverCard from '@/components/ui/HoverCard'
+import { ListItem } from '@/components/ui/ListItem'
+import { TextField } from '@/components/ui/TextField'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { isImeKey } from '@/utils/ime'
 
 // A node graph panel (the service map): who calls whom in one namespace, from the call graph the Resource Graph route
@@ -54,11 +59,11 @@ export default function NodeGraphPanel({ panel, cluster, fromMs, toMs, writeText
     const refused = shown.state === 'refused'
     return (
       <SelfNote tone={shown.state === 'limited' ? 'quiet' : 'failed'} text={refused ? t('dashboards.lists.refused', { reason: shown.reason }) : t('dashboards.lists.failed', { reason: shown.reason })} testId="nodegraph-error">
-        {!refused && <button type="button" className="btn-row" onClick={() => void read.refetch()} data-testid="nodegraph-retry">{t('dashboards.issue.retry')}</button>}
+        {!refused && <ActionButton size="xsmall" onClick={() => void read.refetch()} data-testid="nodegraph-retry">{t('dashboards.issue.retry')}</ActionButton>}
       </SelfNote>
     )
   }
-  if (!calls) return <p className="text-xs text-slate-400" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
+  if (!calls) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   if (!calls.available) return <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="nodegraph-unavailable" />
   if (!layout || layout.nodes.length === 0) return <SelfNote tone="quiet" text={panel.fieldDefaults?.noValue || t(opts.errorsOnly && calls.edges.length > 0 ? 'dashboards.lists.graph.noFailing' : 'dashboards.lists.graph.none')} testId="nodegraph-none" />
   const hidden = showHidden ? undefined : () => setShowHidden(true)
@@ -252,55 +257,59 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
   return (
     <div ref={frame} className="relative flex h-full min-h-0 flex-col gap-1" data-testid="nodegraph-panel" data-nodes={layout.nodes.length} data-edges={layout.edges.length}>
       {tip && !menu && (
-        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[18rem] hovercard" style={{ left: tip.left, top: tip.top }} data-testid="nodegraph-tip">
-          {tipLines(tip.what).map((line, i) => <div key={i} className={i === 0 ? 'font-medium' : 'text-slate-400'}>{line}</div>)}
-        </div>
+        <HoverCard role="tooltip" className="max-w-[18rem]" x={tip.left} y={tip.top} data-testid="nodegraph-tip">
+          {tipLines(tip.what).map((line, i) => <div key={i} className={i === 0 ? 'font-medium' : 'text-fg-neutral-muted'}>{line}</div>)}
+        </HoverCard>
       )}
       <div className="flex shrink-0 flex-wrap items-center gap-1" data-testid="nodegraph-zoom">
-        <button type="button" className="btn-row" onClick={() => setScale((s) => zoomStep(s, 'out'))} disabled={scale <= ZOOM_MIN} aria-label={t('dashboards.lists.graph.zoomOut')} data-testid="nodegraph-zoom-out">-</button>
-        <button type="button" className="btn-row" onClick={() => setScale((s) => zoomStep(s, 'in'))} disabled={scale >= ZOOM_MAX} aria-label={t('dashboards.lists.graph.zoomIn')} data-testid="nodegraph-zoom-in">+</button>
-        <button type="button" className="btn-row" onClick={() => setScale(1)} disabled={scale === 1} data-testid="nodegraph-zoom-fit">{t('dashboards.lists.graph.zoomFit')}</button>
-        <button type="button" className="btn-row" aria-pressed={arrange === 'grid'} onClick={() => setArrange(arrange === 'grid' ? 'layered' : 'grid')} data-testid="nodegraph-grid" data-arrange={arrange}>{t('dashboards.lists.graph.grid')}</button>
+        <ActionButton size="xsmall" onClick={() => setScale((s) => zoomStep(s, 'out'))} disabled={scale <= ZOOM_MIN} aria-label={t('dashboards.lists.graph.zoomOut')} data-testid="nodegraph-zoom-out">-</ActionButton>
+        <ActionButton size="xsmall" onClick={() => setScale((s) => zoomStep(s, 'in'))} disabled={scale >= ZOOM_MAX} aria-label={t('dashboards.lists.graph.zoomIn')} data-testid="nodegraph-zoom-in">+</ActionButton>
+        <ActionButton size="xsmall" onClick={() => setScale(1)} disabled={scale === 1} data-testid="nodegraph-zoom-fit">{t('dashboards.lists.graph.zoomFit')}</ActionButton>
+        <ActionButton size="xsmall" aria-pressed={arrange === 'grid'} onClick={() => setArrange(arrange === 'grid' ? 'layered' : 'grid')} data-testid="nodegraph-grid" data-arrange={arrange}>{t('dashboards.lists.graph.grid')}</ActionButton>
         <div className="ml-2">
           <Toggle on={traffic && canTraffic} disabled={!canTraffic} onChange={setTraffic} testId="nodegraph-traffic">{t('dashboards.lists.graph.traffic')}</Toggle>
         </div>
-        {!canTraffic && layout.nodes.length > TRAFFIC_MAX_NODES && <span className="text-xs text-slate-400" data-testid="nodegraph-traffic-off">{t('dashboards.lists.graph.trafficOff', { max: TRAFFIC_MAX_NODES })}</span>}
-        <button type="button" className="btn-row" aria-pressed={step !== null} onClick={() => { setPlaying(false); setStep(step === null ? 0 : null) }} data-testid="nodegraph-replay">{t('dashboards.lists.graph.replay')}</button>
+        {!canTraffic && layout.nodes.length > TRAFFIC_MAX_NODES && <span className="text-xs text-fg-neutral-muted" data-testid="nodegraph-traffic-off">{t('dashboards.lists.graph.trafficOff', { max: TRAFFIC_MAX_NODES })}</span>}
+        <ActionButton size="xsmall" aria-pressed={step !== null} onClick={() => { setPlaying(false); setStep(step === null ? 0 : null) }} data-testid="nodegraph-replay">{t('dashboards.lists.graph.replay')}</ActionButton>
         {step !== null && (
           <>
-            <button type="button" className="btn-row" onClick={() => { if (!playing && step >= steps - 1) setStep(0); setPlaying((p) => !p) }} data-testid="nodegraph-replay-play">{playing ? t('dashboards.lists.graph.replayPause') : t('dashboards.lists.graph.replayPlay')}</button>
-            <button type="button" className="btn-row" disabled={step <= 0} onClick={() => { setPlaying(false); setStep(step - 1) }} aria-label={t('dashboards.lists.graph.replayBack')} data-testid="nodegraph-replay-back">‹</button>
-            <button type="button" className="btn-row" disabled={step >= steps - 1} onClick={() => { setPlaying(false); setStep(step + 1) }} aria-label={t('dashboards.lists.graph.replayNext')} data-testid="nodegraph-replay-next">›</button>
-            <span className="text-xs text-slate-400" role="status" data-testid="nodegraph-replay-step">{t('dashboards.lists.graph.replayStep', { step: step + 1, total: steps })}</span>
+            <ActionButton size="xsmall" onClick={() => { if (!playing && step >= steps - 1) setStep(0); setPlaying((p) => !p) }} data-testid="nodegraph-replay-play">{playing ? t('dashboards.lists.graph.replayPause') : t('dashboards.lists.graph.replayPlay')}</ActionButton>
+            <ActionButton size="xsmall" disabled={step <= 0} onClick={() => { setPlaying(false); setStep(step - 1) }} aria-label={t('dashboards.lists.graph.replayBack')} data-testid="nodegraph-replay-back">‹</ActionButton>
+            <ActionButton size="xsmall" disabled={step >= steps - 1} onClick={() => { setPlaying(false); setStep(step + 1) }} aria-label={t('dashboards.lists.graph.replayNext')} data-testid="nodegraph-replay-next">›</ActionButton>
+            <span className="text-xs text-fg-neutral-muted" role="status" data-testid="nodegraph-replay-step">{t('dashboards.lists.graph.replayStep', { step: step + 1, total: steps })}</span>
           </>
         )}
         <div className="ml-2">
           <Toggle on={numbers} onChange={setNumbers} testId="nodegraph-numbers-toggle">{t('dashboards.lists.graph.numbers')}</Toggle>
         </div>
         {searchable && (
-          <input type="search" className="field ml-2 h-7.5 w-36 px-2 py-0 text-xs" value={findText} onChange={(e) => { setFindText(e.target.value); setFindAt(-1) }} onKeyDown={onFindKey} placeholder={t('dashboards.lists.graph.find')} aria-label={t('dashboards.lists.graph.find')} data-testid="nodegraph-find" />
+          <TextField size="tiny" type="search" className="ml-2 w-32" value={findText} onChange={(e) => { setFindText(e.target.value); setFindAt(-1) }} onKeyDown={onFindKey} placeholder={t('dashboards.lists.graph.find')} aria-label={t('dashboards.lists.graph.find')} data-testid="nodegraph-find" />
         )}
         {searchable && finding && (
-          <span className="text-xs text-slate-400" role="status" data-testid="nodegraph-find-status">
+          <span className="text-xs text-fg-neutral-muted" role="status" data-testid="nodegraph-find-status">
             {findPlace(findAt, matches.length) === null ? t('dashboards.lists.graph.foundCount', { count: matches.length }) : t('dashboards.lists.graph.found', { at: findPlace(findAt, matches.length), count: matches.length })}
-            {layout.hiddenNodes > 0 && ` · ${t('dashboards.lists.graph.findHidden', { count: layout.hiddenNodes, defaultValue: '{{count}} more boxes are hidden by the limit' })}`}
+            {layout.hiddenNodes > 0 && ` · ${t('dashboards.lists.graph.findHidden', { count: layout.hiddenNodes, defaultValue: '{{count}} more boxes are hidden by the limit.' })}`}
           </span>
         )}
-        {rankOffered(layout.nodes.length) && <button type="button" className="btn-row" aria-pressed={ranking} onClick={() => setRanking((r) => !r)} data-testid="nodegraph-rank-toggle">{t('dashboards.lists.graph.rank.toggle')}</button>}
-        {picked && <button type="button" className="btn-row" onClick={() => setPicked(null)} data-testid="nodegraph-unpick">{t('dashboards.lists.graph.menu.unpick')}</button>}
+        {rankOffered(layout.nodes.length) && <ActionButton size="xsmall" aria-pressed={ranking} onClick={() => setRanking((r) => !r)} data-testid="nodegraph-rank-toggle">{t('dashboards.lists.graph.rank.toggle')}</ActionButton>}
+        {picked && <ActionButton size="xsmall" onClick={() => setPicked(null)} data-testid="nodegraph-unpick">{t('dashboards.lists.graph.menu.unpick')}</ActionButton>}
       </div>
       {ranking && rankOffered(layout.nodes.length) && (
-        <ol className="max-h-40 shrink-0 list-none overflow-auto box text-xs" aria-label={t('dashboards.lists.graph.rank.title')} data-testid="nodegraph-rank">
+        <Box padding="none" className="max-h-40 shrink-0 overflow-auto text-xs">
+        <ol className="list-none" aria-label={t('dashboards.lists.graph.rank.title')} data-testid="nodegraph-rank">
           {ranked.map((r) => (
             <li key={r.id}>
-              <button type="button" className="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-(--ui-focus)" onClick={() => goTo(r.id)} data-testid="nodegraph-rank-row" data-rank={r.rank}>
-                <span className="w-8 shrink-0 text-right tabular-nums text-slate-400">{r.rank}</span>
-                <span className="min-w-0 flex-1 truncate text-ink" title={r.label}>{r.label}</span>
-                <span className="shrink-0 tabular-nums text-slate-400">{t('dashboards.lists.graph.rank.numbers', { requests: r.requests, failing: r.failing })}</span>
-              </button>
+              <ListItem className="px-2 py-1 text-xs" onPress={() => goTo(r.id)} data-testid="nodegraph-rank-row" data-rank={r.rank}>
+                <span className="flex items-center gap-2">
+                <span className="w-8 shrink-0 text-right tabular-nums text-fg-neutral-muted">{r.rank}</span>
+                <span className="min-w-0 flex-1 truncate text-fg-neutral" title={r.label}>{r.label}</span>
+                <span className="shrink-0 tabular-nums text-fg-neutral-muted">{t('dashboards.lists.graph.rank.numbers', { requests: r.requests, failing: r.failing })}</span>
+                </span>
+              </ListItem>
             </li>
           ))}
         </ol>
+        </Box>
       )}
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} data-testid="nodegraph-scroller">
       <svg ref={svgRef} role="group" aria-label={t('dashboards.lists.graph.summary', { nodes: layout.nodes.length, edges: layout.edges.length })} viewBox={`-4 -4 ${layout.width + 8} ${layout.height + 8}`} preserveAspectRatio="xMidYMid meet" style={{ width: `${scale * 100}%`, height: `${scale * 100}%` }} data-testid="nodegraph-svg" data-scale={scale}>
@@ -317,7 +326,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
                   <title>{edgeText(t, e, a.label, b.label)}</title>
                 </path>
                 {traffic && canTraffic && e.requests > 0 && (
-                  <path d={d} stroke="currentColor" className="text-ink" strokeWidth={e.width + 1} strokeDasharray="1 11" data-testid="nodegraph-traffic-dash" data-period={trafficPeriod(e.requests, busiest)}>
+                  <path d={d} stroke="currentColor" className="text-fg-neutral" strokeWidth={e.width + 1} strokeDasharray="1 11" data-testid="nodegraph-traffic-dash" data-period={trafficPeriod(e.requests, busiest)}>
                     {!still && <animate attributeName="stroke-dashoffset" from="12" to="0" dur={`${trafficPeriod(e.requests, busiest)}s`} repeatCount="indefinite" />}
                   </path>
                 )}
@@ -326,20 +335,20 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
             )
           })}
         </g>
-        {looseTop !== null && <text x={0} y={looseTop - LOOSE_GAP / 2 + 4} fontSize={10} className="fill-slate-400" data-testid="nodegraph-loose-title">{t('dashboards.lists.graph.loose', { count: loose.length })}</text>}
+        {looseTop !== null && <text x={0} y={looseTop - LOOSE_GAP / 2 + 4} fontSize={11} className="fill-fg-neutral-muted" data-testid="nodegraph-loose-title">{t('dashboards.lists.graph.loose', { count: loose.length })}</text>}
         {layout.nodes.filter((n) => !shownNow || shownNow.nodes.has(n.id)).map((n) => (
           <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={finding ? (matched.has(n.id) ? 1 : 0.2) : related('node', n.id) ? 1 : 0.35} role="button" tabIndex={roving.tabIndex(boxAt.get(n.id) ?? 0)} ref={roving.ref(boxAt.get(n.id) ?? 0)} aria-haspopup="menu" aria-label={t('dashboards.links.menuFor', { name: n.label })} style={{ cursor: 'pointer' }} onPointerEnter={(e) => { setHover({ kind: 'node', id: n.id }); tipAt({ kind: 'node', id: n.id })(e) }} onPointerMove={tipAt({ kind: 'node', id: n.id })} onPointerLeave={() => { setHover(null); setTip(null) }} onFocus={() => { roving.onFocus(boxAt.get(n.id) ?? 0)(); setHover({ kind: 'node', id: n.id }) }} onBlur={() => setHover(null)} onClick={(e) => openNode(n, e)} onKeyDown={roving.onKey(boxAt.get(n.id) ?? 0, byKey((at) => openNode(n, at)))} data-testid="nodegraph-node" data-health={n.health} data-found={finding && matched.has(n.id) ? 'true' : undefined} data-loose={n.loose ? 'true' : undefined}>
-            <rect width={NODE_W} height={NODE_H} rx={8} className="fill-slate-700" stroke={tokenColor(n.health === 'error' ? 'state-crit' : n.health === 'warn' ? 'state-warn' : 'neutral')} strokeWidth={finding && matched.has(n.id) ? 3 : n.health === 'ok' ? 1 : 2.5} strokeDasharray={n.health === 'warn' ? '4 2' : undefined} />
-            <text x={8} y={15} fontSize={11} className="fill-ink">{`${finding && matched.has(n.id) ? '✓ ' : ''}${n.health === 'ok' ? '' : '! '}${cut(n.label, 20)}`}</text>
-            <text x={8} y={28} fontSize={9} className="fill-slate-400">{cut(n.sub, 24)}</text>
+            <rect width={NODE_W} height={NODE_H} rx={8} className="fill-bg-neutral-weak" stroke={tokenColor(n.health === 'error' ? 'state-crit' : n.health === 'warn' ? 'state-warn' : 'neutral')} strokeWidth={finding && matched.has(n.id) ? 3 : n.health === 'ok' ? 1 : 2.5} strokeDasharray={n.health === 'warn' ? '4 2' : undefined} />
+            <text x={8} y={15} fontSize={11} className="fill-fg-neutral">{`${finding && matched.has(n.id) ? '✓ ' : ''}${n.health === 'ok' ? '' : '! '}${cut(n.label, 20)}`}</text>
+            <text x={8} y={28} fontSize={11} className="fill-fg-neutral-muted">{cut(n.sub, 20)}</text>
           </g>
         ))}
         {numbers && (
           <g data-testid="nodegraph-numbers" pointerEvents="none">
             {withHeld.map((p) => (!shownNow || shownNow.edges.has(p.key)) && (
               <g key={p.key} data-testid="nodegraph-number" data-edge={p.key}>
-                <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={3} className="fill-slate-800" stroke="currentColor" strokeWidth={0.5} style={{ color: 'var(--color-hairline)' }} />
-                <text x={p.x + p.w / 2} y={p.y + p.h - 3} fontSize={9} textAnchor="middle" className="fill-ink">{p.text}</text>
+                <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={3} className="fill-bg-layer-default" stroke="currentColor" strokeWidth={0.5} style={{ color: 'var(--color-hairline)' }} />
+                <text x={p.x + p.w / 2} y={p.y + p.h - 3} fontSize={11} textAnchor="middle" className="fill-fg-neutral">{p.text}</text>
               </g>
             ))}
           </g>
@@ -349,15 +358,15 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
       <ul className="sr-only" data-testid="nodegraph-edges">
         {layout.edges.map((e) => <li key={e.key}>{edgeText(t, e, byId.get(e.from)?.label ?? e.from, byId.get(e.to)?.label ?? e.to)}</li>)}
       </ul>
-      {(layout.left > 0 || calls.truncated) && <p className="text-xs text-slate-400" data-testid="nodegraph-more">{t('dashboards.lists.graph.more', { shown: layout.edges.length, total: calls.edges_total })}</p>}
-      {numbers && left > 0 && <p className="text-xs text-slate-400" data-testid="nodegraph-numbers-hidden">{t('dashboards.lists.graph.numbersHidden', { count: left })}</p>}
+      {(layout.left > 0 || calls.truncated) && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-more">{t('dashboards.lists.graph.more', { shown: layout.edges.length, total: calls.edges_total })}</p>}
+      {numbers && left > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-numbers-hidden">{t('dashboards.lists.graph.numbersHidden', { count: left })}</p>}
       {layout.hiddenNodes > 0 && onShowHidden && (
-        <p className="flex items-center gap-2 text-xs text-slate-400" data-testid="nodegraph-hidden">
+        <p className="flex items-center gap-2 text-xs text-fg-neutral-muted" data-testid="nodegraph-hidden">
           {t('dashboards.lists.graph.hidden', { count: layout.hiddenNodes })}
-          <button type="button" className="btn-row" onClick={onShowHidden} data-testid="nodegraph-hidden-show">{t('dashboards.lists.graph.hiddenShow')}</button>
+          <ActionButton size="xsmall" onClick={onShowHidden} data-testid="nodegraph-hidden-show">{t('dashboards.lists.graph.hiddenShow')}</ActionButton>
         </p>
       )}
-      {notes.map((s) => <p key={s.source} className="text-xs text-slate-400" data-testid="nodegraph-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
+      {notes.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="nodegraph-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
       {menu && <ValueMenu items={menu.items} entries={menu.entries} anchor={menu.anchor} header={menu.header} listTestId="nodegraph-menu" onClose={(restore) => { setMenu(null); if (restore) menu.opener?.focus?.() }} />}
     </div>
   )

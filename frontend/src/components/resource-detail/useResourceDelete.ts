@@ -579,7 +579,7 @@ export function useResourceDelete({ target, close }: Args) {
         if (noRight !== null) { setEvictRefusal(noRight); return }
       }
       if (pressedKind === 'Pod' && podReplacedOf(err)) { setDeleteError(t('podDelete.replaced', 'This is not the pod you were looking at: another pod now has this name. Nothing was removed.')); return }
-      const detail = err?.response?.data?.detail || err?.message || t('common.deleteFailed', 'Failed to delete resource.')
+      const detail = err?.response?.data?.detail || err?.message || t('common.deleteFailed', 'Could not delete the resource. Try again in a moment.')
       setDeleteError(String(detail))
     },
   })

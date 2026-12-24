@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createElement, type FC, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
@@ -65,7 +65,7 @@ describe('the Explore query card', () => {
   it('keeps the keys sentence for screen readers only, and the Run button with its Enter chip', () => {
     const html = draw(EMPTY)
     expect(html).toMatch(/<p class="sr-only">Enter runs the query and Shift\+Enter adds a line\./)
-    expect(html).not.toMatch(/<p[^>]*class="mt-1 text-xs text-slate-400">Enter runs the query/)
+    expect(html).not.toMatch(/<p[^>]*class="mt-1 text-xs text-fg-neutral-muted">Enter runs the query/)
     expect(html).toMatch(/data-testid="explore-run"[^>]*>.*Enter<\/kbd>/)
     // the help is a button with its own name, not a bare icon; its text opens in a popover
     expect(html).toMatch(/data-testid="explore-keys-toggle"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?Help<\/button>/)

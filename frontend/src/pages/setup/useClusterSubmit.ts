@@ -137,7 +137,7 @@ export function useClusterSubmit({
                 )
               : tr(
                   'setup.errors.timeout',
-                  'Cluster connection timed out. Please check the kubeconfig and try again.'
+                  'The cluster connection timed out. Check the kubeconfig and try again.'
                 )
           )
         }

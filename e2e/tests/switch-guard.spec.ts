@@ -154,7 +154,7 @@ async function namespaceControl(page: Page, shown: string): Promise<{ pick: (ns:
   const helm = page.getByTestId('helm-namespace')
   const trigger: Locator = (await helm.count())
     ? helm
-    : page.locator('main div.relative > button:has(svg.lucide-chevron-down)').filter({ hasText: exactly(shown) }).first()
+    : page.locator('main div.relative > button:has(svg[data-icon="chevron-down"])').filter({ hasText: exactly(shown) }).first()
   await expect(trigger, `the namespace picker shows ${shown}`).toHaveText(exactly(shown), { timeout: 15_000 })
   await trigger.evaluate((el) => el.setAttribute('data-sg-probe', 'ns'))
   return {
@@ -548,7 +548,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
       arming: { rows: '[data-testid="optimization-row"]', probes: { ns: '[data-sg-probe="ns"]', ai: '[data-testid="optimization-ai"]', observed: 'details' } },
       act: async () => {
         await trigger.click()
-        await trigger.locator('xpath=..').locator('div.absolute.top-full button').filter({ hasText: exactly(to) }).first().click({ timeout: 10_000 })
+        await page.getByRole('menuitemcheckbox', { name: to, exact: true }).click({ timeout: 10_000 })
       },
       // the new namespace's rows (each in its answer), or its empty or failed table
       shown: () => expect.poll(async () => {
@@ -585,7 +585,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items: kinds.map((k) => ({ apiVersion: `${k.group}/v1`, kind: k.kind, metadata: { name: NAME }, spec: { holds: k.holds } })) }))
 
     await page.goto('/custom-resources/instances?cluster=self')
-    await page.locator('main input[type="text"]').first().fill('switchguard', { timeout: 20_000 })
+    await page.locator('main input[type="search"]').first().fill('switchguard', { timeout: 20_000 })
     const row = (kind: string) => page.locator('main tbody tr').filter({ hasText: kind }).filter({ hasText: NAME }).first()
     // the list may be the server's from before the objects: read it again until both show
     await expect.poll(async () => {
@@ -729,7 +729,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     const sse = (content: string) => `data: ${JSON.stringify({ content })}\n\ndata: [DONE]\n\n`
     const chat = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/chat$/.test(u.pathname))
     const floating = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/floating-chat$/.test(u.pathname))
-    const AI_STOP = '[data-testid="chat-input"] ~ button.bg-red-600'
+    const AI_STOP = '[data-testid="chat-input"] ~ button.bg-bg-critical-solid-pressed'
     const FLOATING_STOP = '[data-testid="floating-chat-stop"]'
     const openFloating = async () => {
       await page.getByRole('button', { name: /Open AI Chat|AI Chat 열기/i }).click({ timeout: 20_000 })

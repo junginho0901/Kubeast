@@ -4,6 +4,7 @@ import type {
   InvestigationNotLookedAt, InvestigationOutcome, InvestigationResult, InvestigationVerdict,
 } from '@/services/api/investigations'
 import { MAX_LAYER_BYTES } from '@/utils/aiContext/tokenBudget'
+import type { Tone } from '@/components/ui/badgeTone'
 
 // The report's result (evidenceCheck or ledger): what its window draws and what it tells the floating chat.
 
@@ -12,12 +13,12 @@ type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => str
 export const HYPOTHESIS_ORDER: HypothesisState[] = ['cause', 'symptom', 'open', 'blocked', 'ruled_out']
 
 // A state's colour: the cause red, a symptom and an open one amber, blocked the accent, ruled out grey.
-export const stateBadge: Record<HypothesisState, string> = {
-  cause: 'badge badge-error',
-  symptom: 'badge badge-warning',
-  open: 'badge badge-warning',
-  blocked: 'badge badge-info',
-  ruled_out: 'badge badge-neutral',
+export const stateBadge: Record<HypothesisState, Tone> = {
+  cause: 'critical',
+  symptom: 'warning',
+  open: 'warning',
+  blocked: 'informative',
+  ruled_out: 'neutral',
 }
 
 const STATE_TEXT: Record<HypothesisState, string> = {
@@ -84,10 +85,10 @@ export function notVerifiedText(c: InvestigationCause, tr: Tr): string {
     : tr('investigations.result.notVerifiedBare', 'Not verified')
 }
 
-export const outcomeBadge: Record<InvestigationOutcome, string> = {
-  cause_found: 'badge badge-error',
-  no_fault: 'badge badge-success',
-  cannot_tell: 'badge badge-warning',
+export const outcomeBadge: Record<InvestigationOutcome, Tone> = {
+  cause_found: 'critical',
+  no_fault: 'positive',
+  cannot_tell: 'warning',
 }
 
 const OUTCOME_TEXT: Record<InvestigationOutcome, string> = { cause_found: 'Cause found', no_fault: 'No fault found', cannot_tell: 'Cannot tell' }

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -62,7 +62,7 @@ describe('the alert window\'s context', () => {
       usage: ok({ name: 'api-1', cpu: '250m', memory: '200Mi' }), node: ok(nodeFact({ name: 'n1', allocated_resources: [{ resource: 'cpu', requests: '1 (25%)', limits: '2 (50%)' }] })),
     }, { runbook_url: 'https://runbooks.example.com/crash' })
     expect(html).toContain('Pod api-1')
-    expect(html).toContain('in CrashLoopBackOff, has restarted 12 times')
+    expect(html).toContain('in CrashLoopBackOff and has restarted 12 times')
     expect(html).toContain('exit code 137 (OOMKilled)')
     expect(html).toContain('Back-off restarting failed container')
     expect(html).toContain('fatal: cannot open /etc/app.conf')
@@ -145,7 +145,7 @@ describe('the alert window\'s context', () => {
   it('draws the same in Korean from the Korean catalog', () => {
     const html = draw('KubePodCrashLooping', labels, { pod: ok(crashPod), logContainer: '' }, {}, 'ko')
     expect(html).toContain('무슨 뜻인가')
-    expect(html).toContain('CrashLoopBackOff 상태이고 12번 재시작했으며')
+    expect(html).toContain('CrashLoopBackOff 상태입니다. 12번 재시작했습니다')
   })
 
   it('says the alert is of another cluster and draws no read\'s answer', () => {

@@ -8,7 +8,7 @@ export function goToShortcutNames(mac: boolean): { label: string; aria: string }
   return mac ? { label: '⌘K', aria: 'Meta+K' } : { label: 'Ctrl+K', aria: 'Control+K' }
 }
 
-const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector('[role="dialog"][aria-modal="true"]')
+const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector(':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]')
 
 /** One keydown listener on window while the layout is on screen; a re-render changes what it reads, not the listener. */
 export function useGoToShortcut(enabled: boolean, open: boolean, onOpen: () => void): void {

@@ -1,5 +1,5 @@
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { TabFocus } from 'monaco-editor/editor/browser/config/tabFocus.js'
 import { EditorOptions } from 'monaco-editor/editor/common/config/editorOptions.js'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
+import { ActionButton } from './ui/ActionButton'
 import YamlEditor from './YamlEditor'
 
 // D5 keyboard flow 1-7 and 1-10: Edit and Apply turn into other buttons when pressed, so the focus fell to the page.
@@ -56,7 +57,7 @@ const findButton = (node: unknown, label: string): Node | null => {
   }
   if (!node || typeof node !== 'object' || !('props' in node)) return null
   const element = node as Node
-  return element.type === 'button' && element.props.children === label ? element : findButton(element.props.children, label)
+  return element.type === ActionButton && element.props.children === label ? element : findButton(element.props.children, label)
 }
 
 // A page whose focus is on the body (it fell there) and the three places the focus may go; a disabled one takes no focus,
@@ -269,7 +270,7 @@ describe('YamlEditor says how to leave the editor by keyboard (WCAG 2.2 2.1.2)',
     state.slot = 0
     state.initial[SLOT.tabMovesFocus] = false
     void i18n.changeLanguage('ko')
-    expect(hint(render(true).html)).toBe('Tab은 들여쓰기합니다. Tab으로 초점을 옮기려면 Ctrl+Shift+M을 누르세요.')
+    expect(hint(render(true).html)).toBe('Tab은 들여쓰기합니다. Tab으로 초점을 옮기려면 Ctrl+Shift+M 키를 누르세요.')
     void i18n.changeLanguage('en')
   })
 

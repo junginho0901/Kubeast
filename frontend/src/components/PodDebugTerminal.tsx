@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -12,6 +12,7 @@ import { uiLang } from '@/utils/uiLang'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import { useAIContext } from '@/hooks/useAIContext'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
+import { IconButton } from '@/components/ui/IconButton'
 import { terminalEnd, terminalEndText } from '@/utils/serverShutdown'
 import { terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
@@ -73,7 +74,7 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
       fit.fit()
     }
     attach(term)
-    term.writeln(tRef.current('podDebug.connectingTo', { defaultValue: 'Adding a debug container to {{pod}}...', pod: podName }))
+    term.writeln(tRef.current('podDebug.connectingTo', { defaultValue: 'Adding a debug container to {{pod}}…', pod: podName }))
 
     const clusterId = getCurrentClusterID()
     const ws = new WebSocket(buildWsUrl(`/api/v1/cluster/namespaces/${namespace}/pods/${podName}/debug/ws`, {
@@ -147,16 +148,16 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-stroke-neutral-muted px-4 py-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">
-          <p className="text-sm font-semibold text-ink">
+          <p className="text-sm font-semibold text-fg-neutral">
             {t('podDebug.title', { defaultValue: 'Debug: {{pod}} / {{target}}', pod: podName, target })}
           </p>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-fg-neutral-muted">
             {status === 'connecting'
-              ? t('podDebug.statusConnecting', { defaultValue: 'Connecting...' })
+              ? t('podDebug.statusConnecting', { defaultValue: 'Connecting…' })
               : status === 'starting'
-                ? t('podDebug.statusStarting', { defaultValue: 'Adding the debug container...' })
+                ? t('podDebug.statusStarting', { defaultValue: 'Adding the debug container…' })
                 : status === 'connected'
                   ? t('podDebug.statusConnected', { defaultValue: 'Connected' })
                   : status === 'closed'
@@ -164,9 +165,10 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
                     : t('podDebug.statusError', { defaultValue: 'Not opened' })}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-icon shrink-0 hit-area-40"
+        <IconButton
+          className="shrink-0"
+          hitArea
+          icon={<X className="w-4 h-4" />}
           aria-label={t('common.close', { defaultValue: 'Close' })}
           onClick={() => {
             try {
@@ -174,9 +176,7 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
             } catch { /* socket already closing */ }
             onClose()
           }}
-        >
-          <X className="w-4 h-4" />
-        </button>
+        />
       </div>
       <div className="min-h-0 min-w-0 flex-1 [&_.xterm-viewport]:bg-transparent! [&_.xterm]:p-2" style={{ backgroundColor: terminalTheme(colorMode === 'hc').background }} ref={containerRef} />
       <TerminalKeyHint id={hintId} tabMovesFocus={tabMovesFocus} />

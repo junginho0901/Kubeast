@@ -40,7 +40,7 @@ describe('a cluster mark', () => {
     for (const [color, fg] of [['red', 'state-crit'], ['amber', 'state-warn'], ['green', 'state-ok'], ['gray', 'neutral']]) {
       for (const part of ['band', 'dot']) expect(pairs.find((p) => p.id === `cluster mark ${color} ${part}`)).toMatchObject({ fg, kind: 'nontext' })
     }
-    expect(pairs.find((p) => p.id === 'cluster mark label')).toMatchObject({ fg: 'ink', kind: 'text' })
+    expect(pairs.find((p) => p.id === 'cluster mark label')).toMatchObject({ fg: 'fg-neutral', kind: 'text' })
     expect(MARK_COLORS).toHaveLength(4)
   })
 })

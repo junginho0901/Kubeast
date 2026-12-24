@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import HoverCard from '@/components/ui/HoverCard'
 import { useTranslation } from 'react-i18next'
 
 import { displayValue, tokenColor, tokenOfGrafanaColor } from '../format'
@@ -63,11 +64,11 @@ function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
     <div className="flex h-full min-h-0 flex-col gap-1" data-testid="canvas-panel" data-elements={elements.length}>
       <div ref={frame} className="relative min-h-0 flex-1" onPointerLeave={() => setTip(null)}>
         {tip && elements[tip.i] && (
-          <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[16rem] hovercard" style={{ left: tip.left, top: tip.top }} data-testid="canvas-tip">
+          <HoverCard role="tooltip" className="max-w-[16rem]" x={tip.left} y={tip.top} data-testid="canvas-tip">
             <div className="font-medium">{elements[tip.i].name || elements[tip.i].type}</div>
-            {valueOf(elements[tip.i]) !== '' && <div className="text-slate-400">{valueOf(elements[tip.i])}</div>}
-            {itemsOf(elements[tip.i]).links.slice(0, TIP_LINKS).map((l, k) => <div key={k} className="truncate text-slate-400" data-testid="canvas-tip-link">{`${l.title} → ${linkPreview(l)}`}</div>)}
-          </div>
+            {valueOf(elements[tip.i]) !== '' && <div className="text-fg-neutral-muted">{valueOf(elements[tip.i])}</div>}
+            {itemsOf(elements[tip.i]).links.slice(0, TIP_LINKS).map((l, k) => <div key={k} className="truncate text-fg-neutral-muted" data-testid="canvas-tip-link">{`${l.title} → ${linkPreview(l)}`}</div>)}
+          </HoverCard>
         )}
         <svg role={listed.some(Boolean) ? 'group' : 'img'} aria-label={t('dashboards.canvas.summary', { count: elements.length })} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full" data-testid="canvas-svg">
           {elements.map((e, i) => {
@@ -84,7 +85,7 @@ function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
                   ? <ellipse cx={e.left + e.width / 2} cy={e.top + e.height / 2} rx={e.width / 2} ry={e.height / 2} fill={fill} stroke={stroke} strokeWidth={e.strokeWidth} />
                   : e.type === 'rectangle' && <rect x={e.left} y={e.top} width={e.width} height={e.height} fill={fill} stroke={stroke} strokeWidth={e.strokeWidth} />}
                 {label !== '' && (
-                  <text x={e.left + e.width / 2} y={e.top + e.height / 2} fontSize={labelPx(label, e.width, e.height)} textAnchor="middle" dominantBaseline="central" fill={textFill} style={!textFill && shaped && e.fill ? { fill: inkOn(fill) } : undefined} className={textFill ? undefined : 'fill-ink'}>{label}</text>
+                  <text x={e.left + e.width / 2} y={e.top + e.height / 2} fontSize={labelPx(label, e.width, e.height)} textAnchor="middle" dominantBaseline="central" fill={textFill} style={!textFill && shaped && e.fill ? { fill: inkOn(fill) } : undefined} className={textFill ? undefined : 'fill-fg-neutral'}>{label}</text>
                 )}
               </g>
             )
@@ -94,7 +95,7 @@ function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
       <ul className="sr-only" data-testid="canvas-rows">
         {elements.map((e, i) => <li key={`${e.name}-${i}`}>{t('dashboards.canvas.row', { name: e.name || e.type, text: words(e) })}</li>)}
       </ul>
-      {left > 0 && <p className="text-xs text-slate-400" data-testid="canvas-more">{t('dashboards.canvas.more', { count: left })}</p>}
+      {left > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="canvas-more">{t('dashboards.canvas.more', { count: left })}</p>}
       {click.menu}
     </div>
   )

@@ -14,10 +14,10 @@ vi.hoisted(() => {
 
 // the window's frame: notes whether it is open and keeps its buttons to press
 const shown = vi.hoisted(() => ({ open: false, footer: null as unknown }))
-vi.mock('./ModalFrame', async () => {
+vi.mock('@/components/ui/Dialog', async () => {
   const { useLayoutEffect } = await import('react')
   return {
-    ModalFrame: ({ footer }: { footer: unknown }) => {
+    Dialog: ({ footer }: { footer: unknown }) => {
       useLayoutEffect(() => {
         shown.open = true
         shown.footer = footer
@@ -33,22 +33,25 @@ import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { ClusterContext } from '@/contexts/ClusterContext'
 import { setCurrentClusterRef } from '@/services/clusterRef'
-import { useConfirm, type ConfirmFn } from '@/services/confirm'
+import { useConfirm, useShownSignal, type ConfirmFn } from '@/services/confirm'
 import ConfirmProvider from './ConfirmProvider'
 
 let root: Root
 let confirm: ConfirmFn
 
-function Screen() {
+let shownSignal: () => AbortSignal | undefined
+
+function Screen({ object }: { object: string }) {
   confirm = useConfirm()
+  shownSignal = useShownSignal(object)
   return null
 }
 
-const show = (cluster: string) => act(() => {
+const show = (cluster: string, object = 'pod-1') => act(() => {
   setCurrentClusterRef(cluster)
   root.render(createElement(ClusterContext.Provider,
     { value: { currentCluster: cluster, setCurrentCluster: () => {}, forgetCluster: () => {}, isSwitching: false } },
-    createElement(ConfirmProvider, null, createElement(Screen))))
+    createElement(ConfirmProvider, null, createElement(Screen, { object }))))
 })
 
 function start(cluster: string) {
@@ -95,12 +98,36 @@ describe('a confirm window and the cluster', () => {
     expect(answers).toEqual([true])
   })
 
+  it('answers no to a question a second one replaces', async () => {
+    start('a')
+    const first = ask()
+    const second = ask()
+    await act(async () => {})
+    expect(first).toEqual([false])
+    expect(second).toEqual([])
+    await press(1)
+    expect(second).toEqual([true])
+  })
+
   it('opens again on the cluster selected after', async () => {
     start('a')
     show('b')
     const answers = ask()
     expect(shown.open).toBe(true)
     await press(0)
+    expect(answers).toEqual([false])
+  })
+
+  it('closes as Cancel does when the object it asked about is no longer shown', async () => {
+    start('a')
+    const answers: boolean[] = []
+    act(() => { void confirm({ title: 'Managed by Argo CD', signal: shownSignal() }).then((ok) => answers.push(ok)) })
+    show('a')
+    await act(async () => {})
+    expect(shown.open).toBe(true)
+    show('a', '')
+    await act(async () => {})
+    expect(shown.open).toBe(false)
     expect(answers).toEqual([false])
   })
 

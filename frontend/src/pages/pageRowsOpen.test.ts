@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHooks'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { IconButton } from '@/components/ui/IconButton'
 import ResourcesTab from './helm/tabs/ResourcesTab'
 import HistoryTab from './helm/tabs/HistoryTab'
 import RevisionDetailModal from './helm/modals/RevisionDetailModal'
@@ -74,7 +76,8 @@ describe('a Helm release\'s tabs', () => {
     expect(rows.map((r) => textsOf(r)[0])).toEqual(['3', '2', '1'])
     expectTabStops(rows)
 
-    const [rollback] = elementsOf(rows[1], (props, type) => type === 'button' && typeof props.onClick === 'function')
+    const [rollback] = elementsOf(rows[1], (props, type) => type === ActionButton && typeof props.onClick === 'function')
+    expect(rollback).toBeDefined()
     expect(press(rows[1], 'Enter', rollback)).not.toHaveBeenCalled()
     expect(elementsOf(render(), (_props, type) => type === RevisionDetailModal)).toEqual([])
 
@@ -126,17 +129,18 @@ describe('Policy Reports', () => {
   })
   const render = () => fakeRender(() => PolicyReports())
   const tabShown = (tree: unknown) => elementsOf(tree, (props) => props['data-testid'] === 'policy-reports-table')[0].props['data-tab']
-  // the Results tab button's ref, given a focus to watch
-  const watchResultsTab = (tree: unknown) => {
-    const [tab] = elementsOf(tree, (props) => props['data-testid'] === 'policy-reports-tab-results')
+  // the views are the shared SegmentedControl; a row that leaves with its view focuses the Results tab by its id
+  const goTo = (tree: unknown, view: string) => (elementsOf(tree, (props) => Array.isArray(props.options) && (props.options as { value: string }[]).some((o) => o.value === 'namespaces'))[0].props.onValueChange as (v: string) => void)(view)
+  const watchResultsTab = () => {
     const focus = vi.fn()
-    ;(tab.props.ref as { current: unknown }).current = { focus }
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'policy-reports-tab-results' ? { focus } : null) })
     return focus
   }
+  afterEach(() => { vi.unstubAllGlobals() })
 
   it('a policy row shows that policy\'s results and takes the focus to the Results tab, as its row leaves', () => {
     const tree = render()
-    const focus = watchResultsTab(tree)
+    const focus = watchResultsTab()
     const rows = openRows(tree)
     expect(rows.map(text)).toEqual([expect.stringContaining('require-labels')])
     expectTabStops(rows)
@@ -149,10 +153,9 @@ describe('Policy Reports', () => {
 
   it('a namespace row shows that namespace\'s results; the cluster-scoped row has nothing to open', () => {
     const tree = render()
-    const [byNamespace] = elementsOf(tree, (props) => props['data-testid'] === 'policy-reports-tab-namespaces')
-    ;(byNamespace.props.onClick as () => void)()
+    goTo(tree, 'namespaces')
     const shown = render()
-    const focus = watchResultsTab(shown)
+    const focus = watchResultsTab()
     const rows = bodyRows(shown)
     expect(rows.map((r) => [text(r).slice(0, 3), r.props.tabIndex, typeof r.props.onClick])).toEqual([['web', 0, 'function'], ['Clu', undefined, 'undefined']])
     press(rows[0], 'Enter')
@@ -164,8 +167,7 @@ describe('Policy Reports', () => {
 
   it('a result row opens its object; a result naming no object has nothing to open', () => {
     const tree = render()
-    const [results] = elementsOf(tree, (props) => props['data-testid'] === 'policy-reports-tab-results')
-    ;(results.props.onClick as () => void)()
+    goTo(tree, 'results')
     const rows = bodyRows(render())
     expect(rows.map((r) => [r.props.tabIndex, typeof r.props.onClick])).toEqual([[0, 'function'], [undefined, 'undefined']])
     press(rows[0], 'Enter')
@@ -185,7 +187,7 @@ describe('the audit log', () => {
 
   // aria-expanded is allowed on a row only inside a treegrid (axe aria-conditional-attr): the row keeps the Tab stop
   // and the keys, and a button in it says whether the details are shown
-  const toggleOf = (tree: unknown) => elementsOf(tree, (props, type) => type === 'button' && 'aria-expanded' in props) as El[]
+  const toggleOf = (tree: unknown) => elementsOf(tree, (props, type) => type === IconButton && 'aria-expanded' in props) as El[]
 
   it('a row shows and hides its details from the keyboard and says whether they are shown', () => {
     const onToggle = vi.fn()
@@ -210,7 +212,7 @@ describe('the audit log', () => {
     const onToggle = vi.fn()
     const tree = row(false, onToggle)
     const [toggle] = toggleOf(tree)
-    expect(toggle.props).toMatchObject({ type: 'button', tabIndex: -1, 'aria-label': 'Details' })
+    expect(toggle.props).toMatchObject({ tabIndex: -1, 'aria-label': 'Details' })
     expect(toggle.props).not.toHaveProperty('onClick')
     const [r] = openRows(tree)
     expect(press(r, 'Enter', toggle)).not.toHaveBeenCalled()
@@ -224,6 +226,6 @@ describe('the audit log', () => {
     const rows = Object.entries(sources).flatMap(([path, source]) => [...source.matchAll(/<tr\b[^<]*?\baria-expanded=/g)].map(() => path))
     expect(rows).toEqual([])
     // the audit page is among the files read, its button holding the state
-    expect(sources['/src/pages/AdminAudit.tsx']).toMatch(/<button\b[^<]*?\baria-expanded=\{expanded\}/)
+    expect(sources['/src/pages/AdminAudit.tsx']).toMatch(/<(button|IconButton)\b[^<]*?\baria-expanded=\{expanded\}/)
   })
 })

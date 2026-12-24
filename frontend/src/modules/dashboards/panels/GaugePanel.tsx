@@ -117,7 +117,7 @@ function GaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor:
             </svg>
             {/* the sparkline has its own strip under the arc and the name, so its line crosses neither; a flat tile has no room for it */}
             {sparkOn && tall && frame.values.length > 1 && <div className="relative order-last h-1/5 min-h-6 w-full shrink-0"><Sparkline values={withGaps([frame])[0].values} token={token} widthPx={120} className="absolute inset-0 h-full w-full" /></div>}
-            {text.name && name !== '{}' && <span className="relative truncate text-xs text-slate-400" title={nameTitle(name, hover, text.value)} data-testid="gauge-name">{name}</span>}
+            {text.name && name !== '{}' && <span className="relative truncate text-xs text-fg-neutral-muted" title={nameTitle(name, hover, text.value)} data-testid="gauge-name">{name}</span>}
             {(() => {
               const menu = itemsFor(seriesLinkRow(name, frame.labels, shown.text, value), frame.labels, links)
               return itemCount(menu) > 0 ? <StatTileMenu name={name} value={shown.text} items={menu} /> : null

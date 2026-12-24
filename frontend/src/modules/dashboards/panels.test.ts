@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -105,7 +105,7 @@ describe('stat', () => {
     expect(html).toContain('style="background:color-mix(in srgb, var(--color-state-ok) 22%, transparent)')
     expect(html).not.toContain('color:var(--color-state-ok)')
     expect(count(html, 'data-testid="stat-sparkline"')).toBe(2)
-    expect(html).toContain('text-ink')
+    expect(html).toContain('text-fg-neutral')
   })
 
   it('writes a value mapping and the field\'s no-value text', () => {
@@ -189,7 +189,7 @@ describe('hidden summaries of the drawn panels', () => {
     addDashboardsStrings(ko)
     const panel: Panel = { kind: 'gauge', fieldDefaults: { unit: 'percent', min: 0, max: 100, thresholds } }
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n: ko }, createElement(GaugePanel, { panel, title: '', result: result([frame('cpu', [85])]), fromMs: FROM, toMs: TO })))
-    expect(text(html, 'gauge-summary')).toEqual(['눈금 0%~100%에서 85%. 상태: 경고.'])
+    expect(text(html, 'gauge-summary')).toEqual(['눈금 0%-100%에서 85%. 상태: 경고.'])
   })
 })
 

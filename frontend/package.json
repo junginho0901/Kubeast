@@ -8,15 +8,18 @@
     "build": "tsc && vite build",
     "lint": "eslint . --max-warnings 0",
     "lint:boundaries": "eslint -c eslint.boundaries.config.js --suppressions-location eslint-boundaries-suppressions.json src",
+    "lint:ui": "eslint -c eslint.ui.config.js src",
     "preview": "vite preview",
     "test": "vitest run",
     "check:contrast": "node scripts/token-contrast.mjs",
     "check:colours": "node scripts/hand-colours.mjs",
-    "check:bundle": "node scripts/bundle-budget.mjs"
+    "check:bundle": "node scripts/bundle-budget.mjs",
+    "check:seed": "node scripts/seed-values.mjs"
   },
   "dependencies": {
     "@grafana/lezer-logql": "0.4.2",
     "@grafana/lezer-traceql": "1.0.3",
+    "@karrotmarket/react-monochrome-icon": "1.40.0",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@lezer/lr": "1.4.10",

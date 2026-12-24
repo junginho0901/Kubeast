@@ -58,7 +58,7 @@ function HistogramBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: 
   const field = fieldFor(panel, result.frames[0], 0)
   const bins = Math.max(0, all.edges.length - 1)
   const text = (v: number) => formattedText(formatValue(v, field.unit, field.decimals))
-  if (bins === 0) return <p className="text-xs text-slate-400" data-testid="histogram-empty">{t('dashboards.chart.histogramNone')}</p>
+  if (bins === 0) return <p className="text-xs text-fg-neutral-muted" data-testid="histogram-empty">{t('dashboards.chart.histogramNone')}</p>
   // a bar belongs to one series unless the panel combined them; each series' ⋯ in the legend is the way by keyboard
   const links = rowEnv ? panel.fieldDefaults?.links : undefined
   const menus = all.series.map((s, si) => {
@@ -90,7 +90,7 @@ function HistogramBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: 
           )
         }))}
       </svg>
-      <div className="flex justify-between text-xs text-slate-400 tabular-nums" aria-hidden>
+      <div className="flex justify-between text-xs text-fg-neutral-muted tabular-nums" aria-hidden>
         <span>{text(all.edges[0])}</span>
         <span>{text(all.edges[bins])}</span>
       </div>

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
-import { RefreshCw, Search, Plus } from 'lucide-react'
+import { RefreshCw, Plus } from '@/components/ui/icons'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useCanCreate } from '@/hooks/useCanCreate'
@@ -21,6 +21,12 @@ import { useNamespacesAISnapshot } from './namespaces/useNamespacesAISnapshot'
 import NamespaceCreateDialog from './namespaces/NamespaceCreateDialog'
 import NamespaceTable from './namespaces/NamespaceTable'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import type { Tone } from '@/components/ui/badgeTone'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
 
 export default function Namespaces() {
   const queryClient = useQueryClient()
@@ -94,9 +100,9 @@ export default function Namespaces() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('namespaces.stats.total', 'Total'), cards.total, 'border-slate-700/70', 'text-slate-400'],
-      [tr('namespaces.stats.active', 'Active'), cards.active, 'border-slate-700/70', 'text-emerald-300'],
-      [tr('namespaces.stats.terminating', 'Terminating'), cards.terminating, 'border-slate-700/70', 'text-amber-300'],
+      [tr('namespaces.stats.total', 'Total'), cards.total, 'border-stroke-neutral-subtle/70', 'neutral'],
+      [tr('namespaces.stats.active', 'Active'), cards.active, 'border-stroke-neutral-subtle/70', 'positive'],
+      [tr('namespaces.stats.terminating', 'Terminating'), cards.terminating, 'border-stroke-neutral-subtle/70', 'warning'],
       // no "With labels": every Namespace carries kubernetes.io/metadata.name, so it always equalled Total
     ],
     [cards.active, cards.terminating, cards.total, tr],
@@ -141,56 +147,49 @@ export default function Namespaces() {
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('namespaces.title', 'Namespaces')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('namespaces.subtitle', 'Review all namespaces in the cluster and manage resources')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isWriteRole && (
-            <button
-              data-testid="namespace-create"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('namespaces.title', 'Namespaces')}
+        description={tr('namespaces.subtitle', 'Review all namespaces in the cluster and manage resources')}
+        actions={
+          <>
+            {isWriteRole && (
+              <ActionButton
+                variant="brandSolid"
+                data-testid="namespace-create"
+                onClick={() => setCreateDialogOpen(true)}
+                prefixIcon={<Plus className="w-4 h-4" />}
+              >
+                {tr('namespaces.create.button', 'Create Namespace')}
+              </ActionButton>
+            )}
+            <ActionButton
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              loading={isRefreshing}
+              title={tr('namespaces.refresh', 'Refresh')}
+              prefixIcon={<RefreshCw className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
-              {tr('namespaces.create.button', 'Create Namespace')}
-            </button>
-          )}
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            title={tr('namespaces.refresh', 'Refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            {tr('namespaces.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+              {tr('namespaces.refresh', 'Refresh')}
+            </ActionButton>
+          </>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <input
-          type="text"
-          placeholder={tr('namespaces.searchPlaceholder', 'Search namespaces...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="field w-full pl-10 pr-4"
-        />
-      </div>
+      <SearchInput size="small"
+        className="shrink-0"
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        placeholder={tr('namespaces.searchPlaceholder', 'Search namespaces…')}
+        aria-label={tr('namespaces.searchPlaceholder', 'Search namespaces…')}
+      />
 
       <div className="grid grid-cols-3 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelClass : 'text-slate-400'}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+        {summaryCards.map(([label, value, , tone]) => (
+          <Stat key={label} label={label} value={value} tone={typeof value === 'number' && value > 0 ? (tone as Tone) : undefined} />
         ))}
       </div>
 
@@ -221,6 +220,6 @@ export default function Namespaces() {
           tr={tr}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

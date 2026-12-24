@@ -143,7 +143,7 @@ describe('a second range typed on a page in a zone of its own', () => {
 describe('the Profiles address while a word is typed', () => {
   it('is written once, 250 ms after the last key, and no longer than it reads', () => {
     draw()
-    const type = (value: string) => { (byId(draw(), 'profiles-search').onChange as (e: unknown) => void)({ target: { value } }); draw() }
+    const type = (value: string) => { (byId(draw(), 'profiles-search').onValueChange as (v: string) => void)(value); draw() }
     type('a')
     vi.advanceTimersByTime(100)
     type('ab')

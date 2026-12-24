@@ -351,7 +351,7 @@ test.describe('Drawn text runs no script', () => {
     await page.route(`${release}/diff*`, (route) => route.fulfill({ json: { from: older, to: current, section: 'manifest', diff } }))
 
     await page.goto(`/helm/releases/kubeast/kubeast?cluster=${CLUSTER}`)
-    await expect(page.locator('h1.text-3xl').first()).toHaveText('kubeast', { timeout: 30_000 })
+    await expect(page.locator('h1.text-screen-title').first()).toHaveText('kubeast', { timeout: 30_000 })
     await page.getByRole('button', { name: /^(History|이력)$/ }).click()
     const row = page.getByRole('row').filter({ hasText: 'planted description' })
     await expect(row).toContainText(SVG)
@@ -534,7 +534,7 @@ test.describe.serial('Drawn text runs no script: resource names', () => {
     for (const [address, shown] of lists) {
       await test.step(address, async () => {
         await page.goto(address)
-        await page.locator('main input[type="text"][placeholder]').first().fill(prefix)
+        await page.locator('main input[type="search"][placeholder]').first().fill(prefix)
         const table = page.locator('main tbody:not([aria-hidden])').first()
         for (const name of shown) await expect(table).toContainText(name, { timeout: 20_000 })
         await settle(page)
@@ -550,7 +550,7 @@ test.describe.serial('Drawn text runs no script: resource names', () => {
     const ran = await watch(page)
     const asked = await outside(page)
     await page.goto(`/security/clusterroles?cluster=${CLUSTER}`)
-    await page.locator('main input[type="text"][placeholder]').first().fill(`${prefix}-0`)
+    await page.locator('main input[type="search"][placeholder]').first().fill(`${prefix}-0`)
     await page.locator('main tbody td').filter({ hasText: names[0] }).first().click({ timeout: 20_000 })
     const opened: [string, string[]][] = [
       ['', [names[0]]],

@@ -6,14 +6,18 @@
 // 렌더. 본체에서는 한 줄로 호출.
 
 import { useMemo } from 'react'
-import { Activity } from 'lucide-react'
+import { Activity } from '@/components/ui/icons'
 import type { GPUMetricsData, GPUDeviceMetric } from '@/services/api'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { failureText } from '@/utils/failureText'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
 import { gpuPercentText, gpuRealtimeAverages, gpusReportingUtil, gpuSeriesPod, hostsByName } from '../gpuNumbers'
+import { Box } from '@/components/ui/Box'
+import { Card } from '@/components/ui/Card'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { Divider } from '@/components/ui/Divider'
 
 // Hosts per page of the section (a host of 8 GPUs is about 250px): the dashboard scrolls, so a fixed count
 const REALTIME_HOSTS_PER_PAGE = 4
@@ -37,10 +41,10 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
   useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics'), notAnswering, failureText(metricsFailure)) : null)
   if (!metricsAvailable && metricsFailure) {
     return (
-      <div className="box p-5" data-testid="gpu-realtime-not-answering">
-        <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}</h2>
-        <p className="text-xs text-slate-400">{notAnswering}</p>
-      </div>
+      <Box padding="none" className="p-5" data-testid="gpu-realtime-not-answering">
+        <h2 className="text-subsection-title text-fg-neutral mb-2">{tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}</h2>
+        <p className="text-xs text-fg-neutral-muted">{notAnswering}</p>
+      </Box>
     )
   }
   if (!metricsAvailable || !metrics) return null
@@ -55,18 +59,18 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
     : undefined
 
   return (
-    <div className="card" data-testid="gpu-realtime">
+    <Card data-testid="gpu-realtime">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Activity className="h-4 w-4 text-slate-400" />
-          <h2 className="text-lg font-semibold text-ink">
+          <Activity className="h-4 w-4 text-fg-neutral-muted" />
+          <h2 className="text-section-title text-fg-neutral">
             {tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}
           </h2>
-          <span className="text-xs text-emerald-400">
+          <span className="text-xs text-fg-positive">
             {tr('gpuDashboardPage.realtime.live', 'Live')}
           </span>
         </div>
-        <span className="text-xs text-slate-500" data-testid="gpu-realtime-detected">
+        <span className="text-xs text-fg-neutral-subtle" data-testid="gpu-realtime-detected">
           {tr(metrics.gpu_count === 1 ? 'gpuDashboardPage.realtime.detectedOne' : 'gpuDashboardPage.realtime.detected', metrics.gpu_count === 1 ? '{{n}} GPU detected' : '{{n}} GPUs detected', { n: metrics.gpu_count })}
         </span>
       </div>
@@ -74,78 +78,59 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
       {/* Avg metrics summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgUtil', 'Avg GPU utilization')}</div>
-          <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-avg-util" title={utilTitle}>{gpuPercentText(util)}</div>
-          <div className="progress mt-1 w-full">
-            <div
-              className={`h-full rounded-full ${(util ?? 0) >= 80 ? 'bg-red-500' : (util ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-              style={{ width: `${Math.min(util ?? 0, 100)}%` }}
-            />
-          </div>
+          <div className="text-xs text-fg-neutral-muted">{tr('gpuDashboardPage.realtime.avgUtil', 'Avg GPU utilization')}</div>
+          <div className="mt-1 text-lg font-semibold text-fg-neutral" data-testid="gpu-realtime-avg-util" title={utilTitle}>{gpuPercentText(util)}</div>
+          <ProgressBar aria-label={tr('gpuDashboardPage.realtime.avgUtil', 'Avg GPU utilization')} className="mt-1 w-full" value={util ?? 0} tone={(util ?? 0) >= 80 ? 'critical' : (util ?? 0) >= 50 ? 'warning' : 'brand'} />
         </div>
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgMemUtil', 'Avg memory utilization')}</div>
-          <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-avg-mem">{gpuPercentText(memory)}</div>
-          <div className="progress mt-1 w-full">
-            <div
-              className={`h-full rounded-full ${(memory ?? 0) >= 80 ? 'bg-red-500' : (memory ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-              style={{ width: `${Math.min(memory ?? 0, 100)}%` }}
-            />
-          </div>
+          <div className="text-xs text-fg-neutral-muted">{tr('gpuDashboardPage.realtime.avgMemUtil', 'Avg memory utilization')}</div>
+          <div className="mt-1 text-lg font-semibold text-fg-neutral" data-testid="gpu-realtime-avg-mem">{gpuPercentText(memory)}</div>
+          <ProgressBar aria-label={tr('gpuDashboardPage.realtime.avgMemUtil', 'Avg memory utilization')} className="mt-1 w-full" value={memory ?? 0} tone={(memory ?? 0) >= 80 ? 'critical' : (memory ?? 0) >= 50 ? 'warning' : 'brand'} />
         </div>
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.memUsed', 'Memory used')}</div>
-          <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-mem-used">
+          <div className="text-xs text-fg-neutral-muted">{tr('gpuDashboardPage.realtime.memUsed', 'Memory used')}</div>
+          <div className="mt-1 text-lg font-semibold text-fg-neutral" data-testid="gpu-realtime-mem-used">
             {memoryTotalMb > 0 ? `${(memoryUsedMb / 1024).toFixed(1)} GiB` : '-'}
           </div>
-          <div className="text-xs text-slate-500" data-testid="gpu-realtime-mem-total">
+          <div className="text-xs text-fg-neutral-subtle" data-testid="gpu-realtime-mem-total">
             / {memoryTotalMb > 0 ? `${(memoryTotalMb / 1024).toFixed(1)} GiB` : '-'}
           </div>
         </div>
         <div className="min-w-0 px-3 py-2.5">
-          <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.gpuCount', 'Physical GPUs')}</div>
-          <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-count">{(metrics.gpu_count ?? 0) > 0 ? metrics.gpu_count : '-'}</div>
+          <div className="text-xs text-fg-neutral-muted">{tr('gpuDashboardPage.realtime.gpuCount', 'Physical GPUs')}</div>
+          <div className="mt-1 text-lg font-semibold text-fg-neutral" data-testid="gpu-realtime-count">{(metrics.gpu_count ?? 0) > 0 ? metrics.gpu_count : '-'}</div>
         </div>
       </div>
 
       {/* Per-GPU bars by host, a page of hosts at a time */}
       <div className="space-y-3" data-list="GPU hosts">
         {pagedHosts.map(([hostname, gpus]) => (
-          <div key={hostname} className="border-t border-slate-700/50 pt-3" data-testid="gpu-realtime-host" data-host={hostname}>
-            <div className="text-xs font-medium text-slate-300 mb-2 break-words">{hostname}</div>
+          <div key={hostname} data-testid="gpu-realtime-host" data-host={hostname}>
+            <Divider tone="subtle" className="mb-3" />
+            <div className="text-xs font-medium text-fg-neutral mb-2 break-words">{hostname}</div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
               {gpus.map((gpu) => (
                 <div key={gpu.uuid} className="space-y-1.5" data-testid="gpu-realtime-gpu" data-uuid={gpu.uuid}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">
+                    <span className="text-fg-neutral-muted">
                       GPU {gpu.gpu} {gpu.model_name ? `(${gpu.model_name})` : ''}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>
-                    <div className="progress flex-1 h-2">
-                      <div
-                        className={`h-full rounded-full transition-all motion-reduce:transition-none ${(gpu.gpu_util ?? 0) >= 80 ? 'bg-red-500' : (gpu.gpu_util ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                        style={{ width: `${Math.min(gpu.gpu_util ?? 0, 100)}%` }}
-                      />
-                    </div>
-                    <span className="text-xs font-mono text-slate-300 w-10 shrink-0 text-right" data-testid="gpu-realtime-core">{gpuPercentText(gpu.gpu_util)}</span>
+                    <span className="text-xs text-fg-neutral-subtle w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>
+                    <ProgressBar aria-label={`GPU ${gpu.gpu} ${tr('gpuDashboardPage.realtime.core', 'Core')}`} className="flex-1 h-2" value={gpu.gpu_util ?? 0} tone={(gpu.gpu_util ?? 0) >= 80 ? 'critical' : (gpu.gpu_util ?? 0) >= 50 ? 'warning' : 'brand'} />
+                    <span className="text-xs font-mono text-fg-neutral w-10 shrink-0 text-right" data-testid="gpu-realtime-core">{gpuPercentText(gpu.gpu_util)}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.mem', 'Mem')}</span>
-                    <div className="progress flex-1 h-2">
-                      <div
-                        className={`h-full rounded-full transition-all motion-reduce:transition-none ${(gpu.memory_util_percent ?? 0) >= 80 ? 'bg-red-500' : (gpu.memory_util_percent ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                        style={{ width: `${Math.min(gpu.memory_util_percent ?? 0, 100)}%` }}
-                      />
-                    </div>
-                    <span className="text-xs font-mono text-slate-300 w-10 shrink-0 text-right" data-testid="gpu-realtime-mem">{gpuPercentText(gpu.memory_util_percent)}</span>
+                    <span className="text-xs text-fg-neutral-subtle w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.mem', 'Mem')}</span>
+                    <ProgressBar aria-label={`GPU ${gpu.gpu} ${tr('gpuDashboardPage.realtime.mem', 'Mem')}`} className="flex-1 h-2" value={gpu.memory_util_percent ?? 0} tone={(gpu.memory_util_percent ?? 0) >= 80 ? 'critical' : (gpu.memory_util_percent ?? 0) >= 50 ? 'warning' : 'brand'} />
+                    <span className="text-xs font-mono text-fg-neutral w-10 shrink-0 text-right" data-testid="gpu-realtime-mem">{gpuPercentText(gpu.memory_util_percent)}</span>
                   </div>
                   {((gpu.memory_temp ?? 0) > 0 || podOf(gpu)) && (
-                    <div className="text-xs text-slate-500 break-words">
+                    <div className="text-xs text-fg-neutral-subtle break-words">
                       {gpu.memory_temp !== null && gpu.memory_temp > 0 && (
                         <span className="mr-2" data-testid="gpu-realtime-temp">
-                          {tr('gpuDashboardPage.realtime.temp', 'Temp')}: <span className={gpu.memory_temp >= 85 ? 'text-red-400' : gpu.memory_temp >= 70 ? 'text-amber-400' : 'text-slate-400'}>{gpu.memory_temp}°C</span>
+                          {tr('gpuDashboardPage.realtime.temp', 'Temp')}: <span className={gpu.memory_temp >= 85 ? 'text-fg-critical' : gpu.memory_temp >= 70 ? 'text-fg-warning' : 'text-fg-neutral-muted'}>{gpu.memory_temp}°C</span>
                         </span>
                       )}
                       {podOf(gpu) && <span data-testid="gpu-realtime-pod">{tr('gpuDashboardPage.realtime.pod', 'Pod')}: {podOf(gpu)}</span>}
@@ -162,6 +147,6 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
           <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={REALTIME_HOSTS_PER_PAGE} onPageChange={setPage} showPageSize={false} testId="gpu-realtime-pager" />
         </div>
       )}
-    </div>
+    </Card>
   )
 }

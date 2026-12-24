@@ -4,6 +4,7 @@ import { CreatedNotice } from '@/components/CreatedNotice'
 import { useAIContext } from '@/hooks/useAIContext'
 import type { RefreshFailed } from '@/hooks/useRefresh'
 import { formatTime, utcTitle } from '@/utils/time'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 // Under a page's header while its last Refresh failed (hooks/useRefresh): when, and why — on the page and to the
 // floating chat. It does not say the rows are older: a list that follows the cluster live keeps changing whatever its
@@ -34,18 +35,18 @@ export function RefreshFailure({ failure, className = '', note, onRetry, retryin
     <>
       <CreatedNotice />
       {failure && (
-        <p role="alert" data-testid="refresh-failed" title={utcTitle(failure.at) ?? undefined} className={`shrink-0 text-sm text-notice-text-failed break-words ${className}`}>
+        <p role="alert" data-testid="refresh-failed" title={utcTitle(failure.at) ?? undefined} className={`shrink-0 text-sm text-fg-critical break-words ${className}`}>
           {text}
           {onRetry && (
-            <button
-              type="button"
+            <ActionButton
+              size="xsmall"
               onClick={onRetry}
               disabled={retrying}
               data-testid="refresh-failed-retry"
-              className="btn-row ml-3 disabled:cursor-not-allowed"
+              className="ml-3 disabled:cursor-not-allowed"
             >
               {t('common.retry', { defaultValue: 'Retry' })}
-            </button>
+            </ActionButton>
           )}
         </p>
       )}

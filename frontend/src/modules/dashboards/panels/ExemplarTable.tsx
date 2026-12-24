@@ -1,3 +1,5 @@
+import { Table } from '@/components/ui/Table'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
 
 import type { ExemplarPoint } from '../exemplars'
@@ -11,9 +13,9 @@ export default function ExemplarTable({ points, field, caption, openTrace }: { p
   const { t } = useTranslation()
   return (
     <div className="overflow-auto" data-list-bounded data-testid="panel-exemplar-table">
-      <table className="w-full text-left text-xs">
+      <Table size="dense" className="text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-slate-800 text-slate-400">
+        <thead className="sticky top-0 bg-bg-layer-default text-fg-neutral-muted">
           <tr>
             <th scope="col" className="px-2 py-1 font-medium">{t('dashboards.exemplars.time')}</th>
             <th scope="col" className="px-2 py-1 font-medium">{t('dashboards.table.series')}</th>
@@ -21,22 +23,22 @@ export default function ExemplarTable({ points, field, caption, openTrace }: { p
             <th scope="col" className="px-2 py-1 font-medium">{t('dashboards.exemplars.traceId')}</th>
           </tr>
         </thead>
-        <tbody className="text-slate-100">
+        <tbody className="text-fg-neutral">
           {points.map((p, i) => (
-            <tr key={`${p.refId}-${p.t}-${i}`} className="border-t border-hairline">
+            <tr key={`${p.refId}-${p.t}-${i}`} className="border-t border-stroke-neutral-muted">
               <td className="whitespace-nowrap px-2 py-1">{formatTime(p.t * 1000)}</td>
               <th scope="row" className="max-w-[16rem] truncate px-2 py-1 font-normal" title={p.seriesName}>{p.seriesName}</th>
               <td className="px-2 py-1 text-right font-mono">{formattedText(formatValue(p.v, field?.unit, field?.decimals))}</td>
               <td className="px-2 py-1 font-mono">
                 {!p.traceId ? '-'
                   : openTrace
-                    ? <button type="button" className="btn-row font-mono" onClick={() => openTrace(p.traceId as string)} aria-label={t('dashboards.exemplars.openTrace', { id: p.traceId })} data-testid="exemplar-open">{p.traceId}</button>
+                    ? <ActionButton size="xsmall" className="font-mono" onClick={() => openTrace(p.traceId as string)} aria-label={t('dashboards.exemplars.openTrace', { id: p.traceId })} data-testid="exemplar-open">{p.traceId}</ActionButton>
                     : p.traceId}
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import '@/i18n'
 import { MetricBar, MetricCard } from './PrometheusMetrics'
@@ -27,11 +27,11 @@ describe('MetricCard', () => {
 
   it('colours a value past its thresholds, and a count that is no state not at all', () => {
     const colour = (props: Parameters<typeof MetricCard>[0]) =>
-      /^<div class="[^"]*\b(text-red-400|text-amber-400|text-ink)"/.exec(renderToStaticMarkup(createElement(MetricCard, props)))?.[1]
-    expect(colour({ label: 'Total CPU', value: 1200, unit: 'm', thresholds: { warn: 500, danger: 1000 } })).toBe('text-red-400')
-    expect(colour({ label: 'Total CPU', value: 600, unit: 'm', thresholds: { warn: 500, danger: 1000 } })).toBe('text-amber-400')
-    expect(colour({ label: 'CPU usage', value: 85 })).toBe('text-red-400')
-    expect(colour({ label: 'Backing Pods', value: 250, unit: '', whole: true, thresholds: null })).toBe('text-ink')
+      /^<div class="[^"]*\b(text-fg-critical|text-fg-warning|text-fg-neutral)"/.exec(renderToStaticMarkup(createElement(MetricCard, props)))?.[1]
+    expect(colour({ label: 'Total CPU', value: 1200, unit: 'm', thresholds: { warn: 500, danger: 1000 } })).toBe('text-fg-critical')
+    expect(colour({ label: 'Total CPU', value: 600, unit: 'm', thresholds: { warn: 500, danger: 1000 } })).toBe('text-fg-warning')
+    expect(colour({ label: 'CPU usage', value: 85 })).toBe('text-fg-critical')
+    expect(colour({ label: 'Backing Pods', value: 250, unit: '', whole: true, thresholds: null })).toBe('text-fg-neutral')
   })
 
   it("is how a Service's backing pods and a Namespace's pods read", () => {
@@ -43,7 +43,7 @@ describe('MetricCard', () => {
 // A bar's number and how full it is; null is a value Prometheus answered as NaN or ±Inf.
 const bar = (props: Parameters<typeof MetricBar>[0]) => {
   const html = renderToStaticMarkup(createElement(MetricBar, props))
-  return { text: html.match(/font-mono text-slate-300">([^<]*)</)?.[1], width: html.match(/width:([^;"]*)/)?.[1] }
+  return { text: html.match(/font-mono text-fg-neutral">([^<]*)</)?.[1], width: html.match(/width:([^;"]*)/)?.[1] }
 }
 
 describe('MetricBar', () => {

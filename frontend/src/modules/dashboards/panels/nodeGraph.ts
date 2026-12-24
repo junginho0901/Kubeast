@@ -514,8 +514,8 @@ export const findOffered = (boxes: number, text: string): boolean => boxes >= FI
 export function findPlace(at: number, count: number): number | null {
   return at >= 0 && at < count ? at + 1 : null
 }
-export const NUMBER_H = 12
-export const NUMBER_CHAR_W = 6
+export const NUMBER_H = 14
+export const NUMBER_CHAR_W = 7
 export const NUMBER_PAD = 8
 // the places on an edge tried, the middle first then one either side of it
 export const NUMBER_SPOTS = [0.5, 0.35, 0.65] as const

@@ -14,7 +14,7 @@ import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   formatParameters,
@@ -24,6 +24,10 @@ import { applyIngressClassWatchEvent } from './ingressclasses/ingressClassWatchN
 import { IngressClassFilters } from './ingressclasses/IngressClassFilters'
 import { IngressClassTable } from './ingressclasses/IngressClassTable'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function IngressClasses() {
   const queryClient = useQueryClient()
@@ -183,65 +187,50 @@ spec:
   }, [])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('ingressClassesPage.title', 'IngressClasses')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('ingressClassesPage.subtitle', 'Inspect and manage cluster-scoped IngressClass resources.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('ingressClassesPage.title', 'IngressClasses')}
+        description={tr('ingressClassesPage.subtitle', 'Inspect and manage cluster-scoped IngressClass resources.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('ingressClassesPage.create', 'Create IngressClass')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('ingressClassesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('ingressClassesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <IngressClassFilters
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        searchPlaceholder={tr('ingressClassesPage.searchPlaceholder', 'Search ingress classes by name, controller or parameters...')}
+        searchPlaceholder={tr('ingressClassesPage.searchPlaceholder', 'Search ingress classes by name, controller or parameters…')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label break-words">{tr('ingressClassesPage.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('ingressClassesPage.stats.default', 'Default')}</p>
-          <p className="stat-value">{cards.defaults}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('ingressClassesPage.stats.withParameters', 'With parameters')}</p>
-          <p className="stat-value">{cards.withParameters}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words text-slate-300!">{tr('ingressClassesPage.stats.withAnnotations', 'With annotations')}</p>
-          <p className="stat-value">{cards.withAnnotations}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        <Stat label={tr('ingressClassesPage.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('ingressClassesPage.stats.default', 'Default')} value={cards.defaults} />
+        <Stat label={tr('ingressClassesPage.stats.withParameters', 'With parameters')} value={cards.withParameters} />
+        <Stat label={tr('ingressClassesPage.stats.withAnnotations', 'With annotations')} value={cards.withAnnotations} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('ingressClassesPage.matchCount', '{{count}} ingress class{{suffix}} match.', {
             count: filteredIngressClasses.length,
             suffix: filteredIngressClasses.length === 1 ? '' : 'es',
@@ -280,6 +269,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

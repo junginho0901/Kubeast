@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, NoneText, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty, SectionFailed } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { limitRangeViolationsLayer, limitRangeViolationsSummary, violatingPodCount, violationsUnread } from './limitRangeViolations'
 import { useDetailLabel } from './useDetailLabel'
@@ -13,6 +13,8 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   name: string
@@ -69,13 +71,13 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
   })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const limits: any[] = desc.limits || []
@@ -85,7 +87,7 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Limit types" value={limits.length} color="default" />
         {uniqueTypes.map(t => (
           <SummaryBadge key={t} label={t} value={dl('active')} color={typeColors[t] || 'default'} />
@@ -95,7 +97,7 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
           value={answered ? podCount : '-'}
           color={!answered ? 'default' : podCount === 0 ? 'green' : podCount < 5 ? 'amber' : 'red'}
         />
-      </div>
+      </SummaryRow>
 
       {/* Summary */}
       <InfoSection title="Summary">
@@ -112,11 +114,12 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
         {limits.length > 0 ? (
           <div className="space-y-3">
             {limits.map((lim: any, li: number) => (
-              <div key={li} data-detail-card="" className="border-t border-hairline pt-3">
-                <p className="text-xs text-slate-400 mb-1"><Tx>Type</Tx>: {lim.type || '-'}</p>
+              <div key={li} data-detail-card="">
+                <Divider className="mb-3" />
+                <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Type</Tx>: {lim.type || '-'}</p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs table-fixed min-w-[480px]">
-                    <thead className="text-slate-400">
+                  <Table size="dense" fixed className="min-w-[480px]">
+                    <TableHead>
                       <tr>
                         <Th className="text-left py-1 w-[20%]">Resource</Th>
                         <Th className="text-left py-1 w-[20%]">Min</Th>
@@ -124,10 +127,10 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
                         <Th className="text-left py-1 w-[20%]">Default</Th>
                         <Th className="text-left py-1 w-[20%]">Default request</Th>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800">
+                    </TableHead>
+                    <TableBody>
                       {Object.keys({ ...lim.min, ...lim.max, ...lim.default, ...lim.default_request }).map(res => (
-                        <tr key={res} className="text-slate-200">
+                        <tr key={res} className="text-fg-neutral">
                           <td className="py-1 pr-2 font-mono">{res}</td>
                           <td className="py-1 pr-2">{lim.min?.[res] || '-'}</td>
                           <td className="py-1 pr-2">{lim.max?.[res] || '-'}</td>
@@ -135,31 +138,31 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
                           <td className="py-1 pr-2">{lim.default_request?.[res] || '-'}</td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             ))}
           </div>
-        ) : <NoneText />}
+        ) : <SectionEmpty />}
       </InfoSection>
 
       <InfoSection title="Violating Pods ({{n}})" titleValues={{ n: answered ? podCount : '-' }}>
         {!answered && unread ? (
-          <p className="text-xs text-red-400" data-testid="limitrange-violations-unread">
+          <SectionFailed data-testid="limitrange-violations-unread">
             <Tx>{unread.status === 403
               ? 'You may not read the pods of this namespace, so this window cannot say which of them violate this LimitRange.'
               : 'Could not read the pods of this namespace, so this window cannot say which of them violate this LimitRange.'}</Tx>
-            {unread.detail && <span className="block mt-1 text-slate-400">{unread.detail}</span>}
-          </p>
+            {unread.detail && <span className="block mt-1 text-fg-neutral-muted">{unread.detail}</span>}
+          </SectionFailed>
         ) : !answered ? (
-          <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
+          <SectionLoading />
         ) : violationList.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No pod in this namespace currently violates this LimitRange.</Tx></p>
+          <SectionEmpty><Tx>No pod in this namespace currently violates this LimitRange.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Pod</Th>
                   <Th className="text-left py-1">Container</Th>
@@ -167,23 +170,23 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
                   <Th className="text-left py-1">Actual</Th>
                   <Th className="text-left py-1">Limit</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedViolations.map((v, i) => (
                   <tr
                     key={i}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'Pod', name: v.pod, namespace: v.namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{v.pod}</td>
                     <td className="py-1 pr-2 font-mono">{v.container}</td>
                     <td className="py-1 pr-2 font-mono">{v.field}</td>
-                    <td className="py-1 pr-2 font-mono text-amber-300">{v.actual}</td>
+                    <td className="py-1 pr-2 font-mono text-fg-warning-contrast">{v.actual}</td>
                     <td className="py-1 pr-2 font-mono">{v.limit}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {violationsNav}
           </div>
         )}

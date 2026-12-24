@@ -13,7 +13,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   formatPorts,
@@ -27,6 +27,10 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function Services() {
   const queryClient = useQueryClient()
@@ -231,35 +235,32 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('servicesPage.title', 'Services')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('servicesPage.subtitle', 'Inspect and manage Services across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('servicesPage.title', 'Services')}
+        description={tr('servicesPage.subtitle', 'Inspect and manage Services across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('servicesPage.create', 'Create Service')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('servicesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('servicesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -270,31 +271,19 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('servicesPage.searchPlaceholder', 'Search services by name, namespace, type, IP, port or selector...')}
+        searchPlaceholder={tr('servicesPage.searchPlaceholder', 'Search services by name, namespace, type, IP, port or selector…')}
         allNamespacesLabel={tr('servicesPage.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label break-words">{tr('servicesPage.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('servicesPage.stats.clusterIp', 'ClusterIP')}</p>
-          <p className="stat-value">{cards.clusterIP}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words">{tr('servicesPage.stats.exposed', 'Exposed')}</p>
-          <p className="stat-value">{cards.exposed}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label break-words text-slate-300!">{tr('servicesPage.stats.headless', 'Headless')}</p>
-          <p className="stat-value">{cards.headless}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        <Stat label={tr('servicesPage.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('servicesPage.stats.clusterIp', 'ClusterIP')} value={cards.clusterIP} />
+        <Stat label={tr('servicesPage.stats.exposed', 'Exposed')} value={cards.exposed} />
+        <Stat label={tr('servicesPage.stats.headless', 'Headless')} value={cards.headless} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('servicesPage.matchCount', '{{count}} service{{suffix}} match.', {
             count: filteredServices.length,
             suffix: filteredServices.length === 1 ? '' : 's',
@@ -335,6 +324,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

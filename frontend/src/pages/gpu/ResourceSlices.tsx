@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api, type ResourceSliceItem } from '@/services/api'
 import { useDescribeReads } from '@/services/pacedReads'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
@@ -10,18 +10,22 @@ import { applyResourceSliceWatchEvent } from './resourceslices/resourceSlicesWat
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Loader2, ChevronDown, ChevronUp, RefreshCw, Search } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
+import { Card } from '@/components/ui/Card'
 
 type SortKey = null | 'name' | 'node' | 'driver' | 'pool' | 'devices' | 'age'
 
@@ -99,13 +103,6 @@ export default function ResourceSlices() {
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   const sortedResourceSlices = useMemo(() => {
     if (!sortKey) return filteredResourceSlices
     const list = [...filteredResourceSlices]
@@ -193,95 +190,69 @@ export default function ResourceSlices() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('resourceSlicesPage.title', 'ResourceSlices')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('resourceSlicesPage.subtitle', 'View DRA ResourceSlice resources advertised by nodes.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+      <PageHead className="items-center shrink-0"
+        title={tr('resourceSlicesPage.title', 'ResourceSlices')}
+        description={tr('resourceSlicesPage.subtitle', 'View DRA ResourceSlice resources advertised by nodes.')}
+        actions={<>
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('resourceSlicesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('resourceSlicesPage.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('resourceSlicesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <input
-          type="text"
-          placeholder={tr('resourceSlicesPage.searchPlaceholder', 'Search resource slices by name, node, driver, or pool...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="field w-full pl-10 pr-4"
-        />
-      </div>
+      <SearchInput size="small" className="shrink-0"
+        aria-label={tr('resourceSlicesPage.searchPlaceholder', 'Search by resource slice name, node, driver, or pool…')}
+        placeholder={tr('resourceSlicesPage.searchPlaceholder', 'Search by resource slice name, node, driver, or pool…')}
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
-        <div data-list-summary-card="" className="stat">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceSlicesPage.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{summary.total}</p>
-        </div>
-        <div data-list-summary-card="" className="stat">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceSlicesPage.stats.totalDevices', 'Total devices')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{summary.totalDevices}</p>
-        </div>
+        <Stat data-list-summary-card="" label={tr('resourceSlicesPage.stats.total', 'Total')} value={summary.total} />
+        <Stat data-list-summary-card="" label={tr('resourceSlicesPage.stats.totalDevices', 'Total devices')} value={summary.totalDevices} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('resourceSlicesPage.matchCount', '{{count}} resource slice{{suffix}} match.', {
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('resourceSlicesPage.matchCount', '{{count}} resource slices matched.', {
             count: filteredResourceSlices.length,
             suffix: filteredResourceSlices.length === 1 ? '' : 's',
           })}
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[940px] table-fixed">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table minWidth={940} fixed>
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{tr('resourceSlicesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('node')}>
-                  <SortButton>{tr('resourceSlicesPage.table.node', 'Node')}{renderSortIcon('node')}</SortButton>
-                </th>
-                <th className="col-optional text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('driver')}>
-                  <SortButton>{tr('resourceSlicesPage.table.driver', 'Driver')}{renderSortIcon('driver')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('pool')}>
-                  <SortButton>{tr('resourceSlicesPage.table.pool', 'Pool')}{renderSortIcon('pool')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('devices')}>
-                  <SortButton>{tr('resourceSlicesPage.table.devices', 'Devices')}{renderSortIcon('devices')}</SortButton>
-                </th>
-                <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>{tr('resourceSlicesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-                </th>
+                <Th width={240} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('resourceSlicesPage.table.name', 'Name')}</Th>
+                <Th width={180} {...sortHead('node')} sort={sortKey === 'node' && sortDir}>{tr('resourceSlicesPage.table.node', 'Node')}</Th>
+                <Th width={180} className="col-optional" {...sortHead('driver')} sort={sortKey === 'driver' && sortDir}>{tr('resourceSlicesPage.table.driver', 'Driver')}</Th>
+                <Th width={150} {...sortHead('pool')} sort={sortKey === 'pool' && sortDir}>{tr('resourceSlicesPage.table.pool', 'Pool')}</Th>
+                <Th width={100} {...sortHead('devices')} sort={sortKey === 'devices' && sortDir}>{tr('resourceSlicesPage.table.devices', 'Devices')}</Th>
+                <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('resourceSlicesPage.table.age', 'Age')}</Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {pagedResourceSlices.map((item, idx) => (
                 <tr
                       ref={idx === 0 ? firstRowRef : undefined}
                   key={item.name}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail({
                     kind: 'ResourceSlice',
                     name: item.name,
                   }))}
                 >
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{item.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{item.name}</span></td>
                   <td className="py-3 px-4 text-xs"><span className="block truncate">{item.node_name || '-'}</span></td>
                   <td className="col-optional py-3 px-4 text-xs"><span className="block truncate">{item.driver_name || '-'}</span></td>
                   <td className="py-3 px-4 text-xs"><span className="block truncate">{item.pool_name || '-'}</span></td>
@@ -290,27 +261,19 @@ export default function ResourceSlices() {
                 </tr>
               ))}
               {isLoading && (
-                <tr>
-                  <td colSpan={6} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
+                <TableSkeletonRows columns={6} label={tr('common.loading', 'Loading…')} />
               )}
 
               {sortedResourceSlices.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={6} resource="resourceslices" searching={!!searchQuery.trim()} />
               )}
-            </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - pagedResourceSlices.length} columnCount={6} />
-          </table>
+            </TableBody>
+              <TableFillerRows count={rowsPerPage - pagedResourceSlices.length} columnCount={6} />
+          </Table>
         </div>
 
         <ListPager columnsId="gpu/resource-slices" currentPage={currentPage} totalPages={totalPages} total={sortedResourceSlices.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
+      </Card>
     </div>
   )
 }

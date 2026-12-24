@@ -4,7 +4,7 @@
 // IngressClass 는 cluster-scoped 라 namespace dropdown 없음 (search 만).
 
 import type { Dispatch, SetStateAction } from 'react'
-import { Search } from 'lucide-react'
+import { SearchInput } from '@/components/ui/SearchInput'
 
 interface Props {
   searchQuery: string
@@ -18,15 +18,13 @@ export function IngressClassFilters({
   searchPlaceholder,
 }: Props) {
   return (
-    <div className="relative shrink-0">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-      <input
-        type="text"
-        placeholder={searchPlaceholder}
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="field w-full pl-10 pr-4"
-      />
-    </div>
+    <SearchInput
+      size="small"
+      className="shrink-0"
+      placeholder={searchPlaceholder}
+      aria-label={searchPlaceholder}
+      value={searchQuery}
+      onValueChange={setSearchQuery}
+    />
   )
 }

@@ -19,7 +19,7 @@ interface DistributionProps {
 function DistributionOptions({ kind, options, onChange }: DistributionProps) {
   const { t } = useTranslation()
   const bag = parseOptions(options)
-  if (bag === null) return <p className="text-xs text-slate-400" data-testid="kind-options-wait">{t('dashboards.edit.opt.fixJson')}</p>
+  if (bag === null) return <p className="text-xs text-fg-neutral-muted" data-testid="kind-options-wait">{t('dashboards.edit.opt.fixJson')}</p>
   const set = (path: string, value: unknown) => onChange(setAt(bag, path, value))
   const text = (key: string) => t(`dashboards.edit.opt.${key}`)
   const str = (path: string, fallback: string) => {
@@ -39,7 +39,7 @@ function DistributionOptions({ kind, options, onChange }: DistributionProps) {
         <>
           <Field label={text('rowsLayout')} hint={text('rowsLayoutHint')}>
             {(ids) => (
-              <FieldSelect
+              <FieldSelect size="small"
                 ids={ids}
                 value={str('rowsFrame.layout', 'auto')}
                 onChange={(v) => set('rowsFrame.layout', v === 'auto' ? undefined : v)}
@@ -51,7 +51,7 @@ function DistributionOptions({ kind, options, onChange }: DistributionProps) {
           <Toggle on={flag('calculate', false)} onChange={(on) => set('calculate', on ? true : undefined)} hint={text('calculateHint')} testId="opt-calculate">{text('calculate')}</Toggle>
           <Field label={text('colorScale')} hint={text('colorScaleHint')}>
             {(ids) => (
-              <FieldSelect
+              <FieldSelect size="small"
                 ids={ids}
                 value={str('color.scale', 'exponential')}
                 onChange={(v) => set('color.scale', v === 'exponential' ? undefined : v)}
@@ -68,7 +68,7 @@ function DistributionOptions({ kind, options, onChange }: DistributionProps) {
         <>
           <Field label={text('bucketCount')} hint={text('bucketCountHint')}>
             {(ids) => (
-              <FieldSelect
+              <FieldSelect size="small"
                 ids={ids}
                 value={typeof getAt(bag, 'bucketCount') === 'number' ? String(getAt(bag, 'bucketCount')) : ''}
                 onChange={(v) => set('bucketCount', v === '' ? undefined : Number(v))}
@@ -105,7 +105,7 @@ function DistributionOptions({ kind, options, onChange }: DistributionProps) {
       {(kind === 'barchart' || kind === 'piechart') && (
         <Field label={text('calc')} hint={text('calcHint')}>
           {(ids) => (
-            <FieldSelect
+            <FieldSelect size="small"
               ids={ids}
               value={Array.isArray(getAt(bag, 'reduceOptions.calcs')) ? String((getAt(bag, 'reduceOptions.calcs') as unknown[])[0]) : 'lastNotNull'}
               onChange={(v) => set('reduceOptions.calcs', [v])}
@@ -133,7 +133,7 @@ interface SpecProps {
 function SpecOptions({ kind, options, onChange, seriesNames }: SpecProps) {
   const { t } = useTranslation()
   const o = readOptions(options)
-  if (o === null) return <p className="text-xs text-slate-400" data-testid="kind-options-json">{t('dashboards.edit.kindopt.notJson')}</p>
+  if (o === null) return <p className="text-xs text-fg-neutral-muted" data-testid="kind-options-json">{t('dashboards.edit.kindopt.notJson')}</p>
   const specs = visibleSpecs(kind, o)
   return (
     <div className="flex flex-col gap-3" data-testid="kind-options" data-kind={kind}>
@@ -145,7 +145,7 @@ function SpecOptions({ kind, options, onChange, seriesNames }: SpecProps) {
         if (s.type === 'choice') {
           return (
             <div key={s.id} className="flex flex-col gap-1">
-              <span className="text-xs text-slate-400">{label}</span>
+              <span className="text-xs text-fg-neutral-muted">{label}</span>
               <Segmented
                 label={label}
                 value={s.get(o)}
@@ -161,7 +161,7 @@ function SpecOptions({ kind, options, onChange, seriesNames }: SpecProps) {
         return (
           <Field key={s.id} label={label} hint={current ? undefined : t(`dashboards.edit.kindopt.seriesAuto.${s.role}`, { defaultValue: t('dashboards.edit.kindopt.seriesAuto.other', { role: s.role }) })}>
             {(ids) => (
-              <FieldSelect
+              <FieldSelect size="small"
                 ids={ids}
                 value={current}
                 onChange={(v) => onChange(writeOptions(s.set(o, v)))}

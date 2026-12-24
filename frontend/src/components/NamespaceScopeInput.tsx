@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { TextField } from '@/components/ui/TextField'
 import { parseNamespaceList, sameNamespaces } from '@/utils/namespaceScope'
 import { isImeKey } from '@/utils/ime'
 
@@ -29,7 +30,8 @@ export default function NamespaceScopeInput({
     else setText(next.join(', '))
   }
   return (
-    <input
+    <TextField
+      size="small"
       data-testid={testId}
       value={text}
       disabled={disabled}
@@ -41,9 +43,9 @@ export default function NamespaceScopeInput({
           commit()
         }
       }}
-      placeholder={t('namespaceScope.placeholder', { defaultValue: 'All namespaces — or list some, comma-separated' })}
+      placeholder={t('namespaceScope.placeholder', { defaultValue: 'All namespaces, or list some, comma-separated' })}
       title={t('namespaceScope.hint', { defaultValue: 'Empty = the whole cluster. Up to 50 namespaces; the cluster must bind the role in each (chart auth.impersonation.customRoles).' })}
-      className={`min-w-0 field px-2 py-1 text-xs disabled:opacity-50 ${className ?? ''}`}
+      className={`min-w-0 ${className ?? ''}`}
     />
   )
 }

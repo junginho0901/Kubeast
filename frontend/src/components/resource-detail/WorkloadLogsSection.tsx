@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import PodLogView from '@/components/logs/PodLogView'
 import { WORKLOAD_LOG_KINDS } from '@/components/logs/logStream'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -42,8 +42,8 @@ export default function WorkloadLogsSection({ kind, namespace, name, containerNa
           container={container}
           onRead={setRead}
           leading={
-            <CustomDropdown
-              size="sm"
+            <Select
+              size="xsmall"
               className="w-40"
               testId="workload-logs-container"
               value={container}

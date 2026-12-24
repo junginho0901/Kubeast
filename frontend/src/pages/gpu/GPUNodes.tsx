@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw, Search, BarChart3, ChevronDown, ChevronUp } from 'lucide-react'
+import { RefreshCw, BarChart3, ChevronDown, ChevronUp } from '@/components/ui/icons'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { useGPUNodesData } from './gpu-nodes/useGPUNodesData'
 import type { SortKey } from './gpu-nodes/gpuNodesHelpers'
 import GPUNodesModelDistribution from './gpu-nodes/GPUNodesModelDistribution'
 import GPUNodesRealtimeMetrics from './gpu-nodes/GPUNodesRealtimeMetrics'
 import GPUNodesTable from './gpu-nodes/GPUNodesTable'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
+import { summaryTone } from '@/pages/workloads/summaryTone'
 
 export default function GPUNodes() {
   const { t } = useTranslation()
@@ -63,53 +68,41 @@ export default function GPUNodes() {
   return (
     <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]'}`}>
       {/* Header */}
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('gpuNodes.title', 'GPU Nodes')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('gpuNodes.subtitle', 'GPU node status, capacity, and model information.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+      <PageHead className="items-center shrink-0"
+        title={tr('gpuNodes.title', 'GPU Nodes')}
+        description={tr('gpuNodes.subtitle', 'GPU node status, capacity, and model information.')}
+        actions={<>
+          <ActionButton
             onClick={() => setShowCharts((prev) => !prev)}
-            aria-pressed={showCharts}
-            className="btn btn-secondary flex items-center gap-2"
-          >
+            aria-pressed={showCharts}>
             <BarChart3 className="w-4 h-4" />
             {tr('gpuNodes.metrics', 'Metrics')}
             {showCharts ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}>
+            <RefreshCw className="w-4 h-4" />
             {tr('gpuNodes.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       {/* Search */}
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-        <input
-          type="text"
-          placeholder={tr('gpuNodes.searchPlaceholder', 'Search by node name, vendor, GPU model, or driver version...')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="field w-full pl-10 pr-4"
-        />
-      </div>
+      <SearchInput size="small" className="shrink-0"
+        aria-label={tr('gpuNodes.searchPlaceholder', 'Search by node name, vendor, GPU model, or driver version…')}
+        placeholder={tr('gpuNodes.searchPlaceholder', 'Search by node name, vendor, GPU model, or driver version…')}
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+      />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelColor]) => (
-          <div key={label} data-list-summary-card="" className={`rounded-lg border px-3 py-2.5 ${boxClass}`}>
-            <div className={`text-xs leading-4 break-words ${labelColor}`}>{label}</div>
-            <div className="mt-1 text-lg font-semibold text-ink">{value}</div>
-          </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <Stat key={label} data-list-summary-card="" label={label} value={value} tone={summaryTone(labelClass)} />
         ))}
       </div>
 

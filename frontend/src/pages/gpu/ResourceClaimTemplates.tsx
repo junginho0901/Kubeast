@@ -15,7 +15,7 @@ import { countsOf } from '@/utils/listCounts'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { parseAgeSeconds, type SortKey } from './resourceclaimtemplates/resourceClaimTemplatesHelpers'
 import { applyResourceClaimTemplateWatchEvent } from './resourceclaimtemplates/resourceClaimTemplatesWatchNormalize'
 import { ResourceClaimTemplatesFilters } from './resourceclaimtemplates/ResourceClaimTemplatesFilters'
@@ -23,6 +23,9 @@ import { ResourceClaimTemplatesTable } from './resourceclaimtemplates/ResourceCl
 import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
 
 export default function ResourceClaimTemplates() {
   const queryClient = useQueryClient()
@@ -199,34 +202,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('resourceClaimTemplatesPage.title', 'ResourceClaimTemplates')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('resourceClaimTemplatesPage.subtitle', 'Manage DRA ResourceClaimTemplate resources.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('resourceClaimTemplatesPage.title', 'ResourceClaimTemplates')}
+        description={tr('resourceClaimTemplatesPage.subtitle', 'Manage DRA ResourceClaimTemplate resources.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('resourceClaimTemplatesPage.create', 'Create ResourceClaimTemplate')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('resourceClaimTemplatesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('resourceClaimTemplatesPage.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('resourceClaimTemplatesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -237,20 +233,17 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('resourceClaimTemplatesPage.searchPlaceholder', 'Search by ResourceClaimTemplate name or namespace...')}
+        searchPlaceholder={tr('resourceClaimTemplatesPage.searchPlaceholder', 'Search by ResourceClaimTemplate name or namespace…')}
         allNamespacesLabel={tr('resourceClaimTemplatesPage.allNamespaces', 'All namespaces')}
       />
 
       <div className="grid grid-cols-1 gap-3 shrink-0">
-        <div data-list-summary-card="" className="stat">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceClaimTemplatesPage.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{summary.total}</p>
-        </div>
+        <Stat data-list-summary-card="" label={tr('resourceClaimTemplatesPage.stats.total', 'Total')} value={summary.total} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('resourceClaimTemplatesPage.matchCount', '{{count}} ResourceClaimTemplate{{suffix}} match.', {
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('resourceClaimTemplatesPage.matchCount', '{{count}} ResourceClaimTemplates matched.', {
             count: filteredResourceClaimTemplates.length,
             suffix: filteredResourceClaimTemplates.length === 1 ? '' : 's',
           })}

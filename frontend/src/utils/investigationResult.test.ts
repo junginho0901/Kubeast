@@ -59,7 +59,7 @@ describe('an investigation result', () => {
 
   it('gives every state a badge and a catalog entry in both languages', () => {
     for (const state of ['cause', 'symptom', 'open', 'blocked', 'ruled_out'] as const) {
-      expect(stateBadge[state]).toMatch(/^badge badge-/)
+      expect(stateBadge[state]).toMatch(/^(positive|warning|critical|informative|neutral)$/)
       expect((en.investigations.result.state as Record<string, string>)[state]).toBe(stateText(state, tr))
       expect((ko.investigations.result.state as Record<string, string>)[state]).toBeTruthy()
     }
@@ -114,7 +114,7 @@ describe('an investigation result', () => {
 describe('the outcome of an investigation', () => {
   it('gives each outcome, reason and source its words in both catalogs', () => {
     for (const outcome of ['cause_found', 'no_fault', 'cannot_tell'] as const) {
-      expect(outcomeBadge[outcome]).toMatch(/^badge badge-/)
+      expect(outcomeBadge[outcome]).toMatch(/^(positive|warning|critical|informative|neutral)$/)
       expect(en.investigations.result.outcome[outcome]).toBe(outcomeText(outcome, tr))
       expect(ko.investigations.result.outcome[outcome]).toBeTruthy()
     }

@@ -60,9 +60,17 @@ const key = async (m: Mounted, id: string, k: string) => {
 }
 const focused = () => page().activeElement?.attributes['data-testid']
 
+// what the shared Menu listens for on the page: Escape, and a scroll that moves its button
+const onPage = (type: string) => {
+  const heard: ((e: object) => void)[] = []
+  vi.spyOn(document, 'addEventListener').mockImplementation(((t: string, fn: (e: object) => void) => { if (t === type) heard.push(fn) }) as never)
+  return heard
+}
+
 describe('the panel menu by keyboard', () => {
   it('takes the focus to the first item, moves with the arrows, Home and End, and gives it back on Escape and Tab', async () => {
     const { m, button } = await openMenu()
+    const keys = onPage('keydown')
     await m.click(button)
     expect(focused()).toBe('panel-menu-enlarge')
     await key(m, 'panel-menu-list', 'ArrowDown')
@@ -75,7 +83,7 @@ describe('the panel menu by keyboard', () => {
     expect(focused()).toBe('panel-menu-csv')
     await key(m, 'panel-menu-list', 'Home')
     expect(focused()).toBe('panel-menu-enlarge')
-    await key(m, 'panel-menu-list', 'Escape')
+    await act(async () => { keys.at(-1)!({ key: 'Escape', preventDefault: () => undefined, stopPropagation: () => undefined }) })
     expect(m.find('panel-menu-list')).toBeNull()
     expect(focused()).toBe('panel-menu')
     await m.click(button)
@@ -88,9 +96,8 @@ describe('the panel menu by keyboard', () => {
   })
 
   it('stays open when something else scrolls, and gives the focus back to its button when the button moves', async () => {
-    const listeners: ((e: { target: unknown }) => void)[] = []
-    vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: (e: { target: unknown }) => void) => { if (type === 'scroll') listeners.push(fn) }) as never)
     const { m, button } = await openMenu()
+    const listeners = onPage('scroll')
     await m.click(button)
     expect(focused()).toBe('panel-menu-enlarge')
     await act(async () => { listeners.at(-1)!({ target: document.createElement('div') }) })

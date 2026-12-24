@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   leaseToRawJson,
@@ -25,6 +25,10 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function Leases() {
   const queryClient = useQueryClient()
@@ -201,38 +205,32 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('leases.title', 'Leases')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('leases.subtitle', 'Manage coordination leases across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('leases.title', 'Leases')}
+        description={tr('leases.subtitle', 'Manage coordination leases across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself')}
+              title={tr('common.controllerManaged', 'Kubernetes usually creates this object itself.')}
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('leases.create', 'Create Lease')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
-            disabled={isRefreshing}
             title={tr('leases.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('leases.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -245,23 +243,14 @@ spec:
         namespaces={namespaces}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('leases.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('leases.stats.withHolder', 'With holder')}</p>
-          <p className="stat-value">{cards.withHolder}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('leases.stats.withoutHolder', 'Without holder')}</p>
-          <p className="stat-value">{cards.withoutHolder}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+        <Stat label={tr('leases.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('leases.stats.withHolder', 'With holder')} value={cards.withHolder} />
+        <Stat label={tr('leases.stats.withoutHolder', 'Without holder')} value={cards.withoutHolder} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('leases.matchCount', '{{count}} lease{{suffix}} match.', {
             count: filteredLeases.length,
             suffix: filteredLeases.length === 1 ? '' : 's',
@@ -304,6 +293,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

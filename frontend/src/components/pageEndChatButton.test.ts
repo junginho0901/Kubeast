@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 import { ToggleButton } from './FloatingAIChat/ToggleButton'
 import layoutSrc from './Layout.tsx?raw'
@@ -59,7 +59,7 @@ describe('the floating chat button and what ends a page', () => {
     expect(searchTableSrc).toMatch(/data-testid="search-pager">[\s\S]*?<div className="list-pager-pages flex items-center gap-1">/)
     // the footer row's own right padding puts it further in on a screen narrower than the page's max-w (the page
     // itself has no padding of its own: it starts where every other screen does)
-    const page = /<div className="([^"]*h-\[calc\(100vh-var\(--spacing\)\*16-var\(--app-bar-h,0px\)\)\][^"]*)">/.exec(searchPageSrc)?.[1]
+    const page = /<(?:div|PageShell) className="([^"]*h-\[calc\(100vh-var\(--spacing\)\*16-var\(--app-bar-h,0px\)\)\][^"]*)">/.exec(searchPageSrc)?.[1]
     expect(page, 'the page, one screen high').toBeDefined()
     expect(page).not.toMatch(/(^|\s)p-\d/)
     const row = step(/<div className="([^"]*)" data-testid="search-pager">/.exec(searchTableSrc)?.[1] ?? '', 'pr')
@@ -68,7 +68,7 @@ describe('the floating chat button and what ends a page', () => {
   })
 
   it('AI Models: the page is marked as longer than the screen, so its last row ends at least 8 px above the button', () => {
-    expect(aiModelsSrc).toMatch(/<div className="page-scrolls [^"]*">\s*\{\/\* header \*\/\}/)
+    expect(aiModelsSrc).toMatch(/<(?:div|PageShell) className="page-scrolls [^"]*">\s*\{\/\* header \*\/\}/)
     const end = main + rem('.page-scrolls', 'padding-bottom')
     expect(end - rise, `the page's last row ${end} px up, the button's top ${rise} px up`).toBeGreaterThanOrEqual(8)
   })

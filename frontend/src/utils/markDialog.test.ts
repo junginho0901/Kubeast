@@ -36,7 +36,7 @@ describe('a window straight in ModalOverlay is a dialog named by its heading', (
     const r = root({ dialog: true })
     markDialog(r as never)
     expect(r.attrs.role).toBeUndefined()
-    expect(readFileSync(join(__dirname, '../components/ModalOverlay.tsx'), 'utf8')).toContain('if (el) markDialog(el, labelAtOpen.current)')
+    expect(readFileSync(join(__dirname, '../components/ui/DialogOverlay.tsx'), 'utf8')).toContain('if (el) markDialog(el, labelAtOpen.current)')
   })
   it('names a window with no heading by the label it is given, and the exec and node shell windows give one', () => {
     const r = root({})

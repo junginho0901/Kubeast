@@ -1,7 +1,7 @@
 // Windowing and keyboard moves of the table panel: the pure rules, and what the panel draws for a short and a long page.
 
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Panel } from '../model'

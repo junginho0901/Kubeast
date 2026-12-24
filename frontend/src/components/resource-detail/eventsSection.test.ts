@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -70,7 +70,7 @@ describe('EventsSection', () => {
 
   it('says "None" when the events were read and there are none', () => {
     const part = eventsPart(render('en', createElement(EventsSection, { events: [] })))
-    expect(part).toContain('>None</span>')
+    expect(part).toContain('>None</p>')
     expect(rows(part)).toBe(0)
   })
 
@@ -88,12 +88,12 @@ describe('EventsSection', () => {
 
   it('says "Loading..." until the answer comes, not "None"', () => {
     const part = eventsPart(render('en', createElement(EventsSection, { events: undefined, loading: true })))
-    expect(part).toContain('Loading...')
+    expect(part).toContain('data-testid="section-loading"')
     expect(part).not.toContain('None')
   })
 
   it('in Korean: the section title, "없음" and the reason line from the detail catalog', () => {
-    expect(eventsPart(render('ko', createElement(EventsSection, { events: [] })), '이벤트')).toContain('>없음</span>')
+    expect(eventsPart(render('ko', createElement(EventsSection, { events: [] })), '이벤트')).toContain('>없음</p>')
     expect(eventsPart(render('ko', createElement(EventsSection, { events: undefined, error: 'x' })), '이벤트')).toContain('이벤트를 불러오지 못했습니다: x')
     expect(eventsPart(render('ko', createElement(EventsSection, { events: undefined })), '이벤트')).toContain('이벤트를 불러오지 못했습니다.')
   })
@@ -115,13 +115,13 @@ describe('drawers draw the Events section with or without events', () => {
     [[['endpoints-describe', 'ns', 'web'], describe]])
 
   it('IngressClass: "None" without events, the table with them, the reason when refused', () => {
-    expect(eventsPart(ic({ name: 'nginx', events: [] }))).toContain('>None</span>')
+    expect(eventsPart(ic({ name: 'nginx', events: [] }))).toContain('>None</p>')
     expect(rows(eventsPart(ic({ name: 'nginx', events: [ev(1), ev(2)] })))).toBe(2)
     expect(eventsPart(ic({ name: 'nginx', events_error: REFUSED }))).toContain('Could not load the events: events is forbidden')
   })
 
   it('Endpoints: "None" without events, the reason when refused', () => {
-    expect(eventsPart(ep({ name: 'web', ready_count: 0, not_ready_count: 0, events: [] }))).toContain('>None</span>')
+    expect(eventsPart(ep({ name: 'web', ready_count: 0, not_ready_count: 0, events: [] }))).toContain('>None</p>')
     expect(eventsPart(ep({ name: 'web', ready_count: 0, not_ready_count: 0, events_error: REFUSED }))).toContain('Could not load the events: events is forbidden')
   })
 
@@ -174,7 +174,7 @@ describe('the drawers that gained the Events section', () => {
     it(`${c.kind}: the events, "None" without any, the reason when refused`, () => {
       const drawn = (describe: unknown) => eventsPart(render('en', c.el, [[c.key, describe]]))
       expect(rows(drawn({ name: 'x', events: [ev(1), ev(2)] }))).toBe(2)
-      expect(drawn({ name: 'x', events: [] })).toContain('>None</span>')
+      expect(drawn({ name: 'x', events: [] })).toContain('>None</p>')
       expect(drawn({ name: 'x', events_error: REFUSED })).toContain('Could not load the events: events is forbidden')
     })
   }

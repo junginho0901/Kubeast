@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -75,6 +75,6 @@ describe('the frame of a panel', () => {
     expect(clear).toContain('bg-transparent')
     const card = frameWith(panel, null)
     expect(card).not.toContain('data-transparent')
-    expect(card).toContain('bg-slate-800')
+    expect(card).toContain('bg-bg-layer-default')
   })
 })

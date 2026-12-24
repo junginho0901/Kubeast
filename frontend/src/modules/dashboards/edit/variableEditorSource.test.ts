@@ -7,9 +7,9 @@ const asked = vi.hoisted(() => ({ from: [] as string[], values: [] as string[], 
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('../strings', () => ({}))
-vi.mock('@/components/ModalFrame', async () => {
+vi.mock('@/components/ui/Dialog', async () => {
   const { createElement: h } = await import('react')
-  return { ModalFrame: (p: { children?: unknown; footer?: unknown }) => h('div', null, p.children as never, p.footer as never) }
+  return { Dialog: (p: { children?: unknown; footer?: unknown }) => h('div', null, p.children as never, p.footer as never) }
 })
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 vi.mock('../ai/VariableAiDraft', () => ({ default: () => null }))

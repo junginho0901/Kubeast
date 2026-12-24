@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { Chip } from '@/components/ui/Chip'
+import { TextField } from '@/components/ui/TextField'
 import { parseChip } from './flowFilter'
 import { isImeKey } from '@/utils/ime'
 
@@ -17,18 +18,22 @@ export function FlowFilterBar({ chips, setChips }: { chips: string[]; setChips: 
     setDraft('')
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-b border-hairline bg-slate-800 px-3 py-1.5 text-xs" data-testid="flow-filter">
-      <span className="text-slate-400">{t('resourceGraph.flowFilter.label', 'Filter lines')}</span>
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-stroke-neutral-muted bg-bg-layer-default px-3 py-1.5 text-xs" data-testid="flow-filter">
+      <span className="text-fg-neutral-muted">{t('resourceGraph.flowFilter.label', 'Filter lines')}</span>
       {chips.map((c) => (
-        <span key={c} className="inline-flex items-center gap-1 rounded-full bg-slate-700 px-2.5 py-1 font-mono text-ink" data-testid="flow-filter-chip">
+        <Chip
+          key={c}
+          size="tiny"
+          className="font-mono"
+          data-testid="flow-filter-chip"
+          onRemove={() => setChips(chips.filter((x) => x !== c))}
+          removeLabel={t('resourceGraph.flowFilter.remove', { defaultValue: 'Remove {{chip}}', chip: c })}
+        >
           {c}
-          <button type="button" onClick={() => setChips(chips.filter((x) => x !== c))} className="btn-icon h-7 w-7 hit-area-40" aria-label={t('resourceGraph.flowFilter.remove', { defaultValue: 'Remove {{chip}}', chip: c })}>
-            <X className="h-3 w-3" />
-          </button>
-        </span>
+        </Chip>
       ))}
-      <input
-        type="text"
+      <TextField
+        size="small"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -42,7 +47,7 @@ export function FlowFilterBar({ chips, setChips }: { chips: string[]; setChips: 
         }}
         placeholder={t('resourceGraph.flowFilter.placeholder', 'ns/name, ns/, 10.0.0.1, label:app=web, !from:ns/name')}
         aria-label={t('resourceGraph.flowFilter.input', 'Add a line filter')}
-        className="field min-w-[220px] flex-1 max-w-md h-7"
+        className="min-w-[220px] flex-1 max-w-md"
         data-testid="flow-filter-input"
       />
     </div>

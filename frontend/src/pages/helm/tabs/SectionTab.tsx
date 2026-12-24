@@ -1,6 +1,7 @@
 import Editor from '@/components/monaco/CodeEditor'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 import HelmSectionFailure from './HelmSectionFailure'
 import { useTranslation } from 'react-i18next'
 import { api, type HelmSection } from '@/services/api'
@@ -28,11 +29,7 @@ export default function SectionTab({
   })
 
   if (q.isLoading) {
-    return (
-      <div className="flex items-center justify-center py-10 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin" />
-      </div>
-    )
+    return <LoadingSection size={24} />
   }
 
   // a read that failed or was refused says so, never an empty "None"
@@ -43,14 +40,16 @@ export default function SectionTab({
   // folding; keep the simple <pre> path for that section.
   if (section === 'notes') {
     return (
-      <pre className="max-h-[70vh] overflow-auto editor-frame bg-slate-900 px-4 py-3 text-xs text-slate-200 whitespace-pre-wrap break-words">
-        {content || t('common.none', 'None')}
-      </pre>
+      <EditorFrame className="max-h-[70vh] overflow-auto!">
+        <pre className="px-4 py-3 text-xs text-fg-neutral whitespace-pre-wrap break-words">
+          {content || t('common.none', 'None')}
+        </pre>
+      </EditorFrame>
     )
   }
 
   return (
-    <div className="editor-frame bg-slate-900">
+    <EditorFrame>
       <Editor
         height="70vh"
         defaultLanguage="yaml"
@@ -67,6 +66,6 @@ export default function SectionTab({
           foldingStrategy: 'indentation',
         }}
       />
-    </div>
+    </EditorFrame>
   )
 }

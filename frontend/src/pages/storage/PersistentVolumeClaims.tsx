@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   parseQuantityToBytes,
@@ -25,6 +25,9 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
 
 export default function PersistentVolumeClaims() {
   const queryClient = useQueryClient()
@@ -220,34 +223,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('pvcs.title', 'PersistentVolumeClaims')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('pvcs.subtitle', 'Inspect and manage PVCs across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('pvcs.title', 'PersistentVolumeClaims')}
+        description={tr('pvcs.subtitle', 'Inspect and manage PVCs across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('pvcs.create', 'Create PVC')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('pvcs.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('pvcs.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('pvcs.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -258,31 +254,19 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('pvcs.searchPlaceholder', 'Search PVCs by name, namespace, status, StorageClass, volume, size or access mode...')}
+        searchPlaceholder={tr('pvcs.searchPlaceholder', 'Search PVCs by name, namespace, status, StorageClass, volume, size or access mode…')}
         allNamespacesLabel={tr('pvcs.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('pvcs.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap text-emerald-300">{tr('pvcs.stats.bound', 'Bound')}</p>
-          <p className="stat-value">{cards.bound}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap text-amber-300">{tr('pvcs.stats.pending', 'Pending')}</p>
-          <p className="stat-value">{cards.pending}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap text-red-300">{tr('pvcs.stats.lost', 'Lost')}</p>
-          <p className="stat-value">{cards.lost}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        <Stat className="whitespace-nowrap" label={tr('pvcs.stats.total', 'Total')} value={cards.total} />
+        <Stat className="whitespace-nowrap" tone="positive" label={tr('pvcs.stats.bound', 'Bound')} value={cards.bound} />
+        <Stat className="whitespace-nowrap" tone="warning" label={tr('pvcs.stats.pending', 'Pending')} value={cards.pending} />
+        <Stat className="whitespace-nowrap" tone="critical" label={tr('pvcs.stats.lost', 'Lost')} value={cards.lost} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('pvcs.matchCount', '{{count}} pvc{{suffix}} match.', {
             count: filteredPVCs.length,
             suffix: filteredPVCs.length === 1 ? '' : 's',

@@ -2,8 +2,10 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
-import { Tx } from './DetailCommon'
+import { SectionEmpty, Tx } from './DetailCommon'
 import { useDetailLabel } from './useDetailLabel'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { Box } from '@/components/ui/Box'
 
 /**
  * A horizontal metric bar with label, value text, and color-coded progress bar. A null value (Prometheus answered NaN
@@ -24,23 +26,15 @@ export function MetricBar({
 }) {
   const pct = value !== null && max > 0 ? Math.min((value / max) * 100, 100) : 0
   const displayVal = value === null ? '-' : `${unit === '%' ? Math.round(value) : value.toFixed(1)}${unit}`
-  const color =
-    pct >= thresholds.danger ? 'bg-red-500'
-    : pct >= thresholds.warn ? 'bg-mark-warning'
-    : 'bg-primary-bright'
+  const tone = pct >= thresholds.danger ? 'critical' : pct >= thresholds.warn ? 'warning' : 'brand'
 
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs">
-        <span className="text-slate-400">{label}</span>
-        <span className="font-mono text-slate-300">{displayVal}</span>
+        <span className="text-fg-neutral-muted">{label}</span>
+        <span className="font-mono text-fg-neutral">{displayVal}</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-700">
-        <div
-          className={`h-full rounded-full transition-all motion-reduce:transition-none ${color}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      <ProgressBar aria-label={label} value={pct} tone={tone} />
     </div>
   )
 }
@@ -65,17 +59,17 @@ export function MetricCard({
 }) {
   const t = thresholds === null ? null : thresholds ?? { warn: 60, danger: 80 }
   const color =
-    t && value >= t.danger ? 'text-red-400'
-    : t && value >= t.warn ? 'text-amber-400'
-    : 'text-ink'
+    t && value >= t.danger ? 'text-fg-critical'
+    : t && value >= t.warn ? 'text-fg-warning'
+    : 'text-fg-neutral'
 
   return (
-    <div className={`min-w-0 border-l border-hairline px-3 py-2.5 ${color}`}>
-      <div className="text-xs text-slate-400"><Tx>{label}</Tx></div>
+    <div className={`min-w-0 border-l border-stroke-neutral-muted px-3 py-2.5 ${color}`}>
+      <div className="text-xs text-fg-neutral-muted"><Tx>{label}</Tx></div>
       <div className="mt-1 text-lg font-semibold">
         {whole || unit === '%' ? Math.round(value) : value.toFixed(1)}{unit}
       </div>
-      {subtext && <div className="text-xs text-slate-500">{subtext}</div>}
+      {subtext && <div className="text-xs text-fg-neutral-subtle">{subtext}</div>}
     </div>
   )
 }
@@ -103,26 +97,26 @@ export function PrometheusSection({
   useMetricsNotReadForChat(notAnswering ? prometheusNotRead(dl(title), dl('Prometheus did not answer: {{reason}}', { reason: notAnswering }), notAnswering) : null)
   if (namespaceLimited) {
     return (
-      <div className="mt-4 border-t border-hairline pt-4" data-testid="prometheus-namespace-limited">
-        <h3 className="text-lg font-semibold text-ink mb-2"><Tx>{title}</Tx></h3>
-        <p className="text-xs text-slate-400"><Tx>Metrics from the cluster's Prometheus need a grant on the whole cluster.</Tx></p>
+      <div className="mt-4 border-t border-stroke-neutral-muted pt-4" data-testid="prometheus-namespace-limited">
+        <h3 className="text-section-title text-fg-neutral mb-2"><Tx>{title}</Tx></h3>
+        <SectionEmpty><Tx>Metrics from the cluster's Prometheus need a grant on the whole cluster.</Tx></SectionEmpty>
       </div>
     )
   }
   if (!available && failure) {
     return (
-      <div className="mt-4 box p-4" data-testid="prometheus-not-answering">
-        <h3 className="text-xs font-semibold text-slate-300 mb-2"><Tx>{title}</Tx></h3>
-        <p className="text-xs text-slate-400"><Tx text="Prometheus did not answer: {{reason}}" values={{ reason: failureText(failure) }} /></p>
-      </div>
+      <Box className="mt-4" data-testid="prometheus-not-answering">
+        <h3 className="text-label-title text-fg-neutral-muted mb-2"><Tx>{title}</Tx></h3>
+        <SectionEmpty><Tx text="Prometheus did not answer: {{reason}}" values={{ reason: failureText(failure) }} /></SectionEmpty>
+      </Box>
     )
   }
   if (!available) return null
   return (
-    <div className="mt-4 border-t border-hairline pt-4" data-testid="prometheus-section">
+    <div className="mt-4 border-t border-stroke-neutral-muted pt-4" data-testid="prometheus-section">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
-        <h3 className="text-lg font-semibold text-ink"><Tx>{title}</Tx></h3>
+        <div role="img" aria-label={dl('Live Prometheus data')} title={dl('Live Prometheus data')} className="h-2 w-2 rounded-full bg-fg-positive animate-pulse motion-reduce:animate-none" />
+        <h3 className="text-section-title text-fg-neutral"><Tx>{title}</Tx></h3>
       </div>
       {children}
     </div>
@@ -158,7 +152,7 @@ export function Sparkline({
   max?: number
 }) {
   if (!points || points.length === 0) {
-    return <div className="text-xs text-slate-500"><Tx>(no data)</Tx></div>
+    return <div className="text-xs text-fg-neutral-subtle"><Tx>(no data)</Tx></div>
   }
 
   const vs = points.map((p) => p.v)

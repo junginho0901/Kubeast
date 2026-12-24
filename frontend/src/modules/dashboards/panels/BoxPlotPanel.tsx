@@ -30,24 +30,24 @@ export default function BoxPlotPanel({ panel, result }: PanelProps) {
             const y = i * ROW_H + ROW_H / 2
             return (
               <g key={`${b.name}-${i}`} data-testid="boxplot-box" data-median={b.median}>
-                <text x={0} y={y + 3} fontSize={10} className="fill-slate-400">{b.name.length > 28 ? `${b.name.slice(0, 27)}…` : b.name}<title>{b.name}</title></text>
+                <text x={0} y={y + 3} fontSize={11} className="fill-fg-neutral-muted">{b.name.length > 26 ? `${b.name.slice(0, 14)}…${b.name.slice(-11)}` : b.name}<title>{b.name}</title></text>
                 <line x1={x(b.whiskerLow)} x2={x(b.whiskerHigh)} y1={y} y2={y} stroke={tokenColor(fields[i].token)} strokeWidth={1.5} />
-                <line x1={x(b.whiskerLow)} x2={x(b.whiskerLow)} y1={y - 4} y2={y + 4} stroke="currentColor" className="text-slate-400" />
-                <line x1={x(b.whiskerHigh)} x2={x(b.whiskerHigh)} y1={y - 4} y2={y + 4} stroke="currentColor" className="text-slate-400" />
-                <rect x={x(b.q1)} y={y - BOX_H / 2} width={Math.max(1, x(b.q3) - x(b.q1))} height={BOX_H} rx={4} className="fill-slate-700 stroke-slate-400" />
-                <line x1={x(b.median)} x2={x(b.median)} y1={y - BOX_H / 2} y2={y + BOX_H / 2} strokeWidth={2.5} className="stroke-ink" />
-                {b.outliers.map((o, k) => <circle key={k} cx={x(o)} cy={y} r={2.5} className="fill-none stroke-slate-400" data-testid="boxplot-outlier" />)}
+                <line x1={x(b.whiskerLow)} x2={x(b.whiskerLow)} y1={y - 4} y2={y + 4} stroke="currentColor" className="text-fg-neutral-muted" />
+                <line x1={x(b.whiskerHigh)} x2={x(b.whiskerHigh)} y1={y - 4} y2={y + 4} stroke="currentColor" className="text-fg-neutral-muted" />
+                <rect x={x(b.q1)} y={y - BOX_H / 2} width={Math.max(1, x(b.q3) - x(b.q1))} height={BOX_H} rx={4} className="fill-bg-neutral-weak stroke-fg-neutral-muted" />
+                <line x1={x(b.median)} x2={x(b.median)} y1={y - BOX_H / 2} y2={y + BOX_H / 2} strokeWidth={2.5} className="stroke-fg-neutral" />
+                {b.outliers.map((o, k) => <circle key={k} cx={x(o)} cy={y} r={2.5} className="fill-none stroke-fg-neutral-muted" data-testid="boxplot-outlier" />)}
               </g>
             )
           })}
-          <text x={LABEL_W} y={boxes.length * ROW_H + 12} fontSize={9} className="fill-slate-400">{show(lo, 0)}</text>
-          <text x={LABEL_W + PLOT_W} y={boxes.length * ROW_H + 12} fontSize={9} textAnchor="end" className="fill-slate-400">{show(hi, 0)}</text>
+          <text x={LABEL_W} y={boxes.length * ROW_H + 12} fontSize={11} className="fill-fg-neutral-muted">{show(lo, 0)}</text>
+          <text x={LABEL_W + PLOT_W} y={boxes.length * ROW_H + 12} fontSize={11} textAnchor="end" className="fill-fg-neutral-muted">{show(hi, 0)}</text>
         </svg>
       </div>
       <ul className="sr-only" data-testid="boxplot-rows">
         {boxes.map((b, i) => <li key={`${b.name}-${i}`}>{t('dashboards.boxplot.row', { name: b.name, min: show(b.min, i), q1: show(b.q1, i), median: show(b.median, i), q3: show(b.q3, i), max: show(b.max, i), count: b.count })}</li>)}
       </ul>
-      {left > 0 && <p className="text-xs text-slate-400" data-testid="boxplot-more">{t('dashboards.boxplot.more', { count: left })}</p>}
+      {left > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="boxplot-more">{t('dashboards.boxplot.more', { count: left })}</p>}
     </div>
   )
 }

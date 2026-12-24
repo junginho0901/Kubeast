@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -49,7 +49,7 @@ const failure = () => Object.assign(new Error('Request failed with status code 5
 
 const shown = (html: string) => ({
   tabs: Object.fromEntries(['firing', 'stale', 'resolved', 'all'].map((t) =>
-    [t, new RegExp(`data-testid="alert-tab-${t}"[^>]*>[^<]*<span[^>]*>([^<]*)</span>`).exec(html)?.[1]])),
+    [t, new RegExp(`data-testid="alert-tab-${t}".*?class="chip-count">([^<]*)</span>`).exec(html)?.[1]])),
   footer: /data-testid="list-pager"[^>]*>.*?(Showing [^<]*)</.exec(html)?.[1],
 })
 

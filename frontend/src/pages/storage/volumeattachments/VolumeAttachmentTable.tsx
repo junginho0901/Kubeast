@@ -10,23 +10,22 @@
 // min-w-[900px]. isError 분기는 부모에서 처리 (table 위에 amber 경고).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { VolumeAttachmentInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   errorText,
   formatAge,
-  statusBadgeClass,
+  statusBadgeTone,
   statusLabel,
   volumeAttachmentToRawJson,
   type SortKey,
 } from './volumeAttachmentHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 interface OpenDetailArgs {
   kind: string
@@ -88,43 +87,22 @@ export function VolumeAttachmentTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
     <>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={900}>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('name')}>
-                <SortButton>{tr('volumeattachments.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('attacher')}>
-                <SortButton>{tr('volumeattachments.table.attacher', 'Attacher')}{renderSortIcon('attacher')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('pv')}>
-                <SortButton>{tr('volumeattachments.table.persistentVolume', 'PersistentVolume')}{renderSortIcon('pv')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('node')}>
-                <SortButton>{tr('volumeattachments.table.node', 'Node')}{renderSortIcon('node')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('attached')}>
-                <SortButton>{tr('volumeattachments.table.attached', 'Attached')}{renderSortIcon('attached')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 cursor-pointer select-none" {...sortHead('error')}>
-                <SortButton>{tr('volumeattachments.table.error', 'Error')}{renderSortIcon('error')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 cursor-pointer select-none" {...sortHead('age')}>
-                <SortButton>{tr('volumeattachments.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th className="select-none" {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('volumeattachments.table.name', 'Name')}</Th>
+              <Th className="select-none" {...sortHead('attacher')} sort={sortKey === 'attacher' && sortDir}>{tr('volumeattachments.table.attacher', 'Attacher')}</Th>
+              <Th className="select-none" {...sortHead('pv')} sort={sortKey === 'pv' && sortDir}>{tr('volumeattachments.table.persistentVolume', 'PersistentVolume')}</Th>
+              <Th className="select-none" {...sortHead('node')} sort={sortKey === 'node' && sortDir}>{tr('volumeattachments.table.node', 'Node')}</Th>
+              <Th className="select-none" {...sortHead('attached')} sort={sortKey === 'attached' && sortDir}>{tr('volumeattachments.table.attached', 'Attached')}</Th>
+              <Th className="select-none" {...sortHead('error')} sort={sortKey === 'error' && sortDir}>{tr('volumeattachments.table.error', 'Error')}</Th>
+              <Th low className="select-none" {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('volumeattachments.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800">
+          </TableHead>
+          <TableBody>
             {pagedVolumeAttachments.map((va, idx) => {
               const status = statusLabel(va)
               const errors = errorText(va)
@@ -132,68 +110,58 @@ export function VolumeAttachmentTable({
                 <tr
                   key={va.name}
                   ref={idx === 0 ? firstRowRef : undefined}
-                  className="hover:bg-slate-800/30 cursor-pointer"
+                  className="hover:bg-bg-layer-default/30 cursor-pointer"
                   {...openOnPress(() => openDetail({ kind: 'VolumeAttachment', name: va.name, rawJson: volumeAttachmentToRawJson(va) }))}
                 >
-                  <td className="py-3 px-4 text-ink font-mono break-all">{va.name}</td>
-                  <td className="py-3 px-4 text-slate-300 break-all">{va.attacher || '-'}</td>
-                  <td className="py-3 px-4 text-slate-300">
+                  <td className="py-3 px-4 text-fg-neutral font-mono break-all">{va.name}</td>
+                  <td className="py-3 px-4 text-fg-neutral break-all">{va.attacher || '-'}</td>
+                  <td className="py-3 px-4 text-fg-neutral-muted">
                     {va.persistent_volume_name ? (
-                      <button
-                        type="button"
-                        className="link-button underline break-all text-left"
+                      <LinkButton
+                        className="underline break-all text-left"
                         onClick={(e) => {
                           e.stopPropagation()
                           openDetail({ kind: 'PersistentVolume', name: va.persistent_volume_name as string })
                         }}
                       >
                         {va.persistent_volume_name}
-                      </button>
+                      </LinkButton>
                     ) : '-'}
                   </td>
-                  <td className="py-3 px-4 text-slate-300">
+                  <td className="py-3 px-4 text-fg-neutral-muted">
                     {va.node_name ? (
-                      <button
-                        type="button"
-                        className="link-button underline break-all text-left"
+                      <LinkButton
+                        className="underline break-all text-left"
                         onClick={(e) => {
                           e.stopPropagation()
                           openDetail({ kind: 'Node', name: va.node_name as string })
                         }}
                       >
                         {va.node_name}
-                      </button>
+                      </LinkButton>
                     ) : '-'}
                   </td>
                   <td className="py-3 px-4">
-                    <span className={`badge ${statusBadgeClass(status)}`}>{tr(`volumeattachments.status.${status}`, status)}</span>
+                    <Badge tone={statusBadgeTone(status)}>{tr(`volumeattachments.status.${status}`, status)}</Badge>
                   </td>
-                  <td className="py-3 px-4 text-slate-300 max-w-[320px]">
+                  <td className="py-3 px-4 text-fg-neutral max-w-[320px]">
                     <span className="block truncate" title={errors}>{errors}</span>
                   </td>
-                  <td className="col-low py-3 px-4 text-slate-400">{formatAge(va.created_at)}</td>
+                  <td className="col-low py-3 px-4 text-fg-neutral-muted">{formatAge(va.created_at)}</td>
                 </tr>
               )
             })}
 
             {!isLoading && pagedVolumeAttachments.length === 0 && (
-              <TableEmptyRow colSpan={7} resource="volumeattachments" className="py-10 text-center text-slate-400" searching={searching} />
+              <TableEmptyRow colSpan={7} resource="volumeattachments" searching={searching} />
             )}
 
             {isLoading && (
-              <tr>
-                <td colSpan={7} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={7} label={tr('common.loading', 'Loading…')} />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedVolumeAttachments.length} columnCount={7} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedVolumeAttachments.length} columnCount={7} />
+        </Table>
       </div>
 
       <ListPager columnsId="storage/volumeattachments" currentPage={currentPage} totalPages={totalPages} total={sortedVolumeAttachmentsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />

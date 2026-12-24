@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, SummaryBadge, Th, NoneText, Tx } from './DetailCommon'
+import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, SummaryBadge, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { backendRefGroup, conditionStatus, conditionSummary, formatParentRef, parentRefGroup } from './gatewayDetail'
 import { GroupRefLink } from './GroupRefLink'
@@ -9,6 +9,8 @@ import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import type { GRPCRouteInfo as GRPCRouteRow } from '@/services/api'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   name: string
@@ -101,14 +103,14 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
   return (
     <>
       <InfoSection title="GRPCRoute info">
-        {isLoading && <p className="text-xs text-slate-400 mb-2"><Tx>Loading GRPCRoute details...</Tx></p>}
+        {isLoading && <SectionLoading label={<Tx>Loading GRPCRoute details...</Tx>} />}
         <DescribeFailure error={describe ? null : describeError} showingRow className="mb-2" />
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-        <div className="flex flex-wrap gap-2 mb-3">
+        <SummaryRow className="mb-3">
           <SummaryBadge label="Status" value={statusText} color="default" />
           <SummaryBadge label="Accepted" value={accepted} color={accepted === 'True' ? 'green' : 'amber'} />
           <SummaryBadge label="ResolvedRefs" value={resolvedRefs} color={resolvedRefs === 'True' ? 'green' : 'amber'} />
-        </div>
+        </SummaryRow>
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
           {namespace && <InfoRow label="Namespace" value={namespace} />}
@@ -122,11 +124,11 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
 
       <InfoSection title="Parent refs">
         {parentRefs.length === 0 ? (
-          <p className="text-xs text-slate-400"><NoneText className="" /></p>
+          <SectionEmpty />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1 w-[25%]">Name</Th>
                   <Th className="text-left py-1 w-[20%]">Namespace</Th>
@@ -135,10 +137,10 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
                   <Th className="text-left py-1 w-[15%]">Section</Th>
                   <Th className="text-left py-1 w-[10%]">Port</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {parentRefs.map((parentRef, idx) => (
-                  <tr key={`parent-ref-${idx}`} className="text-slate-200">
+                  <tr key={`parent-ref-${idx}`} className="text-fg-neutral">
                     <td className="py-1 pr-2 wrap-break-word">{parentRef.name ? <GroupRefLink group={parentRefGroup(parentRef)} kind={parentRef.kind || 'Gateway'} name={parentRef.name} namespace={parentRef.namespace || namespace} /> : '-'}</td>
                     <td className="py-1 pr-2 wrap-break-word">{text(parentRef.namespace)}</td>
                     <td className="py-1 pr-2 wrap-break-word">{text(parentRef.kind)}</td>
@@ -147,15 +149,15 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
                     <td className="py-1 pr-2 wrap-break-word">{text(parentRef.port)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </InfoSection>
 
       <InfoSection title="Rules">
         {rules.length === 0 ? (
-          <p className="text-xs text-slate-400"><NoneText className="" /></p>
+          <SectionEmpty />
         ) : (
           <div className="space-y-3">
             {rules.map((rule, idx) => {
@@ -164,42 +166,43 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
               const filters = Array.isArray(rule?.filters) ? rule.filters : []
 
               return (
-                <div key={`rule-${idx}`} data-detail-card="" className="border-t border-hairline pt-3">
+                <div key={`rule-${idx}`} data-detail-card="">
+                  <Divider className="mb-3" />
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Matches:</Tx></span> {matches.length}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Backend refs:</Tx></span> {backendRefs.length}</div>
-                    <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Filters:</Tx></span> {filters.length}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Matches:</Tx></span> {matches.length}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Backend refs:</Tx></span> {backendRefs.length}</div>
+                    <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Filters:</Tx></span> {filters.length}</div>
                   </div>
 
                   {matches.length > 0 && (
                     <div className="mt-3 overflow-x-auto">
-                      <table className="w-full text-xs table-fixed min-w-[400px]">
-                        <thead className="text-slate-400">
+                      <Table size="dense" fixed className="min-w-[400px]">
+                        <TableHead>
                           <tr>
                             <Th className="text-left py-1 w-[40%]">Service</Th>
                             <Th className="text-left py-1 w-[30%]">Method</Th>
                             <Th className="text-left py-1 w-[15%]">Headers</Th>
                             <Th className="text-left py-1 w-[15%]">Type</Th>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800">
+                        </TableHead>
+                        <TableBody>
                           {matches.map((match, matchIdx) => (
-                            <tr key={`match-${idx}-${matchIdx}`} className="text-slate-200">
+                            <tr key={`match-${idx}-${matchIdx}`} className="text-fg-neutral">
                               <td className="py-1 pr-2 wrap-break-word">{text(match?.method?.service)}</td>
                               <td className="py-1 pr-2 wrap-break-word">{text(match?.method?.method)}</td>
                               <td className="py-1 pr-2">{Array.isArray(match?.headers) ? match.headers.length : 0}</td>
                               <td className="py-1 pr-2 wrap-break-word">{text(match?.method?.type)}</td>
                             </tr>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   )}
 
                   {backendRefs.length > 0 && (
                     <div className="mt-3 overflow-x-auto">
-                      <table className="w-full text-xs table-fixed min-w-[500px] max-sm:min-w-[667px]">
-                        <thead className="text-slate-400">
+                      <Table size="dense" fixed className="min-w-[500px] max-sm:min-w-[667px]">
+                        <TableHead>
                           <tr>
                             <Th className="text-left py-1 w-[24%]">Name</Th>
                             <Th className="text-left py-1 w-[16%]">Namespace</Th>
@@ -208,10 +211,10 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
                             <Th className="text-left py-1 w-[14%]">Port</Th>
                             <Th className="text-left py-1 w-[14%]">Weight</Th>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800">
+                        </TableHead>
+                        <TableBody>
                           {backendRefs.map((backendRef, backendRefIdx) => (
-                            <tr key={`backend-ref-${idx}-${backendRefIdx}`} className="text-slate-200">
+                            <tr key={`backend-ref-${idx}-${backendRefIdx}`} className="text-fg-neutral">
                               <td className="py-1 pr-2 wrap-break-word">{backendRef?.name ? <GroupRefLink group={backendRefGroup(backendRef)} kind={backendRef?.kind || 'Service'} name={backendRef.name} namespace={backendRef?.namespace || namespace} /> : '-'}</td>
                               <td className="py-1 pr-2 wrap-break-word">{text(backendRef?.namespace)}</td>
                               <td className="py-1 pr-2 wrap-break-word">{text(backendRef?.kind)}</td>
@@ -220,8 +223,8 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
                               <td className="py-1 pr-2 wrap-break-word">{text(backendRef?.weight)}</td>
                             </tr>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   )}
                 </div>
@@ -233,14 +236,15 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
 
       <InfoSection title="Parent status">
         {parentStatuses.length === 0 ? (
-          <p className="text-xs text-slate-400"><NoneText className="" /></p>
+          <SectionEmpty />
         ) : (
           <div className="space-y-3">
             {parentStatuses.map((parent, idx) => (
-              <div key={`parent-status-${idx}`} data-detail-card="" className="border-t border-hairline pt-3">
+              <div key={`parent-status-${idx}`} data-detail-card="">
+                <Divider className="mb-3" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs mb-2">
-                  <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Controller:</Tx></span> {text(parent?.controllerName)}</div>
-                  <div className="text-slate-200 wrap-break-word"><span className="text-slate-400"><Tx>Parent ref:</Tx></span> {formatParentRef(parent?.parentRef || {})}</div>
+                  <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Controller:</Tx></span> {text(parent?.controllerName)}</div>
+                  <div className="text-fg-neutral wrap-break-word"><span className="text-fg-neutral-muted"><Tx>Parent ref:</Tx></span> {formatParentRef(parent?.parentRef || {})}</div>
                 </div>
                 <ConditionsTable conditions={Array.isArray(parent?.conditions) ? parent.conditions : []} />
               </div>

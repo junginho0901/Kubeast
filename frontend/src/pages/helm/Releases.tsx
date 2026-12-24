@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 import { api, type HelmReleaseSummary } from '@/services/api'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useHelmWatchList } from '@/services/useHelmWatchList'
@@ -21,6 +21,12 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { failureText } from '@/utils/failureText'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
 
 export default function HelmReleasesPage() {
   const { t } = useTranslation()
@@ -139,11 +145,11 @@ export default function HelmReleasesPage() {
     // a list the cluster refused counts nothing: the cards say "-", not 0
     const n = (v: number) => (helmForbidden || !Array.isArray(data) ? NOT_COUNTED : v)
     return [
-      [t('helmReleases.stats.total'), n(stats.total), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [t('helmReleases.stats.deployed'), n(stats.deployed), 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
-      [t('helmReleases.stats.failed'), n(stats.failed), 'border-slate-700 bg-slate-900/50', 'text-summary-text-failed'],
-      [t('helmReleases.stats.pending'), n(stats.pending), 'border-slate-700 bg-slate-900/50', 'text-amber-300'],
-      [t('helmReleases.stats.superseded'), n(stats.superseded), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [t('helmReleases.stats.total'), n(stats.total)],
+      [t('helmReleases.stats.deployed'), n(stats.deployed), 'positive'],
+      [t('helmReleases.stats.failed'), n(stats.failed), 'critical'],
+      [t('helmReleases.stats.pending'), n(stats.pending), 'warning'],
+      [t('helmReleases.stats.superseded'), n(stats.superseded)],
     ]
   }, [stats, t, helmForbidden, data])
 
@@ -214,21 +220,22 @@ export default function HelmReleasesPage() {
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{t('helmReleases.title')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{t('helmReleases.subtitle')}</p>
-        </div>
-        <button
-          onClick={() => void refresh()}
-          disabled={isFetching}
-          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-          {t('helmReleases.refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={t('helmReleases.title')}
+        description={t('helmReleases.subtitle')}
+        actions={
+          <ActionButton
+            onClick={() => void refresh()}
+            disabled={isFetching}
+            loading={isFetching}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {t('helmReleases.refresh')}
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -244,33 +251,24 @@ export default function HelmReleasesPage() {
           header numbers stay stable when the search input narrows the
           table. */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelColor]) => (
-          <div key={label} className="stat">
-            <div className={`stat-label break-words ${labelColor}`}>{label}</div>
-            <div className="stat-value">{value}</div>
-          </div>
+        {summaryCards.map(([label, value, tone]) => (
+          <Stat key={label} label={label} value={value} tone={tone} />
         ))}
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-16 text-slate-400 flex-1">
-          <Loader2 className="w-5 h-5 animate-spin" />
-        </div>
+        <LoadingSection size={24} className="flex-1" />
       ) : helmForbidden ? (
-        <div
+        <ResultSection size="small"
           data-testid="helm-forbidden"
-          className="flex items-center justify-center box py-16 text-center text-notice-text-empty"
-        >
-          {isProtectedNamespaceError(error) ? t('helmReleases.protected') : t('helmReleases.forbidden')}
-        </div>
+          title={isProtectedNamespaceError(error) ? t('helmReleases.protected') : t('helmReleases.forbidden')}
+        />
       ) : listFailed ? (
-        <div
-          role="alert"
+        <ResultSection size="small"
+          tone="critical"
           data-testid="helm-read-failed"
-          className="flex items-center justify-center box px-4 py-16 text-center text-notice-text-failed break-words"
-        >
-          {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(error) })}
-        </div>
+          title={t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(error) })}
+        />
       ) : (
         <ReleaseTable
           paged={paged}
@@ -289,6 +287,6 @@ export default function HelmReleasesPage() {
           firstRowRef={firstRowRef}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

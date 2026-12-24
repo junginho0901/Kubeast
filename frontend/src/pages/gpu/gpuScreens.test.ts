@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement, createRef, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
@@ -34,21 +34,21 @@ const SERIES: GPUMetricsData = { ...NO_SERIES, gpu_count: 2, avg_gpu_util: 40, a
 describe('the GPU status bars', () => {
   const statuses: [string, number][] = [['Running', 1], ['Pending', 1], ['Terminating', 1], ['Init:0/1', 1], ['ContainerCreating', 1], ['Completed', 1], ['CrashLoopBackOff', 1], ['Init:Error', 1], ['Unknown', 1]]
   const bars = (markup: string, testId: string) => Object.fromEntries(
-    markup.split(`data-testid="${testId}"`).slice(1).map((row) => [statuses.find(([s]) => row.includes(`>${s}<`))?.[0], /h-full rounded-full (bg-[\w-]+)/.exec(row)?.[1]]),
+    markup.split(`data-testid="${testId}"`).slice(1).map((row) => [statuses.find(([s]) => row.includes(`>${s}<`))?.[0], /!(bg-[\w-]+)/.exec(row)?.[1]]),
   )
-  const waiting = { Terminating: 'bg-yellow-500', Pending: 'bg-yellow-500', 'Init:0/1': 'bg-yellow-500', ContainerCreating: 'bg-yellow-500' }
-  const failing = { CrashLoopBackOff: 'bg-red-500', 'Init:Error': 'bg-red-500' }
+  const waiting = { Terminating: 'bg-mark-warning', Pending: 'bg-mark-warning', 'Init:0/1': 'bg-mark-warning', ContainerCreating: 'bg-mark-warning' }
+  const failing = { CrashLoopBackOff: 'bg-bg-critical-solid', 'Init:Error': 'bg-bg-critical-solid' }
 
   it('on GPU Pods', () => {
     expect(bars(html(createElement(GPUPodsCharts, { nodeGpuUsage: [], topStatuses: statuses, total: statuses.length, tr })), 'gpu-pods-status-row')).toEqual({
-      Running: 'bg-emerald-500', ...waiting, ...failing, Completed: 'bg-slate-500', Unknown: 'bg-slate-500',
+      Running: 'bg-bg-positive-solid', ...waiting, ...failing, Completed: 'bg-bg-neutral-solid-muted', Unknown: 'bg-mark-warning',
     })
   })
 
   it('on the GPU Dashboard', () => {
     const section = createElement(DistributionsSection, { data: { gpu_pods: statuses.map(() => ({})) } as never, modelDistribution: [], podStatusDist: statuses, tr })
     expect(bars(html(createElement(MemoryRouter, null, section)), 'gpu-pod-status-row')).toEqual({
-      Running: 'bg-emerald-500', ...waiting, ...failing, Completed: 'bg-primary-bright', Unknown: 'bg-slate-500',
+      Running: 'bg-bg-positive-solid', ...waiting, ...failing, Completed: 'bg-bg-informative-solid', Unknown: 'bg-mark-warning',
     })
   })
 })
@@ -178,7 +178,7 @@ describe('GPU metrics from a Prometheus that did not answer', () => {
 
   it("GPU Nodes' real-time panel says why in its place, also with no GPU to show", () => {
     const m = html(createElement(I18nextProvider, { i18n }, createElement(GPUNodesRealtimeMetrics, { gpusByHost: new Map(), metricsFailure: failure })))
-    expect(m).toBe(`<div class="card shrink-0" data-testid="gpu-realtime-not-answering"><h2 class="text-sm font-semibold text-ink mb-2">Real-time GPU utilization</h2><p class="text-xs text-slate-400">Prometheus did not answer: ${reason}</p></div>`)
+    expect(m).toBe(`<div data-testid="gpu-realtime-not-answering" class="card shrink-0"><h2 class="text-subsection-title text-fg-neutral mb-2">Real-time GPU utilization</h2><p class="text-xs text-fg-neutral-muted">Prometheus did not answer: ${reason}</p></div>`)
   })
 
   it('GPU Pods with no pods: the metric columns say why and the empty row is the empty list', () => {

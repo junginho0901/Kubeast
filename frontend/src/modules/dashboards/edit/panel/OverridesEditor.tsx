@@ -1,13 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
-import SuggestInput from '@/components/SuggestInput'
+import { Plus, Trash2 } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import SuggestInput from '@/components/ui/SuggestInput'
+import { Textarea, TextField } from '@/components/ui/TextField'
 
 import { REDUCERS } from '../../format'
 import type { PanelForm } from '../draft'
 import { colourChoices } from './colourChoices'
 import { FieldSelect, Toggle } from '../controls'
 import { Field } from '../fields'
-import { areaClass, iconButtonClass, inputClass } from '../formText'
 import { MATCHERS, VALUE_OPS, blankOverride, editableMatcher, type OverrideLinkRow, type OverrideRow } from '../overrides'
 import MappingRowsEditor from './MappingRowsEditor'
 
@@ -40,66 +43,64 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
   const valueLabel = (kind: string) => t(kind === 'byNames' ? 'dashboards.edit.ov.valueNames' : kind === 'byValue' ? 'dashboards.edit.ov.valueNumber' : 'dashboards.edit.ov.value')
   return (
     <div className="flex flex-col gap-3" data-testid="panel-overrides">
-      <p className="text-xs text-slate-400">{t('dashboards.edit.ov.hint')}</p>
+      <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.ov.hint')}</p>
       {form.overrides.map((o, i) => (
         editableMatcher(o.kind) ? (
-          <div key={i} className="card flex flex-col gap-2 p-2!" data-testid="panel-override">
+          <Card key={i} padding="sm" className="flex flex-col gap-2" data-testid="panel-override">
             <div className="grid grid-cols-[8rem_1fr_auto] items-end gap-2">
               <Field label={t('dashboards.edit.ov.match')}>
-                {(ids) => <FieldSelect ids={ids} value={o.kind} onChange={(k) => set(i, { kind: k })} options={MATCHERS.map((m) => ({ value: m, label: t(`dashboards.edit.ov.kind.${m}`) }))} />}
+                {(ids) => <FieldSelect size="small" ids={ids} value={o.kind} onChange={(k) => set(i, { kind: k })} options={MATCHERS.map((m) => ({ value: m, label: t(`dashboards.edit.ov.kind.${m}`) }))} />}
               </Field>
               <Field label={valueLabel(o.kind)} problem={problem(`overrides.${i}.value`)}>
                 {(ids) => o.kind === 'byNames'
-                  ? <textarea {...ids} rows={3} value={o.value} onChange={(e) => set(i, { value: e.target.value })} className={`${areaClass} font-mono`} spellCheck={false} data-testid="panel-override-value" />
-                  : <input {...ids} type="text" value={o.value} onChange={(e) => set(i, { value: e.target.value })} className={inputClass} data-testid="panel-override-value" />}
+                  ? <Textarea size="small" mono {...ids} rows={3} value={o.value} onChange={(e) => set(i, { value: e.target.value })} className="w-full min-w-0" spellCheck={false} data-testid="panel-override-value" />
+                  : <TextField size="small" {...ids} type="text" value={o.value} onChange={(e) => set(i, { value: e.target.value })} className="w-full min-w-0" data-testid="panel-override-value" />}
               </Field>
-              <button type="button" className={`${iconButtonClass} mb-1`} aria-label={t('dashboards.edit.ov.remove', { n: i + 1 })} onClick={() => update({ overrides: form.overrides.filter((_, j) => j !== i) })}>
-                <Trash2 aria-hidden className="h-3.5 w-3.5" />
-              </button>
+              <IconButton size="tiny" className="mb-1" aria-label={t('dashboards.edit.ov.remove', { n: i + 1 })} onClick={() => update({ overrides: form.overrides.filter((_, j) => j !== i) })} icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
             </div>
             {o.kind === 'byNames' && (
               <Field label={t('dashboards.edit.ov.mode')}>
-                {(ids) => <FieldSelect ids={ids} value={o.mode} onChange={(m) => set(i, { mode: m === 'exclude' ? 'exclude' : 'include' })} options={[{ value: 'include', label: t('dashboards.edit.ov.modeInclude') }, { value: 'exclude', label: t('dashboards.edit.ov.modeExclude') }]} testId="panel-override-mode" />}
+                {(ids) => <FieldSelect size="small" ids={ids} value={o.mode} onChange={(m) => set(i, { mode: m === 'exclude' ? 'exclude' : 'include' })} options={[{ value: 'include', label: t('dashboards.edit.ov.modeInclude') }, { value: 'exclude', label: t('dashboards.edit.ov.modeExclude') }]} testId="panel-override-mode" />}
               </Field>
             )}
             {o.kind === 'byValue' && (
               <div className="grid grid-cols-2 gap-2">
                 <Field label={t('dashboards.edit.ov.reducer')}>
-                  {(ids) => <FieldSelect ids={ids} value={o.reducer} onChange={(r) => set(i, { reducer: r })} options={[...new Set([...REDUCERS, o.reducer])].map((r) => ({ value: r, label: r }))} testId="panel-override-reducer" />}
+                  {(ids) => <FieldSelect size="small" ids={ids} value={o.reducer} onChange={(r) => set(i, { reducer: r })} options={[...new Set([...REDUCERS, o.reducer])].map((r) => ({ value: r, label: r }))} testId="panel-override-reducer" />}
                 </Field>
                 <Field label={t('dashboards.edit.ov.op')}>
-                  {(ids) => <FieldSelect ids={ids} value={o.op} onChange={(op) => set(i, { op })} options={[...new Set([...VALUE_OPS, o.op])].map((op) => ({ value: op, label: t(`dashboards.edit.ov.ops.${op}`, { defaultValue: op }) }))} testId="panel-override-op" />}
+                  {(ids) => <FieldSelect size="small" ids={ids} value={o.op} onChange={(op) => set(i, { op })} options={[...new Set([...VALUE_OPS, o.op])].map((op) => ({ value: op, label: t(`dashboards.edit.ov.ops.${op}`, { defaultValue: op }) }))} testId="panel-override-op" />}
                 </Field>
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">
               <Field label={t('dashboards.edit.ov.unit')}>
-                {(ids) => <input {...ids} type="text" value={o.unit} onChange={(e) => set(i, { unit: e.target.value })} className={inputClass} data-testid="panel-override-unit" />}
+                {(ids) => <TextField size="small" {...ids} type="text" value={o.unit} onChange={(e) => set(i, { unit: e.target.value })} className="w-full min-w-0" data-testid="panel-override-unit" />}
               </Field>
               <Field label={t('dashboards.edit.ov.displayName')}>
-                {(ids) => <input {...ids} type="text" value={o.displayName} onChange={(e) => set(i, { displayName: e.target.value })} className={inputClass} />}
+                {(ids) => <TextField size="small" {...ids} type="text" value={o.displayName} onChange={(e) => set(i, { displayName: e.target.value })} className="w-full min-w-0" />}
               </Field>
               <Field label={t('dashboards.edit.ov.decimals')} problem={problem(`overrides.${i}.decimals`)}>
-                {(ids) => <input {...ids} type="text" inputMode="decimal" value={o.decimals} onChange={(e) => set(i, { decimals: e.target.value })} className={inputClass} />}
+                {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={o.decimals} onChange={(e) => set(i, { decimals: e.target.value })} className="w-full min-w-0" />}
               </Field>
               <Field label={t('dashboards.edit.ov.color')}>
-                {(ids) => <FieldSelect ids={ids} value={o.color} onChange={(c) => set(i, { color: c })} options={[{ value: '', label: t('dashboards.edit.ov.ownColor') }, ...colourChoices(t, o.color)]} />}
+                {(ids) => <FieldSelect size="small" ids={ids} value={o.color} onChange={(c) => set(i, { color: c })} options={[{ value: '', label: t('dashboards.edit.ov.ownColor') }, ...colourChoices(t, o.color)]} />}
               </Field>
               <Field label={t('dashboards.edit.ov.min')} problem={problem(`overrides.${i}.min`)}>
-                {(ids) => <input {...ids} type="text" inputMode="decimal" value={o.min} onChange={(e) => set(i, { min: e.target.value })} className={inputClass} />}
+                {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={o.min} onChange={(e) => set(i, { min: e.target.value })} className="w-full min-w-0" />}
               </Field>
               <Field label={t('dashboards.edit.ov.max')} problem={problem(`overrides.${i}.max`)}>
-                {(ids) => <input {...ids} type="text" inputMode="decimal" value={o.max} onChange={(e) => set(i, { max: e.target.value })} className={inputClass} />}
+                {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={o.max} onChange={(e) => set(i, { max: e.target.value })} className="w-full min-w-0" />}
               </Field>
               <Field label={t('dashboards.edit.ov.fillBelowTo')} hint={t('dashboards.edit.ov.fillBelowToHint')}>
                 {(ids) => (
-                  <SuggestInput {...ids} type="text" value={o.fillBelowTo} suggestions={names.filter((n) => n !== o.displayName && n !== o.value)} onChange={(v) => set(i, { fillBelowTo: v })} className={inputClass} data-testid="panel-override-fillbelow" />
+                  <SuggestInput {...ids} type="text" value={o.fillBelowTo} suggestions={names.filter((n) => n !== o.displayName && n !== o.value)} onChange={(v) => set(i, { fillBelowTo: v })} size="small" className="w-full min-w-0" data-testid="panel-override-fillbelow" />
                 )}
               </Field>
               {TRANSFORM_KINDS.includes(form.kind) && (
                 <Field label={t('dashboards.edit.ov.transform')}>
                   {(ids) => (
-                    <FieldSelect
+                    <FieldSelect size="small"
                       ids={ids}
                       value={o.transform}
                       onChange={(v) => set(i, { transform: v === 'negative-Y' || v === 'constant' ? v : '' })}
@@ -112,7 +113,7 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
             </div>
             {HIDE_PLACES[form.kind] && (
               <div className="flex flex-col gap-1" role="group" aria-label={t('dashboards.edit.ov.hideFrom')} data-testid="panel-override-hide">
-                <span className="text-xs text-slate-400">{t('dashboards.edit.ov.hideFrom')}</span>
+                <span className="text-xs text-fg-neutral-muted">{t('dashboards.edit.ov.hideFrom')}</span>
                 <div className="flex flex-wrap gap-3">
                   {HIDE_PLACES[form.kind].includes('Viz') && <Toggle on={o.hideViz} onChange={(on) => set(i, { hideViz: on })} testId="panel-override-hide-viz">{t('dashboards.edit.ov.hideViz')}</Toggle>}
                   {HIDE_PLACES[form.kind].includes('Tooltip') && <Toggle on={o.hideTooltip} onChange={(on) => set(i, { hideTooltip: on })} testId="panel-override-hide-tooltip">{t('dashboards.edit.ov.hideTooltip')}</Toggle>}
@@ -122,28 +123,26 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
             )}
             {LINK_KINDS.includes(form.kind) && (
             <div className="flex flex-col gap-2" data-testid="panel-override-links">
-              <span className="text-xs text-slate-400">{t('dashboards.edit.ov.links')}</span>
+              <span className="text-xs text-fg-neutral-muted">{t('dashboards.edit.ov.links')}</span>
               {o.links.map((l, k) => (
-                <div key={k} className="card grid grid-cols-[1fr_auto] items-end gap-2 p-2!" data-testid="panel-override-link">
+                <Card key={k} padding="sm" className="grid grid-cols-[1fr_auto] items-end gap-2" data-testid="panel-override-link">
                   <div className="flex min-w-0 flex-col gap-2">
                     <Field label={t('dashboards.edit.panel.linkTitle')}>
-                      {(ids) => <input {...ids} type="text" value={l.title} onChange={(e) => setLink(i, k, { title: e.target.value })} className={inputClass} data-testid="panel-override-link-title" />}
+                      {(ids) => <TextField size="small" {...ids} type="text" value={l.title} onChange={(e) => setLink(i, k, { title: e.target.value })} className="w-full min-w-0" data-testid="panel-override-link-title" />}
                     </Field>
                     <Field label={t('dashboards.edit.panel.linkUrl')}>
-                      {(ids) => <input {...ids} type="text" value={l.url} onChange={(e) => setLink(i, k, { url: e.target.value })} className={`${inputClass} font-mono`} data-testid="panel-override-link-url" />}
+                      {(ids) => <TextField size="small" mono {...ids} type="text" value={l.url} onChange={(e) => setLink(i, k, { url: e.target.value })} className="w-full min-w-0" data-testid="panel-override-link-url" />}
                     </Field>
                     <Toggle on={l.newTab} onChange={(on) => setLink(i, k, { newTab: on })}>{t('dashboards.edit.panel.linkNewTab')}</Toggle>
                   </div>
-                  <button type="button" className={`${iconButtonClass} mb-1`} aria-label={t('dashboards.edit.ov.linkRemove', { n: k + 1, o: i + 1 })} onClick={() => set(i, { links: o.links.filter((_, j) => j !== k) })}>
-                    <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                  <IconButton size="tiny" className="mb-1" aria-label={t('dashboards.edit.ov.linkRemove', { n: k + 1, o: i + 1 })} onClick={() => set(i, { links: o.links.filter((_, j) => j !== k) })} icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
+                </Card>
               ))}
               <div>
-                <button type="button" className="btn-row" onClick={() => set(i, { links: [...o.links, { title: '', url: '', newTab: false, oneClick: false }] })} data-testid="panel-override-link-add">
+                <ActionButton size="xsmall" onClick={() => set(i, { links: [...o.links, { title: '', url: '', newTab: false, oneClick: false }] })} data-testid="panel-override-link-add">
                   <Plus aria-hidden className="h-3.5 w-3.5" />
                   {t('dashboards.edit.panel.linkAdd')}
-                </button>
+                </ActionButton>
               </div>
             </div>
             )}
@@ -155,20 +154,20 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
             )}
             {MAPPING_KINDS.includes(form.kind) && (
               <div className="flex flex-col gap-2" data-testid="panel-override-mappings">
-                <span className="text-xs text-slate-400">{t('dashboards.edit.ov.mappings')}</span>
+                <span className="text-xs text-fg-neutral-muted">{t('dashboards.edit.ov.mappings')}</span>
                 <MappingRowsEditor rows={o.mappings} onChange={(rows) => set(i, { mappings: rows })} problem={(f) => problem(`overrides.${i}.${f}`)} removeLabel={(n) => t('dashboards.edit.ov.mapRemove', { n, o: i + 1 })} prefix="panel-override" />
               </div>
             )}
-          </div>
+          </Card>
         ) : (
-          <p key={i} className="text-xs text-slate-400" data-testid="panel-override-kept">{t('dashboards.edit.ov.kept', { n: i + 1, kind: o.kind })}</p>
+          <p key={i} className="text-xs text-fg-neutral-muted" data-testid="panel-override-kept">{t('dashboards.edit.ov.kept', { n: i + 1, kind: o.kind })}</p>
         )
       ))}
       <div>
-        <button type="button" className="btn-row" onClick={() => update({ overrides: [...form.overrides, blankOverride()] })} data-testid="panel-override-add">
+        <ActionButton size="xsmall" onClick={() => update({ overrides: [...form.overrides, blankOverride()] })} data-testid="panel-override-add">
           <Plus aria-hidden className="h-3.5 w-3.5" />
           {t('dashboards.edit.ov.add')}
-        </button>
+        </ActionButton>
       </div>
     </div>
   )

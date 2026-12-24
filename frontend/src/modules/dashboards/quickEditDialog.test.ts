@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // save button and the save, a conflict and a cancel, as the window wires them.
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { children?: unknown; footer?: unknown; footerStart?: unknown }) => [props.children, props.footerStart, props.footer] }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown; footer?: unknown; footerStart?: unknown }) => [props.children, props.footerStart, props.footer] }))
 vi.mock('./edit/unit/UnitPicker', () => ({ default: () => null }))
 
 import { createElement } from 'react'

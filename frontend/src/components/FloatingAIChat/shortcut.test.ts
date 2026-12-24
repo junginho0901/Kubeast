@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -29,12 +29,12 @@ function button(platform: { platform?: string; userAgentData?: { platform: strin
 describe('the floating chat button names its shortcut', () => {
   it('⌘/ on a Mac, in English and Korean, with the name the specs find it by unchanged', () => {
     expect(button({ platform: 'MacIntel' })).toEqual({ label: 'Open AI Chat', title: 'Open AI Chat (⌘/)', keys: 'Meta+Slash' })
-    expect(button({ userAgentData: { platform: 'macOS' } }, 'ko')).toEqual({ label: 'AI Chat 열기', title: 'AI Chat 열기 (⌘/)', keys: 'Meta+Slash' })
+    expect(button({ userAgentData: { platform: 'macOS' } }, 'ko')).toEqual({ label: 'AI Chat 열기', title: 'AI Chat 열기(⌘/)', keys: 'Meta+Slash' })
   })
 
   it('Ctrl+/ on Windows and Linux', () => {
     expect(button({ platform: 'Win32' })).toEqual({ label: 'Open AI Chat', title: 'Open AI Chat (Ctrl+/)', keys: 'Control+Slash' })
-    expect(button({ userAgentData: { platform: 'Linux' } }, 'ko')).toEqual({ label: 'AI Chat 열기', title: 'AI Chat 열기 (Ctrl+/)', keys: 'Control+Slash' })
+    expect(button({ userAgentData: { platform: 'Linux' } }, 'ko')).toEqual({ label: 'AI Chat 열기', title: 'AI Chat 열기(Ctrl+/)', keys: 'Control+Slash' })
   })
 })
 

@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -16,7 +16,8 @@ beforeAll(async () => {
 })
 const trace: TraceAnswer = { traceId: 'ab12', spans: [{ spanId: 'a', name: 'op', service: 'svc', start: '2026-01-01T00:00:00Z', durationMs: 5 }], total: 1, hidden: 0, errors: 0, truncated: false }
 const draw = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(I18nextProvider, { i18n }, el))
-const classOf = (html: string, testId: string) => new RegExp(`class="([^"]*)"[^>]*data-testid="${testId}"`).exec(html)?.[1] ?? ''
+// the class of the tag that carries the test id, whichever of the two attributes is written first
+const classOf = (html: string, testId: string) => /class="([^"]*)"/.exec(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`).exec(html)?.[0] ?? '')?.[1] ?? ''
 
 describe('a waterfall in a small panel keeps its rows reachable under an open pane', () => {
   const opened = () => draw(createElement(TraceWaterfall, { trace, cluster: 'k', openSpanId: 'a' }))

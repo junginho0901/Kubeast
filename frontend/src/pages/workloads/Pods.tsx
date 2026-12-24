@@ -12,7 +12,7 @@ import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { podNeedsALook } from '@/utils/aiContext/podCounts'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { labelSelectorError, type SortKey } from './pods/podHelpers'
 import { PodFilters } from './pods/PodFilters'
 import { PodTable } from './pods/PodTable'
@@ -22,10 +22,14 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 import { NOT_COUNTED } from '@/utils/listCounts'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { unlessRefused } from '@/services/queryDefaults'
-import { StatCards, type StatCardDef } from '@/components/StatCards'
+import { StatCards, type StatCardDef } from '@/components/ui/Stat'
 import { useStateParam } from '@/hooks/useStateParam'
 import { useBulkList } from '../useBulkList'
 import type { BulkTarget } from '@/components/bulk/bulkSelection'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { TextField } from '@/components/ui/TextField'
+import { Badge } from '@/components/ui/Badge'
 
 const PAGE_BLOCK = 50
 /** the states the server's `state=` takes: the summary cards */
@@ -141,18 +145,18 @@ export default function Pods() {
         state,
         label,
         value: n(v),
-        labelClass: countsTheChoice && v > 0 ? color : 'text-slate-400',
-        boxClass: 'border-l first:border-l-0 border-slate-700/70',
+        labelClass: countsTheChoice && v > 0 ? color : 'text-fg-neutral-muted',
+        boxClass: 'border-l first:border-l-0 border-stroke-neutral-subtle/70',
       })
       return [
-        card(null, tr('pods.stats.total', 'Total'), podStats.total, 'text-slate-400'),
-        card('ready', tr('pods.stats.ready', 'Ready'), podStats.ready, 'text-emerald-300'),
-        card('not_ready', tr('pods.stats.notReady', 'Not ready'), podStats.notReady, 'text-amber-300'),
-        card('pending', tr('pods.stats.pending', 'Pending'), podStats.pending, 'text-yellow-300'),
-        card('terminating', tr('pods.stats.terminating', 'Terminating'), podStats.terminating, 'text-amber-300'),
+        card(null, tr('pods.stats.total', 'Total'), podStats.total, 'text-fg-neutral-muted'),
+        card('ready', tr('pods.stats.ready', 'Ready'), podStats.ready, 'text-fg-positive-contrast'),
+        card('not_ready', tr('pods.stats.notReady', 'Not ready'), podStats.notReady, 'text-fg-warning-contrast'),
+        card('pending', tr('pods.stats.pending', 'Pending'), podStats.pending, 'text-fg-warning-contrast'),
+        card('terminating', tr('pods.stats.terminating', 'Terminating'), podStats.terminating, 'text-fg-warning-contrast'),
         card('error', tr('pods.stats.error', 'Error'), podStats.error, 'text-summary-text-error'),
-        card('restarted', tr('pods.stats.restarted', 'Restarted'), podStats.restarted, 'text-slate-400'),
-        card('completed', tr('pods.stats.completed', 'Completed'), podStats.completed, 'text-slate-300'),
+        card('restarted', tr('pods.stats.restarted', 'Restarted'), podStats.restarted, 'text-fg-neutral-muted'),
+        card('completed', tr('pods.stats.completed', 'Completed'), podStats.completed, 'text-fg-neutral-muted'),
       ]
     },
     [podStats.completed, podStats.error, podStats.notReady, podStats.pending, podStats.ready, podStats.restarted, podStats.terminating, podStats.total, tr, countsTheChoice],
@@ -282,35 +286,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('pods.title', 'Pods')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('pods.subtitle', 'Inspect pod health and placement across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('pods.title', 'Pods')}
+        description={tr('pods.subtitle', 'Inspect pod health and placement across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('pods.create', 'Create Pod')}
-            </button>
+            </ActionButton>
           )}
-          <button
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('pods.forceRefreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('pods.forceRefreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('pods.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -321,18 +317,18 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('pods.searchPlaceholder', 'Search pods by name, namespace, node or IP...')}
+        searchPlaceholder={tr('pods.searchPlaceholder', 'Search pods by name, namespace, node or IP…')}
         allNamespacesLabel={tr('pods.allNamespaces', 'All namespaces')}
       />
 
       {selectedNamespaces.length > 1 && page && !page.unchanged && !page.filters?.namespaces?.length && (
-        <p role="status" className="text-sm text-amber-300 shrink-0">
-          {tr('pods.noSeveralNamespaces', 'This server does not filter by several namespaces')}
+        <p role="status" className="text-sm text-fg-warning-contrast shrink-0">
+          {tr('pods.noSeveralNamespaces', 'This server does not filter by several namespaces.')}
         </p>
       )}
 
       {search && page && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('pods.matchCount', '{{count}} pod{{suffix}} match.', {
             count: shownTotal,
             suffix: shownTotal === 1 ? '' : 's',
@@ -341,37 +337,38 @@ spec:
       )}
 
       <div className="shrink-0">
-        <label className="flex items-center gap-2 text-sm text-slate-400">
+        <label className="flex items-center gap-2 text-sm text-fg-neutral-muted">
           <span className="shrink-0">{tr('pods.labelSelector', 'Label selector')}</span>
-          <input
+          <TextField
+            mono
             value={labelText}
             onChange={(e) => setLabelText(e.target.value)}
             placeholder="app=web,tier!=db"
             spellCheck={false}
             aria-invalid={labelError ? true : undefined}
             data-testid="pods-label-selector"
-            className="field w-72 max-w-full font-mono"
+            className="w-72 max-w-full"
           />
         </label>
-        {labelError && <p role="alert" className="mt-1 text-sm text-red-300" data-testid="pods-label-selector-error">{labelError}</p>}
+        {labelError && <p role="alert" className="mt-1 text-sm text-fg-critical-contrast" data-testid="pods-label-selector-error">{labelError}</p>}
       </div>
 
       <StatCards
         cards={summaryCards}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 shrink-0"
+        className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 shrink-0"
         testId="pods-stat-cards"
       />
 
       {podStats.topReasons.length > 0 && (
         <div className="shrink-0">
-          <div className="text-xs text-slate-400 mb-2">{tr('pods.topStatusReasons', 'Top status reasons')}</div>
+          <div className="text-xs text-fg-neutral-muted mb-2">{tr('pods.topStatusReasons', 'Top status reasons')}</div>
           <div className="flex flex-wrap gap-2">
             {podStats.topReasons.map(([reason, count]) => (
-              <span key={reason} className="badge badge-neutral seed-chip-static font-mono">
+              <Badge key={reason} className="font-mono">
                 {reason}: {count}
-              </span>
+              </Badge>
             ))}
           </div>
         </div>

@@ -1,14 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Member, RoleWithDetails } from '@/services/api'
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Pencil, Search, Trash2, Shield, X, Check, Users } from 'lucide-react'
-import { ModalOverlay } from '@/components/ModalOverlay'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
-import { ListPager } from '@/components/ListPager'
+import { Plus, Pencil, Trash2, Shield, Check, Users } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { Dialog } from '@/components/ui/Dialog'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableFillerRows, TableHead, Th, Td, TableSkeletonRows } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { TextField } from '@/components/ui/TextField'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Callout } from '@/components/ui/Callout'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Field } from '@/components/ui/Field'
 import { usePermission } from '@/hooks/usePermission'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { pageOf } from '@/utils/listPages'
@@ -20,6 +31,8 @@ import { announceCreated, announceDeleted, announceDone, clearDone } from '@/ser
 import { failureOf } from '@/hooks/useRefresh'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { rolesMatching } from './admin/adminListSearch'
+import { Avatar } from '@/components/ui/Avatar'
+import { Divider } from '@/components/ui/Divider'
 
 type PermCategory = { category: string; permissions: Array<{ key: string; description: string }> }
 
@@ -45,8 +58,6 @@ export default function AdminRoles() {
   // Save pressed with no name: why, as the field was at the press, said under it until a name is typed, as Teams says
   // its name's; each press draws the line anew
   const [nameProblem, setNameProblem] = useState<{ blank: boolean; press: number } | null>(null)
-  const nameId = useId()
-  const nameProblemId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [usersRole, setUsersRole] = useState<RoleWithDetails | null>(null)
@@ -211,138 +222,113 @@ export default function AdminRoles() {
   const nameTaken = isModalOpen && !editingRole?.is_system ? takenRoleName(formName, roles, editingRole) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('adminRoles.title', 'Role Management')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('adminRoles.subtitle', 'Create custom roles with fine-grained permissions')}
-          </p>
-        </div>
-        <button
-          data-testid="role-add"
-          onClick={openCreate}
-          className="btn btn-primary flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          {tr('adminRoles.create', 'Create Role')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('adminRoles.title', 'Role Management')}
+        description={tr('adminRoles.subtitle', 'Create custom roles with fine-grained permissions')}
+        actions={
+          <ActionButton variant="brandSolid" data-testid="role-add" onClick={openCreate} prefixIcon={<Plus className="w-4 h-4" />}>
+            {tr('adminRoles.create', 'Create Role')}
+          </ActionButton>
+        }
+      />
 
       {deleteError && (
-        <div className="callout callout-critical shrink-0 block" role="alert" data-testid="admin-roles-delete-error">
+        <Callout tone="critical" className="shrink-0" role="alert" data-testid="admin-roles-delete-error">
           {deleteError}
-        </div>
+        </Callout>
       )}
 
       <RefreshFailure failure={roles.length ? failureOf(rolesError, rolesErrorAt) : null} />
 
-      <div className="search-field shrink-0">
-        <Search />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          placeholder={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission...')}
-          aria-label={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission...')}
-          data-testid="roles-search"
-          className="field"
-        />
-      </div>
+      <SearchInput size="small"
+        className="shrink-0"
+        value={search}
+        onValueChange={(v) => { setSearch(v); setPage(1) }}
+        placeholder={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission…')}
+        aria-label={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission…')}
+        data-testid="roles-search"
+      />
 
       {isLoading ? (
-        <div className="text-slate-400 text-sm">{tr('adminRoles.loading', 'Loading...')}</div>
+        <Card className="overflow-hidden"><Table><TableBody divided={false}><TableSkeletonRows columns={5} label={tr('adminRoles.loading', 'Loading...')} /></TableBody></Table></Card>
       ) : (
-        <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col overflow-hidden">
+        <Card ref={containerRef} fill className="overflow-hidden">
           <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm" data-testid="roles-table">
-            <thead ref={theadRef} className="bg-slate-800 text-slate-400">
-              <tr className="text-left">
-                <th className="px-4 py-3">{tr('adminRoles.col.name', 'Name')}</th>
-                <th className="px-4 py-3">{tr('adminRoles.col.description', 'Description')}</th>
-                <th className="px-4 py-3">{tr('adminRoles.col.permissions', 'Permissions')}</th>
-                <th className="px-4 py-3">{tr('adminRoles.col.type', 'Type')}</th>
-                <th className="px-4 py-3 w-24"></th>
+          <Table data-testid="roles-table">
+            <TableHead ref={theadRef}>
+              <tr>
+                <Th>{tr('adminRoles.col.name', 'Name')}</Th>
+                <Th>{tr('adminRoles.col.description', 'Description')}</Th>
+                <Th>{tr('adminRoles.col.permissions', 'Permissions')}</Th>
+                <Th>{tr('adminRoles.col.type', 'Type')}</Th>
+                <Th width={96} />
               </tr>
-            </thead>
-            <tbody>
+            </TableHead>
+            <TableBody divided={false}>
               {shown.rows.map((role, idx) => {
                 const memberCount = canListUsers
                   ? allUsers.filter((u) => u.role?.id === role.id).length
                   : null
                 return (
-                <tr key={role.id} data-testid={`role-row-${role.name}`} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline text-slate-200">
+                <tr key={role.id} data-testid={`role-row-${role.name}`} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-stroke-neutral-muted text-fg-neutral">
                   <td className="px-4 py-3 font-medium">
-                    <button
-                      type="button"
+                    <LinkButton
+                      tone="neutral"
                       onClick={() => setUsersRole(role)}
                       disabled={!canListUsers}
-                      className="inline-flex items-center gap-2 text-left link-button text-slate-200 disabled:no-underline"
+                      className="text-fg-neutral inline-flex items-center gap-2 text-left"
                       title={canListUsers ? tr('adminRoles.viewUsers', 'View users with this role') : ''}
                     >
                       <span>{role.name}</span>
-                      {memberCount !== null && (
-                        <span className="badge badge-neutral gap-1">
-                          <Users className="w-3 h-3" />
-                          {memberCount}
-                        </span>
-                      )}
-                    </button>
+                      {memberCount !== null && <Badge icon={<Users />}>{memberCount}</Badge>}
+                    </LinkButton>
                     {role.same_group_as && (
-                      <span
+                      <Badge
+                        tone="warning"
+                        className="ml-2"
                         data-testid="role-same-group"
-                        className="badge badge-warning ml-2"
                         title={tr('adminRoles.sameGroupNote', 'Its name differs from role "{{role}}" only in letter case, spaces or punctuation, so it is not given on a cluster any more. A grant it already has acts as no role group where the other is a built-in role. Rename it.', { role: role.same_group_as })}
                       >
                         {tr('adminRoles.sameGroupHint', 'not grantable: same name as {{role}} apart from letter case or spaces', { role: role.same_group_as })}
-                      </span>
+                      </Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-400">
+                  <td className="px-4 py-3 text-fg-neutral-muted">
                     {shownDescription(role)}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {role.permissions.slice(0, 5).map((p) => (
-                        <span
-                          key={p}
-                          className="badge badge-neutral"
-                        >
-                          {p}
-                        </span>
+                        <Badge key={p}>{p}</Badge>
                       ))}
-                      {role.permissions.length > 5 && (
-                        <span className="badge badge-neutral">
-                          +{role.permissions.length - 5}
-                        </span>
-                      )}
+                      {role.permissions.length > 5 && <Badge>+{role.permissions.length - 5}</Badge>}
                       {role.permissions.length === 0 && (
-                        <span className="text-xs text-slate-500">{tr('adminRoles.noPerms', 'No permissions')}</span>
+                        <span className="text-xs text-fg-neutral-subtle">{tr('adminRoles.noPerms', 'No permissions')}</span>
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-3">
                     {role.is_system ? (
-                      <span className="badge badge-info gap-1">
-                        <Shield className="w-2.5 h-2.5" /> {tr('adminRoles.system', 'System')}
-                      </span>
+                      <Badge tone="informative" icon={<Shield />}>{tr('adminRoles.system', 'System')}</Badge>
                     ) : (
-                      <span className="text-xs text-slate-400">{tr('adminRoles.custom', 'Custom')}</span>
+                      <span className="text-xs text-fg-neutral-muted">{tr('adminRoles.custom', 'Custom')}</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
-                      <button
+                      <IconButton
                         data-testid={`role-edit-${role.name}`}
+                        aria-label={tr('adminRoles.edit', 'Edit')}
                         onClick={() => openEdit(role)}
-                        className="btn-icon"
                         title={tr('adminRoles.edit', 'Edit')}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                        icon={<Pencil className="w-3.5 h-3.5" />}
+                      />
                       {!role.is_system && (
-                        <button
+                        <IconButton
                           data-testid={`role-delete-${role.name}`}
+                          aria-label={tr('adminRoles.delete', 'Delete')}
                           onClick={async () => {
                             const ok = await confirm({
                               title: tr('adminRoles.deleteTitle', 'Delete role'),
@@ -353,11 +339,9 @@ export default function AdminRoles() {
                             if (ok) deleteMutation.mutate({ id: role.id, name: role.name })
                           }}
                           disabled={deleteMutation.isPending}
-                          className="btn-icon hover:text-red-400"
                           title={tr('adminRoles.delete', 'Delete')}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          icon={<Trash2 className="w-3.5 h-3.5" />}
+                        />
                       )}
                     </div>
                   </td>
@@ -366,102 +350,75 @@ export default function AdminRoles() {
               })}
               {roles.length === 0 && <TableEmptyRow colSpan={ROLE_COLUMNS} resource="admin-roles" error={rolesError} onRetry={() => void readRolesAgain()} />}
               {roles.length > 0 && found.length === 0 && <TableEmptyRow colSpan={ROLE_COLUMNS} resource="admin-roles" searching />}
-            </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={ROLE_COLUMNS} />
-          </table>
+            </TableBody>
+            <TableFillerRows count={rowsPerPage - shown.rows.length} columnCount={ROLE_COLUMNS} />
+          </Table>
           </div>
           <ListPager columnsId="admin/roles" currentPage={shown.page} totalPages={shown.pages} total={found.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="roles-pager" />
-        </div>
+        </Card>
       )}
 
       {/* Role users modal */}
       {usersRole && (
-        <ModalOverlay onClose={() => setUsersRole(null)}>
-          <div
-            className="dialog w-full max-w-2xl p-6 max-h-[80vh] flex flex-col"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700">
-                  <Users className="h-5 w-5 text-slate-400" />
-                </div>
-                <div>
-                  <h2 className="dialog-title break-all">{usersRole.name}</h2>
-                  <p className="text-sm text-slate-400">
-                    {tr('adminRoles.usersWithRole', 'Users with this global (account-level) role')}
-                    <span className="ml-2 text-slate-500">({roleMembers.length})</span>
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {tr(
-                      'adminRoles.usersWithRoleNote',
-                      'This counts the global role only. Per-cluster access (Read/Write on a cluster) is granted separately in cluster access.',
-                    )}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setUsersRole(null)}
-                className="btn-icon hit-area-40"
-                aria-label={tr('common.close', 'Close')}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-auto">
-              {roleMembers.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">
-                  {tr('adminRoles.noUsers', 'No users assigned to this role.')}
-                </div>
-              ) : (
-                <table className="w-full text-sm [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
-                  <thead className="bg-slate-800 sticky top-0 text-slate-400">
-                    <tr className="text-left">
-                      <th className="px-3 py-2.5">{tr('adminRoles.col.userName', 'Name')}</th>
-                      <th className="px-3 py-2.5">{tr('adminRoles.col.userEmail', 'Email')}</th>
-                      <th className="px-3 py-2.5">{tr('adminRoles.col.userTeam', 'Team')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {roleMembers.map((u) => (
-                      <tr key={u.id} className="border-t border-hairline text-slate-200">
-                        <td className="px-3 py-2.5">{u.name}</td>
-                        <td className="px-3 py-2.5 text-slate-400">{u.email ?? '-'}</td>
-                        <td className="px-3 py-2.5 text-slate-500">{u.team ?? '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setUsersRole(null)}
-                className={modalButton.cancel}
-              >
-                {tr('adminRoles.closeUsers', 'Close')}
-              </button>
-            </div>
-          </div>
-        </ModalOverlay>
+        <Dialog
+          onClose={() => setUsersRole(null)}
+          body="scroll"
+          icon={<span className="flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full bg-bg-neutral-weak"><Users className="h-5 w-5 text-fg-neutral-muted" /></span>}
+          size="mdl"
+          title={<span className="break-all">{usersRole.name}</span>}
+          subtitle={
+            <>
+              <span className="block">
+                {tr('adminRoles.usersWithRole', 'Users with this global (account-level) role')}
+                <span className="ml-2">({roleMembers.length})</span>
+              </span>
+              <span className="mt-0.5 block text-xs">
+                {tr(
+                  'adminRoles.usersWithRoleNote',
+                  'This counts the global role only. Per-cluster access (Read/Write on a cluster) is granted separately in cluster access.',
+                )}
+              </span>
+            </>
+          }
+          footer={
+            <ActionButton size="small" className="hit-area-40" onClick={() => setUsersRole(null)}>
+              {tr('adminRoles.closeUsers', 'Close')}
+            </ActionButton>
+          }
+        >
+          {roleMembers.length === 0 ? (
+            <ResultSection size="small" title={tr('adminRoles.noUsers', 'No users assigned to this role.')} />
+          ) : (
+            <Table size="dense" className="!text-sm leading-4 [&_tr>*]:py-2.5 [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
+              <TableHead sticky>
+                <tr>
+                  <Th>{tr('adminRoles.col.userName', 'Name')}</Th>
+                  <Th>{tr('adminRoles.col.userEmail', 'Email')}</Th>
+                  <Th>{tr('adminRoles.col.userTeam', 'Team')}</Th>
+                </tr>
+              </TableHead>
+              <TableBody divided={false}>
+                {roleMembers.map((u) => (
+                  <tr key={u.id} className="border-t border-stroke-neutral-muted text-fg-neutral">
+                    <Td><span className="flex items-center gap-2"><Avatar letter={u.name} size={24} />{u.name}</span></Td>
+                    <Td className="text-fg-neutral-muted">{u.email ?? '-'}</Td>
+                    <Td className="text-fg-neutral-subtle">{u.team ?? '-'}</Td>
+                  </tr>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Dialog>
       )}
 
       {/* Create / Edit Modal */}
       {isModalOpen && (
-        <ModalFrame
+        <Dialog
           size="lg"
           body="fill"
           testId="role-dialog"
           icon={
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-700">
-              <Shield className="h-5 w-5 text-slate-400" />
-            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full bg-bg-neutral-weak"><Shield className="h-5 w-5 text-fg-neutral-muted" /></span>
           }
           title={editingRole ? tr('adminRoles.editTitle', 'Edit Role') : tr('adminRoles.createTitle', 'Create Role')}
           subtitle={editingRole?.is_system
@@ -469,72 +426,69 @@ export default function AdminRoles() {
             : tr('adminRoles.customNote', 'Select permissions for this role (only ones you hold yourself)')}
           onClose={closeModal}
           busy={isSaving}
-          footerStart={<span className="text-xs text-slate-500">{tr('adminRoles.selectedCount', '{{count}} permissions selected', { count: formPerms.size })}</span>}
+          footerStart={<span className="text-xs text-fg-neutral-subtle">{tr('adminRoles.selectedCount', '{{count}} permissions selected', { count: formPerms.size })}</span>}
           footer={
             <>
-              <button type="button" onClick={closeModal} className={modalButton.cancel} disabled={isSaving}>
+              <ActionButton size="small" className="hit-area-40" onClick={closeModal} disabled={isSaving}>
                 {tr('adminRoles.cancel', 'Cancel')}
-              </button>
-              <button type="button" data-testid="role-save" onClick={handleSubmit} disabled={isSaving || !!nameTaken} className={modalButton.primary}>
-                <Check className="w-4 h-4" />
-                {isSaving
-                  ? tr('adminRoles.saving', 'Saving...')
-                  : editingRole
-                    ? tr('adminRoles.save', 'Save')
-                    : tr('adminRoles.createBtn', 'Create')}
-              </button>
+              </ActionButton>
+              <ActionButton size="small" variant="brandSolid" data-testid="role-save" loading={isSaving} onClick={handleSubmit} disabled={isSaving || !!nameTaken} prefixIcon={<Check className="w-4 h-4" />}>
+                {editingRole
+                  ? tr('adminRoles.save', 'Save')
+                  : tr('adminRoles.createBtn', 'Create')}
+              </ActionButton>
             </>
           }
         >
             {/* Form fields */}
             <div className="grid grid-cols-2 gap-4 mb-5">
               <div>
-                <label htmlFor={nameId} className="field-label">
-                  {tr('adminRoles.form.name', 'Role name')}
-                </label>
-                <input
-                  id={nameId}
-                  ref={nameRef}
-                  value={formName}
-                  maxLength={NAME_MAX}
-                  onChange={(e) => {
-                    setFormName(e.target.value)
-                    if (e.target.value.trim()) setNameProblem(null)
-                  }}
-                  aria-invalid={nameProblem ? true : undefined}
-                  aria-describedby={nameProblem ? nameProblemId : undefined}
-                  disabled={editingRole?.is_system}
-                  className="field w-full"
-                  placeholder={tr('adminRoles.form.namePh', 'e.g. InfraManager')}
-                />
-                {nameProblem && (
-                  <p key={nameProblem.press} id={nameProblemId} role="alert" data-testid="role-name-problem" className="mt-1 text-[11px] text-notice-text-failed">
-                    {nameProblem.blank
-                      ? tr('adminRoles.nameBlank', 'Enter a role name: spaces alone are not one.')
-                      : tr('adminRoles.nameRequired', 'Enter a role name.')}
-                  </p>
-                )}
+                <Field
+                  label={tr('adminRoles.form.name', 'Role name')}
+                  announce
+                  problemKey={nameProblem?.press}
+                  problemTestId="role-name-problem"
+                  problem={nameProblem ? (nameProblem.blank
+                    ? tr('adminRoles.nameBlank', 'Enter a role name: spaces alone are not one.')
+                    : tr('adminRoles.nameRequired', 'Enter a role name.')) : undefined}
+                >
+                  {(ids) => (
+                    <TextField
+                      {...ids}
+                      ref={nameRef}
+                      value={formName}
+                      maxLength={NAME_MAX}
+                      onChange={(e) => {
+                        setFormName(e.target.value)
+                        if (e.target.value.trim()) setNameProblem(null)
+                      }}
+                      disabled={editingRole?.is_system}
+                      className="w-full"
+                      placeholder={tr('adminRoles.form.namePh', 'e.g. InfraManager')}
+                    />
+                  )}
+                </Field>
                 {nameTaken && (
-                  <p role="alert" data-testid="role-name-taken" className="mt-1 text-[11px] text-red-400">
+                  <p role="alert" data-testid="role-name-taken" className="mt-1 text-t1 text-fg-critical">
                     {takenText(nameTaken, formName)}
                   </p>
                 )}
               </div>
-              <div>
-                <label className="field-label">
-                  {tr('adminRoles.form.desc', 'Description')}
-                </label>
-                <input
-                  value={formDesc}
-                  onChange={(e) => setFormDesc(e.target.value)}
-                  className="field w-full"
-                  placeholder={tr('adminRoles.form.descPh', 'e.g. Infrastructure team lead')}
-                />
-              </div>
+              <Field label={tr('adminRoles.form.desc', 'Description')}>
+                {(ids) => (
+                  <TextField
+                    {...ids}
+                    value={formDesc}
+                    onChange={(e) => setFormDesc(e.target.value)}
+                    className="w-full"
+                    placeholder={tr('adminRoles.form.descPh', 'e.g. Infrastructure team lead')}
+                  />
+                )}
+              </Field>
             </div>
 
             {!editingRole?.is_system && customRoleGroup(formName) && (
-              <p data-testid="role-group-hint" className="-mt-2 mb-5 text-xs text-slate-400">
+              <p data-testid="role-group-hint" className="-mt-2 mb-5 text-xs text-fg-neutral-muted">
                 {tr(
                   'adminRoles.groupHint',
                   'On a cluster this role acts as the Kubernetes group {{group}}. Each cluster must allow and bind that group (chart auth.impersonation.customRoles), or every request there is refused.',
@@ -553,7 +507,7 @@ export default function AdminRoles() {
             )}
 
             {editingRole && !editingRole.is_system && roleEditEndsSessions(editingRole, formName, formPerms) && (
-              <p data-testid="role-session-notice" className="-mt-2 mb-5 text-xs text-amber-300">
+              <p data-testid="role-session-notice" className="-mt-2 mb-5 text-xs text-fg-warning-contrast">
                 {tr(
                   'adminRoles.sessionNotice',
                   'Saving this ends the sessions and API key tokens of the people holding this role, so they sign in again. You too, if you hold it.',
@@ -562,7 +516,7 @@ export default function AdminRoles() {
             )}
 
             {!editingRole?.is_system && roleReadsNoList(formPerms) && (
-              <p data-testid="role-no-list-hint" className="-mt-2 mb-5 text-xs text-amber-300">
+              <p data-testid="role-no-list-hint" className="-mt-2 mb-5 text-xs text-fg-warning-contrast">
                 {tr(
                   'adminRoles.noListHint',
                   'As it stands this role\'s screens read no list. Choose resource.objects.read (lists and details) or resource.*.read.',
@@ -573,33 +527,28 @@ export default function AdminRoles() {
             {/* Permission grid */}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
               {permCatalog.map((cat) => (
-                <div key={cat.category} className="border-t border-hairline pt-4">
-                  <h3 className="text-sm font-semibold text-slate-200 mb-3">{tr(`adminRoles.catalog.category.${i18nKey(cat.category)}`, cat.category)}</h3>
+                <div key={cat.category}>
+                  <Divider className="mb-4" />
+                  <h3 className="text-subsection-title text-fg-neutral mb-3">{tr(`adminRoles.catalog.category.${i18nKey(cat.category)}`, cat.category)}</h3>
                   {cat.category === 'Menu' && (
-                    <p data-testid="role-menu-note" className="-mt-2 mb-3 text-[11px] text-slate-500">
+                    <p data-testid="role-menu-note" className="-mt-2 mb-3 text-t1 text-fg-neutral-subtle">
                       {tr('adminRoles.menuNote', "Hides the group in the sidebar. Its screens and the AI's reads stay open: the permissions below and the cluster decide those.")}
                     </p>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
                     {cat.permissions.map((p) => (
-                      <label
+                      <Checkbox
                         key={p.key}
-                        className="flex items-center gap-2.5 cursor-pointer group"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={formPerms.has(p.key)}
-                          onChange={() => togglePerm(p.key)}
-                          disabled={editingRole?.is_system}
-                          className="h-4 w-4 disabled:opacity-50"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <span className="text-xs font-mono text-slate-300 group-hover:text-ink transition-colors break-all">
-                            {p.key}
-                          </span>
-                          <span className="ml-2 text-[11px] text-slate-500">{tr(`adminRoles.catalog.permission.${i18nKey(p.key)}`, p.description)}</span>
-                        </div>
-                      </label>
+                        checked={formPerms.has(p.key)}
+                        onCheckedChange={() => togglePerm(p.key)}
+                        disabled={editingRole?.is_system}
+                        label={
+                          <>
+                            <span className="text-xs font-mono text-fg-neutral break-all">{p.key}</span>
+                            <span className="ml-2 text-t1 text-fg-neutral-subtle">{tr(`adminRoles.catalog.permission.${i18nKey(p.key)}`, p.description)}</span>
+                          </>
+                        }
+                      />
                     ))}
                   </div>
                 </div>
@@ -608,13 +557,13 @@ export default function AdminRoles() {
 
             {/* Error */}
             {formError && (
-              <div className="callout callout-critical mt-4 block">
+              <Callout tone="critical" className="mt-4">
                 {formError}
-              </div>
+              </Callout>
             )}
 
-        </ModalFrame>
+        </Dialog>
       )}
-    </div>
+    </PageShell>
   )
 }

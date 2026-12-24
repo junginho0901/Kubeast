@@ -46,34 +46,34 @@ export default function NodePrometheusMetrics({ name, addresses = [], tr }: Node
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {(findNodeValue('disk_read') !== null || findNodeValue('disk_write') !== null) && (
           <div className="space-y-2">
-            <div className="text-xs text-slate-400 font-medium"><Tx>Disk I/O</Tx></div>
+            <div className="text-xs text-fg-neutral-muted font-medium"><Tx>Disk I/O</Tx></div>
             {findNodeValue('disk_read') !== null && (
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400"><Tx>Read</Tx></span>
-                <span className="font-mono text-slate-300">{(findNodeValue('disk_read')! / 1024 / 1024).toFixed(1)} MB/s</span>
+                <span className="text-fg-neutral-muted"><Tx>Read</Tx></span>
+                <span className="font-mono text-fg-neutral">{(findNodeValue('disk_read')! / 1024 / 1024).toFixed(1)} MB/s</span>
               </div>
             )}
             {findNodeValue('disk_write') !== null && (
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400"><Tx>Write</Tx></span>
-                <span className="font-mono text-slate-300">{(findNodeValue('disk_write')! / 1024 / 1024).toFixed(1)} MB/s</span>
+                <span className="text-fg-neutral-muted"><Tx>Write</Tx></span>
+                <span className="font-mono text-fg-neutral">{(findNodeValue('disk_write')! / 1024 / 1024).toFixed(1)} MB/s</span>
               </div>
             )}
           </div>
         )}
         {(findNodeValue('network_rx') !== null || findNodeValue('network_tx') !== null) && (
           <div className="space-y-2">
-            <div className="text-xs text-slate-400 font-medium"><Tx>Network I/O</Tx></div>
+            <div className="text-xs text-fg-neutral-muted font-medium"><Tx>Network I/O</Tx></div>
             {findNodeValue('network_rx') !== null && (
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400"><Tx>Receive</Tx></span>
-                <span className="font-mono text-slate-300">{(findNodeValue('network_rx')! / 1024 / 1024).toFixed(2)} MB/s</span>
+                <span className="text-fg-neutral-muted"><Tx>Receive</Tx></span>
+                <span className="font-mono text-fg-neutral">{(findNodeValue('network_rx')! / 1024 / 1024).toFixed(2)} MB/s</span>
               </div>
             )}
             {findNodeValue('network_tx') !== null && (
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400"><Tx>Transmit</Tx></span>
-                <span className="font-mono text-slate-300">{(findNodeValue('network_tx')! / 1024 / 1024).toFixed(2)} MB/s</span>
+                <span className="text-fg-neutral-muted"><Tx>Transmit</Tx></span>
+                <span className="font-mono text-fg-neutral">{(findNodeValue('network_tx')! / 1024 / 1024).toFixed(2)} MB/s</span>
               </div>
             )}
           </div>
@@ -108,7 +108,7 @@ function NodeResourceTrend({ name, cpuQuery, memoryQuery }: { name: string; cpuQ
   return (
     <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
-        <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+        <div className="flex items-center justify-between text-xs text-fg-neutral-muted mb-1">
           <span><Tx>24h CPU%</Tx></span>
           {cpuStats && (
             <span className="font-mono"><Tx text="avg {{avg}} · max {{max}}" values={{ avg: cpuStats.avg.toFixed(1), max: cpuStats.max.toFixed(1) }} /></span>
@@ -126,11 +126,11 @@ function NodeResourceTrend({ name, cpuQuery, memoryQuery }: { name: string; cpuQ
             max={100}
           />
         ) : (
-          <div className="text-xs text-slate-500"><Tx>(no data)</Tx></div>
+          <div className="text-xs text-fg-neutral-subtle"><Tx>(no data)</Tx></div>
         )}
       </div>
       <div>
-        <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+        <div className="flex items-center justify-between text-xs text-fg-neutral-muted mb-1">
           <span><Tx>24h memory%</Tx></span>
           {memStats && (
             <span className="font-mono"><Tx text="avg {{avg}} · max {{max}}" values={{ avg: memStats.avg.toFixed(1), max: memStats.max.toFixed(1) }} /></span>
@@ -148,7 +148,7 @@ function NodeResourceTrend({ name, cpuQuery, memoryQuery }: { name: string; cpuQ
             max={100}
           />
         ) : (
-          <div className="text-xs text-slate-500"><Tx>(no data)</Tx></div>
+          <div className="text-xs text-fg-neutral-subtle"><Tx>(no data)</Tx></div>
         )}
       </div>
     </div>

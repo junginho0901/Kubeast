@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
@@ -22,7 +22,7 @@ describe('SetupClusterPage', () => {
     expect(closed(inClusterButton(html))).toBe(true)
     expect(html).toContain('Not available in docker mode')
     expect(html).not.toContain('Manage the cluster where this solution is installed.')
-    expect(html).toContain('Paste kubeconfig content here...')
+    expect(html).toContain('Paste kubeconfig content here…')
   })
 
   it('on a cluster install "Use this cluster" stays open', () => {
@@ -38,6 +38,6 @@ describe('SetupClusterPage', () => {
       expect(cat.setup['submit.loading']).toBeUndefined()
       expect(typeof cat.setup.errors.timeoutInCluster).toBe('string')
     }
-    expect(ko.setup.submitLoading).toBe('적용 중...')
+    expect(ko.setup.submitLoading).toBe('적용 중…')
   })
 })

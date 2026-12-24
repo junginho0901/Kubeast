@@ -122,7 +122,7 @@ test.describe('number check: access requests and access review', () => {
 
       await test.step('the sidebar badge and the Pending tab count every pending request', async () => {
         const sidebar = page.getByTestId('nav-access-requests-badge')
-        const tabBadge = page.getByTestId('access-requests-tab-pending').locator('span')
+        const tabBadge = page.getByTestId('access-requests-tab-pending').locator('.notification-badge')
         await soft.poll(async () => [await sidebar.innerText(), await tabBadge.innerText()], { timeout: 15_000, message: 'badges = database count of pending requests' })
           .toEqual([String(dbPending), String(dbPending)])
       })
