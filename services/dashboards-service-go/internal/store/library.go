@@ -279,8 +279,8 @@ func (s PG) LibraryCreate(ctx context.Context, p LibraryPanel) (LibraryPanel, er
 // holdLibrary locks library panel id's row for the rest of tx and runs check on it.
 func holdLibrary(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) {
 	var h Held
-	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, name, version FROM dash_library_panels
-		WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version)
+	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, name, version, coalesce(uid, '') FROM dash_library_panels
+		WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &h.UID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Held{}, ErrNotFound
 	}

@@ -1298,7 +1298,8 @@ ai:
   # which reads where the store sends alerts: its route tree (matchers,
   # group_by, continue, time intervals), the receivers by name and kind with
   # their listed non-secret settings (a channel, a mail address; a password,
-  # token, key or URL is only said to be set, with a file's path) and, for an alert
+  # token, key or URL is only said to be set, with a file's path; the mail
+  # addresses go to the model provider as they are unless ai.redaction.pii is on) and, for an alert
   # name and labels, the routes such an alert takes, and what meets it (the
   # inhibit rules, the silences, the store's own decision). The configuration's
   # structure is kept 30 s; with an alert name or labels the cluster's alerts and

@@ -43,6 +43,7 @@ func fields(t *testing.T) map[string][]leaf {
 // no integration has.
 func planted(t *testing.T) (yamlText string, kinds map[string][]leaf) {
 	kinds = fields(t)
+	delete(kinds, "global") // the global section is no integration
 	rc := map[string]interface{}{"name": "all"}
 	for kind, all := range kinds {
 		one := map[string]interface{}{}
@@ -93,7 +94,7 @@ func settingsByKind(t *testing.T, text string) map[string]Integration {
 		if key == "name" {
 			continue
 		}
-		got, _ := receiverSettings(map[string]interface{}{key: v}, redact.Options{Enabled: true})
+		got, _ := receiverSettings(map[string]interface{}{key: v}, map[string]interface{}{}, redact.Options{Enabled: true})
 		for _, in := range got {
 			out[in.Kind] = in
 		}
@@ -145,8 +146,9 @@ func TestReceiverSettings_NoValueOutsideTheListedFieldsLeaves(t *testing.T) {
 			if values[l.path] || strings.Contains(string(given), marker) {
 				t.Errorf("%s: the secret %s is given", kind, l.path)
 			}
-			// headers are free-form names, not reported at all; with an app token the api_url is Alertmanager's copy
-			if _, ok := set[l.path]; !ok && !strings.Contains(l.path, "header") && !(kind == "slack" && l.path == "api_url") {
+			// headers are free-form names, not reported at all; with an app token the api_url and the authorization are Alertmanager's
+			filled := kind == "slack" && (l.path == "api_url" || strings.HasPrefix(l.path, "http_config.authorization."))
+			if _, ok := set[l.path]; !ok && !strings.Contains(l.path, "header") && !filled {
 				t.Errorf("%s: the secret %s is configured and not said to be", kind, l.path)
 			}
 		}
@@ -173,6 +175,7 @@ func TestReceiverSettings_EveryListedFieldIsOneOfAlertmanagers(t *testing.T) {
 }
 
 const settingsConfig = `
+global: {}
 route:
   receiver: team
 receivers:
@@ -223,7 +226,7 @@ func TestReceiverSettings_AreCapped(t *testing.T) {
 	for i := 0; i < 9; i++ {
 		items = append(items, map[string]interface{}{"channel": fmt.Sprint("#", i, strings.Repeat("x", 500))})
 	}
-	got, omitted := receiverSettings(map[string]interface{}{"slack_configs": items}, redact.Options{Enabled: true})
+	got, omitted := receiverSettings(map[string]interface{}{"slack_configs": items}, map[string]interface{}{}, redact.Options{Enabled: true})
 	if len(got) != maxReceiverIntegrations || omitted != 4 || len(got[0].Values["channel"].(string)) > maxRoutingValue+4 {
 		t.Fatalf("%d %d", len(got), omitted)
 	}
@@ -232,7 +235,7 @@ func TestReceiverSettings_AreCapped(t *testing.T) {
 // a value of a listed field that holds a URL or a credential still does not leave
 func TestReceiverSettings_AListedFieldStillGoesThroughTheMasks(t *testing.T) {
 	got, _ := receiverSettings(map[string]interface{}{"slack_configs": []interface{}{map[string]interface{}{
-		"channel": "https://hooks.example/S3CRETPATH", "username": "Authorization: Bearer abcdefghijklmnop1234"}}}, redact.Options{Enabled: true})
+		"channel": "https://hooks.example/S3CRETPATH", "username": "Authorization: Bearer abcdefghijklmnop1234"}}}, map[string]interface{}{}, redact.Options{Enabled: true})
 	b, _ := json.Marshal(got)
 	out := string(b)
 	if strings.Contains(out, "S3CRETPATH") || strings.Contains(out, "abcdefghijklmnop1234") {
@@ -254,13 +257,13 @@ func TestReceiverSettings_AKeyInANameTypeOrFileFieldIsNotGiven(t *testing.T) {
 			"smarthost": "user:FAKE0005@mail.example:25", "to": "FAKE0006"}},
 		"telegram_configs": []interface{}{map[string]interface{}{"bot_token_file": "123456789:FAKE0007", "chat_id": "FAKE0008"}},
 		"opsgenie_configs": []interface{}{map[string]interface{}{"responders": []interface{}{map[string]interface{}{"username": "FAKE0009", "type": "user"}}}},
-	}, redact.Options{Enabled: true})
+	}, map[string]interface{}{}, redact.Options{Enabled: true})
 	b, _ := json.Marshal(got)
 	if strings.Contains(string(b), "FAKE") {
 		t.Fatalf("%s", b)
 	}
 	for _, said := range []string{`"field":"http_config.basic_auth.username"`, `"field":"http_config.authorization.type"`, `"field":"auth_username"`,
-		`"field":"auth_identity"`, `"field":"smarthost"`, `"field":"to"`, `"field":"chat_id"`, `{"field":"bot_token_file","from":"file"}`} {
+		`"field":"auth_identity"`, `"field":"smarthost"`, `"field":"to"`, `"field":"chat_id"`, `{"field":"bot_token_file","from":"file"}`, `{"field":"responders[0].username","from":"inline","why":`} {
 		if !strings.Contains(string(b), said) {
 			t.Errorf("not said to be set: %s in %s", said, b)
 		}
@@ -273,7 +276,7 @@ func TestReceiverSettings_ShapedValuesAreGiven(t *testing.T) {
 			"auth_username": "am@example.com", "smarthost": "smtp.example.com:587", "hello": "localhost"}},
 		"webhook_configs": []interface{}{map[string]interface{}{"timeout": "0s", "max_alerts": 0,
 			"http_config": map[string]interface{}{"authorization": map[string]interface{}{"type": "Bearer"}}}},
-	}, redact.Options{Enabled: true})
+	}, map[string]interface{}{}, redact.Options{Enabled: true})
 	b, _ := json.Marshal(got)
 	want := `[{"kind":"email","values":{"auth_username":"am@example.com","from":"am@example.com","hello":"localhost","smarthost":"smtp.example.com:587",` +
 		`"to":"a@example.com, b@example.com"}},{"kind":"webhook","values":{"http_config.authorization.type":"Bearer"},"auth":"authorization"}]`
@@ -309,7 +312,7 @@ func TestReceiverSettings_AddressesArnsAndPathsKeepTheirForms(t *testing.T) {
 		{"bot_token_file", "/RkFLRQ+FAKE=", false},
 	} {
 		kind := map[string]string{"to": "email", "from": "email", "chat_id": "telegram", "bot_token_file": "telegram", "topic_arn": "sns"}[c.field]
-		got, _ := receiverSettings(map[string]interface{}{kind + "_configs": []interface{}{map[string]interface{}{c.field: c.value}}}, redact.Options{})
+		got, _ := receiverSettings(map[string]interface{}{kind + "_configs": []interface{}{map[string]interface{}{c.field: c.value}}}, map[string]interface{}{}, redact.Options{})
 		var shown bool
 		if _, ok := got[0].Values[c.field]; ok {
 			shown = true
@@ -337,14 +340,14 @@ func TestReceiverSettings_WhatAlertmanagerFillsInIsLeftOut(t *testing.T) {
 		"slack":      {"app_url": "https://slack.com/api/chat.postMessage", "app_token": "<secret>", "api_url": "<secret>"},
 	} {
 		rc[key+"_configs"] = []interface{}{one}
-		got, _ := receiverSettings(map[string]interface{}{key + "_configs": rc[key+"_configs"]}, redact.Options{Enabled: true})
+		got, _ := receiverSettings(map[string]interface{}{key + "_configs": rc[key+"_configs"]}, map[string]interface{}{}, redact.Options{Enabled: true})
 		b, _ := json.Marshal(got)
 		if strings.Contains(string(b), "url") || strings.Contains(string(b), "template") {
 			t.Errorf("%s: %s", key, b)
 		}
 	}
 	// one written over the default is said
-	got, _ := receiverSettings(map[string]interface{}{"pagerduty_configs": []interface{}{map[string]interface{}{"url": "https://pd.example/x"}}}, redact.Options{})
+	got, _ := receiverSettings(map[string]interface{}{"pagerduty_configs": []interface{}{map[string]interface{}{"url": "https://pd.example/x"}}}, map[string]interface{}{}, redact.Options{})
 	if b, _ := json.Marshal(got); !strings.Contains(string(b), `{"field":"url","from":"inline"}`) {
 		t.Fatalf("%s", b)
 	}
@@ -353,7 +356,7 @@ func TestReceiverSettings_WhatAlertmanagerFillsInIsLeftOut(t *testing.T) {
 // a key id and a phone number are not secret types, and are not given
 func TestReceiverSettings_AKeyIDAndAPhoneNumberAreSetOnly(t *testing.T) {
 	got, _ := receiverSettings(map[string]interface{}{"sns_configs": []interface{}{map[string]interface{}{"phone_number": "+10000000000",
-		"sigv4": map[string]interface{}{"access_key": "FAKEKEYID"}}}}, redact.Options{})
+		"sigv4": map[string]interface{}{"access_key": "FAKEKEYID"}}}}, map[string]interface{}{}, redact.Options{})
 	b, _ := json.Marshal(got)
 	if strings.Contains(string(b), "FAKEKEYID") || strings.Contains(string(b), "+1000") || !strings.Contains(string(b), `"field":"sigv4.access_key"`) {
 		t.Fatalf("%s", b)

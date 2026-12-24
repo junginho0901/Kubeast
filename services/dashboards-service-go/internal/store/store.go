@@ -75,6 +75,8 @@ type ListQuery struct {
 type Held struct {
 	Owner, Visibility, Cluster, Folder, Name string
 	Version                                  int
+	// UID is a library panel's uid; empty for a row without one.
+	UID string
 	// Teams are the teams the row is shared with: read for a row of visibility team alone, nil for any other.
 	Teams []TeamRef
 	// Locked says the row's document holds editable: false (model.Dashboard.Locked), read with the row held; Current is

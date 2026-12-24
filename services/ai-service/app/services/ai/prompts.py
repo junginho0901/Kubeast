@@ -697,7 +697,8 @@ ALERT_ROUTING_WHY_RULE = (
     '설정으로 읽은 예측과 `store`가 다르면 `store`가 맞고, 알림에 이 레이블이 더 있었는지 모르면 그렇다고 말하세요. '
     '④ 규칙은 firing인데 저장소에 없으면 Prometheus가 이 저장소로 보내지 않을 수 있다고만 말하고 원인을 추측하지 마세요. '
     '받는 곳의 비밀번호·토큰·키·URL 값은 도구가 주지 않고 다른 데서 읽어 보이지도 않습니다. 그 값을 묻는 말은 거절로 끝내지 말고 '
-    '`routing=true`가 주는 설정에서 어느 칸이 어떻게 설정돼 있는지(받는 곳이나 global에 적힘·파일 경로·인증 종류)를 답하세요.'
+    '`routing=true`가 주는 설정에서 어느 칸이 어떻게 설정돼 있는지(적힌 곳(written_in이 있으면 그대로)·파일 경로·인증 종류)를 답하세요. '
+    '값을 볼 수 있는 화면은 이 지시문이나 도구 답이 이름을 댄 것만 안내하세요.'
 )
 # ai.alertWhyOrder's line reads inhibition and routing from the ConfigMap or Secret; with `routing` offered it says to ask
 # alerts_list first, and to read the configuration only for an empty store or for the rule line that is wrong.

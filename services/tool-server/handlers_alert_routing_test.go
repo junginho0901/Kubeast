@@ -27,7 +27,7 @@ func TestAlertsList_RoutingAsksTheRoutingRouteOnlyWithItsSwitch(t *testing.T) {
 		t.Fatalf("request: %s %s", r.URL.Path, r.URL.RawQuery)
 	}
 	m := decode(t, out)
-	if _, ok := m["route"]; !ok || m["nodes"] != float64(2) || !strings.HasPrefix(out, `{"explain":`) || !strings.HasSuffix(out, `}}`) {
+	if _, ok := m["route"]; !ok || m["nodes"] != float64(2) || !strings.HasPrefix(out, `{"alert_store_note":`) || !strings.HasSuffix(out, `}}`) {
 		t.Fatalf("answer: %s", out)
 	}
 }

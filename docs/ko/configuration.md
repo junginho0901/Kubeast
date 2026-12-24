@@ -450,6 +450,7 @@ ai:
                            # 끄면 전과 같습니다
   alertRouting: true      # (alpha) features.alertStore와 함께: alerts_list가 routing=true를 받아 저장소가 알림을 어디로 보내는지 읽습니다(라우팅 트리,
                            # 리시버의 이름·종류와 목록에 있는 비밀 아닌 설정. 비밀번호·토큰·키·URL은 읽지 않음. 알림 이름과 레이블을 주면 그 알림이 타는 라우트).
+                           # 그 안의 메일 주소는 ai.redaction.pii를 켜지 않으면(기본 꺼짐) 모델 제공자에게 그대로 전달됩니다.
                            # 설정의 구조는 30초 동안 두고, 알림 이름이나 레이블을 주면 이 클러스터의 알림과 무음을 호출마다 읽습니다.
                            # 알림 조회 한도는 한 번으로 셉니다. 끄면 도구와 요청은 전과 같습니다
   causeDiscovery: true    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은

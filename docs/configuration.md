@@ -472,6 +472,7 @@ ai:
                            # nothing without a trace store; off: as before
   alertRouting: true      # (alpha) with features.alertStore: alerts_list takes routing=true, which reads where the store sends alerts (route tree,
                            # receivers by name and kind with their listed non-secret settings, never a password, token, key or URL; with an alert name and labels, the routes it takes);
+                           # mail addresses among them go to the model provider as they are unless ai.redaction.pii is on (off by default);
                            # the configuration's structure is kept 30 s; with an alert name or labels the cluster's alerts and the silences are read
                            # at each call; one read of the alert read budget; off: the tool and its requests are as before
   causeDiscovery: true    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
