@@ -63,7 +63,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
 
   const calcPageSize = useCallback(() => {
     if (containerRef.current) setPageSize(rowsThatFit(containerRef.current))
-    // the notice above the rows and the ones beside the pager come and go with these
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice above the rows and the ones beside the pager come and go with these
   }, [results.length, maxDisplay, cut.length, failed.length])
 
   useEffect(() => {
