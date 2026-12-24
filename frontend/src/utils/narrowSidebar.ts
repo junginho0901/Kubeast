@@ -1,43 +1,77 @@
 import { useSyncExternalStore } from 'react'
 import { keepTabIn } from '@/utils/focusables'
 
-// The sidebar folds under this width (CSS px): the menu is a window over the page opened from a bar's button, so a
-// screen keeps the whole width (WCAG 2.2 SC 1.4.10 Reflow). From the width up it is the fixed 16 rem bar. The query is
-// the range form (Media Queries 4), so 1023.99 px is narrow and 1024 px is not.
-export const SIDEBAR_BREAKPOINT_PX = 1024
+// Three shapes (CSS px): from 1280 up the 16 rem bar, from 768 an icon rail, under that a window over the page opened
+// from a bar's button, so a screen keeps the whole width (WCAG 2.2 SC 1.4.10 Reflow). The queries are the range form
+// (Media Queries 4), so 767.99 px is narrow and 768 px is not. A person's own choice of bar or rail wins over the width.
+export const SIDEBAR_BREAKPOINT_PX = 768
+export const EXPANDED_BREAKPOINT_PX = 1280
 export const NARROW_QUERY = `(width < ${SIDEBAR_BREAKPOINT_PX}px)`
+export const RAIL_QUERY = `(width < ${EXPANDED_BREAKPOINT_PX}px)`
 
 export const SIDEBAR_ID = 'app-sidebar'
+export const SIDEBAR_CHOICE_KEY = 'kubeast.sidebar'
+
+export type SidebarChoice = 'expanded' | 'collapsed'
+
+export function readSidebarChoice(): SidebarChoice | null {
+  try {
+    const v = window.localStorage.getItem(SIDEBAR_CHOICE_KEY)
+    return v === 'expanded' || v === 'collapsed' ? v : null
+  } catch {
+    return null
+  }
+}
+
+export function saveSidebarChoice(choice: SidebarChoice): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_CHOICE_KEY, choice)
+  } catch {
+    // storage off: the choice lasts as long as the page
+  }
+}
 
 type MediaList = { matches: boolean; addEventListener(type: 'change', fn: () => void): void; removeEventListener(type: 'change', fn: () => void): void }
 
-// made once: a snapshot read on every render asks the browser for the same list
-let narrowList: MediaList | null = null
+// made once each: a snapshot read on every render asks the browser for the same list
+const lists = new Map<string, MediaList>()
 
-function query(): MediaList | null {
-  if (narrowList) return narrowList
+function query(text: string): MediaList | null {
+  const made = lists.get(text)
+  if (made) return made
   try {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') narrowList = window.matchMedia(NARROW_QUERY)
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const list = window.matchMedia(text)
+      lists.set(text, list)
+      return list
+    }
   } catch {
-    narrowList = null
+    return null
   }
-  return narrowList
+  return null
 }
 
-/** For tests: forget the list made for the first read, so the next read asks `window.matchMedia` again. */
+/** For tests: forget the lists made for the first read, so the next read asks `window.matchMedia` again. */
 export function forgetNarrowQueryForTests(): void {
-  narrowList = null
+  lists.clear()
 }
 
-function subscribe(onChange: () => void): () => void {
-  const list = query()
+const subscribeTo = (text: string) => (onChange: () => void): (() => void) => {
+  const list = query(text)
   list?.addEventListener('change', onChange)
   return () => list?.removeEventListener('change', onChange)
 }
+const subscribeNarrow = subscribeTo(NARROW_QUERY)
+const subscribeRail = subscribeTo(RAIL_QUERY)
 
 /** The window is narrower than the sidebar's breakpoint (never while the page is drawn on a server). */
 export function useNarrowScreen(): boolean {
-  return useSyncExternalStore(subscribe, () => query()?.matches ?? false, () => false)
+  return useSyncExternalStore(subscribeNarrow, () => query(NARROW_QUERY)?.matches ?? false, () => false)
+}
+
+/** The window has no room for the full bar by default. */
+export function useRailScreen(): boolean {
+  return useSyncExternalStore(subscribeRail, () => query(RAIL_QUERY)?.matches ?? false, () => false)
 }
 
 // Whether the menu window is open, for what sits outside the page it covers: the floating chat's shortcut is off and the
@@ -93,8 +127,10 @@ export function showCurrentItem(panel: Pick<HTMLElement, 'querySelector'> | null
 
 const BAR_HEIGHT = '3.5rem'
 const SIDEBAR_WIDTH = '16rem'
+// SEED's collapsed side navigation (56 px) at 0.9
+const RAIL_WIDTH = '3.15rem'
 
 /** The two lengths the rest of the page reads: the bar above the page and the sidebar beside it (0 where there is none). */
-export function layoutLengths(narrow: boolean, kiosk: boolean): { bar: string; sidebar: string } {
-  return { bar: narrow && !kiosk ? BAR_HEIGHT : '0px', sidebar: narrow || kiosk ? '0px' : SIDEBAR_WIDTH }
+export function layoutLengths(narrow: boolean, kiosk: boolean, collapsed = false): { bar: string; sidebar: string } {
+  return { bar: narrow && !kiosk ? BAR_HEIGHT : '0px', sidebar: narrow || kiosk ? '0px' : collapsed ? RAIL_WIDTH : SIDEBAR_WIDTH }
 }

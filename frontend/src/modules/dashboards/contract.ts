@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { ChartLine, Database, Flame, LayoutGrid, Network, Radar } from 'lucide-react'
+import { ChartLine, Database, Flame, LayoutGrid, Network, Radar } from '@/components/ui/icons'
 import type { ModuleContract } from '@/modules/contract'
 import { traceIdOf } from './traces/traceParam'
 import { compareIdsOf } from './traces/diff/compareParam'

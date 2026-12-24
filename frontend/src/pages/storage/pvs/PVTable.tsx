@@ -8,22 +8,21 @@
 // claim/volumeMode/source/reason/age. min-w-[1400px].
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { PVInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   claimToText,
   formatAge,
   pvToRawJson,
-  statusBadgeClass,
+  statusBadgeTone,
   type SortKey,
 } from './pvHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -86,69 +85,40 @@ export function PVTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1400px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1400} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('pvs.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('pvs.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('storageClass')}>
-                <SortButton>{tr('pvs.table.storageClass', 'StorageClass')}{renderSortIcon('storageClass')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('capacity')}>
-                <SortButton>{tr('pvs.table.capacity', 'Capacity')}{renderSortIcon('capacity')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('accessModes')}>
-                <SortButton>{tr('pvs.table.accessModes', 'Access modes')}{renderSortIcon('accessModes')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('reclaimPolicy')}>
-                <SortButton>{tr('pvs.table.reclaimPolicy', 'Reclaim policy')}{renderSortIcon('reclaimPolicy')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('claim')}>
-                <SortButton>{tr('pvs.table.claim', 'Claim')}{renderSortIcon('claim')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('volumeMode')}>
-                <SortButton>{tr('pvs.table.volumeMode', 'Volume mode')}{renderSortIcon('volumeMode')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[190px] cursor-pointer" {...sortHead('source')}>
-                <SortButton>{tr('pvs.table.source', 'Source')}{renderSortIcon('source')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('reason')}>
-                <SortButton>{tr('pvs.table.reason', 'Reason')}{renderSortIcon('reason')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('pvs.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('pvs.table.name', 'Name')}</Th>
+              <Th width={120} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('pvs.table.status', 'Status')}</Th>
+              <Th width={180} {...sortHead('storageClass')} sort={sortKey === 'storageClass' && sortDir}>{tr('pvs.table.storageClass', 'StorageClass')}</Th>
+              <Th width={110} {...sortHead('capacity')} sort={sortKey === 'capacity' && sortDir}>{tr('pvs.table.capacity', 'Capacity')}</Th>
+              <Th width={170} className="col-optional" {...sortHead('accessModes')} sort={sortKey === 'accessModes' && sortDir}>{tr('pvs.table.accessModes', 'Access modes')}</Th>
+              <Th width={140} {...sortHead('reclaimPolicy')} sort={sortKey === 'reclaimPolicy' && sortDir}>{tr('pvs.table.reclaimPolicy', 'Reclaim policy')}</Th>
+              <Th width={180} {...sortHead('claim')} sort={sortKey === 'claim' && sortDir}>{tr('pvs.table.claim', 'Claim')}</Th>
+              <Th width={120} className="col-optional" {...sortHead('volumeMode')} sort={sortKey === 'volumeMode' && sortDir}>{tr('pvs.table.volumeMode', 'Volume mode')}</Th>
+              <Th width={190} className="col-optional" {...sortHead('source')} sort={sortKey === 'source' && sortDir}>{tr('pvs.table.source', 'Source')}</Th>
+              <Th width={160} className="col-optional" {...sortHead('reason')} sort={sortKey === 'reason' && sortDir}>{tr('pvs.table.reason', 'Reason')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('pvs.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedPVs.map((pv, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={pv.name}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'PersistentVolume',
                   name: pv.name,
                   rawJson: pvToRawJson(pv),
                 }))}
               >
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{pv.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{pv.name}</span></td>
                 <td className="py-3 px-4">
-                  <span className={`badge ${statusBadgeClass(pv.status)}`}>{pv.status || '-'}</span>
+                  <Badge tone={statusBadgeTone(pv.status)}>{pv.status || '-'}</Badge>
                 </td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{pv.storage_class || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{pv.capacity || '-'}</td>
@@ -162,26 +132,18 @@ export function PVTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={11} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={11} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedPVsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={11} resource="pvs" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedPVs.length} columnCount={11} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedPVs.length} columnCount={11} />
+        </Table>
       </div>
 
       <ListPager columnsId="storage/pvs" currentPage={currentPage} totalPages={totalPages} total={sortedPVsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

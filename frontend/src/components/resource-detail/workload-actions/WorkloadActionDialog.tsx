@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
@@ -60,6 +60,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   const [replicasTyped, setReplicas] = useState<string | null>(null)
   const [containerPicked, setContainer] = useState<string | null>(null)
   const [imageTyped, setImage] = useState<string | null>(null)
+  const questionId = useId()
   const containers = templateContainers(object)
   const container = containerPicked ?? containers.find((c) => !c.init)?.name ?? containers[0]?.name ?? ''
   const currentImage = containers.find((c) => c.name === container)?.image ?? ''
@@ -115,7 +116,10 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   }[action]
 
   return (
-    <ModalFrame
+    <Dialog
+      // a restart only asks; scale and image take what is typed
+      alert={action === 'restart'}
+      describedBy={action === 'restart' ? questionId : undefined}
       size="sm"
       title={title}
       subtitle={`${namespace}/${name}`}
@@ -124,19 +128,20 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
       testId="workload-action-dialog"
       footer={
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose} disabled={run.isPending} data-testid="workload-action-cancel">
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={run.isPending} data-testid="workload-action-cancel" data-initial-focus={action === 'restart' ? '' : undefined}>
             {blocked ? tr('common.close', 'Close') : tr('common.cancel', 'Cancel')}
-          </button>
+          </ActionButton>
           {!blocked && (
-            <button type="button" className={modalButton.primary} disabled={!ready || run.isPending} onClick={() => { run.reset(); run.mutate() }} data-testid="workload-action-confirm">
-              {run.isPending ? '...' : confirm}
-            </button>
+            <ActionButton size="small" variant="brandSolid" loading={run.isPending} disabled={!ready || run.isPending} onClick={() => { run.reset(); run.mutate() }} data-testid="workload-action-confirm">
+              {confirm}
+            </ActionButton>
           )}
         </>
       }
     >
       <WorkloadActionBody
         action={action}
+        questionId={questionId}
         kind={kind}
         namespace={namespace}
         name={name}
@@ -154,6 +159,6 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
         busy={run.isPending}
         error={run.error}
       />
-    </ModalFrame>
+    </Dialog>
   )
 }

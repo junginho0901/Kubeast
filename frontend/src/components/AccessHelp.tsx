@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink } from '@/components/ui/icons'
+import { LinkButton } from '@/components/ui/LinkButton'
 import { api } from '@/services/api'
 
 // Where a user who reaches no cluster asks for access — the installation's
@@ -16,19 +17,19 @@ export default function AccessHelp({ className = '' }: { className?: string }) {
   })
   if (!data?.help_text && !data?.help_url) return null
   return (
-    <div className={`text-slate-300 [overflow-wrap:anywhere] ${className}`} data-testid="access-help">
+    <div className={`text-fg-neutral [overflow-wrap:anywhere] ${className}`} data-testid="access-help">
       {data.help_text && <p>{data.help_text}</p>}
       {data.help_url && (
-        <a
+        <LinkButton
           href={data.help_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="link-button mt-1 inline-flex min-h-6 items-center gap-1 underline"
+          className="mt-1 inline-flex min-h-6 items-center gap-1 underline"
           data-testid="access-help-link"
         >
           {t('cluster.noAccess.helpLink', { defaultValue: 'Request access' })}
           <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        </LinkButton>
       )}
     </div>
   )

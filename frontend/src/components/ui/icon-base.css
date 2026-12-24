@@ -1,0 +1,12 @@
+[data-icon] > .icon-fill,
+:is(button, .btn, .btn-row, .chip, .badge, [role='button'], [role='tab'], [role='menuitem'], .font-semibold, .font-bold) [data-icon] > .icon-line {
+  display: none;
+}
+
+:is(button, .btn, .btn-row, .chip, .badge, [role='button'], [role='tab'], [role='menuitem'], .font-semibold, .font-bold) [data-icon] > .icon-fill {
+  display: inline;
+}
+
+:is(button, .btn, .btn-row, .chip, .badge, [role='button'], [role='tab'], [role='menuitem'], .font-semibold, .font-bold) svg.lucide[data-icon] {
+  stroke-width: 2.4;
+}

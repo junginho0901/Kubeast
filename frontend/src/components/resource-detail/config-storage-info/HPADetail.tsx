@@ -1,5 +1,7 @@
 import { ConditionsTable, InfoSection, InfoRow, KeyValueTags, Th } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { Divider } from '@/components/ui/Divider'
 
 export default function HPADetail({ name, namespace, rawJson }: { name: string; namespace?: string; rawJson?: Record<string, unknown> }) {
   const meta = (rawJson?.metadata ?? {}) as Record<string, unknown>
@@ -66,8 +68,9 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
     if (!cfg) return null
     const policies = Array.isArray(cfg.policies) ? cfg.policies : []
     return (
-      <div data-detail-card="" className="border-t border-hairline pt-3">
-        <p className="text-xs font-medium text-ink mb-2">{label}</p>
+      <div data-detail-card="">
+        <Divider className="mb-3" />
+        <p className="text-xs font-medium text-fg-neutral mb-2">{label}</p>
         <div className="space-y-2">
           {cfg.stabilizationWindowSeconds != null && (
             <InfoRow label="Stabilization window" value={`${cfg.stabilizationWindowSeconds}s`} />
@@ -75,24 +78,24 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
           {cfg.selectPolicy && <InfoRow label="Select policy" value={String(cfg.selectPolicy)} />}
           {policies.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs table-fixed min-w-[360px]">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[360px]">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-2 w-[34%]">Type</Th>
                     <Th className="text-left py-2 w-[33%]">Value</Th>
                     <Th className="text-left py-2 w-[33%]">Period (s)</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {policies.map((p: any, idx: number) => (
-                    <tr key={idx} className="text-slate-200">
+                    <tr key={idx} className="text-fg-neutral">
                       <td className="py-2 pr-2">{String(p.type ?? '-')}</td>
                       <td className="py-2 pr-2">{String(p.value ?? '-')}</td>
                       <td className="py-2 pr-2">{String(p.periodSeconds ?? '-')}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </div>
@@ -114,7 +117,7 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
           <InfoRow
             label="Current replicas"
             value={
-              <span className={replicasMismatch ? 'text-amber-300' : ''}>
+              <span className={replicasMismatch ? 'text-fg-warning-contrast' : ''}>
                 {String(currentReplicas ?? '-')}
               </span>
             }
@@ -122,7 +125,7 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
           <InfoRow
             label="Desired replicas"
             value={
-              <span className={replicasMismatch ? 'text-amber-300' : ''}>
+              <span className={replicasMismatch ? 'text-fg-warning-contrast' : ''}>
                 {String(desiredReplicas ?? '-')}
               </span>
             }
@@ -137,20 +140,20 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
       {metrics.length > 0 && (
         <InfoSection title="Metrics ({{n}})" titleValues={{ n: metrics.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[572px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[572px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[28%]">Metric name</Th>
                   <Th className="text-left py-2 w-[18%]">Type</Th>
                   <Th className="text-left py-2 w-[27%]">Target</Th>
                   <Th className="text-left py-2 w-[27%]">Current</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {metrics.map((m: any, i: number) => {
                   const row = resolveMetricRow(m, i)
                   return (
-                    <tr key={i} className="text-slate-200">
+                    <tr key={i} className="text-fg-neutral">
                       <td className="py-2 pr-2"><span className="block truncate" title={row.metricName}>{row.metricName}</span></td>
                       <td className="py-2 pr-2">{row.type}</td>
                       <td className="py-2 pr-2">{row.target}</td>
@@ -158,8 +161,8 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}

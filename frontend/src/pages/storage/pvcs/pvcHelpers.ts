@@ -1,3 +1,4 @@
+import type { Tone } from '@/components/ui/badgeTone'
 // PersistentVolumeClaims 페이지의 helper 함수 및 type
 //
 // frontend/src/pages/storage/PersistentVolumeClaims.tsx 의 parseAgeSeconds /
@@ -82,4 +83,10 @@ export function pvcToRawJson(pvc: PVCInfo): Record<string, unknown> {
       },
     },
   }
+}
+
+export function statusBadgeTone(status?: string | null): Tone {
+  const lower = String(status || '').toLowerCase()
+  if (!lower || lower === '-') return 'neutral' // not read yet
+  return lower === 'bound' ? 'positive' : lower === 'pending' ? 'warning' : 'critical'
 }

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
+import PanelFrame from '@/components/ui/PanelFrame'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { X, Loader2 } from 'lucide-react'
+import { X } from '@/components/ui/icons'
+import { IconButton } from '@/components/ui/IconButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 
 import { floatingChatStreamManager } from '@/services/floatingChatStreamManager'
 import type {
@@ -25,7 +28,7 @@ import { hiddenEarlier, mergeNewestPage, prependEarlier } from '@/services/sessi
 import { useStickToBottom } from '@/hooks/useStickToBottom'
 import { useEarlierMessages } from '@/hooks/useEarlierMessages'
 import EarlierMessages from '@/components/EarlierMessages'
-import JumpToLatest from '@/components/JumpToLatest'
+import { JumpToLatest } from '@/components/ui/FloatingButton'
 import { InputArea } from './InputArea'
 import type { AttachmentLimits } from '@/services/api/types'
 import { attachmentBody, keepFilesOf } from '@/services/chatAttachments'
@@ -321,12 +324,13 @@ export function ChatPanel({
   }
 
   return (
-    <div
+    <PanelFrame
+      place="float"
       ref={panelRef}
       data-testid="floating-chat-panel"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`fixed bottom-6 right-6 z-1300 flex h-[min(70vh,640px)] w-[min(92vw,440px)] flex-col overflow-hidden dialog shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none origin-bottom-right focus:outline-hidden ${
+      className={`flex h-[min(70vh,640px)] flex-col overflow-hidden shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none origin-bottom-right focus:outline-hidden ${
         docked ? 'min-[1348px]:right-[756px] min-[1348px]:w-[min(440px,calc(100vw-1028px))]' : ''
       } ${
         visible
@@ -334,36 +338,32 @@ export function ChatPanel({
           : 'opacity-0 scale-95 translate-y-2 pointer-events-none'
       }`}
     >
-      <header className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
+      <header className="flex items-center justify-between border-b border-stroke-neutral-subtle px-4 py-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-fg-neutral">
             <BrandIcon className="h-4 w-4 shrink-0" data-testid="floating-title-icon" />
             {t('floatingChat.title', { defaultValue: 'AI Chat' })}
           </div>
-          <div className="truncate text-xs text-slate-400">
+          <div className="truncate text-xs text-fg-neutral-muted">
             {currentPageTitle
               ? t('floatingChat.currentPage', { title: currentPageTitle, defaultValue: `Current page: ${currentPageTitle}` })
               : t('floatingChat.contextIncluded', { defaultValue: 'Current page context included' })}
           </div>
         </div>
-        <button
-          type="button"
+        <IconButton
+          size="tiny"
+          hitArea
           onClick={onClose}
-          className="btn-icon btn-small hit-area-40"
           aria-label={t('floatingChat.closeAriaLabel', { defaultValue: 'Close' })}
-        >
-          <X className="h-4 w-4" />
-        </button>
+          icon={<X className="h-4 w-4" />}
+        />
       </header>
       <p role="status" className="sr-only" data-testid="floating-chat-status">{status}</p>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={listRef} className="flex-1 overflow-y-auto" data-testid="floating-messages">
         {disabled ? (
-          <div className="flex h-full items-center justify-center text-xs text-slate-500">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            {t('floatingChat.sessionLoading', { defaultValue: 'Preparing session...' })}
-          </div>
+          <LoadingSection size={24} className="h-full justify-center" label={t('floatingChat.sessionLoading', { defaultValue: 'Preparing session…' })} />
         ) : (
           <>
           <EarlierMessages hidden={hiddenEarlier(sessionDetail, heldMessages)} loading={earlier.loading} error={earlier.error} onLoad={earlier.load} />
@@ -387,7 +387,7 @@ export function ChatPanel({
 
       <ActionFailure error={stopSaveFailure} action="save" testId="floating-stop-save-error" className="shrink-0 px-3 pt-2 text-xs" />
       {createSessionMutation.error && (
-        <p role="alert" data-testid="floating-start-error" className="shrink-0 px-3 pt-2 text-xs text-red-400 break-words">
+        <p role="alert" data-testid="floating-start-error" className="shrink-0 px-3 pt-2 text-xs text-fg-critical break-words">
           {t('aiChat.errorSessionCreate', { error: failureText(createSessionMutation.error) })}
         </p>
       )}
@@ -402,6 +402,6 @@ export function ChatPanel({
         back={pickedBack}
         draft={draft}
       />
-    </div>
+    </PanelFrame>
   )
 }

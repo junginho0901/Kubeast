@@ -13,7 +13,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   formatDefaultDeny,
   formatPolicyTypes,
@@ -28,8 +28,13 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import type { Tone } from '@/components/ui/badgeTone'
 
-type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+type SummaryCard = [label: string, value: number | string, tone?: Tone]
 
 export default function NetworkPolicies() {
   const queryClient = useQueryClient()
@@ -116,10 +121,10 @@ export default function NetworkPolicies() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('networkPoliciesPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('networkPoliciesPage.stats.defaultDenyIngress', 'Default deny Ingress'), cards.defaultDenyIngress, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('networkPoliciesPage.stats.defaultDenyEgress', 'Default deny Egress'), cards.defaultDenyEgress, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('networkPoliciesPage.stats.selectsAllPods', 'Selects all Pods'), cards.selectsAllPods, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('networkPoliciesPage.stats.total', 'Total'), cards.total],
+      [tr('networkPoliciesPage.stats.defaultDenyIngress', 'Default deny Ingress'), cards.defaultDenyIngress],
+      [tr('networkPoliciesPage.stats.defaultDenyEgress', 'Default deny Egress'), cards.defaultDenyEgress],
+      [tr('networkPoliciesPage.stats.selectsAllPods', 'Selects all Pods'), cards.selectsAllPods],
     ],
     [cards.defaultDenyEgress, cards.defaultDenyIngress, cards.selectsAllPods, cards.total, tr],
   )
@@ -239,35 +244,32 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('networkPoliciesPage.title', 'NetworkPolicies')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('networkPoliciesPage.subtitle', 'Inspect and manage NetworkPolicy resources across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('networkPoliciesPage.title', 'NetworkPolicies')}
+        description={tr('networkPoliciesPage.subtitle', 'Inspect and manage NetworkPolicy resources across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('networkPoliciesPage.create', 'Create NetworkPolicy')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('networkPoliciesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('networkPoliciesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -278,21 +280,18 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('networkPoliciesPage.searchPlaceholder', 'Search network policies by name, namespace, pod selector, policy type, rule count or default deny...')}
+        searchPlaceholder={tr('networkPoliciesPage.searchPlaceholder', 'Search network policies by name, namespace, pod selector, policy type, rule count or default deny…')}
         allNamespacesLabel={tr('networkPoliciesPage.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+        {summaryCards.map(([label, value, tone]) => (
+          <Stat key={label} label={label} value={value} tone={tone} />
         ))}
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('networkPoliciesPage.matchCount', '{{count}} network polic{{suffix}} match.', {
             count: filteredPolicies.length,
             suffix: filteredPolicies.length === 1 ? 'y' : 'ies',
@@ -333,6 +332,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

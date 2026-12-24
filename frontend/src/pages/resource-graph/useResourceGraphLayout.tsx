@@ -76,7 +76,7 @@ function trafficEdge(t: TrafficEdge | PortEdge, mode: ColorMode): Edge {
     // the arrowhead keeps its size on a wide line
     markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14, markerUnits: 'userSpaceOnUse' },
     label,
-    labelStyle: { fill: lineText[t.state], fontSize: 10, fontWeight: 600 },
+    labelStyle: { fill: lineText[t.state], fontSize: 11, fontWeight: 700 },
     labelBgStyle: { fill: 'var(--color-slate-900)', fillOpacity: 1 },
     labelBgPadding: [4, 2] as [number, number],
     labelBgBorderRadius: 4,
@@ -90,13 +90,13 @@ function trafficEdge(t: TrafficEdge | PortEdge, mode: ColorMode): Edge {
 // rowsBlock lists a receiving box's ports under its head, one row each, where the lines to that port end.
 function rowsBlock(rows: PortRow[]) {
   return (
-    <div className="border-t border-slate-700" style={{ paddingTop: ROWS_PADDING / 2, paddingBottom: ROWS_PADDING / 2 }} data-testid="port-rows">
+    <div className="border-t border-stroke-neutral-subtle" style={{ paddingTop: ROWS_PADDING / 2, paddingBottom: ROWS_PADDING / 2 }} data-testid="port-rows">
       {rows.map(r => (
-        <div key={r.key} className="flex items-center justify-between px-2 font-mono text-[10px] text-slate-300" style={{ height: ROW_HEIGHT }} data-testid="port-row" data-port-text={r.text}>
+        <div key={r.key} className="flex items-center justify-between px-2 font-mono text-t1 text-fg-neutral" style={{ height: ROW_HEIGHT }} data-testid="port-row" data-port-text={r.text}>
           <span>{r.text}</span>
           <span>
             {r.allowed > 0 && <span style={{ color: lineText.allowed }}>{count(r.allowed)}</span>}
-            {r.allowed > 0 && r.dropped > 0 && <span className="text-slate-500"> · </span>}
+            {r.allowed > 0 && r.dropped > 0 && <span className="text-fg-neutral-subtle"> · </span>}
             {r.dropped > 0 && <span style={{ color: lineText.dropped }}>✕ {count(r.dropped)}</span>}
           </span>
         </div>
@@ -118,17 +118,17 @@ function groupLabel(n: ResourceGraphNode, icon: string, memberHits: number, mode
     <div className="flex items-center gap-1.5 px-2 py-1 min-w-0" data-testid="graph-group" data-count={count}>
       <span className="text-base shrink-0">{icon}</span>
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] text-slate-400 leading-tight truncate">{kindText}</div>
-        <div className="text-xs font-medium text-ink truncate leading-tight">
+        <div className="text-t1 text-fg-neutral-muted leading-tight truncate">{kindText}</div>
+        <div className="text-xs font-medium text-fg-neutral truncate leading-tight">
           {n.status} {count}
-          {memberHits > 0 && <span className="ml-1 text-[10px] text-primary-300">{i18next.t('resourceGraph.group.hits', { defaultValue: '{{n}} match', n: memberHits })}</span>}
-          {(n.restarted ?? 0) > 0 && <span className="ml-1 text-[10px] text-slate-400">↻ {n.restarted}</span>}
+          {memberHits > 0 && <span className="ml-1 text-t1 text-fg-brand-contrast">{i18next.t('resourceGraph.group.hits', { defaultValue: '{{n}} match', n: memberHits })}</span>}
+          {(n.restarted ?? 0) > 0 && <span className="ml-1 text-t1 text-fg-neutral-muted">↻ {n.restarted}</span>}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-px" aria-hidden="true">
           {Array.from({ length: Math.min(count, GROUP_DOTS) }, (_, i) => (
             <span key={i} className="block h-[3px] w-[5px] rounded-[1px]" style={{ background: nodeColor(n, mode) }} />
           ))}
-          {count > GROUP_DOTS && <span className="ml-0.5 text-[9px] leading-none text-slate-400">+{count - GROUP_DOTS}</span>}
+          {count > GROUP_DOTS && <span className="ml-0.5 text-t1 leading-none text-fg-neutral-muted">+{count - GROUP_DOTS}</span>}
         </div>
       </div>
     </div>
@@ -216,9 +216,9 @@ export function useResourceGraphLayout({
           <div className="flex items-center gap-1.5 px-2 py-1 min-w-0" data-testid="traffic-peer">
             <span className="text-base shrink-0">{p.end.name ? kindIcon[p.end.kind ?? ''] || '📄' : p.end.namespace ? '🗂' : p.end.unnamed ? '❔' : '🌐'}</span>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] text-slate-400 leading-tight">{peerKindText(p.end)}</div>
-              <div className="text-xs font-medium text-ink truncate leading-tight" title={p.name}>{p.end.unnamed ? i18next.t('resourceGraph.traffic.unnamed', 'not named') : p.name}</div>
-              {p.end.name && p.namespace && <div className="text-[10px] text-slate-400 leading-tight truncate">{p.namespace}</div>}
+              <div className="text-t1 text-fg-neutral-muted leading-tight">{peerKindText(p.end)}</div>
+              <div className="text-xs font-medium text-fg-neutral truncate leading-tight" title={p.name}>{p.end.unnamed ? i18next.t('resourceGraph.traffic.unnamed', 'not named') : p.name}</div>
+              {p.end.name && p.namespace && <div className="text-t1 text-fg-neutral-muted leading-tight truncate">{p.namespace}</div>}
             </div>
           </div>,
           rowsOf.get(p.id),
@@ -242,11 +242,11 @@ export function useResourceGraphLayout({
             <div className="flex items-center gap-1.5 px-2 py-1 min-w-0">
               <span className="text-base shrink-0">{icon}</span>
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] text-slate-400 leading-tight">{n.kind}</div>
-                <div className="text-xs font-medium text-ink truncate leading-tight">
+                <div className="text-t1 text-fg-neutral-muted leading-tight">{n.kind}</div>
+                <div className="text-xs font-medium text-fg-neutral truncate leading-tight">
                   {n.name}
                 </div>
-                {n.ready && <div className="text-[10px] text-slate-400 leading-tight">{n.ready}</div>}
+                {n.ready && <div className="text-t1 text-fg-neutral-muted leading-tight">{n.ready}</div>}
               </div>
             </div>),
             rowsOf.get(n.id),
@@ -289,7 +289,7 @@ export function useResourceGraphLayout({
           // React Flow's own name is "Edge from <id> to <id>" in English
           ariaLabel: i18next.t('resourceGraph.edgeAria', { defaultValue: '{{source}} → {{target}} ({{relation}})', source: e.source, target: e.target, relation: word }),
           // the mode's text colour, not the line's: the line colours are for the dark grounds and fall under 4.5:1 in light
-          labelStyle: { fill: 'var(--color-slate-300)', fontSize: 10 },
+          labelStyle: { fill: 'var(--color-slate-300)', fontSize: 11 },
           labelBgStyle: { fill: 'var(--color-slate-900)', fillOpacity: 1 },
           labelBgPadding: [4, 2] as [number, number],
           labelBgBorderRadius: 4,
@@ -383,7 +383,7 @@ export function useResourceGraphLayout({
       if (!raw || isPeer(raw)) return n
       const hits = q && raw.group ? (raw.members ?? []).filter(m => m.toLowerCase().includes(q)).length : 0
       const found = drawn ? drawn.matched.has(n.id) : !!q && (raw.name.toLowerCase().includes(q) || hits > 0)
-      const style = { ...n.style, boxShadow: found ? RING : undefined, opacity: drawn || !searchQuery || found ? 1 : 0.3 }
+      const style = { ...n.style, boxShadow: found ? RING : undefined, opacity: drawn || !searchQuery || found ? 1 : colorMode === 'hc' ? 0.6 : 0.3 }
       return hits > 0
         ? { ...n, style, data: { ...n.data, label: withRows(groupLabel(raw, n.data?.icon as string, hits, colorMode), n.data?.rows as PortRow[] | undefined) } }
         : { ...n, style }

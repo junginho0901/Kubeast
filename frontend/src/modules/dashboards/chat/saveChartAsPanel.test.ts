@@ -27,6 +27,7 @@ vi.mock('@/hooks/usePermission', () => ({
 
 import SaveChartAsPanel from './SaveChartAsPanel'
 import AddToDashboardDialog from '../explore/AddToDashboardDialog'
+import { Field } from '@/components/ui/Field'
 import { CHAT_PANEL_PREFIX, chatPanelOf, chatPanelTitle } from './chatPanel'
 import type { Dashboard, DashboardSummary, Panel } from '../model'
 import type { ChatChartQuery } from '@/utils/chatChart'
@@ -85,8 +86,7 @@ describe('the button', () => {
 
   it('shows to a person who may write dashboards on the selected cluster, as a card action', () => {
     expect(button()).toHaveLength(1)
-    expect(button()[0].props.type).toBe('button')
-    expect(String(button()[0].props.className).split(' ')).toContain('btn-row')
+    expect(button()[0].props.size).toBe('xsmall')
     expect(textsOf(button()[0])).toEqual(['dashboards.chatPanel.button'])
   })
 
@@ -253,6 +253,9 @@ describe('the window', () => {
   const byTestId = (id: string) => elementsOf(draw(), (p) => p['data-testid'] === id)
   const frame = () => elementsOf(draw(), (p) => p.testId === 'chat-panel-dialog')[0].props
   const save = () => byTestId('chat-panel-save')[0]
+  // a Field hands its control to a function: draw it to reach the box inside
+  const newTitle = () => elementsOf(draw(), (_p, type) => type === Field)
+    .flatMap((f) => elementsOf((f.props.children as (ids: { id: string }) => unknown)({ id: 'f' }), (p) => p['data-testid'] === 'chat-panel-new-title'))[0]
 
   it('saves to an existing dashboard read again, the panel on top under a name of its own, at the version read', async () => {
     listRead.value = { data: { items: [summary('d1', 'Web', 'kind-a'), summary('x', 'Shared', '*'), summary('o', 'Other', 'kind-b')], total: 3, more: false }, isPending: false, isError: false, error: null }
@@ -261,7 +264,7 @@ describe('the window', () => {
     expect([frame().title, frame().zIndex]).toEqual(['chat title', 1400])
     expect(textsOf(byTestId('chat-panel-targets')).filter((s) => ['Web', 'Shared', 'Other'].includes(s))).toEqual(['Web'])
     expect(save().props.disabled).toBe(true)
-    call(byTestId('chat-panel-target')[0], 'onClick')
+    call(byTestId('chat-panel-target')[0], 'onPress')
     expect(textsOf(save())).toEqual(['chat save'])
     call(save(), 'onClick')
     expect(textsOf(save())).toEqual(['chat saving'])
@@ -290,7 +293,7 @@ describe('the window', () => {
     listRead.value = { data: { items: [], total: 0, more: false }, isPending: false, isError: false, error: null }
     api.create.mockImplementation(async (b: { dashboard: Dashboard }) => envelope({ ...b.dashboard, metadata: { ...b.dashboard.metadata, id: 'n1', version: 1 } }))
     call(elementsOf(draw(), (p) => Array.isArray(p.options))[0], 'onChange', 'new')
-    call(byTestId('chat-panel-new-title')[0], 'onChange', { target: { value: 'ポッド CPU' } })
+    call(newTitle(), 'onChange', { target: { value: 'ポッド CPU' } })
     call(save(), 'onClick')
     await settle()
     expect(api.create).toHaveBeenCalledTimes(1)
@@ -311,7 +314,7 @@ describe('the window', () => {
     api.create.mockRejectedValueOnce(refused(409, 'Another dashboard of folder "" is named "chat"'))
     api.create.mockImplementationOnce(async (b: { dashboard: Dashboard }) => envelope({ ...b.dashboard, metadata: { ...b.dashboard.metadata, id: 'n2', version: 1 } }))
     call(elementsOf(draw(), (p) => Array.isArray(p.options))[0], 'onChange', 'new')
-    call(byTestId('chat-panel-new-title')[0], 'onChange', { target: { value: 'ログ' } })
+    call(newTitle(), 'onChange', { target: { value: 'ログ' } })
     call(save(), 'onClick')
     await settle()
     const names = api.create.mock.calls.map((c) => c[0].dashboard.metadata.name)
@@ -323,7 +326,7 @@ describe('the window', () => {
     listRead.value = { data: { items: [summary('d1', 'Web', 'kind-a')], total: 1, more: false }, isPending: false, isError: false, error: null }
     api.get.mockResolvedValue(envelope(existing))
     api.update.mockRejectedValueOnce(refused(409, 'The dashboard is at version 8, not 7: read it again'))
-    call(byTestId('chat-panel-target')[0], 'onClick')
+    call(byTestId('chat-panel-target')[0], 'onPress')
     call(save(), 'onClick')
     await settle()
     expect(api.get).toHaveBeenCalledTimes(1)

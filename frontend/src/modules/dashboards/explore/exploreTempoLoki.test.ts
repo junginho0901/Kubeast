@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
@@ -82,7 +82,7 @@ describe('the Explore screen', () => {
     expect(draw(at('tempo', ID, 'table'))).toMatch(/data-kind="traces"/)
     const rate = draw(at('tempo', RATE))
     expect(rate).toMatch(/data-kind="timeseries"/)
-    expect(rate).not.toMatch(/data-testid="explore-kind"><span class="text-slate-400">/)
+    expect(rate).not.toMatch(/data-testid="explore-kind"><span class="text-fg-neutral-muted">/)
     expect(draw(at('loki', LOG_RATE, 'logs'))).toMatch(/data-kind="timeseries"/)
     expect(draw(at('loki', LOG_RATE, 'gauge'))).toMatch(/data-kind="gauge"/)
   })

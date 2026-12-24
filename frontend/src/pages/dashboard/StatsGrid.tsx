@@ -1,4 +1,5 @@
-import type { LucideIcon } from 'lucide-react'
+import type { LucideIcon } from '@/components/ui/icons'
+import { Stat } from '@/components/ui/Stat'
 import type { ResourceType } from './types'
 
 // Dashboard top Stats Grid — 6개 카드 (Namespaces / Pods / Services / Deployments
@@ -21,25 +22,21 @@ interface Props {
 
 export function StatsGrid({ stats, onStatClick }: Props) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
       {stats.map((stat) => (
-        <button
+        <Stat
           key={stat.name}
           data-testid={`stat-${stat.resourceType}`}
-          onClick={() => onStatClick(stat.resourceType)}
+          onPress={() => onStatClick(stat.resourceType)}
           title={stat.title}
-          className="tile p-4 transition-colors cursor-pointer"
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-400">{stat.name}</p>
-              <p data-testid={`stat-value-${stat.resourceType}`} className="mt-2 text-2xl font-semibold text-ink tabular-nums">
-                {stat.value}
-              </p>
-            </div>
-            <stat.icon className="w-5 h-5 text-slate-500" aria-hidden="true" />
-          </div>
-        </button>
+          label={
+            <span className="flex items-start justify-between gap-2">
+              {stat.name}
+              <stat.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </span>
+          }
+          value={<span data-testid={`stat-value-${stat.resourceType}`}>{stat.value}</span>}
+        />
       ))}
     </div>
   )

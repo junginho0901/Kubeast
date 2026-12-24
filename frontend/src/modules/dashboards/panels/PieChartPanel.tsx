@@ -78,7 +78,7 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
   const labels = pieLabelsOf(panel)
   const legendValues = pieLegendValuesOf(panel)
   const showLegend = legendDrawn(layout, allSlices.length - legendOff.size)
-  if (allSlices.length === 0) return <p className="text-xs text-slate-400" data-testid="piechart-empty">{t('dashboards.chart.pieNone')}</p>
+  if (allSlices.length === 0) return <p className="text-xs text-fg-neutral-muted" data-testid="piechart-empty">{t('dashboards.chart.pieNone')}</p>
   const written = labels.name || labels.value || labels.percent
   const parts = (s: Slice): string[] => [
     ...(labels.name ? [s.name.length > NAME_MAX ? `${s.name.slice(0, NAME_MAX - 1)}…` : s.name] : []),
@@ -142,7 +142,7 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
                 ...(legendValues.percent ? [shownAt.indexOf(k) < 0 ? { text: '', num: null } : { text: `${slices[shownAt.indexOf(k)].percent.toFixed(1)}%`, num: slices[shownAt.indexOf(k)].percent }] : []),
               ],
               nameNode: rowEnv?.choose && select && valueOf(s) ? (
-                <button type="button" className="-my-0.5 min-h-6 min-w-0 truncate text-left text-slate-400 hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-focus)" title={s.name} data-testid="piechart-select"
+                <button type="button" className="-my-0.5 min-h-6 min-w-0 truncate text-left text-fg-neutral-muted hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-focus)" title={s.name} data-testid="piechart-select"
                   aria-pressed={selected.length === 1 && selected[0] === valueOf(s)} aria-label={t('dashboards.links.rowSelect', { variable: select.variable, value: valueOf(s) as string })}
                   onClick={() => rowEnv.choose?.(select.variable, [valueOf(s) as string])}>{s.name}</button>
               ) : undefined,
@@ -169,7 +169,7 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
         />
       )}
       {narrow.length > 0 && (
-        <p className="text-xs text-slate-400" data-testid="piechart-narrow">{narrow.map((s) => parts(s).join(' ')).join(' · ')}</p>
+        <p className="text-xs text-fg-neutral-muted" data-testid="piechart-narrow">{narrow.map((s) => parts(s).join(' ')).join(' · ')}</p>
       )}
     </div>
   )

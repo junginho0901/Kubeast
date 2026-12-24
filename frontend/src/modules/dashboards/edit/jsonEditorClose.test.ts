@@ -7,10 +7,10 @@ vi.mock('@/components/monaco/CodeEditor', async () => {
   const { createElement: h } = await import('react')
   return { default: (p: { value: string; onChange: (v: string) => void }) => h('textarea', { 'data-testid': 'text', value: p.value, onChange: (e: { target: { value: string } }) => p.onChange(e.target.value) }) }
 })
-vi.mock('@/components/ModalFrame', async () => {
+vi.mock('@/components/ui/Dialog', async () => {
   const { createElement: h } = await import('react')
   // the frame's own close is what Esc and a click outside call
-  return { ModalFrame: (p: { onClose: () => void; children?: unknown; footer?: unknown }) => h('div', null, h('button', { 'data-testid': 'frame-close', onClick: p.onClose }), p.children as never, p.footer as never) }
+  return { Dialog: (p: { onClose: () => void; children?: unknown; footer?: unknown }) => h('div', null, h('button', { 'data-testid': 'frame-close', onClick: p.onClose }), p.children as never, p.footer as never) }
 })
 vi.mock('../api', () => ({ dashboardsApi: {} }))
 

@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Textarea } from '@/components/ui/TextField'
 import { DashboardPlanTable } from '@/components/DashboardPlanTable'
 import { previewPath } from '@/utils/draftPreview'
 import { turnUsageText } from '@/utils/turnUsage'
@@ -65,98 +69,99 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
   }
 
   return (
-    <section className="card flex flex-col gap-2 p-3" aria-label={t('dashboards.ai.draft.title')} data-testid="ai-draft">
-      <h2 className="text-sm font-semibold text-ink">{t('dashboards.ai.draft.title')}</h2>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+    <Callout tone="magic" role="region" aria-label={t('dashboards.ai.draft.title')} data-testid="ai-draft">
+    <div className="flex flex-col gap-2">
+      <h2 className="text-subsection-title text-fg-neutral">{t('dashboards.ai.draft.title')}</h2>
+      <label className="flex flex-col gap-1 text-xs font-semibold text-fg-neutral">
         {draft.card ? t('dashboards.ai.draft.followLabel') : t('dashboards.ai.draft.label')}
-        <textarea
+        <Textarea
+          size="small"
           ref={field}
           rows={3}
           maxLength={MAX_DRAFT_CHARS}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="field w-full min-w-0 resize-y px-2.5 py-1.5 text-xs"
+          className="w-full min-w-0 resize-y"
           placeholder={draft.card ? t('dashboards.ai.draft.followPlaceholder') : t('dashboards.ai.draft.placeholder')}
           disabled={running}
           data-testid="ai-draft-text"
         />
       </label>
       <div className="flex flex-col gap-1">
-        <span className="text-xs text-slate-400">{t('dashboards.ai.draft.examples')}</span>
+        <span className="text-xs text-fg-neutral-muted">{t('dashboards.ai.draft.examples')}</span>
         <div className={`grid gap-2 ${chipGridClass(examples.length)}`} data-testid="ai-draft-examples">
           {examples.map((k) => (
-            <button key={k} type="button" className="btn btn-secondary h-auto min-h-8 min-w-0 justify-start whitespace-normal py-1.5 text-left text-xs" onClick={() => fill(k)} disabled={running} data-testid={`ai-draft-example-${k}`}>
+            <ActionButton key={k} variant="ghost" size="xsmall" className="h-auto min-h-8 rounded-lg px-2.5! text-xs! min-w-0 justify-start whitespace-normal bg-bg-layer-default text-left hover:bg-bg-layer-default-pressed" onClick={() => fill(k)} disabled={running} data-testid={`ai-draft-example-${k}`}>
               {t(`dashboards.ai.draft.example.${k}`)}
-            </button>
+            </ActionButton>
           ))}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" onClick={() => void draft.start(text)} disabled={running || text.trim() === ''} data-testid="ai-draft-run">
+        <ActionButton size="small" loading={running} onClick={() => void draft.start(text)} disabled={running || text.trim() === ''} data-testid="ai-draft-run">
           {draft.card ? t('dashboards.ai.draft.refine') : shown || draft.phase === 'failed' ? t('dashboards.ai.draft.again') : t('dashboards.ai.draft.run')}
-        </button>
-        <p className="text-xs text-slate-400">{t('dashboards.ai.draft.hint')}</p>
+        </ActionButton>
+        <p className="text-xs text-fg-neutral-muted">{t('dashboards.ai.draft.hint')}</p>
       </div>
-      {scopeCluster !== '*' && scopeCluster !== cluster && <p className="text-xs text-slate-400" data-testid="ai-draft-cluster">{t('dashboards.ai.draft.cluster', { cluster })}</p>}
+      {scopeCluster !== '*' && scopeCluster !== cluster && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-cluster">{t('dashboards.ai.draft.cluster', { cluster })}</p>}
 
       {running && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-fg-neutral">
           <p role="status" data-testid="ai-draft-progress">
             {draft.queued ? t('dashboards.ai.draft.queued') : t('dashboards.ai.draft.progress', { step: t(`dashboards.ai.draft.step.${draft.step}`), count: draft.count })}
           </p>
-          <button type="button" className="btn-row" onClick={draft.stop} data-testid="ai-draft-stop">{t('dashboards.ai.draft.stop')}</button>
+          <ActionButton size="xsmall" onClick={draft.stop} data-testid="ai-draft-stop">{t('dashboards.ai.draft.stop')}</ActionButton>
         </div>
       )}
 
       {draft.error && (
-        <div role="alert" className="text-xs text-notice-text-failed" data-testid="ai-draft-failed">
+        <div role="alert" className="text-xs text-fg-critical" data-testid="ai-draft-failed">
           <p>{t('dashboards.ai.draft.failed', { reason: draft.error })}</p>
           {draft.errorDetail && (
-            <details className="disclosure mt-1">
-              <summary className="px-2 py-1.5 text-xs">{t('dashboards.ai.draft.detail')}</summary>
-              <p className="px-2 pb-2 [overflow-wrap:anywhere]" data-testid="ai-draft-failed-detail">{draft.errorDetail}</p>
-            </details>
+            <Accordion title={t('dashboards.ai.draft.detail')} className="mt-1">
+              <p className="[overflow-wrap:anywhere]" data-testid="ai-draft-failed-detail">{draft.errorDetail}</p>
+            </Accordion>
           )}
         </div>
       )}
 
       {shown && (
         <div className="flex flex-col gap-2" data-testid="ai-draft-result">
-          {draft.say && <p className="text-sm text-ink [overflow-wrap:anywhere]" data-testid="ai-draft-say">{draft.say}</p>}
+          {draft.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-draft-say">{draft.say}</p>}
           {draft.plan && (
-            <details className="disclosure" open data-testid="ai-draft-plan">
-              <summary className="px-3 py-2 text-xs">{t('dashboards.ai.draft.plan')}</summary>
+            <Accordion title={t('dashboards.ai.draft.plan')} defaultOpen data-testid="ai-draft-plan">
               <DashboardPlanTable plan={draft.plan} />
-            </details>
+            </Accordion>
           )}
-          {!draft.card && <p className="text-xs text-slate-400" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}
-          {draft.card && draft.kept === true && <p className="text-xs text-slate-400" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
+          {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}
+          {draft.card && draft.kept === true && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
           {failing.length > 0 && (
-            <p className="text-xs text-slate-300 [overflow-wrap:anywhere]" data-testid="ai-draft-why">{t('dashboards.ai.draft.why', { count: failing.length, panels: failing.join(', ') })}</p>
+            <p className="text-xs text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-draft-why">{t('dashboards.ai.draft.why', { count: failing.length, panels: failing.join(', ') })}</p>
           )}
           {draft.cardReadFailed && (
-            <button type="button" className="btn-row" onClick={draft.reread} data-testid="ai-draft-reread">{t('dashboards.ai.draft.reread')}</button>
+            <ActionButton size="xsmall" onClick={draft.reread} data-testid="ai-draft-reread">{t('dashboards.ai.draft.reread')}</ActionButton>
           )}
           {failing.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" onClick={() => void draft.start(fitPanels(failing, (panels) => t('dashboards.ai.draft.dropFailed', { panels })))} data-testid="ai-draft-drop-failed">{t('dashboards.ai.draft.dropFailedButton')}</button>
+              <ActionButton size="small" onClick={() => void draft.start(fitPanels(failing, (panels) => t('dashboards.ai.draft.dropFailed', { panels })))} data-testid="ai-draft-drop-failed">{t('dashboards.ai.draft.dropFailedButton')}</ActionButton>
             </div>
           )}
           {draft.card && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" onClick={() => void draft.use(onUse)} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</button>
-              <a className="btn-row" href={previewPath(draft.card.id)} target="_blank" rel="noopener noreferrer" title={t('dashboards.ai.draft.previewTitle')} data-testid="ai-draft-preview">{t('dashboards.ai.draft.preview')}</a>
-              <button type="button" className="btn-row" onClick={() => void draft.discard()} data-testid="ai-draft-discard">{t('dashboards.ai.draft.discard')}</button>
+              <ActionButton size="small" onClick={() => void draft.use(onUse)} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
+              <LinkActionButton size="xsmall" href={previewPath(draft.card.id)} target="_blank" rel="noopener noreferrer" title={t('dashboards.ai.draft.previewTitle')} data-testid="ai-draft-preview">{t('dashboards.ai.draft.preview')}</LinkActionButton>
+              <ActionButton size="xsmall" onClick={() => void draft.discard()} data-testid="ai-draft-discard">{t('dashboards.ai.draft.discard')}</ActionButton>
             </div>
           )}
           {draft.sessionId && (
             <div>
-              <button type="button" className="btn-row" onClick={() => navigate('/ai-chat', { state: { session: draft.sessionId } })} data-testid="ai-draft-continue">{t('dashboards.ai.draft.continueChat')}</button>
+              <ActionButton size="xsmall" onClick={() => navigate('/ai-chat', { state: { session: draft.sessionId } })} data-testid="ai-draft-continue">{t('dashboards.ai.draft.continueChat')}</ActionButton>
             </div>
           )}
-          {usage && <p className="text-xs text-slate-400" title={usage.title} data-testid="ai-draft-usage">{usage.text}</p>}
+          {usage && <p className="text-xs text-fg-neutral-muted" title={usage.title} data-testid="ai-draft-usage">{usage.text}</p>}
         </div>
       )}
-    </section>
+    </div>
+    </Callout>
   )
 }

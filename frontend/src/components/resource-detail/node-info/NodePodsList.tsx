@@ -3,6 +3,10 @@ import { fmtPodAge } from '../detailFormat'
 import { useDetailLabel } from '../useDetailLabel'
 import { ResourceLink } from '../ResourceLink'
 import { PodsReadNote } from '../PodsReadNote'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { TextField } from '@/components/ui/TextField'
+import { Divider } from '@/components/ui/Divider'
 
 interface NodePodsListProps {
   podFilter: string
@@ -37,20 +41,20 @@ export default function NodePodsList({
     <InfoSection
       title={tr('nodes.detail.pods', 'Pods')}
       actions={
-        <input
-          type="text"
+        <TextField
+          size="small"
           value={podFilter}
           onChange={e => setPodFilter(e.target.value)}
           placeholder={dl('Filter...')}
-          className="field h-8 px-2 text-xs w-36"
+          className="w-36"
         />
       }
     >
       <PodsReadNote pods={{ unread, error }} list="Pods" />
       {unread ? null : (<>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs min-w-[640px] table-fixed">
-          <thead className="text-slate-400">
+        <Table size="dense" fixed className="min-w-[640px]">
+          <TableHead>
             <tr>
               <Th className="text-left py-2 w-[27%]">Name</Th>
               <Th className="text-left py-2 w-[15%]">Namespace</Th>
@@ -60,11 +64,11 @@ export default function NodePodsList({
               <Th className="text-left py-2 w-[17%]">IP</Th>
               <Th className="text-left py-2 w-[9%]">Age</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800">
+          </TableHead>
+          <TableBody>
             {pagedPods.map((pod: any) => (
-              <tr key={`${pod.namespace}-${pod.name}`} className="text-slate-200">
-                <td className="py-2 pr-2 font-medium text-ink"><span className="block truncate"><ResourceLink kind="Pod" name={pod.name} namespace={pod.namespace} /></span></td>
+              <tr key={`${pod.namespace}-${pod.name}`} className="text-fg-neutral">
+                <td className="py-2 pr-2 font-medium text-fg-neutral"><span className="block truncate"><ResourceLink kind="Pod" name={pod.name} namespace={pod.namespace} /></span></td>
                 <td className="py-2 pr-2"><span className="block truncate" title={pod.namespace}>{pod.namespace}</span></td>
                 <td className="py-2 pr-2">{pod.ready || '-'}</td>
                 <td className="py-2 pr-2"><span className="block truncate" title={pod.status || pod.phase || undefined}>{pod.status || pod.phase || '-'}</span></td>
@@ -73,15 +77,16 @@ export default function NodePodsList({
                 <td className="py-2 pr-2">{fmtPodAge(pod.created_at)}</td>
               </tr>
             ))}
-            {pagedPods.length === 0 && <tr><td colSpan={7} className="py-4 text-slate-400">{podFilter.trim() ? tr('common.noSearchResults', 'No results found.') : <Tx>None</Tx>}</td></tr>}
-          </tbody>
-        </table>
+            {pagedPods.length === 0 && <tr><td colSpan={7} className="py-4 text-fg-neutral-muted">{podFilter.trim() ? tr('common.noSearchResults', 'No results found.') : <Tx>None</Tx>}</td></tr>}
+          </TableBody>
+        </Table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1 border-t border-slate-800 mt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-neutral-muted mt-2">
+        <Divider tone="subtle" className="w-full" />
         <span>{filteredPods.length === 0 ? <Tx>None</Tx> : `${(podPage - 1) * pageSize + 1}-${Math.min(podPage * pageSize, filteredPods.length)} / ${filteredPods.length}`}</span>
         <div className="flex gap-2">
-          <button onClick={() => setPodPage(p => Math.max(1, p - 1))} disabled={podPage === 1} className="btn-row px-2 py-1"><Tx>Prev</Tx></button>
-          <button onClick={() => setPodPage(p => Math.min(totalPages, p + 1))} disabled={podPage >= totalPages} className="btn-row px-2 py-1"><Tx>Next</Tx></button>
+          <ActionButton onClick={() => setPodPage(p => Math.max(1, p - 1))} disabled={podPage === 1} size="xsmall"><Tx>Prev</Tx></ActionButton>
+          <ActionButton onClick={() => setPodPage(p => Math.min(totalPages, p + 1))} disabled={podPage >= totalPages} size="xsmall"><Tx>Next</Tx></ActionButton>
         </div>
       </div>
       </>)}

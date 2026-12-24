@@ -24,7 +24,7 @@ export function topResourcesNotRead(t: TFunction, read: {
 }): NotRead | null {
   if (read.loading && !read.answer) return null
   if (read.metricsUnavailable) {
-    return { summary: t('dashboard.metrics.unavailable', { defaultValue: 'Metrics server not available for this cluster' }), data: { metrics_unavailable: true } }
+    return { summary: t('dashboard.metrics.unavailable', { defaultValue: 'Metrics server not available for this cluster.' }), data: { metrics_unavailable: true } }
   }
   if (!read.failed) return null
   const reason = failureText(read.error)
@@ -56,7 +56,7 @@ export function nodeMetricsNotRead(t: TFunction, read: {
     return { summary: t('common.forbiddenEmpty', { defaultValue: 'You do not have permission to view {{resource}} in this cluster.', resource: forbiddenResourceFromUrl('/cluster/metrics/nodes') }), data: failureFields('node_metrics', read.error) }
   }
   if (read.unavailable && !read.hasData) {
-    return { summary: t('nodes.top.unavailable', { defaultValue: 'Metrics server not available for this cluster' }), data: { metrics_unavailable: true } }
+    return { summary: t('nodes.top.unavailable', { defaultValue: 'Metrics server not available for this cluster.' }), data: { metrics_unavailable: true } }
   }
   // an earlier answer with no rows kept nothing: the card says the usage is unavailable, so the chat says the read failed
   if (read.failure && read.hasData) {

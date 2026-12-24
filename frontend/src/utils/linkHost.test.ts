@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AIMarkdown } from '@/components/AIMarkdown'
@@ -75,7 +75,7 @@ describe('linkHost', () => {
   })
 })
 
-const HOST = (host: string) => `<span class="text-xs text-slate-400" data-testid="link-host"> (${host})</span>`
+const HOST = (host: string) => `<span class="text-xs text-fg-neutral-muted" data-testid="link-host"> (${host})</span>`
 
 describe.each([
   ['a chat answer', (md: string) => renderToStaticMarkup(createElement(ChatAnswerMarkdown, { content: md }))],
@@ -99,7 +99,7 @@ describe('an address the console did not write', () => {
   it('shows the host after the label beside the link', () => {
     atConsole()
     const html = renderToStaticMarkup(createElement(ExternalHttpLink, { url: 'https://prometheus.example.test/graph?g0.expr=up', children: 'Source query' }))
-    expect(html).toMatch(/^<span class="inline-flex items-center gap-1"><a href="https:\/\/prometheus\.example\.test\/graph\?g0\.expr=up" [^>]*>.*Source query<\/a><span class="text-xs text-slate-400" data-testid="link-host">\(prometheus\.example\.test\)<\/span><\/span>$/)
+    expect(html).toMatch(/^<span class="inline-flex items-center gap-1"><a href="https:\/\/prometheus\.example\.test\/graph\?g0\.expr=up" [^>]*>.*Source query<\/a><span class="text-xs text-fg-neutral-muted" data-testid="link-host">\(prometheus\.example\.test\)<\/span><\/span>$/)
   })
 
   it('a label that is the address adds nothing, and words not linked add nothing', () => {

@@ -6,8 +6,8 @@ vi.mock('../../strings', () => ({}))
 vi.mock('@/services/api/client', () => ({
   client: { post: async () => ({ data: { window: [0, 60, 60], reads: 2, notes: [], queries: [{ ref_id: 'A', before: 0.0001, after: 0.0004, delta: 0.0003, top: [{ series: 'x', before: 0.0001, after: 0.0004, delta: 0.0003, share: 1 }] }] } }) },
 }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (p: { children?: unknown; footer?: unknown }) => [p.children, p.footer] }))
-vi.mock('@/components/CustomDropdown', async () => {
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (p: { children?: unknown; footer?: unknown }) => [p.children, p.footer] }))
+vi.mock('@/components/ui/Select', async () => {
   const { createElement: h } = await import('react')
   return {
     default: (p:{ options: Array<{ value: string; label: string }>; value: string; testId?: string }) =>

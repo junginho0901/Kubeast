@@ -1,13 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, ChevronLeft, ChevronRight, Copy, Check, ArrowUpDown, X, Download } from 'lucide-react'
+import { Eye, ChevronLeft, ChevronRight, Copy, Check, X, Download } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
 import { copyText } from '@/utils/clipboard'
 import { saveCsv } from '@/utils/csv'
 import { searchCsvFile } from './searchCsv'
 import { SearchResult, SearchSortKey, compareResults } from './searchEngine'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { detailTarget } from '@/components/resource-detail/crDetail'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
 interface Props {
@@ -23,7 +28,7 @@ type SortKey = SearchSortKey
 type SortDir = 'asc' | 'desc'
 
 const ROW_HEIGHT = 40
-const HEADER_HEIGHT = 39
+const HEADER_HEIGHT = 41
 const PAGINATION_HEIGHT = 43
 const WARNING_HEIGHT = 42
 
@@ -95,12 +100,12 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
   const statusColor = (s: string) => {
     const lower = s.toLowerCase()
     if (['running', 'ready', 'active', 'bound', 'succeeded', 'available'].some(k => lower.includes(k)))
-      return 'text-emerald-400'
+      return 'text-fg-positive'
     if (['pending', 'waiting', 'creating'].some(k => lower.includes(k)))
-      return 'text-amber-400'
+      return 'text-fg-warning'
     if (['failed', 'error', 'crashloop', 'notready', 'terminating'].some(k => lower.includes(k)))
-      return 'text-red-400'
-    return 'text-slate-400'
+      return 'text-fg-critical'
+    return 'text-fg-neutral-muted'
   }
 
   if (results.length === 0) return null
@@ -108,103 +113,100 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
   return (
     <div ref={containerRef} data-list-card="" className="flex flex-col flex-1 min-h-0">
       {results.length > maxDisplay && (
-        <div className="callout callout-warning shrink-0 mb-2">
+        <Callout tone="warning" className="shrink-0 mb-2">
           {t('advancedSearch.tooManyResults', 'Found {{total}} results. Showing first {{max}}.', {
             total: results.length,
             max: maxDisplay,
           })}
-        </div>
+        </Callout>
       )}
 
-      <div className="flex-[0_1_auto] min-h-0 rounded-xl border border-hairline bg-slate-800 overflow-auto">
-        <table className="w-full text-sm min-w-[48rem] table-fixed">
-          <thead>
-            <tr className="bg-slate-800/95">
+      <div className="flex-[0_1_auto] min-h-0 rounded-xl border border-stroke-neutral-muted bg-bg-layer-default overflow-auto">
+        <Table minWidth="48rem" fixed>
+          <TableHead>
+            <tr className="bg-bg-layer-default/95">
               {columns.map(col => (
-                <th
+                <Th
                   key={col.key}
-                  className={`px-4 py-2.5 text-left text-xs font-semibold text-slate-400 cursor-pointer hover:text-slate-200 transition-colors ${col.className}`}
+                  className={`text-xs font-semibold ${col.className}`}
                   {...sortHead(col.key)}
+                  sort={sortKey === col.key ? sortDir : false}
                 >
-                  <SortButton className="flex items-center gap-1 [text-align:inherit]">
-                    {col.label}
-                    <ArrowUpDown className={`w-3 h-3 ${sortKey === col.key ? 'text-primary-400' : 'text-slate-600'}`} />
-                  </SortButton>
-                </th>
+                  {col.label}
+                </Th>
               ))}
-              <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-400 w-[6rem]">
+              <Th align="right" className="w-[6rem] text-xs font-semibold">
                 {t('advancedSearch.colActions', 'Actions')}
-              </th>
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-hairline">
+          </TableHead>
+          <TableBody>
             {pageItems.map((item, i) => {
               const globalIdx = safePage * pageSize + i
               return (
                 <tr
                   key={`${item.kind}-${item.namespace}-${item.name}-${i}`}
-                  className="hover:bg-slate-700/30 transition-colors h-[40px]"
+                  className="hover:bg-bg-neutral-weak/30 transition-colors h-[40px]"
                 >
                   <td className="px-4 py-2">
-                    <span className="badge badge-neutral">
-                      {item.kind}
-                    </span>
+                    <Badge>{item.kind}</Badge>
                   </td>
-                  <td className="px-4 py-2 font-medium text-ink truncate max-w-0">
+                  <td className="px-4 py-2 font-medium text-fg-neutral truncate max-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <button
+                      <LinkButton
                         onClick={() => openResult(item)}
-                        className="link-button truncate text-left"
+                        className="truncate text-left"
                       >
                         {item.name}
-                      </button>
-                      <button
+                      </LinkButton>
+                      <IconButton
+                        size="tiny"
                         onClick={() => void copyName(item.name, globalIdx)}
-                        className="btn-icon btn-small shrink-0"
+                        className="shrink-0"
+                        aria-label={t('advancedSearch.copyName', 'Copy name')}
                         title={notCopiedIdx === globalIdx ? t('common.copyFailed', 'Not copied: the browser did not take it. Select the text and copy it yourself.') : t('advancedSearch.copyName', 'Copy name')}
-                      >
-                        {copiedIdx === globalIdx ? <Check className="w-3 h-3 text-emerald-400" /> : notCopiedIdx === globalIdx ? <X className="w-3 h-3 text-red-400" /> : <Copy className="w-3 h-3" />}
-                      </button>
+                        icon={copiedIdx === globalIdx ? <Check className="w-3 h-3 text-fg-positive" /> : notCopiedIdx === globalIdx ? <X className="w-3 h-3 text-fg-critical" /> : <Copy className="w-3 h-3" />}
+                      />
                       {(copiedIdx === globalIdx || notCopiedIdx === globalIdx) && (
-                        <span role="status" data-testid="search-copy-result" className={`shrink-0 text-[10px] ${copiedIdx === globalIdx ? 'text-emerald-300' : 'text-red-400'}`}>
+                        <span role="status" data-testid="search-copy-result" className={`shrink-0 text-t1 ${copiedIdx === globalIdx ? 'text-fg-positive-contrast' : 'text-fg-critical'}`}>
                           {copiedIdx === globalIdx ? t('common.copied', 'Copied') : t('common.notCopied', 'Not copied')}
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-2 text-slate-400 truncate">
+                  <td className="px-4 py-2 text-fg-neutral-muted truncate">
                     {item.namespace && item.namespace !== '-' ? (
-                      <button
+                      <LinkButton
+                        tone="neutral"
                         onClick={() => openDetail({ kind: 'Namespace', name: item.namespace, rawJson: undefined })}
-                        className="link-button text-slate-400"
                       >
                         {item.namespace}
-                      </button>
+                      </LinkButton>
                     ) : '-'}
                   </td>
                   <td className={`px-4 py-2 font-medium ${statusColor(item.status ?? '-')}`}>
                     {item.status}
                   </td>
-                  <td className="px-4 py-2 text-slate-500">{item.age}</td>
+                  <td className="px-4 py-2 text-fg-neutral-subtle">{item.age}</td>
                   <td className="px-4 py-2 text-right">
-                    <button
+                    <ActionButton
+                      size="xsmall"
                       onClick={() => openResult(item)}
-                      className="btn-row"
+                      prefixIcon={<Eye className="w-3.5 h-3.5" />}
                     >
-                      <Eye className="w-3.5 h-3.5" />
                       {t('advancedSearch.detail', 'Detail')}
-                    </button>
+                    </ActionButton>
                   </td>
                 </tr>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Pagination */}
       <div className="shrink-0 flex flex-wrap gap-2 items-center justify-between pt-2 pl-1 pr-3" data-testid="search-pager">
-        <span className="text-xs text-slate-500" data-testid="search-page-info">
+        <span className="text-xs text-fg-neutral-subtle" data-testid="search-page-info">
           {t('common.paginationRange', {
             start: safePage * pageSize + 1,
             end: Math.min((safePage + 1) * pageSize, capped),
@@ -215,45 +217,46 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
         </span>
         <div className="flex flex-wrap items-center gap-2">
           {cut.length > 0 && (
-            <span className="text-xs text-amber-400" data-testid="search-csv-partial">
+            <span className="text-xs text-fg-warning" data-testid="search-csv-partial">
               {t('advancedSearch.csvPartial', { defaultValue: 'Only the first {{limit}} of {{types}} are in the file.', limit: cut[0].limit.toLocaleString('en-US'), types: cut.map((c) => c.type).join(', ') })}
             </span>
           )}
           {failed.length > 0 && (
-            <span className="text-xs text-amber-400" data-testid="search-csv-failed">
+            <span className="text-xs text-fg-warning" data-testid="search-csv-failed">
               {t('advancedSearch.csvFailed', { defaultValue: 'Not all of {{types}} is in the file: the read failed.', types: failed.join(', ') })}
             </span>
           )}
-          <button
-            type="button"
+          <ActionButton
+            size="xsmall"
             onClick={() => { const file = searchCsvFile(sorted, cut, failed); saveCsv(file.text, file.name) }}
-            className="btn-row"
             data-testid="search-csv"
+            prefixIcon={<Download className="w-3.5 h-3.5" />}
           >
-            <Download className="w-3.5 h-3.5" />
             {t('advancedSearch.downloadCsv', 'Download CSV')}
-          </button>
+          </ActionButton>
         </div>
         {/* list-pager-pages: the page buttons end clear of the floating chat button, as a list footer's do (index.css) */}
         <div className="list-pager-pages flex items-center gap-1">
-          <button
+          <ActionButton
+            size="xsmall"
             onClick={() => setPage(p => Math.max(0, p - 1))}
             disabled={safePage === 0}
             aria-label={t('common.prev', 'Previous')}
             title={t('common.prev', 'Previous')}
-            className="btn-row btn-field px-2 disabled:cursor-not-allowed"
+            className="px-2"
           >
             <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
+            size="xsmall"
             onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
             disabled={safePage >= totalPages - 1}
             aria-label={t('common.next', 'Next')}
             title={t('common.next', 'Next')}
-            className="btn-row btn-field px-2 disabled:cursor-not-allowed"
+            className="px-2"
           >
             <ChevronRight className="w-4 h-4" />
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>

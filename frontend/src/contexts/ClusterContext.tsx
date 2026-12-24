@@ -1,7 +1,7 @@
 // ClusterContext — the selected cluster as first-class app state (step 09).
 //
 // Source of truth is the URL query (?cluster=), so each browser tab can target
-// a different cluster independently (00-COMMON §2-7). Without it a tab keeps
+// a different cluster independently (00-COMMON 2-7). Without it a tab keeps
 // its own last choice. localStorage holds the last choice made in any tab: a
 // new tab starts from it, and a later change there by another tab does not
 // move this one (ClusterProvider). The selected id is mirrored into a module ref

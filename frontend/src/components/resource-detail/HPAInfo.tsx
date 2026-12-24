@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, KeyValueTags, ConditionsTable, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { useDetailLabel } from './useDetailLabel'
 import { ResourceLink } from './ResourceLink'
@@ -12,6 +12,7 @@ import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
 import { promString } from '@/utils/promString'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -38,13 +39,13 @@ export default function HPAInfo({ name, namespace }: Props) {
   useResourceDetailOverlay({ kind: 'HorizontalPodAutoscaler', name, namespace, describe: desc })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const scaleTargetRef = desc.scale_target_ref || {}
@@ -62,12 +63,12 @@ export default function HPAInfo({ name, namespace }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Current" value={currentReplicas} color={currentReplicas > 0 ? 'green' : 'default'} />
         <SummaryBadge label="Desired" value={desiredReplicas} color="default" />
         <SummaryBadge label="Min" value={minReplicas} color="default" />
         <SummaryBadge label="Max" value={maxReplicas} color="default" />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -105,35 +106,35 @@ export default function HPAInfo({ name, namespace }: Props) {
       {metricsSpec.length > 0 && (
         <InfoSection title="Metrics">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[600px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[600px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[20%]">Type</Th>
                   <Th className="text-left py-2 w-[25%]">Resource / Name</Th>
                   <Th className="text-left py-2 w-[25%]">Target</Th>
                   <Th className="text-left py-2 w-[30%]">Current</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {metricsSpec.map((m: any, idx: number) => {
                   const status = metricsStatus[idx] || m.current || {}
                   const targetStr = formatMetricTarget(m)
                   const currentStr = formatMetricCurrent(status)
 
                   return (
-                    <tr key={idx} className="text-slate-200">
+                    <tr key={idx} className="text-fg-neutral">
                       <td className="py-2 pr-2 align-top">{m.type || '-'}</td>
                       <td className="py-2 pr-2 align-top break-all whitespace-normal">
                         {m.resource_name || m.metric_name || '-'}
-                        {m.container && <span className="text-slate-400 ml-1">({m.container})</span>}
+                        {m.container && <span className="text-fg-neutral-muted ml-1">({m.container})</span>}
                       </td>
                       <td className="py-2 pr-2 align-top break-all whitespace-normal">{targetStr}</td>
                       <td className="py-2 pr-2 align-top break-all whitespace-normal">{currentStr}</td>
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -144,7 +145,7 @@ export default function HPAInfo({ name, namespace }: Props) {
           <div className="space-y-3">
             {behavior.scale_up && (
               <div>
-                <p className="text-xs text-slate-400 mb-1"><Tx>Scale up</Tx></p>
+                <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Scale up</Tx></p>
                 <div className="space-y-1">
                   {behavior.scale_up.stabilization_window_seconds != null && (
                     <InfoRow label="Stabilization window" value={`${behavior.scale_up.stabilization_window_seconds}s`} />
@@ -160,7 +161,7 @@ export default function HPAInfo({ name, namespace }: Props) {
             )}
             {behavior.scale_down && (
               <div>
-                <p className="text-xs text-slate-400 mb-1"><Tx>Scale down</Tx></p>
+                <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Scale down</Tx></p>
                 <div className="space-y-1">
                   {behavior.scale_down.stabilization_window_seconds != null && (
                     <InfoRow label="Stabilization window" value={`${behavior.scale_down.stabilization_window_seconds}s`} />
@@ -230,11 +231,11 @@ function HPAScalingHistory({ name, namespace }: { name: string; namespace: strin
   return (
     <PrometheusSection available={available} failure={available ? null : prometheusNotAnswering(error)} title="Scaling history (24h)">
       {series.length === 0 ? (
-        <div className="text-xs text-slate-500">
+        <div className="text-xs text-fg-neutral-subtle">
           <Tx>Requires kube-state-metrics with HPA series scraped.</Tx></div>
       ) : (
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-neutral-muted">
             <span><Tx text={rescales === 1 ? '1 rescale · {{samples}} samples' : '{{n}} rescales · {{samples}} samples'} values={{ n: rescales, samples: series.length }} /></span>
             <span className="font-mono"><Tx text="min {{min}} · max {{max}}" values={{ min: minReplicas, max: maxReplicas }} /></span>
           </div>

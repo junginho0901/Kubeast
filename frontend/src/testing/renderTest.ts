@@ -113,8 +113,12 @@ const live = vi.hoisted(() => {
   return { Node, document }
 })
 
-import { act, type ReactElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import SnackbarProvider from '@/components/ui/Snackbar'
+
+// a screen gets the snackbar from App
+const provided = (el: ReactElement) => createElement(SnackbarProvider, null, el)
 
 const node = (): FakeNode => new live.Node(1, 'DIV', live.document) as unknown as FakeNode
 const body = () => (live.document as { body: FakeNode }).body
@@ -149,7 +153,7 @@ function walk(at: FakeNode, pred: (n: FakeNode) => boolean, out: FakeNode[]) {
 export async function mount(el: ReactElement): Promise<Mounted> {
   const container = node()
   const root: Root = createRoot(container as unknown as Element)
-  await act(async () => { root.render(el) })
+  await act(async () => { root.render(provided(el)) })
   const findAll = (pred: (n: FakeNode) => boolean) => {
     const out: FakeNode[] = []
     walk(container, pred, out)
@@ -158,7 +162,7 @@ export async function mount(el: ReactElement): Promise<Mounted> {
   }
   return {
     container,
-    render: async (next) => { await act(async () => { root.render(next) }) },
+    render: async (next) => { await act(async () => { root.render(provided(next)) }) },
     text: () => container.textContent + body().textContent,
     find: (testId) => findAll((n) => n.attributes?.['data-testid'] === testId)[0] ?? null,
     findAll,

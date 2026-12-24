@@ -16,6 +16,7 @@ vi.mock('react-i18next', () => ({
   } }),
 }))
 
+import { ActionButton, type ActionButtonProps } from '@/components/ui/ActionButton'
 import { ChatColumns } from './ChatColumns'
 
 const sidebar = createElement('section', { 'data-history': 'kept' }, 'A conversation being renamed')
@@ -23,6 +24,8 @@ const messages = createElement('section', { 'data-answer': 'kept' }, 'An answer 
 const draw = () => fakeRender(() => ChatColumns({ sidebar, children: messages }))
 const toggle = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'chat-session-sidebar-toggle')[0]
 const panel = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'chat-session-sidebar-panel')[0]
+// the native button the shared part draws
+const native = (tree: unknown) => ActionButton(toggle(tree).props as ActionButtonProps)
 const press = (tree: unknown) => (toggle(tree).props.onClick as () => void)()
 
 afterEach(() => {
@@ -34,8 +37,9 @@ describe('conversation columns on a narrow window', () => {
   it('starts folded, with a named native button linked to the history panel', () => {
     const tree = draw()
     const button = toggle(tree)
-    expect(button.type).toBe('button')
-    expect(button.props.type).toBe('button')
+    expect(button.type).toBe(ActionButton)
+    expect(native(tree).type).toBe('button')
+    expect(native(tree).props.type).toBe('button')
     expect(button.props['aria-expanded']).toBe(false)
     expect(button.props['aria-controls']).toBe(panel(tree).props.id)
     expect(textsOf(button).join('')).toBe('Show conversations')
@@ -68,7 +72,7 @@ describe('conversation columns on a narrow window', () => {
   })
 
   it('uses native keyboard activation and the shared focus treatment, with a 40 px target', () => {
-    const button = toggle(draw())
+    const button = native(draw())
     expect(button.type).toBe('button')
     expect(button.props.disabled).toBeUndefined()
     expect(button.props.tabIndex).toBeUndefined()

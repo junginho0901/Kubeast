@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { layoutLengths, menuKeyDown, menuWindowOpen, NARROW_QUERY, pressClosesMenu, setMenuWindowOpen, showCurrentItem, SIDEBAR_BREAKPOINT_PX } from './narrowSidebar'
 
-// The folded sidebar's rules that need no page: the width it folds at (the query the browser is asked, read at 1023,
-// 1023.99 and 1024 px), the keys of the open menu (Escape closes and goes no further; Tab wraps inside it, with the real
+// The folded sidebar's rules that need no page: the width it folds at (the query the browser is asked, read at 767,
+// 767.99 and 768 px), the keys of the open menu (Escape closes and goes no further; Tab wraps inside it, with the real
 // keepTabIn; a key a list already took is left alone), which press closes it (a plain one on a link or a cluster), the
 // current entry scrolled to, the lengths the page reads and the flag outside layers read.
 
@@ -33,10 +33,10 @@ const key = (k: string, extra: Record<string, unknown> = {}) => ({
 })
 
 describe('the width the sidebar folds at', () => {
-  it('is narrow at 1023 and 1023.99 px and wide at 1024 px, by the query the browser is asked', () => {
-    expect(SIDEBAR_BREAKPOINT_PX).toBe(1024)
+  it('is narrow at 767 and 767.99 px and wide at 768 px, by the query the browser is asked', () => {
+    expect(SIDEBAR_BREAKPOINT_PX).toBe(768)
     const narrow = (w: number) => w < widthLimit()
-    expect([420, 800, 1023, 1023.99, 1024, 1280].map(narrow)).toEqual([true, true, true, true, false, false])
+    expect([420, 700, 767, 767.99, 768, 1280].map(narrow)).toEqual([true, true, true, true, false, false])
   })
 })
 
@@ -132,7 +132,8 @@ describe('the current entry as the menu opens', () => {
 })
 
 describe('the lengths the page reads', () => {
-  it('are a bar of 3.5rem and no sidebar width when narrow, 16rem and no bar when wide, none of either in a kiosk', () => {
+  it('are a bar of 3.5rem and no sidebar width when narrow, 16rem or the rail and no bar when wide, none of either in a kiosk', () => {
+    expect(layoutLengths(false, false, true)).toEqual({ bar: '0px', sidebar: '3.15rem' })
     expect([layoutLengths(true, false), layoutLengths(false, false), layoutLengths(true, true), layoutLengths(false, true)]).toEqual([
       { bar: '3.5rem', sidebar: '0px' },
       { bar: '0px', sidebar: '16rem' },

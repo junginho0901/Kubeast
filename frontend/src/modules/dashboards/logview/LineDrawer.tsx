@@ -1,8 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BarChart3, Copy, Filter, FilterX, X } from 'lucide-react'
+import { BarChart3, Copy, Filter, FilterX, X } from '@/components/ui/icons'
 
+import { Badge } from '@/components/ui/Badge'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { ListItem } from '@/components/ui/ListItem'
+import { Tabs } from '@/components/ui/Tabs'
 import type { LogSearchLine } from '@/services/api/types'
 import { formatTime } from '../zoneTime'
 import AskNote from '../ai/AskNote'
@@ -13,6 +18,7 @@ import { jsonFields, jsonText, labelFields, lineAsText, markSources, sourcesOf, 
 import type { Pick } from './facets'
 import { canTail } from './tail'
 import { valueStats } from './lineView'
+import { Divider } from '@/components/ui/Divider'
 
 type Tab = 'overview' | 'fields' | 'json'
 
@@ -63,31 +69,26 @@ export default function LineDrawer({ line, level, cluster, at, count, onMove, on
   }
   const tabs: Tab[] = json ? ['overview', 'fields', 'json'] : ['overview', 'fields']
   return (
-    <aside ref={host} tabIndex={-1} className={`${inline ? 'max-h-64' : 'max-h-[55%]'} min-h-0 shrink-0 overflow-auto border-t border-hairline pt-1 text-xs`} data-testid="logs-drawer" data-inline={inline ? 'true' : undefined} aria-label={t('dashboards.logView.drawer')} onKeyDown={onKey}>
-      <div className="mb-1 flex items-center gap-2">
-        <div role="tablist" className="tabs">
-          {tabs.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className="py-1 text-xs" data-testid={`logs-drawer-tab-${k}`} onClick={() => setTab(k)}>
-              {t(`dashboards.logView.tab.${k}`)}
-            </button>
-          ))}
-        </div>
-        <span className="text-slate-400">{t('dashboards.logView.position', { at: at + 1, count })}</span>
-        <button type="button" className="btn-icon ml-auto h-[24px] w-[24px]" aria-label={t('dashboards.logView.closeDrawer')} data-testid="logs-drawer-close" onClick={onClose}><X aria-hidden className="h-3 w-3" /></button>
+    <aside ref={host} tabIndex={-1} className={`${inline ? 'max-h-64' : 'max-h-[55%]'} min-h-0 shrink-0 scroll-pt-8 overflow-auto border-t border-stroke-neutral-muted pt-1 text-xs`} data-testid="logs-drawer" data-inline={inline ? 'true' : undefined} aria-label={t('dashboards.logView.drawer')} onKeyDown={onKey}>
+      <div className="sticky top-0 z-10 mb-1 flex items-center gap-2 bg-bg-layer-default">
+        <Tabs className="[&>button]:h-7" aria-label={t('dashboards.logView.drawer')} value={tab} onValueChange={setTab}
+          tabs={tabs.map((k) => ({ value: k, label: t(`dashboards.logView.tab.${k}`), testId: `logs-drawer-tab-${k}` }))} />
+        <span className="text-fg-neutral-muted">{t('dashboards.logView.position', { at: at + 1, count })}</span>
+        <IconButton size="tiny" className="ml-auto" aria-label={t('dashboards.logView.closeDrawer')} data-testid="logs-drawer-close" onClick={onClose} icon={<X aria-hidden className="h-3 w-3" />} />
       </div>
       {tab === 'overview' && (
         <div data-testid="logs-drawer-overview">
           <dl className="grid grid-cols-[max-content_1fr] gap-x-2">
-            <dt className="text-slate-400">{t('dashboards.logView.time')}</dt>
+            <dt className="text-fg-neutral-muted">{t('dashboards.logView.time')}</dt>
             <dd><time dateTime={line.ts}>{formatTime(line.ts)}</time></dd>
-            {level !== 'other' && <Fragment><dt className="text-slate-400">{t('dashboards.logView.field.level')}</dt><dd>{t(`dashboards.panel.logLevel.${level}`)}</dd></Fragment>}
-            {labelFields(line, 'other').map((f) => <Fragment key={f.name}><dt className="text-slate-400">{f.name}</dt><dd>{f.value}</dd></Fragment>)}
+            {level !== 'other' && <Fragment><dt className="text-fg-neutral-muted">{t('dashboards.logView.field.level')}</dt><dd>{t(`dashboards.panel.logLevel.${level}`)}</dd></Fragment>}
+            {labelFields(line, 'other').map((f) => <Fragment key={f.name}><dt className="text-fg-neutral-muted">{f.name}</dt><dd>{f.value}</dd></Fragment>)}
           </dl>
           <p className="mt-1 whitespace-pre-wrap font-mono [overflow-wrap:anywhere]">{line.line}</p>
           <div className="mt-1 flex gap-3">
-            <button type="button" className="link-button min-h-6" data-testid="logs-drawer-copy" onClick={() => copy(lineAsText(line))}><Copy aria-hidden className="mr-1.5 inline h-3 w-3" />{t('dashboards.logView.copyLine')}</button>
-            {canContext(line) && <button type="button" className="link-button min-h-6" aria-pressed={context} data-testid="logs-drawer-context" onClick={() => setContextFor(context ? null : key)}>{t('dashboards.logView.context')}</button>}
-            {canTail(line) && <button type="button" className="link-button min-h-6" data-testid="logs-drawer-follow" onClick={() => onFollow(line)}>{t('dashboards.logView.follow')}</button>}
+            <LinkButton className="min-h-6" data-testid="logs-drawer-copy" onClick={() => copy(lineAsText(line))}><Copy aria-hidden className="mr-1.5 inline h-3 w-3" />{t('dashboards.logView.copyLine')}</LinkButton>
+            {canContext(line) && <LinkButton className="min-h-6" pressed={context} data-testid="logs-drawer-context" onClick={() => setContextFor(context ? null : key)}>{t('dashboards.logView.context')}</LinkButton>}
+            {canTail(line) && <LinkButton className="min-h-6" data-testid="logs-drawer-follow" onClick={() => onFollow(line)}>{t('dashboards.logView.follow')}</LinkButton>}
           </div>
           {context && <ContextSection key={key} line={line} cluster={cluster} />}
           <div className="mt-1" key={`ai-${key}`}>
@@ -97,14 +98,14 @@ export default function LineDrawer({ line, level, cluster, at, count, onMove, on
       )}
       {tab === 'fields' && (
         <ul data-testid="logs-drawer-fields">
-          {fields.length === 0 && <li className="text-slate-400">{t('dashboards.logView.noFields')}</li>}
+          {fields.length === 0 && <li className="text-fg-neutral-muted">{t('dashboards.logView.noFields')}</li>}
           {fields.map((f) => <FieldRow key={`${f.source ?? ""}:${f.name}`} f={f} onPick={onPick} stats={lines && levels ? { lines, levels } : undefined} />)}
         </ul>
       )}
       {tab === 'json' && json && (
         <div>
           <pre className="whitespace-pre-wrap font-mono [overflow-wrap:anywhere]" data-testid="logs-drawer-json">{json}</pre>
-          <button type="button" className="link-button min-h-6" onClick={() => copy(json)}><Copy aria-hidden className="mr-1.5 inline h-3 w-3" />{t('dashboards.logView.copyJson')}</button>
+          <LinkButton className="min-h-6" onClick={() => copy(json)}><Copy aria-hidden className="mr-1.5 inline h-3 w-3" />{t('dashboards.logView.copyJson')}</LinkButton>
         </div>
       )}
     </aside>
@@ -116,24 +117,24 @@ function FieldRow({ f, onPick, stats }: { f: LineField; onPick: (p: Pick) => voi
   const [showStats, setShowStats] = useState(false)
   const counted = useMemo(() => (showStats && stats && f.field ? valueStats(stats.lines, stats.levels, f.field) : null), [showStats, stats, f.field])
   return (
-    <li className="flex flex-wrap items-start gap-1 border-t border-hairline py-0.5 first:border-t-0" data-testid="logs-drawer-field">
-      <span className="w-28 shrink-0 truncate text-slate-400" title={f.name}>{f.name}</span>
-      {f.source && <span className="badge badge-neutral shrink-0 px-1 py-0 text-[10px]" data-testid="logs-field-source" data-source={f.source}>{t(`dashboards.logView.source.${f.source}`)}</span>}
+    <li className="flex flex-wrap items-start gap-1 border-t border-stroke-neutral-muted py-0.5 first:border-t-0" data-testid="logs-drawer-field">
+      <span className="w-28 shrink-0 truncate text-fg-neutral-muted" title={f.name}>{f.name}</span>
+      {f.source && <Badge className="shrink-0 px-1 py-0 text-t1" data-testid="logs-field-source" data-source={f.source}>{t(`dashboards.logView.source.${f.source}`)}</Badge>}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{f.value}</span>
       {f.field && (
         <>
-          <button type="button" className="btn-icon h-[24px] w-[24px]" aria-label={t('dashboards.logView.keepValue', { name: f.name })} data-testid="logs-field-keep" onClick={() => onPick({ field: f.field!, value: f.value, mode: 'include' })}><Filter aria-hidden className="h-3 w-3" /></button>
-          <button type="button" className="btn-icon h-[24px] w-[24px]" aria-label={t('dashboards.logView.dropField', { name: f.name })} data-testid="logs-field-drop" onClick={() => onPick({ field: f.field!, value: f.value, mode: 'exclude' })}><FilterX aria-hidden className="h-3 w-3" /></button>
+          <IconButton size="tiny" aria-label={t('dashboards.logView.keepValue', { name: f.name })} data-testid="logs-field-keep" onClick={() => onPick({ field: f.field!, value: f.value, mode: 'include' })} icon={<Filter aria-hidden className="h-3 w-3" />} />
+          <IconButton size="tiny" aria-label={t('dashboards.logView.dropField', { name: f.name })} data-testid="logs-field-drop" onClick={() => onPick({ field: f.field!, value: f.value, mode: 'exclude' })} icon={<FilterX aria-hidden className="h-3 w-3" />} />
         </>
       )}
       {stats && f.field && (
-        <button type="button" className="btn-icon h-[24px] w-[24px]" aria-label={t('dashboards.logView.fieldStats', { name: f.name })} aria-pressed={showStats} data-testid="logs-field-stats" onClick={() => setShowStats((v) => !v)}><BarChart3 aria-hidden className="h-3 w-3" /></button>
+        <IconButton size="tiny" aria-label={t('dashboards.logView.fieldStats', { name: f.name })} pressed={showStats} data-testid="logs-field-stats" onClick={() => setShowStats((v) => !v)} icon={<BarChart3 aria-hidden className="h-3 w-3" />} />
       )}
-      <button type="button" className="btn-icon h-[24px] w-[24px]" aria-label={t('dashboards.logView.copyValue', { name: f.name })} data-testid="logs-field-copy" onClick={() => copy(f.value)}><Copy aria-hidden className="h-3 w-3" /></button>
+      <IconButton size="tiny" aria-label={t('dashboards.logView.copyValue', { name: f.name })} data-testid="logs-field-copy" onClick={() => copy(f.value)} icon={<Copy aria-hidden className="h-3 w-3" />} />
       {counted && (
-        <ul className="basis-full pl-28 text-slate-300" data-testid="logs-field-stats-list">
+        <ul className="basis-full pl-28 text-fg-neutral" data-testid="logs-field-stats-list">
           {counted.values.map((v) => <li key={v.value} className="flex gap-2"><span className="w-10 shrink-0 text-right">{v.count}</span><span className="min-w-0 [overflow-wrap:anywhere]">{v.value}</span></li>)}
-          <li className="text-slate-400">{t('dashboards.logView.fieldStatsOf', { count: counted.of, total: stats?.lines.length ?? 0 })}{counted.more > 0 ? ` ${t('dashboards.logView.fieldStatsMore', { count: counted.more })}` : ''}</li>
+          <li className="text-fg-neutral-muted">{t('dashboards.logView.fieldStatsOf', { count: counted.of, total: stats?.lines.length ?? 0 })}{counted.more > 0 ? ` ${t('dashboards.logView.fieldStatsMore', { count: counted.more })}` : ''}</li>
         </ul>
       )}
     </li>
@@ -161,20 +162,23 @@ function ContextSection({ line, cluster }: { line: LogSearchLine; cluster?: stri
     // one read per press: the line it was pressed on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  if (read.status === 'loading') return <p className="mt-1 text-slate-400">{t('dashboards.logView.loading')}</p>
-  if (read.status === 'failed') return <p className="mt-1 text-slate-300" role="status" data-testid="logs-context-failed">{t('dashboards.logView.contextFailed')}</p>
+  if (read.status === 'loading') return <p className="mt-1 text-fg-neutral-muted">{t('dashboards.logView.loading')}</p>
+  if (read.status === 'failed') return <p className="mt-1 text-fg-neutral-muted" role="status" data-testid="logs-context-failed">{t('dashboards.logView.contextFailed')}</p>
   const { before, after, line: anchor, cut } = read.rows
   const row = (l: LogSearchLine, key: string, here = false) => (
-    <li key={key} className="list-row block px-1 py-0.5 font-mono text-xs [overflow-wrap:anywhere]" aria-current={here ? 'true' : undefined} data-testid="logs-context-line" data-anchor={here}>
-      <time dateTime={l.ts} className="mr-1 text-slate-400">{formatTime(l.ts)}</time>{l.line}
+    <li key={key}>
+      <ListItem className="px-1 py-0.5 font-mono text-xs [overflow-wrap:anywhere]" selected={here} data-testid="logs-context-line" data-anchor={here}>
+        <time dateTime={l.ts} className="mr-1 text-fg-neutral-muted">{formatTime(l.ts)}</time>{l.line}
+      </ListItem>
     </li>
   )
   return (
-    <ol className="mt-1 space-y-0.5 border-t border-hairline pt-1" data-testid="logs-context">
+    <ol className="mt-1 space-y-0.5" data-testid="logs-context">
+      <Divider className="mb-1" />
       {before.map((l, i) => row(l, `b${i}`))}
       {row(anchor, 'a', true)}
       {after.map((l, i) => row(l, `n${i}`))}
-      {cut && <li className="text-slate-400">{t('dashboards.logView.contextCut')}</li>}
+      {cut && <li className="text-fg-neutral-muted">{t('dashboards.logView.contextCut')}</li>}
     </ol>
   )
 }

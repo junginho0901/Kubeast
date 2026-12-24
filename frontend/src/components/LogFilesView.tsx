@@ -7,8 +7,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStickyScroll } from '@/components/logs/useStickyScroll'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw, Radio } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
+import { RefreshCw, Radio } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import Select from '@/components/ui/Select'
 import { api } from '@/services/api'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { liveSessionEndText } from '@/utils/liveSessionEnd'
@@ -27,7 +29,6 @@ export type LogSource = 'stdout' | 'files' | 'search'
 export function LogSourceToggle({
   value,
   onChange,
-  size = 'md',
   sources = ['stdout', 'files'],
 }: {
   value: LogSource
@@ -36,32 +37,20 @@ export function LogSourceToggle({
   sources?: LogSource[]
 }) {
   const { t } = useTranslation()
-  const item = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm'
   const labels: Record<LogSource, string> = {
     stdout: t('clusterView.logFiles.sourceStdout', 'Container output'),
     files: t('clusterView.logFiles.sourceFiles', 'Log files'),
     search: t('clusterView.logSearch.source', 'Search history'),
   }
-  const options = sources.map((v) => ({ v, label: labels[v] }))
   return (
-    <div
-      role="group"
+    <SegmentedControl
+      activation="manual"
       aria-label={t('clusterView.logFiles.sourceLabel', 'Log source')}
-      className="seg max-w-full"
-    >
-      {options.map((o) => (
-        <button
-          key={o.v}
-          type="button"
-          data-testid={`log-source-${o.v}`}
-          aria-pressed={value === o.v}
-          onClick={() => onChange(o.v)}
-          className={`${item} whitespace-nowrap focus-visible:outline-2 focus-visible:outline-(--ui-focus)`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+      className="max-w-full"
+      value={value}
+      onValueChange={onChange}
+      options={sources.map((v) => ({ value: v, label: labels[v], testId: `log-source-${v}` }))}
+    />
   )
 }
 
@@ -165,7 +154,7 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
         else if (why.kind === 'session') setStreamNote(liveSessionEndText(t, why.code))
         else if (why.kind === 'limit') setStreamNote(followLimitText(t, why.reason))
         else {
-          const reason = why.reason || t('clusterView.logs.streamError', 'An error occurred while streaming logs.')
+          const reason = why.reason || t('clusterView.logs.streamError', 'Could not stream the logs. Open them again.')
           setStreamNote(t('clusterView.logFiles.streamFailed', 'Following stopped: {{reason}}', { reason }))
         }
       },
@@ -187,27 +176,26 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
   useStickyScroll(outputRef, `${streamText.length}:${follow}:${content.data?.content?.length ?? 0}`, { paused, pause, resume })
 
   const sm = size === 'sm'
-  const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm'
   const labelFor = (text: string) => (sm ? undefined : text)
 
   let body: string
-  if (list.isLoading) body = t('clusterView.logFiles.loadingList', 'Loading files...')
+  if (list.isLoading) body = t('clusterView.logFiles.loadingList', 'Loading files…')
   else if (list.isError) body = errorText(list.error)
   else if (files.length === 0)
     body = t('clusterView.logFiles.noFiles', 'No files at the configured paths: {{patterns}}', {
       patterns: (list.data?.patterns ?? []).join(', '),
     })
-  else if (follow) body = streamText || t('clusterView.logFiles.waiting', 'Waiting for new lines...')
-  else if (content.isFetching) body = t('clusterView.logFiles.loadingContent', 'Reading file...')
+  else if (follow) body = streamText || t('clusterView.logFiles.waiting', 'Waiting for new lines…')
+  else if (content.isFetching) body = t('clusterView.logFiles.loadingContent', 'Reading file…')
   else if (content.isError) body = errorText(content.error)
   else body = content.data?.content || t('clusterView.logFiles.emptyFile', 'The file is empty.')
 
   return (
     <div className={sm ? 'min-w-0 space-y-2' : 'flex min-h-0 min-w-0 flex-col h-full'}>
-      <div className={sm ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap items-end gap-4 pb-4 shrink-0 border-b border-slate-700'}>
+      <div className={sm ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap items-end gap-4 pb-4 shrink-0 border-b border-stroke-neutral-subtle'}>
         {leading}
-        <CustomDropdown
-          size={sm ? 'sm' : 'md'}
+        <Select
+          size={sm ? 'xsmall' : 'small'}
           className={sm ? 'w-56' : 'w-[320px] max-w-full'}
           label={labelFor(t('clusterView.logFiles.fileLabel', 'File'))}
           testId="logfile-select"
@@ -217,8 +205,8 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
           placeholder="—"
           options={files.map((f) => ({ value: f.path, label: f.path }))}
         />
-        <CustomDropdown
-          size={sm ? 'sm' : 'md'}
+        <Select
+          size={sm ? 'xsmall' : 'small'}
           className={sm ? 'w-28' : 'min-w-[130px]'}
           label={labelFor(t('clusterView.logFiles.linesLabel', 'Lines'))}
           testId="logfile-lines"
@@ -230,45 +218,44 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
           }))}
         />
         <div>
-          {!sm && <span className="block text-xs font-semibold text-slate-400 mb-1 invisible">.</span>}
+          {!sm && <span className="block text-xs font-semibold text-fg-neutral-muted mb-1 invisible">.</span>}
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <ActionButton
+              size={sm ? 'xsmall' : 'small'}
               data-testid="logfile-follow"
-              aria-pressed={follow}
+              pressed={follow}
               disabled={!path}
               onClick={() => {
                 setStreamNote(null)
                 setFollow((f) => !f)
               }}
-              className={`btn btn-secondary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
+              prefixIcon={<Radio className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${follow ? 'animate-pulse motion-reduce:animate-none' : ''}`} />}
             >
-              <Radio className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${follow ? 'animate-pulse motion-reduce:animate-none' : ''}`} />
               {t('clusterView.logFiles.follow', 'Follow')}
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
+              size={sm ? 'xsmall' : 'small'}
               data-testid="logfile-refresh"
               disabled={!path || follow || content.isFetching}
+              loading={content.isFetching}
               onClick={() => {
                 setStreamNote(null)
                 void list.refetch()
                 void content.refetch()
               }}
-              className={`btn btn-secondary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
+              prefixIcon={<RefreshCw className={sm ? 'w-3 h-3' : 'w-4 h-4'} />}
             >
-              <RefreshCw className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${content.isFetching ? 'animate-spin' : ''}`} />
               {t('clusterView.logFiles.refresh', 'Refresh')}
-            </button>
+            </ActionButton>
           </div>
         </div>
       </div>
-      <p className={`text-xs text-slate-500 ${sm ? '' : 'mt-3'}`}>
+      <p className={`text-xs text-fg-neutral-subtle ${sm ? '' : 'mt-3'}`}>
         {t('clusterView.logFiles.notice', 'File contents are shown as they are, without masking. Each read is recorded in the audit log.')}
         {!follow && content.data?.truncated ? ` ${t('clusterView.logFiles.truncated', 'The output is large; only its end is shown.')}` : ''}
         {streamNote ? ` ${streamNote}` : ''}
         {follow && reconnecting ? (
-          <span data-testid="logfile-reconnecting" className="text-notice-text-reconnecting">{` ${t('clusterView.logFiles.reconnecting', 'The connection dropped; reconnecting and going on after the last line shown...')}`}</span>
+          <span data-testid="logfile-reconnecting" className="text-fg-neutral-subtle">{` ${t('clusterView.logFiles.reconnecting', 'The connection dropped; reconnecting and going on after the last line shown…')}`}</span>
         ) : null}
       </p>
       <div
@@ -278,9 +265,9 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
         tabIndex={0}
         className={`${
           sm
-            ? 'bg-slate-900 border border-hairline rounded-xl p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto'
-            : 'flex-1 min-h-0 bg-slate-900 border border-hairline rounded-xl p-4 mt-3 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto'
-        } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400`}
+            ? 'bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl p-3 font-mono text-xs text-fg-neutral max-h-[400px] overflow-auto'
+            : 'flex-1 min-h-0 bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl p-4 mt-3 font-mono text-sm text-fg-neutral overflow-x-auto overflow-y-auto'
+        } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring`}
       >
         <pre className={sm ? 'whitespace-pre-wrap break-all' : 'whitespace-pre-wrap wrap-break-word'}>{body}</pre>
       </div>

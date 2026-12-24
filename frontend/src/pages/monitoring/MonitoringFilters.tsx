@@ -1,23 +1,21 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Search, Check } from 'lucide-react'
-import { useDismiss } from '@/hooks/useDismiss'
+import { FieldButton } from '@/components/ui/FieldButton'
+import { Menu, MenuItem } from '@/components/ui/Menu'
+import { SearchInput } from '@/components/ui/SearchInput'
 
-// The list search box of both tabs (the list pages' h-12 style); it narrows the rows by name. className places it: on
+// The list search box of both tabs; it narrows the rows by name. className places it: on
 // its own line (the default) or in a row of controls.
 export function MonitoringSearch({ value, onChange, placeholder, testId, className = 'mb-4' }: { value: string; onChange: (next: string) => void; placeholder: string; testId: string; className?: string }) {
   return (
-    <div className={`relative ${className}`}>
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-      <input
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        data-testid={testId}
-        className="field w-full pl-10 pr-4"
-      />
-    </div>
+    <SearchInput size="small"
+      value={value}
+      onValueChange={onChange}
+      aria-label={placeholder}
+      placeholder={placeholder}
+      data-testid={testId}
+      className={`w-full ${className}`}
+    />
   )
 }
 
@@ -38,9 +36,7 @@ interface NamespaceFilterProps {
 export function NamespaceFilter({ namespaces, value, onChange }: NamespaceFilterProps) {
   const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  useDismiss(isOpen, containerRef, setIsOpen)
+  const buttonRef = useRef<HTMLButtonElement>(null)
 
   const label =
     value === ''
@@ -50,69 +46,38 @@ export function NamespaceFilter({ namespaces, value, onChange }: NamespaceFilter
         : value
 
   return (
-    <div className="relative w-full md:w-64 shrink-0" ref={containerRef}>
-        <button
-          type="button"
-          onClick={() => setIsOpen(!isOpen)}
-          aria-expanded={isOpen}
-          data-testid="monitoring-namespace"
-          aria-label={`${t('monitoring.namespace.label')}: ${label}`}
-          title={t('monitoring.namespace.label')}
-          className="field w-full flex items-center gap-2 justify-between"
+    <div className="w-full md:w-64 shrink-0">
+      <FieldButton
+        ref={buttonRef}
+        size="small"
+        open={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+        data-testid="monitoring-namespace"
+        aria-label={`${t('monitoring.namespace.label')}: ${label}`}
+        title={t('monitoring.namespace.label')}
+        value={label}
+      />
+      {isOpen && (
+        <Menu
+          aria-label={t('monitoring.namespace.label')}
+          anchorRef={buttonRef}
+          onClose={() => setIsOpen(false)}
+          className="w-64 max-h-[200px]"
         >
-          <span className="text-sm font-medium truncate min-w-0">{label}</span>
-          <ChevronDown
-            className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${
-              isOpen ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-
-        {isOpen && (
-          <div className="menu absolute top-full left-0 mt-2 w-full z-100 max-h-[200px] overflow-y-auto">
-            <button
-              onClick={() => {
-                onChange('')
-                setIsOpen(false)
-              }}
-              className="menu-item"
-            >
-              <span className={value === '' ? 'font-bold' : 'font-normal'}>
-                {t('monitoring.namespace.placeholder')}
-              </span>
-              {value === '' && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
-            </button>
-            <button
-              onClick={() => {
-                onChange('all')
-                setIsOpen(false)
-              }}
-              className="menu-item"
-            >
-              <span className={value === 'all' ? 'font-bold' : 'font-normal'}>
-                {t('monitoring.namespace.all')}
-              </span>
-              {value === 'all' && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
-            </button>
-            {Array.isArray(namespaces) &&
-              namespaces.map((ns) => (
-                <button
-                  key={ns.name}
-                  data-testid={`monitoring-namespace-opt-${ns.name}`}
-                  onClick={() => {
-                    onChange(ns.name)
-                    setIsOpen(false)
-                  }}
-                  className="menu-item"
-                >
-                  <span className={`min-w-0 break-all ${value === ns.name ? 'font-bold' : 'font-normal'}`}>
-                    {ns.name}
-                  </span>
-                  {value === ns.name && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
-                </button>
-              ))}
-          </div>
-        )}
+          <MenuItem checked={value === ''} onSelect={() => onChange('')}>
+            {t('monitoring.namespace.placeholder')}
+          </MenuItem>
+          <MenuItem checked={value === 'all'} onSelect={() => onChange('all')}>
+            {t('monitoring.namespace.all')}
+          </MenuItem>
+          {Array.isArray(namespaces) &&
+            namespaces.map((ns) => (
+              <MenuItem key={ns.name} testId={`monitoring-namespace-opt-${ns.name}`} checked={value === ns.name} onSelect={() => onChange(ns.name)}>
+                {ns.name}
+              </MenuItem>
+            ))}
+        </Menu>
+      )}
     </div>
   )
 }

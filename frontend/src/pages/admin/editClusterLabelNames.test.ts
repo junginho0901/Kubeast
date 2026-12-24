@@ -8,7 +8,7 @@ vi.mock('@/services/api/clusters', async (original) => {
 })
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 // the window's own frame (focus, portal) is not what this test holds: the fake page has no focus search
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: (p: { children?: unknown }) => p.children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: (p: { children?: unknown }) => p.children }))
 
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'

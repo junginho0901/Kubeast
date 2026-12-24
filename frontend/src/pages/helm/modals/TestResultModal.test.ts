@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -22,7 +22,7 @@ vi.mock('@tanstack/react-query', async (original) => ({
     return { isPending: false, mutate: () => {} }
   },
 }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 const aiContext = vi.fn()
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (snapshot: unknown) => aiContext(snapshot) }))
 

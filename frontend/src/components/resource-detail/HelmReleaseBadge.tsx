@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom'
-import { Package, ArrowUpRight } from 'lucide-react'
+import { Package, ArrowUpRight } from '@/components/ui/icons'
+import { Badge } from '@/components/ui/Badge'
+import { TagGroup } from '@/components/ui/TagGroup'
 import { useDetailLabel } from './useDetailLabel'
 import { extractHelmRelease } from './utils'
 
@@ -13,17 +14,16 @@ export function HelmReleaseBadge({ rawJson }: { rawJson: Record<string, unknown>
   if (!rel) return null
   const to = `/helm/releases/${encodeURIComponent(rel.namespace)}/${encodeURIComponent(rel.name)}`
   return (
-    <Link
+    <Badge
       to={to}
-      className="mt-1.5 inline-flex min-h-6 max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-primary-400 hover:bg-slate-700"
+      tone="brand"
+      wrap
+      className="mt-1.5 flex-wrap gap-1.5"
       title={dl('Helm release {{release}}', { release: `${rel.namespace}/${rel.name}` })}
+      icon={<Package />}
     >
-      <Package className="w-3 h-3 shrink-0" />
-      <span>Helm</span>
-      <span className="font-medium break-all">{rel.name}</span>
-      <span>·</span>
-      <span className="text-slate-400 break-all">{rel.namespace}</span>
+      <TagGroup size="t2" items={[{ label: <>Helm <span className="font-medium">{rel.name}</span></>, tone: 'brand' }, { label: rel.namespace }]} />
       <ArrowUpRight className="w-3 h-3 shrink-0" />
-    </Link>
+    </Badge>
   )
 }

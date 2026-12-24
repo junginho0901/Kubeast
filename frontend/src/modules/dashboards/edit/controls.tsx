@@ -1,6 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
-import CustomDropdown, { type DropdownOption } from '@/components/CustomDropdown'
+import Select, { type SelectOption, type SelectProps } from '@/components/ui/Select'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { Switch } from '@/components/ui/Switch'
 import type { FieldIds } from './fields'
 
 // The editor's choosing parts, which take the place of the browser's select, checkbox and radio: a dropdown in the
@@ -19,11 +21,11 @@ export interface Choice {
 }
 
 /** A choice of a few, as a dropdown: the form's `Field` names it and describes it through `ids`. */
-export function FieldSelect({ ids, value, onChange, options, disabled, testId, placeholder, ariaLabel }: { ids?: Partial<FieldIds>; value: string; onChange: (value: string) => void; options: Choice[]; disabled?: boolean; testId?: string; placeholder?: string; ariaLabel?: string }) {
-  const list: DropdownOption[] = options.map((o) => ({ value: o.value, label: o.label, listHint: o.hint, swatch: o.swatch, disabled: o.disabled, testId: o.testId }))
+export function FieldSelect({ ids, value, onChange, options, disabled, testId, placeholder, ariaLabel, size = 'medium' }: { ids?: Partial<FieldIds>; value: string; onChange: (value: string) => void; options: Choice[]; disabled?: boolean; testId?: string; placeholder?: string; ariaLabel?: string; size?: SelectProps['size'] }) {
+  const list: SelectOption[] = options.map((o) => ({ value: o.value, label: o.label, listHint: o.hint, swatch: o.swatch, disabled: o.disabled, testId: o.testId }))
   return (
-    <CustomDropdown
-      size="sm"
+    <Select
+      size={size}
       options={list}
       value={value}
       onChange={onChange}
@@ -40,49 +42,10 @@ export function FieldSelect({ ids, value, onChange, options, disabled, testId, p
 
 /** A yes-or-no choice: a switch with its words, pressed on or off. */
 export function Toggle({ on, onChange, children, hint, disabled, testId }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode; hint?: ReactNode; disabled?: boolean; testId?: string }) {
-  const hintId = useId()
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-describedby={hint ? hintId : undefined}
-        disabled={disabled}
-        onClick={() => onChange(!on)}
-        className="inline-flex min-h-6 items-center gap-2 text-left text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-        data-testid={testId}
-      >
-        <span className="switch"><span /></span>
-        <span>{children}</span>
-      </button>
-      {hint && <p id={hintId} className="pl-11 text-xs text-slate-400">{hint}</p>}
-    </div>
-  )
+  return <Switch checked={on} onCheckedChange={onChange} label={children} hint={hint} disabled={disabled} data-testid={testId} />
 }
 
 /** One of a few choices as buttons side by side, the chosen one pressed. */
 export function Segmented({ value, onChange, options, label, disabled, testId }: { value: string; onChange: (value: string) => void; options: Choice[]; label: string; disabled?: boolean; testId?: string }) {
-  const descId = useId()
-  // each choice's one-line description is on the button's title for the mouse and read out for the keyboard with the group
-  const described = options.some((o) => o.hint)
-  return (
-    <div role="group" aria-label={label} aria-describedby={described ? descId : undefined} className="seg w-fit max-w-full shrink-0" data-testid={testId}>
-      {described && <span id={descId} className="sr-only">{options.filter((o) => o.hint).map((o) => `${o.label}: ${o.hint}`).join('. ')}</span>}
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          disabled={disabled || o.disabled}
-          title={o.hint}
-          onClick={() => onChange(o.value)}
-          className="min-h-7 text-xs disabled:opacity-50"
-          data-testid={o.testId}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <SegmentedControl value={value} onValueChange={onChange} options={options} aria-label={label} disabled={disabled} data-testid={testId} className="w-fit max-w-full shrink-0" />
 }

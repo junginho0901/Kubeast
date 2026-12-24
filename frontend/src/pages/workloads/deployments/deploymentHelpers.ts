@@ -4,6 +4,7 @@
 // 모두 순수 함수 (외부 상태 의존 X). watch event 정규화는 deploymentWatchNormalize.ts.
 
 import type { DeploymentInfo } from '@/services/api'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export type SortKey = null | 'name' | 'ready' | 'updated' | 'available' | 'status' | 'image' | 'age'
 
@@ -34,13 +35,13 @@ export function deploymentStatusOf(conditions: unknown): { status: string; reaso
 type ReplicaCounts = { replicas?: number | null; available_replicas?: number | null }
 const noneAvailable = (c?: ReplicaCounts) => !!c && (c.replicas ?? 0) > 0 && (c.available_replicas ?? 0) === 0
 
-export function getDeploymentStatusColor(status: string, counts?: ReplicaCounts): string {
-  if (noneAvailable(counts)) return 'badge-error'
+export function getDeploymentStatusColor(status: string, counts?: ReplicaCounts): Tone {
+  if (noneAvailable(counts)) return 'critical'
   const lower = String(status || '').toLowerCase()
-  if (lower.includes('unavailable') || lower.includes('failed')) return 'badge-error'
-  if (lower.includes('healthy') || lower.includes('available')) return 'badge-success'
-  if (lower.includes('degraded') || lower.includes('progress')) return 'badge-warning'
-  return 'badge-info'
+  if (lower.includes('unavailable') || lower.includes('failed')) return 'critical'
+  if (lower.includes('healthy') || lower.includes('available')) return 'positive'
+  if (lower.includes('degraded') || lower.includes('progress')) return 'warning'
+  return 'informative'
 }
 
 // summary 4 카드 (Total/Healthy/Degraded/Unavailable) 분류.

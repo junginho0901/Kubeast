@@ -153,13 +153,13 @@ describe('the Job drawer\'s Completions', () => {
 // STATUS as kubectl's printJob words it (Kubernetes v1.37.2): each word in the colour of what it means.
 describe('getJobStatusColor', () => {
   const colours: Record<string, string> = {
-    Complete: 'badge-success',
-    SuccessCriteriaMet: 'badge-success',
-    Running: 'badge-success',
-    Suspended: 'badge-warning',
-    Terminating: 'badge-warning',
-    Failed: 'badge-error',
-    FailureTarget: 'badge-error',
+    Complete: 'positive',
+    SuccessCriteriaMet: 'positive',
+    Running: 'positive',
+    Suspended: 'warning',
+    Terminating: 'warning',
+    Failed: 'critical',
+    FailureTarget: 'critical',
   }
   for (const [status, colour] of Object.entries(colours)) {
     it(`draws ${status} as ${colour}`, () => {

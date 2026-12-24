@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 
-import CustomDropdown from '@/components/CustomDropdown'
-import { Link } from 'react-router-dom'
+import { LinkButton } from '@/components/ui/LinkButton'
+import Select from '@/components/ui/Select'
+import { Table, TableBody, TableHead, Td, Th } from '@/components/ui/Table'
 import { useTranslation } from 'react-i18next'
 
 import type { TraceAnswer } from './traceModel'
@@ -33,16 +34,16 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
   return (
     <div className="flex flex-col gap-3 text-xs" data-testid="trace-insights">
       <section aria-labelledby="trace-deps-h">
-        <h3 id="trace-deps-h" className="mb-1 font-medium text-slate-300">{t('dashboards.traces.deps.title')}</h3>
-        <p className="mb-1 text-slate-400" data-testid="trace-deps-basis">{t('dashboards.traces.deps.basis', { count: deps.basedOn })}</p>
+        <h3 id="trace-deps-h" className="mb-1 font-medium text-fg-neutral">{t('dashboards.traces.deps.title')}</h3>
+        <p className="mb-1 text-fg-neutral-muted" data-testid="trace-deps-basis">{t('dashboards.traces.deps.basis', { count: deps.basedOn })}</p>
         {deps.edges.length === 0 ? (
           <div data-testid="trace-deps-empty">
-            <p className="text-slate-400">{t('dashboards.traces.deps.none')}</p>
+            <p className="text-fg-neutral-muted">{t('dashboards.traces.deps.none')}</p>
             {searches.length > 0 && (
               <ul className="mt-1 flex flex-col gap-0.5">
                 {searches.map((s) => (
                   <li key={s.service}>
-                    <Link to={s.href} className="link-button" data-testid="trace-deps-search">{t('dashboards.traces.deps.searchService', { service: s.service })}</Link>
+                    <LinkButton to={s.href} data-testid="trace-deps-search">{t('dashboards.traces.deps.searchService', { service: s.service })}</LinkButton>
                   </li>
                 ))}
               </ul>
@@ -52,9 +53,9 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
           <>
             <p className="mb-1" data-testid="trace-deps-depth">{t('dashboards.traces.deps.depth', { depth: deps.depth, chain: deps.chain.join(' > ') })}</p>
             <div className="mb-1 flex items-center gap-2">
-              <span className="text-slate-400">{t('dashboards.traces.deps.focus')}</span>
-              <CustomDropdown
-                size="sm"
+              <span className="text-fg-neutral-muted">{t('dashboards.traces.deps.focus')}</span>
+              <Select
+                size="xsmall"
                 className="w-56"
                 value={focus}
                 onChange={setFocus}
@@ -62,9 +63,9 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
                 ariaLabel={t('dashboards.traces.deps.focus')}
                 testId="trace-deps-focus"
               />
-              <span className="ml-2 text-slate-400">{t('dashboards.traces.deps.density')}</span>
-              <CustomDropdown
-                size="sm"
+              <span className="ml-2 text-fg-neutral-muted">{t('dashboards.traces.deps.density')}</span>
+              <Select
+                size="xsmall"
                 className="w-32"
                 value={density}
                 onChange={(v) => setDensity(v as Density)}
@@ -76,51 +77,51 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
             <div className="mb-2 h-[20rem]" data-testid="trace-deps-graph" data-density={density}>
               <GraphDrawing layout={graph.layout} calls={graph.calls} />
             </div>
-            <table className="w-full text-left">
+            <Table size="compact" className="text-left">
               <caption className="sr-only">{t('dashboards.traces.deps.caption', { count: edges.length })}</caption>
-              <thead className="bg-slate-800 text-slate-400">
+              <TableHead className="bg-bg-layer-default">
                 <tr>
-                  <th scope="col" className="px-1 py-0.5 font-medium">{t('dashboards.traces.deps.from')}</th>
-                  <th scope="col" className="px-1 py-0.5 font-medium">{t('dashboards.traces.deps.to')}</th>
-                  <th scope="col" className="px-1 py-0.5 text-right font-medium">{t('dashboards.traces.deps.calls')}</th>
-                  <th scope="col" className="px-1 py-0.5 text-right font-medium">{t('dashboards.traces.deps.inTraces')}</th>
+                  <Th scope="col" className="font-medium">{t('dashboards.traces.deps.from')}</Th>
+                  <Th scope="col" className="font-medium">{t('dashboards.traces.deps.to')}</Th>
+                  <Th scope="col" align="right" className="font-medium">{t('dashboards.traces.deps.calls')}</Th>
+                  <Th scope="col" align="right" className="font-medium">{t('dashboards.traces.deps.inTraces')}</Th>
                 </tr>
-              </thead>
-              <tbody className="text-slate-100">
+              </TableHead>
+              <TableBody divided={false} className="text-fg-neutral">
                 {edges.map((e) => (
-                  <tr key={`${e.from}>${e.to}`} className="border-t border-hairline" data-testid="trace-deps-row">
-                    <td className="px-1 py-1">{e.from}</td>
-                    <td className="px-1 py-1">{e.to}</td>
-                    <td className="px-1 py-1 text-right font-mono">{e.calls}</td>
-                    <td className="px-1 py-1 text-right font-mono">{e.traces}</td>
+                  <tr key={`${e.from}>${e.to}`} className="border-t border-stroke-neutral-muted" data-testid="trace-deps-row">
+                    <Td>{e.from}</Td>
+                    <Td>{e.to}</Td>
+                    <Td align="right" className="font-mono">{e.calls}</Td>
+                    <Td align="right" className="font-mono">{e.traces}</Td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </>
         )}
       </section>
       <section aria-labelledby="trace-quality-h">
-        <h3 id="trace-quality-h" className="mb-1 font-medium text-slate-300">{t('dashboards.traces.quality.title')}</h3>
-        <table className="w-full text-left">
+        <h3 id="trace-quality-h" className="mb-1 font-medium text-fg-neutral">{t('dashboards.traces.quality.title')}</h3>
+        <Table size="compact" className="text-left">
           <caption className="sr-only">{t('dashboards.traces.quality.caption', { count: quality.length })}</caption>
-          <thead className="bg-slate-800 text-slate-400">
+          <TableHead className="bg-bg-layer-default">
             <tr>
-              <th scope="col" className="px-1 py-0.5 font-medium">{t('dashboards.traces.traceId')}</th>
-              <th scope="col" className="px-1 py-0.5 text-right font-medium">{t('dashboards.traces.quality.spans')}</th>
-              {QUALITY_KEYS.map((k) => <th key={k} scope="col" className="px-1 py-0.5 text-right font-medium">{t(`dashboards.traces.quality.keys.${k}`)}</th>)}
+              <Th scope="col" className="font-medium">{t('dashboards.traces.traceId')}</Th>
+              <Th scope="col" align="right" className="font-medium">{t('dashboards.traces.quality.spans')}</Th>
+              {QUALITY_KEYS.map((k) => <Th key={k} scope="col" align="right" className="font-medium">{t(`dashboards.traces.quality.keys.${k}`)}</Th>)}
             </tr>
-          </thead>
-          <tbody className="text-slate-100">
+          </TableHead>
+          <TableBody divided={false} className="text-fg-neutral">
             {quality.map((q) => (
-              <tr key={q.traceId} className="border-t border-hairline" data-testid="trace-quality-row" data-issues={q.issues.length}>
-                <td className="px-1 py-1 font-mono">{q.traceId.slice(0, 16)}</td>
-                <td className="px-1 py-1 text-right font-mono">{q.spans}</td>
-                {QUALITY_KEYS.map((k) => <td key={k} className="px-1 py-1 text-right font-mono">{q.counts[k] > 0 ? q.counts[k] : '-'}</td>)}
+              <tr key={q.traceId} className="border-t border-stroke-neutral-muted" data-testid="trace-quality-row" data-issues={q.issues.length}>
+                <Td className="font-mono">{q.traceId.slice(0, 16)}</Td>
+                <Td align="right" className="font-mono">{q.spans}</Td>
+                {QUALITY_KEYS.map((k) => <Td key={k} align="right" className="font-mono">{q.counts[k] > 0 ? q.counts[k] : '-'}</Td>)}
               </tr>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </section>
     </div>
   )

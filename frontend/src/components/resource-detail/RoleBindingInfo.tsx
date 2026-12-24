@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { InfoSection, InfoRow, StatusBadge, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, StatusBadge, KeyValueTags, EventsSection, Th, Tx, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
@@ -13,8 +13,9 @@ import { BindingSubjects } from './role-info/BindingSubjects'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
 
 interface Props {
   name: string
@@ -65,7 +66,7 @@ export default function RoleBindingInfo({ name, namespace, rawJson }: Props) {
     staleTime: 30_000,
   })
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // nothing below was read: the bindings, keys and versions come from the describe answer only
   if (describeError && !describe) return <DescribeFailure error={describeError} className="py-4" />
 
@@ -98,33 +99,33 @@ export default function RoleBindingInfo({ name, namespace, rawJson }: Props) {
           {boundPods.note}
           <PodsReadNote pods={boundPods} list="Bound Pods" />
           {boundPods.unread ? null : boundPods.total === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No pod uses any of the bound ServiceAccounts.</Tx></p>
+            <SectionEmpty><Tx>No pod uses any of the bound ServiceAccounts.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Pod</Th>
                     <Th className="text-left py-1">SA</Th>
                     <Th className="text-left py-1">Status</Th>
                     <Th className="text-left py-1">Node</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {boundPods.items.map((p) => (
                     <tr
                       key={`${p.namespace}/${p.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{p.name}</td>
-                      <td className="py-1 pr-2 font-mono text-slate-400">{p.service_account_name}</td>
-                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} /></td>
+                      <td className="py-1 pr-2 font-mono text-fg-neutral-muted">{p.service_account_name}</td>
+                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p)} tone={podStatusTone(p)} /></td>
                       <td className="py-1 pr-2 truncate max-w-[160px]">{p.node_name || '-'}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {boundPods.nav}
             </div>
           )}

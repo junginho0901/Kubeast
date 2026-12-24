@@ -4,18 +4,22 @@
 // 컴포넌트로 분리. Loading 은 props 없음 (정적 skeleton), Error/Empty 는 tr
 // + onRefetch 받음. 각 분기마다 자체 헤더 (h1 + p + refresh button) 보유 —
 // 본체 main return 에도 동일 헤더가 있으나 분할로 인한 중복은 의도적
-// (추상화 도입 회피, plan §0 "행동 변화 0" 원칙).
+// (추상화 도입 회피, plan 0 "행동 변화 0" 원칙).
 
-import { Monitor, RefreshCw, XCircle } from 'lucide-react'
+import { Monitor, RefreshCw, XCircle } from '@/components/ui/icons'
 
 import { RefreshFailure } from '@/components/RefreshFailure'
 import type { RefreshFailed } from '@/hooks/useRefresh'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { PageHead } from '@/components/ui/PageHead'
+import { ResultSection } from '@/components/ui/ResultSection'
 
 function SkeletonCard() {
   return (
-    <div className="animate-pulse motion-reduce:animate-none rounded-xl border border-slate-700/50 bg-slate-800/50 p-5">
-      <div className="mb-3 h-4 w-24 rounded-sm bg-slate-700" />
-      <div className="h-8 w-16 rounded-sm bg-slate-700" />
+    <div className="animate-pulse motion-reduce:animate-none rounded-xl border border-stroke-neutral-subtle/50 bg-bg-layer-default/50 p-5">
+      <div className="mb-3 h-4 w-24 rounded-sm bg-bg-neutral-weak" />
+      <div className="h-8 w-16 rounded-sm bg-bg-neutral-weak" />
     </div>
   )
 }
@@ -25,11 +29,11 @@ export function GPUDashboardLoading() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <div className="h-8 w-48 animate-pulse motion-reduce:animate-none rounded-sm bg-slate-700" />
-          <div className="mt-2 h-4 w-72 animate-pulse motion-reduce:animate-none rounded-sm bg-slate-700" />
+          <div className="h-8 w-48 animate-pulse motion-reduce:animate-none rounded-sm bg-bg-neutral-weak" />
+          <div className="mt-2 h-4 w-72 animate-pulse motion-reduce:animate-none rounded-sm bg-bg-neutral-weak" />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
         <SkeletonCard />
         <SkeletonCard />
         <SkeletonCard />
@@ -47,35 +51,26 @@ interface ErrorEmptyProps {
 export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps & { forbidden?: string }) {
   return (
     <div className="space-y-4">
-      <div className="page-head items-center">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">
-            {tr('gpuDashboardPage.title', 'GPU Dashboard')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('gpuDashboardPage.subtitle', 'GPU resource overview across the cluster')}
-          </p>
-        </div>
-        <button
-          onClick={onRefetch}
-          className="btn btn-secondary flex items-center gap-2"
-        >
-          <RefreshCw className="h-4 w-4" />
-          {tr('common.refresh', 'Refresh')}
-        </button>
-      </div>
-      <div className="flex flex-col items-center justify-center rounded-xl border border-slate-700 bg-slate-800/30 px-6 py-16 text-center">
-        <XCircle className="mb-4 h-8 w-8 text-red-400" />
-        <p className="text-sm text-red-300" data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-failed'}>
-          {forbidden ?? tr('gpuDashboardPage.error', 'Failed to load GPU data. The cluster may be temporarily unreachable.')}
-        </p>
-        <button
-          onClick={onRefetch}
-          className="btn btn-secondary mt-4"
-        >
-          {tr('gpuDashboardPage.retry', 'Retry')}
-        </button>
-      </div>
+      <PageHead className="items-center"
+        title={tr('gpuDashboardPage.title', 'GPU Dashboard')}
+        description={tr('gpuDashboardPage.subtitle', 'Cluster-wide GPU resource overview')}
+        actions={
+          <ActionButton onClick={onRefetch}>
+            <RefreshCw className="h-4 w-4" />
+            {tr('common.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
+      <Card padding="none">
+        <ResultSection
+          size="small"
+          className="py-12"
+          tone="critical"
+          icon={<XCircle />}
+          title={<span data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-failed'}>{forbidden ?? tr('gpuDashboardPage.error', 'Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.')}</span>}
+          action={<ActionButton onClick={onRefetch}>{tr('gpuDashboardPage.retry', 'Retry')}</ActionButton>}
+        />
+      </Card>
     </div>
   )
 }
@@ -84,30 +79,20 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
 export function GPUDashboardEmpty({ tr, onRefetch, failure = null }: ErrorEmptyProps & { failure?: RefreshFailed | null }) {
   return (
     <div className="space-y-4">
-      <div className="page-head items-center">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">
-            {tr('gpuDashboardPage.title', 'GPU Dashboard')}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('gpuDashboardPage.subtitle', 'GPU resource overview across the cluster')}
-          </p>
-        </div>
-        <button
-          onClick={onRefetch}
-          className="btn btn-secondary flex items-center gap-2"
-        >
-          <RefreshCw className="h-4 w-4" />
-          {tr('common.refresh', 'Refresh')}
-        </button>
-      </div>
+      <PageHead className="items-center"
+        title={tr('gpuDashboardPage.title', 'GPU Dashboard')}
+        description={tr('gpuDashboardPage.subtitle', 'Cluster-wide GPU resource overview')}
+        actions={
+          <ActionButton onClick={onRefetch}>
+            <RefreshCw className="h-4 w-4" />
+            {tr('common.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
       <RefreshFailure failure={failure} />
-      <div className="flex flex-col items-center justify-center rounded-xl border border-slate-700/50 bg-slate-800/30 px-6 py-16 text-center">
-        <Monitor className="mb-4 h-8 w-8 text-slate-500" />
-        <p className="text-sm text-slate-400">
-          {tr('gpuDashboardPage.empty', 'No GPU resources detected in this cluster.')}
-        </p>
-      </div>
+      <Card padding="none">
+        <ResultSection size="small" className="py-12" icon={<Monitor />} title={tr('gpuDashboardPage.empty', 'No GPU resources detected in this cluster.')} />
+      </Card>
     </div>
   )
 }

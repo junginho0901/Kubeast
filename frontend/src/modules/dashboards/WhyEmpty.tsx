@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 
@@ -59,8 +60,8 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since }
   useScreenNotice(`why-filters:${cluster}`, !asked ? null : filtered.isError ? failedNotice(filtered.error) : filtered.data && filtered.data.kind !== 'none' ? { why: filtered.data.kind, ...('key' in filtered.data ? { filter_key: filtered.data.key } : {}) } : null)
   const found = filtered.data && filtered.data.kind !== 'none' ? filtered.data : null
   return (
-    <div className="flex flex-col items-center gap-1 text-xs text-slate-400" data-testid="why-empty">
-      {!asked && <button type="button" className="btn-row" onClick={() => setAsked(true)} data-testid="why-empty-ask">{t('dashboards.why.ask')}</button>}
+    <div className="flex flex-col items-center gap-1 text-xs text-fg-neutral-muted" data-testid="why-empty">
+      {!asked && <ActionButton size="xsmall" onClick={() => setAsked(true)} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
       {asked && selector !== null && filtered.isPending && <p data-testid="why-empty-filters-reading">{t('dashboards.why.askFilters')}</p>}
       {asked && filtered.isError && <p data-testid="why-empty-filters-failed">{t('dashboards.why.filtersReadFailed', { reason: errorText(filtered.error) })}</p>}
       {found && <FilterSaid why={found} />}

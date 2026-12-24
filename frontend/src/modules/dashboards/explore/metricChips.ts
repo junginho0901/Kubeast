@@ -58,5 +58,5 @@ export function chipShown(needs: readonly string[] | undefined, known: CachedNam
 export function chipGridClass(n: number): string {
   if (n <= 1) return 'grid-cols-1'
   if (n === 2 || n === 4) return 'grid-cols-1 sm:grid-cols-2'
-  return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'
+  return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
 }

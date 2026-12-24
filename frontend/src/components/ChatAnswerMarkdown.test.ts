@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import ReactMarkdown from 'react-markdown'
 import { describe, expect, it } from 'vitest'
 import { CHAT_MARKDOWN } from '@/components/chatMarkdown'

@@ -1,20 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, AuditLogEntry, AuditLogFilter, AuditVerifyReport, type AuditAnchor } from '@/services/api'
 import { clustersApi } from '@/services/api/clusters'
 import { usePermission } from '@/hooks/usePermission'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
-import { ChevronDown, ChevronUp, Play, Search, Check } from 'lucide-react'
+import { ChevronDown, ChevronUp, Play, Search } from '@/components/ui/icons'
 import { endOfMinuteISO, formatTime, parseTypedTime, utcTitle } from '@/utils/time'
 import { auditExportCut, auditExportHref, auditLimitFilter, auditPageFilter } from './adminAuditPages'
 import { answerPageSize } from '@/utils/fitServerPage'
-import { DateTextInput } from '@/components/DateTextInput'
-import { ListPager } from '@/components/ListPager'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Box } from '@/components/ui/Box'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { DateTextInput } from '@/components/ui/DateTextInput'
+import { Field } from '@/components/ui/Field'
+import { IconButton } from '@/components/ui/IconButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import Select from '@/components/ui/Select'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th, Td } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { TextField } from '@/components/ui/TextField'
+import { ListPager } from '@/components/ui/TablePagination'
 import RecordingPlayerModal from '@/components/RecordingPlayerModal'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -27,79 +38,6 @@ import { openOnPress } from '@/components/openOnPress'
 const SERVICES = ['', 'auth', 'k8s', 'helm', 'ai', 'admin']
 const RESULTS = ['', 'success', 'failure', 'unknown']
 const COLUMNS = 8
-
-// Custom dropdown — Kubeast 의 다른 곳 (ClusterView NamespaceDropdown / PodLogsTab
-// Container dropdown 등) 과 동일 패턴. 외부 클릭 / ESC 로 close.
-interface DropdownProps<T> {
-  value: T
-  options: Array<{ value: T; label: string }>
-  onChange: (v: T) => void
-  minWidth?: string
-}
-
-function CustomDropdown<T extends string | number>({
-  value,
-  options,
-  onChange,
-  minWidth = 'min-w-[120px]',
-}: DropdownProps<T>) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handleClickOutside = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleEsc)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleEsc)
-    }
-  }, [open])
-
-  const selected = options.find((o) => o.value === value) ?? options[0]
-
-  return (
-    <div className="relative mt-1" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className={`field w-full ${minWidth} h-9 flex items-center justify-between gap-2`}
-      >
-        <span className="font-medium truncate">{selected?.label ?? '-'}</span>
-        <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 transition-transform motion-reduce:transition-none shrink-0 ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-      {open && (
-        <div className="menu absolute top-full left-0 mt-1 w-full z-50 max-h-[300px] overflow-y-auto">
-          {options.map((opt) => (
-            <button
-              key={String(opt.value)}
-              type="button"
-              onClick={() => {
-                onChange(opt.value)
-                setOpen(false)
-              }}
-              className="menu-item"
-            >
-              <span className={value === opt.value ? 'font-bold' : 'font-normal'}>{opt.label}</span>
-              {value === opt.value && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 export default function AdminAudit() {
   const { t } = useTranslation()
@@ -255,14 +193,14 @@ export default function AdminAudit() {
   const resultBadge = (result: string) => {
     const [mark, tone] =
       result === 'success'
-        ? ['✓', 'badge-success']
+        ? (['✓', 'positive'] as const)
         : result === 'unknown'
-          ? ['?', 'badge-warning']
-          : ['✕', 'badge-error']
+          ? (['?', 'warning'] as const)
+          : (['✕', 'critical'] as const)
     return (
-      <span className={`badge ${tone}`}>
+      <Badge tone={tone}>
         {mark} {tr(`adminAudit.resultValue.${result}`, result)}
-      </span>
+      </Badge>
     )
   }
 
@@ -271,71 +209,63 @@ export default function AdminAudit() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('adminAudit.title', '감사 로그')}</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            {tr('adminAudit.subtitle', '모든 쓰기 작업과 민감 열람 내역')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={exportCsv}
-            disabled={!!downloading}
-            data-testid="audit-export-csv"
-            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
-          >
-            {downloading ? tr('common.downloading', 'Downloading...') : tr('adminAudit.exportCsv', 'CSV 내보내기')}
-          </button>
-          <button
-            onClick={refresh}
-            disabled={isFetching}
-            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
-          >
-            {isFetching ? tr('adminAudit.refreshing', '불러오는 중...') : tr('adminAudit.refresh', '새로고침')}
-          </button>
-        </div>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('adminAudit.title', 'Audit Logs')}
+        description={tr('adminAudit.subtitle', 'Every write and every sensitive read, with who did it')}
+        actions={
+          <>
+            <ActionButton hcPrimary loading={!!downloading} onClick={exportCsv} disabled={!!downloading} data-testid="audit-export-csv">
+              {tr('adminAudit.exportCsv', 'Export CSV')}
+            </ActionButton>
+            <ActionButton hcPrimary loading={isFetching} onClick={refresh} disabled={isFetching}>
+              {tr('adminAudit.refresh', 'Refresh')}
+            </ActionButton>
+          </>
+        }
+      />
 
       <ActionFailure error={downloadFailure?.error} action="download" testId="audit-export-failed" className="shrink-0" />
 
       {integrity?.enabled && (
-        <div
-          className="tile shrink-0 p-3 flex flex-wrap items-center gap-3 text-sm"
+        <Card
+          padding="sm"
+          className="shrink-0 flex flex-wrap items-center gap-3 text-sm"
           data-testid="audit-integrity"
         >
-          <span className="text-slate-300" title={tr('adminAudit.integrity.sealedTitle', 'Rows up to this number are chained by hash: a changed or removed row breaks the chain (Verify checks it)')}>
-            {tr('adminAudit.integrity.sealed', '무결성: #{{seq}}까지 봉인', { seq: integrity.sealed_through_seq })}
+          <span className="text-fg-neutral" title={tr('adminAudit.integrity.sealedTitle', 'Rows up to this number are chained by hash: a changed or removed row breaks the chain (Verify checks it)')}>
+            {tr('adminAudit.integrity.sealed', 'Integrity: sealed through #{{seq}}', { seq: integrity.sealed_through_seq })}
             {integrity.unsealed_rows > 0 && (
-              <span className="text-slate-500"> ({tr('adminAudit.integrity.unsealed', '미봉인 {{n}}', { n: integrity.unsealed_rows })})</span>
+              <span className="text-fg-neutral-subtle"> ({tr('adminAudit.integrity.unsealed', '{{n}} unsealed', { n: integrity.unsealed_rows })})</span>
             )}
           </span>
-          <span className="text-slate-500" aria-hidden="true">·</span>
-          <span className="text-slate-300" data-testid="audit-integrity-anchor-state" title={tr('adminAudit.integrity.anchorTitle', 'An anchor is a copy of the chain head written outside the database (the sink), so the chain can be checked against it')}>
+          <span className="text-fg-neutral-subtle" aria-hidden="true">·</span>
+          <span className="text-fg-neutral" data-testid="audit-integrity-anchor-state" title={tr('adminAudit.integrity.anchorTitle', 'An anchor is a copy of the chain head written outside the database (the sink), so the chain can be checked against it')}>
             {integrity.last_anchor
-              ? tr('adminAudit.integrity.lastAnchor', '마지막 앵커 {{when}} (#{{seq}} → {{sink}})', {
+              ? tr('adminAudit.integrity.lastAnchor', 'last anchor {{when}} (#{{seq}} → {{sink}})', {
                   when: formatTime(integrity.last_anchor.created_at),
                   seq: integrity.last_anchor.to_seq,
                   sink: integrity.last_anchor.sink,
                 })
               : integrity.anchor_sink
-                ? tr('adminAudit.integrity.noAnchorYet', '앵커 아직 없음 ({{sink}})', { sink: integrity.anchor_sink })
-                : tr('adminAudit.integrity.anchorOff', '앵커 꺼짐 (싱크 없음)')}
+                ? tr('adminAudit.integrity.noAnchorYet', 'no anchor yet ({{sink}})', { sink: integrity.anchor_sink })
+                : tr('adminAudit.integrity.anchorOff', 'anchoring off (no sink)')}
           </span>
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
+            <ActionButton
+              size="xsmall"
+              loading={verifyMutation.isPending}
               onClick={() => verifyMutation.mutate()}
               disabled={verifyMutation.isPending}
               data-testid="audit-integrity-verify"
-              className="btn-row"
             >
-              {verifyMutation.isPending ? tr('adminAudit.integrity.verifying', '검증 중...') : tr('adminAudit.integrity.verify', '검증')}
-            </button>
+              {tr('adminAudit.integrity.verify', 'Verify')}
+            </ActionButton>
             {integrity.anchor_sink && (
-              <button
-                type="button"
+              <ActionButton
+                size="xsmall"
+                loading={anchorMutation.isPending}
                 onClick={async () => {
                   // it writes outside the database at once: say what and where before it runs
                   const ok = await confirm({
@@ -348,19 +278,18 @@ export default function AdminAudit() {
                 disabled={anchorMutation.isPending}
                 data-testid="audit-integrity-anchor"
                 title={tr('adminAudit.integrity.anchorNowTitle', 'Write the head of the hash chain to the anchor sink now (it is also written on its own schedule)')}
-                className="btn-row"
               >
-                {anchorMutation.isPending ? tr('adminAudit.integrity.anchoring', '앵커 중...') : tr('adminAudit.integrity.anchorNow', '지금 앵커')}
-              </button>
+                {tr('adminAudit.integrity.anchorNow', 'Anchor now')}
+              </ActionButton>
             )}
           </div>
           {(verifyReport || integrityError || anchored) && (
             <div className="basis-full text-xs" data-testid="audit-integrity-result">
               {integrityError ? (
-                <span className="text-red-400">{integrityError}</span>
+                <span className="text-fg-critical">{integrityError}</span>
               ) : anchored ? (
-                <span className="text-green-400" title={utcTitle(anchored.created_at) ?? undefined}>
-                  {tr('adminAudit.integrity.anchored', '✓ anchored #{{from}}~#{{to}} ({{rows}} rows) → {{sink}} at {{when}}', {
+                <span className="text-fg-positive" title={utcTitle(anchored.created_at) ?? undefined}>
+                  {tr('adminAudit.integrity.anchored', '✓ anchored #{{from}}-#{{to}} ({{rows}} rows) → {{sink}} at {{when}}', {
                     from: anchored.from_seq,
                     to: anchored.to_seq,
                     rows: anchored.rows,
@@ -369,8 +298,8 @@ export default function AdminAudit() {
                   })}
                 </span>
               ) : verifyReport?.ok ? (
-                <span className="text-green-400">
-                  {tr('adminAudit.integrity.ok', '✓ #{{from}}~#{{to}} {{rows}}행 이상 없음, 앵커 {{anchors}}개 일치', {
+                <span className="text-fg-positive">
+                  {tr('adminAudit.integrity.ok', '✓ #{{from}}–#{{to}}: {{rows}} rows intact, anchors matched: {{anchors}}', {
                     from: verifyReport.from_seq,
                     to: verifyReport.to_seq,
                     rows: verifyReport.rows,
@@ -378,8 +307,8 @@ export default function AdminAudit() {
                   })}
                 </span>
               ) : (
-                <span className="text-red-400">
-                  {tr('adminAudit.integrity.bad', '✗ #{{from}}~#{{to}}: {{reason}} (#{{seq}})', {
+                <span className="text-fg-critical">
+                  {tr('adminAudit.integrity.bad', '✗ #{{from}}–#{{to}}: {{reason}} at #{{seq}}', {
                     from: verifyReport?.from_seq,
                     to: verifyReport?.to_seq,
                     reason: verifyReport?.reason,
@@ -389,154 +318,118 @@ export default function AdminAudit() {
               )}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* Filters */}
-      <div className="card shrink-0">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.service', 'Area')}
-            <CustomDropdown
-              value={draft.service ?? ''}
-              onChange={(v) => setDraft({ ...draft, service: v || undefined })}
-              options={SERVICES.map((s) => ({
-                value: s,
-                label: s ? tr(`adminAudit.area.${s}`, s) : tr('adminAudit.filter.any', '전체'),
-              }))}
-              minWidth="min-w-[140px]"
-            />
-          </label>
+      <Card className="shrink-0">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <Select
+            label={tr('adminAudit.filter.service', 'Area')}
+            value={draft.service ?? ''}
+            onChange={(v) => setDraft({ ...draft, service: v || undefined })}
+            options={SERVICES.map((s) => ({
+              value: s,
+              label: s ? tr(`adminAudit.area.${s}`, s) : tr('adminAudit.filter.any', 'All'),
+            }))}
+          />
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400" data-testid="audit-cluster-filter">
-            {tr('adminAudit.filter.cluster', 'Cluster')}
-            <CustomDropdown
+          <div data-testid="audit-cluster-filter">
+            <Select
+              label={tr('adminAudit.filter.cluster', 'Cluster')}
               value={draft.cluster ?? ''}
               onChange={(v) => setDraft({ ...draft, cluster: v || undefined })}
               options={[
-                { value: '', label: tr('adminAudit.filter.any', '전체') },
+                { value: '', label: tr('adminAudit.filter.any', 'All') },
                 ...clusters.map((c) => ({ value: c.id, label: c.display_name })),
               ]}
-              minWidth="min-w-[140px]"
             />
-          </label>
+          </div>
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.action', 'Action')}
-            <input
-              type="text"
-              placeholder="k8s.pod.delete"
-              className="field mt-1 h-9"
-              value={draft.action ?? ''}
-              onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })}
-            />
-          </label>
+          <Field label={tr('adminAudit.filter.action', 'Action')}>
+            {(ids) => (
+              <TextField {...ids} placeholder="k8s.pod.delete" value={draft.action ?? ''} onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })} />
+            )}
+          </Field>
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.actor', '사용자 이메일')}
-            <input
-              type="text"
-              placeholder="user@example.com"
-              className="field mt-1 h-9"
-              value={draft.actor_email ?? ''}
-              onChange={(e) => setDraft({ ...draft, actor_email: e.target.value || undefined })}
-            />
-          </label>
+          <Field label={tr('adminAudit.filter.actor', 'User email')}>
+            {(ids) => (
+              <TextField {...ids} placeholder="user@example.com" value={draft.actor_email ?? ''} onChange={(e) => setDraft({ ...draft, actor_email: e.target.value || undefined })} />
+            )}
+          </Field>
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.result', '결과')}
-            <CustomDropdown
-              value={draft.result ?? ''}
-              onChange={(v) =>
-                setDraft({
-                  ...draft,
-                  result: (v as 'success' | 'failure' | 'unknown' | '') || undefined,
-                })
-              }
-              options={RESULTS.map((r) => ({
-                value: r,
-                label: r ? tr(`adminAudit.resultValue.${r}`, r) : tr('adminAudit.filter.any', '전체'),
-              }))}
-              minWidth="min-w-[140px]"
-            />
-          </label>
+          <Select
+            label={tr('adminAudit.filter.result', 'Result')}
+            value={draft.result ?? ''}
+            onChange={(v) =>
+              setDraft({
+                ...draft,
+                result: (v as 'success' | 'failure' | 'unknown' | '') || undefined,
+              })
+            }
+            options={RESULTS.map((r) => ({
+              value: r,
+              label: r ? tr(`adminAudit.resultValue.${r}`, r) : tr('adminAudit.filter.any', 'All'),
+            }))}
+          />
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.namespace', 'Namespace')}
-            <input
-              type="text"
-              className="field mt-1 h-9"
-              value={draft.namespace ?? ''}
-              onChange={(e) => setDraft({ ...draft, namespace: e.target.value || undefined })}
-            />
-          </label>
+          <Field label={tr('adminAudit.filter.namespace', 'Namespace')}>
+            {(ids) => (
+              <TextField {...ids} value={draft.namespace ?? ''} onChange={(e) => setDraft({ ...draft, namespace: e.target.value || undefined })} />
+            )}
+          </Field>
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.since', '시작 시각')}
-            <DateTextInput withTime value={sinceText} onChange={setSinceText} testId="audit-filter-since" />
-          </label>
+          <Field label={tr('adminAudit.filter.since', 'From')}>
+            {({ id }) => <DateTextInput id={id} withTime value={sinceText} onChange={setSinceText} testId="audit-filter-since" />}
+          </Field>
 
-          <label className="flex flex-col text-xs font-semibold text-slate-400">
-            {tr('adminAudit.filter.until', '종료 시각')}
-            <DateTextInput withTime value={untilText} onChange={setUntilText} testId="audit-filter-until" />
-          </label>
+          <Field label={tr('adminAudit.filter.until', 'To')}>
+            {({ id }) => <DateTextInput id={id} withTime edge="end" value={untilText} onChange={setUntilText} testId="audit-filter-until" />}
+          </Field>
         </div>
 
         <div className="flex flex-wrap gap-2 mt-3">
-          <button
-            onClick={applyFilter}
-            disabled={!rangeOk}
-            className="btn btn-primary btn-small inline-flex items-center justify-center gap-1"
-          >
-            <Search className="w-4 h-4" /> {tr('adminAudit.apply', '조회')}
-          </button>
-          <button
-            onClick={resetFilter}
-            className="btn btn-secondary btn-small"
-          >
-            {tr('adminAudit.reset', '초기화')}
-          </button>
-          <span className="ml-auto text-xs text-slate-400 self-center">
-            {tr('adminAudit.total', '총 {{total}}건', { total, count: total })}
+          <ActionButton variant="brandSolid" size="xsmall" onClick={applyFilter} disabled={!rangeOk} prefixIcon={<Search className="w-4 h-4" />}>
+            {tr('adminAudit.apply', 'Search')}
+          </ActionButton>
+          <ActionButton size="xsmall" onClick={resetFilter}>
+            {tr('adminAudit.reset', 'Reset')}
+          </ActionButton>
+          <span className="ml-auto text-xs text-fg-neutral-muted self-center">
+            {tr('adminAudit.total', '{{total}} entries', { total, count: total })}
             {exportCut && (
-              <span className="text-amber-300">
+              <span className="text-fg-warning-contrast">
                 {' · '}
-                {tr('adminAudit.exportCut', 'CSV에는 이 {{total}}건 중 최신 {{limit}}건만 담깁니다(내보내기 한도). 나머지는 필터를 좁혀서 내보내세요.', exportCut)}
+                {tr('adminAudit.exportCut', 'The CSV holds the newest {{limit}} of these {{total}} (its limit); narrow the filter to export the rest.', exportCut)}
               </span>
             )}
           </span>
         </div>
-      </div>
+      </Card>
 
       {/* Table */}
       {/* overflow-x-auto — 폭 좁은 모니터 (세로 모드 등) 에서 가로 스크롤 가능.
           table 의 min-w-[1000px] 로 컬럼이 너무 압축되지 않게 보장. */}
       <RefreshFailure failure={items.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} className="card overflow-hidden flex-1 min-h-0 flex flex-col">
+      <Card ref={containerRef} fill className="overflow-hidden">
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full min-w-[1000px] text-sm">
-          <thead ref={theadRef} className="bg-slate-800 text-slate-400">
+        <Table size="dense" className="!text-sm leading-4 [&_tr>*]:py-2" minWidth={1000}>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.time', '시각')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.actor', '사용자')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.service', 'Area')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.action', 'Action')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.target', '대상')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.namespace', 'Namespace')}</th>
-              <th className="px-3 py-2 text-left">{tr('adminAudit.col.result', '결과')}</th>
-              <th className="px-3 py-2"></th>
+              <Th>{tr('adminAudit.col.time', 'Time')}</Th>
+              <Th>{tr('adminAudit.col.actor', 'User')}</Th>
+              <Th>{tr('adminAudit.col.service', 'Area')}</Th>
+              <Th>{tr('adminAudit.col.action', 'Action')}</Th>
+              <Th>{tr('adminAudit.col.target', 'Target')}</Th>
+              <Th>{tr('adminAudit.col.namespace', 'Namespace')}</Th>
+              <Th>{tr('adminAudit.col.result', 'Result')}</Th>
+              <Th />
             </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
-              <tr>
-                <td colSpan={COLUMNS} className="px-3 py-6 text-center text-slate-400">
-                  {tr('adminAudit.loading', '불러오는 중...')}
-                </td>
-              </tr>
-            )}
+          </TableHead>
+          <TableBody divided={false}>
+            {isLoading && <TableSkeletonRows columns={COLUMNS} label={tr('adminAudit.loading', 'Loading…')} />}
             {!isLoading && items.length === 0 && (
-              <TableEmptyRow colSpan={COLUMNS} resource="admin-audit" searching error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-slate-400" />
+              <TableEmptyRow colSpan={COLUMNS} resource="admin-audit" searching error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-fg-neutral-muted" />
             )}
             {items.map((entry, idx) => (
               <AuditRow
@@ -551,14 +444,14 @@ export default function AdminAudit() {
                 playLabel={tr('adminAudit.playRecording', 'Play recording')}
               />
             ))}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - items.length} columnCount={COLUMNS} cellClassName="py-2" />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - items.length} columnCount={COLUMNS} cellClassName="py-2" />
+        </Table>
         </div>
         <ListPager columnsId="admin/audit" currentPage={page} totalPages={totalPages} total={total} rowsPerPage={limit} onPageChange={goPage} testId="audit-pager" />
-      </div>
+      </Card>
       {playing && <RecordingPlayerModal recordingId={playing.id} title={playing.title} onClose={() => setPlaying(null)} />}
-    </div>
+    </PageShell>
   )
 }
 
@@ -595,84 +488,89 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
     <>
       <tr
         ref={rowRef}
-        className={`border-t border-slate-700 hover:bg-slate-800/50 cursor-pointer ${
-          entry.Result === 'failure' ? 'bg-red-950/20' : ''
+        className={`border-t border-stroke-neutral-subtle hover:bg-bg-layer-default/50 cursor-pointer ${
+          entry.Result === 'failure' ? 'bg-bg-critical-deep/20' : ''
         }`}
         {...openOnPress(onToggle)}
       >
-        <td className="px-3 py-2 text-slate-300 whitespace-nowrap" title={utcTitle(entry.CreatedAt)}>{fmtTime(entry.CreatedAt)}</td>
-        <td className="px-3 py-2 text-slate-200"><span className="block max-w-[170px] truncate" title={entry.ActorEmail || undefined}>{entry.ActorEmail || '-'}</span></td>
-        <td className="px-3 py-2 text-slate-300" title={entry.Service || undefined}>{entry.Service ? tr(`adminAudit.area.${entry.Service}`, entry.Service) : '-'}</td>
-        <td className="px-3 py-2 font-mono text-xs text-slate-200">{entry.Action}</td>
-        <td className="px-3 py-2 text-slate-300"><span className="block max-w-[190px] truncate" title={targetDisplay}>{targetDisplay}</span></td>
-        <td className="px-3 py-2 text-slate-400"><span className="block max-w-[120px] truncate" title={entry.Namespace || undefined}>{entry.Namespace || '-'}</span></td>
-        <td className="px-3 py-2">
+        <Td className="text-fg-neutral whitespace-nowrap" title={utcTitle(entry.CreatedAt)}>{fmtTime(entry.CreatedAt)}</Td>
+        <Td className="text-fg-neutral"><span className="block max-w-[170px] truncate" title={entry.ActorEmail || undefined}>{entry.ActorEmail || '-'}</span></Td>
+        <Td className="text-fg-neutral" title={entry.Service || undefined}>{entry.Service ? tr(`adminAudit.area.${entry.Service}`, entry.Service) : '-'}</Td>
+        <Td className="font-mono text-xs text-fg-neutral">{entry.Action}</Td>
+        <Td className="text-fg-neutral"><span className="block max-w-[190px] truncate" title={targetDisplay}>{targetDisplay}</span></Td>
+        <Td className="text-fg-neutral-muted"><span className="block max-w-[120px] truncate" title={entry.Namespace || undefined}>{entry.Namespace || '-'}</span></Td>
+        <Td>
           {resultBadge(entry.Result || 'success')}
           {recordingId && (
-            <button
-              type="button"
+            <ActionButton
+              size="xsmall"
               onClick={(e) => { e.stopPropagation(); onPlay(recordingId) }}
               title={playLabel}
               aria-label={playLabel}
               data-testid={`audit-play-${recordingId}`}
-              className="btn-row ml-2"
+              className="ml-2"
             >
               <Play className="w-3 h-3" />
-            </button>
+            </ActionButton>
           )}
-        </td>
-        <td className="px-3 py-2 text-slate-400 text-right">
+        </Td>
+        <Td className="text-fg-neutral-muted text-right">
           {/* aria-expanded belongs on a control, not a row outside a treegrid. The row keeps the Tab stop and the keys,
               and the click goes up to it. */}
-          <button type="button" tabIndex={-1} className="btn-icon btn-small align-middle" aria-expanded={expanded} aria-label={tr('adminAudit.rowDetails', 'Details')}>
-            {expanded ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
-          </button>
-        </td>
+          <IconButton
+            size="tiny"
+            tabIndex={-1}
+            className="align-middle"
+            aria-expanded={expanded}
+            aria-label={tr('adminAudit.rowDetails', 'Details')}
+            icon={expanded ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
+          />
+        </Td>
       </tr>
       {expanded && (
-        <tr className="bg-slate-900/60">
+        <tr className="bg-bg-layer-basement/60">
           <td colSpan={8} className="px-4 py-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div>
-                <div className="text-slate-400 mb-1">{tr('adminAudit.detail.httpContext', 'HTTP context')}</div>
-                <dl className="grid grid-cols-[100px_1fr] gap-y-1 text-slate-300">
-                  <dt className="text-slate-500">IP</dt>
+                <div className="text-fg-neutral-muted mb-1">{tr('adminAudit.detail.httpContext', 'HTTP context')}</div>
+                <dl className="grid grid-cols-[100px_1fr] gap-y-1 text-fg-neutral [&_dt]:text-fg-neutral-muted">
+                  <dt className="text-fg-neutral-subtle">IP</dt>
                   <dd>{entry.RequestIP || '-'}</dd>
-                  <dt className="text-slate-500">User-Agent</dt>
+                  <dt className="text-fg-neutral-subtle">User-Agent</dt>
                   <dd className="min-w-0 break-all">{entry.UserAgent || '-'}</dd>
-                  <dt className="text-slate-500">Request-ID</dt>
+                  <dt className="text-fg-neutral-subtle">Request-ID</dt>
                   <dd className="min-w-0 break-all font-mono">{entry.RequestID || '-'}</dd>
-                  <dt className="text-slate-500">Path</dt>
+                  <dt className="text-fg-neutral-subtle">Path</dt>
                   <dd className="font-mono break-all">{entry.Path || '-'}</dd>
-                  <dt className="text-slate-500">{tr('adminAudit.filter.cluster', 'Cluster')}</dt>
+                  <dt className="text-fg-neutral-subtle">{tr('adminAudit.filter.cluster', 'Cluster')}</dt>
                   <dd>{entry.Cluster || '-'}</dd>
-                  <dt className="text-slate-500">{tr('adminAudit.detail.targetType', 'TargetType')}</dt>
+                  <dt className="text-fg-neutral-subtle">{tr('adminAudit.detail.targetType', 'TargetType')}</dt>
                   <dd>{entry.TargetType || '-'}</dd>
                 </dl>
               </div>
               <div>
                 {entry.Error && (
                   <div className="mb-2">
-                    <div className="text-red-400 mb-1">{tr('adminAudit.detail.error', 'Error')}</div>
-                    <div className="callout callout-critical break-all font-mono block">
+                    <div className="text-fg-critical mb-1">{tr('adminAudit.detail.error', 'Error')}</div>
+                    <Callout tone="critical" className="break-all font-mono">
                       {entry.Error}
-                    </div>
+                    </Callout>
                   </div>
                 )}
                 {entry.Before !== undefined && entry.Before !== null && (
                   <div className="mb-2">
-                    <div className="text-slate-400 mb-1">{tr('adminAudit.detail.before', 'Before')}</div>
-                    <pre className="callout p-2 text-slate-200 overflow-auto max-h-48 block">
-                      {JSON.stringify(entry.Before, null, 2)}
-                    </pre>
+                    <div className="text-fg-neutral-muted mb-1">{tr('adminAudit.detail.before', 'Before')}</div>
+                    <Box padding="sm">
+                      <pre className="text-fg-neutral overflow-auto max-h-48">{JSON.stringify(entry.Before, null, 2)}</pre>
+                    </Box>
                   </div>
                 )}
                 {entry.After !== undefined && entry.After !== null && (
                   <div>
-                    <div className="text-slate-400 mb-1">{tr('adminAudit.detail.after', 'After')}</div>
-                    <pre className="callout p-2 text-slate-200 overflow-auto max-h-48 block">
-                      {JSON.stringify(entry.After, null, 2)}
-                    </pre>
+                    <div className="text-fg-neutral-muted mb-1">{tr('adminAudit.detail.after', 'After')}</div>
+                    <Box padding="sm">
+                      <pre className="text-fg-neutral overflow-auto max-h-48">{JSON.stringify(entry.After, null, 2)}</pre>
+                    </Box>
                   </div>
                 )}
               </div>

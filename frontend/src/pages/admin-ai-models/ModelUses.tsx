@@ -1,7 +1,10 @@
 import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import CustomDropdown, { type DropdownOption } from '@/components/CustomDropdown'
+import Select, { type SelectOption } from '@/components/ui/Select'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Card } from '@/components/ui/Card'
+import { ResultSection } from '@/components/ui/ResultSection'
 import { ActionFailure } from '@/components/ActionFailure'
 import { getModelLabel } from '@/constants/modelCatalog'
 import { api, type ChosenUse, type ModelConfigResponse, type ModelUseState } from '@/services/api'
@@ -41,7 +44,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
   const label = (use: ChosenUse) => tr(`admin.aiModels.use.${use}`, LABEL[use])
   const asBefore = (use: ChosenUse) => tr(`admin.aiModels.perUse.asBefore.${use}`, AS_BEFORE[use])
 
-  const options = (u: ModelUseState): DropdownOption[] => [
+  const options = (u: ModelUseState): SelectOption[] => [
     { value: '', label: asBefore(u.use), testId: `model-use-${u.use}-none` },
     ...configs
       .filter((c) => c.enabled || c.id === u.choice?.id)
@@ -64,26 +67,24 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
   }
 
   return (
-    <div className="card min-w-0 space-y-5" data-testid="model-uses">
+    <Card className="min-w-0 space-y-5" data-testid="model-uses">
       <div>
-        <h2 className="text-lg font-semibold text-ink">{tr('admin.aiModels.perUse.title', 'Which model answers')}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-slate-400">
+        <h2 className="text-section-title text-fg-neutral">{tr('admin.aiModels.perUse.title', 'Which model answers')}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-fg-neutral-muted">
           {tr('admin.aiModels.perUse.intro', 'The chat runs on the active model, and the floating assistant and history summaries on an economy one when there is one. Choose a model for the rest here.')}
         </p>
-        <p className="mt-1 text-sm leading-relaxed text-slate-400" data-testid="model-uses-stronger">
+        <p className="mt-1 text-sm leading-relaxed text-fg-neutral-muted" data-testid="model-uses-stronger">
           {tr('admin.aiModels.perUse.stronger', 'Finding the cause of a hard problem goes better with a stronger model. It is slower and more expensive.')}
         </p>
       </div>
       {uses.isError && !uses.data ? (
-        <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid="model-uses-error">
-          {tr('admin.aiModels.perUse.readFailed', 'Could not read which model answers: {{reason}}', { reason: failureText(uses.error) })}
-        </p>
+        <ResultSection size="small" tone="critical" data-testid="model-uses-error" title={tr('admin.aiModels.perUse.readFailed', 'Could not read which model answers: {{reason}}', { reason: failureText(uses.error) })} />
       ) : (
-        <div className="grid divide-y divide-hairline xl:grid-cols-4 xl:divide-x xl:divide-y-0">
+        <div className="grid divide-y divide-stroke-neutral-muted lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           {uses.data?.map((u) => (
-            <div key={u.use} className="min-w-0 py-4 first:pt-0 last:pb-0 xl:px-5 xl:py-0 xl:first:pl-0 xl:last:pr-0" data-testid={`model-use-${u.use}`}>
+            <div key={u.use} className="min-w-0 py-4 first:pt-0 last:pb-0 lg:px-5 lg:py-0 lg:first:pl-0 lg:last:pr-0" data-testid={`model-use-${u.use}`}>
               {u.chart_model ? (
-                <CustomDropdown
+                <Select
                   label={label(u.use)}
                   options={[{ value: 'chart', label: tr('admin.aiModels.perUse.fromChart', 'Set in the chart: {{name}}', { name: u.chart_model }) }]}
                   value="chart"
@@ -93,7 +94,7 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
                   testId={`model-use-${u.use}-select`}
                 />
               ) : (
-                <CustomDropdown
+                <Select
                   label={label(u.use)}
                   options={options(u)}
                   value={u.choice ? String(u.choice.id) : ''}
@@ -105,19 +106,19 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
                 />
               )}
               {linesOf(u, tr).map((line) => (
-                <p key={line.text} className={`mt-2 text-xs leading-relaxed break-words ${line.problem ? 'text-notice-text-warning' : 'text-slate-400'}`}>{line.text}</p>
+                <p key={line.text} className={`mt-2 text-xs leading-relaxed break-words ${line.problem ? 'text-fg-warning-contrast' : 'text-fg-neutral-muted'}`}>{line.text}</p>
               ))}
               {u.chart_model && u.choice && (
                 // the locked field does not show it, and it answers again once the chart names no model, a disabled one not then either
                 <div className="mt-2 flex items-start justify-end gap-2 text-xs" data-testid={`model-use-${u.use}-kept`}>
                   {u.choice.enabled && (
-                    <span className="min-w-0 flex-1 break-words text-notice-text-warning">
+                    <span className="min-w-0 flex-1 break-words text-fg-warning-contrast">
                       {tr('admin.aiModels.perUse.kept', '"{{name}}" is chosen here and applies once the chart names no model.', { name: u.choice.name })}
                     </span>
                   )}
-                  <button type="button" className="btn-row shrink-0" disabled={choose.isPending} onClick={() => void pick(u, '')} data-testid={`model-use-${u.use}-take-away`}>
+                  <ActionButton size="xsmall" className="shrink-0" disabled={choose.isPending} onClick={() => void pick(u, '')} data-testid={`model-use-${u.use}-take-away`}>
                     {tr('admin.aiModels.perUse.takeAway', 'Take away')}
-                  </button>
+                  </ActionButton>
                 </div>
               )}
               {choose.variables?.use === u.use && <ActionFailure error={choose.error} action="change" testId={`model-use-${u.use}-error`} className="mt-1" />}
@@ -125,6 +126,6 @@ export default function ModelUses({ configs }: { configs: ModelConfigResponse[] 
           ))}
         </div>
       )}
-    </div>
+    </Card>
   )
 }

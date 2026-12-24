@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { placesVersion, subscribePlaces } from '../../transforms/places'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { TextField } from '@/components/ui/TextField'
 
 import { isImeKey } from '@/utils/ime'
 import type { AssistState } from '../../ai/useAssist'
@@ -10,7 +13,6 @@ import type { PanelResult } from '../../panels/common'
 import { RUN_TRANSFORMS } from '../../transforms'
 import { FieldSelect } from '../controls'
 import type { TransformRow } from '../draft'
-import { inputClass } from '../formText'
 import TransformStepCard from './TransformStepCard'
 import { addStep, FORM_IDS, inputOf, moveStep, nameOfTransform, removeStep, summaryOf } from './transformEdit'
 import { runOf } from './transformInfo'
@@ -72,13 +74,12 @@ export default function TransformsSection({ rows, onChange, queries, kind, resul
     void assist.run('write_transform', text.trim())
   }
   return (
-    <details className="disclosure" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="panel-transforms" data-ai-changed={aiChanged.has('transforms') ? 'true' : undefined}>
-      <summary className="min-h-8 select-none py-1.5">
+    <Accordion open={open} onOpenChange={setOpen} data-testid="panel-transforms" data-ai-changed={aiChanged.has('transforms') ? 'true' : undefined} title={<>
         {t('dashboards.edit.xform.title', { count: rows.length })}
-        {rows.length > 0 && <span className="ml-2 text-xs font-normal text-slate-400" data-testid="xform-summary">{summaryOf(rows)}</span>}
-      </summary>
-      <div className="flex flex-col gap-3 border-t border-hairline p-3">
-        {rows.length === 0 && <p className="text-xs text-slate-400" data-testid="xform-none">{t('dashboards.edit.xform.none')}</p>}
+        {rows.length > 0 && <span className="ml-2 text-xs font-normal text-fg-neutral-muted" data-testid="xform-summary">{summaryOf(rows)}</span>}
+      </>}>
+      <div className="flex flex-col gap-3">
+        {rows.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="xform-none">{t('dashboards.edit.xform.none')}</p>}
         {rows.map((row, i) => (
           <TransformStepCard
             key={live[i]}
@@ -97,37 +98,34 @@ export default function TransformsSection({ rows, onChange, queries, kind, resul
           />
         ))}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="search-field w-56">
-            <Search aria-hidden />
-            <input
-              type="search"
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-              placeholder={t('dashboards.edit.xform.search')}
-              aria-label={t('dashboards.edit.xform.search')}
-              className={`${inputClass} h-8`}
-              data-testid="xform-search"
-            />
-          </span>
-          {choices.length === 0 && <span className="text-xs text-slate-400" data-testid="xform-search-none">{t('dashboards.edit.xform.searchNone')}</span>}
-          <FieldSelect value="" onChange={(id) => id && add(id)} disabled={choices.length === 0} ariaLabel={t('dashboards.edit.xform.add')} placeholder={t('dashboards.edit.xform.add')} testId="xform-add" options={choices} />
+          <SearchInput
+            size="small"
+            className="w-64 shrink-0"
+            value={find}
+            onValueChange={setFind}
+            placeholder={t('dashboards.edit.xform.search')}
+            aria-label={t('dashboards.edit.xform.search')}
+            data-testid="xform-search"
+          />
+          {choices.length === 0 && <span className="text-xs text-fg-neutral-muted" data-testid="xform-search-none">{t('dashboards.edit.xform.searchNone')}</span>}
+          <FieldSelect size="xsmall" value="" onChange={(id) => id && add(id)} disabled={choices.length === 0} ariaLabel={t('dashboards.edit.xform.add')} placeholder={t('dashboards.edit.xform.add')} testId="xform-add" options={choices} />
           {assist.changes && (
             <>
-              <input
-                type="text"
+              <TextField
+                size="small"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) { e.preventDefault(); ask() } }}
                 placeholder={assist.busy ? t('dashboards.edit.xform.working') : t('dashboards.edit.xform.askPlaceholder')}
                 aria-label={t('dashboards.edit.xform.ask')}
-                className={`${inputClass} max-w-md flex-1`}
+                className="w-full min-w-0 max-w-md flex-1"
                 data-testid="xform-ai-input"
               />
-              <button type="button" className="btn-row" onClick={ask} data-testid="xform-ai-make">{assist.busy ? t('dashboards.edit.xform.working') : t('dashboards.edit.xform.make')}</button>
+              <ActionButton size="xsmall" loading={assist.busy} onClick={ask} data-testid="xform-ai-make">{t('dashboards.edit.xform.make')}</ActionButton>
             </>
           )}
         </div>
       </div>
-    </details>
+    </Accordion>
   )
 }

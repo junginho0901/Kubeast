@@ -91,7 +91,7 @@ describe('the drawer as a dialog', () => {
     expect(byId('drawer-7-title')[0].type).toBe('h2')
     expect(byId('drawer-7-title')[0].props.tabIndex).toBe(-1)
 
-    const panel = drawerSrc.match(/<div\s+ref=\{panelRef\}([^>]*)>/)?.[1] ?? ''
+    const panel = drawerSrc.match(/<PanelFrame\s+place="side"\s+ref=\{panelRef\}([^>]*)>/)?.[1] ?? ''
     expect(panel).toMatch(/role="dialog"/)
     expect(panel).toMatch(/aria-modal="true"/)
     expect(panel).toContain('aria-labelledby={`${labelId}-kind ${labelId}-title`}')

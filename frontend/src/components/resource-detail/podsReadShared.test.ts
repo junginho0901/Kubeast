@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement, Fragment } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import '@/i18n'
@@ -55,7 +55,7 @@ describe('the table of a drawer\'s pods says what its read did', () => {
 
   it('a read on its way has no count and no "none"', () => {
     const html = draw({})
-    expect(html).toContain('Loading...')
+    expect(html).toContain('data-testid="section-loading"')
     expect(html).toContain('Pods (—)')
     expect(html).not.toContain('NONE')
   })

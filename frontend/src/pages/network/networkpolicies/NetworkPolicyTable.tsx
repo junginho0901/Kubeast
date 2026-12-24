@@ -5,10 +5,9 @@
 // ref/rowsPerPage 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { NetworkPolicyInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import {
   formatAge,
@@ -18,10 +17,8 @@ import {
   networkPolicyToRawJson,
   type SortKey,
 } from './networkPolicyHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -86,54 +83,46 @@ export function NetworkPolicyTable({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1140px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1140} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('namespace')}>
-                  <SortButton>{tr('networkPoliciesPage.table.namespace', 'Namespace')}{renderSortIcon('namespace')}</SortButton>
-                </th>
+                <Th low className="w-[180px]" data-col="namespace" sort={sortKey === 'namespace' && sortDir} onSort={() => handleSort('namespace')}>
+                  {tr('networkPoliciesPage.table.namespace', 'Namespace')}
+                </Th>
               )}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('networkPoliciesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[280px] cursor-pointer" {...sortHead('podSelector')}>
-                <SortButton>{tr('networkPoliciesPage.table.podSelector', 'Pod selector')}{renderSortIcon('podSelector')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('types')}>
-                <SortButton>{tr('networkPoliciesPage.table.types', 'Types')}{renderSortIcon('types')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('ingressRules')}>
-                <SortButton>{tr('networkPoliciesPage.table.ingressRules', 'Ingress')}{renderSortIcon('ingressRules')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('egressRules')}>
-                <SortButton>{tr('networkPoliciesPage.table.egressRules', 'Egress')}{renderSortIcon('egressRules')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('defaultDeny')}>
-                <SortButton>{tr('networkPoliciesPage.table.defaultDeny', 'Default deny')}{renderSortIcon('defaultDeny')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer whitespace-nowrap" {...sortHead('age')}>
-                <SortButton>{tr('networkPoliciesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th className="w-[220px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                {tr('networkPoliciesPage.table.name', 'Name')}
+              </Th>
+              <Th className="w-[280px]" data-col="podSelector" sort={sortKey === 'podSelector' && sortDir} onSort={() => handleSort('podSelector')}>
+                {tr('networkPoliciesPage.table.podSelector', 'Pod selector')}
+              </Th>
+              <Th className="w-[170px]" data-col="types" sort={sortKey === 'types' && sortDir} onSort={() => handleSort('types')}>
+                {tr('networkPoliciesPage.table.types', 'Types')}
+              </Th>
+              <Th className="w-[120px]" data-col="ingressRules" sort={sortKey === 'ingressRules' && sortDir} onSort={() => handleSort('ingressRules')}>
+                {tr('networkPoliciesPage.table.ingressRules', 'Ingress rules')}
+              </Th>
+              <Th className="w-[120px]" data-col="egressRules" sort={sortKey === 'egressRules' && sortDir} onSort={() => handleSort('egressRules')}>
+                {tr('networkPoliciesPage.table.egressRules', 'Egress rules')}
+              </Th>
+              <Th className="w-[150px]" data-col="defaultDeny" sort={sortKey === 'defaultDeny' && sortDir} onSort={() => handleSort('defaultDeny')}>
+                {tr('networkPoliciesPage.table.defaultDeny', 'Default deny')}
+              </Th>
+              <Th low className="w-[90px] whitespace-nowrap" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                {tr('networkPoliciesPage.table.age', 'Age')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedPolicies.map((policy, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${policy.namespace}/${policy.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'NetworkPolicy',
                   name: policy.name,
@@ -142,7 +131,7 @@ export function NetworkPolicyTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={policy.namespace}><span className="block truncate">{policy.namespace}</span></td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{policy.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{policy.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{formatSelector(policy)}</span></td>
                 <td className="py-3 px-4 text-xs"><span className="block truncate">{formatPolicyTypes(policy)}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">{policy.ingress_rules || 0}</td>
@@ -151,27 +140,17 @@ export function NetworkPolicyTable({
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(policy.created_at)}</td>
               </tr>
             ))}
-            {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 8 : 7} label={tr('common.loading', 'Loading…')} />}
 
             {sortedPoliciesLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="networkpolicies" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedPolicies.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedPolicies.length - (isLoading ? 5 : 0)} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="network/networkpolicies" currentPage={currentPage} totalPages={totalPages} total={sortedPoliciesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

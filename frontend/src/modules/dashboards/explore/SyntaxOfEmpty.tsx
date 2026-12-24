@@ -22,7 +22,7 @@ export default function SyntaxOfEmpty({ store, expr, result }: { store: QuerySto
   }, [empty, store, expr])
   if (!empty || !found || found.expr !== expr) return null
   return (
-    <p className="text-xs text-slate-300" role="status" data-testid="explore-empty-syntax">
+    <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-empty-syntax">
       {t('dashboards.explore.check.emptyLead')} {t(`dashboards.explore.check.${found.problem.key}`, found.problem.params)}
     </p>
   )

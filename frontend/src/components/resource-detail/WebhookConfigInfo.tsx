@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel } from './detailFormat'
 import { ResourceLink } from './ResourceLink'
 import { webhookAffected, type WebhookRule } from './clusterDetail'
@@ -11,6 +11,8 @@ import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { usePagination } from './usePagination'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
 
 interface Props {
   name: string
@@ -47,13 +49,13 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
   const { items: pagedAffected, nav: affectedNav } = usePagination(affectedList, 50)
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
 
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
 
@@ -61,10 +63,10 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label="Webhooks" value={webhooks.length} />
         <SummaryBadge label="Type" value={dl(isMutating ? 'Mutating' : 'Validating')} />
-      </div>
+      </SummaryRow>
 
       {/* Basic Info */}
       <InfoSection title="Summary">
@@ -102,12 +104,12 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
             <WebhookRulesTable rules={wh.rules} />
             {Array.isArray(wh.match_conditions) && wh.match_conditions.length > 0 && (
               <div>
-                <p className="text-xs text-slate-400 mt-2 mb-1"><Tx>Match conditions</Tx></p>
+                <p className="text-xs text-fg-neutral-muted mt-2 mb-1"><Tx>Match conditions</Tx></p>
                 <div className="space-y-1">
                   {wh.match_conditions.map((mc: any, mi: number) => (
-                    <div key={mi} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
-                      <p className="text-xs text-slate-300">{mc?.name || '-'}</p>
-                      <p className="font-mono text-xs text-slate-200 break-all">{mc?.expression || '-'}</p>
+                    <div key={mi} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2">
+                      <p className="text-xs text-fg-neutral">{mc?.name || '-'}</p>
+                      <p className="font-mono text-xs text-fg-neutral break-all">{mc?.expression || '-'}</p>
                     </div>
                   ))}
                 </div>
@@ -119,7 +121,7 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
 
       {webhooks.length === 0 && (
         <InfoSection title="Webhooks">
-          <div className="text-xs text-slate-400">-</div>
+          <div className="text-xs text-fg-neutral-muted">-</div>
         </InfoSection>
       )}
 
@@ -127,19 +129,19 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
         <InfoSection title="Affected resources ({{kinds}} kinds, {{ops}} ops)" titleValues={{ kinds: affectedList.length, ops: operationsList.length }}>
           <div className="space-y-2">
             <div>
-              <p className="text-xs text-slate-400 mb-1"><Tx>Resource types (apiGroup/resource)</Tx></p>
+              <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Resource types (apiGroup/resource)</Tx></p>
               <div className="flex flex-wrap gap-1.5">
                 {pagedAffected.map((s) => (
-                  <span key={s} data-detail-chip="" className="value-chip break-all font-mono">{s}</span>
+                  <ValueChip mono key={s} data-detail-chip="" className="break-all">{s}</ValueChip>
                 ))}
               </div>
               {affectedNav}
             </div>
             <div>
-              <p className="text-xs text-slate-400 mb-1"><Tx>Operations</Tx></p>
+              <p className="text-xs text-fg-neutral-muted mb-1"><Tx>Operations</Tx></p>
               <div className="flex flex-wrap gap-1.5">
                 {operationsList.map((op) => (
-                  <span key={op} data-detail-chip="" className="value-chip break-all text-amber-300">{op}</span>
+                  <ValueChip key={op} data-detail-chip="" tone="warning" className="break-all">{op}</ValueChip>
                 ))}
               </div>
             </div>
@@ -215,7 +217,7 @@ function SelectorRow({ label, selector }: { label: string; selector?: any }) {
         parts.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {parts.map((p) => (
-              <span key={p} className="inline-flex px-2 py-0.5 rounded-lg bg-slate-700/40 text-xs text-slate-200 break-all">
+              <span key={p} className="inline-flex px-2 py-0.5 rounded-lg bg-bg-neutral-weak/40 text-xs text-fg-neutral break-all">
                 {p}
               </span>
             ))}
@@ -235,21 +237,21 @@ function WebhookRulesTable({ rules }: { rules?: WebhookRule[] }) {
 
   return (
     <div className="mt-2">
-      <p className="text-xs font-medium text-slate-400 mb-1"><Tx>Rules</Tx></p>
+      <p className="text-xs font-medium text-fg-neutral-muted mb-1"><Tx>Rules</Tx></p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-xs">
-          <thead>
-            <tr className="text-slate-400">
+        <Table size="dense" className="min-w-[560px]">
+          <TableHead>
+            <tr className="text-fg-neutral-muted">
               <Th className="text-left px-2 py-1.5">API groups</Th>
               <Th className="text-left px-2 py-1.5">API versions</Th>
               <Th className="text-left px-2 py-1.5">Operations</Th>
               <Th className="text-left px-2 py-1.5">Resources</Th>
               <Th className="text-left px-2 py-1.5">Scope</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {rules.map((rule, idx) => (
-              <tr key={idx} className="text-slate-200">
+              <tr key={idx} className="text-fg-neutral">
                 <td className="px-2 py-1.5 wrap-break-word whitespace-pre-wrap">
                   {Array.isArray(rule.api_groups) ? rule.api_groups.map((g: string) => g || '""').join(', ') : '-'}
                 </td>
@@ -265,8 +267,8 @@ function WebhookRulesTable({ rules }: { rules?: WebhookRule[] }) {
                 <td className="px-2 py-1.5">{rule.scope || '*'}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

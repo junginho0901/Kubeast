@@ -1,3 +1,4 @@
+import { ActionButton } from '@/components/ui/ActionButton'
 import { Component, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,9 +25,9 @@ class Boundary extends Component<Props, { failed: boolean }> {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400" data-testid="panel-draw-failed">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral-muted" data-testid="panel-draw-failed">
         <span>{this.props.failed}</span>
-        <button type="button" className="btn-row" onClick={() => this.setState({ failed: false })}>{this.props.retry}</button>
+        <ActionButton size="xsmall" onClick={() => this.setState({ failed: false })}>{this.props.retry}</ActionButton>
       </div>
     )
   }

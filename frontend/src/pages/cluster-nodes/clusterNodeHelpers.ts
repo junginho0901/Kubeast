@@ -1,4 +1,6 @@
 import { ageSeconds, formatAge } from '@/utils/time'
+import type { Tone } from '@/components/ui/badgeTone'
+import { nodeStatusBadge } from '@/utils/nodeStatus'
 
 export { formatAge }
 
@@ -46,6 +48,8 @@ metadata:
 `
 
 export { nodeStatusBadge as getStatusColor } from '@/utils/nodeStatus'
+
+export const nodeTone = (part: string): Tone => nodeStatusBadge(part)
 
 export function sortNodes(
   nodes: NodeInfo[],

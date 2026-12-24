@@ -17,7 +17,7 @@ export default function GuidedFirst({ playbook, alertname, labels }: { playbook:
   const reads = useEnrichReads(kind ?? 'crashLoop', kind ? target : null, '')
   if (!kind) {
     return (
-      <div className="space-y-1 text-xs text-slate-300" data-testid="guided-first">
+      <div className="space-y-1 text-xs text-fg-neutral" data-testid="guided-first">
         <p data-testid="guided-first-meaning">{t(`dashboards.guided.intro.${playbook}.meaning`)}</p>
         <p data-testid="guided-first-action">{t(`dashboards.guided.intro.${playbook}.action`)}</p>
       </div>
@@ -34,8 +34,8 @@ export default function GuidedFirst({ playbook, alertname, labels }: { playbook:
   }
   const phrases = alertPhrases((key, options) => t(key, { ...(options as Record<string, string>) }), kind, line)
   return (
-    <div className="space-y-1 text-xs text-slate-300" data-testid="guided-first">
-      {phrases.state && <p className="font-medium text-slate-100" data-testid="guided-first-state">{phrases.state}</p>}
+    <div className="space-y-1 text-xs text-fg-neutral" data-testid="guided-first">
+      {phrases.state && <p className="font-medium text-fg-neutral" data-testid="guided-first-state">{phrases.state}</p>}
       <p data-testid="guided-first-meaning">{phrases.meaning}</p>
       <p data-testid="guided-first-action">{phrases.action}</p>
     </div>

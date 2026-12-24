@@ -385,7 +385,7 @@ export function LoginHero() {
           aria-hidden="true"
         >
           <span
-            className="inline-block cursor-default font-medium text-slate-100 transition-[scale,opacity,color,text-shadow] duration-500 ease-in-out [opacity:var(--o)] hover:scale-[1.12] hover:text-white hover:[opacity:1] hover:[text-shadow:0_0_14px_rgba(56,189,248,0.75)]"
+            className="inline-block cursor-default font-medium text-fg-neutral transition-[scale,opacity,color,text-shadow] duration-500 ease-in-out [opacity:var(--o)] hover:scale-[1.12] hover:text-white hover:[opacity:1] hover:[text-shadow:0_0_14px_rgba(56,189,248,0.75)]"
             style={{ fontSize: w.fontSize, lineHeight: 1.3, '--o': w.opacity } as React.CSSProperties}
             data-testid="login-word"
           >

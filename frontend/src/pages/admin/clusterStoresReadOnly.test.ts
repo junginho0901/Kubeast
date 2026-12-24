@@ -8,7 +8,7 @@ import { ClusterProvider } from '@/contexts/ClusterProvider'
 import ClusterStores from './ClusterStores'
 
 // the window's layer needs a real DOM to move focus into; the test reads what the window holds
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 
 // The stores of a cluster are listed for admin.clusters.list; adding, changing, deleting and defaulting ask
 // admin.clusters.update, so a person with the list alone sees them without buttons the server refuses.

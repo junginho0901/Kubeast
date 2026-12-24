@@ -1,11 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X, Loader2 } from 'lucide-react'
+import { X } from '@/components/ui/icons'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import { IconButton } from '@/components/ui/IconButton'
+import { ProgressCircle } from '@/components/ui/ProgressCircle'
 import type * as MonacoApi from 'monaco-editor'
 import MonacoEditor, { type Monaco } from '@/components/monaco/CodeEditor'
 import { generateGlobalVarDeclarations } from './inferTypes'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
-import { HC_RULES } from '@/components/monaco/highContrastTheme'
+import { HC_COLOURS, HC_RULES } from '@/components/monaco/highContrastTheme'
 
 // monaco-editor 0.55 moved the TypeScript defaults to the top-level `typescript`; `languages.typescript` is no longer
 // set, and without these options the box offers the browser's globals (TextTrackCue) and none of the objects' fields.
@@ -60,12 +63,14 @@ export default function SearchQueryEditor({
   function handleEditorWillMount(m: Monaco) {
     // vs-dark paints an opaque #1e1e1e box inside the rounded field and over the
     // placeholder; these themes keep the field's own background.
+    // hc-black draws focus in orange: the console's blue, as in the other editors
+    const hcFocus = { focusBorder: HC_COLOURS.focusBorder, contrastActiveBorder: HC_COLOURS.contrastActiveBorder, 'editor.lineHighlightBorder': HC_COLOURS['editor.lineHighlightBorder'] }
     for (const [name, base] of [['kubeast-search', 'vs-dark'], ['kubeast-search-light', 'vs'], ['kubeast-search-hc', 'hc-black']] as const) {
       m.editor.defineTheme(name, {
         base,
         inherit: true,
         rules: name === 'kubeast-search-hc' ? HC_RULES : [],
-        colors: { 'editor.background': '#00000000', 'editorGutter.background': '#00000000' },
+        colors: { ...(name === 'kubeast-search-hc' ? hcFocus : {}), 'editor.background': '#00000000', 'editorGutter.background': '#00000000' },
       })
     }
     // The ECMAScript library alone, for the methods after a field (`.startsWith`): no browser global is a word of an expression
@@ -81,14 +86,17 @@ export default function SearchQueryEditor({
 
   return (
     <div className="space-y-2">
-      <div
-        className={`field relative flex items-center px-0 transition-colors ${
-          focused ? 'border-(--ui-focus) ring-1 ring-(--ui-focus)' : ''
+      {/* overflow visible: Monaco's suggestions open past the box; data-monaco-clear lets the placeholder show through */}
+      <EditorFrame
+        kind="field"
+        data-monaco-clear
+        className={`relative flex items-center overflow-visible! bg-bg-layer-default transition-colors ${
+          focused ? 'border-(--ui-focus)! ring-1 ring-(--ui-focus)' : ''
         }`}
       >
         {!focused && !value && (
-          <div className="absolute left-4 right-4 truncate text-slate-500 text-sm pointer-events-none">
-            {t('advancedSearch.queryPlaceholder', 'Search resources by JavaScript expression...')}
+          <div className="absolute left-4 right-4 truncate text-fg-neutral-subtle text-sm pointer-events-none">
+            {t('advancedSearch.queryPlaceholder', 'Search resources by JavaScript expression…')}
           </div>
         )}
         <div className="min-w-0 flex-1 py-1.5" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
@@ -130,35 +138,34 @@ export default function SearchQueryEditor({
           />
         </div>
         {value && (
-          <button
+          <IconButton
             onClick={onClear}
-            className="btn-icon shrink-0 mr-1"
+            className="shrink-0 mr-1"
             aria-label={t('common.clearSearch', 'Clear the search')}
-          >
-            <X className="w-4 h-4" />
-          </button>
+            icon={<X className="w-4 h-4" />}
+          />
         )}
-      </div>
+      </EditorFrame>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 min-h-5 ml-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-neutral-subtle min-h-5 ml-1">
         {isSearching && (
-          <span className="flex items-center gap-1.5 text-notice-text-waiting">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            {t('advancedSearch.searching', 'Searching...')}
+          <span className="flex items-center gap-1.5 text-fg-neutral-muted">
+            <ProgressCircle size={14} />
+            {t('advancedSearch.searching', 'Searching…')}
           </span>
         )}
         {!isSearching && resultCount !== null && value.trim() && (
           <>
-            <span className="text-slate-400">
+            <span className="text-fg-neutral-muted">
               {t('advancedSearch.resultsCount', '{{count}} results', { count: resultCount })}
               {totalCount > 0 && (
-                <span className="text-slate-500">
+                <span className="text-fg-neutral-subtle">
                   {' '}{t('advancedSearch.outOf', '(out of {{total}})', { total: totalCount })}
                 </span>
               )}
             </span>
             {searchTimeMs !== null && (
-              <span className="text-slate-500">
+              <span className="text-fg-neutral-subtle">
                 {searchTimeMs.toFixed(0)}ms
               </span>
             )}

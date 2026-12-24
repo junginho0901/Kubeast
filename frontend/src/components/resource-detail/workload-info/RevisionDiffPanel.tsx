@@ -39,31 +39,31 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
   } : null, [on, q.isLoading, d, noEarlier, kind, namespace, name])
   if (!on) return null
   if (q.isLoading) {
-    return <p className="text-xs text-slate-400 py-2" data-testid="revision-diff-loading">{t('revisionDiff.loading', 'Reading the revisions...')}</p>
+    return <p className="text-xs text-fg-neutral-muted py-2" data-testid="revision-diff-loading">{t('revisionDiff.loading', 'Reading the revisions…')}</p>
   }
   if (noEarlier) {
-    return <p className="text-xs text-slate-400 py-2" data-testid="revision-diff-none-kept">{t('revisionDiff.notKept', 'The revision before this one is no longer kept, or this is the first one.')}</p>
+    return <p className="text-xs text-fg-neutral-muted py-2" data-testid="revision-diff-none-kept">{t('revisionDiff.notKept', 'The revision before this one is no longer kept, or this is the first one.')}</p>
   }
   if (q.isError) {
-    return <p className="text-xs text-amber-400 py-2" role="alert" data-testid="revision-diff-error">{t('revisionDiff.failed', 'The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.')}</p>
+    return <p className="text-xs text-fg-warning py-2" role="alert" data-testid="revision-diff-error">{t('revisionDiff.failed', 'The revisions could not be compared. Kubernetes keeps only the newest ones (revisionHistoryLimit), and reading them needs your list permission on ReplicaSets or ControllerRevisions.')}</p>
   }
   if (!d) return null
   return (
     <div className="mt-3 space-y-2" data-testid="revision-diff">
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-fg-neutral-muted">
         {t('revisionDiff.heading', 'Pod template: revision {{from}} to revision {{to}}', { from: d.from, to: d.to })}
       </p>
       {d.identical ? (
-        <p className="text-xs text-slate-300" data-testid="revision-diff-identical">{t('revisionDiff.identical', 'The two pod templates are the same.')}</p>
+        <p className="text-xs text-fg-neutral-muted" data-testid="revision-diff-identical">{t('revisionDiff.identical', 'The two pod templates are the same.')}</p>
       ) : d.masked_only ? (
-        <p className="text-xs text-slate-300" data-testid="revision-diff-masked-only">{t('revisionDiff.maskedOnly', 'The two pod templates differ only in a masked value, so no difference can be shown.')}</p>
+        <p className="text-xs text-fg-neutral-muted" data-testid="revision-diff-masked-only">{t('revisionDiff.maskedOnly', 'The two pod templates differ only in a masked value, so no difference can be shown.')}</p>
       ) : d.too_large ? (
-        <p className="text-xs text-amber-400" data-testid="revision-diff-too-large">{t('revisionDiff.tooLarge', 'The two pod templates differ in too many lines to compare, so no diff is made.')}</p>
+        <p className="text-xs text-fg-warning" data-testid="revision-diff-too-large">{t('revisionDiff.tooLarge', 'The two pod templates differ in too many lines to compare, so no diff is made.')}</p>
       ) : (
         <DiffView diff={d.diff} />
       )}
-      {d.truncated && !d.too_large && <p className="text-xs text-amber-400">{t('revisionDiff.truncated', 'The diff is cut at 256 KiB.')}</p>}
-      <p className="text-[11px] text-slate-500">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<REDACTED:changed>". Command arguments that look like credentials are hidden too, and a change to one is not marked when other lines change with it.')}</p>
+      {d.truncated && !d.too_large && <p className="text-xs text-fg-warning">{t('revisionDiff.truncated', 'The diff is cut at 256 KiB.')}</p>}
+      <p className="text-t1 text-fg-neutral-subtle">{t('revisionDiff.masked', 'Environment variable values are not shown; a changed one reads "<REDACTED:changed>". Command arguments that look like credentials are hidden too, and a change to one is not marked when other lines change with it.')}</p>
     </div>
   )
 }

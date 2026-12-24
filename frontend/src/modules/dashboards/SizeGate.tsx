@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
 
 import { GATE_LIMITS, gateKey, gateOf, type GateCounts, type GateLimits } from './bigPicture'
@@ -17,8 +18,8 @@ export default function SizeGate({ counts, limits = GATE_LIMITS, noun = 'graph',
   if (!gate.blocked || shownFor === sizeKey) return <>{children}</>
   return (
     <div className="flex h-full min-h-0 flex-col items-start justify-center gap-2" data-testid="size-gate" data-over={gate.over}>
-      <p className="text-xs text-slate-400">{t(noun === 'series' ? 'dashboards.gate.bigSeries' : 'dashboards.gate.big', { nodes: counts.nodes, edges: counts.edges, limitNodes: limits.nodes, limitEdges: limits.edges })}</p>
-      <button type="button" className="btn-row" onClick={() => setShownFor(sizeKey)} data-testid="size-gate-show">{t('dashboards.gate.show')}</button>
+      <p className="text-xs text-fg-neutral-muted">{t(noun === 'series' ? 'dashboards.gate.bigSeries' : 'dashboards.gate.big', { nodes: counts.nodes, edges: counts.edges, limitNodes: limits.nodes, limitEdges: limits.edges })}</p>
+      <ActionButton size="xsmall" onClick={() => setShownFor(sizeKey)} data-testid="size-gate-show">{t('dashboards.gate.show')}</ActionButton>
     </div>
   )
 }

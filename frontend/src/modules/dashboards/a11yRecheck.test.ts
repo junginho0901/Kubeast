@@ -31,7 +31,7 @@ describe('a key of an input method that is composing', () => {
   })
 
   it('is asked for by every field that acts on Enter', () => {
-    const files = ['VariablesBar.tsx', 'ChoicePicker.tsx', 'ai/ViewActionsBar.tsx', 'edit/transforms/TransformsSection.tsx', 'edit/SettingsEditor.tsx', 'edit/TagInput.tsx', 'edit/SearchPicker.tsx', '../../components/goto/GoToWindow.tsx', 'panels/LogsPanel.tsx', 'profiles/ProfilesView.tsx', '../../components/search/SavedSearches.tsx']
+    const files = ['VariablesBar.tsx', 'ChoicePicker.tsx', 'ai/ViewActionsBar.tsx', 'edit/transforms/TransformsSection.tsx', 'edit/SettingsEditor.tsx', '../../components/ui/TagInput.tsx', 'edit/SearchPicker.tsx', '../../components/goto/GoToWindow.tsx', 'panels/LogsPanel.tsx', 'profiles/ProfilesView.tsx', '../../components/search/SavedSearches.tsx']
     for (const f of files) expect(readFileSync(join(__dirname, f), 'utf8'), f).toContain('isImeKey(e)')
   })
 })
@@ -61,7 +61,7 @@ describe('a menu opened inside a window', () => {
     expect(menuHost(null)).toBe(body)
   })
   it('by each of the menus that are portals', () => {
-    for (const f of ['PanelMenu.tsx', 'panels/ValueMenu.tsx', '../../components/resource-detail/workload-actions/WorkloadRowMenu.tsx']) {
+    for (const f of ['../../components/ui/Menu.tsx']) {
       expect(readFileSync(join(__dirname, f), 'utf8'), f).toContain('menuHost(')
     }
   })
@@ -77,7 +77,10 @@ describe('small things the keys and a screen reader get', () => {
     expect(src('edit/SearchPicker.tsx')).toContain('closed === ariaLabel ? ariaLabel')
   })
   it('an arrow with a modifier is left to the browser on the dashboard tabs', () => {
-    for (const f of ['DashboardViewPage.tsx', 'edit/DashboardEditor.tsx']) expect(src(f), f).toContain('e.altKey || e.ctrlKey || e.metaKey ? null : tabTarget(')
+    // the editor's and the view's tabs are ui/Tabs, whose keys go through pressByArrow
+    expect(src('edit/DashboardEditor.tsx')).toContain('<Tabs')
+    expect(src('DashboardViewPage.tsx')).toMatch(/<Tabs\b[^>]*?\saria-label=\{t\('dashboards\.view\.tabs'\)\}/)
+    expect(src('../../components/ui/arrowKeys.ts')).toContain('if (e.altKey || e.ctrlKey || e.metaKey) return')
   })
   it('each choice names what it chooses', () => {
     expect(src('RefreshControls.tsx')).toContain("ariaLabel={t('dashboards.view.autoRefresh')}")
@@ -86,7 +89,7 @@ describe('small things the keys and a screen reader get', () => {
     expect(src('edit/builder/PromQueryBuilder.tsx')).toContain('className="w-20" ariaLabel={label}')
   })
   it('a list scrolled away from elsewhere closes only when its button moved', () => {
-    expect(src('panels/ValueMenu.tsx')).toContain('!scrollMovesButton(e.target, source)')
+    expect(src('../../components/ui/anchored.ts')).toContain('if (scrollMovesButton(e.target, anchorRef?.current ?? from ?? null)) away()')
   })
   it('the colour pair of the frame words names the file they are in', () => {
     expect(src('../../../scripts/token-pairs.json')).toContain('panels/flame/frameWords.ts FRAME_WORDS')

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { rolesRead, withSteps } from '@/testing/colourRoles'
 import { srcSources } from '@/testing/srcFiles'
 
 // The warning and notice bands are read in all four colour modes from the tokens of index.css over Tailwind's
@@ -101,6 +102,9 @@ function parseColour(value: string, vars: Map<string, string>): RGBA {
   }
   const ok = /^oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)$/.exec(v)
   if (ok) return oklch(Number(ok[1]) / 100, Number(ok[2]), Number(ok[3]))
+  // a weak role: a step thinned over what is under it
+  const thin = /^color-mix\(in oklab, (var\(--[\w-]+\)) (\d+)%, transparent\)$/.exec(v)
+  if (thin) return { ...parseColour(thin[1], vars), a: Number(thin[2]) / 100 }
   throw new Error(`a colour this test does not read: "${v}"`)
 }
 
@@ -140,12 +144,20 @@ function contrast(text: string, ground: string[], vars: Map<string, string>): nu
 
 const HUES = 'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 // a notice or badge role (index.css @theme inline) is read as the mode's step it names
-const COLOUR = String.raw`(?:ink|white|black|primary-bright|(?:slate|gray|primary|${HUES})-(?:50|[1-9]00|950)|(?:notice|badge)(?:-[a-z]+)+)(?:/\d{1,3})?`
+const COLOUR = String.raw`(?:ink|white|black|primary-bright|(?:slate|gray|primary|${HUES})-(?:50|[1-9]00|950)|(?:notice|badge|fg|bg)(?:-[a-z]+)+)(?:/\d{1,3})?`
 // a class with no variant before it (hover:, dark:), as the element shows at rest
 // a shared callout tone (ui-components.css) is read as the colour classes it applies
 const COMPONENTS_CSS = readFileSync(join(SRC, 'ui-components.css'), 'utf8')
+const BADGE_TSX = readFileSync(join(SRC, 'components/ui/NotificationBadge.tsx'), 'utf8')
+// a part is read as the classes its tone gives it
+const partClasses = (tag: string): string => {
+  const tone = /\stone="(\w+)"/.exec(tag)?.[1]
+  if (!tone) return ''
+  if (/^<(?:PageBanner|Callout)\b/.test(tag)) return ` callout-${tone === 'informative' ? 'info' : tone}`
+  return /^<NotificationBadge\b/.test(tag) ? ` ${new RegExp(String.raw`\b${tone}: '([^']+)'`).exec(BADGE_TSX)?.[1] ?? ''}` : ''
+}
 const expandShared = (tag: string) =>
-  tag.replace(/(?<![\w:/-])callout-(info|positive|warning|critical)(?![\w-])/g, (all, tone) => new RegExp(String.raw`\.callout-${tone} \{\s*@apply ([^;]+);`).exec(COMPONENTS_CSS)?.[1] ?? all)
+  `${tag}${partClasses(tag)}`.replace(/(?<![\w:/-])callout-(info|positive|warning|critical)(?![\w-])/g,(all, tone) => new RegExp(String.raw`\.callout-${tone} \{\s*@apply ([^;]+);`).exec(COMPONENTS_CSS)?.[1] ?? all)
 const classesOf = (tag: string, kind: 'text' | 'bg') =>
   [...expandShared(tag).matchAll(new RegExp(String.raw`(?<![\w:/-])${kind}-(${COLOUR})(?![\w-])`, 'g'))].map((m) => m[1])
 
@@ -199,9 +211,9 @@ const PLACES: Place[] = [
   { file: 'pages/admin/ClusterHygiene.tsx', at: 'data-testid="hygiene-collectors"', on: PAGE },
   { file: 'pages/admin/ClusterHygiene.tsx', at: 'data-testid="hygiene-truncated"', on: PAGE },
   { file: 'pages/ResourceGraph.tsx', at: 'data-testid="resource-graph-forbidden"', on: PAGE },
-  { file: 'components/Layout.tsx', at: 'bg-badge-surface-pending', on: COUNT },
-  { file: 'pages/admin/AccessRequests.tsx', at: 'bg-badge-surface-pending', on: COUNT },
-  { file: 'pages/AdminUsers.tsx', at: 'bg-badge-surface-pending', on: COUNT },
+  { file: 'pages/admin/AccessRequests.tsx', at: 'tone="pending"', on: COUNT },
+  { file: 'pages/AdminUsers.tsx', at: 'tone="pending"', on: COUNT },
+  { file: 'components/ui/SideNavigation.tsx', at: 'tone="pending"', on: COUNT },
   { file: 'components/LogSearchView.tsx', at: '<mark ', on: [['slate-900'], ['slate-950']] },
 ]
 
@@ -248,8 +260,12 @@ describe('colour mode contrast of the notice bands', () => {
     // slate and gray 800-950 are the grounds in light; a line that sets its text again under dark: is read as that
     const ground = /(?<![\w:/-])text-(?:slate|gray)-(?:800|900|950)(?![\w-])/
     const found: string[] = []
+    const steps = (line: string) => withSteps(line)
+    expect(pale.test(steps('text-fg-neutral hover:text-primary-50')), 'a pale step is seen').toBe(true)
+    expect(ground.test(steps('text-bg-layer-default')), 'a ground named by its role is seen').toBe(true)
+    expect(rolesRead).toBeGreaterThan(40)
     for (const { rel: name, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
-      text
+      steps(text)
         .split('\n')
         .forEach((line, i) => {
           if (pale.test(line) || (ground.test(line) && !line.includes('dark:text-'))) found.push(`${name}:${i + 1}`)
@@ -258,4 +274,27 @@ describe('colour mode contrast of the notice bands', () => {
     expect(found).toEqual([])
     // The walk reads each of the 1 400 files of src (about 3 s of reads at the low I/O priority of the shared heavy runs, the matching 35 ms), so it keeps a time of its own, not vitest's 5 s.
   }, 60_000)
+})
+
+describe('the snackbar, on the inverse ground', () => {
+  // the four modes, and the two grounds and texts an accent gives them (SEED's neutral solid and its inverse)
+  const PAIRS: [string, string][] = [
+    ...MODES.map((mode): [string, string] => [colourVars(mode).get('--color-ink')!, colourVars(mode).get('--color-slate-900')!]),
+    ['#1a1c20', '#ffffff'],
+    ['#f3f4f5', '#1a1c20'],
+  ]
+  it('keeps an icon of any hue and the focus ring 3:1 on the bar', () => {
+    const share = Number(/\.snackbar\[data-tone='critical'\] > svg \{\s*color: color-mix\(in srgb, var\(--color-fg-critical\) (\d+)%, var\(--ui-inverted\)\)/.exec(COMPONENTS_CSS)?.[1]) / 100
+    expect(share).toBeGreaterThan(0)
+    expect(COMPONENTS_CSS).toContain(`var(--color-fg-positive) ${share * 100}%, var(--ui-inverted)`)
+    expect(COMPONENTS_CSS).toMatch(/\.snackbar :focus-visible \{\s*outline-color: currentColor;/)
+    for (const [ground, words] of PAIRS) {
+      const vars = colourVars('default')
+      const [g, w] = [parseColour(ground, vars), parseColour(words, vars)]
+      // the hue that helps least is the ground itself
+      const icon = { r: g.r * share + w.r * (1 - share), g: g.g * share + w.g * (1 - share), b: g.b * share + w.b * (1 - share), a: 1 }
+      const [hi, lo] = [luminance(icon), luminance(g)].sort((x, y) => y - x)
+      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(3)
+    }
+  })
 })

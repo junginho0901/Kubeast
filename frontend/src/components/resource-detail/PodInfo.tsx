@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
-import { Waypoints } from 'lucide-react'
-import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, SummaryBadge, StatusBadge, Th, NoneText, Tx } from './DetailCommon'
+import { Waypoints } from '@/components/ui/icons'
+import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, SummaryBadge, StatusBadge, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { ResourceLink } from './ResourceLink'
 import { useDetailLabel } from './useDetailLabel'
@@ -14,7 +14,7 @@ import { useCanExecPod, useCanI } from '@/hooks/useCanCreate'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { getVolumeDetail } from './pod-info/podInfoFormatters'
 import ContainerCard from './pod-info/ContainerCard'
-import { podDrawerStatus, podLastStates, podLastStateText, runningNotReady } from '@/pages/workloads/pods/podHelpers'
+import { podDrawerStatus, podLastStates, podLastStateText, runningNotReady, getStatusColor } from '@/pages/workloads/pods/podHelpers'
 import ContainerResizeModal from './pod-info/ContainerResizeModal'
 import PodLogsSection from './PodLogsSection'
 import { podLogTail, type PodLogRead } from './podLogTail'
@@ -37,6 +37,12 @@ import NetworkDrops from './NetworkDrops'
 import TopTalkers from './TopTalkers'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
 import { promString } from '@/utils/promString'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import { ValueChip } from '@/components/ui/ValueChip'
+import type { Tone } from '@/components/ui/badgeTone'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   name: string
@@ -236,7 +242,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
     return cs.map((c: any) => c.name)
   }, [containers, status.containerStatuses])
 
-  if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
+  if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // the Pods list's row holds no spec or status: without the describe answer the counts and tables would be 0 and None
   if (describeError && !podDescribe && !rawJson?.spec) return <DescribeFailure error={describeError} className="py-4" />
 
@@ -246,60 +252,64 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
       <div className="flex flex-wrap items-center gap-2">
-        <SummaryBadge label="Phase" value={phase} color={phase === 'Running' ? 'green' : phase === 'Pending' ? 'amber' : phase === 'Failed' ? 'red' : 'default'} />
-        <SummaryBadge label="Restarts" value={restartCount} color={restartCount > 5 ? 'amber' : 'default'} />
-        <SummaryBadge label="Containers" value={containerNames.length} />
-        {kubeastTraces ? (
-          <button
-            type="button"
-            data-testid="pod-traces-kubeast"
-            aria-busy={tracesAsking}
-            disabled={tracesAsking}
-            title={t('clusterView.logSearch.tracesKubeastTitle', 'Search the traces of {{service}} in Kubeast', { service: podService })}
-            className="ml-auto btn-row"
-            onClick={async () => {
-              setTracesAsking(true)
-              setTracesNote(null)
-              const target = await podTracesTarget(currentCluster, { namespace, pod: name, service: podService })
-              setTracesAsking(false)
-              if (target.href) navigate(target.href)
-              else setTracesNote(target.reason ?? '')
-            }}
-          >
-            <Waypoints className="w-3.5 h-3.5" />
-            {t('clusterView.logSearch.traces', 'Traces')}
-          </button>
-        ) : tracesHref && (
-          <a
-            href={tracesHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="pod-traces-link"
-            title={t('clusterView.logSearch.tracesTitle', 'Search the traces of {{service}} in a new tab', { service: podService })}
-            className="ml-auto btn-row"
-          >
-            <Waypoints className="w-3.5 h-3.5" />
-            {t('clusterView.logSearch.traces', 'Traces')}
-          </a>
-        )}
-        {canExec && phase === 'Running' && containerNames.length > 0 && (
-          <PodTerminalPicker
-            term={term}
-            containerNames={containerNames}
-            containers={containers}
-            namespace={namespace}
-            name={name}
-            className={`flex flex-wrap items-center gap-2 ${tracesHref || kubeastTraces ? '' : 'ml-auto'}`}
-          />
-        )}
+        <SummaryRow>
+          <SummaryBadge label="Phase" value={phase} color={phase === 'Running' ? 'green' : phase === 'Pending' ? 'amber' : phase === 'Failed' ? 'red' : 'default'} />
+          <SummaryBadge label="Restarts" value={restartCount} color={restartCount > 5 ? 'amber' : 'default'} />
+          <SummaryBadge label="Containers" value={containerNames.length} />
+        </SummaryRow>
+        {/* the traces and terminal buttons go to the next line together */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          {kubeastTraces ? (
+            <ActionButton
+              size="xsmall"
+              data-testid="pod-traces-kubeast"
+              loading={tracesAsking}
+              disabled={tracesAsking}
+              title={t('clusterView.logSearch.tracesKubeastTitle', 'Search the traces of {{service}} in Kubeast', { service: podService })}
+              prefixIcon={<Waypoints className="w-3.5 h-3.5" />}
+              onClick={async () => {
+                setTracesAsking(true)
+                setTracesNote(null)
+                const target = await podTracesTarget(currentCluster, { namespace, pod: name, service: podService })
+                setTracesAsking(false)
+                if (target.href) navigate(target.href)
+                else setTracesNote(target.reason ?? '')
+              }}
+            >
+              {t('clusterView.logSearch.traces', 'Traces')}
+            </ActionButton>
+          ) : tracesHref && (
+            <LinkActionButton
+              size="xsmall"
+              href={tracesHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="pod-traces-link"
+              title={t('clusterView.logSearch.tracesTitle', 'Search the traces of {{service}} in a new tab', { service: podService })}
+              prefixIcon={<Waypoints className="w-3.5 h-3.5" />}
+            >
+              {t('clusterView.logSearch.traces', 'Traces')}
+            </LinkActionButton>
+          )}
+          {canExec && phase === 'Running' && containerNames.length > 0 && (
+            <PodTerminalPicker
+              term={term}
+              containerNames={containerNames}
+              containers={containers}
+              namespace={namespace}
+              name={name}
+              className="flex flex-wrap items-center gap-1"
+            />
+          )}
+        </div>
       </div>
       {kubeastTraces && tracesNote !== null && (
-        <p role="status" className="text-xs text-slate-400" data-testid="pod-traces-note">
+        <p role="status" className="text-xs text-fg-neutral-muted" data-testid="pod-traces-note">
           {t('clusterView.logSearch.tracesKubeastOff', "Kubeast's trace search does not open here: {{reason}}", { reason: tracesNote })}
           {tracesHref && (
             <>
               {' '}
-              <a href={tracesHref} target="_blank" rel="noopener noreferrer" className="text-primary-400 underline" data-testid="pod-traces-link">
+              <a href={tracesHref} target="_blank" rel="noopener noreferrer" className="text-fg-brand underline" data-testid="pod-traces-link">
                 {t('clusterView.logSearch.tracesOutside', 'Search them in a new tab')}
               </a>
             </>
@@ -312,31 +322,31 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       {/* Top Summary */}
       <InfoSection title="Top">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <div data-detail-card="" className="min-w-0 border-l border-hairline px-3 py-2">
-            <div className="text-xs text-slate-400"><Tx>Status</Tx></div>
-            <div className="mt-1 text-xs text-ink font-medium truncate" title={statusNotReady ? undefined : podStatus} data-testid="pod-drawer-status">
+          <div data-detail-card="" className="min-w-0 border-l border-stroke-neutral-muted px-3 py-2">
+            <div className="text-xs text-fg-neutral-muted"><Tx>Status</Tx></div>
+            <div className="mt-1 text-xs text-fg-neutral font-medium truncate" title={statusNotReady ? undefined : podStatus} data-testid="pod-drawer-status">
               {statusNotReady ? (
-                <span className="badge badge-warning" title={t('pods.table.notReadyHint', { ready: `${readyContainers}/${totalContainers}`, defaultValue: 'Not ready ({{ready}})' })} data-testid="pod-drawer-status-not-ready">
+                <Badge tone="warning" title={t('pods.table.notReadyHint', { ready: `${readyContainers}/${totalContainers}`, defaultValue: 'Not ready ({{ready}})' })} data-testid="pod-drawer-status-not-ready">
                   {podStatus}
-                </span>
+                </Badge>
               ) : (podStatus || '-')}
             </div>
           </div>
-          <div data-detail-card="" className="min-w-0 border-l border-hairline px-3 py-2">
-            <div className="text-xs text-slate-400"><Tx>Ready</Tx></div>
-            <div className="mt-1 text-xs text-ink font-medium">{`${readyContainers}/${Math.max(totalContainers, 0)}`}</div>
+          <div data-detail-card="" className="min-w-0 border-l border-stroke-neutral-muted px-3 py-2">
+            <div className="text-xs text-fg-neutral-muted"><Tx>Ready</Tx></div>
+            <div className="mt-1 text-xs text-fg-neutral font-medium">{`${readyContainers}/${Math.max(totalContainers, 0)}`}</div>
           </div>
-          <div data-detail-card="" className="min-w-0 border-l border-hairline px-3 py-2">
-            <div className="text-xs text-slate-400"><Tx>Waiting</Tx></div>
-            <div className="mt-1 text-xs text-ink font-medium">{waitingCount}</div>
+          <div data-detail-card="" className="min-w-0 border-l border-stroke-neutral-muted px-3 py-2">
+            <div className="text-xs text-fg-neutral-muted"><Tx>Waiting</Tx></div>
+            <div className="mt-1 text-xs text-fg-neutral font-medium">{waitingCount}</div>
           </div>
-          <div data-detail-card="" className="min-w-0 border-l border-hairline px-3 py-2">
-            <div className="text-xs text-slate-400"><Tx>CrashLoop</Tx></div>
-            <div className={`mt-1 text-xs font-medium ${crashLoopCount > 0 ? 'text-red-300' : 'text-ink'}`}>{crashLoopCount}</div>
+          <div data-detail-card="" className="min-w-0 border-l border-stroke-neutral-muted px-3 py-2">
+            <div className="text-xs text-fg-neutral-muted"><Tx>CrashLoop</Tx></div>
+            <div className={`mt-1 text-xs font-medium ${crashLoopCount > 0 ? 'text-fg-critical-contrast' : 'text-fg-neutral'}`}>{crashLoopCount}</div>
           </div>
-          <div data-detail-card="" className="min-w-0 border-l border-hairline px-3 py-2">
-            <div className="text-xs text-slate-400"><Tx>Terminated</Tx></div>
-            <div className="mt-1 text-xs text-ink font-medium">{terminatedCount}</div>
+          <div data-detail-card="" className="min-w-0 border-l border-stroke-neutral-muted px-3 py-2">
+            <div className="text-xs text-fg-neutral-muted"><Tx>Terminated</Tx></div>
+            <div className="mt-1 text-xs text-fg-neutral font-medium">{terminatedCount}</div>
           </div>
         </div>
       </InfoSection>
@@ -344,7 +354,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       {/* Basic Info */}
       <InfoSection title="Basic info">
         <div className="space-y-2">
-          <InfoRow label="Phase" value={<StatusBadge status={phase} />} />
+          <InfoRow label="Phase" value={<StatusBadge status={phase} tone={getStatusColor(phase)} />} />
           <InfoRow label="Reason" value={String(podDescribe?.status_reason || '-')} />
           <InfoRow label="Message" value={String(podDescribe?.status_message || '-')} />
           <InfoRow label="Last state" value={podLastStateText(lastStates, { exitCode: (n) => dl('exit code {{n}}', { n }), time: fmtTs })} />
@@ -444,8 +454,9 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             const cpuLimitMillis = cpuLimitStr ? (cpuLimitStr.endsWith('m') ? parseFloat(cpuLimitStr) : parseFloat(cpuLimitStr) * 1000) : null
             const memLimitMB = memLimitStr ? (memLimitStr.endsWith('Gi') ? parseFloat(memLimitStr) * 1024 : memLimitStr.endsWith('Mi') ? parseFloat(memLimitStr) : parseFloat(memLimitStr) / (1024 * 1024)) : null
             return (
-              <div key={c.name} className="border-t border-hairline pt-3">
-                <div className="text-xs font-medium text-slate-300 mb-2">{c.name}</div>
+              <div key={c.name}>
+                <Divider className="mb-3" />
+                <div className="text-xs font-medium text-fg-neutral mb-2">{c.name}</div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {cpuMillis !== undefined && (
                     <MetricBar
@@ -491,7 +502,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
               />
             ))}
           </div>
-        ) : <NoneText />}
+        ) : <SectionEmpty />}
       </InfoSection>
       </div>
 
@@ -500,11 +511,11 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         ((podDescribe?.tolerations as any[]) ?? (spec.tolerations as any[])).length > 0 && (
         <InfoSection title="Tolerations">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[500px]">
-              <thead className="text-slate-400"><tr><Th className="text-left py-1 w-[25%]">Key</Th><Th className="text-left py-1 w-[20%]">Operator</Th><Th className="text-left py-1 w-[20%]">Value</Th><Th className="text-left py-1 w-[20%]">Effect</Th><Th className="text-left py-1 w-[15%]">Seconds</Th></tr></thead>
-              <tbody className="divide-y divide-slate-800">
+            <Table size="dense" fixed className="min-w-[500px]">
+              <TableHead><tr><Th className="text-left py-1 w-[25%]">Key</Th><Th className="text-left py-1 w-[20%]">Operator</Th><Th className="text-left py-1 w-[20%]">Value</Th><Th className="text-left py-1 w-[20%]">Effect</Th><Th className="text-left py-1 w-[15%]">Seconds</Th></tr></TableHead>
+              <TableBody>
                 {(((podDescribe?.tolerations as any[]) ?? (spec.tolerations as any[])) as any[]).map((tol: any, i: number) => (
-                  <tr key={i} className="text-slate-200">
+                  <tr key={i} className="text-fg-neutral">
                     <td className="py-1 pr-2 break-all">{tol.key || '*'}</td>
                     <td className="py-1 pr-2">{tol.operator || 'Equal'}</td>
                     <td className="py-1 pr-2">{tol.value || '-'}</td>
@@ -512,8 +523,8 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                     <td className="py-1 pr-2">{tol.tolerationSeconds ?? tol.toleration_seconds ?? '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -527,14 +538,14 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           return terms.map((term: any, ti: number) => (
             <div key={ti} className="space-y-1">
               {Array.isArray(term.matchExpressions) && term.matchExpressions.map((expr: any, ei: number) => (
-                <span key={ei} data-detail-chip="" className="value-chip break-all font-mono mr-1 mb-1">
+                <ValueChip mono key={ei} data-detail-chip="" className="break-all mr-1 mb-1">
                   {expr.key} {expr.operator} {Array.isArray(expr.values) ? expr.values.join(', ') : ''}
-                </span>
+                </ValueChip>
               ))}
               {Array.isArray(term.matchFields) && term.matchFields.map((field: any, fi: number) => (
-                <span key={`f-${fi}`} data-detail-chip="" className="value-chip break-all font-mono mr-1 mb-1">
+                <ValueChip mono key={`f-${fi}`} data-detail-chip="" className="break-all mr-1 mb-1">
                   {field.key} {field.operator} {Array.isArray(field.values) ? field.values.join(', ') : ''}
-                </span>
+                </ValueChip>
               ))}
             </div>
           ))
@@ -546,30 +557,30 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             const selectors = t.labelSelector?.matchExpressions || []
             const labels = t.labelSelector?.matchLabels ? Object.entries(t.labelSelector.matchLabels) : []
             return (
-              <div key={`${prefix}-${ti}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1 text-xs">
-                {t.topologyKey && <div className="text-slate-400">topologyKey: <span className="text-slate-200 font-mono">{t.topologyKey}</span></div>}
+              <div key={`${prefix}-${ti}`} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 space-y-1 text-xs">
+                {t.topologyKey && <div className="text-fg-neutral-muted">topologyKey: <span className="text-fg-neutral font-mono">{t.topologyKey}</span></div>}
                 {Array.isArray(t.namespaces) && t.namespaces.length > 0 && (
-                  <div className="text-slate-400">namespaces: <span className="text-slate-200 font-mono">{t.namespaces.join(', ')}</span></div>
+                  <div className="text-fg-neutral-muted">namespaces: <span className="text-fg-neutral font-mono">{t.namespaces.join(', ')}</span></div>
                 )}
                 {labels.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {labels.map(([k, v]) => (
-                      <span key={`${k}`} data-detail-chip="" className="value-chip break-all font-mono">
+                      <ValueChip mono key={`${k}`} data-detail-chip="" className="break-all">
                         {k}={String(v)}
-                      </span>
+                      </ValueChip>
                     ))}
                   </div>
                 )}
                 {selectors.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {selectors.map((expr: any, ei: number) => (
-                      <span key={ei} data-detail-chip="" className="value-chip break-all font-mono">
+                      <ValueChip mono key={ei} data-detail-chip="" className="break-all">
                         {expr.key} {expr.operator} {Array.isArray(expr.values) ? expr.values.join(', ') : ''}
-                      </span>
+                      </ValueChip>
                     ))}
                   </div>
                 )}
-                {term.weight != null && <div className="text-slate-400">weight: <span className="text-slate-200 font-mono">{term.weight}</span></div>}
+                {term.weight != null && <div className="text-fg-neutral-muted">weight: <span className="text-fg-neutral font-mono">{term.weight}</span></div>}
               </div>
             )
           })
@@ -586,16 +597,16 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                 <div className="space-y-2">
                   {reqTerms && (
                     <div>
-                      <div className="text-xs text-slate-500 mb-1">{tr('pod.affinity.required', 'Required')}</div>
+                      <div className="text-xs text-fg-neutral-subtle mb-1">{tr('pod.affinity.required', 'Required')}</div>
                       {renderNodeSelectorTerms(reqTerms)}
                     </div>
                   )}
                   {Array.isArray(prefTerms) && prefTerms.length > 0 && (
                     <div>
-                      <div className="text-xs text-slate-500 mb-1">{tr('pod.affinity.preferred', 'Preferred')}</div>
+                      <div className="text-xs text-fg-neutral-subtle mb-1">{tr('pod.affinity.preferred', 'Preferred')}</div>
                       {prefTerms.map((pref: any, pi: number) => (
                         <div key={pi} className="space-y-1">
-                          <span className="text-slate-400 text-xs">weight={pref.weight}</span>
+                          <span className="text-fg-neutral-muted text-xs">weight={pref.weight}</span>
                           {renderNodeSelectorTerms(pref.preference ? [pref.preference] : [])}
                         </div>
                       ))}
@@ -617,13 +628,13 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
               <div className="space-y-2">
                 {Array.isArray(reqTerms) && reqTerms.length > 0 && (
                   <div>
-                    <div className="text-xs text-slate-500 mb-1">{tr('pod.affinity.required', 'Required')}</div>
+                    <div className="text-xs text-fg-neutral-subtle mb-1">{tr('pod.affinity.required', 'Required')}</div>
                     {renderPodAffinityTerms(reqTerms, 'req')}
                   </div>
                 )}
                 {Array.isArray(prefTerms) && prefTerms.length > 0 && (
                   <div>
-                    <div className="text-xs text-slate-500 mb-1">{tr('pod.affinity.preferred', 'Preferred')}</div>
+                    <div className="text-xs text-fg-neutral-subtle mb-1">{tr('pod.affinity.preferred', 'Preferred')}</div>
                     {renderPodAffinityTerms(prefTerms, 'pref')}
                   </div>
                 )}
@@ -639,7 +650,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             <div className="space-y-3">
               {sections.map((s, i) => (
                 <div key={i}>
-                  <div className="text-xs text-slate-300 font-semibold mb-1">{s.title}</div>
+                  <div className="text-xs text-fg-neutral-muted font-semibold mb-1">{s.title}</div>
                   {s.content}
                 </div>
               ))}
@@ -655,22 +666,22 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         return (
           <InfoSection title={tr('pod.topologySpreadConstraints', 'Topology spread constraints')}>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs table-fixed min-w-[600px]">
-                <thead className="text-slate-400">
+              <Table size="dense" fixed className="min-w-[600px]">
+                <TableHead>
                   <tr>
                     <th className="text-left py-1 w-[15%]">{tr('pod.tsc.maxSkew', 'Max skew')}</th>
                     <th className="text-left py-1 w-[25%]">{tr('pod.tsc.topologyKey', 'Topology key')}</th>
                     <th className="text-left py-1 w-[25%]">{tr('pod.tsc.whenUnsatisfiable', 'When unsatisfiable')}</th>
                     <th className="text-left py-1 w-[35%]">{tr('pod.tsc.labelSelector', 'Label selector')}</th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {constraints.map((c: any, i: number) => {
                     const labels = c.labelSelector?.matchLabels
                       ? Object.entries(c.labelSelector.matchLabels).map(([k, v]) => `${k}=${v}`).join(', ')
                       : '-'
                     return (
-                      <tr key={i} className="text-slate-200">
+                      <tr key={i} className="text-fg-neutral">
                         <td className="py-1 pr-2 font-mono">{c.maxSkew ?? '-'}</td>
                         <td className="py-1 pr-2 font-mono break-all">{c.topologyKey || '-'}</td>
                         <td className="py-1 pr-2">{c.whenUnsatisfiable || '-'}</td>
@@ -678,8 +689,8 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                       </tr>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </InfoSection>
         )
@@ -707,7 +718,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
 
       {/* Conditions */}
       <InfoSection title="Conditions">
-        <ConditionsTable conditions={conditions} />
+        <ConditionsTable conditions={conditions} podPhase={phase} />
       </InfoSection>
 
       {/* Volumes */}
@@ -715,15 +726,15 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         (((podDescribe?.volumes as any[]) ?? (spec.volumes as any[])) as any[]).length > 0 && (
         <InfoSection title={tr('pod.volumesTitle', 'Volumes')}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[534px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[534px]">
+              <TableHead>
                 <tr>
                   <th className="text-left py-1 w-[30%]">{tr('pod.volumes.name', 'Name')}</th>
                   <th className="text-left py-1 w-[20%]">{tr('pod.volumes.type', 'Type')}</th>
                   <th className="text-left py-1 w-[50%]">{tr('pod.volumes.details', 'Details')}</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {(((podDescribe?.volumes as any[]) ?? (spec.volumes as any[])) as any[]).map((v: any, i: number) => {
                   const { type, detail } = getVolumeDetail(v)
                   // Backend (snake_case) / raw spec (camelCase) 양쪽에서 ConfigMap /
@@ -740,15 +751,15 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                     detailNode = <ResourceLink kind="PersistentVolumeClaim" name={pvcName} namespace={namespace} />
                   }
                   return (
-                    <tr key={i} className="text-slate-200">
-                      <td className="py-1 pr-2 font-medium text-ink break-all">{v.name}</td>
-                      <td className="py-1 pr-2 text-slate-400">{type}</td>
+                    <tr key={i} className="text-fg-neutral">
+                      <td className="py-1 pr-2 font-medium text-fg-neutral break-all">{v.name}</td>
+                      <td className="py-1 pr-2 text-fg-neutral-muted">{type}</td>
                       <td className="py-1 pr-2 font-mono break-all">{detailNode}</td>
                     </tr>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -775,7 +786,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
               <InfoRow
                 label="Owner references"
                 value={
-                  <div className="text-xs text-slate-200 space-y-1">
+                  <div className="text-xs text-fg-neutral space-y-1">
                     {ownerRefs.map((ref: any, idx: number) => (
                       <div key={`${ref.kind || 'Owner'}-${ref.name || idx}`}>
                         <span className="font-medium">{ref.kind || '-'}</span>/
@@ -856,36 +867,34 @@ function PodImagePullHistory({ events }: { events: any[] }) {
 
   if (filtered.length === 0) return null
 
-  const reasonBadge = (reason: string) => {
-    if (reason === 'Failed' || reason === 'BackOff') return 'badge-error'
-    if (reason === 'Pulling') return 'badge-info'
-    if (reason === 'Pulled') return 'badge-info'
-    return 'badge-info'
+  const reasonTone = (reason: string): Tone => {
+    if (reason === 'Failed' || reason === 'BackOff') return 'critical'
+    return 'informative'
   }
 
   return (
     <InfoSection title="Image pull history ({{n}}, last 1h)" titleValues={{ n: filtered.length }}>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs table-fixed min-w-[560px]">
-          <thead className="text-slate-400">
+        <Table size="dense" fixed className="min-w-[560px]">
+          <TableHead>
             <tr>
               <Th className="text-left py-1 w-[14%]">Reason</Th>
               <Th className="text-left py-1 w-[16%]">When</Th>
               <Th className="text-left py-1 w-[10%]">Count</Th>
               <Th className="text-left py-1 w-[60%]">Message</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800">
+          </TableHead>
+          <TableBody>
             {filtered.map((e: any, i: number) => (
-              <tr key={`${e.reason}-${i}`} className="text-slate-200">
-                <td className="py-1 pr-2"><span className={`badge ${reasonBadge(String(e.reason || ''))}`}>{e.reason || '-'}</span></td>
+              <tr key={`${e.reason}-${i}`} className="text-fg-neutral">
+                <td className="py-1 pr-2"><Badge tone={reasonTone(String(e.reason || ''))}>{e.reason || '-'}</Badge></td>
                 <td className="py-1 pr-2">{fmtRel(e.last_timestamp || e.lastTimestamp || e.first_timestamp || e.firstTimestamp)}</td>
                 <td className="py-1 pr-2 font-mono">{e.count ?? 1}</td>
                 <td className="py-1 pr-2 wrap-break-word whitespace-normal">{e.message || '-'}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </InfoSection>
   )

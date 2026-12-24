@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -452,7 +452,7 @@ describe('the node\'s own view: its pods by name, sixty a page', () => {
       return createElement(PodNodeGrid, { entries, matched: 3, all: 3, isLoading: false, canDeletePod: false, nodeList })
     }
     const html = renderWith(ClusterViewContext, createElement(Missing), { nodeView: { node: 'ip-10-0-1-5', page: null, pod: null } })
-    expect({ note: text(html, 'cluster-view-node-missing'), boxes: boxes(html), reads: client.getQueryCache().findAll({ queryKey: ['cluster-view', 'node-pods'] }).length }).toEqual({
+    expect({ note: html.match(/data-testid="cluster-view-node-missing"[\s\S]*?>([^<]+)</)?.[1], boxes: boxes(html), reads: client.getQueryCache().findAll({ queryKey: ['cluster-view', 'node-pods'] }).length }).toEqual({
       note: 'Node ip-10-0-1-5 is not in this cluster.', boxes: [], reads: 0,
     })
     expect(chat.layers.get('ClusterViewNodePods')).toEqual(nodeMissingLayer('ip-10-0-1-5'))
@@ -510,7 +510,7 @@ describe('the live node list on the screen', () => {
   const badges = (html: string, node: string) => {
     const at = html.indexOf(`data-testid="cluster-view-node" data-node="${node}"`)
     const boxHtml = html.slice(at, html.indexOf('data-testid="cluster-view-node" data-node=', at + 10) >>> 0 || undefined)
-    return [...boxHtml.matchAll(/data-testid="cluster-view-node-status">([^<]*)</g)].map((m) => m[1])
+    return [...boxHtml.matchAll(/data-testid="cluster-view-node-status"[^>]*>([^<]*)</g)].map((m) => m[1])
   }
 
   it('marks a node that turned NotReady or was cordoned on its cell, in the legend and on its box', () => {

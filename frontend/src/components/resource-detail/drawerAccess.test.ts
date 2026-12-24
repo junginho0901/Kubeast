@@ -1,5 +1,5 @@
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -149,7 +149,7 @@ describe('the drawer\'s Delete button', () => {
 
   it('the row under the title is as tall as the button with or without it, so nothing moves when it appears', () => {
     WRITE.forEach((p) => granted.add(p))
-    const rowOf = (html: string) => /<div class="([^"]*)"><button[^>]*>(?:(?!<\/div>).)*?Info<\/button>/.exec(html)?.[1] ?? 'no tab row'
+    const rowOf = (html: string) => /<div [^>]*?class="([^"]*)"[^>]*><button[^>]*>(?:(?!<\/div>).)*?Info<\/button>/.exec(html)?.[1] ?? 'no tab row'
     expect(rowOf(drawer(role))).toContain('min-h-12 -my-2')
     expect(rowOf(drawer(role, [[['can-i', '', 'delete', RBAC, 'clusterroles', '', 'cr'], true]]))).toContain('min-h-12 -my-2')
   })

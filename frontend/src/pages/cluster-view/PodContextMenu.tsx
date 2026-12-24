@@ -4,9 +4,10 @@
 // 받는다. 상세 데이터 (PodDetail) 변환과 모달 state 토글은 부모 책임 — 이
 // 컴포넌트는 메뉴 UI 와 클릭 라우팅만 담당.
 
-import { Terminal, Trash2 } from 'lucide-react'
+import { Terminal, Trash2 } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import type { NodeBoxRow } from '@/services/api'
+import { Menu, MenuItem } from '@/components/ui/Menu'
 
 export interface PodContextMenuState {
   x: number
@@ -26,47 +27,15 @@ export function PodContextMenu({ menu, canExec, onClose, onExec, onDelete }: Pro
   const { t } = useTranslation()
   if (!menu) return null
   return (
-    <>
-      <div
-        className="fixed inset-0 z-40"
-        onClick={onClose}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          onClose()
-        }}
-      />
-      <div
-        className="menu fixed z-50 min-w-[140px]"
-        style={{ left: `${menu.x}px`, top: `${menu.y}px` }}
-        role="menu"
-      >
-        {canExec && (
-          <button
-            onClick={(event) => {
-              event.stopPropagation()
-              onExec(menu.pod)
-              onClose()
-            }}
-            className="menu-item"
-            role="menuitem"
-          >
-            <Terminal className="w-4 h-4" />
-            Exec
-          </button>
-        )}
-        <button
-          onClick={(event) => {
-            event.stopPropagation()
-            onDelete(menu.pod)
-            onClose()
-          }}
-          className="menu-item menu-item-danger"
-          role="menuitem"
-        >
-          <Trash2 className="w-4 h-4" />
-          {t('common.delete', { defaultValue: 'Delete' })}
-        </button>
-      </div>
-    </>
+    <Menu aria-label={menu.pod.name} at={{ x: menu.x, y: menu.y }} onClose={onClose} className="min-w-[140px]">
+      {canExec && (
+        <MenuItem icon={<Terminal className="w-4 h-4" />} onSelect={() => onExec(menu.pod)}>
+          Exec
+        </MenuItem>
+      )}
+      <MenuItem tone="critical" icon={<Trash2 className="w-4 h-4" />} onSelect={() => onDelete(menu.pod)}>
+        {t('common.delete', { defaultValue: 'Delete' })}
+      </MenuItem>
+    </Menu>
   )
 }

@@ -33,7 +33,7 @@ describe('a list row menu drawn on the page', () => {
     const button = m.find('workload-row-menu')!
     button.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bottom: 0 })
     await m.click(button)
-    const windowZ = Number(m.findAll((n) => String(n.attributes?.class ?? '').includes('bg-black/50')).at(-1)?.style.zIndex)
+    const windowZ = Number(m.findAll((n) => n.attributes?.['data-overlay'] !== undefined).at(-1)?.style.zIndex)
     const menu = m.findAll((n) => n.attributes?.role === 'menu')[0]
     expect(Number(menu.style.zIndex)).toBe(windowZ + 1)
   })

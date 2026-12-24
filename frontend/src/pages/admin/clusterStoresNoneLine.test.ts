@@ -11,7 +11,7 @@ import ClusterStores from './ClusterStores'
 import { installStoreOf, noStoreText } from './clusterStoresService'
 
 // the window's layer needs a real DOM to move focus into; the test reads what the window holds
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 
 // The line under a signal with no store of the cluster's own says what is read in its place from the features the
 // screens already hold: the install-wide store when the cluster has one, "no store connected" when it has none, and the

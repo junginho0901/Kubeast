@@ -1,6 +1,9 @@
 import { useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { SuggestList, SuggestOption } from '@/components/ui/SuggestList'
+import { TextField } from '@/components/ui/TextField'
+
 import { boxKey } from '../../explore/keys'
 import type { FieldIds } from '../fields'
 import { showOption } from '../pickerList'
@@ -13,13 +16,12 @@ interface Props {
   variableNames: readonly string[]
   // the panel is a table: only its rows have other cells to name
   table: boolean
-  className: string
 }
 
 // A link's address in a text box that lists the names it may hold under it while a `$` is typed, or on Ctrl or Cmd+Space:
 // the list and its keys are Explore's query box's (boxKey, the same listbox markup), the names come from the text and
 // the dashboard's variable names, and nothing is read.
-export default function LinkUrlInput({ ids, value, onChange, variableNames, table, className }: Props) {
+export default function LinkUrlInput({ ids, value, onChange, variableNames, table }: Props) {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
@@ -77,10 +79,11 @@ export default function LinkUrlInput({ ids, value, onChange, variableNames, tabl
   const listed = open && items.length > 0
   return (
     <div className="relative min-w-0">
-      <input
+      <TextField
+        size="small"
+        mono
         {...ids}
         ref={input}
-        type="text"
         value={value}
         onChange={change}
         onKeyDown={keyDown}
@@ -92,35 +95,33 @@ export default function LinkUrlInput({ ids, value, onChange, variableNames, tabl
         aria-activedescendant={listed ? `${listId}-o${active}` : undefined}
         autoComplete="off"
         spellCheck={false}
-        className={className}
+        className="w-full min-w-0"
         data-testid="panel-link-url"
       />
-      <ul
+      <SuggestList
+        listed={listed}
+        className="top-full z-30 mt-1 w-full"
+        listClassName="max-h-60"
         id={listId}
-        role="listbox"
         aria-label={t('dashboards.explore.suggestions')}
-        hidden={!listed}
-        className="menu absolute left-0 top-full z-30 mt-1 max-h-60 w-full overflow-y-auto"
         data-testid="panel-link-names"
         data-list-bounded="the dashboard's variables and the built-in link names, at most 30"
       >
         {listed && items.map((n, i) => (
-          <li
+          <SuggestOption
             key={n}
             id={`${listId}-o${i}`}
-            role="option"
-            aria-selected={i === active}
-            onMouseDown={(e) => e.preventDefault()}
+            active={i === active}
             onClick={() => accept(i)}
             data-highlighted={i === active}
-              className="menu-item min-h-[24px] cursor-pointer px-2 py-1 font-mono text-xs"
+            className="min-h-[24px] font-mono"
             data-testid="panel-link-name"
           >
             {n}
-          </li>
+          </SuggestOption>
         ))}
-      </ul>
-      {!table && namesTableCells(value) && <p className="mt-1 text-xs text-slate-400" data-testid="panel-link-fields-note">{t('dashboards.edit.panel.linkFieldsTableOnly')}</p>}
+      </SuggestList>
+      {!table && namesTableCells(value) && <p className="mt-1 text-xs text-fg-neutral-muted" data-testid="panel-link-fields-note">{t('dashboards.edit.panel.linkFieldsTableOnly')}</p>}
       <p aria-live="polite" className="sr-only">{listed ? t('dashboards.explore.suggestionsCount', { count: items.length }) : ''}</p>
     </div>
   )

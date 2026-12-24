@@ -135,7 +135,7 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
     // /dashboard 로 이동 → 다시 /ai-chat 로 복귀 (Provider re-mount, useChatStreamState 재구독)
     await page.goto('/')
     await page.waitForLoadState('networkidle')
-    await expect(page.locator('h1.text-3xl').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('h1.text-screen-title').first()).toBeVisible({ timeout: 10000 })
 
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
@@ -164,10 +164,10 @@ test.describe('AIChat refactor — Context / hook 분리 회귀', () => {
       await expect(input).toBeEnabled({ timeout: 30_000 })
 
       // 첫 세션 행 우클릭
-      const firstSession = page.locator('[class*="cursor-pointer"]').filter({ hasText: /hi|새 채팅|new chat/i }).first()
+      const firstSession = page.locator('button.list-row').filter({ hasText: /hi|새 채팅|new chat/i }).first()
       await expect(firstSession, 'the session row of the conversation just made').toBeVisible({ timeout: 5_000 })
       await firstSession.click({ button: 'right' })
-      const rename = page.getByRole('button', { name: /^(제목 바꾸기|Rename)$/ })
+      const rename = page.getByRole('menuitem', { name: /^(제목 바꾸기|Rename)$/ })
       await expect(rename).toHaveCount(1, { timeout: 3000 })
 
       // ESC → context menu dismiss (useContextMenuDismiss 의 ESC 처리)

@@ -1,11 +1,12 @@
 // PersistentVolumes 페이지의 helper 함수 및 type
 //
 // frontend/src/pages/storage/PersistentVolumes.tsx 의 parseAgeSeconds /
-// formatAge / parseQuantityToBytes / claimToText / statusBadgeClass /
+// formatAge / parseQuantityToBytes / claimToText / statusBadgeTone /
 // pvToRawJson + SortKey 타입 추출. PV 는 cluster-scoped. parseQuantityToBytes
 // 는 PVCs 와 동일 (Ki/Mi/Gi/Ti/Pi/Ei + K/M/G/T/P/E 단위 환산).
 
 import type { PVInfo } from '@/services/api'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export type SortKey =
   | null
@@ -62,12 +63,12 @@ export function claimToText(claimRef?: { namespace?: string; name?: string } | n
   return claimRef.namespace ? `${claimRef.namespace}/${claimRef.name}` : claimRef.name
 }
 
-export function statusBadgeClass(status?: string | null): string {
+export function statusBadgeTone(status?: string | null): Tone {
   const lower = String(status || '').toLowerCase()
-  if (lower === 'bound' || lower === 'available') return 'badge-success'
-  if (lower === 'released' || lower === 'pending') return 'badge-warning'
-  if (lower === 'failed') return 'badge-error'
-  return 'badge-info'
+  if (lower === 'bound' || lower === 'available') return 'positive'
+  if (lower === 'released' || lower === 'pending') return 'warning'
+  if (lower === 'failed') return 'critical'
+  return 'informative'
 }
 
 export function pvToRawJson(pv: PVInfo): Record<string, unknown> {

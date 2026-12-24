@@ -259,9 +259,9 @@ test.describe('the screens say what they know', () => {
     })
     await page.goto(`/admin/clusters?cluster=${CLUSTER}`)
     const row = page.locator('tr').filter({ has: page.getByTestId(`access-cluster-${CLUSTER}`) })
-    await expect(row.locator('span.rounded-full.w-2')).toHaveClass(/bg-red-500/, { timeout: 20_000 })
+    await expect(row.locator('span.rounded-full.w-2')).toHaveClass(/bg-bg-critical-solid/, { timeout: 20_000 })
     await expect(row).toContainText(/Unreachable|연결 안 됨/)
-    await expect(page.getByTestId('cluster-picker').locator('span.rounded-full.w-2')).toHaveClass(/bg-red-500/)
+    await expect(page.getByTestId('cluster-picker').locator('span.rounded-full.w-2')).toHaveClass(/bg-bg-critical-solid/)
   })
 
   test('the role screen says what resource.*.read opens, and that the cluster still decides what the group sees', async ({ request }) => {
@@ -269,7 +269,7 @@ test.describe('the screens say what they know', () => {
     const body = await (await request.get('/api/v1/auth/permissions', { headers: bearer(admin) })).json()
     const categories: { permissions: { key: string; description: string }[] }[] = Array.isArray(body) ? body : body.categories ?? body.items
     const read = categories.flatMap((c) => c.permissions).find((p) => p.key === 'resource.*.read')
-    expect(read?.description).toMatch(/^Opens the lists and details of every kind, and Pod logs, .*The cluster's RBAC still decides what the role's group sees\.$/)
+    expect(read?.description).toMatch(/^Opens the lists and details of every kind\. Also opens Pod logs, .*The cluster's RBAC still decides what the role's group sees\.$/)
   })
 
   test('a refused cluster access change says why and changes nothing', async ({ browser, request }: { browser: Browser; request: APIRequestContext }) => {

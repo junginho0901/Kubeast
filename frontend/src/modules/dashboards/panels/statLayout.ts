@@ -8,11 +8,11 @@ export const STAT_MAX_PX = 200
 const HEIGHT_SHARE = 0.5
 // the share of the panel's own height (its whole cell: title line and padding included) the value takes at least
 export const PANEL_HEIGHT_SHARE = 0.4
-// the height of Inter's digits in em: the share is of the digit glyphs, not of the line box
+// the height of a digit in em (measured on Inter, a system font's is no taller): the share is of the digit glyphs, not of the line box
 export const DIGIT_EM = 0.73
 // the share of the tile's height the value's line box may take at most
 const MAX_BOX_SHARE = 0.85
-// the width of a digit in Inter, in em, a little over so a text of that many characters fits
+// the width of a digit in em, a little over so a text of that many characters fits
 const CHAR_EM = 0.62
 
 /** The state a stat's value takes while its thresholds name none: Grafana's base step, green. */

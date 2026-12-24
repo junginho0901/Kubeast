@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link2, Link2Off, Play, X } from 'lucide-react'
+import { Link2, Link2Off, Play, X } from '@/components/ui/icons'
 
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useObsSources } from '@/hooks/useObsSources'
 import '../../strings'
 import { resolveRange } from '../../timeRange'
@@ -179,26 +180,24 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
           disabled={kinds.length < 2}
           testId="explore-split-kind"
         />
-        <button type="button" className="btn-row flex items-center gap-1.5" aria-pressed={state.linked} onClick={link} data-testid="explore-split-link">
+        <ActionButton size="xsmall" pressed={state.linked} onClick={link} data-testid="explore-split-link">
           {state.linked ? <Link2 aria-hidden className="h-3.5 w-3.5" /> : <Link2Off aria-hidden className="h-3.5 w-3.5" />}
           {t(state.linked ? 'dashboards.explore.split.linked' : 'dashboards.explore.split.unlinked')}
-        </button>
+        </ActionButton>
         {!state.linked && (
           <TimeRangePicker range={range} timezone={timezone} nowMs={nowMs} onRange={({ from, to }) => onChange({ ...state, from, to })} onTimezone={onTimezone} />
         )}
         <div className="ml-auto flex items-center gap-2">
-          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 py-0 text-xs" onClick={run} disabled={!!block} data-testid="explore-split-run">
-            <Play aria-hidden className="h-3.5 w-3.5" />
+          <ActionButton size="xsmall" prefixIcon={<Play aria-hidden className="h-3.5 w-3.5" />} onClick={run} disabled={!!block} data-testid="explore-split-run">
             {t('dashboards.explore.run')}
-          </button>
-          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 py-0 text-xs" onClick={onClose} data-testid="explore-split-close">
-            <X aria-hidden className="h-3.5 w-3.5" />
+          </ActionButton>
+          <ActionButton size="xsmall" prefixIcon={<X aria-hidden className="h-3.5 w-3.5" />} onClick={onClose} data-testid="explore-split-close">
             {t('dashboards.explore.split.close')}
-          </button>
+          </ActionButton>
         </div>
       </div>
       {block ? (
-        <p className="text-sm text-slate-400" role="status" data-testid="explore-split-block">{t(`dashboards.explore.split.block.${block}`, { store: t(NAME[state.store]) })}</p>
+        <p className="text-sm text-fg-neutral-muted" role="status" data-testid="explore-split-block">{t(`dashboards.explore.split.block.${block}`, { store: t(NAME[state.store]) })}</p>
       ) : (
         <QueryBox
           store={state.store}
@@ -213,14 +212,14 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
           testId="explore-split-query"
         />
       )}
-      {notice && <p className="text-sm text-notice-text-failed" role="alert" data-testid="explore-split-notice">{notice}</p>}
+      {notice && <p className="text-sm text-fg-critical" role="alert" data-testid="explore-split-notice">{notice}</p>}
       <div ref={resultRef} className="flex min-w-0 flex-col gap-2" data-testid="explore-split-result">
         {ran && panel && ctx && !block ? (
           <div className={ran.kind === 'logs' || ran.kind === 'timeseries' || ran.kind === 'table' || ran.kind === 'traces' ? 'h-[420px]' : 'h-[240px]'}>
             <PanelFrame key={view} name="explore-split" panel={panel} title={panel.title ?? ''} ctx={ctx} />
           </div>
         ) : (
-          !block && <p className="text-sm text-slate-400" data-testid="explore-split-not-run">{t('dashboards.explore.notRun')}</p>
+          !block && <p className="text-sm text-fg-neutral-muted" data-testid="explore-split-not-run">{t('dashboards.explore.notRun')}</p>
         )}
       </div>
     </section>

@@ -19,6 +19,9 @@ vi.mock('@/hooks/useProviderAvailability', () => ({ useProviderAvailability: () 
 import { api } from '@/services/api'
 import { useModelForm } from './useModelForm'
 import SetupAIModelPage from '../setup/SetupAIModelPage'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 
 const OK = { success: true, message: 'Connection successful' }
 
@@ -82,7 +85,7 @@ describe('AI Models: the Test answer', () => {
     render().setFormOptions('{"reasoning_effort": ')
     await render().handleTest()
     expect(test).not.toHaveBeenCalled()
-    expect([render().formOptionsError, render().testResult]).toEqual(['Invalid JSON', null])
+    expect([render().formOptionsError, render().testResult]).toEqual(['Invalid JSON. Check the brackets and quotes.', null])
   })
 
   it('is not shown for values edited while the test ran', async () => {
@@ -105,7 +108,7 @@ describe('the setup wizard\'s AI step: the Test answer', () => {
 
   async function tested() {
     vi.spyOn(api, 'testModelConnection').mockResolvedValue(OK)
-    const button = elementsOf(page(), (p, type) => type === 'button' && textsOf(p.children).includes('Test connection'))
+    const button = elementsOf(page(), (p, type) => type === ActionButton && textsOf(p.children).includes('Test connection'))
     expect(button, 'the Test connection button').toHaveLength(1)
     await (button[0].props.onClick as () => Promise<void>)()
     expect(answerShown(page()), 'the answer for the values tested').toBe(true)
@@ -118,7 +121,9 @@ describe('the setup wizard\'s AI step: the Test answer', () => {
 
   it('goes once the key variable is edited', async () => {
     await tested()
-    const keyField = elementsOf(page(), (p, type) => type === 'input' && p.value === 'OPENAI_API_KEY')
+    // a Field draws its control through its children function
+    const keyField = elementsOf(page(), (_p, type) => type === Field).flatMap((field) =>
+      elementsOf((field.props.children as (ids: { id: string }) => unknown)({ id: 'key' }), (p, type) => type === TextField && p.value === 'OPENAI_API_KEY'))
     expect(keyField, 'the key variable field').toHaveLength(1)
     ;(keyField[0].props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'OPENAI_KEY_2' } })
     expect(answerShown(page())).toBe(false)

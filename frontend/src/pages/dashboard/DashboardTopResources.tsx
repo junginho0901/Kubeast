@@ -6,7 +6,12 @@
 // doesn't have to thread `openDetail` through props).
 
 import { useTranslation } from 'react-i18next'
-import { AlertCircle } from 'lucide-react'
+import { Card } from '@/components/ui/Card'
+import { AlertCircle } from '@/components/ui/icons'
+import { ListItem } from '@/components/ui/ListItem'
+import { ProgressBar } from '@/components/ui/ProgressBar'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Skeleton } from '@/components/ui/Skeleton'
 
 import { TopResources } from '@/services/api'
 import { RefusedMetrics } from '@/components/RefusedMetrics'
@@ -28,139 +33,126 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
   const { open: openDetail } = useResourceDetail()
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
       {/* Top 파드 */}
-      <div className="card">
+      <Card>
         <div className="flex flex-wrap items-baseline gap-2 mb-4">
-          <h2 className="text-lg font-semibold text-ink">
+          <h2 className="text-section-title text-fg-neutral">
             {tr('dashboard.topPods.title', 'Top 5 pods by resource usage')}
           </h2>
           {/* only while there is data to refresh — with no metrics it promised updates that never come */}
-          {(topResources?.top_pods?.length ?? 0) > 0 && <p className="text-xs text-slate-400">{tr('dashboard.autoRefresh', 'Auto refresh every 5 seconds')}</p>}
+          {(topResources?.top_pods?.length ?? 0) > 0 && <p className="text-xs text-fg-neutral-muted">{tr('dashboard.autoRefresh', 'Auto refresh every 5 seconds')}</p>}
         </div>
         {isLoading && !topResources ? (
           // 초기 로딩: 스켈레톤 표시
-          <div className="divide-y divide-slate-700/60">
+          <div className="divide-y divide-stroke-neutral-subtle/60">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="flex items-center gap-3 py-3 animate-pulse motion-reduce:animate-none">
-                <div className="h-3 w-4 bg-slate-700 rounded-sm" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 bg-slate-700 rounded-sm w-3/4" />
-                  <div className="h-3 bg-slate-700 rounded-sm w-1/3" />
+              <div key={i} className="flex items-center gap-3 py-3">
+                <Skeleton width={16} height={12} />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton width="75%" height={16} />
+                  <Skeleton width="33%" height={12} />
                 </div>
-                <div className="h-3 bg-slate-700 rounded-sm w-28" />
+                <Skeleton width={112} height={12} />
               </div>
             ))}
           </div>
         ) : metricsUnavailable ? (
-          <div className="text-center py-6">
-            <div className="flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8 text-slate-400" />
-              <p className="text-slate-400">{tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster')}</p>
-            </div>
-          </div>
+          <ResultSection size="small" icon={<AlertCircle />} title={tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster.')} />
         ) : isError && !topResources?.top_pods ? (
           // 에러 상태: 이전 데이터가 없을 때만 에러 표시
-          <div className="text-center py-6">
-            <div className="flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8 text-red-400" />
-              <p className="text-slate-400 break-words" data-testid="top-resources-read-failed">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(error) })}</p>
-            </div>
-          </div>
+          <ResultSection size="small"
+            tone="critical"
+            icon={<AlertCircle />}
+            title={<span className="break-words" data-testid="top-resources-read-failed">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(error) })}</span>}
+          />
         ) : topResources?.top_pods && topResources.top_pods.length > 0 ? (
           // 데이터가 있을 때: 데이터 표시 (백그라운드 갱신 중에도 이전 데이터 유지)
-          <div className="divide-y divide-slate-700/60">
+          <div className="divide-y divide-stroke-neutral-subtle/60">
             {topResources.top_pods.map((pod, index) => (
-              <button
-                type="button"
+              <ListItem
                 key={`${pod.namespace}-${pod.name}`}
-                onClick={() => openDetail({ kind: 'Pod', name: pod.name, namespace: pod.namespace })}
-                className="list-row block px-2 py-3 cursor-pointer"
+                onPress={() => openDetail({ kind: 'Pod', name: pod.name, namespace: pod.namespace })}
               >
                 <div className="flex items-center gap-3">
-                  <span className="w-5 shrink-0 text-sm text-slate-500 tabular-nums">#{index + 1}</span>
+                  <span className="w-5 shrink-0 text-sm text-fg-neutral-subtle tabular-nums">#{index + 1}</span>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-medium text-ink truncate" title={pod.name}>
+                    <h3 className="font-medium text-fg-neutral truncate" title={pod.name}>
                       {pod.name}
                     </h3>
-                    <p className="text-sm text-slate-400">{pod.namespace}</p>
+                    <p className="text-sm text-fg-neutral-muted">{pod.namespace}</p>
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-5 mt-1 text-sm">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400">{tr('dashboard.cpu', 'CPU')}:</span>
-                    <span className="text-slate-200 font-mono">{pod.cpu}</span>
+                    <span className="text-fg-neutral-muted">{tr('dashboard.cpu', 'CPU')}:</span>
+                    <span className="text-fg-neutral font-mono">{pod.cpu}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-slate-400">{tr('dashboard.memory', 'Memory')}:</span>
-                    <span className="text-slate-200 font-mono">{pod.memory}</span>
+                    <span className="text-fg-neutral-muted">{tr('dashboard.memory', 'Memory')}:</span>
+                    <span className="text-fg-neutral font-mono">{pod.memory}</span>
                   </div>
                 </div>
-              </button>
+              </ListItem>
             ))}
           </div>
         ) : topResources?.pod_metrics_refused ? (
           <RefusedMetrics path="/cluster/metrics/pods" reason={topResources.pod_metrics_error} testId="top-pods-refused" />
         ) : topResources?.pod_metrics_error ? (
           // 메트릭 수집 실패 (Node 메트릭은 있을 수 있음) — the server's pod_metrics_error, with its reason
-          <div className="text-center py-6" data-testid="top-pods-metrics-error">
-            <div className="flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8 text-yellow-400" />
-              <p className="text-slate-400">{tr('dashboard.topPods.metricsError', 'Failed to fetch pod metrics')}</p>
-              <p className="text-xs text-slate-500 break-words">{topResources.pod_metrics_error}</p>
-              <p className="text-xs text-slate-500">{tr('dashboard.metricsServerHint', 'Check metrics-server status')}</p>
-            </div>
-          </div>
+          <ResultSection size="small"
+            data-testid="top-pods-metrics-error"
+            icon={<AlertCircle />}
+            title={tr('dashboard.topPods.metricsError', 'Could not fetch pod metrics. Try again in a moment.')}
+            description={
+              <>
+                <p className="break-words">{topResources.pod_metrics_error}</p>
+                <p>{tr('dashboard.metricsServerHint', 'metrics-server is missing or not answering.')}</p>
+              </>
+            }
+          />
         ) : (
           // 데이터가 없을 때
-          <div className="text-center py-6">
-            <p className="text-slate-400">{tr('dashboard.topResources.empty', 'No resource usage data')}</p>
-          </div>
+          <ResultSection size="small" title={tr('dashboard.topResources.empty', 'No resource usage data.')} />
         )}
-      </div>
+      </Card>
 
       {/* Top Node */}
-      <div className="card">
+      <Card>
         <div className="flex flex-wrap items-baseline gap-2 mb-4">
-          <h2 className="text-lg font-semibold text-ink">
+          <h2 className="text-section-title text-fg-neutral">
             {tr('dashboard.topNodes.title', 'Top 3 nodes by resource usage')}
           </h2>
-          {(topResources?.top_nodes?.length ?? 0) > 0 && <p className="text-xs text-slate-400">{tr('dashboard.autoRefresh', 'Auto refresh every 5 seconds')}</p>}
+          {(topResources?.top_nodes?.length ?? 0) > 0 && <p className="text-xs text-fg-neutral-muted">{tr('dashboard.autoRefresh', 'Auto refresh every 5 seconds')}</p>}
         </div>
         {isLoading && !topResources ? (
           // 초기 로딩: 스켈레톤 표시
           <div className="space-y-4">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="space-y-3 py-2 animate-pulse motion-reduce:animate-none">
+              <div key={i} className="space-y-3 py-2">
                 <div className="flex items-center gap-3">
-                  <div className="h-3 w-4 bg-slate-700 rounded-sm" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-slate-700 rounded-sm w-1/2" />
-                    <div className="h-3 bg-slate-700 rounded-sm w-1/3" />
+                  <Skeleton width={16} height={12} />
+                  <div className="flex flex-1 flex-col gap-2">
+                    <Skeleton width="50%" height={16} />
+                    <Skeleton width="33%" height={12} />
                   </div>
                 </div>
-                <div className="space-y-2 pl-8">
-                  <div className="progress w-full h-2" />
-                  <div className="progress w-full h-2" />
+                <div className="flex flex-col gap-2 pl-8">
+                  <Skeleton height={8} radius="full" />
+                  <Skeleton height={8} radius="full" />
                 </div>
               </div>
             ))}
           </div>
         ) : metricsUnavailable ? (
-          <div className="text-center py-6">
-            <div className="flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8 text-slate-400" />
-              <p className="text-slate-400">{tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster')}</p>
-            </div>
-          </div>
+          <ResultSection size="small" icon={<AlertCircle />} title={tr('dashboard.metrics.unavailable', 'Metrics server not available for this cluster.')} />
         ) : isError && !topResources?.top_nodes ? (
           // 에러 상태: 이전 데이터가 없을 때만 에러 표시
-          <div className="text-center py-6">
-            <div className="flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8 text-red-400" />
-              <p className="text-slate-400 break-words" data-testid="top-resources-read-failed">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(error) })}</p>
-            </div>
-          </div>
+          <ResultSection size="small"
+            tone="critical"
+            icon={<AlertCircle />}
+            title={<span className="break-words" data-testid="top-resources-read-failed">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(error) })}</span>}
+          />
         ) : topResources?.top_nodes && topResources.top_nodes.length > 0 ? (
           // 데이터가 있을 때: 데이터 표시 (백그라운드 갱신 중에도 이전 데이터 유지)
           <div className="space-y-4">
@@ -169,17 +161,16 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
               const memoryPercent = parseFloat(node.memory_percent)
 
               return (
-                <button
-                  type="button"
+                <ListItem
                   key={node.name}
-                  onClick={() => openDetail({ kind: 'Node', name: node.name })}
-                  className="list-row block space-y-3 p-2 -m-2 cursor-pointer"
+                  onPress={() => openDetail({ kind: 'Node', name: node.name })}
                 >
+                  <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                    <span className="w-5 shrink-0 text-sm text-slate-500 tabular-nums">#{index + 1}</span>
+                    <span className="w-5 shrink-0 text-sm text-fg-neutral-subtle tabular-nums">#{index + 1}</span>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-medium text-ink truncate" title={node.name}>{node.name}</h3>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400 mt-1">
+                      <h3 className="font-medium text-fg-neutral truncate" title={node.name}>{node.name}</h3>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-neutral-muted mt-1">
                         <span>{tr('dashboard.cpu', 'CPU')}: {node.cpu}</span>
                         <span>{tr('dashboard.memory', 'Memory')}: {node.memory}</span>
                       </div>
@@ -189,51 +180,42 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                   {/* CPU 사용량 막대 */}
                   <div className="space-y-1 pl-8">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">{tr('dashboard.cpu', 'CPU')}</span>
-                      <span className={`font-medium tabular-nums ${cpuPercent >= 80 ? 'text-red-400' :
-                          cpuPercent >= 60 ? 'text-yellow-400' :
-                            'text-slate-200'
+                      <span className="text-fg-neutral-muted">{tr('dashboard.cpu', 'CPU')}</span>
+                      <span className={`font-medium tabular-nums ${cpuPercent >= 80 ? 'text-fg-critical' :
+                          cpuPercent >= 60 ? 'text-fg-warning' :
+                            'text-fg-neutral'
                         }`}>
                         {node.cpu_percent}
                       </span>
                     </div>
-                    <div className="progress w-full h-2">
-                      <div
-                        className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${cpuPercent >= 80
-                            ? 'bg-red-500'
-                            : cpuPercent >= 60
-                              ? 'bg-mark-warning'
-                              : 'bg-primary-bright'
-                          }`}
-                        style={{ width: `${Math.min(cpuPercent, 100)}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      aria-label={`${node.name} ${tr('dashboard.cpu', 'CPU')}`}
+                      value={cpuPercent}
+                      tone={cpuPercent >= 80 ? 'critical' : cpuPercent >= 60 ? 'warning' : 'brand'}
+                      className="h-2 w-full"
+                    />
                   </div>
 
                   {/* Memory 사용량 막대 */}
                   <div className="space-y-1 pl-8">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">{tr('dashboard.memory', 'Memory')}</span>
-                      <span className={`font-medium tabular-nums ${memoryPercent >= 80 ? 'text-red-400' :
-                          memoryPercent >= 60 ? 'text-yellow-400' :
-                            'text-slate-200'
+                      <span className="text-fg-neutral-muted">{tr('dashboard.memory', 'Memory')}</span>
+                      <span className={`font-medium tabular-nums ${memoryPercent >= 80 ? 'text-fg-critical' :
+                          memoryPercent >= 60 ? 'text-fg-warning' :
+                            'text-fg-neutral'
                         }`}>
                         {node.memory_percent}
                       </span>
                     </div>
-                    <div className="progress w-full h-2">
-                      <div
-                        className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${memoryPercent >= 80
-                            ? 'bg-red-500'
-                            : memoryPercent >= 60
-                              ? 'bg-mark-warning'
-                              : 'bg-primary-bright'
-                          }`}
-                        style={{ width: `${Math.min(memoryPercent, 100)}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      aria-label={`${node.name} ${tr('dashboard.memory', 'Memory')}`}
+                      value={memoryPercent}
+                      tone={memoryPercent >= 80 ? 'critical' : memoryPercent >= 60 ? 'warning' : 'brand'}
+                      className="h-2 w-full"
+                    />
                   </div>
-                </button>
+                  </div>
+                </ListItem>
               )
             })}
           </div>
@@ -241,21 +223,22 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
           <RefusedMetrics path="/cluster/metrics/nodes" reason={topResources.node_metrics_error} testId="top-nodes-refused" />
         ) : topResources?.node_metrics_error ? (
           // 메트릭 수집 실패 (파드 메트릭은 있을 수 있음) — the server's node_metrics_error, with its reason
-          <div className="text-center py-6" data-testid="top-nodes-metrics-error">
-            <div className="flex flex-col items-center gap-2">
-              <AlertCircle className="w-8 h-8 text-yellow-400" />
-              <p className="text-slate-400">{tr('dashboard.topNodes.metricsError', 'Failed to fetch node metrics')}</p>
-              <p className="text-xs text-slate-500 break-words">{topResources.node_metrics_error}</p>
-              <p className="text-xs text-slate-500">{tr('dashboard.metricsServerHint', 'Check metrics-server status')}</p>
-            </div>
-          </div>
+          <ResultSection size="small"
+            data-testid="top-nodes-metrics-error"
+            icon={<AlertCircle />}
+            title={tr('dashboard.topNodes.metricsError', 'Could not fetch node metrics. Try again in a moment.')}
+            description={
+              <>
+                <p className="break-words">{topResources.node_metrics_error}</p>
+                <p>{tr('dashboard.metricsServerHint', 'metrics-server is missing or not answering.')}</p>
+              </>
+            }
+          />
         ) : (
           // 데이터가 없을 때
-          <div className="text-center py-6">
-            <p className="text-slate-400">{tr('dashboard.topResources.empty', 'No resource usage data')}</p>
-          </div>
+          <ResultSection size="small" title={tr('dashboard.topResources.empty', 'No resource usage data.')} />
         )}
-      </div>
+      </Card>
     </div>
   )
 }

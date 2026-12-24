@@ -1,9 +1,14 @@
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ExternalLink } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import { Link as RouterLink } from 'react-router-dom'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu'
 import { ExternalHttpLink } from '@/components/ExternalHttpLink'
+import { linkHost } from '@/utils/linkHost'
+import { safeHttpHref } from '@/utils/safeHttpHref'
 
 import { readList } from './api'
 import { errorText } from './variableState'
@@ -16,16 +21,36 @@ export const LINKS_INLINE_MAX = 3
 
 const NO_VIEW: LinkView = { range: { from: '', to: '' }, params: new URLSearchParams() }
 
-const CONSOLE_LINK = 'link-button [overflow-wrap:anywhere]'
+// a long name takes two lines in the menu before it is cut
+const rowTitle = (title: string) => <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]">{title}</span>
 
 /** One address link: a path of this console (a stored dashboard, or `/d/<uid>` of a Grafana one, which its page finds) is a router link, an http(s) address opens in a new tab. */
 function AddressLink({ url, title, cluster, newTab, inList }: { url: string; title: string; cluster: string; newTab?: boolean; inList?: boolean }) {
   const target = linkTarget(url, cluster)
   if (target?.kind === 'console') {
-    return <RouterLink to={target.path} className={inList ? 'menu-item min-h-7 py-1 [overflow-wrap:anywhere]' : CONSOLE_LINK} {...(newTab ? { target: '_blank', rel: 'noreferrer noopener' } : {})}>{title}</RouterLink>
+    if (inList) return <MenuItem to={target.path} newTab={newTab} className="min-h-7 py-1" plain>{rowTitle(title)}</MenuItem>
+    return <LinkButton to={target.path} className="[overflow-wrap:anywhere]" {...(newTab ? { target: '_blank', rel: 'noreferrer noopener' } : {})}>{title}</LinkButton>
   }
-  const link = <ExternalHttpLink url={url}>{title}</ExternalHttpLink>
-  return inList ? <span className="menu-item min-h-7 py-1 [&_a]:text-inherit">{link}</span> : link
+  if (!inList) return <ExternalHttpLink url={url}>{title}</ExternalHttpLink>
+  const href = safeHttpHref(url)
+  if (!href) return <MenuItem disabled title={url} className="min-h-7 py-1" testId="address-as-text" plain>{rowTitle(title)}</MenuItem>
+  const host = linkHost(href, title)
+  return <MenuItem href={href} newTab className="min-h-7 py-1" icon={<ExternalLink aria-hidden className="h-3.5 w-3.5" />} hint={host ? <span data-testid="link-host">({host})</span> : undefined} plain>{rowTitle(title)}</MenuItem>
+}
+
+/** A button that opens links as a menu. The rows stay in the page while it is closed, so what they read is read with the dashboard. */
+function LinkMenu({ label, testId, buttonTestId, className = '', children }: { label: string; testId: string; buttonTestId?: string; className?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const listId = useId()
+  return (
+    <div className={`relative text-xs ${className}`} data-testid={testId}>
+      <ActionButton ref={button} size="xsmall" aria-haspopup="menu" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)} suffixIcon={<ChevronDown aria-hidden className="h-3.5 w-3.5" />} data-testid={buttonTestId}>
+        {label}
+      </ActionButton>
+      <Menu keepMounted open={open} id={listId} aria-label={label} anchorRef={button} align="end" onClose={(back) => { if (back) button.current?.focus({ preventScroll: true }); setOpen(false) }} className="w-64">{children}</Menu>
+    </div>
+  )
 }
 
 /** A link to the dashboards that carry all its tags: the dashboards from the list, in one menu (asDropdown) or each a link. */
@@ -43,23 +68,17 @@ function TagLinks({ link, title, view, cluster, inMenu, selfId }: { link: Link; 
     <AddressLink key={d.id} url={withView(`/dashboards/${d.id}`, link, view)} title={d.title} cluster={cluster || d.scope.cluster} newTab={link.newTab} inList={inMenu || link.asDropdown} />
   ))
   useScreenNotice(`links:${tags.join(',')}`, found.isError ? { links_to_tags: tags, ...failedNotice(found.error) } : null)
-  const body = found.isError ? <span className="text-notice-text-failed" data-testid="dashboard-tag-links-failed">{t('dashboards.view.linkedFailed', { reason: errorText(found.error) })}</span>
-    : found.isSuccess && items.length === 0 ? <span className="text-notice-text-empty">{t('dashboards.view.linkedEmpty')}</span>
+  const body = found.isError ? <span className="text-fg-critical" data-testid="dashboard-tag-links-failed">{t('dashboards.view.linkedFailed', { reason: errorText(found.error) })}</span>
+    : found.isSuccess && items.length === 0 ? <span className="text-fg-neutral-muted">{t('dashboards.view.linkedEmpty')}</span>
       : items
   if (!link.asDropdown) return <>{body}</>
-  return (
-    <details className="relative" data-testid="dashboard-tag-links">
-      <summary className={`${inMenu ? 'menu-item justify-between' : 'btn-row flex items-center gap-1'} cursor-pointer list-none`}>
-        {title}
-        <ChevronDown aria-hidden className="h-3.5 w-3.5" />
-      </summary>
-      <div className={`menu ${inMenu ? 'static mt-1' : 'absolute right-0 z-20 mt-1'} flex max-h-[min(60vh,calc(100vh-1rem))] w-64 flex-col overflow-auto`}>{body}</div>
-    </details>
-  )
+  // a menu holds no second menu: inside the links menu the tag's dashboards are a named group of it
+  if (inMenu) return <div role="group" aria-label={title} data-testid="dashboard-tag-links"><MenuLabel>{title}</MenuLabel>{body}</div>
+  return <LinkMenu label={title} testId="dashboard-tag-links">{body}</LinkMenu>
 }
 
 /** A dashboard's links at the right end of its control row: up to three beside each other, more in one menu. A link written from the dashboard's variables arrives written; keepTime and includeVars add the view here. */
-export default function DashboardLinks({ links, view = NO_VIEW, cluster = '', selfId = '' }: { links: Link[]; view?: LinkView; cluster?: string; selfId?: string }) {
+export default function DashboardLinks({ links, view = NO_VIEW, cluster = '', selfId = '', className = '' }: { links: Link[]; view?: LinkView; cluster?: string; selfId?: string; className?: string }) {
   const { t } = useTranslation()
   if (links.length === 0) return null
   const inMenu = links.length > LINKS_INLINE_MAX
@@ -69,16 +88,6 @@ export default function DashboardLinks({ links, view = NO_VIEW, cluster = '', se
       ? <TagLinks key={`tags-${i}`} link={l} title={title || (l.tags ?? []).join(', ')} view={view} cluster={cluster} inMenu={inMenu} selfId={selfId} />
       : <AddressLink key={`${l.url}-${i}`} url={withView(l.url, l, view)} title={title} cluster={cluster} newTab={l.newTab} inList={inMenu} />
   })
-  if (!inMenu) return <nav aria-label={t('dashboards.view.links')} className="flex flex-wrap items-center gap-3 text-xs" data-testid="dashboard-links">{items}</nav>
-  return (
-    <details className="relative text-xs" data-testid="dashboard-links">
-      <summary className="btn-row flex cursor-pointer list-none items-center gap-1" data-testid="dashboard-links-menu">
-        {t('dashboards.view.links')}
-        <ChevronDown aria-hidden className="h-3.5 w-3.5" />
-      </summary>
-      <nav aria-label={t('dashboards.view.links')} className="menu absolute right-0 z-20 mt-1 flex max-h-[min(60vh,calc(100vh-1rem))] w-64 flex-col overflow-auto">
-        {items}
-      </nav>
-    </details>
-  )
+  if (!inMenu) return <nav aria-label={t('dashboards.view.links')} className={`flex flex-wrap items-center gap-3 text-xs ${className}`} data-testid="dashboard-links">{items}</nav>
+  return <LinkMenu className={className} label={t('dashboards.view.links')} testId="dashboard-links" buttonTestId="dashboard-links-menu">{items}</LinkMenu>
 }

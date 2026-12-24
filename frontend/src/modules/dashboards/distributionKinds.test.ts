@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -198,7 +198,7 @@ describe('pie chart', () => {
     expect(attr(pie, 'data-percent')).toEqual(['25.0', '75.0'])
     expect(pie).not.toContain('font-mono')
     const donut = draw(PieChartPanel, { kind: 'piechart', options: { pieType: 'donut', legend: { values: ['percent'] } } }, res)
-    expect(donut).toContain('font-mono text-ink">75.0%')
+    expect(donut).toContain('font-mono text-fg-neutral">75.0%')
     expect(donut).toContain('A 22 22')
     expect(pie).not.toContain('A 22 22')
     expect(draw(PieChartPanel, { kind: 'piechart', options: { legend: { showLegend: false } } }, res)).not.toContain('piechart-legend')
@@ -437,14 +437,14 @@ describe('histogram details (G6)', () => {
 describe('the legend and value switches', () => {
   it('writes legend.values in the pie legend, and shows nothing in it by default', () => {
     const res = result([frame('a', [1]), frame('b', [3])])
-    expect(draw(PieChartPanel, { kind: 'piechart', options: { legend: { values: ['value'] } } }, res)).toContain('font-mono text-ink">3')
-    expect(draw(PieChartPanel, { kind: 'piechart', options: { legend: { values: ['value', 'percent'] } } }, res)).toContain('font-mono text-ink">25.0%')
+    expect(draw(PieChartPanel, { kind: 'piechart', options: { legend: { values: ['value'] } } }, res)).toContain('font-mono text-fg-neutral">3')
+    expect(draw(PieChartPanel, { kind: 'piechart', options: { legend: { values: ['value', 'percent'] } } }, res)).toContain('font-mono text-fg-neutral">25.0%')
   })
   it('keeps showValue never to a screen reader, showValue always past twelve bars', () => {
     const many = result(Array.from({ length: 14 }, (_, i) => frame(`n${i}`, [i + 1])))
-    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical' } }, many)).not.toContain('font-mono text-ink')
-    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical', showValue: 'always' } }, many)).toContain('font-mono text-ink')
-    expect(draw(BarChartPanel, { kind: 'barchart', options: { showValue: 'never' } }, many)).not.toContain('font-mono text-ink')
+    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical' } }, many)).not.toContain('font-mono text-fg-neutral')
+    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical', showValue: 'always' } }, many)).toContain('font-mono text-fg-neutral')
+    expect(draw(BarChartPanel, { kind: 'barchart', options: { showValue: 'never' } }, many)).not.toContain('font-mono text-fg-neutral')
   })
 })
 
@@ -480,8 +480,8 @@ describe('what the first review left to a test (G11)', () => {
   })
   it('writes no value on a few bars with showValue never', () => {
     const three = result([frame('a', [1]), frame('b', [2]), frame('c', [3])])
-    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical' } }, three)).toContain('font-mono text-ink')
-    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical', showValue: 'never' } }, three)).not.toContain('font-mono text-ink')
+    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical' } }, three)).toContain('font-mono text-fg-neutral')
+    expect(draw(BarChartPanel, { kind: 'barchart', options: { orientation: 'vertical', showValue: 'never' } }, three)).not.toContain('font-mono text-fg-neutral')
   })
   it('reads colour reverse, max and exponent', () => {
     const def = heatColorOf({ kind: 'heatmap' })

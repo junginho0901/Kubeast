@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,7 +12,7 @@ import { PodDeleteModal } from './PodDeleteModal'
 // confirm window did before it opened on Cancel. It now opens on Cancel, the action that changes nothing, and names its
 // question as its description (W3C APG Dialog: a screen reader says it with the title and the focused button).
 
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 
 const i18n = i18next.createInstance()
@@ -25,7 +25,7 @@ const pod = (namespace: string, name: string, labels: Record<string, string> = {
 const render = (row: NodeBoxRow, over: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
   createElement(I18nextProvider, { i18n },
     createElement(PodDeleteModal, { pod: row, error: null, isDeleting: false, pdb: null, evictRefusal: null, onClose: () => {}, onConfirm: () => {}, ...over }))))
-const describedBy = (html: string) => html.match(/<div role="dialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
+const describedBy = (html: string) => html.match(/<div role="alertdialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
 
 describe('Cluster View\'s Delete pod window says what it asks', () => {
   it('is described by its question and opens on Cancel', () => {

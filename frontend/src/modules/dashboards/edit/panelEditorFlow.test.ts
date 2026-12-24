@@ -24,7 +24,7 @@ vi.mock('./panel/usePreviewReads', () => ({ usePreviewReads: () => ({ status: {}
 vi.mock('./panel/useSources', async (importOriginal) => ({ ...(await importOriginal<typeof import('./panel/useSources')>()), useBuilderSources: () => ({ source: {}, completion: {} }) }))
 
 import type { Panel, Query } from '../model'
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Dialog } from '@/components/ui/Dialog'
 import PanelEditor from './PanelEditor'
 import OptionsPane from './panel/OptionsPane'
 import QueryCards from './panel/QueryCards'
@@ -155,7 +155,7 @@ describe('Apply', () => {
 })
 
 describe('closing', () => {
-  const overlay = (panel: Panel, key: string | null) => elementsOf(draw(panel, key), (_p, type) => type === ModalOverlay)[0] as El
+  const overlay = (panel: Panel, key: string | null) => elementsOf(draw(panel, key), (_p, type) => type === Dialog)[0] as El
 
   it('asks before it drops changes, and stays open on No', async () => {
     call(cards(fresh, null), 'onChange', queriesOf('up'))

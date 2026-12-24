@@ -6,9 +6,11 @@ import { AskNoteScope } from '../ai/AskNote'
 import { useAssist } from '../ai/useAssist'
 import type { PanelShown } from '../panelState'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
 
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useConfirm } from '@/services/confirm'
 import type { MetricInfo } from '../api'
@@ -44,6 +46,7 @@ import { EDITOR_PREVIEW_AUTO_READS, useBuilderSources } from './panel/useSources
 import Suggestions from './viz/Suggestions'
 import { shapeOfResult } from './viz/shape'
 import { suggestKinds, shapeLayer } from './viz/suggest'
+import { Divider } from '@/components/ui/Divider'
 
 export interface PanelEditorProps {
   // the panel's key, or none for a new panel
@@ -325,29 +328,26 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
   // the one-button AI helps below the editor's fields (title, cost, explain) work on the preview's cluster and this dashboard
   return (
     <AskNoteScope cluster={preview.cluster} dashboardId={context.dashboardId ?? ''}>
-    <ModalOverlay onClose={() => void close()} closeOnOverlayClick={false}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="dialog flex h-[calc(100vh-2rem)] w-full max-w-[1800px] flex-col"
-        data-testid="panel-editor"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-hairline px-4 py-3">
-          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-ink">{title}</h2>
-          {shown.length > 0 && <p role="alert" className="text-xs text-notice-text-failed" data-testid="panel-editor-problems">{t('dashboards.edit.fixFields', { count: shown.length })}</p>}
+    <Dialog
+      size="editor"
+      body="fill"
+      title={title}
+      onClose={() => void close()}
+      closeOnOverlayClick={false}
+      testId="panel-editor"
+      footer={null}
+      headerExtra={(
+        <>
+          {shown.length > 0 && <p role="alert" className="text-xs text-fg-critical" data-testid="panel-editor-problems">{t('dashboards.edit.fixFields', { count: shown.length })}</p>}
           <AssistButtons a={assist} broken={broken} />
           {headerActions}
-          <button type="button" className="btn btn-secondary" onClick={() => void close()} data-testid="panel-editor-discard">{t('dashboards.edit.wb.discardChanges')}</button>
-          <button type="button" className="btn btn-primary" onClick={apply} data-testid="panel-editor-apply">{t('dashboards.edit.apply')}</button>
-          <button type="button" onClick={() => void close()} aria-label={t('common.close', { defaultValue: 'Close' })} className="btn-icon hit-area-40">
-            <X aria-hidden className="h-5 w-5" />
-          </button>
-        </header>
-
-        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto p-4 lg:auto-rows-auto lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <div className="editor-column flex min-h-0 flex-col gap-4 pr-1 lg:overflow-y-auto">
+          <ActionButton onClick={() => void close()} data-testid="panel-editor-discard">{t('dashboards.edit.wb.discardChanges')}</ActionButton>
+          <ActionButton variant="brandSolid" onClick={apply} data-testid="panel-editor-apply">{t('dashboards.edit.apply')}</ActionButton>
+        </>
+      )}
+    >
+        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto md:auto-rows-auto md:overflow-hidden md:grid-cols-[minmax(0,1fr)_20rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="editor-column flex min-h-0 flex-col gap-4 pr-1 md:overflow-y-auto">
             <AssistPanel a={assist} source={source} seeBefore={!!beforeSnap} onSeeBefore={(on) => setBeforeSnap(on ? assist.original : null)} />
             <section ref={previewRef} className="h-[min(42vh,380px)] min-h-56 shrink-0" aria-label={t('dashboards.edit.wb.preview')} data-testid="panel-preview">
               {preview.ctx ? (
@@ -362,16 +362,16 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
                   onRequests={beforeSnap ? undefined : setSent}
                   tell={beforeSnap ? undefined : onTell}
                 />
-              ) : <p className="text-xs text-slate-400">{t('dashboards.variables.loading')}</p>}
+              ) : <LoadingSection size={24} label={t('dashboards.variables.loading')} />}
             </section>
 
             {!isText && (
-              <details className="disclosure" open={isNew || openSuggest} data-testid="panel-suggest">
-                <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.wb.suggest')}</summary>
-                <div className="border-t border-hairline p-3">
+              <Accordion title={t('dashboards.edit.wb.suggest')} open={isNew || openSuggest || undefined} data-testid="panel-suggest">
+                <div>
+                  <Divider className="mb-3" />
                   <Suggestions panel={previewPanel} result={result} fromMs={preview.ctx?.fromMs ?? 0} toMs={preview.ctx?.toMs ?? 0} kind={form.kind} instant={instant || undefined} onPick={(kind) => update({ kind })} sources={sources} />
                 </div>
-              </details>
+              </Accordion>
             )}
 
             {!isText && <ResultTable frames={result?.frames ?? []} />}
@@ -426,8 +426,8 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
               onUnlink={unlinkPanel}
               onSaved={(ref) => { setLink(ref); setLibraryBase(JSON.stringify(form)); setLinkProblem(false) }}
             />
-            {unreadMessage && <p role="alert" className="text-xs text-notice-text-failed" data-testid="library-unread-blocked">{unreadMessage}</p>}
-            {linkProblem && <p role="alert" className="text-xs text-notice-text-failed" data-testid="library-apply-blocked">{t('dashboards.library.changed', { count: link?.uses ?? 0 })}</p>}
+            {unreadMessage && <p role="alert" className="text-xs text-fg-critical" data-testid="library-unread-blocked">{unreadMessage}</p>}
+            {linkProblem && <p role="alert" className="text-xs text-fg-critical" data-testid="library-apply-blocked">{t('dashboards.library.changed', { count: link?.uses ?? 0 })}</p>}
           </div>
 
           <OptionsPane
@@ -449,8 +449,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
             variableNames={context.variables.map((v) => v.name)}
           />
         </div>
-      </div>
-    </ModalOverlay>
+    </Dialog>
     </AskNoteScope>
   )
 }

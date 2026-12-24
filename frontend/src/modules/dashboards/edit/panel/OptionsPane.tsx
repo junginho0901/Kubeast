@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from '@/components/ui/icons'
+
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { IconButton } from '@/components/ui/IconButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Textarea, TextField } from '@/components/ui/TextField'
 
 import { NO_AI_CHANGES } from '../../ai/assist'
 import { AiMark } from '../../ai/changedMarks'
@@ -10,7 +18,6 @@ import { BY_NAME_MODE } from '../../format'
 import type { LinkRow, MappingRow, PanelForm, PlaceForm } from '../draft'
 import { FieldSelect, Segmented, Toggle } from '../controls'
 import { Field } from '../fields'
-import { areaClass, iconButtonClass, inputClass } from '../formText'
 import UnitPicker from '../unit/UnitPicker'
 import type { UnitSuggestion } from '../unit/units'
 import { shortNumber, type AutoRange } from './auto'
@@ -29,6 +36,7 @@ import AskNote from '../../ai/AskNote'
 import { isSelfRead } from '../../panels/listKinds'
 import { ONE_CLICK_KINDS } from '../../panels/oneClick'
 import { carriedUnread, changedCounts, changedTotal, defaultsPatch } from './optionsState'
+import { Divider } from '@/components/ui/Divider'
 
 const hasKindOptions = (kind: string) => hasDistributionOptions(kind) || hasSpecOptions(kind)
 
@@ -115,7 +123,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
         <Field label={t('dashboards.edit.panel.title')} hint={form.title ? undefined : autoTitle ? t('dashboards.edit.wb.autoTitleHint') : undefined}>
           {(ids) => (
             <>
-              <input {...ids} type="text" value={form.title} placeholder={autoTitle ? t('dashboards.edit.wb.autoValue', { value: autoTitle }) : t('dashboards.edit.wb.auto')} onChange={(e) => update({ title: e.target.value })} className={inputClass} data-testid="panel-title" />
+              <TextField size="small" {...ids} type="text" value={form.title} placeholder={autoTitle ? t('dashboards.edit.wb.autoValue', { value: autoTitle }) : t('dashboards.edit.wb.auto')} onChange={(e) => update({ title: e.target.value })} className="w-full min-w-0" data-testid="panel-title" />
               {form.kind !== 'text' && (
                 <div className="mt-1">
                   <AskNote
@@ -129,7 +137,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
           )}
         </Field>
         <Field label={t('dashboards.edit.panel.description')}>
-          {(ids) => <textarea {...ids} rows={2} value={form.description} onChange={(e) => update({ description: e.target.value })} className={areaClass} data-testid="panel-description" />}
+          {(ids) => <Textarea size="small" mono {...ids} rows={2} value={form.description} onChange={(e) => update({ description: e.target.value })} className="w-full min-w-0" data-testid="panel-description" />}
         </Field>
         <KindOptionControls form={form} defs={SUBTITLE} update={update} />
       </div>
@@ -141,7 +149,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       <div className="flex flex-col gap-2">
         <Field label={t('dashboards.edit.panel.kind')} hint={drawnKind ? undefined : t('dashboards.edit.panel.kindKept', { kind: form.kind })}>
           {(ids) => (
-            <FieldSelect
+            <FieldSelect size="small"
               ids={ids}
               value={form.kind}
               disabled={!drawnKind}
@@ -151,7 +159,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
             />
           )}
         </Field>
-        {carried.length > 0 && <p className="text-xs text-slate-400" role="status" data-testid="panel-carry-notice">{t('dashboards.edit.panel.carryNotice', { from: firstKind, to: form.kind, names: carried.join(', ') })}</p>}
+        {carried.length > 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="panel-carry-notice">{t('dashboards.edit.panel.carryNotice', { from: firstKind, to: form.kind, names: carried.join(', ') })}</p>}
       </div>
     ),
   })
@@ -166,12 +174,12 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       body: (
         <div className="flex flex-col gap-3">
           <Field label={t('dashboards.edit.panel.textMode')} hint={form.textMode === 'html' ? t('dashboards.panel.htmlAsText') : undefined}>
-            {(ids) => <FieldSelect ids={ids} value={form.textMode} onChange={(m) => update({ textMode: m })} options={[...new Set([...TEXT_MODES, form.textMode])].map((m) => ({ value: m, label: m }))} />}
+            {(ids) => <FieldSelect size="small" ids={ids} value={form.textMode} onChange={(m) => update({ textMode: m })} options={[...new Set([...TEXT_MODES, form.textMode])].map((m) => ({ value: m, label: m }))} />}
           </Field>
           {form.textMode === 'code' && (
             <Field label={t('dashboards.edit.panel.textLanguage')}>
               {(ids) => (
-                <FieldSelect
+                <FieldSelect size="small"
                   ids={ids}
                   value={form.textLanguage}
                   onChange={(l) => update({ textLanguage: l })}
@@ -182,7 +190,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
             </Field>
           )}
           <Field label={t('dashboards.edit.panel.textContent')}>
-            {(ids) => <textarea {...ids} rows={8} value={form.textContent} onChange={(e) => update({ textContent: e.target.value })} className={areaClass} data-testid="panel-text" />}
+            {(ids) => <Textarea size="small" mono {...ids} rows={8} value={form.textContent} onChange={(e) => update({ textContent: e.target.value })} className="w-full min-w-0" data-testid="panel-text" />}
           </Field>
         </div>
       ),
@@ -196,21 +204,21 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
             {() => <UnitPicker value={form.unit} onChange={(unit) => update({ unit })} auto={autoUnit} testId="panel-unit" />}
           </Field>
           <Field label={t('dashboards.edit.panel.displayName')} hint={t('dashboards.edit.panel.displayNameHint')}>
-            {(ids) => <input {...ids} type="text" value={form.displayName} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ displayName: e.target.value })} className={inputClass} data-testid="panel-display-name" />}
+            {(ids) => <TextField size="small" {...ids} type="text" value={form.displayName} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ displayName: e.target.value })} className="w-full min-w-0" data-testid="panel-display-name" />}
           </Field>
           <div className="grid grid-cols-3 gap-3">
             <Field label={t('dashboards.edit.panel.min')} problem={p('min')}>
-              {(ids) => <input {...ids} type="text" inputMode="decimal" value={form.min} placeholder={rangeHint('min')} onChange={(e) => update({ min: e.target.value })} className={inputClass} data-testid="panel-min" />}
+              {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={form.min} placeholder={rangeHint('min')} onChange={(e) => update({ min: e.target.value })} className="w-full min-w-0" data-testid="panel-min" />}
             </Field>
             <Field label={t('dashboards.edit.panel.max')} problem={p('max')}>
-              {(ids) => <input {...ids} type="text" inputMode="decimal" value={form.max} placeholder={rangeHint('max')} onChange={(e) => update({ max: e.target.value })} className={inputClass} data-testid="panel-max" />}
+              {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={form.max} placeholder={rangeHint('max')} onChange={(e) => update({ max: e.target.value })} className="w-full min-w-0" data-testid="panel-max" />}
             </Field>
             <Field label={t('dashboards.edit.panel.decimals')} problem={p('decimals')} hint={t('dashboards.edit.panel.decimalsHint')}>
-              {(ids) => <input {...ids} type="text" inputMode="numeric" value={form.decimals} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ decimals: e.target.value })} className={inputClass} data-testid="panel-decimals" />}
+              {(ids) => <TextField size="small" {...ids} type="text" inputMode="numeric" value={form.decimals} placeholder={t('dashboards.edit.wb.auto')} onChange={(e) => update({ decimals: e.target.value })} className="w-full min-w-0" data-testid="panel-decimals" />}
             </Field>
           </div>
           <Field label={t('dashboards.edit.panel.noValue')}>
-            {(ids) => <input {...ids} type="text" value={form.noValue} placeholder={t('dashboards.edit.wb.noValueAuto')} onChange={(e) => update({ noValue: e.target.value })} className={inputClass} />}
+            {(ids) => <TextField size="small" {...ids} type="text" value={form.noValue} placeholder={t('dashboards.edit.wb.noValueAuto')} onChange={(e) => update({ noValue: e.target.value })} className="w-full min-w-0" />}
           </Field>
         </div>
       ),
@@ -221,7 +229,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
         <div className="flex flex-col gap-3" data-testid="panel-colours">
           <Field label={t('dashboards.edit.panel.colourMode')}>
             {(ids) => (
-              <FieldSelect
+              <FieldSelect size="small"
                 ids={ids}
                 value={form.colorMode}
                 onChange={(m) => update({ colorMode: m })}
@@ -238,7 +246,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
           {form.kind === 'timeseries' && form.colorMode.startsWith('continuous-') && <KindOptionControls form={form} defs={SERIES_BY} update={update} />}
           {form.colorMode === 'fixed' && (
             <Field label={t('dashboards.edit.panel.colourToken')}>
-              {(ids) => <FieldSelect ids={ids} value={form.colorToken || COLOR_TOKENS[0]} onChange={(v) => update({ colorToken: v })} options={tokenOptions(form.colorToken)} />}
+              {(ids) => <FieldSelect size="small" ids={ids} value={form.colorToken || COLOR_TOKENS[0]} onChange={(v) => update({ colorToken: v })} options={tokenOptions(form.colorToken)} />}
             </Field>
           )}
         </div>
@@ -260,26 +268,23 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
               {form.steps.map((s, i) => (
                 <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2" data-testid="panel-step">
                   {i === 0
-                    ? <p className="pb-2 text-xs text-slate-400">{t('dashboards.edit.panel.baseStep')}</p>
+                    ? <p className="pb-2 text-xs text-fg-neutral-muted">{t('dashboards.edit.panel.baseStep')}</p>
                     : (
                       <Field label={t('dashboards.edit.panel.stepValue', { n: i })} problem={p(`steps.${i}.value`)}>
-                        {(ids) => <input {...ids} type="text" inputMode="decimal" value={s.value} onChange={(e) => update({ steps: form.steps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} className={inputClass} />}
+                        {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={s.value} onChange={(e) => update({ steps: form.steps.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} className="w-full min-w-0" />}
                       </Field>
                     )}
                   <Field label={t('dashboards.edit.panel.stepColour', { n: i })}>
-                    {(ids) => <FieldSelect ids={ids} value={s.color} onChange={(v) => update({ steps: form.steps.map((x, j) => (j === i ? { ...x, color: v } : x)) })} options={tokenOptions(s.color)} />}
+                    {(ids) => <FieldSelect size="small" ids={ids} value={s.color} onChange={(v) => update({ steps: form.steps.map((x, j) => (j === i ? { ...x, color: v } : x)) })} options={tokenOptions(s.color)} />}
                   </Field>
                   {i === 0 ? <span className="h-6 w-6" /> : (
-                    <button type="button" className={`${iconButtonClass} mb-1`} aria-label={t('dashboards.edit.panel.removeStep', { n: i })} onClick={() => update({ steps: form.steps.filter((_, j) => j !== i) })}>
-                      <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                    </button>
+                    <IconButton size="tiny" className="mb-1" aria-label={t('dashboards.edit.panel.removeStep', { n: i })} onClick={() => update({ steps: form.steps.filter((_, j) => j !== i) })} icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
                   )}
                 </div>
               ))}
               <div>
-                <button
-                  type="button"
-                  className="btn-row"
+                <ActionButton
+                  size="xsmall"
                   onClick={() => {
                     // the next step starts ten above the last one, so adding a step asks for no typing
                     const last = Number(form.steps[form.steps.length - 1]?.value)
@@ -289,7 +294,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
                 >
                   <Plus aria-hidden className="h-3.5 w-3.5" />
                   {t('dashboards.edit.panel.addStep')}
-                </button>
+                </ActionButton>
               </div>
             </div>
           )}
@@ -300,12 +305,12 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       id: 'mappings', title: t('dashboards.edit.wb.mappings'), words: `value mappings text up down ${said('dashboards.edit.wb.mapValue', 'dashboards.edit.wb.mapRange', 'dashboards.edit.wb.mapNull', 'dashboards.edit.wb.mapText', 'dashboards.edit.wb.mapColour')}`,
       body: (
         <div className="flex flex-col gap-2" data-testid="panel-mappings">
-          <p className="text-xs text-slate-400">{t('dashboards.edit.wb.mappingsHint')}</p>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.wb.mappingsHint')}</p>
           {form.mappings.map((m, i) => (
             <div key={i} className="grid grid-cols-[7rem_1fr_auto] items-end gap-2" data-testid="panel-mapping">
               <Field label={t('dashboards.edit.wb.mapKind')}>
                 {(ids) => (
-                  <FieldSelect
+                  <FieldSelect size="small"
                     ids={ids}
                     value={m.kind}
                     onChange={(k) => setMapping(i, { kind: k as MappingRow['kind'] })}
@@ -316,31 +321,29 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
               <div className="grid min-w-0 grid-cols-2 gap-2">
                 {(m.kind === 'value' || m.kind === 'range' || m.kind === 'regex') && (
                   <Field label={m.kind === 'range' ? t('dashboards.edit.wb.mapFrom') : m.kind === 'regex' ? t('dashboards.edit.wb.mapPattern') : t('dashboards.edit.wb.mapValue')} problem={p(`mappings.${i}.from`)} hint={m.kind === 'regex' ? t('dashboards.edit.wb.mapPatternHint') : undefined}>
-                    {(ids) => <input {...ids} type="text" inputMode={m.kind === 'regex' ? 'text' : 'decimal'} value={m.from} onChange={(e) => setMapping(i, { from: e.target.value })} className={inputClass} data-testid="panel-mapping-from" />}
+                    {(ids) => <TextField size="small" {...ids} type="text" inputMode={m.kind === 'regex' ? 'text' : 'decimal'} value={m.from} onChange={(e) => setMapping(i, { from: e.target.value })} className="w-full min-w-0" data-testid="panel-mapping-from" />}
                   </Field>
                 )}
                 {m.kind === 'range' && (
                   <Field label={t('dashboards.edit.wb.mapTo')} problem={p(`mappings.${i}.to`)}>
-                    {(ids) => <input {...ids} type="text" inputMode="decimal" value={m.to} onChange={(e) => setMapping(i, { to: e.target.value })} className={inputClass} />}
+                    {(ids) => <TextField size="small" {...ids} type="text" inputMode="decimal" value={m.to} onChange={(e) => setMapping(i, { to: e.target.value })} className="w-full min-w-0" />}
                   </Field>
                 )}
                 <Field label={t('dashboards.edit.wb.mapText')}>
-                  {(ids) => <input {...ids} type="text" value={m.text} onChange={(e) => setMapping(i, { text: e.target.value })} className={inputClass} data-testid="panel-mapping-text" />}
+                  {(ids) => <TextField size="small" {...ids} type="text" value={m.text} onChange={(e) => setMapping(i, { text: e.target.value })} className="w-full min-w-0" data-testid="panel-mapping-text" />}
                 </Field>
                 <Field label={t('dashboards.edit.wb.mapColour')}>
-                  {(ids) => <FieldSelect ids={ids} value={m.color} onChange={(c) => setMapping(i, { color: c })} options={[{ value: '', label: t('dashboards.edit.wb.mapNoColour') }, ...tokenOptions(m.color)]} />}
+                  {(ids) => <FieldSelect size="small" ids={ids} value={m.color} onChange={(c) => setMapping(i, { color: c })} options={[{ value: '', label: t('dashboards.edit.wb.mapNoColour') }, ...tokenOptions(m.color)]} />}
                 </Field>
               </div>
-              <button type="button" className={`${iconButtonClass} mb-1`} aria-label={t('dashboards.edit.wb.mapRemove', { n: i + 1 })} onClick={() => update({ mappings: form.mappings.filter((_, j) => j !== i) })}>
-                <Trash2 aria-hidden className="h-3.5 w-3.5" />
-              </button>
+              <IconButton size="tiny" className="mb-1" aria-label={t('dashboards.edit.wb.mapRemove', { n: i + 1 })} onClick={() => update({ mappings: form.mappings.filter((_, j) => j !== i) })} icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
             </div>
           ))}
           <div>
-            <button type="button" className="btn-row" onClick={() => update({ mappings: [...form.mappings, { kind: 'value', from: '1', to: '', text: '', color: 'state-ok' }] })} data-testid="panel-mapping-add">
+            <ActionButton size="xsmall" onClick={() => update({ mappings: [...form.mappings, { kind: 'value', from: '1', to: '', text: '', color: 'state-ok' }] })} data-testid="panel-mapping-add">
               <Plus aria-hidden className="h-3.5 w-3.5" />
               {t('dashboards.edit.wb.mapAdd')}
-            </button>
+            </ActionButton>
           </div>
         </div>
       ),
@@ -369,30 +372,28 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       id: 'links', title: t('dashboards.edit.panel.links'), words: `link links url address data menu ${said('dashboards.edit.panel.linkTitle', 'dashboards.edit.panel.linkUrl')}`,
       body: (
         <div className="flex flex-col gap-2" data-testid="panel-links">
-          <p className="text-xs text-slate-400">{t('dashboards.edit.panel.linksHint')}</p>
+          <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.panel.linksHint')}</p>
           {form.links.map((l, i) => (
-            <div key={i} className="card grid grid-cols-[1fr_auto] items-end gap-2 p-2!" data-testid="panel-link">
+            <Card key={i} padding="sm" className="grid grid-cols-[1fr_auto] items-end gap-2" data-testid="panel-link">
               <div className="flex min-w-0 flex-col gap-2">
                 <Field label={t('dashboards.edit.panel.linkTitle')}>
-                  {(ids) => <input {...ids} type="text" value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} className={inputClass} data-testid="panel-link-title" />}
+                  {(ids) => <TextField size="small" {...ids} type="text" value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} className="w-full min-w-0" data-testid="panel-link-title" />}
                 </Field>
                 <Field label={t('dashboards.edit.panel.linkUrl')} problem={p(`links.${i}.url`)}>
-                  {(ids) => <LinkUrlInput ids={ids} value={l.url} onChange={(url) => setLink(i, { url })} variableNames={variableNames} table={form.kind === 'table'} className={`${inputClass} font-mono`} />}
+                  {(ids) => <LinkUrlInput ids={ids} value={l.url} onChange={(url) => setLink(i, { url })} variableNames={variableNames} table={form.kind === 'table'} />}
                 </Field>
                 <Toggle on={l.newTab} onChange={(on) => setLink(i, { newTab: on })}>{t('dashboards.edit.panel.linkNewTab')}</Toggle>
                 {oneClickKind && <Toggle on={l.oneClick} onChange={(on) => setLink(i, { oneClick: on })}>{t('dashboards.edit.panel.linkOneClick')}</Toggle>}
-                {oneClickKind && l.oneClick && <p className="text-xs text-slate-400">{t('dashboards.edit.panel.linkOneClickHint')}</p>}
+                {oneClickKind && l.oneClick && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.panel.linkOneClickHint')}</p>}
               </div>
-              <button type="button" className={`${iconButtonClass} mb-1`} aria-label={t('dashboards.edit.panel.linkRemove', { n: i + 1 })} onClick={() => update({ links: form.links.filter((_, j) => j !== i) })}>
-                <Trash2 aria-hidden className="h-3.5 w-3.5" />
-              </button>
-            </div>
+              <IconButton size="tiny" className="mb-1" aria-label={t('dashboards.edit.panel.linkRemove', { n: i + 1 })} onClick={() => update({ links: form.links.filter((_, j) => j !== i) })} icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
+            </Card>
           ))}
           <div>
-            <button type="button" className="btn-row" onClick={() => update({ links: [...form.links, { title: '', url: '', newTab: false, oneClick: false }] })} data-testid="panel-link-add">
+            <ActionButton size="xsmall" onClick={() => update({ links: [...form.links, { title: '', url: '', newTab: false, oneClick: false }] })} data-testid="panel-link-add">
               <Plus aria-hidden className="h-3.5 w-3.5" />
               {t('dashboards.edit.panel.linkAdd')}
-            </button>
+            </ActionButton>
           </div>
         </div>
       ),
@@ -417,15 +418,15 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
         id: 'rowSelect', title: t('dashboards.edit.panel.rowSelect'), words: `click row variable select ${said('dashboards.edit.panel.rowSelect')}`,
         body: (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="panel-row-select">
-            <p className="text-xs text-slate-400 md:col-span-2">{t('dashboards.edit.panel.rowSelectHint')}</p>
+            <p className="text-xs text-fg-neutral-muted md:col-span-2">{t('dashboards.edit.panel.rowSelectHint')}</p>
             <Field label={t('dashboards.edit.panel.rowSelectVariable')}>
               {(ids) => (
-                <FieldSelect ids={ids} value={form.rowVariable} onChange={(v) => update({ rowVariable: v })} testId="panel-row-variable"
+                <FieldSelect size="small" ids={ids} value={form.rowVariable} onChange={(v) => update({ rowVariable: v })} testId="panel-row-variable"
                   options={[{ value: '', label: t('dashboards.edit.panel.rowSelectNone') }, ...variableNames.map((n) => ({ value: n, label: n }))]} />
               )}
             </Field>
             <Field label={t('dashboards.edit.panel.rowSelectColumn')}>
-              {(ids) => <input {...ids} type="text" value={form.rowColumn} onChange={(e) => update({ rowColumn: e.target.value })} className={`${inputClass} font-mono`} data-testid="panel-row-column" />}
+              {(ids) => <TextField size="small" mono {...ids} type="text" value={form.rowColumn} onChange={(e) => update({ rowColumn: e.target.value })} className="w-full min-w-0" data-testid="panel-row-column" />}
             </Field>
           </div>
         ),
@@ -435,7 +436,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       id: 'advanced', title: t('dashboards.edit.wb.advanced'), words: 'options json',
       body: (
         <Field label={t('dashboards.edit.panel.options')} problem={p('options')} hint={t('dashboards.edit.panel.optionsHint')}>
-          {(ids) => <textarea {...ids} rows={5} value={form.options} onChange={(e) => update({ options: e.target.value })} className={areaClass} spellCheck={false} data-testid="panel-options" />}
+          {(ids) => <Textarea size="small" mono {...ids} rows={5} value={form.options} onChange={(e) => update({ options: e.target.value })} className="w-full min-w-0" spellCheck={false} data-testid="panel-options" />}
         </Field>
       ),
     })
@@ -445,12 +446,12 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
     body: (
       <div className="grid grid-cols-2 gap-3" data-testid="panel-place">
         <Field label={t('dashboards.edit.panel.section')} className="col-span-2">
-          {(ids) => <FieldSelect ids={ids} value={String(place.section)} onChange={(v) => setPlace({ ...place, section: Number(v) })} options={sections.map((name, i) => ({ value: String(i), label: name }))} testId="panel-section" />}
+          {(ids) => <FieldSelect size="small" ids={ids} value={String(place.section)} onChange={(v) => setPlace({ ...place, section: Number(v) })} options={sections.map((name, i) => ({ value: String(i), label: name }))} testId="panel-section" />}
         </Field>
         {/* a new panel takes its kind's size in the first free place: nothing to type */}
         {placeNumbers && (['x', 'y', 'w', 'h'] as const).map((key) => (
           <Field key={key} label={t(`dashboards.edit.panel.${key}`)} problem={p(`place.${key}`)}>
-            {(ids) => <input {...ids} type="text" inputMode="numeric" value={place[key]} onChange={(e) => setPlace({ ...place, [key]: e.target.value })} className={inputClass} data-testid={`panel-place-${key}`} />}
+            {(ids) => <TextField size="small" {...ids} type="text" inputMode="numeric" value={place[key]} onChange={(e) => setPlace({ ...place, [key]: e.target.value })} className="w-full min-w-0" data-testid={`panel-place-${key}`} />}
           </Field>
         ))}
       </div>
@@ -464,38 +465,35 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
   const marked = (title: string): ReactNode => {
     const at = words ? title.toLowerCase().indexOf(words) : -1
     if (at < 0) return title
-    return <>{title.slice(0, at)}<mark className="bg-transparent font-semibold text-primary-400">{title.slice(at, at + words.length)}</mark>{title.slice(at + words.length)}</>
+    return <>{title.slice(0, at)}<mark className="bg-transparent font-semibold text-fg-brand">{title.slice(at, at + words.length)}</mark>{title.slice(at + words.length)}</>
   }
   return (
     <aside className="flex min-h-0 flex-col gap-3" aria-label={t('dashboards.edit.wb.options')} data-testid="panel-options-pane">
-      <div className="search-field">
-        <Search aria-hidden />
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('dashboards.edit.wb.searchOptions')} aria-label={t('dashboards.edit.wb.searchOptions')} className={inputClass} data-testid="panel-options-search" />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <SearchInput size="small" className="shrink-0" value={search} onValueChange={setSearch} placeholder={t('dashboards.edit.wb.searchOptions')} aria-label={t('dashboards.edit.wb.searchOptions')} data-testid="panel-options-search" />
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <Toggle on={changedOnly} onChange={setChangedOnly} testId="panel-options-changed-only">{t('dashboards.edit.wb.changedOnly')}</Toggle>
         {resetAsk ? (
-          <span className="flex items-center gap-2 text-xs text-slate-400" role="group" data-testid="panel-options-reset-ask">
+          <span className="flex items-center gap-2 text-xs text-fg-neutral-muted" role="group" data-testid="panel-options-reset-ask">
             {t('dashboards.edit.wb.resetAsk', { n: changedAll })}
-            <button type="button" className="btn-row-danger" onClick={() => { update(defaultsPatch(form)); setResetAsk(false) }} data-testid="panel-options-reset-yes">{t('dashboards.edit.wb.resetYes')}</button>
-            <button type="button" className="btn-row" onClick={() => setResetAsk(false)}>{t('dashboards.edit.wb.resetNo')}</button>
+            <ActionButton size="xsmall" variant="criticalWeak" onClick={() => { update(defaultsPatch(form)); setResetAsk(false) }} data-testid="panel-options-reset-yes">{t('dashboards.edit.wb.resetYes')}</ActionButton>
+            <ActionButton size="xsmall" onClick={() => setResetAsk(false)}>{t('dashboards.edit.wb.resetNo')}</ActionButton>
           </span>
         ) : changedAll > 0 ? (
-          <button type="button" className="btn-row" onClick={() => setResetAsk(true)} data-testid="panel-options-reset">{t('dashboards.edit.wb.resetAll')}</button>
+          <ActionButton size="xsmall" onClick={() => setResetAsk(true)} data-testid="panel-options-reset">{t('dashboards.edit.wb.resetAll')}</ActionButton>
         ) : null}
       </div>
-      {words && <p className="text-xs text-slate-400" role="status" data-testid="panel-options-count">{t('dashboards.edit.wb.searchCount', { n: matched.length, total: groups.length })}</p>}
+      {words && <p className="shrink-0 text-xs text-fg-neutral-muted" role="status" data-testid="panel-options-count">{t('dashboards.edit.wb.searchCount', { n: matched.length, total: groups.length })}</p>}
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto pr-1">
-        {shown.length === 0 && <p className="text-xs text-slate-400" data-testid="panel-options-none">{changedOnly && matched.length > 0 ? t('dashboards.edit.wb.nothingChanged') : t('dashboards.edit.wb.noOptions')}</p>}
+        {shown.length === 0 && <p className="text-xs text-fg-neutral-muted" data-testid="panel-options-none">{changedOnly && matched.length > 0 ? t('dashboards.edit.wb.nothingChanged') : t('dashboards.edit.wb.noOptions')}</p>}
         {shown.map((g) => (
-          <details key={g.id} open={!!words || changedOnly || g.id === 'panel' || g.id === 'values' || aiChanged.has(AI_KEY[g.id]) || problemFields.some((f) => GROUP_FIELDS[g.id]?.test(f))} className="disclosure" data-testid={`panel-group-${g.id}`} data-ai-changed={aiChanged.has(AI_KEY[g.id]) ? 'true' : undefined}>
-            <summary className="flex min-h-8 select-none items-center gap-2 py-1.5">
+          <Accordion key={g.id} open={!!words || changedOnly || g.id === 'panel' || g.id === 'values' || aiChanged.has(AI_KEY[g.id]) || problemFields.some((f) => GROUP_FIELDS[g.id]?.test(f))} data-testid={`panel-group-${g.id}`} data-ai-changed={aiChanged.has(AI_KEY[g.id]) ? 'true' : undefined} title={<span className="flex items-center gap-2">
               {marked(g.title)}
-              {(counts[g.id] ?? 0) > 0 && <span className="badge badge-neutral px-1.5" aria-label={t('dashboards.edit.wb.changedCount', { n: counts[g.id] })} data-testid={`panel-group-count-${g.id}`}>{counts[g.id]}</span>}
+              {(counts[g.id] ?? 0) > 0 && <Badge aria-label={t('dashboards.edit.wb.changedCount', { n: counts[g.id] })} data-testid={`panel-group-count-${g.id}`}>{counts[g.id]}</Badge>}
               {aiChanged.has(AI_KEY[g.id]) && <AiMark />}
-            </summary>
-            <div className="border-t border-hairline p-3">{g.body}</div>
-          </details>
+            </span>}>
+            <Divider className="mb-3" />
+            {g.body}
+          </Accordion>
         ))}
         {extra}
       </div>

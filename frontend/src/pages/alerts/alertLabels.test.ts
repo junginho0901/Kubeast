@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -28,8 +28,8 @@ describe("the alert window's labels and annotations", () => {
   })
 
   it('says None for no annotations, in both languages', async () => {
-    expect(await render({ alertname: 'A' }, {})).toContain('<div class="text-slate-500">None</div>')
-    expect(await render({ alertname: 'A' }, {}, 'ko')).toContain(`<div class="text-slate-500">${ko.common.none}</div>`)
+    expect(await render({ alertname: 'A' }, {})).toContain('<div class="text-fg-neutral-subtle">None</div>')
+    expect(await render({ alertname: 'A' }, {}, 'ko')).toContain(`<div class="text-fg-neutral-subtle">${ko.common.none}</div>`)
     expect(await render({ alertname: 'A' }, { summary: 's' })).not.toContain('None')
   })
 

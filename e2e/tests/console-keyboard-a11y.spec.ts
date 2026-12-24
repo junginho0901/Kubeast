@@ -53,7 +53,7 @@ test('step 3: the cost screen changes its grouping by keyboard and scrolls only 
   await expect(page.getByTestId('cost-search')).toHaveAccessibleName(/\S/)
   await page.getByTestId('cost-aggregate-controller').focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('cost-aggregate-controller')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('cost-aggregate-controller')).toHaveAttribute('aria-pressed', 'true')
   await commonChecks(page, info, 'cost', async () => { await expect(rows.first()).toBeVisible({ timeout: 60_000 }) })
 })
 

@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it, vi } from 'vitest'
 import rowCases from '@/services/watchRows.cases.json'
 import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
@@ -13,7 +13,7 @@ import { podToDetail, type DetailTab, type PodDetail } from './types'
 type Layer = { source?: string; summary: string; data?: Record<string, any> }
 const layers = vi.hoisted(() => [] as (Layer | null)[])
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: Layer | null) => { layers.push(input) } }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('./PodDetailTabs', () => ({ PodDetailTabs: () => null }))
 vi.mock('./PodDetailTabBody', () => ({ PodDetailTabBody: () => null }))
 
@@ -49,7 +49,7 @@ describe("what Cluster View's pod window tells the floating chat of the pod", ()
       expect(`${health} ${state}`, name).toBe(server)
       const html = summaryTab(detail)
       expect(/>State<\/p><p[^>]*>([^<]*)</.exec(html)?.[1], name).toBe(state)
-      expect(html, name).toContain(`${renderToStaticMarkup(getHealthIcon(health, state))}<span class="text-ink font-medium">${state}<`)
+      expect(html, name).toContain(`${renderToStaticMarkup(getHealthIcon(health, state))}<span class="text-fg-neutral font-medium">${state}<`)
     }
   })
 

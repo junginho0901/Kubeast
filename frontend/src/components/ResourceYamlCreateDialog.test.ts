@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Cancel and Create stay in the window at every window height: from the frame, which stops at the window's height, down to
@@ -18,7 +18,7 @@ vi.mock('react', async (original) => {
     },
   }
 })
-vi.mock('./ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/components/monaco/CodeEditor', () => ({ default: ({ height }: { height: string }) => createElement('section', { 'data-editor': height }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 vi.mock('@/services/api', () => ({ api: {} }))

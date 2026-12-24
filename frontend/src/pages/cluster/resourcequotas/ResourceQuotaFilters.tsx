@@ -21,7 +21,7 @@ export function ResourceQuotaFilters({ searchQuery, onSearchChange, selectedName
       setSelectedNamespace={onNamespaceChange}
       selectedNamespaces={selectedNamespaces}
       namespaces={namespaces}
-      searchPlaceholder={t('resourceQuotas.searchPlaceholder', { defaultValue: 'Search resource quotas by name or namespace...' })}
+      searchPlaceholder={t('resourceQuotas.searchPlaceholder', { defaultValue: 'Search resource quotas by name or namespace…' })}
       allNamespacesLabel={t('resourceQuotas.allNamespaces', { defaultValue: 'All namespaces' })}
     />
   )

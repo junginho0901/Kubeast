@@ -1,5 +1,5 @@
 import { createElement, type ReactElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -17,7 +17,7 @@ import EditClusterDialog from '@/pages/admin/EditClusterDialog'
 let features: Record<string, unknown> = {}
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: features }) }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: ({ children }: { children?: ReactNode }) => children }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: ({ children }: { children?: ReactNode }) => children }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {

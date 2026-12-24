@@ -142,7 +142,7 @@ test.describe('non-admin UI notices', () => {
       // says why: Helm keeps its records in Secrets, which Read cannot read
       await expect(page.getByTestId('helm-forbidden')).toContainText(/Secrets?.*Read cannot|Secret을 읽을 수 없어/)
       // a refused list counts nothing: the five cards say "-", not 0
-      await expect(page.locator('main div.md\\:grid-cols-5 > div > div:nth-child(2)')).toHaveText(['-', '-', '-', '-', '-'])
+      await expect(page.locator('main div.md\\:grid-cols-5 > .stat > .stat-value')).toHaveText(['-', '-', '-', '-', '-'])
       await ctx.close()
     } finally {
       await request.delete(`/api/v1/auth/admin/users/${user.id}`, { headers: admin })

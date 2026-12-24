@@ -122,7 +122,7 @@ test.describe('Rows that open the drawer, lists that search and page', () => {
     // the workload kinds the drawer opens (frontend/src/pages/Cost.tsx DRAWER_KINDS)
     const deploy = wlRows.find((r) => r.kind && ['Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Job', 'CronJob', 'Pod'].includes(r.kind))
     test.skip(!deploy, 'no workload row the drawer opens in the cost table')
-    await page.getByRole('tab', { name: /by workload|워크로드별/i }).click()
+    await page.getByTestId('cost-aggregate-controller').click()
     await page.getByTestId('cost-search').fill(deploy!.name)
     const wlRow = page.getByTestId('cost-row').filter({ hasText: `${deploy!.kind}/${deploy!.name}` }).first()
     await wlRow.click()
@@ -132,7 +132,7 @@ test.describe('Rows that open the drawer, lists that search and page', () => {
     const buckets = wlRows.filter((r) => r.name === '__unallocated__')
     if (buckets.length > 0) {
       await page.goto(`/cost?cluster=${CLUSTER}`)
-      await page.getByRole('tab', { name: /by workload|워크로드별/i }).click()
+      await page.getByTestId('cost-aggregate-controller').click()
       await page.getByTestId('cost-search').fill('__unallocated__')
       await expect(page.locator('[data-testid="cost-row"][data-openable="false"]').first()).toBeVisible()
       await expect(page.locator('[data-testid="cost-row"][data-openable="true"]')).toHaveCount(0)

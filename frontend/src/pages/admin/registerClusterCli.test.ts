@@ -14,8 +14,8 @@ vi.mock('@/services/api/clusters', async (original) => {
   const real = await original<typeof import('@/services/api/clusters')>()
   return { ...real, clustersApi: { ...real.clustersApi, ...api } }
 })
-vi.mock('@/components/ModalOverlay', () => ({
-  ModalOverlay: (p: { children?: unknown }) => p.children,
+vi.mock('@/components/ui/DialogOverlay', () => ({
+  DialogOverlay: (p: { children?: unknown }) => p.children,
 }))
 
 import i18n from 'i18next'

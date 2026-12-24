@@ -27,7 +27,7 @@ export default function CodeEditor(props: EditorProps) {
   // top bar does not cut or cover it. A page may still set the option itself.
   const options = { fixedOverflowWidgets: true, ...props.options }
   const fallback = props.loading ?? (
-    <div className="p-3 text-xs text-slate-400"><Trans i18nKey="common.loadingEditor" defaults="Loading editor..." /></div>
+    <div className="p-3 text-xs text-fg-neutral-muted"><Trans i18nKey="common.loadingEditor" defaults="Loading editor..." /></div>
   )
   return (
     <Suspense fallback={fallback}>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { LinkButton } from '@/components/ui/LinkButton'
 import type { AnalysisBand } from './bands'
 import { worstFirst, type HealthSegment, type Severity } from './health'
 import { formatTime } from '../../zoneTime'
@@ -23,7 +24,7 @@ const SEVERITY_CLASS: Record<Severity, string> = {
   ok: 'bg-state-ok/50',
   warn: 'bg-state-warn/70',
   crit: 'bg-state-crit/70',
-  none: 'bg-slate-500/30',
+  none: 'bg-bg-neutral-solid-muted/30',
 }
 const clock = (s: number): string => formatTime(s * 1000)
 // the question written for the AI carries the zone with the time
@@ -74,14 +75,14 @@ export function HealthStrip({ segments, title, onPick, ask, selected }: {
         {bad === 0 ? t('dashboards.analysis.health.allOk') : t('dashboards.analysis.health.summary', { count: bad, from: clock(worst.from) })}
       </span>
       {picked && picked.level > 0 && ask && (
-        <button
-          type="button"
+        <LinkButton
+          size="xs"
           data-testid="health-investigate"
-          className="link-button mt-1 block text-xs"
+          className="mt-1 block"
           onClick={() => ask(t('dashboards.analysis.health.investigateDraft', { title, level: t(SEVERITY_KEY[picked.severity]), from: utcClock(picked.from), to: utcClock(picked.to), series: named(picked), interpolation: { escapeValue: false } }))}
         >
           {t('dashboards.analysis.health.investigate')}
-        </button>
+        </LinkButton>
       )}
     </div>
   )

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -188,8 +188,11 @@ describe('PolicyViolations', () => {
   it('a drawer with an apiVersion keeps the answer asked with it apart from the one asked without', () => {
     const rows = { data: { rows: [row('fail', 'p', 'Pod', 'web-0')] } }
     expect(text(render('en', 'StatefulSet', 'shop', rows, true, 'apps/v1'))).toContain('Pod/web-0')
-    expect(text(render('en', 'StatefulSet', 'shop', rows, true, 'apps/v1', ''))).toBe('Policy violations Loading...')
-    expect(text(render('en', 'StatefulSet', 'shop', rows, true, 'apps/v1', 'tg.kubeast.io/v1beta1'))).toBe('Policy violations Loading...')
+    for (const other of ['', 'tg.kubeast.io/v1beta1']) {
+      const html = render('en', 'StatefulSet', 'shop', rows, true, 'apps/v1', other)
+      expect(text(html)).toBe('Policy violations')
+      expect(html).toContain('data-testid="policy-violations-loading"')
+    }
   })
 
   it('a cluster-scoped resource (namespace "") reads its own answer: "None" without a violation', () => {
@@ -198,13 +201,14 @@ describe('PolicyViolations', () => {
   })
 
   it('"Loading..." until the answer comes', () => {
-    expect(text(render('en', 'ConfigMap', 'shop', {}))).toBe('Policy violations Loading...')
+    expect(text(render('en', 'ConfigMap', 'shop', {}))).toBe('Policy violations')
+    expect(render('en', 'ConfigMap', 'shop', {})).toContain('data-testid="policy-violations-loading"')
   })
 
   it('says why the reports could not be read, in English and Korean', () => {
     expect(text(render('en', 'Namespace', '', { error: axiosError(403, REFUSED) }))).toBe(`Policy violations Could not load the policy reports: ${REFUSED}`)
     expect(text(render('ko', 'Namespace', '', { error: axiosError(403, REFUSED) }))).toContain(`정책 보고서를 불러오지 못했습니다: ${REFUSED}`)
-    expect(text(render('en', 'Namespace', '', { error: new Error('') }))).toBe('Policy violations Could not load the policy reports')
+    expect(text(render('en', 'Namespace', '', { error: new Error('') }))).toBe('Policy violations Could not load the policy reports. Try again.')
   })
 
   it('draws nothing on a cluster without the PolicyReport CRD', () => {

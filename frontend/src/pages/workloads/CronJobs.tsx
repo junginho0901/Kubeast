@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   type SortKey,
@@ -24,9 +24,11 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
-import { StatCards } from '@/components/StatCards'
+import { StatCards } from '@/components/ui/Stat'
 import { useStateParam } from '@/hooks/useStateParam'
 import { CRONJOB_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 export default function CronJobs() {
   const queryClient = useQueryClient()
@@ -221,34 +223,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('cronjobs.title', 'CronJobs')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('cronjobs.subtitle', 'Inspect and manage CronJobs across namespaces.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('cronjobs.title', 'CronJobs')}
+        description={tr('cronjobs.subtitle', 'Inspect and manage CronJobs across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('cronjobs.create', 'Create CronJob')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('cronjobs.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('cronjobs.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('cronjobs.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -259,26 +254,26 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('cronjobs.searchPlaceholder', 'Search cronjobs by name, namespace, schedule, concurrency policy, container or image...')}
+        searchPlaceholder={tr('cronjobs.searchPlaceholder', 'Search cronjobs by name, namespace, schedule, concurrency policy, container or image…')}
         allNamespacesLabel={tr('cronjobs.allNamespaces', 'All namespaces')}
       />
 
       <StatCards
         cards={[
-          { state: null, label: tr('cronjobs.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
-          { state: 'active', label: tr('cronjobs.stats.active', 'Active'), value: cards.active, labelClass: 'text-emerald-300' },
-          // yellow as a suspended CronJob's badge-warning and the Jobs list's Suspended card
-          { state: 'suspended', label: tr('cronjobs.stats.suspended', 'Suspended'), value: cards.suspended, labelClass: 'text-yellow-300' },
-          { state: 'scheduled', label: tr('cronjobs.stats.scheduled', 'Scheduled'), value: cards.scheduled, labelClass: 'text-slate-400' },
+          { state: null, label: tr('cronjobs.stats.total', 'Total'), value: cards.total, labelClass: 'text-fg-neutral-muted' },
+          { state: 'active', label: tr('cronjobs.stats.active', 'Active'), value: cards.active, labelClass: 'text-fg-positive-contrast' },
+          // yellow as a suspended CronJob's badge and the Jobs list's Suspended card
+          { state: 'suspended', label: tr('cronjobs.stats.suspended', 'Suspended'), value: cards.suspended, labelClass: 'text-fg-warning-contrast' },
+          { state: 'scheduled', label: tr('cronjobs.stats.scheduled', 'Scheduled'), value: cards.scheduled, labelClass: 'text-fg-neutral-muted' },
         ]}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 lg:grid-cols-4 shrink-0"
+        className="grid grid-cols-2 md:grid-cols-4 shrink-0"
         testId="cronjobs-stat-cards"
       />
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('cronjobs.matchCount', '{{count}} cronjob{{suffix}} match.', {
             count: filteredCronJobs.length,
             suffix: filteredCronJobs.length === 1 ? '' : 's',

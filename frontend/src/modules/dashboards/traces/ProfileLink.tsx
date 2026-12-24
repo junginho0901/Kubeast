@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom'
+import { LinkActionButton } from '@/components/ui/ActionButton'
 import { useTranslation } from 'react-i18next'
-import { Flame } from 'lucide-react'
+import { Flame } from '@/components/ui/icons'
 
 import { useObsSources } from '@/hooks/useObsSources'
 import '../strings'
@@ -16,9 +16,9 @@ export default function ProfileLink({ span, cluster }: { span: TraceSpan; cluste
   const href = profileHref(span, cluster)
   if (!href || !signalOn(sources, 'profiles')) return null
   return (
-    <Link to={href} className="btn-row" data-testid="span-link-profiles">
+    <LinkActionButton to={href} size="xsmall" data-testid="span-link-profiles">
       <Flame className="h-3.5 w-3.5" aria-hidden="true" />
       {t('dashboards.links.profiles')}
-    </Link>
+    </LinkActionButton>
   )
 }

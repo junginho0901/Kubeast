@@ -55,6 +55,11 @@ describe('NodeInfo: a drain whose status read fails', () => {
     await tick(10)
     const drainButtons = (): FakeNode[] => m.findAll((n) => n.nodeName === 'BUTTON' && n.textContent === 'Drain')
     await m.click(drainButtons()[0])
+    // the confirm window: an alert named by the question and the warning, opening on Cancel
+    const win = m.findAll((n) => m.props(n).role === 'alertdialog')[0]
+    const ids = String(m.props(win)['aria-describedby']).split(' ')
+    expect(ids.map((id) => m.findAll((n) => m.props(n).id === id)[0].textContent)).toEqual(['Drain node n1?', 'Draining will evict pods from this node. Be sure you understand the impact before continuing.'])
+    expect(m.findAll((n) => m.props(n)['data-initial-focus'] !== undefined).map((n) => n.textContent)).toEqual(['Cancel'])
     const confirm = drainButtons().find((b) => String(m.props(b).className).includes('btn-danger'))!
     expect(confirm).toBeTruthy()
     await m.click(confirm)

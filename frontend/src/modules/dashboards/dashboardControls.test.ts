@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -46,7 +46,7 @@ describe('the notes button', () => {
   }
   it('is the word and no number for no notes, with the sentence only for a screen reader', () => {
     const out = drawNotes([])
-    expect(out).toMatch(/>Notes<span class="sr-only" data-testid="dashboard-notes-count">No notes in this time range</)
+    expect(out).toMatch(/>Notes<span class="sr-only" data-testid="dashboard-notes-count">No notes in this time range.</)
     expect(out).not.toContain('dashboard-notes-panel')
   })
   it('carries the number of notes', () => {
@@ -59,7 +59,7 @@ describe('the page', () => {
   it('puts the range in the title row and keeps the control row in one place', () => {
     expect(src).toContain('<span data-testid="dashboard-range">')
     expect(src).toContain('data-testid="dashboard-controls"')
-    expect(src).toContain('text-slate-400 empty:sr-only" data-testid="dashboard-clip-note"')
+    expect(src).toContain('text-fg-neutral-muted empty:sr-only" data-testid="dashboard-clip-note"')
     expect(src.match(/<NotesBar /g)).toHaveLength(1)
   })
 })

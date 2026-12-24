@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 
+import { Box } from '@/components/ui/Box'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
 import { useObsSources } from '@/hooks/useObsSources'
 import { traceApi } from '../api'
 import { useAnalysisAccess } from '../ai/analysis/useAnalysis'
@@ -63,21 +64,21 @@ export default function HeatmapSelectBar({ panel, cluster, grid, frames, unit, s
   const ms = (n: number) => `${Math.round(n * 100) / 100} ms`
   const s = summary.state === 'done' ? summary.value : null
   return (
-    <div className="box flex flex-col gap-1 p-2 text-xs" data-testid="heatmap-select">
+    <Box padding="none" className="flex flex-col gap-1 p-2 text-xs" data-testid="heatmap-select">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-slate-400">{t('dashboards.heatSelect.goTo')}</span>
+        <span className="text-fg-neutral-muted">{t('dashboards.heatSelect.goTo')}</span>
         {presets.map((p) => (
-          <Link key={p.id} to={p.href} className="btn-row" data-testid={`heatmap-go-${p.id}`}>{t(`dashboards.heatSelect.${p.id}`)}</Link>
+          <LinkActionButton key={p.id} size="xsmall" to={p.href} data-testid={`heatmap-go-${p.id}`}>{t(`dashboards.heatSelect.${p.id}`)}</LinkActionButton>
         ))}
         {plan && (
-          <button type="button" className="btn-row" disabled={summary.state === 'working'} onClick={run} data-testid="heatmap-summarize">{t(narrowed ? 'dashboards.heatSelect.summarize' : 'dashboards.heatSelect.summarizeCluster', { limit: SEARCH_LIMIT })}</button>
+          <ActionButton size="xsmall" disabled={summary.state === 'working'} onClick={run} data-testid="heatmap-summarize">{t(narrowed ? 'dashboards.heatSelect.summarize' : 'dashboards.heatSelect.summarizeCluster', { limit: SEARCH_LIMIT })}</ActionButton>
         )}
         {onZoom && zoomSpan && (
-          <button type="button" className="btn-row" onClick={() => { onZoom(zoomSpan.fromMs, zoomSpan.toMs); onClose() }} data-testid="heatmap-zoom">{t('dashboards.heatSelect.zoom')}</button>
+          <ActionButton size="xsmall" onClick={() => { onZoom(zoomSpan.fromMs, zoomSpan.toMs); onClose() }} data-testid="heatmap-zoom">{t('dashboards.heatSelect.zoom')}</ActionButton>
         )}
-        <button type="button" className="btn-row ml-auto" onClick={onClose} data-testid="heatmap-select-close">{t('dashboards.heatSelect.close')}</button>
+        <ActionButton size="xsmall" className="ml-auto" onClick={onClose} data-testid="heatmap-select-close">{t('dashboards.heatSelect.close')}</ActionButton>
       </div>
-      {summary.state !== 'idle' && plan && <p className="text-slate-400" data-testid="heatmap-summary-scope">{narrowed ? t('dashboards.heatSelect.scopeNarrowed', { scope: narrowed }) : t('dashboards.heatSelect.scopeCluster')}</p>}
+      {summary.state !== 'idle' && plan && <p className="text-fg-neutral-muted" data-testid="heatmap-summary-scope">{narrowed ? t('dashboards.heatSelect.scopeNarrowed', { scope: narrowed }) : t('dashboards.heatSelect.scopeCluster')}</p>}
       {summary.state === 'working' && <p>{t('dashboards.heatSelect.working')}</p>}
       {summary.state === 'failed' && <p>{t('dashboards.heatSelect.failed')}</p>}
       {summary.state === 'none' && <p>{t('dashboards.heatSelect.none')}</p>}
@@ -87,10 +88,10 @@ export default function HeatmapSelectBar({ panel, cluster, grid, frames, unit, s
           {s.names.length > 0 && <p>{t('dashboards.heatSelect.names', { list: s.names.map((n) => `${n.name} (${n.count})`).join(', ') })}</p>}
           {s.services.length > 0 && <p>{t('dashboards.heatSelect.services', { list: s.services.map((n) => `${n.name} (${n.count})`).join(', ') })}</p>}
           {s.slowestTraceId && openTrace && (
-            <button type="button" className="btn-row" onClick={() => openTrace(s.slowestTraceId as string)} data-testid="heatmap-open-slowest">{t('dashboards.heatSelect.openSlowest')}</button>
+            <ActionButton size="xsmall" onClick={() => openTrace(s.slowestTraceId as string)} data-testid="heatmap-open-slowest">{t('dashboards.heatSelect.openSlowest')}</ActionButton>
           )}
         </div>
       )}
-    </div>
+    </Box>
   )
 }

@@ -1,0 +1,32 @@
+{
+  "about": "Values of our parts that differ from SEED's times 0.9 on purpose, for seed-values.mjs. pair and value = as its table names them, ours = our value now, why = the reason. An entry whose value has moved, or that is not needed any more, fails.",
+  "rules": [
+    {"pair": "ActionButton xsmall neutralWeak (in a row)", "value": "padding-left", "ours": 9, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ActionButton xsmall neutralWeak (in a row)", "value": "padding-right", "ours": 9, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ActionButton xsmall neutralWeak (in a row)", "value": "gap", "ours": 5.4, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ActionButton xsmall neutralWeak (in a row)", "value": "font-size", "ours": 12, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ToggleButton xsmall", "value": "padding-left", "ours": 9, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ToggleButton xsmall", "value": "padding-right", "ours": 9, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ToggleButton xsmall", "value": "gap", "ours": 5.4, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "ToggleButton xsmall", "value": "font-size", "ours": 12, "why": "A button in a table row keeps the size it had, so a page shows as many rows as before."},
+    {"pair": "Tabs medium tab", "value": "font-size", "ours": 14, "why": "A tab reads at the console's 14px, as the buttons and the fields do."},
+    {"pair": "SegmentedControl segment", "value": "font-size", "ours": 14, "why": "A segment reads at the console's 14px, as the buttons and the tabs do."},
+    {"pair": "SearchInput", "value": "height", "ours": 36, "why": "The search box is a text field, whose medium is 36px."},
+    {"pair": "Field label", "value": "font-size", "ours": 14, "why": "A field's label is 14px, the size of what is typed under it."},
+    {"pair": "Field label", "value": "line-height", "ours": 19, "why": "A field's label is 14px, the size of what is typed under it."},
+    {"pair": "ListItem title", "value": "font-size", "ours": 14, "why": "A list keeps the console's 14px, so as many rows fit as before."},
+    {"pair": "ListItem title", "value": "line-height", "ours": 19, "why": "A list keeps the console's 14px, so as many rows fit as before."},
+    {"pair": "Switch", "value": "height", "ours": 24, "why": "DESIGN.md \"Layout\": a 24px size is not scaled, so what is pressed stays a 24px target."},
+    {"pair": "Avatar 24", "value": "height", "ours": 24, "why": "DESIGN.md \"Layout\": the 24px step is not scaled."},
+    {"pair": "Avatar 24", "value": "width", "ours": 24, "why": "DESIGN.md \"Layout\": the 24px step is not scaled."},
+    {"pair": "FloatingButton brand", "value": "height", "ours": 48, "why": "DESIGN.md \"Layout\": the floating chat button is a size, not a gap, and keeps its 48px."},
+    {"pair": "Field hint", "value": "font-size", "ours": 12, "why": "A field's hint and error are 12px, one step under its 14px label."},
+    {"pair": "Field hint", "value": "line-height", "ours": 16, "why": "A field's hint and error are 12px, one step under its 14px label."},
+    {"pair": "Field problem", "value": "font-size", "ours": 12, "why": "A field's hint and error are 12px, one step under its 14px label."},
+    {"pair": "Field problem", "value": "line-height", "ours": 16, "why": "A field's hint and error are 12px, one step under its 14px label."},
+    {"pair": "Accordion title", "value": "font-size", "ours": 14, "why": "An accordion's title is 14px, as the console's rows are."},
+    {"pair": "Accordion title", "value": "line-height", "ours": 19, "why": "An accordion's title is 14px, as the console's rows are."},
+    {"pair": "Accordion inline", "value": "padding-left", "ours": 0, "why": "An inline accordion has no side padding, so it lines up with the form around it."},
+    {"pair": "Accordion inline", "value": "padding-right", "ours": 0, "why": "An inline accordion has no side padding, so it lines up with the form around it."}
+  ]
+}

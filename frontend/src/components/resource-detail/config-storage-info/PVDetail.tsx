@@ -9,6 +9,11 @@ import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { statusBadgeTone as pvTone } from '@/pages/storage/pvs/pvHelpers'
+import { statusBadgeTone as pvcTone } from '@/pages/storage/pvcs/pvcHelpers'
+import { podStatusTone } from '@/pages/workloads/pods/podHelpers'
 
 // spec.nodeAffinity (the server sends it as JSON) the way kubectl describe pv prints it: one line per required term,
 // "key operator [values]". Anything else stays as the server wrote it.
@@ -142,7 +147,7 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
       <InfoSection title="PersistentVolume info">
         <div className="space-y-2">
           <InfoRow label="Name" value={name} />
-          <InfoRow label="Status" value={<StatusBadge status={statusPhase} />} />
+          <InfoRow label="Status" value={<StatusBadge status={statusPhase} tone={pvTone(statusPhase)} />} />
           <InfoRow label="Capacity" value={capacity} />
           <InfoRow label="Access modes" value={accessModes.join(', ') || '-'} />
           <InfoRow label="Reclaim policy" value={reclaimPolicy} />
@@ -170,10 +175,10 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
             />
           )}
           {describe?.reason && <InfoRow label="Failure reason" value={String(describe.reason)} />}
-          {describe?.message && <InfoRow label="Failure message" value={<span className="text-red-300 wrap-break-word">{String(describe.message)}</span>} />}
+          {describe?.message && <InfoRow label="Failure message" value={<span className="text-fg-critical-contrast wrap-break-word">{String(describe.message)}</span>} />}
         </div>
       </InfoSection>
-      {isLoading && <p className="text-xs text-slate-400"><Tx>Loading details...</Tx></p>}
+      {isLoading && <p className="text-xs text-fg-neutral-muted"><Tx>Loading details...</Tx></p>}
       <DescribeFailure error={describe ? null : describeError} showingRow />
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {csiVolumeAttributes && Object.keys(csiVolumeAttributes).length > 0 && (
@@ -187,9 +192,8 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
             <InfoRow
               label="Name"
               value={boundClaim.namespace ? (
-                <button
-                  type="button"
-                  className="link-button break-all text-left"
+                <LinkButton
+                  className="break-all text-left"
                   onClick={() => openDetail({
                     kind: 'PersistentVolumeClaim',
                     name: String(boundClaim.name),
@@ -197,10 +201,10 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
                   })}
                 >
                   {`${boundClaim.namespace}/${boundClaim.name}`}
-                </button>
+                </LinkButton>
               ) : String(boundClaim.name)}
             />
-            <InfoRow label="Status" value={<StatusBadge status={String(boundClaim.status ?? '-')} />} />
+            <InfoRow label="Status" value={<StatusBadge status={String(boundClaim.status ?? '-')} tone={pvcTone(String(boundClaim.status ?? '-'))} />} />
             <InfoRow label="Requested" value={String(boundClaim.requested ?? '-')} />
             <InfoRow label="Capacity" value={String(boundClaim.capacity ?? '-')} />
             <InfoRow label="StorageClass" value={String(boundClaim.storage_class ?? '-')} />
@@ -212,8 +216,8 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
       {usedByPods.length > 0 && (
         <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px] max-sm:min-w-[667px]">
-              <thead className="text-slate-400">
+            <Table size="dense" fixed className="min-w-[640px] max-sm:min-w-[667px]">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-2 w-[24%]">Pod</Th>
                   <Th className="text-left py-2 w-[12%]">Status</Th>
@@ -223,12 +227,12 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
                   <Th className="text-left py-2 w-[18%]">Mounted as</Th>
                   <Th className="text-left py-2 w-[10%]">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {displayedUsedByPods.map((pod, idx) => (
                   <tr
                     key={`${pod.namespace ?? claimRef?.namespace ?? '-'}-${pod.name ?? '-'}-${idx}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => {
                       const podNamespace = pod.namespace || claimRef?.namespace
                       if (!pod.name || !podNamespace) return
@@ -239,7 +243,7 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
                       <span className="block truncate font-mono" title={String(pod.name ?? '-')}>{String(pod.name ?? '-')}</span>
                     </td>
                     <td className="py-2 pr-2">
-                      <StatusBadge status={String(pod.status ?? pod.phase ?? '-')} />
+                      <StatusBadge status={String(pod.status ?? pod.phase ?? '-')} tone={podStatusTone(pod)} />
                     </td>
                     <td className="py-2 pr-2">{pod.ready || '-'}</td>
                     <td className="py-2 pr-2">{String(pod.restart_count ?? 0)}</td>
@@ -250,15 +254,15 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
                     <td className="py-2 pr-2">{fmtRel(pod.created_at)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {usedByPodsNav}
           </div>
         </InfoSection>
       )}
       {finalizers.length > 0 && (
         <InfoSection title="Finalizers">
-          <div className="space-y-1 text-xs text-slate-200">
+          <div className="space-y-1 text-xs text-fg-neutral">
             {finalizers.map((finalizer: string, idx: number) => (
               <div key={`${finalizer}-${idx}`} className="font-mono break-all">{finalizer}</div>
             ))}

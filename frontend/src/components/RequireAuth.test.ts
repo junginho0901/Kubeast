@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -62,7 +62,7 @@ describe('a guard of the console while the session cannot be checked', () => {
   }
 
   it('RequireAuth, with no session read yet, says it is asking again with the server\'s reason, not that the session ended', () => {
-    expect(draw(sessionRead({}), requireAuth)).toBe('<div class="min-h-screen bg-slate-900"></div>') // no failure yet
+    expect(draw(sessionRead({}), requireAuth)).toBe('<div class="min-h-screen bg-bg-layer-basement"></div>') // no failure yet
     const waiting = draw(sessionRead({ error: unreadable, failures: 2 }), requireAuth)
     expect(waiting).toContain('data-testid="session-check-waiting"')
     expect(waiting).toContain('Could not check your sign-in: Session could not be checked; try again. Asking again')

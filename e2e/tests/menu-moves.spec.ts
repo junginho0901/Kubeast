@@ -117,13 +117,13 @@ test.describe('the screens that left the Admin group', () => {
 
     const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('nodeShellSettings') ?? '{}') as { isEnabled?: boolean; linuxImage?: string })
     const toggle = page.getByTestId('node-shell-enabled')
-    const was = (await toggle.getAttribute('aria-pressed')) === 'true'
+    const was = (await toggle.getAttribute('aria-checked')) === 'true'
     await toggle.click()
     expect((await stored()).isEnabled).toBe(!was)
     await page.getByLabel('Linux image').fill('registry.example/debug:1')
     expect((await stored()).linuxImage).toBe('registry.example/debug:1')
     await page.reload()
-    await expect(page.getByTestId('node-shell-enabled')).toHaveAttribute('aria-pressed', String(!was))
+    await expect(page.getByTestId('node-shell-enabled')).toHaveAttribute('aria-checked', String(!was))
     await expect(page.getByLabel('Linux image')).toHaveValue('registry.example/debug:1')
     expect(Object.keys(await sidebarOf(page, 'self'))).not.toContain('/admin/node-shell')
     await page.evaluate(() => localStorage.removeItem('nodeShellSettings'))

@@ -1,6 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { PickerPanel, PickerRow } from '@/components/ui/PickerList'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { FieldButton } from '@/components/ui/FieldButton'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check } from '@/components/ui/icons'
 
 import { isImeKey } from '@/utils/ime'
 import type { VariableOption } from './model'
@@ -9,6 +13,8 @@ import { ALL } from './variables'
 import { KeyedMemory, StoreSearch, foundSays, Remembered, type SearchRead, type SearchState } from './variableSearch'
 import { wordMatch } from './wordMatch'
 import { ROW, errorText, VIRTUAL_FROM, arrowTarget, scrollTopFor, tickMany, visibleRows } from './variableState'
+import { ListHeader } from '@/components/ui/ListHeader'
+import ScrollFog from '@/components/ui/ScrollFog'
 
 interface Props {
   label: string
@@ -198,7 +204,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
   const pickRow = (o: { text: string; value: string }) => {
     const on = held.includes(o.value)
     return (
-      <button
+      <PickerRow
         key={o.value}
         type="button"
         role={multi ? undefined : 'option'}
@@ -208,11 +214,11 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
         onPointerDown={() => { byPointer.current = true }}
         onClick={() => pick(o.value, multi ? !on : true)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !multi) { e.preventDefault(); pick(o.value, true); close() } }}
-        className="menu-item min-h-7 px-2 py-1 text-xs"
+        className="min-h-7 px-2 py-1 text-xs"
       >
-        <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center ${on ? 'text-primary-400' : 'text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
+        <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center ${on ? 'text-fg-brand' : 'text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
         <span className="[overflow-wrap:anywhere]">{o.text || '-'}</span>
-      </button>
+      </PickerRow>
     )
   }
   const moveWithin = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -225,57 +231,55 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
   }
   return (
     <div ref={box} className="relative flex items-center gap-1.5" onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); close() } }}>
-      {!hideLabel && <span className="whitespace-nowrap text-xs font-medium text-slate-400">{label}</span>}
-      <button
+      {!hideLabel && <span className="whitespace-nowrap text-xs font-medium text-fg-neutral-muted">{label}</span>}
+      <FieldButton
         ref={button}
-        type="button"
+        size="xsmall"
         disabled={disabled}
         aria-label={`${label}: ${summary}`}
-        aria-expanded={open}
+        open={open}
         aria-controls={popupId}
         onClick={() => { if (open) settleRef.current(); setTop(0); setOpen((o) => !o) }}
-        className="field flex h-8 max-w-64 items-center gap-1.5 px-2.5 text-xs"
+        className="w-auto! max-w-64 gap-1.5! px-2.5!"
         data-testid={testId}
-      >
-        <span className="truncate">{summary}</span>
-        <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-      </button>
+        value={summary}
+      />
       {open && (
-        <div id={popupId} ref={popup} style={{ marginLeft: shift }} className="menu absolute left-0 top-full z-30 mt-1 w-max min-w-48 max-w-[min(24rem,90vw)]">
+        <PickerPanel id={popupId} ref={popup} style={{ marginLeft: shift }} className="absolute left-0 top-full z-30 mt-1 w-max min-w-48 max-w-[min(24rem,90vw)]">
           {(options.length > 10 || allowCustom || names.values.length > 10) && (
-            <input
-              type="search"
+            <SearchInput
+              size="small"
               value={filter}
-              onChange={(e) => { setFilter(e.target.value); setTop(0); if (list.current) list.current.scrollTop = 0; askSearch(e.target.value) }}
+              onValueChange={(v) => { setFilter(v); setTop(0); if (list.current) list.current.scrollTop = 0; askSearch(v) }}
               onKeyDown={(e) => { if (e.key === 'Enter' && typedNew && !isImeKey(e)) { e.preventDefault(); takeTyped() } }}
               placeholder={t('dashboards.variables.filter')}
               aria-label={t('dashboards.variables.filter')}
-              className="field mb-1 h-7 w-full px-2 text-xs"
+              className="mb-1 w-full"
             />
           )}
-          {cutAt !== undefined && <p className="px-2 pb-1 text-xs text-notice-text-warning" data-testid="choice-cut">{t('dashboards.variables.cutShown', { count: cutAt })}</p>}
+          {cutAt !== undefined && <p className="px-2 pb-1 text-xs text-fg-warning-contrast" data-testid="choice-cut">{t('dashboards.variables.cutShown', { count: cutAt })}</p>}
           {multi && ticks.length > 0 && (
             <div className="flex gap-2 px-1 pb-1">
-              <button type="button" className="btn-row" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, true); draftRef.current = next; setDraft(next) }} data-testid="choice-select-all">{t('dashboards.variables.selectAll')}</button>
-              <button type="button" className="btn-row" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, false); draftRef.current = next; setDraft(next) }} data-testid="choice-select-none">{t('dashboards.variables.selectNone')}</button>
+              <ActionButton size="xsmall" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, true); draftRef.current = next; setDraft(next) }} data-testid="choice-select-all">{t('dashboards.variables.selectAll')}</ActionButton>
+              <ActionButton size="xsmall" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, false); draftRef.current = next; setDraft(next) }} data-testid="choice-select-none">{t('dashboards.variables.selectNone')}</ActionButton>
             </div>
           )}
           {searchKey !== undefined && found.status !== 'idle' && (
-            <div className="mb-1 border-b border-hairline pb-1" data-testid="choice-found" onKeyDown={moveWithin}>
-              {(found.status === 'wait' || found.status === 'reading') && <p className="px-2 py-1 text-xs text-slate-400" role="status">{t('dashboards.variables.searchStore', 'Searching the store...')}</p>}
-              {found.status === 'failed' && <p className="px-2 py-1 text-xs text-notice-text-failed" role="alert">{t('dashboards.variables.storeFailed', { reason: found.reason, defaultValue: 'The store could not be searched: {{reason}}' })}</p>}
-              {found.status === 'done' && foundSays(found.found, inList) === 'none' && <p className="px-2 py-1 text-xs text-slate-400" role="status">{t('dashboards.variables.storeNone', 'Nothing in the store matches')}</p>}
-              {foundRows.length > 0 && <p className="px-2 pt-1 text-xs font-medium text-slate-400">{t('dashboards.variables.foundInStore', 'From the store')}</p>}
-              <div className="max-h-40 overflow-y-auto">{foundRows.map((o) => pickRow(o))}</div>
-              {found.status === 'done' && found.found.truncated && <p className="px-2 py-1 text-xs text-notice-text-warning">{t('dashboards.variables.storeCut', { count: found.found.values.length, defaultValue: 'More than {{count}} match. Type more letters.' })}</p>}
+            <div className="mb-1 border-b border-stroke-neutral-muted pb-1" data-testid="choice-found" onKeyDown={moveWithin}>
+              {(found.status === 'wait' || found.status === 'reading') && <p className="px-2 py-1 text-xs text-fg-neutral-muted" role="status">{t('dashboards.variables.searchStore', 'Searching the store…')}</p>}
+              {found.status === 'failed' && <p className="px-2 py-1 text-xs text-fg-critical" role="alert">{t('dashboards.variables.storeFailed', { reason: found.reason, defaultValue: 'The store could not be searched: {{reason}}' })}</p>}
+              {found.status === 'done' && foundSays(found.found, inList) === 'none' && <p className="px-2 py-1 text-xs text-fg-neutral-muted" role="status">{t('dashboards.variables.storeNone', 'Nothing in the store matches')}</p>}
+              {foundRows.length > 0 && <ListHeader className="px-2 pt-1 pb-0 text-xs">{t('dashboards.variables.foundInStore', 'From the store')}</ListHeader>}
+              <ScrollFog className="max-h-40">{foundRows.map((o) => pickRow(o))}</ScrollFog>
+              {found.status === 'done' && found.found.truncated && <p className="px-2 py-1 text-xs text-fg-warning-contrast">{t('dashboards.variables.storeCut', { count: found.found.values.length, defaultValue: 'More than {{count}} match. Type more letters.' })}</p>}
             </div>
           )}
-          <div
+          <ScrollFog
             ref={list}
             role={multi ? 'group' : 'listbox'}
             aria-label={label}
             aria-multiselectable={multi || undefined}
-            className="max-h-72 overflow-y-auto"
+            className="max-h-72"
             onKeyDown={moveBy}
             onScroll={virtual ? (e) => setTop(e.currentTarget.scrollTop) : undefined}
           >
@@ -283,7 +287,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
             {shown.slice(rows.start, rows.end).map((o, at) => {
               const on = held.includes(o.value)
               return (
-                <button
+                <PickerRow
                   key={o.value}
                   type="button"
                   role={multi ? undefined : 'option'}
@@ -294,27 +298,27 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
                   onPointerDown={() => { byPointer.current = true }}
                   onClick={() => pick(o.value, multi ? !on : true)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !multi) { e.preventDefault(); pick(o.value, true); close() } }}
-                  className={`menu-item px-2 text-xs ${virtual ? 'h-[28px] py-0' : 'min-h-7 py-1'}`}
+                  className={`px-2 text-xs ${virtual ? 'h-[28px] py-0' : 'min-h-7 py-1'}`}
                   title={virtual ? o.text : undefined}
                 >
-                  <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center ${on ? 'text-primary-400' : 'text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
+                  <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center ${on ? 'text-fg-brand' : 'text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
                   <span className={virtual ? 'truncate' : '[overflow-wrap:anywhere]'}>{o.value === ALL ? t('dashboards.variables.all') : o.text || '-'}</span>
-                </button>
+                </PickerRow>
               )
             })}
             {virtual && rows.end < shown.length && <div aria-hidden style={{ height: (shown.length - rows.end) * ROW }} />}
             {typedNew && (
-              <button type="button" data-pick className="menu-item min-h-7 px-2 py-1 text-xs" onClick={takeTyped} data-testid="choice-use-typed">
+              <PickerRow type="button" data-pick className="min-h-7 px-2 py-1 text-xs" onClick={takeTyped} data-testid="choice-use-typed">
                 <span className="[overflow-wrap:anywhere]">{t('dashboards.variables.useTyped', { text: typed })}</span>
-              </button>
+              </PickerRow>
             )}
-            {nameRows.length > 0 && <p className="px-2 pt-1 text-xs font-medium text-slate-400" data-testid="choice-labels">{t('dashboards.variables.labelsRead', 'Labels in the data')}</p>}
+            {nameRows.length > 0 && <ListHeader className="px-2 pt-1 pb-0 text-xs" data-testid="choice-labels">{t('dashboards.variables.labelsRead', 'Labels in the data')}</ListHeader>}
             {nameRows.map((o) => pickRow(o))}
-            {names.status === 'failed' && <p className="px-2 py-1 text-xs text-notice-text-failed" role="alert">{t('dashboards.variables.storeFailed', { reason: names.reason, defaultValue: 'The store could not be searched: {{reason}}' })}</p>}
-            {names.status === 'reading' && <p className="px-2 py-1 text-xs text-slate-400" role="status" data-testid="choice-labels-reading">{t('common.loading', 'Loading...')}</p>}
-            {shown.length === 0 && nameRows.length === 0 && names.status !== 'reading' && !typedNew && <p className="px-2 py-1 text-xs text-slate-400">{t('common.none', 'None')}</p>}
-          </div>
-        </div>
+            {names.status === 'failed' && <p className="px-2 py-1 text-xs text-fg-critical" role="alert">{t('dashboards.variables.storeFailed', { reason: names.reason, defaultValue: 'The store could not be searched: {{reason}}' })}</p>}
+            {names.status === 'reading' && <p className="px-2 py-1 text-xs text-fg-neutral-muted" role="status" data-testid="choice-labels-reading">{t('common.loading', 'Loading…')}</p>}
+            {shown.length === 0 && nameRows.length === 0 && names.status !== 'reading' && !typedNew && <p className="px-2 py-1 text-xs text-fg-neutral-muted">{t('common.none', 'None')}</p>}
+          </ScrollFog>
+        </PickerPanel>
       )}
     </div>
   )

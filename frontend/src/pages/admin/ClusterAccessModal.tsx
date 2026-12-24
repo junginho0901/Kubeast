@@ -1,10 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ShieldCheck, Loader2, Search, Trash2, UserPlus, X } from 'lucide-react'
+import { ShieldCheck, Trash2, UserPlus } from '@/components/ui/icons'
 
-import { ModalOverlay } from '@/components/ModalOverlay'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import Select from '@/components/ui/Select'
 import NamespaceScopeInput from '@/components/NamespaceScopeInput'
 import { usePagination } from '@/components/resource-detail/usePagination'
 import { api } from '@/services/api'
@@ -12,7 +17,10 @@ import type { ClusterMeta } from '@/services/api/clusters'
 import { formatTime } from '@/utils/time'
 import { refusalText } from './clusterAccessRefusal'
 import { sameGroupRefusal } from '@/utils/roleGroup'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { grantsMatching } from './clusterAccessView'
+import { Avatar } from '@/components/ui/Avatar'
+import { Divider } from '@/components/ui/Divider'
 
 // Per-cluster access management (the inverse of the user-detail ClusterRoleMatrix):
 // for ONE cluster, list every user granted a role on it and let an admin change
@@ -87,7 +95,7 @@ export default function ClusterAccessModal({
   const removeMutation = useMutation({
     mutationFn: (userId: string) => api.removeUserClusterRole(userId, cluster.id),
     onMutate: () => { setRefusal(null); setChanged(null) },
-    onSuccess: (_, userId) => { setChanged(tr('cluster.access.removed', 'Removed {{user}}', { user: userLabel(userId) })); invalidate() },
+    onSuccess: (_, userId) => { setChanged(tr('cluster.access.removed', 'Removed {{user}}.', { user: userLabel(userId) })); invalidate() },
     onError: (err) => setRefusal(refusalText(err)),
   })
   const pending = setMutation.isPending || removeMutation.isPending
@@ -114,29 +122,20 @@ export default function ClusterAccessModal({
   }
 
   return (
-    <ModalOverlay onClose={() => pending || onClose()}>
-      <div className="dialog w-full max-w-lg max-h-[85vh] overflow-y-auto p-6">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-slate-400 shrink-0" />
-            <div>
-              <h3 className="dialog-title">
-                {tr('cluster.access.title', 'Cluster access')}
-              </h3>
-              <p className="text-xs text-slate-400 break-all">
-                {cluster.display_name}
-                {cluster.is_self_cluster && (
-                  <span className="badge badge-neutral ml-2">self</span>
-                )}
-              </p>
-            </div>
-          </div>
-          <button type="button" onClick={() => pending || onClose()} className="btn-icon hit-area-40" aria-label={tr('common.close', 'Close')}>
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <p className="mt-3 text-xs text-slate-400">
+    <Dialog
+      size="smd"
+      body="scroll"
+      icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted shrink-0" />}
+      title={tr('cluster.access.title', 'Cluster access')}
+      subtitle={<span className="break-all">
+        {cluster.display_name}
+        {cluster.is_self_cluster && <Badge className="ml-2">self</Badge>}
+      </span>}
+      onClose={onClose}
+      busy={pending}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={() => pending || onClose()}>{tr('common.close', 'Close')}</ActionButton>}
+    >
+        <p className="text-xs text-fg-neutral-muted">
           {tr(
             'cluster.access.note',
             'Users granted a role here can access this cluster (deny-by-default for everyone else). Global admins reach every cluster and are not listed. Changes apply after the user logs in again.',
@@ -144,58 +143,55 @@ export default function ClusterAccessModal({
         </p>
 
         {refusal && (
-          <p key={refusal} ref={showNearest} className="mt-3 text-xs break-words text-red-300" role="alert" data-testid="cluster-access-refusal">
+          <p key={refusal} ref={showNearest} className="mt-3 text-xs break-words text-fg-critical-contrast" role="alert" data-testid="cluster-access-refusal">
             {tr('cluster.access.changeError', 'Not changed: {{reason}}', { reason: refusal })}
           </p>
         )}
-        {changed && (
-          <p key={changed} ref={showNearest} className="mt-3 text-xs break-words text-notice-text-succeeded" role="status" data-testid="cluster-access-changed">{changed}</p>
-        )}
+        {changed && <SnackbarNotice message={changed} tone="positive" testId="cluster-access-changed" onShown={() => setChanged(null)} />}
 
         {grants.length > 0 && (
-          <div className="search-field mt-4">
-            <Search />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={tr('cluster.access.search', 'Search by name or email…')}
-              aria-label={tr('cluster.access.search', 'Search by name or email…')}
-              data-testid="cluster-access-search"
-              className="field"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onValueChange={setSearch}
+            placeholder={tr('cluster.access.search', 'Search by name or email…')}
+            aria-label={tr('cluster.access.search', 'Search by name or email…')}
+            data-testid="cluster-access-search"
+            className="mt-4"
+          />
         )}
 
         <div className="mt-4 space-y-1.5" data-testid="cluster-access-list">
           {isLoading ? (
-            <div className="text-xs text-slate-400 py-2">…</div>
+            <LoadingSection size={24} />
           ) : grantsRefusal ? (
-            <p className="text-xs text-red-300 py-3" role="alert" data-testid="cluster-access-error">
-              {tr('cluster.access.readError', 'Could not read who has access to this cluster: {{reason}}', { reason: grantsRefusal })}
-            </p>
+            <ResultSection size="small"
+              tone="critical"
+              data-testid="cluster-access-error"
+              title={tr('cluster.access.readError', 'Could not read who has access to this cluster: {{reason}}', { reason: grantsRefusal })}
+            />
           ) : grants.length === 0 ? (
-            <div className="text-xs text-slate-400 py-3 text-center">
-              {tr('cluster.access.empty', 'No users have access to this cluster yet.')}
-            </div>
+            <ResultSection size="small" title={tr('cluster.access.empty', 'No users have access to this cluster yet.')} />
           ) : matching.length === 0 ? (
-            <div className="text-xs text-slate-400 py-3 text-center">{t('common.noSearchResults', 'No results found.')}</div>
+            <ResultSection size="small" title={t('common.noSearchResults', 'No results found.')} />
           ) : (
             // a new search starts again on its first page
             <TenAPage key={search} items={matching}>
               {(page, nav) => (
               <>
               {page.map((g) => (
-              <div key={g.user_id} className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3">
-                <div className="min-w-60 flex-1">
-                  <div className="text-sm text-ink break-all">{g.name || g.email}</div>
-                  <div className="text-xs text-slate-400 break-all">
-                    {g.email}
-                    {g.expires_at && (
-                      <span className="ml-2 text-amber-300" data-testid={`cluster-access-until-${g.user_id}`}>
-                        {t('accessRequests.until', { defaultValue: 'until {{time}}', time: formatTime(g.expires_at) })}
-                      </span>
-                    )}
+              <div key={g.user_id} className="flex flex-wrap items-center justify-between gap-3 border-b border-stroke-neutral-muted py-3">
+                <div className="flex min-w-60 flex-1 items-center gap-2">
+                  <Avatar letter={g.name || g.email} size={24} />
+                  <div className="min-w-0">
+                    <div className="text-sm text-fg-neutral break-all">{g.name || g.email}</div>
+                    <div className="text-xs text-fg-neutral-muted break-all">
+                      {g.email}
+                      {g.expires_at && (
+                        <span className="ml-2 text-fg-warning-contrast" data-testid={`cluster-access-until-${g.user_id}`}>
+                          {t('accessRequests.until', { defaultValue: 'until {{time}}', time: formatTime(g.expires_at) })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="flex basis-full flex-wrap items-center justify-end gap-2 min-w-0">
@@ -206,7 +202,8 @@ export default function ClusterAccessModal({
                     onCommit={(namespaces) => setMutation.mutate({ userId: g.user_id, role: g.role, namespaces })}
                     className="min-w-40 flex-1"
                   />
-                  <CustomDropdown
+                  <Select
+                    size="small"
                     testId={`cluster-access-role-${g.user_id}`}
                     value={g.role}
                     disabled={pending}
@@ -220,16 +217,16 @@ export default function ClusterAccessModal({
                       listHint: sameGroupHint(r),
                     }))}
                   />
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
+                    variant="criticalWeak"
                     data-testid={`cluster-access-revoke-${g.user_id}`}
                     title={tr('cluster.access.revoke', 'Revoke')}
                     disabled={pending}
                     onClick={() => removeMutation.mutate(g.user_id)}
-                    className="btn-row-danger"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </ActionButton>
                 </div>
               </div>
             ))}
@@ -241,19 +238,21 @@ export default function ClusterAccessModal({
         </div>
 
         {usersRefusal && (
-          <p className="mt-3 text-xs text-red-300" role="alert" data-testid="cluster-access-error">
+          <p className="mt-3 text-xs text-fg-critical-contrast" role="alert" data-testid="cluster-access-error">
             {tr('cluster.access.usersError', 'Could not read the users: {{reason}}', { reason: usersRefusal })}
           </p>
         )}
         {rolesRefusal && (
-          <p className="mt-3 text-xs text-red-300" role="alert" data-testid="cluster-access-error">
+          <p className="mt-3 text-xs text-fg-critical-contrast" role="alert" data-testid="cluster-access-error">
             {tr('cluster.access.rolesError', 'Could not read the roles: {{reason}}', { reason: rolesRefusal })}
           </p>
         )}
 
         {/* Add a user */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
-          <CustomDropdown
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Divider className="w-full mb-2" />
+          <Select
+                    size="small"
             testId="cluster-access-add-user"
             value={addUserId}
             onChange={setAddUserId}
@@ -277,7 +276,8 @@ export default function ClusterAccessModal({
             onCommit={setAddNamespaces}
             className="w-40 shrink-0"
           />
-          <CustomDropdown
+          <Select
+                    size="small"
             testId="cluster-access-add-role"
             value={addRole}
             onChange={setAddRole}
@@ -291,19 +291,19 @@ export default function ClusterAccessModal({
               listHint: sameGroupHint(r),
             }))}
           />
-          <button
-            type="button"
+          <ActionButton
+            variant="brandSolid"
+            size="small"
             data-testid="cluster-access-add-btn"
             onClick={onAdd}
             disabled={pending || !addUserId}
-            className="btn btn-primary btn-small inline-flex items-center justify-center gap-1"
+            loading={pending}
           >
-            {pending ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+            <UserPlus className="w-4 h-4" />
             {tr('cluster.access.add', 'Add')}
-          </button>
+          </ActionButton>
         </div>
-      </div>
-    </ModalOverlay>
+    </Dialog>
   )
 }
 

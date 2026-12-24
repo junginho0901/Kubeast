@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
 import type { Panel } from '../model'
 import { duplicateQueries, type DuplicateQuery } from '../sharedQuery'
 
@@ -13,16 +15,16 @@ export default function DuplicateQueriesNote({ panels, onShare }: { panels: Reco
   if (dups.length === 0) return null
   const title = (key: string) => panels[key]?.title || key
   return (
-    <div className="callout flex-col gap-1" data-testid="duplicate-queries">
-      <p className="text-ink">{t('dashboards.edit.shared.title', { count: dups.length })}</p>
+    <Callout data-testid="duplicate-queries">
+      <p className="text-fg-neutral">{t('dashboards.edit.shared.title', { count: dups.length })}</p>
       <ul className="mt-1 flex flex-col gap-1">
         {dups.map((d) => (
-          <li key={`${d.panel}/${d.refId}`} className="flex flex-wrap items-center gap-2 text-slate-300" data-testid="duplicate-query">
+          <li key={`${d.panel}/${d.refId}`} className="flex flex-wrap items-center gap-2 text-fg-neutral" data-testid="duplicate-query">
             <span>{t('dashboards.edit.shared.row', { panel: title(d.panel), refId: d.refId, of: title(d.of.panel), ofRefId: d.of.refId })}</span>
-            <button type="button" className="btn-row" onClick={() => onShare(d)} data-testid="duplicate-query-share">{t('dashboards.edit.shared.share')}</button>
+            <ActionButton size="xsmall" onClick={() => onShare(d)} data-testid="duplicate-query-share">{t('dashboards.edit.shared.share')}</ActionButton>
           </li>
         ))}
       </ul>
-    </div>
+    </Callout>
   )
 }

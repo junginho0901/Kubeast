@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from '../DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx, SectionEmpty } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
 import { PodsReadNote } from '../PodsReadNote'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
 
 interface Props {
   name: string
@@ -70,31 +72,31 @@ export default function IngressClassDetail({ name, rawJson }: Props) {
       <InfoSection title={!Array.isArray(usedByIngresses) ? 'Used by Ingresses' : 'Used by Ingresses ({{n}})'} titleValues={{ n: usedList.length }}>
         <PodsReadNote pods={{ unread: !Array.isArray(usedByIngresses), error: usedByError }} list="Used by Ingresses" />
         {!Array.isArray(usedByIngresses) ? null : usedList.length === 0 ? (
-          <p className="text-xs text-slate-400"><Tx>No Ingress in the cluster uses this IngressClass.</Tx></p>
+          <SectionEmpty><Tx>No Ingress in the cluster uses this IngressClass.</Tx></SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Namespace</Th>
                   <Th className="text-left py-1">Ingress</Th>
                   <Th className="text-left py-1">Age</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {pagedUsedList.map((ing) => (
                   <tr
                     key={`${ing.namespace}/${ing.name}`}
-                    className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                    className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                     {...openOnPress(() => openDetail({ kind: 'Ingress', name: ing.name, namespace: ing.namespace }))}
                   >
                     <td className="py-1 pr-2 font-mono">{ing.namespace}</td>
                     <td className="py-1 pr-2 font-mono">{ing.name}</td>
-                    <td className="py-1 pr-2 text-slate-400">{ing.created_at ? fmtRel(ing.created_at) : '-'}</td>
+                    <td className="py-1 pr-2 text-fg-neutral-muted">{ing.created_at ? fmtRel(ing.created_at) : '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {usedListNav}
           </div>
         )}
@@ -104,7 +106,7 @@ export default function IngressClassDetail({ name, rawJson }: Props) {
         <InfoSection title="Finalizers">
           <div className="flex flex-wrap gap-1.5">
             {finalizers.map((f, i) => (
-              <span key={`${f}-${i}`} data-detail-chip="" className="value-chip break-all">{f}</span>
+              <ValueChip key={`${f}-${i}`} data-detail-chip="" className="break-all">{f}</ValueChip>
             ))}
           </div>
         </InfoSection>

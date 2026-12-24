@@ -4,6 +4,7 @@
 import type { GPUDashboardData, GPUDevicePlugin, GPUDeviceMetric, GPUMetricsData, GPUNodeInfo, GPUNodeVendor, GPUPodInfo, GPUVendor } from '@/services/api'
 import { podNotRunning } from '@/utils/aiContext/podCounts'
 import { nodeReadiness } from '@/utils/nodeStatus'
+import type { Tone } from '@/components/ui/badgeTone'
 import { getStatusColor as podsListStatusColor } from '../workloads/pods/podHelpers'
 
 // The companies Kubernetes' "Schedule GPUs" names, in the order the screens list them (gpu_dashboard.go gpuVendors).
@@ -150,16 +151,16 @@ export function statusNamesError(status: string): boolean {
 export const gpuPodStatusColor = podsListStatusColor
 
 // The bar of a status in a distribution says what its badge says; a pod that finished needs nothing, each screen draws it its way.
-export function gpuPodStatusBar(status: string, finished: string): string {
+export function gpuPodStatusBar(status: string, finished: Tone): Tone {
   switch (gpuPodStatusColor(status)) {
-    case 'badge-error':
-      return 'bg-red-500'
-    case 'badge-warning':
-      return 'bg-yellow-500'
-    case 'badge-success':
-      return status === 'Running' ? 'bg-emerald-500' : finished
+    case 'critical':
+      return 'critical'
+    case 'warning':
+      return 'warning'
+    case 'positive':
+      return status === 'Running' ? 'positive' : finished
     default:
-      return 'bg-slate-500'
+      return 'neutral'
   }
 }
 

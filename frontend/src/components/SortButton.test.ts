@@ -1,5 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { describe, expect, it, vi } from 'vitest'
 import { elementsOf, textsOf } from '@/testing/fakeHooks'
+import { tagsOf } from '@/testing/sourceTags'
+import { Th } from './ui/Table'
 import { SortButton } from './SortButton'
 import { sortHeaderProps } from './sortHeaderProps'
 import { VolumeAttachmentTable } from '@/pages/storage/volumeattachments/VolumeAttachmentTable'
@@ -7,6 +11,17 @@ import type { SortKey } from '@/pages/storage/volumeattachments/volumeAttachment
 
 // A sortable column header sorted on a click of its cell only (WCAG 2.1.1): no Tab stop and no key. The cell keeps
 // its click and holds a button, which the keyboard reaches and whose click (Enter or Space) goes up to the cell.
+
+// the header cells a click sorts by, a table part's Th as the cell it draws
+type Cell = { type: unknown; props: Record<string, unknown> }
+// Th reads its table's size from a context, so it is called while something renders
+function cellOf(props: Parameters<typeof Th>[0]): Cell {
+  let cell: unknown
+  renderToStaticMarkup(createElement(() => { cell = Th(props); return null }))
+  return cell as Cell
+}
+const headsOf = (tree: unknown): Cell[] => elementsOf(tree, (_props, type) => type === 'th' || type === Th)
+  .map((el) => (el.type === Th ? cellOf(el.props) : el)).filter((el) => typeof el.props.onClick === 'function')
 
 describe('a header a click sorts by', () => {
   it('holds a button that takes the Tab order and has no click of its own', () => {
@@ -26,7 +41,7 @@ describe('a header a click sorts by', () => {
       tableBodyRef: { current: null }, theadRef: { current: null }, firstRowRef: { current: null },
       openDetail: () => {}, tr: (_key, fallback) => fallback,
     })
-    const heads = elementsOf(tree, (props, type) => type === 'th' && typeof props.onClick === 'function')
+    const heads = headsOf(tree)
     expect(heads.map((th) => textsOf(th).join('').trim())).toEqual(['Name', 'Attacher', 'PersistentVolume', 'Node', 'Attached', 'Error', 'Age'])
     for (const th of heads) {
       const buttons = elementsOf(th, (_props, type) => type === SortButton)
@@ -57,8 +72,17 @@ describe('a header a click sorts by keeps its cell\'s alignment', () => {
     const unaligned: string[] = []
     let buttons = 0
     let read = 0
+    // a Th that is told how to sort draws its SortButton itself, in its own alignment
+    let drawnByTh = 0
     for (const [path, source] of Object.entries(sources)) {
       buttons += source.match(/<SortButton\b/g)?.length ?? 0
+      for (const h of tagsOf(source, ['Th'])) {
+        const sorts = /\s(?:sort|onSort)=/.test(h.open)
+        if (sorts) drawnByTh += 1
+        if (sorts && /<SortButton\b/.test(h.inner)) unaligned.push(`${path}:${h.line}: a SortButton inside a Th that draws its own`)
+        // Th writes text-left unless its align says otherwise, and a class of another alignment may lose to it
+        if (/\sclassName=(?:"|\{[^}]*)[^"]*\btext-(?:center|right)\b/.test(h.open)) unaligned.push(`${path}:${h.line}: a Th aligned by a class, not by align`)
+      }
       for (const m of source.matchAll(/<SortButton(?:\s+className="([^"]*)")?\s*>/g)) {
         read += 1
         if (m[1] !== undefined && !ALIGNED.test(m[1])) unaligned.push(`${path}: ${m[1]}`)
@@ -67,7 +91,7 @@ describe('a header a click sorts by keeps its cell\'s alignment', () => {
     expect(unaligned).toEqual([])
     // each one read (none given a class some other way), and the console's sortable headers when the buttons came
     expect(read).toBe(buttons)
-    expect(buttons).toBeGreaterThanOrEqual(334)
+    expect(buttons + drawnByTh).toBeGreaterThanOrEqual(334)
   })
 })
 
@@ -91,12 +115,12 @@ describe('a header a click sorts by says the order', () => {
     let sortDir: 'asc' | 'desc' = 'asc'
     const setSortKey = (v: SortKey | ((k: SortKey) => SortKey)) => { sortKey = typeof v === 'function' ? v(sortKey) : v }
     const setSortDir = (v: 'asc' | 'desc' | ((d: 'asc' | 'desc') => 'asc' | 'desc')) => { sortDir = typeof v === 'function' ? v(sortDir) : v }
-    const heads = () => elementsOf(VolumeAttachmentTable({
+    const heads = () => headsOf(VolumeAttachmentTable({
       pagedVolumeAttachments: [], sortedVolumeAttachmentsLength: 0, isLoading: false, sortKey, setSortKey, sortDir, setSortDir,
       currentPage: 1, setCurrentPage: () => {}, totalPages: 1, rowsPerPage: 25,
       tableBodyRef: { current: null }, theadRef: { current: null }, firstRowRef: { current: null },
       openDetail: () => {}, tr: (_key, fallback) => fallback,
-    }), (props, type) => type === 'th' && typeof props.onClick === 'function')
+    }))
     const said = () => heads().map((th) => th.props['aria-sort'])
     const press = (i: number) => (heads()[i].props.onClick as () => void)()
     const none = [undefined, undefined, undefined, undefined, undefined, undefined, undefined]

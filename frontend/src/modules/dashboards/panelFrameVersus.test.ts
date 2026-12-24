@@ -23,8 +23,8 @@ vi.mock('@/hooks/useObsSources', async () => {
 vi.mock('./exemplars', async (importActual) => ({ ...(await importActual<Record<string, unknown>>()), useExemplars: () => null }))
 vi.mock('./panels/bodies', () => ({ PANEL_BODIES: new Proxy({}, { get: () => () => null }) }))
 vi.mock('react-dom', async (importActual) => ({ ...(await importActual<Record<string, unknown>>()), createPortal: (child: unknown) => child }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (p: { children?: unknown; footer?: unknown }) => [p.children, p.footer] }))
-vi.mock('@/components/CustomDropdown', async () => {
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (p: { children?: unknown; footer?: unknown }) => [p.children, p.footer] }))
+vi.mock('@/components/ui/Select', async () => {
   const { createElement: h } = await import('react')
   return { default: (p: { options: Array<{ label: string }> }) => h('div', { 'data-testid': 'versus-pick' }, p.options.map((o) => o.label).join('|')) }
 })

@@ -1,8 +1,11 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Maximize2 } from 'lucide-react'
+import { Maximize2 } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Dialog } from '@/components/ui/Dialog'
+import HoverCard from '@/components/ui/HoverCard'
+import { Table } from '@/components/ui/Table'
 import { useHoverTip } from '@/hooks/useHoverTip'
 import { useChatChartActions } from '@/contexts/ChatChartActionsContext'
 import type { ChatCaptured } from '@/modules/contract'
@@ -76,7 +79,7 @@ export function Plot({ chart, width, height }: PlotProps) {
         tabIndex={0}
         onFocus={() => tip.focus('focus')}
         onBlur={tip.blur}
-        className="block select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        className="block select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus-ring"
         onMouseMove={(e) => {
           // a graph drawn under a resting pointer has had no mouseenter
           tip.enter('pointer')
@@ -87,12 +90,12 @@ export function Plot({ chart, width, height }: PlotProps) {
       >
         {vTicks.map((v) => (
           <g key={`v${v}`}>
-            <line x1={m.left} x2={m.left + w} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-slate-600/50" />
-            <text x={m.left - 6} y={y(v) + 3} textAnchor="end" className="fill-slate-400 text-[10px]">{formatValue(v, chart.unit)}</text>
+            <line x1={m.left} x2={m.left + w} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-fg-neutral-faint/50" data-chart-grid="" />
+            <text x={m.left - 6} y={y(v) + 3} textAnchor="end" className="fill-fg-neutral-muted text-t1">{formatValue(v, chart.unit)}</text>
           </g>
         ))}
         {tTicks.map((t) => (
-          <text key={`t${t}`} x={x(t)} y={height - 4} textAnchor="middle" className="fill-slate-400 text-[10px]">
+          <text key={`t${t}`} x={x(t)} y={height - 4} textAnchor="middle" className="fill-fg-neutral-muted text-t1">
             {formatTimeTick(t, t1 - t0)}
           </text>
         ))}
@@ -106,15 +109,17 @@ export function Plot({ chart, width, height }: PlotProps) {
             points={s.points.filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v)).map(([t, v]) => `${x(t)},${y(v)}`).join(' ')}
           />
         ))}
-        {hover && hover.length > 0 && <line x1={hoverX} x2={hoverX} y1={m.top} y2={m.top + h} stroke="currentColor" className="text-slate-400" />}
+        {hover && hover.length > 0 && <line x1={hoverX} x2={hoverX} y1={m.top} y2={m.top + h} stroke="currentColor" className="text-fg-neutral-muted" />}
       </svg>
       {hover && hover.length > 0 && (
-        <div
-          className="absolute top-1 z-10 max-w-[70%] hovercard text-[11px]"
+        <HoverCard
+          interactive
+          y={4}
+          className="max-w-[70%] text-t1"
           style={hoverX > width / 2 ? { right: width - hoverX + 8 } : { left: hoverX + 8 }}
           data-testid="chat-chart-tooltip"
         >
-          <div className="mb-1 text-slate-400">{formatTimeTick(hover[0].p![0], 86401)}</div>
+          <div className="mb-1 text-fg-neutral-muted">{formatTimeTick(hover[0].p![0], 86401)}</div>
           {hover.slice(0, narrow ? 4 : 10).map((s) => (
             <div key={s.label} className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />
@@ -122,7 +127,7 @@ export function Plot({ chart, width, height }: PlotProps) {
               <span className="ml-auto pl-2 font-mono">{formatValue(s.p![1], chart.unit)}</span>
             </div>
           ))}
-        </div>
+        </HoverCard>
       )}
     </div>
   )
@@ -136,14 +141,14 @@ function Legend({ chart, max }: { chart: ChatChartData; max: number }) {
   const more = chart.series.length - shown.length + (chart.hidden_series ?? 0)
   if (chart.series.length === 1 && more === 0) return null
   return (
-    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-300" data-testid="chat-chart-legend">
+    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-t1 text-fg-neutral" data-testid="chat-chart-legend">
       {shown.map((s, i) => (
         <span key={s.label + i} className="flex min-w-0 max-w-full items-center gap-1" title={s.label}>
           <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: colors[i] }} />
           <span className="truncate">{s.label}</span>
         </span>
       ))}
-      {more > 0 && <span className="text-slate-400">{t('aiChat.chart.moreSeries', { count: more })}</span>}
+      {more > 0 && <span className="text-fg-neutral-muted">{t('aiChat.chart.moreSeries', { count: more })}</span>}
     </div>
   )
 }
@@ -171,7 +176,7 @@ function CapturedMark({ at }: { at?: string }) {
   const actions = useChatChartActions()
   const time = capturedTime(at)
   if (actions.length === 0 || !time) return null
-  return <p className="mt-1 text-[11px] text-slate-400" data-testid="chat-captured">{t('aiChat.chart.captured', { time })}</p>
+  return <p className="mt-1 text-t1 text-fg-neutral-muted" data-testid="chat-captured">{t('aiChat.chart.captured', { time })}</p>
 }
 
 export function ChatChart({ chart, query = null, capturedAt }: { chart: ChatChartData; query?: ChatChartQuery | null; capturedAt?: string }) {
@@ -181,43 +186,44 @@ export function ChatChart({ chart, query = null, capturedAt }: { chart: ChatChar
   const narrow = width > 0 && width < NARROW
   const common = Object.entries(chart.common_labels ?? {}).map(([k, v]) => `${k}=${v}`).join(', ')
   return (
-    <div
-      ref={ref}
-      className="not-prose mt-3 box p-2.5"
-      data-testid="chat-chart"
-      data-narrow={narrow ? 'true' : 'false'}
-      data-series={chart.series.length}
-    >
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-[1_1_10rem] truncate text-xs font-semibold text-slate-200" title={chart.promql}>{chart.title}</span>
-        <button
-          type="button"
-          onClick={() => setLarge(true)}
-          className="btn-row ml-auto shrink-0 px-1.5 py-0.5 text-[11px]"
-          data-testid="chat-chart-enlarge"
-        >
-          <Maximize2 className="h-3 w-3" />
-          {t('aiChat.chart.viewLarger')}
-        </button>
-        {query && <ChartActions query={query} captured={capturedAt ? { at: capturedAt } : undefined} />}
-      </div>
-      {width > 0 && <Plot chart={chart} width={width - 20} height={narrow ? 140 : 220} />}
-      <Legend chart={chart} max={narrow ? 3 : 10} />
-      <CapturedMark at={capturedAt} />
-      {large && (
-        <ModalFrame
-          title={chart.title}
-          subtitle={<span className="font-mono text-[11px]">{chart.promql}</span>}
-          size="lg"
-          zIndex={1400}
-          onClose={() => setLarge(false)}
-          testId="chat-chart-large"
-          footer={<button type="button" className={modalButton.cancel} onClick={() => setLarge(false)}>{t('common.close')}</button>}
-        >
-          <LargePlot chart={chart} />
-          {common && <p className="mt-2 text-[11px] text-slate-400">{common}</p>}
-        </ModalFrame>
-      )}
+    <div ref={ref} className="not-prose mt-3">
+      <Box
+        padding="sm"
+        data-testid="chat-chart"
+        data-narrow={narrow ? 'true' : 'false'}
+        data-series={chart.series.length}
+      >
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-[1_1_10rem] truncate text-xs font-semibold text-fg-neutral" title={chart.promql}>{chart.title}</span>
+          <ActionButton
+            size="tiny"
+            onClick={() => setLarge(true)}
+            className="ml-auto shrink-0"
+            data-testid="chat-chart-enlarge"
+            prefixIcon={<Maximize2 className="h-3 w-3" />}
+          >
+            {t('aiChat.chart.viewLarger')}
+          </ActionButton>
+          {query && <ChartActions query={query} captured={capturedAt ? { at: capturedAt } : undefined} />}
+        </div>
+        {width > 0 && <Plot chart={chart} width={width - 26} height={narrow ? 140 : 220} />}
+        <Legend chart={chart} max={narrow ? 3 : 10} />
+        <CapturedMark at={capturedAt} />
+        {large && (
+          <Dialog
+            title={chart.title}
+            subtitle={<span className="font-mono text-t1">{chart.promql}</span>}
+            size="lg"
+            zIndex={1400}
+            onClose={() => setLarge(false)}
+            testId="chat-chart-large"
+            footer={<ActionButton size="small" className="hit-area-40" onClick={() => setLarge(false)}>{t('common.close')}</ActionButton>}
+          >
+            <LargePlot chart={chart} />
+            {common && <p className="mt-2 text-t1 text-fg-neutral-muted">{common}</p>}
+          </Dialog>
+        )}
+      </Box>
     </div>
   )
 }
@@ -246,21 +252,21 @@ export function ChatCharts({ toolCalls, capturedAt }: { toolCalls?: unknown[]; c
 export function StoredTable({ values }: { values: StoredValues }) {
   const { t } = useTranslation()
   return (
-    <div className="mt-1 max-h-60 overflow-auto text-[11px] text-slate-200" data-testid="chat-call-values" data-kind={values.kind}>
+    <div className="mt-1 max-h-60 overflow-auto text-t1 text-fg-neutral" data-testid="chat-call-values" data-kind={values.kind}>
       {values.kind === 'table' && (
-        <table className="w-full">
-          <thead><tr>{values.head.map((h) => <th key={h} className="px-1 text-left text-slate-400">{t(`aiChat.call.head.${h}`, h)}</th>)}</tr></thead>
+        <Table size="dense" className="text-t1!">
+          <thead><tr>{values.head.map((h) => <th key={h} className="px-1 text-left text-fg-neutral-muted">{t(`aiChat.call.head.${h}`, h)}</th>)}</tr></thead>
           <tbody>{values.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-1 font-mono break-all">{c}</td>)}</tr>)}</tbody>
-        </table>
+        </Table>
       )}
-      {values.kind === 'logs' && values.lines.map((l, i) => <div key={i} className="font-mono break-all"><span className="text-slate-400">{l.time} </span>{l.line}</div>)}
+      {values.kind === 'logs' && values.lines.map((l, i) => <div key={i} className="font-mono break-all"><span className="text-fg-neutral-muted">{l.time} </span>{l.line}</div>)}
       {values.kind === 'traces' && (
-        <table className="w-full">
-          <thead><tr><th className="px-1 text-left text-slate-400">{t('aiChat.call.head.trace')}</th><th className="px-1 text-left text-slate-400">{t('aiChat.call.head.spans')}</th><th className="px-1 text-left text-slate-400">ms</th></tr></thead>
+        <Table size="dense" className="text-t1!">
+          <thead><tr><th className="px-1 text-left text-fg-neutral-muted">{t('aiChat.call.head.trace')}</th><th className="px-1 text-left text-fg-neutral-muted">{t('aiChat.call.head.spans')}</th><th className="px-1 text-left text-fg-neutral-muted">ms</th></tr></thead>
           <tbody>{values.traces.map((r) => <tr key={r.id}><td className="px-1 font-mono">{r.id}</td><td className="px-1">{r.spans}</td><td className="px-1">{r.ms}</td></tr>)}</tbody>
-        </table>
+        </Table>
       )}
-      {values.more > 0 && <p className="text-slate-400">{t('aiChat.call.more', { count: values.more })}</p>}
+      {values.more > 0 && <p className="text-fg-neutral-muted">{t('aiChat.call.more', { count: values.more })}</p>}
     </div>
   )
 }
@@ -275,15 +281,15 @@ function CallCard({ call, query, capturedAt }: { call: unknown; query: ChatChart
   if (!values) return null
   const title = query.title || query.expr
   return (
-    <div className="not-prose mt-3 box p-2.5" data-testid="chat-call">
+    <Box padding="sm" className="not-prose mt-3" data-testid="chat-call">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-[1_1_10rem] truncate text-xs font-semibold text-slate-200" title={query.expr}>{title}</span>
+        <span className="min-w-0 flex-[1_1_10rem] truncate text-xs font-semibold text-fg-neutral" title={query.expr}>{title}</span>
         <ChartActions query={query} captured={capturedAt ? { at: capturedAt } : undefined} />
       </div>
       <StoredTable values={values} />
       <CapturedMark at={capturedAt} />
       <span className="sr-only">{t('aiChat.call.storedValue')}</span>
-    </div>
+    </Box>
   )
 }
 

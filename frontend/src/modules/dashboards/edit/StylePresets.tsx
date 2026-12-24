@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
-import { inputClass } from './formText'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Card } from '@/components/ui/Card'
+import { TextField } from '@/components/ui/TextField'
 import { deletePreset, PRESET_NAME_MAX, readPresets, savePreset, type PanelStyle, type StylePreset } from './panelClip'
 import { personStorage } from '@/services/personStorage'
 
@@ -23,39 +26,38 @@ export default function StylePresets({ panelTitle, style, onApply, onClose }: { 
     } else setProblem(t(`dashboards.edit.styles.refused.${out.why}`))
   }
   return (
-    <ModalFrame
+    <Dialog
       size="sm"
       title={t('dashboards.edit.styles.title', { title: panelTitle })}
       onClose={onClose}
       testId="style-presets"
-      footer={<button type="button" className={modalButton.cancel} onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</button>}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>}
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="style-preset-name" className="text-xs font-medium text-ink">{t('dashboards.edit.styles.saveAs')}</label>
-          <div className="flex items-center gap-2">
-            <input id="style-preset-name" type="text" value={name} maxLength={PRESET_NAME_MAX} onChange={(e) => setName(e.target.value)} className={inputClass} data-testid="style-preset-name" />
-            <button type="button" className="btn btn-secondary h-8 py-0" onClick={save} data-testid="style-preset-save">{t('dashboards.edit.styles.save')}</button>
-          </div>
-          <p className="text-xs text-slate-400">{t('dashboards.edit.styles.hint')}</p>
-          {problem && <p role="alert" className="text-xs text-notice-text-failed">{problem}</p>}
-        </div>
+        <Field label={t('dashboards.edit.styles.saveAs')} hint={t('dashboards.edit.styles.hint')} problem={problem ?? undefined} announce>
+          {(ids) => (
+            <div className="flex items-center gap-2">
+              <TextField {...ids} value={name} maxLength={PRESET_NAME_MAX} onChange={(e) => setName(e.target.value)} className="w-full min-w-0" data-testid="style-preset-name" />
+              <ActionButton onClick={save} data-testid="style-preset-save">{t('dashboards.edit.styles.save')}</ActionButton>
+            </div>
+          )}
+        </Field>
         {presets.length === 0
-          ? <p className="text-xs text-slate-400" data-testid="style-presets-empty">{t('dashboards.edit.styles.none')}</p>
+          ? <ResultSection size="small" title={t('dashboards.edit.styles.none')} data-testid="style-presets-empty" />
           : (
             <ul className="flex flex-col gap-1" data-testid="style-presets-list">
               {presets.map((p) => (
-                <li key={p.name} className="card flex items-center justify-between gap-2 px-3! py-1.5!">
-                  <span className="truncate text-sm text-ink">{p.name}<span className="ml-2 text-xs text-slate-400">{p.style.kind}</span></span>
+                <Card as="li" key={p.name} padding="sm" className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm text-fg-neutral">{p.name}<span className="ml-2 text-xs text-fg-neutral-muted">{p.style.kind}</span></span>
                   <span className="flex shrink-0 gap-2">
-                    <button type="button" className="btn-row" onClick={() => { onApply(p.style); onClose() }} data-testid="style-preset-apply">{t('dashboards.edit.styles.apply')}</button>
-                    <button type="button" className="btn-row-danger" onClick={() => setPresets(deletePreset(personStorage, p.name))} data-testid="style-preset-delete">{t('dashboards.edit.styles.delete')}</button>
+                    <ActionButton size="xsmall" onClick={() => { onApply(p.style); onClose() }} data-testid="style-preset-apply">{t('dashboards.edit.styles.apply')}</ActionButton>
+                    <ActionButton size="xsmall" variant="criticalWeak" onClick={() => setPresets(deletePreset(personStorage, p.name))} data-testid="style-preset-delete">{t('dashboards.edit.styles.delete')}</ActionButton>
                   </span>
-                </li>
+                </Card>
               ))}
             </ul>
           )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }

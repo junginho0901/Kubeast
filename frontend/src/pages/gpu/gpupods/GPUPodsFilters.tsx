@@ -5,7 +5,7 @@
 // dropdown 없음 — search 만으로 name / namespace / node 필터링.
 
 import type { Dispatch, SetStateAction } from 'react'
-import { Search } from 'lucide-react'
+import { SearchInput } from '@/components/ui/SearchInput'
 
 interface Props {
   searchQuery: string
@@ -19,15 +19,11 @@ export function GPUPodsFilters({
   searchPlaceholder,
 }: Props) {
   return (
-    <div className="relative shrink-0">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-      <input
-        type="text"
+    <SearchInput size="small" className="shrink-0"
+        aria-label={searchPlaceholder}
         placeholder={searchPlaceholder}
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="field w-full pl-10 pr-4"
+        onValueChange={setSearchQuery}
       />
-    </div>
   )
 }

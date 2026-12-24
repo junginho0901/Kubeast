@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Chip } from '@/components/ui/Chip'
 
 import { formattedText, formatValue, tokenColor } from '../format'
 import { FlameBasisButton, FlameMenu, FlameMinimap } from '../panels/flame/FlameParts'
@@ -30,7 +32,7 @@ export default function TraceFlame({ spans }: { spans: readonly TraceSpan[] }) {
   const top = (found ? nodeAt(tree, focus) : null) ?? tree
   // one Tab stop for the drawing, the arrows move among its frames
   const roving = useRoving(layout.rects.map(() => true))
-  if (tree.total <= 0) return <p className="text-slate-400" data-testid="trace-flame-none">{t('dashboards.traces.flame.none')}</p>
+  if (tree.total <= 0) return <p className="text-fg-neutral-muted" data-testid="trace-flame-none">{t('dashboards.traces.flame.none')}</p>
   const label = (r: FlameRect) => t('dashboards.flame.row', { name: r.node.name, total: duration(r.node.total), self: duration(r.node.self), share: `${(shareOf(r.node, basisTotal(tree, top, basis)) * 100).toFixed(1)}%` })
   const pick = (e: { shiftKey: boolean }, path: string[]) => (e.shiftKey ? setFocus(path) : setMenu(path))
   const menuNode = menu ? nodeAt(tree, menu) : null
@@ -38,10 +40,10 @@ export default function TraceFlame({ spans }: { spans: readonly TraceSpan[] }) {
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col gap-1" data-testid="trace-flame" data-rects={layout.rects.length} data-max={FLAME_MAX_RECTS}>
       <div className="flex items-center gap-2">
-        <button type="button" aria-pressed={list} onClick={() => setList((v) => !v)} className="chip chip-small" data-testid="trace-flame-list">{t('dashboards.traces.flame.list')}</button>
-        {focus.length > 0 && <button type="button" onClick={() => setFocus([])} className="btn-row" data-testid="trace-flame-reset">{t('dashboards.flame.reset')}</button>}
+        <Chip size="tiny" selected={list} onClick={() => setList((v) => !v)} data-testid="trace-flame-list">{t('dashboards.traces.flame.list')}</Chip>
+        {focus.length > 0 && <ActionButton size="xsmall" onClick={() => setFocus([])} data-testid="trace-flame-reset">{t('dashboards.flame.reset')}</ActionButton>}
         {zoomed && <FlameBasisButton basis={basis} onChange={setBasis} testId="trace-flame-basis" />}
-        <span className="truncate text-slate-400">{t('dashboards.flame.top', { name: top.name, total: duration(top.total) })}</span>
+        <span className="truncate text-fg-neutral-muted">{t('dashboards.flame.top', { name: top.name, total: duration(top.total) })}</span>
       </div>
       {menu && menuNode && <FlameMenu name={menuNode.name} path={menu} onClose={() => setMenu(null)} onFocus={setFocus} testId="trace-flame-menu" />}
       {zoomed && <FlameMinimap tree={tree} focus={focus} onFocus={setFocus} testId="trace-flame-minimap" />}
@@ -63,7 +65,7 @@ export default function TraceFlame({ spans }: { spans: readonly TraceSpan[] }) {
           </svg>
         </div>
       )}
-      {layout.folded > 0 && <p className="text-slate-400" data-testid="trace-flame-more">{t('dashboards.flame.more', { count: layout.folded })}</p>}
+      {layout.folded > 0 && <p className="text-fg-neutral-muted" data-testid="trace-flame-more">{t('dashboards.flame.more', { count: layout.folded })}</p>}
     </div>
   )
 }

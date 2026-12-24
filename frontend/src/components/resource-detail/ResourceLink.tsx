@@ -1,5 +1,6 @@
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { detailTarget } from './crDetail'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 interface ResourceLinkProps {
   kind: string
@@ -14,15 +15,14 @@ export function ResourceLink({ kind, name, namespace, apiVersion }: ResourceLink
   const { open } = useResourceDetail()
 
   return (
-    <button
-      type="button"
-      className="link-button max-w-full break-all text-left"
+    <LinkButton
+      className="max-w-full break-all text-left"
       onClick={(e) => {
         e.stopPropagation()
         open(detailTarget(kind, name, namespace, apiVersion))
       }}
     >
       {name}
-    </button>
+    </LinkButton>
   )
 }

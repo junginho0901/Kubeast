@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Search } from 'lucide-react'
+import { Search } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { EditorFrame } from '@/components/ui/EditorFrame'
 import { useAIContext } from '@/hooks/useAIContext'
+import { asSentence } from '@/utils/asSentence'
 import { classifyReadFailure, failureFieldsOf } from '@/utils/aiContext/readFailure'
 import { candidatesOf, readServices, type Candidate } from './storeCandidates'
 
@@ -59,26 +62,26 @@ export default function StoreFinder({ cluster, signal, registered, picked, onPic
 
   return (
     <div className="mt-2" data-testid="cluster-store-finder">
-      <button type="button" data-testid="cluster-store-find" onClick={() => void find()} disabled={found.state === 'reading'} className="btn-row disabled:opacity-50">
-        {found.state === 'reading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+      <ActionButton size="xsmall" data-testid="cluster-store-find" onClick={() => void find()} disabled={found.state === 'reading'} loading={found.state === 'reading'}>
+        <Search className="h-3.5 w-3.5" />
         {tr('cluster.stores.find', 'Find in the cluster')}
-      </button>
-      {found.state === 'reading' && <p role="status" data-testid="cluster-store-find-reading" className="mt-1 text-[11px] text-slate-400">{tr('cluster.stores.finding', 'Reading the cluster\'s Services...')}</p>}
-      {found.state === 'refused' && <p role="alert" data-testid="cluster-store-find-refused" className="mt-1 text-[11px] text-amber-300">{tr('cluster.stores.findRefused', 'The cluster does not let you list its Services: {{reason}} Type the Service by hand.', { reason: found.reason })}</p>}
-      {found.state === 'failed' && <p role="alert" data-testid="cluster-store-find-failed" className="mt-1 text-[11px] text-red-400">{tr('cluster.stores.findFailed', 'The Services could not be read: {{reason}}', { reason: found.reason })}</p>}
-      {found.state === 'none' && <p role="status" data-testid="cluster-store-find-none" className="mt-1 text-[11px] text-slate-400">{tr('cluster.stores.findNone', 'No Service looks like a store of this signal. Type the Service by hand.')}</p>}
+      </ActionButton>
+      {found.state === 'reading' && <p role="status" data-testid="cluster-store-find-reading" className="mt-1 text-t1 text-fg-neutral-muted">{tr('cluster.stores.finding', 'Reading the cluster\'s Services…')}</p>}
+      {found.state === 'refused' && <p role="alert" data-testid="cluster-store-find-refused" className="mt-1 text-t1 text-fg-warning-contrast">{tr('cluster.stores.findRefused', 'The cluster does not let you list its Services: {{reason}} Type the Service by hand.', { reason: asSentence(found.reason) })}</p>}
+      {found.state === 'failed' && <p role="alert" data-testid="cluster-store-find-failed" className="mt-1 text-t1 text-fg-critical">{tr('cluster.stores.findFailed', 'The Services could not be read: {{reason}}', { reason: found.reason })}</p>}
+      {found.state === 'none' && <p role="status" data-testid="cluster-store-find-none" className="mt-1 text-t1 text-fg-neutral-muted">{tr('cluster.stores.findNone', 'No Service looks like a store of this signal. Type the Service by hand.')}</p>}
       {found.state === 'list' && (
         <div className="mt-1">
-          <p data-testid="cluster-store-find-note" className="text-[11px] text-slate-400">{tr('cluster.stores.findNote', 'Found by name and port only. Nothing was connected to yet: use Check connection after saving.')}</p>
-          <ul className="editor-frame mt-1 divide-y divide-slate-700">
+          <p data-testid="cluster-store-find-note" className="text-t1 text-fg-neutral-muted">{tr('cluster.stores.findNote', 'Found by name and port only. Nothing was connected to yet: use Check connection after saving.')}</p>
+          <EditorFrame className="mt-1"><ul className="divide-y divide-stroke-neutral-subtle">
             {found.items.map((c) => (
               <li key={c.service} className="flex flex-wrap items-center gap-2 px-2 py-1.5" data-testid={`cluster-store-candidate-${c.service}`}>
-                <span className="min-w-0 flex-1 truncate text-xs text-ink">{c.kind} · {c.service}</span>
-                {c.registered && <span className="text-[11px] text-slate-400">{tr('cluster.stores.findRegistered', 'Registered')}</span>}
-                <button type="button" data-testid={`cluster-store-pick-${c.service}`} onClick={() => onPick(c)} disabled={c.registered} className="btn-row disabled:opacity-50">{tr('cluster.stores.findPick', 'Use')}</button>
+                <span className="min-w-0 flex-1 truncate text-xs text-fg-neutral">{c.kind} · {c.service}</span>
+                {c.registered && <span className="text-t1 text-fg-neutral-muted">{tr('cluster.stores.findRegistered', 'Registered')}</span>}
+                <ActionButton size="xsmall" data-testid={`cluster-store-pick-${c.service}`} onClick={() => onPick(c)} disabled={c.registered}>{tr('cluster.stores.findPick', 'Use')}</ActionButton>
               </li>
             ))}
-          </ul>
+          </ul></EditorFrame>
         </div>
       )}
     </div>

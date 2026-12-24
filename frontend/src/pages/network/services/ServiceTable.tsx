@@ -6,10 +6,10 @@
 // namespace 컬럼은 sortable 아님 (원본 그대로). 나머지 7 컬럼 sortable.
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { ServiceInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { Badge } from '@/components/ui/Badge'
+import { ListPager } from '@/components/ui/TablePagination'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import {
   formatPorts,
@@ -18,10 +18,8 @@ import {
   serviceToRawJson,
   type SortKey,
 } from './serviceHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -86,50 +84,42 @@ export function ServiceTable({
     setSortKey(null)
   }
 
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1320px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1320} fixed>
+          <TableHead ref={theadRef}>
             <tr>
-              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('servicesPage.table.namespace', 'Namespace')}</th>}
-              <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('servicesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('type')}>
-                <SortButton>{tr('servicesPage.table.type', 'Type')}{renderSortIcon('type')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('clusterIp')}>
-                <SortButton>{tr('servicesPage.table.clusterIp', 'Cluster IP')}{renderSortIcon('clusterIp')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('externalIp')}>
-                <SortButton>{tr('servicesPage.table.externalIp', 'External IP')}{renderSortIcon('externalIp')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[300px] cursor-pointer" {...sortHead('ports')}>
-                <SortButton>{tr('servicesPage.table.ports', 'Ports')}{renderSortIcon('ports')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('selector')}>
-                <SortButton>{tr('servicesPage.table.selector', 'Selector')}{renderSortIcon('selector')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('servicesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              {showNamespaceColumn && <Th data-col="namespace" low className="w-[150px]">{tr('servicesPage.table.namespace', 'Namespace')}</Th>}
+              <Th className="w-[240px]" data-col="name" sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')}>
+                {tr('servicesPage.table.name', 'Name')}
+              </Th>
+              <Th className="w-[120px]" data-col="type" sort={sortKey === 'type' && sortDir} onSort={() => handleSort('type')}>
+                {tr('servicesPage.table.type', 'Type')}
+              </Th>
+              <Th className="w-[150px]" data-col="clusterIp" sort={sortKey === 'clusterIp' && sortDir} onSort={() => handleSort('clusterIp')}>
+                {tr('servicesPage.table.clusterIp', 'Cluster IP')}
+              </Th>
+              <Th className="w-[150px]" data-col="externalIp" sort={sortKey === 'externalIp' && sortDir} onSort={() => handleSort('externalIp')}>
+                {tr('servicesPage.table.externalIp', 'External IP')}
+              </Th>
+              <Th className="w-[300px]" data-col="ports" sort={sortKey === 'ports' && sortDir} onSort={() => handleSort('ports')}>
+                {tr('servicesPage.table.ports', 'Ports')}
+              </Th>
+              <Th className="col-optional w-[220px]" data-col="selector" sort={sortKey === 'selector' && sortDir} onSort={() => handleSort('selector')}>
+                {tr('servicesPage.table.selector', 'Selector')}
+              </Th>
+              <Th low className="w-[90px]" data-col="age" sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')}>
+                {tr('servicesPage.table.age', 'Age')}
+              </Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedServices.map((svc, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${svc.namespace}/${svc.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'Service',
                   name: svc.name,
@@ -138,8 +128,8 @@ export function ServiceTable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={svc.namespace}>{svc.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{svc.name}</span></td>
-                <td className="py-3 px-4"><span className="badge badge-info">{svc.type || '-'}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{svc.name}</span></td>
+                <td className="py-3 px-4"><Badge tone="informative">{svc.type || '-'}</Badge></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{svc.cluster_ip || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{svc.external_ip || '-'}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{formatPorts(svc.ports)}</span></td>
@@ -147,27 +137,17 @@ export function ServiceTable({
                 <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(svc.created_at)}</td>
               </tr>
             ))}
-            {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoading && <TableSkeletonRows columns={showNamespaceColumn ? 8 : 7} label={tr('common.loading', 'Loading…')} />}
 
             {sortedServicesLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="services" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedServices.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedServices.length - (isLoading ? 5 : 0)} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
 
       <ListPager columnsId="network/services" currentPage={currentPage} totalPages={totalPages} total={sortedServicesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

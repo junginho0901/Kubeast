@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table } from '@/components/ui/Table'
 import { useObsSources } from '@/hooks/useObsSources'
 import { cardinalityOffered } from '@/utils/obsSources'
 import { queryApi } from '../api'
@@ -34,16 +37,16 @@ export default function OutlierSort({ cluster, atMs, onPick }: { cluster: string
   return (
     <div className="flex flex-col gap-2" data-testid="drilldown-outliers">
       {/* the button stays after the press, so the keyboard focus is not dropped to the page */}
-      <button type="button" className={`btn-row self-start ${asked ? 'opacity-60' : ''}`} aria-disabled={asked} onClick={() => setAsked(true)} data-testid="drilldown-outliers-ask">{t('dashboards.signal.drilldown.outlier.ask')}</button>
-      {asked && !failed && !none && !read.data && <p className="text-sm text-slate-400" role="status" data-testid="drilldown-outliers-reading">{t('dashboards.signal.drilldown.reading')}</p>}
-      {failed && <p role="alert" className="text-sm text-notice-text-failed" data-testid="drilldown-outliers-failed">{t('dashboards.signal.drilldown.outlier.failed', { reason: errorText(failed) })}</p>}
-      {(none || read.data?.available === false) && <p className="text-sm text-slate-400" data-testid="drilldown-outliers-none">{t('dashboards.signal.drilldown.outlier.none')}</p>}
+      <ActionButton size="xsmall" className={`self-start ${asked ? 'opacity-60' : ''}`} aria-disabled={asked} onClick={() => setAsked(true)} data-testid="drilldown-outliers-ask">{t('dashboards.signal.drilldown.outlier.ask')}</ActionButton>
+      {asked && !failed && !none && !read.data && <p className="text-sm text-fg-neutral-muted" role="status" data-testid="drilldown-outliers-reading">{t('dashboards.signal.drilldown.reading')}</p>}
+      {failed && <p role="alert" className="text-sm text-fg-critical" data-testid="drilldown-outliers-failed">{t('dashboards.signal.drilldown.outlier.failed', { reason: errorText(failed) })}</p>}
+      {(none || read.data?.available === false) && <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-outliers-none">{t('dashboards.signal.drilldown.outlier.none')}</p>}
       {rows && (
         <>
-          <h2 className="text-sm font-semibold text-ink">{t('dashboards.signal.drilldown.outlier.title')}</h2>
-          <p className="text-xs text-slate-400" data-testid="drilldown-outliers-basis">{t('dashboards.signal.drilldown.outlier.basis', { count: rows.length, series: OUTLIER_SERIES })}</p>
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-slate-400">
+          <h2 className="text-subsection-title text-fg-neutral">{t('dashboards.signal.drilldown.outlier.title')}</h2>
+          <p className="text-xs text-fg-neutral-muted" data-testid="drilldown-outliers-basis">{t('dashboards.signal.drilldown.outlier.basis', { count: rows.length, series: OUTLIER_SERIES })}</p>
+          <Table className="text-left">
+            <thead className="text-xs text-fg-neutral-muted">
               <tr>
                 <th scope="col" className="py-1 pr-3">{t('dashboards.signal.drilldown.outlier.colMetric')}</th>
                 <th scope="col" className="py-1 pr-3 text-right">{t('dashboards.signal.drilldown.outlier.colSeries')}</th>
@@ -52,9 +55,9 @@ export default function OutlierSort({ cluster, atMs, onPick }: { cluster: string
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.name} className="border-t border-slate-700" data-testid="drilldown-outliers-row" data-metric={r.name}>
+                <tr key={r.name} className="border-t border-stroke-neutral-subtle" data-testid="drilldown-outliers-row" data-metric={r.name}>
                   <td className="py-1 pr-3 [overflow-wrap:anywhere]">
-                    <button type="button" className="link-button min-h-6 text-left" onClick={() => onPick(r.name)} data-testid="drilldown-outliers-pick">{r.name}</button>
+                    <LinkButton className="text-left" onClick={() => onPick(r.name)} data-testid="drilldown-outliers-pick">{r.name}</LinkButton>
                   </td>
                   <td className="py-1 pr-3 text-right tabular-nums">{r.series}</td>
                   <td className="py-1 pr-3 [overflow-wrap:anywhere]">
@@ -66,7 +69,7 @@ export default function OutlierSort({ cluster, atMs, onPick }: { cluster: string
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </>
       )}
     </div>

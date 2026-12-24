@@ -1,12 +1,13 @@
 // VolumeAttachments 페이지의 helper 함수 및 type
 //
 // frontend/src/pages/storage/VolumeAttachments.tsx 의 parseAgeSeconds /
-// formatAge / statusLabel / statusBadgeClass / errorText / toRawJson +
+// formatAge / statusLabel / statusBadgeTone / errorText / toRawJson +
 // SortKey + SummaryCard tuple 타입 추출. cluster-scoped 라 namespace 없음.
 // statusLabel: attach/detach error 있으면 Error → attached=true Attached →
 // attached=false Detached → null Unknown.
 
 import type { VolumeAttachmentInfo } from '@/services/api'
+import type { Tone } from '@/components/ui/badgeTone'
 
 export type SortKey = null | 'name' | 'attacher' | 'pv' | 'node' | 'attached' | 'error' | 'age'
 export type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
@@ -25,12 +26,12 @@ export function statusLabel(va: VolumeAttachmentInfo): 'Attached' | 'Detached' |
   return 'Unknown'
 }
 
-export function statusBadgeClass(status: string): string {
+export function statusBadgeTone(status: string): Tone {
   const lower = status.toLowerCase()
-  if (lower === 'attached') return 'badge-success'
-  if (lower === 'detached') return 'badge-warning'
-  if (lower === 'error') return 'badge-error'
-  return 'badge-info'
+  if (lower === 'attached') return 'positive'
+  if (lower === 'detached') return 'warning'
+  if (lower === 'error') return 'critical'
+  return 'informative'
 }
 
 export function errorText(va: VolumeAttachmentInfo): string {

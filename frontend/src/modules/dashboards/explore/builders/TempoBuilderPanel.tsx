@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, X } from 'lucide-react'
-import CustomDropdown from '@/components/CustomDropdown'
-import SuggestInput from '@/components/SuggestInput'
+import { Plus, X } from '@/components/ui/icons'
+import { IconButton } from '@/components/ui/IconButton'
+import Select from '@/components/ui/Select'
+import SuggestInput from '@/components/ui/SuggestInput'
+import { TextField } from '@/components/ui/TextField'
 
 import type { CompletionSource } from '../source'
-import { CTL_ICON, FIELD_MONO, HELP, LABEL, TEMPO_GRID } from '../controls'
+import { HELP, LABEL, TEMPO_GRID } from '../controls'
 import { EMPTY_TEMPO, SPAN_SCOPES, STATUS_CHOICES, TAG_OPS, buildTempoQuery, tempoProblem, type SpanScope, type StatusChoice, type TagOp, type TagScope, type TagTest, type TempoBuilderState } from './tempoBuilder'
 
 interface Props {
@@ -64,16 +66,16 @@ export default function TempoBuilderPanel({ source, value, onChange, onRun, atte
   return (
     <form className="col-span-2 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onRun() }} data-testid="explore-tempo-builder">
       <div className={`${TEMPO_GRID} justify-start`} data-testid="explore-builder-grid">
-        {cell('', t('dashboards.explore.tools.service'), <SuggestInput className={FIELD_MONO} suggestions={listOf('service')} value={state.service} aria-label={t('dashboards.explore.tools.service')} onFocus={() => load('service', () => names!.tagValues('resource.service.name'))} onChange={(v) => change({ ...state, service: v })} />)}
-        {cell('', t('dashboards.explore.tools.spanName'), <SuggestInput className={FIELD_MONO} suggestions={listOf('name')} value={state.spanName} aria-label={t('dashboards.explore.tools.spanName')} onFocus={() => load('name', () => names!.tagValues('name'))} onChange={(v) => change({ ...state, spanName: v })} />)}
-        {cell('', t('dashboards.explore.tools.minDuration'), <input className={FIELD_MONO} value={state.minDuration} aria-label={t('dashboards.explore.tools.minDuration')} onChange={(e) => change({ ...state, minDuration: e.target.value })} />)}
-        {cell('', t('dashboards.explore.tools.maxDuration'), <input className={FIELD_MONO} value={state.maxDuration} aria-label={t('dashboards.explore.tools.maxDuration')} onChange={(e) => change({ ...state, maxDuration: e.target.value })} />)}
+        {cell('', t('dashboards.explore.tools.service'), <SuggestInput size="small" mono className="w-full min-w-0" suggestions={listOf('service')} value={state.service} aria-label={t('dashboards.explore.tools.service')} onFocus={() => load('service', () => names!.tagValues('resource.service.name'))} onChange={(v) => change({ ...state, service: v })} />)}
+        {cell('', t('dashboards.explore.tools.spanName'), <SuggestInput size="small" mono className="w-full min-w-0" suggestions={listOf('name')} value={state.spanName} aria-label={t('dashboards.explore.tools.spanName')} onFocus={() => load('name', () => names!.tagValues('name'))} onChange={(v) => change({ ...state, spanName: v })} />)}
+        {cell('', t('dashboards.explore.tools.minDuration'), <TextField size="small" mono value={state.minDuration} aria-label={t('dashboards.explore.tools.minDuration')} onChange={(e) => change({ ...state, minDuration: e.target.value })} />)}
+        {cell('', t('dashboards.explore.tools.maxDuration'), <TextField size="small" mono value={state.maxDuration} aria-label={t('dashboards.explore.tools.maxDuration')} onChange={(e) => change({ ...state, maxDuration: e.target.value })} />)}
         {cell('', t('dashboards.explore.tools.status'), (
-          <CustomDropdown size="sm" className="font-mono" value={state.status} ariaLabel={t('dashboards.explore.tools.status')} onChange={(v) => change({ ...state, status: v as StatusChoice })} options={STATUS_CHOICES.map((c) => ({ value: c, label: c || t('dashboards.explore.tools.statusAny') }))} />
+          <Select size="small" className="font-mono" value={state.status} ariaLabel={t('dashboards.explore.tools.status')} onChange={(v) => change({ ...state, status: v as StatusChoice })} options={STATUS_CHOICES.map((c) => ({ value: c, label: c || t('dashboards.explore.tools.statusAny') }))} />
         ))}
         {cell('', t('dashboards.explore.tools.spanScope'), (
-          <CustomDropdown
-            size="sm"
+          <Select
+            size="small"
             className="font-mono"
             value={state.spanScope}
             ariaLabel={t('dashboards.explore.tools.spanScope')}
@@ -90,28 +92,24 @@ export default function TempoBuilderPanel({ source, value, onChange, onRun, atte
           return (
             <div key={i} className="contents" data-testid="explore-builder-tag">
               <div className="w-36 min-w-0">
-                <CustomDropdown size="sm" className="font-mono" value={x.scope} ariaLabel={t('dashboards.explore.tools.tagScope')} onChange={(v) => setTag(i, { scope: v === 'resource' ? 'resource' : 'span' })} options={(['span', 'resource'] as TagScope[]).map((sc) => ({ value: sc, label: sc }))} />
+                <Select size="small" className="font-mono" value={x.scope} ariaLabel={t('dashboards.explore.tools.tagScope')} onChange={(v) => setTag(i, { scope: v === 'resource' ? 'resource' : 'span' })} options={(['span', 'resource'] as TagScope[]).map((sc) => ({ value: sc, label: sc }))} />
               </div>
-              <div className="min-w-0"><SuggestInput className={FIELD_MONO} suggestions={listOf(nameKey)} value={x.name} placeholder={t('dashboards.explore.tools.tagName')} aria-label={t('dashboards.explore.tools.tagName')} onFocus={() => load(nameKey, () => names!.tagNames(x.scope))} onChange={(v) => setTag(i, { name: v })} /></div>
+              <div className="min-w-0"><SuggestInput size="small" mono className="w-full min-w-0" suggestions={listOf(nameKey)} value={x.name} placeholder={t('dashboards.explore.tools.tagName')} aria-label={t('dashboards.explore.tools.tagName')} onFocus={() => load(nameKey, () => names!.tagNames(x.scope))} onChange={(v) => setTag(i, { name: v })} /></div>
               <div className="min-w-0">
-                <CustomDropdown size="sm" className="font-mono" value={x.op} ariaLabel={t('dashboards.explore.tools.operator')} onChange={(v) => setTag(i, { op: v as TagOp })} options={TAG_OPS.map((o) => ({ value: o, label: o }))} />
+                <Select size="small" className="font-mono" value={x.op} ariaLabel={t('dashboards.explore.tools.operator')} onChange={(v) => setTag(i, { op: v as TagOp })} options={TAG_OPS.map((o) => ({ value: o, label: o }))} />
               </div>
-              <div className="col-span-2 min-w-0"><SuggestInput className={FIELD_MONO} suggestions={listOf(valueKey)} value={x.value} placeholder={t('dashboards.explore.tools.value')} aria-label={t('dashboards.explore.tools.value')} onFocus={() => x.name && load(valueKey, () => names!.tagValues(`${x.scope}.${x.name}`))} onChange={(v) => setTag(i, { value: v })} /></div>
-              <button type="button" className={CTL_ICON} aria-label={t('dashboards.explore.tools.remove')} title={t('dashboards.explore.tools.remove')} onClick={() => removeTag(i)} data-testid="explore-builder-remove">
-                <X aria-hidden className="h-3.5 w-3.5" />
-              </button>
+              <div className="col-span-2 min-w-0"><SuggestInput size="small" mono className="w-full min-w-0" suggestions={listOf(valueKey)} value={x.value} placeholder={t('dashboards.explore.tools.value')} aria-label={t('dashboards.explore.tools.value')} onFocus={() => x.name && load(valueKey, () => names!.tagValues(`${x.scope}.${x.name}`))} onChange={(v) => setTag(i, { value: v })} /></div>
+              <IconButton size="small" aria-label={t('dashboards.explore.tools.remove')} title={t('dashboards.explore.tools.remove')} onClick={() => removeTag(i)} data-testid="explore-builder-remove" icon={<X aria-hidden className="h-3.5 w-3.5" />} />
               {i === state.tags.length - 1 ? (
-                <button type="button" className={CTL_ICON} aria-label={t('dashboards.explore.tools.addTag')} title={t('dashboards.explore.tools.addTag')} data-testid="explore-builder-add" onClick={() => setState((s) => ({ ...s, tags: [...s.tags, BLANK] }))}>
-                  <Plus aria-hidden className="h-3.5 w-3.5" />
-                </button>
+                <IconButton size="small" aria-label={t('dashboards.explore.tools.addTag')} title={t('dashboards.explore.tools.addTag')} data-testid="explore-builder-add" onClick={() => setState((s) => ({ ...s, tags: [...s.tags, BLANK] }))} icon={<Plus aria-hidden className="h-3.5 w-3.5" />} />
               ) : <span aria-hidden />}
             </div>
           )
         })}
       </div>
       {replaces && <p className={HELP} data-testid="explore-builder-note">{t('dashboards.explore.tools.builderReplaces')}</p>}
-      {told && <p className="text-xs text-notice-text-failed" data-testid="explore-builder-problem">{t(`dashboards.explore.tools.problem.${problem}`)}</p>}
-      {failed && <p className="text-xs text-notice-text-failed">{t('dashboards.explore.suggestionsFailed', { reason: failed })}</p>}
+      {told && <p className="text-xs text-fg-critical" data-testid="explore-builder-problem">{t(`dashboards.explore.tools.problem.${problem}`)}</p>}
+      {failed && <p className="text-xs text-fg-critical">{t('dashboards.explore.suggestionsFailed', { reason: failed })}</p>}
     </form>
   )
 }

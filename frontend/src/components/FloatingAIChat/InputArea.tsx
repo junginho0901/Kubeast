@@ -1,6 +1,8 @@
 import { Suspense, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Send, Square } from 'lucide-react'
+import { Plus, Send, Square } from '@/components/ui/icons'
+import { IconButton } from '@/components/ui/IconButton'
+import { Textarea } from '@/components/ui/TextField'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
 import type { AttachmentLimits } from '@/services/api/types'
 import { LazyAttachButton, LazyAttachmentTray, maySend, type AttachmentState } from '@/components/ChatAttachments/state'
@@ -62,71 +64,70 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
   const form = (
     <form
       onSubmit={handleSubmit}
-      className={attachments ? 'flex items-end gap-2 px-3 py-2' : 'flex items-end gap-2 border-t border-slate-700 bg-slate-900/60 px-3 py-2'}
+      className={attachments ? 'flex items-end gap-2 px-3 py-2' : 'flex items-end gap-2 border-t border-stroke-neutral-subtle bg-bg-layer-basement/60 px-3 py-2'}
     >
       {onNewChat && (
-        <button
-          type="button"
+        <IconButton
           data-testid="floating-new-chat"
           onClick={() => {
             onNewChat()
             ref.current?.focus()
           }}
           disabled={isStreaming}
-          className="btn-icon hit-area-40"
+          hitArea
           aria-label={t('aiChat.newChat', { defaultValue: 'New chat' })}
           title={t('aiChat.newChat', { defaultValue: 'New chat' })}
-        >
-          <Plus className="h-4 w-4" />
-        </button>
+          icon={<Plus className="h-4 w-4" />}
+        />
       )}
       {attachments && (
         <Suspense fallback={null}>
           <LazyAttachButton limits={attachments.limits} state={attachments.state} disabled={isStreaming || disabled} inputRef={ref} />
         </Suspense>
       )}
-      <textarea
+      <Textarea
         ref={ref}
         data-testid="floating-chat-input"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={keys.onKeyDown}
         onCompositionEnd={keys.onCompositionEnd}
-        placeholder={t('floatingChat.inputPlaceholder', { defaultValue: 'Ask about this page...' })}
+        placeholder={t('floatingChat.inputPlaceholder', { defaultValue: 'Ask about this page…' })}
         rows={1}
         // read-only, not disabled, while the conversation is made: a disabled field drops the focus to the page (WCAG 2.4.3)
         readOnly={disabled}
         aria-disabled={disabled || undefined}
-        className="min-h-10 min-w-0 flex-1 resize-none field px-3 py-2 text-sm aria-disabled:opacity-50"
+        className="min-h-10 min-w-0 flex-1 resize-none aria-disabled:opacity-50"
       />
       {isStreaming ? (
-        <button
-          type="button"
+        <IconButton
           onClick={onStop}
-          className="btn btn-danger btn-icon rounded-full p-0 hit-area-40"
+          variant="criticalSolid"
+          size="small"
+          hitArea
           data-testid="floating-chat-stop"
           aria-label={t('floatingChat.stopAriaLabel', { defaultValue: 'Stop' })}
           title={t('floatingChat.stopAriaLabel', { defaultValue: 'Stop' })}
-        >
-          <Square className="h-4 w-4" />
-        </button>
+          icon={<Square className="h-4 w-4" />}
+        />
       ) : (
-        <button
+        <IconButton
           type="submit"
           disabled={!maySend(value, !!disabled, reading)}
-          className="btn btn-primary btn-icon rounded-full p-0 hit-area-40"
+          variant="brandSolid"
+          size="small"
+          hitArea
           aria-label={t('floatingChat.sendAriaLabel', { defaultValue: 'Send' })}
           title={t('floatingChat.sendAriaLabel', { defaultValue: 'Send' })}
-        >
-          <Send className="h-4 w-4" />
-        </button>
+          icon={<Send className="h-4 w-4" />}
+        />
       )}
     </form>
   )
 
   if (!attachments) return form
   return (
-    <div ref={box} className="border-t border-slate-700 bg-slate-900/60">
+    <div ref={box} className="border-t border-stroke-neutral-subtle bg-bg-layer-basement/60">
       <Suspense fallback={null}>
         <LazyAttachmentTray limits={attachments.limits} state={attachments.state} disabled={isStreaming || disabled} inputRef={ref} target={box} />
       </Suspense>

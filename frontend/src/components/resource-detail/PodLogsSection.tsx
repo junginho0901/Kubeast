@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import { InfoSection } from './DetailCommon'
 import { LogFilesView, LogSourceToggle, type LogSource } from '@/components/LogFilesView'
 import { LogSearchView } from '@/components/LogSearchView'
@@ -34,8 +34,8 @@ export default function PodLogsSection({ name, namespace, containerNames, onRead
   }, [logContainer, containerNames])
 
   const picker = (
-    <CustomDropdown
-      size="sm"
+    <Select
+      size="xsmall"
       className="w-40"
       testId="pod-logs-container"
       value={logContainer}

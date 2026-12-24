@@ -1,13 +1,13 @@
 import { RefObject } from 'react'
-import { Loader2, ChevronDown, ChevronUp } from 'lucide-react'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { useTranslation } from 'react-i18next'
+import { Table, TableHead, TableBody, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { formatRelative, getStatusColor } from './namespaceHelpers'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { ListPager } from '@/components/ui/TablePagination'
+import { formatRelative, getStatusTone } from './namespaceHelpers'
 import type { NamespaceInfo, SortKey, SortDir } from './namespaceHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
 interface Props {
@@ -49,43 +49,24 @@ export default function NamespaceTable({
   onRowClick,
   tr,
 }: Props) {
+  const { t } = useTranslation()
   const sortHead = sortHeaderProps(sortKey, sortDir, onSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc' ? (
-      <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-    )
-  }
 
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[700px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table fixed minWidth={700}>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 w-[40%] cursor-pointer" {...sortHead('name')}>
-                <SortButton>
-                  {tr('namespaces.table.name', 'Name')}{renderSortIcon('name')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[15%] cursor-pointer" {...sortHead('status')}>
-                <SortButton>
-                  {tr('namespaces.table.status', 'Status')}{renderSortIcon('status')}
-                </SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[30%]">
+              <Th width="40%" {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('namespaces.table.name', 'Name')}</Th>
+              <Th width="15%" {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('namespaces.table.status', 'Status')}</Th>
+              <Th width="30%" className="col-optional">
                 {tr('namespaces.table.labels', 'Labels')}
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[15%] cursor-pointer" {...sortHead('age')}>
-                <SortButton>
-                  {tr('namespaces.table.age', 'Age')}{renderSortIcon('age')}
-                </SortButton>
-              </th>
+              </Th>
+              <Th low width="15%" {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('namespaces.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedNamespaces.map((ns, idx) => {
               // kubernetes.io/metadata.name is set on every namespace and always equals its name
               const labelEntries = ns.labels ? Object.entries(ns.labels).filter(([k]) => k !== 'kubernetes.io/metadata.name') : []
@@ -93,30 +74,26 @@ export default function NamespaceTable({
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={ns.name}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => onRowClick(ns.name))}
                 >
-                  <td className="py-3 px-4 font-medium text-ink">
+                  <td className="py-3 px-4 font-medium text-fg-neutral">
                     <span className="block truncate">{ns.name}</span>
                   </td>
                   <td className="py-3 px-4">
-                    <span className={`badge ${getStatusColor(ns.status)}`}>{ns.status}</span>
+                    <Badge tone={getStatusTone(ns.status)}>{ns.status}</Badge>
                   </td>
                   <td className="col-optional py-3 px-4 text-xs">
                     <div className="flex flex-nowrap items-center gap-1 max-w-full overflow-hidden min-w-0 whitespace-nowrap">
                       {labelEntries.length > 0
                         ? labelEntries.slice(0, 2).map(([k, v]) => (
-                            <span
-                              key={k}
-                              className="badge badge-neutral inline-block bg-slate-700/40 px-2 py-0.5 font-normal text-slate-300 truncate max-w-[160px]"
-                              title={`${k}=${v}`}
-                            >
+                            <Badge key={k} truncate className="shrink-0" title={`${k}=${v}`}>
                               {`${k}=${v}`}
-                            </span>
+                            </Badge>
                           ))
-                        : <span className="text-slate-500">-</span>}
+                        : <span className="text-fg-neutral-subtle">-</span>}
                       {labelEntries.length > 2 && (
-                        <span className="text-slate-500 shrink-0">+{labelEntries.length - 2}</span>
+                        <span className="text-fg-neutral-subtle shrink-0">+{labelEntries.length - 2}</span>
                       )}
                     </div>
                   </td>
@@ -126,26 +103,16 @@ export default function NamespaceTable({
                 </tr>
               )
             })}
-            {isLoadingNs && (
-              <tr>
-                <td colSpan={4} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoadingNs && <TableSkeletonRows columns={4} label={t('common.loading')} />}
 
             {sortedNamespacesCount === 0 && !isLoadingNs && (
               <TableEmptyRow colSpan={4} resource="namespaces" searching={!!searchQuery.trim()} />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedNamespaces.length} columnCount={4} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedNamespaces.length} columnCount={4} />
+        </Table>
       </div>
       <ListPager columnsId="namespaces" currentPage={currentPage} totalPages={totalPages} total={sortedNamespacesCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
-    </div>
+    </Card>
   )
 }

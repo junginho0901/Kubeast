@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ThumbsDown, ThumbsUp } from '@/components/ui/icons'
 
 import { ActionFailure } from '@/components/ActionFailure'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { ReactionButton } from '@/components/ui/ReactionButton'
+import { TextField } from '@/components/ui/TextField'
 import { useAnswerNotes, answerNotesKey } from '@/hooks/useAnswerNotes'
 import { aiApi, type AnswerMark, type AnswerMarkValue, type AnswerNotes } from '@/services/api/ai'
 import { NOTE_MAX, cutNote, markAfterPress, noteFieldShown } from '@/utils/answerNotes'
@@ -46,52 +49,49 @@ export function AnswerFeedback({ sessionId, messageId }: { sessionId: string; me
 
   return (
     <div className="flex flex-wrap items-center gap-1" data-testid="answer-feedback">
-      <button
-        type="button"
+      <ReactionButton
         onClick={() => press('up')}
         disabled={save.isPending}
-        aria-pressed={current?.value === 'up'}
+        pressed={current?.value === 'up'}
+        tone="positive"
         aria-label={t('aiChat.feedback.good', 'Good answer')}
         title={t('aiChat.feedback.good', 'Good answer')}
         data-testid="answer-feedback-up"
-        className={`btn-row flex items-center px-2 py-1 text-xs ${current?.value === 'up' ? 'text-emerald-400' : ''}`}
-      >
-        <ThumbsUp className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
+        icon={<ThumbsUp className="h-3.5 w-3.5" />}
+      />
+      <ReactionButton
         onClick={() => press('down')}
         disabled={save.isPending}
-        aria-pressed={current?.value === 'down'}
+        pressed={current?.value === 'down'}
+        tone="critical"
         aria-label={t('aiChat.feedback.bad', 'Bad answer')}
         title={t('aiChat.feedback.bad', 'Bad answer')}
         data-testid="answer-feedback-down"
-        className={`btn-row flex items-center px-2 py-1 text-xs ${current?.value === 'down' ? 'text-red-400' : ''}`}
-      >
-        <ThumbsDown className="h-3.5 w-3.5" />
-      </button>
+        icon={<ThumbsDown className="h-3.5 w-3.5" />}
+      />
       {noteFieldShown(current) && draft === null && (
-        <button type="button" onClick={() => setDraft(current?.note ?? '')} className="btn-row px-2 py-1 text-xs" data-testid="answer-feedback-note-open">
+        <ActionButton size="xsmall" onClick={() => setDraft(current?.note ?? '')} data-testid="answer-feedback-note-open">
           {current?.note ? t('aiChat.feedback.editNote', 'Edit note') : t('aiChat.feedback.addNote', 'Add a note')}
-        </button>
+        </ActionButton>
       )}
       {draft !== null && (
         <span className="flex w-full items-center gap-1">
-          <input
+          <TextField
+            size="small"
             value={draft}
             onChange={(e) => setDraft(e.target.value.slice(0, NOTE_MAX))}
             maxLength={NOTE_MAX}
             aria-label={t('aiChat.feedback.noteLabel', 'What was wrong with the answer (optional)')}
             placeholder={t('aiChat.feedback.notePlaceholder', 'What was wrong? (optional)')}
             data-testid="answer-feedback-note"
-            className="field min-w-0 flex-1 px-2 py-1 text-xs"
+            className="min-w-0 flex-1"
           />
-          <button type="button" onClick={sendNote} disabled={save.isPending} className="btn-row px-2 py-1 text-xs" data-testid="answer-feedback-note-save">
+          <ActionButton size="xsmall" onClick={sendNote} disabled={save.isPending} data-testid="answer-feedback-note-save">
             {t('aiChat.feedback.saveNote', 'Save note')}
-          </button>
-          <button type="button" onClick={() => setDraft(null)} className="btn-row px-2 py-1 text-xs">
+          </ActionButton>
+          <ActionButton size="xsmall" onClick={() => setDraft(null)}>
             {t('common.cancel', 'Cancel')}
-          </button>
+          </ActionButton>
         </span>
       )}
       <ActionFailure error={save.error} action="save" testId="answer-feedback-failed" className="w-full text-xs" />

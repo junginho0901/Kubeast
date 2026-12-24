@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Waypoints } from 'lucide-react'
+import { Waypoints } from '@/components/ui/icons'
 
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
 import { useAIContext } from '@/hooks/useAIContext'
 import '../strings'
 import { queryApi } from '../api'
@@ -68,21 +70,21 @@ export function TraceView({ cluster, traceId, namespace }: { cluster: string; tr
     [cluster, traceId, state, reason, trace, open, valueLinks, path, rest, readRest.isFetching, readRest.isError],
   )
   useAIContext(layer, [layer])
-  if (!cluster) return <p className="text-sm text-slate-400" data-testid="trace-view-no-cluster">{t('dashboards.traces.noCluster')}</p>
-  if (view === 'not_found') return <p className="text-sm text-slate-400" data-testid="trace-view-not-found">{t('dashboards.traces.notFound')}</p>
-  if (view === 'failed') return <p className="text-sm text-notice-text-failed" role="alert" data-testid="trace-view-error">{t('dashboards.traces.failed', { reason: errorText(read.error) })}</p>
-  if (!read.data) return <p className="text-sm text-slate-400" data-testid="trace-view-loading">{t('dashboards.traces.loading')}</p>
+  if (!cluster) return <ResultSection size="small" title={t('dashboards.traces.noCluster')} data-testid="trace-view-no-cluster" />
+  if (view === 'not_found') return <ResultSection size="small" title={t('dashboards.traces.notFound')} data-testid="trace-view-not-found" />
+  if (view === 'failed') return <ResultSection size="small" tone="critical" title={t('dashboards.traces.failed', { reason: errorText(read.error) })} data-testid="trace-view-error" />
+  if (!read.data) return <LoadingSection size={24} label={t('dashboards.traces.loading')} testId="trace-view-loading" />
   return (
     <div className="flex h-[68vh] min-h-0 flex-col gap-1">
-      <div className="flex items-center gap-2 text-xs text-slate-400">
-        <button type="button" className="btn-row h-8" data-testid="trace-view-reload" onClick={() => { void read.refetch(); if (rest) void readRest.refetch() }}>{t('dashboards.traces.readAgain')}</button>
+      <div className="flex items-center gap-2 text-xs text-fg-neutral-muted">
+        <ActionButton size="xsmall" data-testid="trace-view-reload" onClick={() => { void read.refetch(); if (rest) void readRest.refetch() }}>{t('dashboards.traces.readAgain')}</ActionButton>
         {restCount > 0 && !(rest && readRest.data) && (
-          <button type="button" className="btn-row h-8" data-testid="trace-view-read-rest" disabled={rest && readRest.isFetching} aria-busy={rest && readRest.isFetching} onClick={() => { if (rest) void readRest.refetch(); else setRest(true) }}>
+          <ActionButton size="xsmall" data-testid="trace-view-read-rest" disabled={rest && readRest.isFetching} aria-busy={rest && readRest.isFetching} onClick={() => { if (rest) void readRest.refetch(); else setRest(true) }}>
             {rest && readRest.isFetching ? t('dashboards.traces.loading') : t('dashboards.traces.readRest', { count: restCount })}
-          </button>
+          </ActionButton>
         )}
-        {rest && readRest.isError && <span role="alert" className="text-notice-text-failed" data-testid="trace-view-rest-failed">{t('dashboards.traces.failed', { reason: errorText(readRest.error) })}</span>}
-        {view === 'stale' && <span role="alert" className="text-notice-text-failed" data-testid="trace-view-stale">{t('dashboards.traces.readAgainFailed', { reason: errorText(read.error), time: formatTime(new Date(read.dataUpdatedAt).toISOString()) })}</span>}
+        {rest && readRest.isError && <span role="alert" className="text-fg-critical" data-testid="trace-view-rest-failed">{t('dashboards.traces.failed', { reason: errorText(readRest.error) })}</span>}
+        {view === 'stale' && <span role="alert" className="text-fg-critical" data-testid="trace-view-stale">{t('dashboards.traces.readAgainFailed', { reason: errorText(read.error), time: formatTime(new Date(read.dataUpdatedAt).toISOString()) })}</span>}
       </div>
       <div className="min-h-0 flex-1">
       <TraceWaterfall
@@ -120,17 +122,17 @@ export default function TraceDrawer() {
   const close = () => navigate({ pathname: location.pathname, search: withoutTrace(location.search), hash: location.hash })
   const clusterName = clusters.data?.find((c) => c.id === cluster)?.display_name || cluster
   return (
-    <ModalFrame
+    <Dialog
       title={t('dashboards.traces.drawer', { id })}
       subtitle={cluster ? t('dashboards.traces.drawerCluster', { cluster: clusterName }) : undefined}
       icon={<Waypoints aria-hidden className="h-5 w-5" />}
       size="lg"
       body="scroll"
       onClose={close}
-      footer={<button type="button" className={modalButton.cancel} onClick={close} data-testid="trace-drawer-close">{t('dashboards.traces.close')}</button>}
+      footer={<ActionButton size="small" className="hit-area-40" onClick={close} data-testid="trace-drawer-close">{t('dashboards.traces.close')}</ActionButton>}
       testId="trace-drawer"
     >
       <TraceView key={`${cluster}/${id}/${namespace}`} cluster={cluster} traceId={id} namespace={namespace || undefined} />
-    </ModalFrame>
+    </Dialog>
   )
 }

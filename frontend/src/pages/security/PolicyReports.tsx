@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
 import type { PolicyReportNamespaceRow, PolicyReportPolicyRow, PolicyReportResult, PolicyReportResults, PolicyReportSummary } from '@/services/api/types'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ListPager } from '@/components/ui/TablePagination'
+import Select from '@/components/ui/Select'
 import { useAIContext } from '@/hooks/useAIContext'
 import { refreshAll, refreshList, useRefresh } from '@/hooks/useRefresh'
 import { useHeldRead } from '@/hooks/useHeldRead'
@@ -20,9 +18,20 @@ import { formatTime, utcTitle } from '@/utils/time'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
-import { Loader2, ChevronDown, ChevronUp, RefreshCw, Search } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
+import { Table, TableBody, TableHead, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
+import { Card } from '@/components/ui/Card'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { Stat } from '@/components/ui/Stat'
 
 // Security → Policy Reports: what the cluster's policy engine (Kyverno, Trivy Operator, …) wrote into
 // wgpolicyk8s.io PolicyReports, aggregated by policy and by namespace, with the rows behind them.
@@ -32,7 +41,7 @@ type Tab = 'policies' | 'namespaces' | 'results'
 type ResultFilter = 'problems' | 'fail' | 'warn' | 'error' | 'pass' | 'skip' | 'all'
 type SortKey = null | 'name' | 'fail' | 'warn' | 'pass' | 'result' | 'policy' | 'namespace'
 const RESULT_PARAM: Record<ResultFilter, string> = { problems: '', fail: 'fail', warn: 'warn', error: 'error', pass: 'pass', skip: 'skip', all: 'pass,fail,warn,error,skip' }
-const RESULT_BADGE: Record<string, string> = { fail: 'badge-error', error: 'badge-error', warn: 'badge-warning', pass: 'badge-success', skip: 'badge-neutral' }
+const RESULT_TONE: Record<string, Tone> = { fail: 'critical', error: 'critical', warn: 'warning', pass: 'positive', skip: 'neutral' }
 const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info']
 // a policy is its name within its source (two engines may name a policy alike)
 const policyKey = (p: { policy: string; source?: string }) => `${p.source ?? ''}\n${p.policy}`
@@ -115,13 +124,7 @@ export default function PolicyReports() {
     }
     setSortKey(null)
   }
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
+
   const sortBy = <T,>(list: T[], value: (item: T) => string | number): T[] => {
     if (!sortKey) return list
     const copy = [...list]
@@ -272,16 +275,16 @@ export default function PolicyReports() {
     return target ? () => openDetail(target) : null
   }
   // a policy or namespace row shows its results: the row leaves with its tab, so the focus goes to the Results tab
-  const resultsTab = useRef<HTMLButtonElement>(null)
+  const focusResultsTab = () => document.getElementById('policy-reports-tab-results')?.focus()
   const showPolicy = (p: PolicyReportPolicyRow) => {
     setPolicyFilter(policyKey(p))
     setTab('results')
-    resultsTab.current?.focus()
+    focusResultsTab()
   }
   const showNamespace = (ns: string) => {
     setNamespace(ns)
     setTab('results')
-    resultsTab.current?.focus()
+    focusResultsTab()
   }
   const resultLabel = (v: string) => tr(`policyReports.result.${v}`, v)
   const columnCount = tab === 'policies' ? 10 : tab === 'namespaces' ? 7 : 8
@@ -289,93 +292,77 @@ export default function PolicyReports() {
   const summaryReadFailure = summaryQuery.isError ? classifyReadFailure(summaryQuery.error) : null
   const isError = tab === 'results' ? resultsQuery.isError : summaryQuery.isError
   const errorDetail = ((tab === 'results' ? resultsQuery.error : summaryQuery.error) as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail
-  const sortHeader = (key: NonNullable<SortKey>, label: string, extra = '', align = 'text-left') => (
-    <th className={`${extra} ${align} py-3 px-4 cursor-pointer whitespace-nowrap`} {...sortHead(key)}>
-      <SortButton>{label}{renderSortIcon(key)}</SortButton>
-    </th>
-  )
-  const tabButton = (value: Tab, label: string) => (
-    <button
-      ref={value === 'results' ? resultsTab : undefined}
-      type="button"
-      role="tab"
-      aria-selected={tab === value}
-      data-testid={`policy-reports-tab-${value}`}
-      onClick={() => setTab(value)}
-      
-    >
-      {label}
-    </button>
+  const sortHeader = (key: NonNullable<SortKey>, label: string, width: number, { low = false, align = 'left' as 'left' | 'right' } = {}) => (
+    <Th width={width} low={low} align={align} className="whitespace-nowrap" sort={sortKey === key && sortDir} onSort={() => handleSort(key)} data-col={key}>{label}</Th>
   )
   const countCells = (r: { fail: number; warn: number; error: number; pass: number; skip: number }) => (
     <>
-      <td className="py-3 px-4 text-right text-xs font-mono text-red-300">{r.fail}</td>
-      <td className="py-3 px-4 text-right text-xs font-mono text-amber-300">{r.warn}</td>
-      <td className="col-optional py-3 px-4 text-right text-xs font-mono text-slate-300">{r.error}</td>
-      <td className="py-3 px-4 text-right text-xs font-mono text-emerald-300">{r.pass}</td>
-      <td className="col-optional py-3 px-4 text-right text-xs font-mono text-slate-400">{r.skip}</td>
+      <td className="py-3 px-4 text-right text-xs font-mono text-fg-critical-contrast">{r.fail}</td>
+      <td className="py-3 px-4 text-right text-xs font-mono text-fg-warning-contrast">{r.warn}</td>
+      <td className="col-optional py-3 px-4 text-right text-xs font-mono text-fg-neutral">{r.error}</td>
+      <td className="py-3 px-4 text-right text-xs font-mono text-fg-positive-contrast">{r.pass}</td>
+      <td className="col-optional py-3 px-4 text-right text-xs font-mono text-fg-neutral-muted">{r.skip}</td>
     </>
   )
   const countHeaders = () => (
     <>
-      {sortHeader('fail', tr('policyReports.table.fail', 'Fail'), 'w-[72px]', 'text-right')}
-      {sortHeader('warn', tr('policyReports.table.warn', 'Warn'), 'w-[72px]', 'text-right')}
-      <th data-col="error" className="col-optional text-right py-3 px-4 w-[72px]">{tr('policyReports.table.error', 'Error')}</th>
-      {sortHeader('pass', tr('policyReports.table.pass', 'Pass'), 'w-[72px]', 'text-right')}
-      <th data-col="skip" className="col-optional text-right py-3 px-4 w-[72px]">{tr('policyReports.table.skip', 'Skip')}</th>
+      {sortHeader('fail', tr('policyReports.table.fail', 'Fail'), 72, { align: 'right' })}
+      {sortHeader('warn', tr('policyReports.table.warn', 'Warn'), 72, { align: 'right' })}
+      <Th align="right" width={72} className="col-optional" data-col="error">{tr('policyReports.table.error', 'Error')}</Th>
+      {sortHeader('pass', tr('policyReports.table.pass', 'Pass'), 72, { align: 'right' })}
+      <Th align="right" width={72} className="col-optional" data-col="skip">{tr('policyReports.table.skip', 'Skip')}</Th>
     </>
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('policyReports.title', 'Policy Reports')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('policyReports.subtitle', "What the cluster's policy engine (Kyverno, Trivy Operator, …) recorded in PolicyReports: results by policy and by namespace, and the rows behind them. Read-only.")}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          title={tr('policyReports.refreshTitle', 'Force refresh')}
-          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          {tr('policyReports.refresh', 'Refresh')}
-        </button>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('policyReports.title', 'Policy Reports')}
+        description={tr('policyReports.subtitle', "What the cluster's policy engine (Kyverno, Trivy Operator, …) recorded in PolicyReports: results by policy and by namespace, and the rows behind them. Read-only.")}
+        actions={
+          <ActionButton
+            onClick={handleRefresh}
+            title={tr('policyReports.refreshTitle', 'Force refresh')}
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {tr('policyReports.refresh', 'Refresh')}
+          </ActionButton>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure ?? statusRead.failure} />
 
       {statusFailure ? (
-        <div className="card p-5" data-testid={statusFailure.refused ? 'policy-reports-status-refused' : 'policy-reports-status-failed'}>
-          <p className="text-slate-200">{tr(statusFailure.refused ? 'policyReports.statusRefused' : 'policyReports.statusFailed', statusFailure.refused ? 'You may not check for policy reports in this cluster: {{reason}}' : 'Could not check for policy reports in this cluster: {{reason}}', { reason: statusFailure.reason })}</p>
-        </div>
+        <Card padding="none" data-testid={statusFailure.refused ? 'policy-reports-status-refused' : 'policy-reports-status-failed'}>
+          <ResultSection size="small" tone="critical" title={tr(statusFailure.refused ? 'policyReports.statusRefused' : 'policyReports.statusFailed', statusFailure.refused ? 'You may not check for policy reports in this cluster: {{reason}}' : 'Could not check for policy reports in this cluster: {{reason}}', { reason: statusFailure.reason })} />
+        </Card>
       ) : notInstalled ? (
-        <div className="card p-5" data-testid="policy-reports-not-installed">
-          <p className="text-slate-200">
-            {tr('policyReports.notInstalled', 'PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.')}
-          </p>
-        </div>
+        <Card data-testid="policy-reports-not-installed">
+          <p className="text-fg-neutral">{tr('policyReports.notInstalled', 'PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.')}</p>
+        </Card>
       ) : status.isLoading ? (
-        <div className="card p-5 text-slate-400">
-          <span className="inline-flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            {tr('policyReports.checking', 'Looking for policy reports in this cluster...')}
-          </span>
-        </div>
+        <Card padding="none">
+          <LoadingSection size={24} label={tr('policyReports.checking', 'Looking for policy reports in this cluster…')} />
+        </Card>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="seg" role="tablist">
-              {tabButton('policies', tr('policyReports.tabs.policies', 'By policy'))}
-              {tabButton('namespaces', tr('policyReports.tabs.namespaces', 'By namespace'))}
-              {tabButton('results', tr('policyReports.tabs.results', 'Results'))}
-            </div>
-            <CustomDropdown
-              size="sm"
+            <SegmentedControl
+              activation="manual"
+              aria-label={tr('policyReports.title', 'Policy Reports')}
+              value={tab}
+              onValueChange={setTab}
+              options={(['policies', 'namespaces', 'results'] as const).map((value) => ({
+                value,
+                id: `policy-reports-tab-${value}`,
+                testId: `policy-reports-tab-${value}`,
+                label: value === 'policies' ? tr('policyReports.tabs.policies', 'By policy') : value === 'namespaces' ? tr('policyReports.tabs.namespaces', 'By namespace') : tr('policyReports.tabs.results', 'Results'),
+              }))}
+            />
+            <Select
+              size="small"
               testId="policy-reports-namespace"
               value={namespace}
               onChange={setNamespace}
@@ -384,24 +371,24 @@ export default function PolicyReports() {
             />
             {tab === 'results' && (
               <>
-                <CustomDropdown
-                  size="sm"
+                <Select
+                  size="small"
                   testId="policy-reports-result"
                   value={resultFilter}
                   onChange={(v) => setResultFilter(v as ResultFilter)}
                   className="w-[11rem]"
                   options={(['problems', 'fail', 'warn', 'error', 'pass', 'skip', 'all'] as ResultFilter[]).map((v) => ({ value: v, label: v === 'problems' ? tr('policyReports.resultFilter.problems', 'Fail · Warn · Error') : v === 'all' ? tr('policyReports.resultFilter.all', 'All results') : resultLabel(v), testId: `policy-reports-result-opt-${v}` }))}
                 />
-                <CustomDropdown
-                  size="sm"
+                <Select
+                  size="small"
                   testId="policy-reports-severity"
                   value={severity}
                   onChange={setSeverity}
                   className="w-[10rem]"
                   options={[{ value: '', label: tr('policyReports.allSeverities', 'All severities') }, ...SEVERITIES.map((s) => ({ value: s, label: s, testId: `policy-reports-severity-opt-${s}` }))]}
                 />
-                <CustomDropdown
-                  size="sm"
+                <Select
+                  size="small"
                   testId="policy-reports-policy"
                   value={policyFilter}
                   onChange={setPolicyFilter}
@@ -414,100 +401,94 @@ export default function PolicyReports() {
               </>
             )}
             {summary && (
-              <p className="text-xs text-slate-400" data-testid="policy-reports-source">
+              <p className="text-xs text-fg-neutral-muted" data-testid="policy-reports-source">
                 {tr('policyReports.source', '{{reports}} reports · {{time}}', { reports: summary.reports, time: formatTime(summary.generated_at) })}
               </p>
             )}
           </div>
 
           <div className="shrink-0">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder={tab === 'results' ? tr('policyReports.searchResults', 'Search by policy, rule, resource name or selector, namespace or message...') : tab === 'namespaces' ? tr('policyReports.searchNamespaces', 'Search by namespace...') : tr('policyReports.searchPlaceholder', 'Search by policy or category...')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                data-testid="policy-reports-search"
-                className="field w-full pl-10 pr-4"
-              />
-            </div>
+            <SearchInput size="small"
+              aria-label={tab === 'results' ? tr('policyReports.searchResults', 'Search by policy, rule, resource name or selector, namespace or message…') : tab === 'namespaces' ? tr('policyReports.searchNamespaces', 'Search by namespace…') : tr('policyReports.searchPlaceholder', 'Search by policy or category…')}
+              placeholder={tab === 'results' ? tr('policyReports.searchResults', 'Search by policy, rule, resource name or selector, namespace or message…') : tab === 'namespaces' ? tr('policyReports.searchNamespaces', 'Search by namespace…') : tr('policyReports.searchPlaceholder', 'Search by policy or category…')}
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              data-testid="policy-reports-search"
+              className="w-full"
+            />
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 shrink-0">
             {([
-              ['fail', tr('policyReports.result.fail', 'Fail'), summary?.totals.fail, 'text-red-300'],
-              ['warn', tr('policyReports.result.warn', 'Warn'), summary?.totals.warn, 'text-amber-300'],
-              ['error', tr('policyReports.result.error', 'Error'), summary?.totals.error, 'text-slate-200'],
-              ['pass', tr('policyReports.result.pass', 'Pass'), summary?.totals.pass, 'text-emerald-300'],
-              ['skip', tr('policyReports.result.skip', 'Skip'), summary?.totals.skip, 'text-slate-400'],
-            ] as [string, string, number | undefined, string][]).map(([key, label, value, color]) => (
-              <div key={key} className="stat">
-                <p className="text-xs leading-4 break-words text-slate-400">{label}</p>
-                <p className={`text-lg font-semibold mt-1 ${color}`} data-testid={`policy-reports-stat-${key}`}>{summary ? value : '-'}</p>
-              </div>
+              ['fail', tr('policyReports.result.fail', 'fail'), summary?.totals.fail, 'critical'],
+              ['warn', tr('policyReports.result.warn', 'warn'), summary?.totals.warn, 'warning'],
+              ['error', tr('policyReports.result.error', 'error'), summary?.totals.error, 'neutral'],
+              ['pass', tr('policyReports.result.pass', 'pass'), summary?.totals.pass, 'positive'],
+              ['skip', tr('policyReports.result.skip', 'skip'), summary?.totals.skip, 'neutral'],
+            ] as [string, string, number | undefined, Tone][]).map(([key, label, value, tone]) => (
+              <Stat key={key} label={label} tone={tone} value={<span data-testid={`policy-reports-stat-${key}`}>{summary ? value : '-'}</span>} />
             ))}
           </div>
 
           {tab === 'results' && !summary && summaryQuery.isError && (
-            <p className="text-sm text-amber-300 shrink-0" data-testid={summaryReadFailure?.refused ? 'policy-reports-summary-refused' : 'policy-reports-summary-failed'}>
+            <p className="text-sm text-fg-warning-contrast shrink-0" data-testid={summaryReadFailure?.refused ? 'policy-reports-summary-refused' : 'policy-reports-summary-failed'}>
               {tr(summaryReadFailure?.refused ? 'policyReports.summaryRefused' : 'policyReports.summaryFailed', summaryReadFailure?.refused ? 'You may not read the totals: {{reason}}' : 'Could not read the totals: {{reason}}', { reason: summaryReadFailure?.reason })}
             </p>
           )}
           {summary?.scoped && (
-            <p className="text-sm text-amber-300 shrink-0" data-testid="policy-reports-scoped">
+            <p className="text-sm text-fg-warning-contrast shrink-0" data-testid="policy-reports-scoped">
               {tr('policyReports.scoped', 'Only the namespaces of your grant are counted.')}
             </p>
           )}
           {clusterReportsError && (
-            <p className="text-sm text-amber-300 shrink-0" data-testid="policy-reports-cluster-error">
+            <p className="text-sm text-fg-warning-contrast shrink-0" data-testid="policy-reports-cluster-error">
               {tr('policyReports.clusterReportsNotCounted', 'Results the cluster reports hold are not counted here: {{error}}', { error: clusterReportsError })}
             </p>
           )}
           {(summary?.truncated || results?.truncated) && (
-            <p className="text-sm text-amber-300 shrink-0" data-testid="policy-reports-truncated">
+            <p className="text-sm text-fg-warning-contrast shrink-0" data-testid="policy-reports-truncated">
               {tr('policyReports.truncated', 'The cluster has more reports than this page reads at once; narrow by namespace or policy to see them all.')}
             </p>
           )}
 
-          <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+          <Card ref={tableContainerRef} fill>
             <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-              <table className="w-full text-sm min-w-[760px] table-fixed" data-testid="policy-reports-table" data-tab={tab}>
-                <thead ref={theadRef} className="text-slate-400">
+              <Table fixed minWidth={760} data-testid="policy-reports-table" data-tab={tab}>
+                <TableHead ref={theadRef}>
                   {tab === 'policies' && (
                     <tr>
-                      {sortHeader('policy', tr('policyReports.table.policy', 'Policy'), 'w-[200px]')}
-                      <th data-col="category" className="col-optional text-left py-3 px-4 w-[130px]">{tr('policyReports.table.category', 'Category')}</th>
-                      <th data-col="severity" className="text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
-                      <th data-col="source" className="col-optional text-left py-3 px-4 w-[170px]">{tr('policyReports.table.source', 'Source')}</th>
+                      {sortHeader('policy', tr('policyReports.table.policy', 'Policy'), 200)}
+                      <Th width={130} className="col-optional" data-col="category">{tr('policyReports.table.category', 'Category')}</Th>
+                      <Th width={90} data-col="severity">{tr('policyReports.table.severity', 'Severity')}</Th>
+                      <Th width={170} className="col-optional" data-col="source">{tr('policyReports.table.source', 'Source')}</Th>
                       {countHeaders()}
-                      <th data-col="namespaces" className="col-low text-right py-3 px-4 w-[110px] whitespace-nowrap">{tr('policyReports.table.namespaces', 'Namespaces')}</th>
+                      <Th low align="right" width={110} className="whitespace-nowrap" data-col="namespaces">{tr('policyReports.table.namespaces', 'Namespaces')}</Th>
                     </tr>
                   )}
                   {tab === 'namespaces' && (
                     <tr>
-                      {sortHeader('namespace', tr('policyReports.table.namespace', 'Namespace'), 'w-[260px]')}
-                      <th data-col="policies" className="text-right py-3 px-4 w-[100px]">{tr('policyReports.table.policies', 'Policies')}</th>
+                      {sortHeader('namespace', tr('policyReports.table.namespace', 'Namespace'), 260)}
+                      <Th align="right" width={100} data-col="policies">{tr('policyReports.table.policies', 'Policies')}</Th>
                       {countHeaders()}
                     </tr>
                   )}
                   {tab === 'results' && (
                     <tr>
-                      {sortHeader('result', tr('policyReports.table.result', 'Result'), 'w-[80px]')}
-                      {sortHeader('policy', tr('policyReports.table.policy', 'Policy'), 'w-[180px]')}
-                      {sortHeader('name', tr('policyReports.table.resource', 'Resource'), 'w-[240px]')}
-                      {sortHeader('namespace', tr('policyReports.table.namespace', 'Namespace'), 'col-low w-[140px]')}
-                      <th data-col="message" className="text-left py-3 px-4 w-[250px]">{tr('policyReports.table.message', 'Message')}</th>
-                      <th data-col="severity" className="col-optional text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
-                      <th data-col="rule" className="col-optional text-left py-3 px-4 w-[140px]">{tr('policyReports.table.rule', 'Rule')}</th>
-                      <th data-col="time" className="col-low text-left py-3 px-4 w-[180px]">{tr('policyReports.table.time', 'Time')}</th>
+                      {sortHeader('result', tr('policyReports.table.result', 'Result'), 80)}
+                      {sortHeader('policy', tr('policyReports.table.policy', 'Policy'), 180)}
+                      {sortHeader('name', tr('policyReports.table.resource', 'Resource'), 240)}
+                      {sortHeader('namespace', tr('policyReports.table.namespace', 'Namespace'), 140, { low: true })}
+                      <Th width={250} data-col="message">{tr('policyReports.table.message', 'Message')}</Th>
+                      <Th width={90} className="col-optional" data-col="severity">{tr('policyReports.table.severity', 'Severity')}</Th>
+                      <Th width={140} className="col-optional" data-col="rule">{tr('policyReports.table.rule', 'Rule')}</Th>
+                      <Th low width={180} data-col="time">{tr('policyReports.table.time', 'Time')}</Th>
                     </tr>
                   )}
-                </thead>
-                <tbody className="divide-y divide-slate-700">
+                </TableHead>
+                <TableBody>
                   {tab === 'policies' && pagedPolicies.map((r, idx) => (
-                    <tr ref={idx === 0 ? firstRowRef : undefined} key={policyKey(r)} data-testid="policy-report-row" className="text-slate-200 hover:bg-slate-800/60 cursor-pointer" {...openOnPress(() => showPolicy(r))}>
-                      <td className="py-3 px-4 font-medium text-ink"><span className="block truncate" title={r.policy}>{r.policy}</span></td>
+                    <tr ref={idx === 0 ? firstRowRef : undefined} key={policyKey(r)} data-testid="policy-report-row" className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => showPolicy(r))}>
+                      <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate" title={r.policy}>{r.policy}</span></td>
                       <td className="col-optional py-3 px-4 text-xs"><span className="block truncate" title={r.category}>{r.category || '-'}</span></td>
                       <td className="py-3 px-4 text-xs">{r.severity || '-'}</td>
                       <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={r.source}>{r.source || '-'}</span></td>
@@ -516,8 +497,8 @@ export default function PolicyReports() {
                     </tr>
                   ))}
                   {tab === 'namespaces' && pagedNamespaces.map((r, idx) => (
-                    <tr ref={idx === 0 ? firstRowRef : undefined} key={r.namespace || '(cluster)'} data-testid="policy-report-row" className={`text-slate-200 hover:bg-slate-800/60 ${r.namespace ? 'cursor-pointer' : ''}`} {...(r.namespace ? openOnPress(() => showNamespace(r.namespace)) : {})}>
-                      <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{r.namespace || tr('policyReports.clusterScope', 'Cluster-scoped')}</span></td>
+                    <tr ref={idx === 0 ? firstRowRef : undefined} key={r.namespace || '(cluster)'} data-testid="policy-report-row" className={`text-fg-neutral hover:bg-bg-layer-default/60 ${r.namespace ? 'cursor-pointer' : ''}`} {...(r.namespace ? openOnPress(() => showNamespace(r.namespace)) : {})}>
+                      <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{r.namespace || tr('policyReports.clusterScope', 'Cluster-scoped')}</span></td>
                       <td className="py-3 px-4 text-right text-xs font-mono">{r.policies}</td>
                       {countCells(r)}
                     </tr>
@@ -525,50 +506,41 @@ export default function PolicyReports() {
                   {tab === 'results' && pagedResults.map((r, idx) => {
                     const onOpen = openRow(r)
                     return (
-                    <tr ref={idx === 0 ? firstRowRef : undefined} key={`${r.report}/${r.policy}/${r.rule}/${r.name}/${idx}`} data-testid="policy-report-row" className={`text-slate-200 hover:bg-slate-800/60 ${onOpen ? 'cursor-pointer' : ''}`} {...(onOpen ? openOnPress(onOpen) : {})}>
-                      <td className="py-3 px-4"><span className={`badge ${RESULT_BADGE[r.result] || 'badge-neutral'}`} data-testid="policy-report-result">{resultLabel(r.result)}</span></td>
-                      <td className="py-3 px-4 text-xs font-medium text-ink"><span className="block truncate" title={r.policy}>{r.policy}</span></td>
+                    <tr ref={idx === 0 ? firstRowRef : undefined} key={`${r.report}/${r.policy}/${r.rule}/${r.name}/${idx}`} data-testid="policy-report-row" className={`text-fg-neutral hover:bg-bg-layer-default/60 ${onOpen ? 'cursor-pointer' : ''}`} {...(onOpen ? openOnPress(onOpen) : {})}>
+                      <td className="py-3 px-4"><Badge tone={RESULT_TONE[r.result] ?? 'neutral'} data-testid="policy-report-result">{resultLabel(r.result)}</Badge></td>
+                      <td className="py-3 px-4 text-xs font-medium text-fg-neutral"><span className="block truncate" title={r.policy}>{r.policy}</span></td>
                       <td className="py-3 px-4 text-xs font-mono">
                         <span className="block truncate" title={r.selector ? r.selector : `${r.kind}/${r.name}`} data-testid="policy-report-resource">
-                          {r.kind && <span className="text-slate-400">{r.kind}/</span>}
+                          {r.kind && <span className="text-fg-neutral-muted">{r.kind}/</span>}
                           {r.name || r.selector || '-'}
                         </span>
                       </td>
                       <td className="col-low py-3 px-4 text-xs font-mono whitespace-nowrap" title={r.namespace}>{r.namespace || '-'}</td>
-                      <td className="py-3 px-4 text-xs text-slate-300"><span className="block truncate" title={r.message} data-testid="policy-report-message">{r.message || '-'}</span></td>
+                      <td className="py-3 px-4 text-xs text-fg-neutral"><span className="block truncate" title={r.message} data-testid="policy-report-message">{r.message || '-'}</span></td>
                       <td className="col-optional py-3 px-4 text-xs">{r.severity || '-'}</td>
                       <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={r.rule}>{r.rule || '-'}</span></td>
                       <td className="col-low py-3 px-4 text-xs font-mono whitespace-nowrap" title={r.timestamp ? utcTitle(r.timestamp) : undefined}>{r.timestamp ? formatTime(r.timestamp) : '-'}</td>
                     </tr>
                     )
                   })}
-                  {isLoading && (
-                    <tr>
-                      <td colSpan={columnCount} className="py-10 px-4 text-center text-slate-400">
-                        <div className="inline-flex items-center gap-2">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <Trans i18nKey="common.loading" />
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                  {isLoading && <TableSkeletonRows columns={columnCount} label={t('common.loading')} />}
                   {isError && (
                     <TableEmptyRow colSpan={columnCount} resource="policyreports">
-                      <span data-testid="policy-reports-load-error">{tr('policyReports.loadError', 'Could not load the policy reports')}</span>
-                      {errorDetail && <span className="block mt-1 text-xs text-slate-500 break-words">{errorDetail}</span>}
+                      <span data-testid="policy-reports-load-error">{tr('policyReports.loadError', 'Could not load the policy reports. Try again.')}</span>
+                      {errorDetail && <span className="block mt-1 text-xs text-fg-neutral-subtle break-words">{errorDetail}</span>}
                     </TableEmptyRow>
                   )}
                   {rowCount === 0 && !isLoading && !isError && (
                     <TableEmptyRow colSpan={columnCount} resource="policyreports" searching={!!search} />
                   )}
-                </tbody>
-                <AdaptiveTableFillerRows count={rowsPerPage - Math.min(rowCount - (currentPage - 1) * rowsPerPage, rowsPerPage)} columnCount={columnCount} />
-              </table>
+                </TableBody>
+                <TableFillerRows count={rowsPerPage - Math.min(rowCount - (currentPage - 1) * rowsPerPage, rowsPerPage)} columnCount={columnCount} />
+              </Table>
             </div>
             <ListPager columnsId={`security/policy-reports/${tab}`} currentPage={currentPage} totalPages={totalPages} total={rowCount} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-          </div>
+          </Card>
         </>
       )}
-    </div>
+    </PageShell>
   )
 }

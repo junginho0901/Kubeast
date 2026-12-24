@@ -5,11 +5,8 @@
 // 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { JobInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   formatAge,
   formatDuration,
@@ -19,11 +16,13 @@ import {
   jobToWorkloadRawJson,
   type SortKey,
 } from './jobHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -93,50 +92,29 @@ export function JobTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1260px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1260} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {bulk && <BulkHeadCell column={bulk} />}
-              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('jobs.table.namespace', 'Namespace')}</th>}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('jobs.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('completions')}>
-                <SortButton>{tr('jobs.table.completions', 'Completions')}{renderSortIcon('completions')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('jobs.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('duration')}>
-                <SortButton>{tr('jobs.table.duration', 'Duration')}{renderSortIcon('duration')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('containers')}>
-                <SortButton>{tr('jobs.table.containers', 'Containers')}{renderSortIcon('containers')}</SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('images')}>
-                <SortButton>{tr('jobs.table.images', 'Images')}{renderSortIcon('images')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('jobs.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              {showNamespaceColumn && <Th data-col="namespace" low width={140}>{tr('jobs.table.namespace', 'Namespace')}</Th>}
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('jobs.table.name', 'Name')}</Th>
+              <Th width={130} {...sortHead('completions')} sort={sortKey === 'completions' && sortDir}>{tr('jobs.table.completions', 'Completions')}</Th>
+              <Th width={130} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('jobs.table.status', 'Status')}</Th>
+              <Th width={120} {...sortHead('duration')} sort={sortKey === 'duration' && sortDir}>{tr('jobs.table.duration', 'Duration')}</Th>
+              <Th width={220} className="col-optional" {...sortHead('containers')} sort={sortKey === 'containers' && sortDir}>{tr('jobs.table.containers', 'Containers')}</Th>
+              <Th width={240} className="col-optional" {...sortHead('images')} sort={sortKey === 'images' && sortDir}>{tr('jobs.table.images', 'Images')}</Th>
+              <Th low width={90} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('jobs.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedJobs.map((job, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${job.namespace}/${job.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'Job',
                   name: job.name,
@@ -146,12 +124,12 @@ export function JobTable({
               >
                 {bulk && <BulkCell column={bulk} row={job} />}
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={job.namespace}>{job.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{job.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{job.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">
                   {jobCompletionsCell(job)}
                 </td>
                 <td className="py-3 px-4">
-                  <span className={`badge ${getJobStatusColor(job.status)}`}>{job.status || '-'}</span>
+                  <Badge tone={getJobStatusColor(job.status)}>{job.status || '-'}</Badge>
                 </td>
                 <td className="py-3 px-4 text-xs font-mono">{formatDuration(jobDurationSeconds(job))}</td>
                 <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate">{(job.containers || []).join(', ') || '-'}</span></td>
@@ -160,26 +138,18 @@ export function JobTable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={columns} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={columns} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedJobsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={columns} resource="jobs" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedJobs.length} columnCount={columns} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedJobs.length} columnCount={columns} />
+        </Table>
       </div>
 
       <ListPager columnsId="workloads/jobs" currentPage={currentPage} totalPages={totalPages} total={sortedJobsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

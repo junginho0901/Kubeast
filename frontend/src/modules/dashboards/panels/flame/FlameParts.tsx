@@ -1,3 +1,5 @@
+import { Box } from '@/components/ui/Box'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -16,7 +18,8 @@ export function FlameMinimap({ tree, focus, onFocus, testId = 'flame-minimap' }:
   const W = FLAME_MINIMAP_WIDTH
   const h = map.rows * ROW
   return (
-    <svg role="group" aria-label={t('dashboards.flame.minimap')} viewBox={`0 0 ${W} ${h}`} width={W} height={h} className="shrink-0 box" data-testid={testId}>
+    <Box padding="none" className="flex w-fit shrink-0">
+    <svg role="group" aria-label={t('dashboards.flame.minimap')} viewBox={`0 0 ${W} ${h}`} width={W} height={h} data-testid={testId}>
       {map.rects.map((r) => (
         <rect
           key={r.path.join('\u0000')}
@@ -35,6 +38,7 @@ export function FlameMinimap({ tree, focus, onFocus, testId = 'flame-minimap' }:
       ))}
       <rect x={map.window.x * W} y={0} width={map.window.w * W} height={h} fill="none" stroke="currentColor" strokeWidth={1.5} pointerEvents="none" data-testid={`${testId}-window`} data-x={map.window.x.toFixed(4)} data-w={map.window.w.toFixed(4)} />
     </svg>
+    </Box>
   )
 }
 
@@ -42,9 +46,9 @@ export function FlameMinimap({ tree, focus, onFocus, testId = 'flame-minimap' }:
 export function FlameBasisButton({ basis, onChange, testId = 'flame-basis' }: { basis: FlameBasis; onChange: (b: FlameBasis) => void; testId?: string }) {
   const { t } = useTranslation()
   return (
-    <button type="button" className="btn-row" aria-pressed={basis === 'view'} onClick={() => onChange(basis === 'root' ? 'view' : 'root')} data-testid={testId} data-basis={basis}>
+    <ActionButton size="xsmall" aria-pressed={basis === 'view'} onClick={() => onChange(basis === 'root' ? 'view' : 'root')} data-testid={testId} data-basis={basis}>
       {t('dashboards.flame.basis')}
-    </button>
+    </ActionButton>
   )
 }
 
@@ -81,13 +85,13 @@ export function FlameMenu({ name, path, onClose, onSandwich, onFocus, group, tes
   }
   return (
     <div ref={box} role="menu" aria-label={t('dashboards.flame.menu', { name })} onKeyDown={onKeyDown} className="flex flex-wrap items-center gap-2 text-xs" data-testid={testId}>
-      <span className="truncate text-slate-400">{name}</span>
-      {onFocus && <button type="button" role="menuitem" className="btn-row" onClick={() => { onFocus([...path]); onClose() }} data-testid={`${testId}-focus`}>{t('dashboards.flame.focusBlock')}</button>}
-      <button type="button" role="menuitem" className="btn-row" onClick={() => copy(name)} data-testid={`${testId}-copy-name`}>{t('dashboards.flame.copyName')}</button>
-      {path.length > 0 && <button type="button" role="menuitem" className="btn-row" onClick={() => copy(stackText(path))} data-testid={`${testId}-copy-stack`}>{t('dashboards.flame.copyStack')}</button>}
-      {onSandwich && <button type="button" role="menuitem" className="btn-row" onClick={() => { onSandwich(name); onClose() }} data-testid={`${testId}-sandwich`}>{t('dashboards.profiles.sandwichOf', { name })}</button>}
-      {group && <button type="button" role="menuitem" className="btn-row" onClick={() => { group.run(); onClose() }} data-testid={`${testId}-group`}>{group.label}</button>}
-      <button type="button" role="menuitem" className="btn-row" onClick={onClose} data-testid={`${testId}-close`}>{t('dashboards.flame.menuClose')}</button>
+      <span className="truncate text-fg-neutral-muted">{name}</span>
+      {onFocus && <ActionButton size="xsmall" role="menuitem"  onClick={() => { onFocus([...path]); onClose() }} data-testid={`${testId}-focus`}>{t('dashboards.flame.focusBlock')}</ActionButton>}
+      <ActionButton size="xsmall" role="menuitem"  onClick={() => copy(name)} data-testid={`${testId}-copy-name`}>{t('dashboards.flame.copyName')}</ActionButton>
+      {path.length > 0 && <ActionButton size="xsmall" role="menuitem"  onClick={() => copy(stackText(path))} data-testid={`${testId}-copy-stack`}>{t('dashboards.flame.copyStack')}</ActionButton>}
+      {onSandwich && <ActionButton size="xsmall" role="menuitem"  onClick={() => { onSandwich(name); onClose() }} data-testid={`${testId}-sandwich`}>{t('dashboards.profiles.sandwichOf', { name })}</ActionButton>}
+      {group && <ActionButton size="xsmall" role="menuitem"  onClick={() => { group.run(); onClose() }} data-testid={`${testId}-group`}>{group.label}</ActionButton>}
+      <ActionButton size="xsmall" role="menuitem"  onClick={onClose} data-testid={`${testId}-close`}>{t('dashboards.flame.menuClose')}</ActionButton>
     </div>
   )
 }

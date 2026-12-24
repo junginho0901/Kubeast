@@ -11,6 +11,8 @@ import { PrometheusSection, MetricCard } from '../PrometheusMetrics'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
 import { ingressClassRows } from '../netstoreDetail'
 import { promString } from '@/utils/promString'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { Divider } from '@/components/ui/Divider'
 
 interface Props {
   name: string
@@ -68,26 +70,26 @@ export default function IngressDetail({ name, namespace, rawJson }: Props) {
       {lbPortStatuses.length > 0 && (
         <InfoSection title="Load balancer ports">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-slate-400">
+            <Table size="dense">
+              <TableHead>
                 <tr>
                   <Th className="text-left py-1">Address</Th>
                   <Th className="text-left py-1">Port</Th>
                   <Th className="text-left py-1">Protocol</Th>
                   <Th className="text-left py-1">Error</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
+              </TableHead>
+              <TableBody>
                 {lbPortStatuses.map((p, i) => (
-                  <tr key={i} className="text-slate-200">
+                  <tr key={i} className="text-fg-neutral">
                     <td className="py-1 pr-2 font-mono">{p.host}</td>
                     <td className="py-1 pr-2">{p.port ?? '-'}</td>
                     <td className="py-1 pr-2">{p.protocol || '-'}</td>
-                    <td className="py-1 pr-2 text-red-300">{p.error || '-'}</td>
+                    <td className="py-1 pr-2 text-fg-critical-contrast">{p.error || '-'}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </InfoSection>
       )}
@@ -96,11 +98,11 @@ export default function IngressDetail({ name, namespace, rawJson }: Props) {
         <InfoSection title="TLS">
           <div className="space-y-1 text-xs">
             {tls.map((t: any, i: number) => (
-              <div key={i} className="text-slate-200">
-                <span className="text-slate-400"><Tx>Secret:</Tx></span>{' '}
+              <div key={i} className="text-fg-neutral">
+                <span className="text-fg-neutral-muted"><Tx>Secret:</Tx></span>{' '}
                 {t.secretName ? (
                   <ResourceLink kind="Secret" name={String(t.secretName)} namespace={namespace} />
-                ) : '-'} <span className="text-slate-400">→</span> {(t.hosts || []).join(', ')}
+                ) : '-'} <span className="text-fg-neutral-muted">→</span> {(t.hosts || []).join(', ')}
               </div>
             ))}
           </div>
@@ -111,14 +113,15 @@ export default function IngressDetail({ name, namespace, rawJson }: Props) {
         <InfoSection title="Rules">
           <div className="space-y-3">
             {rules.map((rule: any, i: number) => (
-              <div key={i} data-detail-card="" className="border-t border-hairline pt-3">
-                <p className="text-xs text-ink font-medium mb-2 break-all">{rule.host || '*'}</p>
+              <div key={i} data-detail-card="">
+                <Divider className="mb-3" />
+                <p className="text-xs text-fg-neutral font-medium mb-2 break-all">{rule.host || '*'}</p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="text-slate-400"><tr><Th className="text-left py-1">Path</Th><Th className="text-left py-1">Type</Th><Th className="text-left py-1">Backend</Th></tr></thead>
-                    <tbody className="divide-y divide-slate-800">
+                  <Table size="dense">
+                    <TableHead><tr><Th className="text-left py-1">Path</Th><Th className="text-left py-1">Type</Th><Th className="text-left py-1">Backend</Th></tr></TableHead>
+                    <TableBody>
                       {(rule.http?.paths || []).map((path: any, pi: number) => (
-                        <tr key={pi} className="text-slate-200">
+                        <tr key={pi} className="text-fg-neutral">
                           <td className="py-1 pr-2 font-mono">{path.path || '/'}</td>
                           <td className="py-1 pr-2">{path.pathType || 'Prefix'}</td>
                           <td className="py-1 pr-2">
@@ -128,8 +131,8 @@ export default function IngressDetail({ name, namespace, rawJson }: Props) {
                           </td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             ))}
@@ -189,7 +192,7 @@ function IngressLatencyMetrics({ name, namespace }: { name: string; namespace?: 
   return (
     <PrometheusSection available={metrics.available} failure={metrics.failure} title="Response time">
       {!hasAny ? (
-        <div className="text-xs text-slate-500">
+        <div className="text-xs text-fg-neutral-subtle">
           <Tx>Requires nginx-ingress-controller with metrics scraped.</Tx></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

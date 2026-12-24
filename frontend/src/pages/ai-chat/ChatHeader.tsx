@@ -1,4 +1,5 @@
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare } from '@/components/ui/icons'
+import { Badge } from '@/components/ui/Badge'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/services/api'
@@ -23,24 +24,24 @@ export function ChatHeader() {
   const reason = error ? t('aiChat.modelReadFailed', { defaultValue: 'Could not read the AI model: {{reason}}', reason: failureText(error) }) : null
 
   return (
-    <div className="px-6 py-4 border-b border-hairline bg-slate-800 min-h-[100px] shrink-0 flex items-center">
+    <div className="px-6 py-4 border-b border-stroke-neutral-muted bg-bg-layer-default min-h-[100px] shrink-0 flex items-center">
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold text-ink flex items-center gap-3">
-            <MessageSquare className="w-6 h-6 text-slate-300" />
+          <h1 className="text-xl font-semibold text-fg-neutral flex items-center gap-3">
+            <MessageSquare className="w-6 h-6 text-fg-neutral-muted" />
             {t('aiChat.title')}
           </h1>
           {aiConfig && !error && (
-            <span className="badge badge-neutral max-w-full break-all whitespace-normal">
+            <Badge className="max-w-full break-all whitespace-normal">
               {(aiConfig as { model: string }).model}
-            </span>
+            </Badge>
           )}
         </div>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-fg-neutral-muted">
           {t('aiChat.subtitle')}
         </p>
         {reason && (
-          <p role="alert" data-testid="ai-config-failed" title={reason} className="mt-1 text-sm text-notice-text-failed break-words line-clamp-2">
+          <p role="alert" data-testid="ai-config-failed" title={reason} className="mt-1 text-sm text-fg-critical break-words line-clamp-2">
             {reason}
           </p>
         )}

@@ -1,3 +1,4 @@
+import type { Tone } from '@/components/ui/badgeTone'
 export interface NamespaceInfo {
   name: string
   status: string
@@ -29,11 +30,11 @@ export function parseCreatedDays(createdAt?: string | null): number {
   return Math.floor(diffMs / 86400000)
 }
 
-export function getStatusColor(status: string): string {
+export function getStatusTone(status: string): Tone {
   const lower = (status || '').toLowerCase()
-  if (lower === 'active') return 'badge-success'
-  if (lower === 'terminating') return 'badge-warning'
-  return 'badge-info'
+  if (lower === 'active') return 'positive'
+  if (lower === 'terminating') return 'warning'
+  return 'informative'
 }
 
 export function sortNamespaces(

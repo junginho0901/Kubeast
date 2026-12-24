@@ -4,14 +4,20 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '@/services/api'
 import { clearRedirectAfterLogin, clearSessionEndedNotice, getRedirectAfterLogin, sessionEndedNotice } from '@/services/auth'
 import { useCluster } from '@/contexts/ClusterContext'
-import { KeyRound, Lock, UserPlus } from 'lucide-react'
+import { KeyRound, Lock, UserPlus } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton, LinkActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Field } from '@/components/ui/Field'
+import { LinkButton } from '@/components/ui/LinkButton'
+import Select from '@/components/ui/Select'
+import { TextField } from '@/components/ui/TextField'
 import { LoginHero } from '@/components/login/LoginHero'
 import { LOGIN_WORDS } from '@/components/login/features'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
 import { signUpRefusalText } from '@/utils/passwordRule'
 import BrandIcon from '@/components/BrandIcon'
+import { Divider } from '@/components/ui/Divider'
 
 type Mode = 'login' | 'register'
 
@@ -139,7 +145,7 @@ export default function Login() {
 
     if (mode === 'register') {
       if (password !== confirmPassword) {
-        setFormError(tr('login.errors.passwordMismatch', 'Passwords do not match.'))
+        setFormError(tr('login.errors.passwordMismatch', 'The passwords differ. Type the same one twice.'))
         return
       }
       registerMutation.mutate()
@@ -158,12 +164,12 @@ export default function Login() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,rgba(34,211,238,0.12),rgba(2,6,23,0))]" />
       </div>
 
-      <div className="relative mx-auto flex min-h-screen w-[min(92vw,1440px)] items-center px-6 py-12 lg:py-16">
-        <div className="grid w-full grid-cols-1 items-center gap-10 lg:gap-14 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="relative mx-auto flex min-h-screen w-[min(92vw,1440px)] items-center px-6 py-12 md:py-16">
+        <div className="grid w-full grid-cols-1 items-center gap-10 md:gap-14 md:grid-cols-[1.15fr_0.85fr]">
           <div className="space-y-6">
             {/* z-10 here and on the sign-in box: the hero's dots pass behind them on their way in */}
-            <div className="relative z-10 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/40 px-3 py-1 text-xs text-slate-300">
-              <div className="h-2 w-2 rounded-full bg-primary-500" />
+            <div className="relative z-10 inline-flex items-center gap-2 rounded-full border border-stroke-neutral-faint bg-bg-layer-basement/40 px-3 py-1 text-xs text-fg-neutral-muted">
+              <div className="h-2 w-2 rounded-full bg-bg-brand-solid-muted" />
               {tr('login.badge', 'Operate Kubernetes faster')}
             </div>
 
@@ -178,7 +184,7 @@ export default function Login() {
             <div className="hidden md:block">
               <LoginHero />
             </div>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-400 md:hidden">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-neutral-muted md:hidden">
               {LOGIN_WORDS.map((f) => (
                 <li key={f.id}>{f.text}</li>
               ))}
@@ -187,37 +193,38 @@ export default function Login() {
 
           <div className="relative z-10 w-full">
             {registered ? (
-              <div className="mx-auto w-full max-w-[clamp(420px,34vw,560px)] rounded-3xl border border-slate-800 bg-slate-900/40 p-6 lg:p-8 shadow-xl backdrop-blur-sm text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-500/10 border border-green-500/20">
-                  <UserPlus className="h-7 w-7 text-green-400" />
+              <div className="mx-auto w-full max-w-[clamp(420px,34vw,560px)] rounded-3xl border border-stroke-neutral-faint bg-bg-layer-basement/40 p-6 md:p-8 shadow-xl backdrop-blur-sm text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-bg-positive-weak border border-stroke-positive-solid/20">
+                  <UserPlus className="h-7 w-7 text-fg-positive" />
                 </div>
                 <h2 className="mt-5 text-xl font-semibold text-white">
                   {tr('login.registered.title', 'Account created')}
                 </h2>
-                <p className="mt-3 text-sm text-slate-400 leading-relaxed">
+                <p className="mt-3 text-sm text-fg-neutral-muted leading-relaxed">
                   {tr('login.registered.description', 'Your account has been created. An administrator needs to approve your account before you can sign in.')}
                 </p>
-                <button
-                  type="button"
+                <ActionButton
+                  variant="brandSolid"
+                  size="large"
                   onClick={() => {
                     setRegistered(false)
                     setMode('login')
                   }}
-                  className="btn btn-primary mt-6"
+                  className="mt-6"
                 >
                   {tr('login.registered.backToLogin', 'Back to sign in')}
-                </button>
+                </ActionButton>
               </div>
             ) : (
-            <div className="mx-auto w-full max-w-[clamp(420px,34vw,560px)] rounded-3xl border border-slate-800 bg-slate-900/40 p-6 lg:p-8 shadow-xl backdrop-blur-sm">
+            <div className="mx-auto w-full max-w-[clamp(420px,34vw,560px)] rounded-3xl border border-stroke-neutral-faint bg-bg-layer-basement/40 p-6 md:p-8 shadow-xl backdrop-blur-sm">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   {mode === 'login' ? (
-                    <Lock className="h-5 w-5 text-primary-400" />
+                    <Lock className="h-5 w-5 text-fg-brand" />
                   ) : (
-                    <UserPlus className="h-5 w-5 text-primary-400" />
+                    <UserPlus className="h-5 w-5 text-fg-brand" />
                   )}
-                  <h2 className="text-lg lg:text-xl font-semibold text-white">
+                  <h2 className="text-lg md:text-xl font-semibold text-white">
                     {mode === 'login'
                       ? tr('login.form.loginTitle', 'Sign in')
                       : tr('login.form.registerTitle', 'Create account')}
@@ -225,53 +232,56 @@ export default function Login() {
                 </div>
 
                 {passwordFormShown && registrationOpen && (
-                  <button
-                    type="button"
+                  <LinkButton
+                    tone="neutral"
+                    size="sm"
                     onClick={() => setMode((m) => (m === 'login' ? 'register' : 'login'))}
-                    className="link-button inline-flex min-h-6 items-center text-sm lg:text-base text-slate-300"
+                    className="inline-flex min-h-6 items-center"
                   >
                     {mode === 'login'
                       ? tr('login.form.switchToRegister', 'Create account')
                       : tr('login.form.switchToLogin', 'Sign in')}
-                  </button>
+                  </LinkButton>
                 )}
               </div>
 
-              <p className="mt-2 text-sm lg:text-base text-slate-400" data-testid="login-subtitle">
+              <p className="mt-2 text-sm md:text-base text-fg-neutral-muted" data-testid="login-subtitle">
                 {mode === 'login'
                   ? tr('login.form.loginSubtitle', 'Sign in to access the service.')
                   : tr('login.form.registerSubtitle', 'Create a new account. An administrator needs to approve your account before you can access the service.')}
               </p>
 
               {sessionEnded && mode === 'login' && (
-                <div className="callout callout-warning mt-4 block" role="status" data-testid="login-session-ended">
+                <Callout tone="warning" className="mt-4" role="status" data-testid="login-session-ended">
                   {tr('login.sessionEnded', 'Your session ended: your account or access may have changed, or the session timed out. Sign in again.')}
-                </div>
+                </Callout>
               )}
 
               {ssoEnabled && mode === 'login' && (
                 <div className="mt-5 space-y-3">
                   {ssoError && (
-                    <div className="callout callout-critical block" aria-live="polite" data-testid="sso-error">
+                    <Callout tone="critical" aria-live="polite" data-testid="sso-error">
                       {SSO_ERROR_KEYS[ssoError]
                         ? tr(SSO_ERROR_KEYS[ssoError][0], SSO_ERROR_KEYS[ssoError][1])
-                        : tr('login.errors.ssoFailed', 'Single sign-on failed. Please try again.')}
-                    </div>
+                        : tr('login.errors.ssoFailed', 'Single sign-on failed. Try again.')}
+                    </Callout>
                   )}
                   {/* A plain link: the server starts the redirect flow and sets the session cookie on return. */}
-                  <a
+                  <LinkActionButton
+                    variant="brandSolid"
                     href={`/api/v1/auth/oidc/login?next=${encodeURIComponent(redirectTo)}`}
                     data-testid="sso-login"
-                    className="btn btn-primary flex w-full items-center justify-center gap-2"
+                    size="large"
+                    className="w-full"
+                    prefixIcon={<KeyRound className="h-4 w-4" />}
                   >
-                    <KeyRound className="h-4 w-4" />
                     {tr('login.sso.button', 'Continue with {{name}}', { name: oidc?.display_name || 'SSO' })}
-                  </a>
+                  </LinkActionButton>
                   {passwordFormShown && (
-                    <div className="flex items-center gap-3 text-xs text-slate-500">
-                      <div className="h-px flex-1 bg-slate-800" />
+                    <div className="flex items-center gap-3 text-xs text-fg-neutral-subtle">
+                      <Divider aria-hidden="true" className="flex-1" />
                       {tr('login.sso.or', 'or sign in with a password')}
-                      <div className="h-px flex-1 bg-slate-800" />
+                      <Divider aria-hidden="true" className="flex-1" />
                     </div>
                   )}
                 </div>
@@ -280,25 +290,25 @@ export default function Login() {
               {passwordFormShown && (
               <form className="mt-5 space-y-3" onSubmit={handleSubmit}>
                 {mode === 'register' && (
-                  <div>
-                    <label className="field-label">
-                      {tr('login.form.name', 'Name')}
-                    </label>
-                    <input
-                      value={name}
-                      maxLength={USER_NAME_MAX}
-                      onChange={(e) => setName(e.target.value)}
-                      className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
-                      placeholder={tr('login.form.namePlaceholder', 'Jane Doe')}
-                      autoComplete="name"
-                    />
-                  </div>
+                  <Field label={tr('login.form.name', 'Name')}>
+                      {(ids) => (
+                        <TextField
+                          {...ids}
+                          size="large"
+                          className="w-full"
+                          value={name}
+                          maxLength={USER_NAME_MAX}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder={tr('login.form.namePlaceholder', 'Jane Doe')}
+                          autoComplete="name"
+                        />
+                      )}
+                    </Field>
                 )}
 
                 {mode === 'register' && (
-                  <CustomDropdown
-                    // the corner of the fields around it
-                    className="[&>button]:rounded-lg!"
+                  <Select
+                    size="large"
                     label={tr('login.form.team', 'Team')}
                     placeholder={tr('login.form.selectTeam', 'Select team')}
                     options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
@@ -307,88 +317,94 @@ export default function Login() {
                   />
                 )}
 
-                <div>
-                  <label className="field-label">
-                    {tr('login.form.email', 'Email')}
-                  </label>
-                  <input
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
-                    placeholder="user@example.com"
-                    autoComplete="email"
-                    inputMode="email"
-                  />
-                </div>
+                <Field label={tr('login.form.email', 'Email')}>
+                      {(ids) => (
+                        <TextField
+                          {...ids}
+                          size="large"
+                          className="w-full"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="user@example.com"
+                          autoComplete="email"
+                          inputMode="email"
+                        />
+                      )}
+                    </Field>
 
-                <div>
-                  <label className="field-label">
-                    {tr('login.form.password', 'Password')}
-                  </label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value)
-                      setFormError(null)
-                    }}
-                    className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
-                    placeholder="••••••••"
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  />
-                </div>
+                <Field label={tr('login.form.password', 'Password')}>
+                      {(ids) => (
+                        <TextField
+                          {...ids}
+                          size="large"
+                          className="w-full"
+                          type="password"
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value)
+                            setFormError(null)
+                          }}
+                          placeholder="••••••••"
+                          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                        />
+                      )}
+                    </Field>
 
                 {mode === 'register' && (
-                  <div>
-                    <label className="field-label">
-                      {tr('login.form.confirmPassword', 'Confirm password')}
-                    </label>
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value)
-                        setFormError(null)
-                      }}
-                      className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
-                      placeholder="••••••••"
-                      autoComplete="new-password"
-                    />
-                  </div>
+                  <Field label={tr('login.form.confirmPassword', 'Confirm password')}>
+                      {(ids) => (
+                        <TextField
+                          {...ids}
+                          size="large"
+                          className="w-full"
+                          type="password"
+                          value={confirmPassword}
+                          onChange={(e) => {
+                            setConfirmPassword(e.target.value)
+                            setFormError(null)
+                          }}
+                          placeholder="••••••••"
+                          autoComplete="new-password"
+                        />
+                      )}
+                    </Field>
                 )}
 
                 {(formError || loginMutation.isError || registerMutation.isError) && (
-                  <div className="callout callout-critical block" aria-live="polite">
+                  <Callout tone="critical" aria-live="polite">
                     {formError ??
                       (mode === 'login'
                         ? (String((loginMutation.error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? '').startsWith('Sign-in token too large')
                           ? tr('login.errors.tokenTooLarge', 'Your roles differ across too many clusters to fit in a sign-in token. Ask an administrator to align them.')
-                          : tr('login.errors.loginFailed', 'Failed to sign in.'))
-                        : (signUpRefusalText(registerMutation.error, tr) || tr('login.errors.registerFailed', 'Failed to create account.')))}
+                          : (loginMutation.error as { response?: { status?: number } } | null)?.response?.status === 401
+                            ? tr('login.errors.badCredentials', 'Could not sign in. Check your email and password.')
+                            : tr('login.errors.loginFailed', 'Could not sign in. Try again in a moment.'))
+                        : (signUpRefusalText(registerMutation.error, tr) || tr('login.errors.registerFailed', 'Could not create the account. Try again in a moment.')))}
                     {mode === 'login' && loginMutation.isError && failCount >= 3 && (
-                      <p className="mt-1 text-xs text-red-200/80">
+                      <p className="mt-1 text-xs text-fg-critical-strong/80">
                         {tr('login.errors.lockoutHint', 'Repeated failures lock the account for a while. Check the password, then wait a few minutes before trying again.')}
                       </p>
                     )}
-                  </div>
+                  </Callout>
                 )}
 
-              <button
+              <ActionButton
                 type="submit"
+                variant="brandSolid"
+                size="large"
+                loading={isBusy}
                 disabled={
                   isBusy ||
                   !email.trim() ||
                   !password ||
                   (mode === 'register' && (!confirmPassword || password !== confirmPassword))
                 }
-                className="btn btn-primary w-full"
+                className="w-full"
               >
-                {isBusy
-                  ? tr('login.form.processing', 'Processing...')
-                  : mode === 'login'
-                    ? tr('login.form.submitLogin', 'Sign in')
-                    : tr('login.form.submitRegister', 'Create account')}
-              </button>
+                {mode === 'login'
+                  ? tr('login.form.submitLogin', 'Sign in')
+                  : tr('login.form.submitRegister', 'Create account')}
+              </ActionButton>
             </form>
               )}
           </div>

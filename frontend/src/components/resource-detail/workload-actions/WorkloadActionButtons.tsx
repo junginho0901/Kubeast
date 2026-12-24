@@ -1,6 +1,7 @@
 import { useWorkloadActions } from './useWorkloadActions'
 import { WORKLOAD_ACTION_ICONS, useWorkloadActionLabel } from './workloadActionLabels'
 import { workloadActionsOf, type WorkloadAction } from './workloadActions'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 // The drawer header's buttons of a Deployment, StatefulSet or DaemonSet. The drawer shows them where it would show its
 // YAML editor's Apply: the person may edit the object (app permission and the cluster's answer) and Argo CD's guard
@@ -15,10 +16,10 @@ export function WorkloadActionButtons({ kind, namespace, name, actions: shown }:
       {actions.map((action) => {
         const Icon = WORKLOAD_ACTION_ICONS[action]
         return (
-          <button key={action} type="button" className="btn-row" onClick={() => open(action, { kind, namespace, name })} data-testid={`workload-action-${action}`}>
+          <ActionButton key={action} size="xsmall" onClick={() => open(action, { kind, namespace, name })} data-testid={`workload-action-${action}`}>
             <Icon className="w-3.5 h-3.5" aria-hidden />
             {label(action)}
-          </button>
+          </ActionButton>
         )
       })}
       {element}

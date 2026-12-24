@@ -2,17 +2,22 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
-import { ModalFrame } from '@/components/ModalFrame'
 import VariableAiDraft from '../ai/VariableAiDraft'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { Accordion } from '@/components/ui/Accordion'
+import { Badge } from '@/components/ui/Badge'
+import { Chip, ChipGroup } from '@/components/ui/Chip'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { TextField, Textarea } from '@/components/ui/TextField'
 import { useCluster } from '@/contexts/ClusterContext'
 import type { Variable } from '../model'
 import { applyVariableForm, EDITED_VARIABLE_KINDS, groupNamesOf, KUBERNETES_GROUPS, kubernetesGroupPick, labelPick, VARIABLE_FUNCTIONS, variableForm, variableProblems, type VariableForm } from './draft'
 import { FieldSelect, Toggle } from './controls'
 import { reservedVariableName } from './variableImpact'
 import { Field } from './fields'
-import { DateTextInput } from '@/components/DateTextInput'
-import { areaClass, inputClass, problemOf, readFailedText } from './formText'
+import { DateTextInput } from '@/components/ui/DateTextInput'
+import { problemOf, readFailedText } from './formText'
 import SearchPicker from './SearchPicker'
 import type { PickerItem } from './pickerList'
 import { EXPR_SETTLE_MS, useDebounced } from './useDebounced'
@@ -21,6 +26,7 @@ import { listNote, type MetricsAnswer, type NamesAnswer } from './builder/source
 import { useBuilderSources } from './panel/useSources'
 import { sourceChoicesFor, sourceLabel, sourceShown, sourceToSave } from './panel/sourceChoices'
 import { useObsSources } from '@/hooks/useObsSources'
+import { Divider } from '@/components/ui/Divider'
 
 const NO_NAMES: NamesAnswer = { items: [], truncated: false }
 const NO_METRICS: MetricsAnswer = { items: [], truncated: false }
@@ -87,7 +93,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
   }
   const failed = names.answer.failed
   return (
-    <ModalFrame
+    <Dialog
       size="md"
       body="scroll"
       title={variable ? t('dashboards.edit.variables.editTitle', { name: variable.name }) : t('dashboards.edit.variables.newTitle')}
@@ -95,13 +101,13 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
       testId="variable-editor"
       footer={(
         <>
-          <button type="button" className={modalButton.cancel} onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-          <button type="button" className={modalButton.primary} onClick={apply} data-testid="variable-editor-apply">{t('dashboards.edit.apply')}</button>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={apply} data-testid="variable-editor-apply">{t('dashboards.edit.apply')}</ActionButton>
         </>
       )}
     >
       <div className="flex flex-col gap-4 pb-2">
-        {tried && problems.length > 0 && <p role="alert" className="text-xs text-notice-text-failed">{t('dashboards.edit.fixFields', { count: problems.length })}</p>}
+        {tried && problems.length > 0 && <p role="alert" className="text-xs text-fg-critical">{t('dashboards.edit.fixFields', { count: problems.length })}</p>}
 
         <VariableAiDraft
           cluster={readCluster} scopeCluster={cluster} form={form} setForm={setForm}
@@ -140,13 +146,13 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
           <>
             {labelValues && (
               <>
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('dashboards.edit.variables.kubeGroups')} data-testid="variable-kube-groups">
-                  <span className="text-xs font-medium text-slate-400">{t('dashboards.edit.variables.kubeGroups')}</span>
+                <ChipGroup className="items-center" aria-label={t('dashboards.edit.variables.kubeGroups')} data-testid="variable-kube-groups">
+                  <span className="text-xs font-medium text-fg-neutral-muted">{t('dashboards.edit.variables.kubeGroups')}</span>
                   {KUBERNETES_GROUPS.map((g) => (
-                    <button key={g} type="button" aria-pressed={form.queryLabel === g} className="chip h-7 px-2.5 font-mono text-xs" onClick={() => { update({ ...labelPick(form, g, { isNew: !variable, nameTyped }), ...kubernetesGroupPick(g, otherNames.filter((n) => !laterNames.includes(n))) }) }} data-testid={`variable-kube-group-${g}`}>{g}</button>
+                    <Chip key={g} selected={form.queryLabel === g} className="font-mono" onClick={() => { update({ ...labelPick(form, g, { isNew: !variable, nameTyped }), ...kubernetesGroupPick(g, otherNames.filter((n) => !laterNames.includes(n))) }) }} data-testid={`variable-kube-group-${g}`}>{g}</Chip>
                   ))}
-                </div>
-                {parentsAfter.length > 0 && <p className="text-xs text-notice-text-warning" data-testid="variable-parent-after">{t('dashboards.edit.variables.parentAfter', { names: parentsAfter.join(', ') })}</p>}
+                </ChipGroup>
+                {parentsAfter.length > 0 && <p className="text-xs text-fg-warning-contrast" data-testid="variable-parent-after">{t('dashboards.edit.variables.parentAfter', { names: parentsAfter.join(', ') })}</p>}
                 <Field label={t('dashboards.edit.variables.pickLabel')} problem={p('queryLabel')} hint={failed ? readFailedText(t, failed) : t('dashboards.edit.variables.pickLabelHint')}>
                   {() => (
                     <SearchPicker
@@ -167,17 +173,17 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
                 </Field>
                 {form.queryLabel && (
                   <div className="flex flex-col gap-1" data-testid="variable-values">
-                    <p className="text-xs font-medium text-ink">{t('dashboards.edit.variables.valuesTitle', { count: values.answer.items.length })}{values.answer.truncated || values.answer.warnings ? ` · ${listNote(t, values.answer)}` : ''}</p>
+                    <p className="text-xs font-medium text-fg-neutral">{t('dashboards.edit.variables.valuesTitle', { count: values.answer.items.length })}{values.answer.truncated || values.answer.warnings ? ` · ${listNote(t, values.answer)}` : ''}</p>
                     {values.loading
-                      ? <p className="text-xs text-slate-400">{t('dashboards.variables.loading')}</p>
+                      ? <LoadingSection size={24} label={t('dashboards.variables.loading')} />
                       : values.answer.failed
-                        ? <p className="text-xs text-notice-text-failed">{readFailedText(t, values.answer.failed)}</p>
+                        ? <p className="text-xs text-fg-critical">{readFailedText(t, values.answer.failed)}</p>
                         : values.answer.items.length === 0
-                          ? <p className="text-xs text-slate-400">{t('dashboards.builder.noValues')}</p>
+                          ? <p className="text-xs text-fg-neutral-muted">{t('dashboards.builder.noValues')}</p>
                           : (
                             <ul className="flex flex-wrap gap-1.5">
-                              {values.answer.items.slice(0, PREVIEW_VALUES).map((v) => <li key={v} className="badge badge-neutral font-mono">{v}</li>)}
-                              {values.answer.items.length > PREVIEW_VALUES && <li className="px-1 py-0.5 text-xs text-slate-400">{t('dashboards.edit.variables.moreValues', { count: values.answer.items.length - PREVIEW_VALUES })}</li>}
+                              {values.answer.items.slice(0, PREVIEW_VALUES).map((v) => <li key={v}><Badge className="font-mono">{v}</Badge></li>)}
+                              {values.answer.items.length > PREVIEW_VALUES && <li className="px-1 py-0.5 text-xs text-fg-neutral-muted">{t('dashboards.edit.variables.moreValues', { count: values.answer.items.length - PREVIEW_VALUES })}</li>}
                             </ul>
                           )}
                   </div>
@@ -204,7 +210,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
                       className="min-w-48 flex-1"
                       testId="variable-metric"
                     />
-                    {form.expr && <button type="button" className="btn-row" onClick={() => update({ expr: '' })} data-testid="variable-metric-clear">{t('dashboards.unit.clear')}</button>}
+                    {form.expr && <ActionButton size="xsmall" onClick={() => update({ expr: '' })} data-testid="variable-metric-clear">{t('dashboards.unit.clear')}</ActionButton>}
                   </div>
                 )}
               </Field>
@@ -214,16 +220,16 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
 
         {(form.kind === 'custom' || form.kind === 'interval' || form.kind === 'groupby') && (
           <Field label={form.kind === 'groupby' ? t('dashboards.edit.variables.groupLabels') : t('dashboards.edit.variables.options')} problem={p('options')} hint={form.kind === 'custom' ? t('dashboards.edit.variables.optionsHint') : form.kind === 'groupby' ? t('dashboards.edit.variables.groupLabelsHint') : t('dashboards.edit.variables.intervalsHint')}>
-            {(ids) => <input {...ids} type="text" value={form.options} onChange={(e) => update({ options: e.target.value })} className={inputClass} data-testid="variable-options" />}
+            {(ids) => <TextField {...ids} value={form.options} onChange={(e) => update({ options: e.target.value })} className="w-full min-w-0" data-testid="variable-options" />}
           </Field>
         )}
         {form.kind === 'groupby' && (
           <div className="flex flex-wrap items-center gap-2" data-testid="variable-group-names">
-            <button type="button" className="btn-row" onClick={names.request} disabled={names.loading} data-testid="variable-group-read">{t('dashboards.edit.variables.groupRead')}</button>
+            <ActionButton size="xsmall" onClick={names.request} loading={names.loading} disabled={names.loading} data-testid="variable-group-read">{t('dashboards.edit.variables.groupRead')}</ActionButton>
             {groupNames.length > 0 && (
-              <button type="button" className="btn-row" onClick={() => update({ options: groupNames.join(', ') })} data-testid="variable-group-use">{t('dashboards.edit.variables.groupUse', { count: groupNames.length })}</button>
+              <ActionButton size="xsmall" onClick={() => update({ options: groupNames.join(', ') })} data-testid="variable-group-use">{t('dashboards.edit.variables.groupUse', { count: groupNames.length })}</ActionButton>
             )}
-            {failed && <span className="text-xs text-notice-text-failed">{readFailedText(t, failed)}</span>}
+            {failed && <span className="text-xs text-fg-critical">{readFailedText(t, failed)}</span>}
           </div>
         )}
         {form.kind === 'interval' && (
@@ -232,10 +238,10 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
             {form.auto && (
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t('dashboards.edit.variables.autoCount')} problem={p('autoCount')}>
-                  {(ids) => <input {...ids} type="text" inputMode="numeric" value={form.autoCount} onChange={(e) => update({ autoCount: e.target.value })} className={inputClass} />}
+                  {(ids) => <TextField {...ids} inputMode="numeric" value={form.autoCount} onChange={(e) => update({ autoCount: e.target.value })} className="w-full min-w-0" />}
                 </Field>
                 <Field label={t('dashboards.edit.variables.autoMin')}>
-                  {(ids) => <input {...ids} type="text" value={form.autoMin} onChange={(e) => update({ autoMin: e.target.value })} className={inputClass} />}
+                  {(ids) => <TextField {...ids} value={form.autoMin} onChange={(e) => update({ autoMin: e.target.value })} className="w-full min-w-0" />}
                 </Field>
               </div>
             )}
@@ -243,23 +249,23 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
         )}
         {(form.kind === 'textbox' || form.kind === 'constant') && (
           <Field label={form.kind === 'textbox' ? t('dashboards.edit.variables.defaultValue') : t('dashboards.edit.variables.value')}>
-            {(ids) => <input {...ids} type="text" value={form.value} onChange={(e) => update({ value: e.target.value })} className={inputClass} data-testid="variable-value" />}
+            {(ids) => <TextField {...ids} value={form.value} onChange={(e) => update({ value: e.target.value })} className="w-full min-w-0" data-testid="variable-value" />}
           </Field>
         )}
         {form.kind === 'date' && (
           <>
             <Field label={t('dashboards.edit.variables.dateDay')} problem={p('value')} hint={t('dashboards.edit.variables.dateDayHint')}>
-              {(ids) => <DateTextInput id={ids.id} ariaDescribedBy={ids['aria-describedby']} ariaInvalid={!!ids['aria-invalid']} value={form.value} onChange={(value) => update({ value: value.trim() })} className="h-9" testId="variable-date-day" />}
+              {(ids) => <DateTextInput id={ids.id} ariaDescribedBy={ids['aria-describedby']} ariaInvalid={!!ids['aria-invalid']} value={form.value} onChange={(value) => update({ value: value.trim() })} testId="variable-date-day" />}
             </Field>
             <Field label={t('dashboards.edit.variables.dateFormat')} hint={t('dashboards.edit.variables.dateFormatHint')}>
-              {(ids) => <input {...ids} type="text" value={form.dateFormat} placeholder="YYYY-MM-DD" onChange={(e) => update({ dateFormat: e.target.value })} className={inputClass} data-testid="variable-date-format" />}
+              {(ids) => <TextField {...ids} value={form.dateFormat} placeholder="YYYY-MM-DD" onChange={(e) => update({ dateFormat: e.target.value })} className="w-full min-w-0" data-testid="variable-date-format" />}
             </Field>
             <Field label={t('dashboards.edit.variables.dateZone')} problem={p('dateZone')} hint={t('dashboards.edit.variables.dateZoneHint')}>
-              {(ids) => <input {...ids} type="text" value={form.dateZone} placeholder="Asia/Seoul" onChange={(e) => update({ dateZone: e.target.value })} className={inputClass} data-testid="variable-date-zone" />}
+              {(ids) => <TextField {...ids} value={form.dateZone} placeholder="Asia/Seoul" onChange={(e) => update({ dateZone: e.target.value })} className="w-full min-w-0" data-testid="variable-date-zone" />}
             </Field>
           </>
         )}
-        {form.kind === 'cluster' && <p className="text-xs text-slate-400">{t('dashboards.edit.variables.clusterHint')}</p>}
+        {form.kind === 'cluster' && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.variables.clusterHint')}</p>}
 
         {choices && (
           <div className="flex flex-col gap-2">
@@ -271,14 +277,14 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
         )}
 
         <Field label={t('dashboards.edit.variables.name')} problem={p('name')} hint={nameTyped ? t('dashboards.edit.variables.nameHint') : t('dashboards.edit.variables.nameFollows')}>
-          {(ids) => <input {...ids} type="text" value={form.name} onChange={(e) => { setNameTyped(true); update({ name: e.target.value }) }} className={`${inputClass} font-mono`} data-testid="variable-name" />}
+          {(ids) => <TextField {...ids} value={form.name} onChange={(e) => { setNameTyped(true); update({ name: e.target.value }) }} mono className="w-full min-w-0" data-testid="variable-name" />}
         </Field>
 
-        <details className="disclosure" data-testid="variable-more">
-          <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.variables.more')}</summary>
-          <div className="grid grid-cols-1 gap-3 border-t border-hairline p-3 md:grid-cols-2">
+        <Accordion title={t('dashboards.edit.variables.more')} data-testid="variable-more">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Divider className="col-span-full" />
             <Field label={t('dashboards.edit.variables.label')} hint={t('dashboards.edit.variables.labelAuto')}>
-              {(ids) => <input {...ids} type="text" value={form.label} placeholder={form.name} onChange={(e) => update({ label: e.target.value })} className={inputClass} />}
+              {(ids) => <TextField {...ids} value={form.label} placeholder={form.name} onChange={(e) => update({ label: e.target.value })} className="w-full min-w-0" />}
             </Field>
             <Field label={t('dashboards.edit.variables.hide')}>
               {(ids) => (
@@ -301,11 +307,11 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
                     problem={p('expr')}
                     className="md:col-span-2"
                   >
-                    {(ids) => <textarea {...ids} rows={2} value={form.expr} onChange={(e) => { setExprTyped(true); update({ expr: e.target.value }) }} className={areaClass} spellCheck={false} data-testid="variable-expr" />}
+                    {(ids) => <Textarea mono {...ids} rows={2} value={form.expr} onChange={(e) => { setExprTyped(true); update({ expr: e.target.value }) }} className="w-full min-w-0" spellCheck={false} data-testid="variable-expr" />}
                   </Field>
                 )}
                 <Field label={t('dashboards.edit.variables.regex')} hint={t('dashboards.edit.variables.regexHint')}>
-                  {(ids) => <input {...ids} type="text" value={form.regex} onChange={(e) => update({ regex: e.target.value })} className={`${inputClass} font-mono`} placeholder="/(.*)/" />}
+                  {(ids) => <TextField {...ids} value={form.regex} onChange={(e) => update({ regex: e.target.value })} mono className="w-full min-w-0" placeholder="/(.*)/" />}
                 </Field>
                 <Field label={t('dashboards.edit.variables.sort')}>
                   {(ids) => <FieldSelect ids={ids} value={form.sort} onChange={(v) => update({ sort: v })} options={['0', '1', '2', '3', '4', '5', '6', '7', '8'].map((s) => ({ value: s, label: sortName(t, s) }))} />}
@@ -324,13 +330,13 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
             )}
             {choices && form.includeAll && (
               <Field label={t('dashboards.edit.variables.allValue')} hint={t('dashboards.edit.variables.allValueHint')}>
-                {(ids) => <input {...ids} type="text" value={form.allValue} onChange={(e) => update({ allValue: e.target.value })} className={`${inputClass} font-mono`} placeholder=".*" />}
+                {(ids) => <TextField {...ids} value={form.allValue} onChange={(e) => update({ allValue: e.target.value })} mono className="w-full min-w-0" placeholder=".*" />}
               </Field>
             )}
           </div>
-        </details>
+        </Accordion>
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }
 

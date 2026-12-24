@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Check, Loader2, X } from 'lucide-react'
+import { AlertTriangle, Check, X } from '@/components/ui/icons'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
+import type { CalloutTone } from '@/components/ui/calloutTone'
+import { TextField } from '@/components/ui/TextField'
 
 import { aiApi, type ToolApproval } from '@/services/api/ai'
 import { APPROVALS_ENDED_EVENT, endedApprovals } from '@/services/approvalEvents'
@@ -30,13 +36,13 @@ interface Props {
 // a rejection's reason: the server takes 500 characters and masks credentials as for a question
 const REASON_MAX = 500
 
-const statusStyles: Record<ToolApproval['status'], string> = {
-  pending: 'callout-warning',
-  approved: 'callout-info',
-  executed: 'callout-positive',
-  failed: 'callout-critical',
-  rejected: '',
-  expired: '',
+const statusTones: Record<ToolApproval['status'], CalloutTone> = {
+  pending: 'warning',
+  approved: 'informative',
+  executed: 'positive',
+  failed: 'critical',
+  rejected: 'neutral',
+  expired: 'neutral',
 }
 
 export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, plan }: Props) {
@@ -86,7 +92,7 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
       const next = kind === 'approve' ? await aiApi.approveToolCall(approvalId) : await aiApi.rejectToolCall(approvalId, reason ?? undefined)
       setApproval(next)
     } catch (e: any) {
-      setError(e?.response?.data?.detail || e?.message || t('aiChat.approval.requestFailed', 'request failed'))
+      setError(e?.response?.data?.detail || e?.message || t('aiChat.approval.requestFailed', 'The request failed. Reload to check its state.'))
       // refused because it is no longer pending (a newer card replaced it, it expired): show how it ended
       if (e?.response?.status === 409) aiApi.getToolApproval(approvalId).then(setApproval).catch(() => undefined)
     } finally {
@@ -95,74 +101,68 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
   }
 
   return (
-    <div
+    <Callout
+      tone={statusTones[status]}
       data-testid="tool-approval-card"
       data-approval-status={status}
-      className={`callout block not-prose mt-3 ${statusStyles[status]}`}
+      className="block not-prose mt-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+        <AlertTriangle className="h-4 w-4 shrink-0 text-fg-warning" />
         <span className="font-semibold">{t('aiChat.approval.title', 'This action changes the cluster')}</span>
-        <span className="badge badge-neutral ml-auto">
+        <Badge className="ml-auto">
           {t(`aiChat.approval.status.${status}`, status)}
-        </span>
+        </Badge>
       </div>
-      <div className="mt-1 text-xs text-slate-300 break-all">
-        <code className="text-slate-100">{tool}</code>
+      <div className="mt-1 text-xs text-fg-neutral break-all">
+        <code className="text-fg-neutral">{tool}</code>
         {shownCluster && (
           <>
             {' · '}
-            {t('aiChat.approval.cluster', 'cluster')} <code className="text-slate-100">{shownCluster}</code>
+            {t('aiChat.approval.cluster', 'cluster')} <code className="text-fg-neutral">{shownCluster}</code>
           </>
         )}
       </div>
       {shownPlan && <DashboardPlanTable plan={shownPlan} />}
       {Object.keys(shownArgs).length > 0 && (shownPlan
         ? (
-          <details className="disclosure mt-2" data-testid="tool-approval-document">
-            <summary>
-              {t('aiChat.plan.document', 'The document as it will be sent')}
-            </summary>
-            <pre className="callout mt-2 max-h-48 overflow-auto p-2 text-xs text-slate-200 block">
-              {JSON.stringify(shownArgs, null, 2)}
-            </pre>
-          </details>
+          <Accordion className="mt-2" data-testid="tool-approval-document" title={t('aiChat.plan.document', 'The document as it will be sent')}>
+            <ArgsBlock value={shownArgs} />
+          </Accordion>
         )
-        : (
-          <pre className="callout mt-2 max-h-48 overflow-auto p-2 text-xs text-slate-200 block">
-            {JSON.stringify(shownArgs, null, 2)}
-          </pre>
-        ))}
+        : <ArgsBlock value={shownArgs} />)}
       {status === 'pending' && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <ActionButton
+            variant="brandSolid"
+            size="small"
             onClick={() => decide('approve')}
             disabled={busy !== null}
-            className="btn btn-primary h-8 px-3 text-sm inline-flex items-center justify-center gap-1"
+            loading={busy === 'approve'}
+            prefixIcon={<Check className="h-3.5 w-3.5" />}
           >
-            {busy === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             {t('aiChat.approval.approve', 'Approve and run')}
-          </button>
-          <button
-            type="button"
+          </ActionButton>
+          <ActionButton
+            size="small"
             onClick={() => (reason === null ? setReason('') : decide('reject'))}
             disabled={busy !== null}
+            loading={busy === 'reject'}
             data-testid="approval-reject"
-            className="btn btn-secondary h-8 px-3 text-sm inline-flex items-center justify-center gap-1"
+            prefixIcon={<X className="h-3.5 w-3.5" />}
           >
-            {busy === 'reject' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
             {reason === null ? t('aiChat.approval.reject', 'Reject') : t('aiChat.approval.rejectConfirm', 'Reject')}
-          </button>
+          </ActionButton>
           {reason !== null && (
-            <button type="button" onClick={() => setReason(null)} disabled={busy !== null} className="btn btn-secondary h-8 px-3 text-sm">
+            <ActionButton size="small" onClick={() => setReason(null)} disabled={busy !== null}>
               {t('aiChat.approval.rejectBack', 'Back')}
-            </button>
+            </ActionButton>
           )}
           {tool === PREVIEW_TOOL && reason === null && <DraftPreviewLink approvalId={approvalId} tool={tool} status={status} cluster={shownCluster} />}
-          {reason === null && <span className="text-[11px] text-slate-400">{t('aiChat.approval.hint', 'Runs as you, with the arguments shown above.')}</span>}
+          {reason === null && <span className="text-t1 text-fg-neutral-muted">{t('aiChat.approval.hint', 'Runs as you, with the arguments shown above.')}</span>}
           {reason !== null && (
-            <input
+            <TextField
+              size="small"
               value={reason}
               onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))}
               maxLength={REASON_MAX}
@@ -173,16 +173,24 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !isImeKey(e) && busy === null) decide('reject')
               }}
-              className="field basis-full text-xs"
+              className="basis-full"
             />
           )}
         </div>
       )}
-      {result?.sentence && <p className="mt-2 text-xs text-slate-200">{result.text}</p>}
+      {result?.sentence && <p className="mt-2 text-xs text-fg-neutral">{result.text}</p>}
       {result && (!result.sentence || result.output) && (
-        <pre className="callout mt-2 max-h-64 overflow-auto p-2 text-xs text-slate-200 block">{result.output ?? result.text}</pre>
+        <Callout className="mt-2"><pre className="max-h-64 overflow-auto text-xs text-fg-neutral">{result.output ?? result.text}</pre></Callout>
       )}
-      {error && <div className="mt-2 text-xs text-red-300">{error}</div>}
-    </div>
+      {error && <div className="mt-2 text-xs text-fg-critical-contrast">{error}</div>}
+    </Callout>
+  )
+}
+
+function ArgsBlock({ value }: { value: Record<string, unknown> }) {
+  return (
+    <Callout className="mt-2">
+      <pre className="max-h-48 overflow-auto text-xs text-fg-neutral">{JSON.stringify(value, null, 2)}</pre>
+    </Callout>
   )
 }

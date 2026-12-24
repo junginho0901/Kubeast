@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -9,7 +9,7 @@ import ko from '@/i18n/locales/ko.json'
 import type { Investigation } from '@/services/api/investigations'
 
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 
 import InvestigationReportModal from './InvestigationReportModal'
 
@@ -40,16 +40,16 @@ describe("an investigation report's labels and annotations", () => {
   })
 
   it('say None for no annotations, in both languages', async () => {
-    expect(await render({ alertname: 'A' }, {})).toContain('<div class="text-slate-500">None</div>')
-    expect(await render({ alertname: 'A' }, {}, 'ko')).toContain(`<div class="text-slate-500">${ko.common.none}</div>`)
+    expect(await render({ alertname: 'A' }, {})).toContain('<div class="text-fg-neutral-subtle">None</div>')
+    expect(await render({ alertname: 'A' }, {}, 'ko')).toContain(`<div class="text-fg-neutral-subtle">${ko.common.none}</div>`)
     expect(await render({ alertname: 'A' }, {})).not.toContain('No annotations')
   })
 })
 
 describe("an investigation report's status", () => {
-  it('is a pill, as the console draws its badges', async () => {
-    const meta = (await render({ alertname: 'A' }, {})).match(/data-testid="investigation-meta">.*?<\/div>/)?.[0] ?? ''
-    expect(meta).toMatch(/<span class="rounded-full border px-1\.5 py-0\.5 [^"]*">completed<\/span>/)
+  it('is a badge, as the console draws them', async () => {
+    const meta = (await render({ alertname: 'A' }, {})).match(/data-testid="investigation-meta".*?<\/div>/)?.[0] ?? ''
+    expect(meta).toMatch(/<span class="badge badge-[^"]*">completed<\/span>/)
     expect(meta).not.toContain('rounded-sm')
   })
 })

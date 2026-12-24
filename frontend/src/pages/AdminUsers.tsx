@@ -1,11 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Member, type BulkCreateAnswer } from '@/services/api'
-import { ChevronDown, ChevronUp, Clock, Copy, Download, KeyRound, Lock, Plus, RotateCcw, Search, Trash2, Unlock, Upload, Check } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ListPager } from '@/components/ListPager'
-import { ModalOverlay } from '@/components/ModalOverlay'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { ChevronDown, Clock, Copy, Download, KeyRound, Lock, Plus, RotateCcw, Trash2, Unlock, Upload } from '@/components/ui/icons'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Box } from '@/components/ui/Box'
+import { Callout } from '@/components/ui/Callout'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { Dialog } from '@/components/ui/Dialog'
+import { EditorFrame } from '@/components/ui/EditorFrame'
+import FilePicker from '@/components/ui/FilePicker'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Menu, MenuItem } from '@/components/ui/Menu'
+import { NotificationBadge } from '@/components/ui/NotificationBadge'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Table, TableBody, TableFillerRows, TableHead, Th, Td, TableSkeletonRows } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { usePagination } from '@/components/resource-detail/usePagination'
 import { useTranslation } from 'react-i18next'
 import { usePermission } from '@/hooks/usePermission'
@@ -21,20 +36,16 @@ import { useNavigate } from 'react-router-dom'
 import { UserDetailModal } from './admin-users/UserDetailModal'
 import { bulkRoleFailures, bulkRoleFailureText, readBulkRoleAnswer } from './admin-users/bulkRole'
 import { BULK_CSV_HEADER, bulkCreateFailureRows, bulkCreateFailures, bulkCreateSummary, bulkCsvTemplate, exampleBulkPassword, parseBulkCsv, readBulkCreateAnswer, type ParsedBulkCsv } from './admin-users/bulkCreate'
-import { roleMenuOpensUp } from './admin-users/roleMenu'
 import { failureText } from '@/utils/failureText'
 import { copyText } from '@/utils/clipboard'
 import { allPendingSelected, pendingAccountName, toggleAllFound, toggleAllPending as toggleAllPendingIds, toggleOnePending } from './admin-users/pendingSelection'
 import { ownLevelChangeAsksSignIn } from './admin-users/ownLevel'
 import { passwordResetOffered } from './admin-users/passwordReset'
 import { usersMatching } from './admin/adminListSearch'
-import { useDismiss } from '@/hooks/useDismiss'
 import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { RefreshFailure } from '@/components/RefreshFailure'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
-import { DialogClose } from '@/components/DialogClose'
-import { modalButton } from '@/components/modalStyles'
+import { Avatar } from '@/components/ui/Avatar'
 
 const USER_COLUMNS = 6
 
@@ -49,8 +60,8 @@ export default function AdminUsers() {
   const [roleDrafts, setRoleDrafts] = useState<Record<string, number>>({})
   const [openRoleDropdownUserId, setOpenRoleDropdownUserId] = useState<string | null>(null)
   const closeRoleDropdown = useCallback(() => setOpenRoleDropdownUserId(null), [])
-  const [roleMenuUp, setRoleMenuUp] = useState(false)
-  const roleDropdownRef = useRef<HTMLDivElement | null>(null)
+  // the open row's role button: the menu is placed by it
+  const roleAnchorRef = useRef<HTMLButtonElement | null>(null)
   const [reauthModalOpen, setReauthModalOpen] = useState(false)
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role_id: 0, team: '' })
@@ -63,7 +74,6 @@ export default function AdminUsers() {
   // Bulk upload
   const [bulkUploadModalOpen, setBulkUploadModalOpen] = useState(false)
   const [bulkUploadResult, setBulkUploadResult] = useState<(BulkCreateAnswer & { total: number; error?: string }) | null>(null)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Sorting
   type SortKey = 'name' | 'email' | 'team' | 'role' | null
@@ -86,7 +96,7 @@ export default function AdminUsers() {
   // A row action the server refuses says why: e.g. an account that holds more than this admin.
   const [actionError, setActionError] = useState<string | null>(null)
   const showActionError = (err: any) =>
-    setActionError(err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed.'))
+    setActionError(err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed. Try again in a moment.'))
 
   const userLabel = (id: string, newName?: string) => {
     const u = users?.find((x) => x.id === id)
@@ -164,7 +174,7 @@ export default function AdminUsers() {
     mutationFn: () => api.adminDormantSweep(),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-      setSweepMessage(tr('adminUsers.sweepDone', 'Sweep done: {{count}} account(s) locked.', { count: res.locked }))
+      setSweepMessage(tr('adminUsers.sweepDone', 'Swept accounts and locked {{count}}.', { count: res.locked }))
     },
     onError: (err) => setSweepMessage(tr('adminUsers.sweepFailed', 'The sweep failed: {{reason}}', { reason: failureText(err) })),
   })
@@ -233,7 +243,7 @@ export default function AdminUsers() {
         created: [],
         failed: [...failed, ...leftOut],
         total: users.length + failed.length,
-        error: leftOut.length > 0 ? undefined : err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed.'),
+        error: leftOut.length > 0 ? undefined : err?.response?.data?.detail || err?.message || tr('adminUsers.actionFailed', 'The action failed. Try again in a moment.'),
       })
     },
   })
@@ -260,7 +270,7 @@ export default function AdminUsers() {
     },
     onError: (err: any) => {
       // The server answers {detail}: e.g. a permission-ceiling refusal.
-      setDetailError(err?.response?.data?.detail || err?.response?.data?.error || err?.message || tr('adminUsers.updateFailed', 'Failed to update user'))
+      setDetailError(err?.response?.data?.detail || err?.response?.data?.error || err?.message || tr('adminUsers.updateFailed', 'Could not update the user. Try again in a moment.'))
     },
   })
 
@@ -280,12 +290,6 @@ export default function AdminUsers() {
     setDetailEditing(false)
     setDetailError(null)
   }
-
-  useEffect(() => {
-    roleDropdownRef.current = null
-  }, [openRoleDropdownUserId])
-
-  useDismiss(Boolean(openRoleDropdownUserId), roleDropdownRef, closeRoleDropdown)
 
   const rows: Member[] = useMemo(() => (Array.isArray(users) ? users : []), [users])
 
@@ -335,12 +339,12 @@ export default function AdminUsers() {
   const { items: bulkFailureRows, nav: bulkFailureNav } = usePagination(bulkFailureLines, 10)
 
   if (isLoading) {
-    return <div className="text-slate-300">{tr('adminUsers.loading', 'Loading...')}</div>
+    return <Card className="overflow-hidden"><Table><TableBody divided={false}><TableSkeletonRows columns={6} label={tr('adminUsers.loading', 'Loading…')} /></TableBody></Table></Card>
   }
 
   // a read again that fails while the users are held keeps them: the failure line under the header says it
   if (isError && !users) {
-    return <div role="alert" data-testid="users-read-failed" className="text-red-400 break-words">{tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(usersError) })}</div>
+    return <ResultSection size="large" tone="critical" data-testid="users-read-failed" title={tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(usersError) })} />
   }
 
   const isBlocked = reauthModalOpen
@@ -359,15 +363,6 @@ export default function AdminUsers() {
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc' ? (
-      <ChevronUp className="inline w-3.5 h-3.5 text-slate-300 ml-1" />
-    ) : (
-      <ChevronDown className="inline w-3.5 h-3.5 text-slate-300 ml-1" />
-    )
-  }
-
   const downloadCsvTemplate = () => {
     const bom = '\uFEFF'
     const template = bulkCsvTemplate(teamOptions.map((o) => o.name), roles, exampleBulkPassword())
@@ -380,9 +375,7 @@ export default function AdminUsers() {
     URL.revokeObjectURL(url)
   }
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const handleFileUpload = (file: File) => {
     const reader = new FileReader()
     reader.onload = (ev) => {
       const text = ev.target?.result as string
@@ -395,7 +388,6 @@ export default function AdminUsers() {
       }
     }
     reader.readAsText(file)
-    e.target.value = ''
   }
 
   const togglePendingSelect = (id: string) => setPendingSelectedIds((prev) => toggleOnePending(prev, id))
@@ -415,114 +407,99 @@ export default function AdminUsers() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-start shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('adminUsers.title', 'User Management')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('adminUsers.subtitle', 'Update user roles (read/write/admin).')}
-          </p>
-          {sweepMessage && (
-            <p className="mt-2 text-sm text-slate-300" data-testid="dormant-sweep-result">{sweepMessage}</p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {pendingRows.length > 0 && (
-            <button
-              type="button"
-              onClick={() => { setPendingSelectedIds(new Set()); setPendingSearch(''); setPendingModalOpen(true) }}
-              className="btn btn-primary seed-secondary flex items-center gap-2"
-            >
-              <Clock className="w-4 h-4" />
-              {tr('adminUsers.pendingBtn', 'Pending')}
-              <span className="badge bg-badge-surface-pending px-1.5 py-0.5 text-[10px] text-badge-text-pending">
-                {pendingRows.length}
-              </span>
-            </button>
-          )}
-          {dormantConfig?.enabled && (
-            <button
-              type="button"
-              onClick={async () => {
-                // it locks accounts at once: say what it does and to whom before it runs
-                const ok = await confirm({
-                  title: tr('adminUsers.sweepConfirmTitle', 'Sweep dormant accounts now'),
-                  message: tr('adminUsers.sweepConfirm', 'Lock every account with no sign-in or API key use for {{days}} days now? A locked account signs in again only after an admin unlocks it.', { days: dormantConfig.days }),
-                  confirmLabel: tr('adminUsers.sweepDormant', 'Sweep dormant now'),
-                  danger: true,
-                })
-                if (ok) sweepMutation.mutate()
-              }}
-              disabled={sweepMutation.isPending}
-              data-testid="dormant-sweep-now"
-              className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
-              title={tr('adminUsers.sweepTitle', 'Lock accounts with no sign-in or API key use for {{days}} days (runs daily on its own)', { days: dormantConfig.days })}
-            >
-              <Lock className="w-4 h-4" />
-              {sweepMutation.isPending ? tr('adminUsers.sweeping', 'Sweeping...') : tr('adminUsers.sweepDormant', 'Sweep dormant now')}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => { setBulkUploadResult(null); setBulkUploadModalOpen(true) }}
-            className="btn btn-primary seed-secondary flex items-center gap-2"
-          >
-            <Upload className="w-4 h-4" />
-            {tr('adminUsers.bulkUpload', 'Bulk upload')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateModalOpen(true)}
-            className="btn btn-primary flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            {tr('adminUsers.createUser', 'Add user')}
-          </button>
-        </div>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-start shrink-0"
+        title={tr('adminUsers.title', 'User Management')}
+        description={
+          <>
+            {tr('adminUsers.subtitle', 'Change account levels (Pending, Member, Admin). Read and Write are granted per cluster.')}
+            {sweepMessage && (
+              <span className="mt-2 block text-fg-neutral" data-testid="dormant-sweep-result">{sweepMessage}</span>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {pendingRows.length > 0 && (
+              <ActionButton
+                hcPrimary
+                onClick={() => { setPendingSelectedIds(new Set()); setPendingSearch(''); setPendingModalOpen(true) }}
+                prefixIcon={<Clock className="w-4 h-4" />}
+              >
+                {tr('adminUsers.pendingBtn', 'Pending')}
+                <NotificationBadge tone="pending" count={pendingRows.length} />
+              </ActionButton>
+            )}
+            {dormantConfig?.enabled && (
+              <ActionButton
+                hcPrimary
+                loading={sweepMutation.isPending}
+                onClick={async () => {
+                  // it locks accounts at once: say what it does and to whom before it runs
+                  const ok = await confirm({
+                    title: tr('adminUsers.sweepConfirmTitle', 'Sweep dormant accounts now'),
+                    message: tr('adminUsers.sweepConfirm', 'Lock every account with no sign-in or API key use for {{days}} days now? A locked account signs in again only after an admin unlocks it.', { days: dormantConfig.days }),
+                    confirmLabel: tr('adminUsers.sweepDormant', 'Sweep dormant now'),
+                    danger: true,
+                  })
+                  if (ok) sweepMutation.mutate()
+                }}
+                disabled={sweepMutation.isPending}
+                data-testid="dormant-sweep-now"
+                title={tr('adminUsers.sweepTitle', 'Lock accounts with no sign-in or API key use for {{days}} days (runs daily on its own)', { days: dormantConfig.days })}
+                prefixIcon={<Lock className="w-4 h-4" />}
+              >
+                {tr('adminUsers.sweepDormant', 'Sweep dormant now')}
+              </ActionButton>
+            )}
+            <ActionButton hcPrimary onClick={() => { setBulkUploadResult(null); setBulkUploadModalOpen(true) }} prefixIcon={<Upload className="w-4 h-4" />}>
+              {tr('adminUsers.bulkUpload', 'Bulk upload')}
+            </ActionButton>
+            <ActionButton variant="brandSolid" onClick={() => setCreateModalOpen(true)} prefixIcon={<Plus className="w-4 h-4" />}>
+              {tr('adminUsers.createUser', 'Add user')}
+            </ActionButton>
+          </>
+        }
+      />
 
       {actionError && (
-        <div className="callout callout-critical shrink-0 block" role="alert" data-testid="admin-users-action-error">
+        <Callout tone="critical" className="shrink-0" role="alert" data-testid="admin-users-action-error">
           {actionError}
-        </div>
+        </Callout>
       )}
       {/* an account just added: named here, inside the page's height, until closed or another page opens */}
       <RefreshFailure failure={usersReadAgainFailed} />
 
-      <div className="search-field shrink-0">
-        <Search />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
-          data-testid="admin-users-search"
-          className="field"
-        />
-      </div>
+      <SearchInput size="small"
+        className="shrink-0"
+        value={search}
+        onValueChange={(v) => { setSearch(v); setPage(1) }}
+        placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team…')}
+        aria-label={tr('adminUsers.searchPlaceholder', 'Search by name, email or team…')}
+        data-testid="admin-users-search"
+      />
 
-      <div ref={containerRef} className="card overflow-hidden flex-1 min-h-0 flex flex-col">
+      <Card ref={containerRef} fill className="overflow-hidden">
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm">
-          <thead ref={theadRef} className="bg-slate-800 text-slate-400">
-            <tr className="text-left">
-              <th className="px-4 py-3 cursor-pointer select-none hover:text-ink" {...sortHead('name')}>
-                <SortButton className="text-left">{tr('adminUsers.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="px-4 py-3 cursor-pointer select-none hover:text-ink" {...sortHead('email')}>
-                <SortButton className="text-left">{tr('adminUsers.table.email', 'Email')}{renderSortIcon('email')}</SortButton>
-              </th>
-              <th className="px-4 py-3 cursor-pointer select-none hover:text-ink" {...sortHead('team')}>
-                <SortButton className="text-left">{tr('adminUsers.table.team', 'Team')}{renderSortIcon('team')}</SortButton>
-              </th>
-              <th className="px-4 py-3 cursor-pointer select-none hover:text-ink" {...sortHead('role')}>
-                <SortButton className="text-left">{tr('adminUsers.table.role', 'Role')}{renderSortIcon('role')}</SortButton>
-              </th>
-              <th className="px-4 py-3">{tr('adminUsers.table.password', 'Password')}</th>
-              <th className="px-4 py-3">{tr('adminUsers.table.delete', 'Delete')}</th>
+        <Table>
+          <TableHead ref={theadRef}>
+            <tr>
+              {(['name', 'email', 'team', 'role'] as const).map((key) => (
+                <Th key={key} className="select-none" {...sortHead(key)} sort={sortKey === key && sortDir}>
+                  {{
+                    name: tr('adminUsers.table.name', 'Name'),
+                    email: tr('adminUsers.table.email', 'Email'),
+                    team: tr('adminUsers.table.team', 'Team'),
+                    role: tr('adminUsers.table.role', 'Role'),
+                  }[key]}
+                </Th>
+              ))}
+              <Th>{tr('adminUsers.table.password', 'Password')}</Th>
+              <Th>{tr('adminUsers.table.delete', 'Delete')}</Th>
             </tr>
-          </thead>
-          <tbody>
+          </TableHead>
+          <TableBody divided={false}>
             {pagedRows.map((u, idx) => {
               const isUpdating = updateRoleMutation.isPending && updateRoleMutation.variables?.userId === u.id
               const isResetting = resetPasswordMutation.isPending && resetPasswordMutation.variables?.userId === u.id
@@ -538,133 +515,110 @@ export default function AdminUsers() {
                   key={u.id}
                   data-testid={`user-row-${u.email ?? u.id}`}
                   ref={idx === 0 ? firstRowRef : undefined}
-                  className={`border-t border-slate-700 text-slate-200 ${isPending ? 'bg-amber-950/10' : ''}`}
+                  className={`border-t border-stroke-neutral-subtle text-fg-neutral ${isPending ? 'bg-bg-warning-deep/10' : ''}`}
                 >
                   <td className="px-4 py-3">
-                    <button
-                      type="button"
+                    <Avatar letter={u.name} size={24} className="mr-2 align-middle" />
+                    <LinkButton
+                      tone="neutral"
                       data-testid={`user-detail-${u.email ?? u.id}`}
                       onClick={() => openDetail(u)}
-                      className="text-left link-button text-slate-100"
+                      className="text-fg-neutral text-left"
                       title={tr('adminUsers.viewDetail', 'View details')}
                     >
                       {u.name}
-                    </button>
+                    </LinkButton>
                     {isPending && (
-                      <span className="badge badge-warning ml-2">
+                      <Badge tone="warning" className="ml-2">
                         {tr('adminUsers.pendingBadge', 'Pending')}
-                      </span>
+                      </Badge>
                     )}
                     {u.dormant_locked_at ? (
-                      <span
-                        className="badge badge-error ml-2"
+                      <Badge
+                        tone="critical"
+                        className="ml-2"
                         data-testid="user-dormant-badge"
                         title={tr('adminUsers.lastLogin', 'Last login {{when}}', { when: u.last_login_at ? formatTime(u.last_login_at) : tr('adminUsers.neverLoggedIn', 'never signed in') })}
                       >
                         {tr('adminUsers.dormantBadge', 'Dormant lock')}
-                      </span>
+                      </Badge>
                     ) : isLocked(u) ? (
-                      <span className="badge badge-warning ml-2" data-testid="user-locked-badge">
+                      <Badge tone="warning" className="ml-2" data-testid="user-locked-badge">
                         {tr('adminUsers.lockedBadge', 'Locked')}
-                      </span>
+                      </Badge>
                     ) : null}
                   </td>
                   <td className="px-4 py-3">{u.email ?? '-'}</td>
-                  <td className="px-4 py-3 text-slate-400">{u.team || '-'}</td>
+                  <td className="px-4 py-3 text-fg-neutral-muted">{u.team || '-'}</td>
                   <td className="px-4 py-3">
-                    <div
-                      className="relative inline-block"
-                      ref={(el) => {
-                        if (isOpen) roleDropdownRef.current = el
+                    <ActionButton
+                      size="xsmall"
+                      ref={isOpen ? roleAnchorRef : undefined}
+                      data-testid={`user-role-${u.email ?? u.id}`}
+                      loading={isUpdating}
+                      disabled={isUpdating || isBlocked}
+                      onClick={(e) => {
+                        roleAnchorRef.current = e.currentTarget
+                        setOpenRoleDropdownUserId((prev) => (prev === u.id ? null : u.id))
                       }}
+                      className="w-32 inline-flex items-center justify-between gap-2"
+                      aria-haspopup="menu"
+                      aria-expanded={isOpen}
+                      suffixIcon={<ChevronDown className={`w-4 h-4 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />}
                     >
-                      <button
-                        type="button"
-                        data-testid={`user-role-${u.email ?? u.id}`}
-                        disabled={isUpdating || isBlocked}
-                        onClick={(e) => {
-                          // the table scrolls inside its card: near its bottom the menu opens upward, where it is not cut off
-                          const table = bodyRef.current?.getBoundingClientRect()
-                          setRoleMenuUp(!!table && roleMenuOpensUp(table.bottom, e.currentTarget.getBoundingClientRect().bottom))
-                          setOpenRoleDropdownUserId((prev) => (prev === u.id ? null : u.id))
-                        }}
-                        className="btn-row w-32 inline-flex items-center justify-between gap-2"
-                        aria-haspopup="menu"
-                        aria-expanded={isOpen}
-                      >
-                        <span className="truncate">
-                          {currentRoleName}
-                        </span>
-                        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />
-                      </button>
+                      <span className="truncate">{currentRoleName}</span>
+                    </ActionButton>
 
-                      {isOpen && (
-                        <div
-                          role="menu"
-                          data-placement={roleMenuUp ? 'up' : 'down'}
-                          className={`absolute right-0 ${roleMenuUp ? 'bottom-full mb-2' : 'mt-2'} w-32 menu z-50`}
-                        >
-                          {/* Inline row dropdown sets the GLOBAL role → account
-                              level only (Admin/Member/Pending). Read/Write are
-                              granted per-cluster, not here. */}
-                          {roles
-                            .filter((r) => ['Admin', 'Member', 'Pending'].includes(r.name))
-                            .map((role) => {
-                            const isSelected = currentRoleId === role.id
-                            return (
-                              <button
-                                key={role.id}
-                                type="button"
-                                role="menuitem"
-                                data-testid={`user-role-option-${role.name}`}
-                                onClick={() => {
-                                  setOpenRoleDropdownUserId(null)
-                                  if (role.id === currentRoleId) return
-                                  setRoleDrafts((prev) => ({ ...prev, [u.id]: role.id }))
-                                  updateRoleMutation.mutate({ userId: u.id, roleId: role.id })
-                                }}
-                                className={`menu-item ${isSelected ? 'font-bold' : ''}`}
-                              >
-                                <span className="flex-1 text-left">
-                                  {role.name}
-                                </span>
-                                {isSelected && <Check className="w-4 h-4 text-primary-400 shrink-0" />}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
+                    {isOpen && (
+                      <Menu aria-label={tr('adminUsers.table.role', 'Role')} anchorRef={roleAnchorRef} align="end" className="w-32 min-w-0" onClose={closeRoleDropdown}>
+                        {/* Inline row dropdown sets the GLOBAL role → account
+                            level only (Admin/Member/Pending). Read/Write are
+                            granted per-cluster, not here. */}
+                        {roles
+                          .filter((r) => ['Admin', 'Member', 'Pending'].includes(r.name))
+                          .map((role) => (
+                            <MenuItem
+                              key={role.id}
+                              testId={`user-role-option-${role.name}`}
+                              checked={currentRoleId === role.id}
+                              onSelect={() => {
+                                if (role.id === currentRoleId) return
+                                setRoleDrafts((prev) => ({ ...prev, [u.id]: role.id }))
+                                updateRoleMutation.mutate({ userId: u.id, roleId: role.id })
+                              }}
+                            >
+                              {role.name}
+                            </MenuItem>
+                          ))}
+                      </Menu>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     {passwordResetOffered(u) ? (
-                    <button
-                      type="button"
+                    <ActionButton
+                      size="xsmall"
+                      loading={isResetting}
                       disabled={isResetting || isBlocked}
                       onClick={async () => {
                         const targetLabel = u.email ?? u.name
                         const ok = await confirm({
                           title: tr('adminUsers.resetPasswordTitle', 'Issue temporary password'),
-                          message: tr('adminUsers.resetPasswordConfirm', 'Generate a new random password?\n\nTarget: {{target}}', { target: targetLabel }),
-                          confirmLabel: tr('adminUsers.reset', 'Reset PW'),
+                          message: tr('adminUsers.resetPasswordConfirm', 'Generate a new temporary password?\n\nTarget: {{target}}\n\n* The password will be shown only once: copy and share it with the user.', { target: targetLabel }),
+                          confirmLabel: tr('adminUsers.reset', 'Reset password'),
                         })
                         if (!ok) return
                         resetPasswordMutation.mutate({ userId: u.id, targetLabel })
                       }}
-                      className="btn-row inline-flex items-center gap-1.5 whitespace-nowrap"
-                      title={tr('adminUsers.resetPasswordTitle', 'Reset to random password')}
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                      title={tr('adminUsers.resetPasswordTitle', 'Issue temporary password')}
                       data-testid="user-reset-password"
+                      prefixIcon={<RotateCcw className="w-3.5 h-3.5" />}
                     >
-                      <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-                      <span>
-                        {isResetting
-                          ? tr('adminUsers.resetting', 'Resetting...')
-                          : tr('adminUsers.reset', 'Reset PW')}
-                      </span>
-                    </button>
+                      <span>{tr('adminUsers.reset', 'Reset password')}</span>
+                    </ActionButton>
                     ) : (
                       <span
-                        className="text-xs text-notice-text-muted"
+                        className="text-xs text-fg-neutral-subtle"
                         title={tr('adminUsers.resetPasswordSso', 'This account signs in with single sign-on and has no password to reset.')}
                         data-testid="user-reset-password-sso"
                       >
@@ -672,8 +626,9 @@ export default function AdminUsers() {
                       </span>
                     )}
                     {isLocked(u) && (
-                      <button
-                        type="button"
+                      <ActionButton
+                        size="xsmall"
+                        loading={unlockMutation.isPending && unlockMutation.variables?.userId === u.id}
                         disabled={isBlocked || (unlockMutation.isPending && unlockMutation.variables?.userId === u.id)}
                         onClick={async () => {
                           const ok = await confirm({
@@ -685,27 +640,25 @@ export default function AdminUsers() {
                           unlockMutation.mutate({ userId: u.id })
                         }}
                         data-testid="user-unlock"
-                        className="btn-row ml-2 inline-flex items-center gap-1.5"
+                        className="ml-2 inline-flex items-center gap-1.5"
                         title={tr('adminUsers.unlockTitle', 'Clear the dormant lock and the password lock')}
+                        prefixIcon={<Unlock className="w-3.5 h-3.5" />}
                       >
-                        <Unlock className="w-3.5 h-3.5 text-yellow-300" />
-                        <span>
-                          {unlockMutation.isPending && unlockMutation.variables?.userId === u.id
-                            ? tr('adminUsers.unlocking', 'Unlocking...')
-                            : tr('adminUsers.unlock', 'Unlock')}
-                        </span>
-                      </button>
+                        <span>{tr('adminUsers.unlock', 'Unlock')}</span>
+                      </ActionButton>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     {isSelf ? (
-                      <span className="text-xs text-slate-400" title={tr('adminUsers.deleteSelfBlocked', 'You cannot delete your own account.')} data-testid="admin-users-self">
+                      <span className="text-xs text-fg-neutral-muted" title={tr('adminUsers.deleteSelfBlocked', 'You cannot delete your own account.')} data-testid="admin-users-self">
                         {tr('adminUsers.selfAccount', 'Your account')}
                       </span>
                     ) : (
-                    <button
-                      type="button"
+                    <ActionButton
+                      variant="criticalWeak"
+                      size="xsmall"
                       data-testid={`user-delete-${u.email ?? u.id}`}
+                      loading={isDeleting}
                       disabled={isDeleting || isBlocked}
                       onClick={async () => {
                         const ok = await confirm({
@@ -717,23 +670,20 @@ export default function AdminUsers() {
                         if (!ok) return
                         deleteUserMutation.mutate({ userId: u.id })
                       }}
-                      className="btn-row-danger"
                       title={tr('adminUsers.deleteTitle', 'Delete user')}
+                      prefixIcon={<Trash2 className="w-3.5 h-3.5" />}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>
-                        {isDeleting ? tr('adminUsers.deleting', 'Deleting...') : tr('adminUsers.delete', 'Delete')}
-                      </span>
-                    </button>
+                      <span>{tr('adminUsers.delete', 'Delete')}</span>
+                    </ActionButton>
                     )}
                   </td>
                 </tr>
               )
             })}
             {filteredRows.length === 0 && <TableEmptyRow colSpan={USER_COLUMNS} resource="admin-users" searching={!!query} />}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedRows.length} columnCount={USER_COLUMNS} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedRows.length} columnCount={USER_COLUMNS} />
+        </Table>
         </div>
         <ListPager
           columnsId="admin/users"
@@ -744,7 +694,7 @@ export default function AdminUsers() {
           onPageChange={setPage}
           testId="admin-users-pager"
         />
-      </div>
+      </Card>
 
       {/* User detail modal */}
       <UserDetailModal
@@ -766,238 +716,184 @@ export default function AdminUsers() {
 
       {/* Pending approval modal */}
       {pendingModalOpen && (
-        <ModalOverlay onClose={() => setPendingModalOpen(false)}>
-          <div
-            className="dialog relative w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto p-6"
-            role="dialog"
-            aria-modal="true"
-            data-testid="admin-users-pending-window"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 pr-10">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/10 border border-amber-500/20">
-                <Clock className="h-5 w-5 text-amber-400" />
-              </div>
-              <div>
-                <h2 className="dialog-title">
-                  {tr('adminUsers.pendingModal.title', 'Pending approval')}
-                </h2>
-                <p className="text-sm text-slate-400">
-                  {tr('adminUsers.pendingModal.subtitle', 'Select users to approve and assign a role.')}
-                </p>
-              </div>
-            </div>
-
-            {pendingRows.length === 0 ? (
-              <div className="state mt-6">
-                {tr('adminUsers.pendingModal.empty', 'No pending users.')}
-              </div>
-            ) : (
-              <>
-                <div className="search-field mt-5">
-                  <Search />
-                  <input
-                    type="text"
-                    value={pendingSearch}
-                    onChange={(e) => setPendingSearch(e.target.value)}
-                    placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
-                    aria-label={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
-                    data-testid="admin-users-pending-search"
-                    className="field"
-                  />
-                </div>
-                <div className="editor-frame mt-3 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-800 text-slate-400">
-                      <tr className="text-left text-slate-300">
-                        <th className="px-3 py-2.5 w-10">
-                          <input
-                            type="checkbox"
-                            checked={allPendingSelected(pendingSelectedIds, pendingSearching ? pendingFoundIds : pendingIds)}
-                            onChange={toggleAllPending}
-                            title={selectAllLabel}
-                            aria-label={selectAllLabel}
-                            data-testid="admin-users-pending-select-all"
-                            className="h-4 w-4"
-                          />
-                        </th>
-                        <th className="px-3 py-2.5">{tr('adminUsers.table.name', 'Name')}</th>
-                        <th className="px-3 py-2.5">{tr('adminUsers.table.email', 'Email')}</th>
-                        <th className="px-3 py-2.5">{tr('adminUsers.form.team', 'Team')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pendingPageRows.map((u) => {
-                        const isChecked = pendingSelectedIds.has(u.id)
-                        return (
-                          <tr
-                            key={u.id}
-                            className={`border-t border-slate-700 text-slate-200 cursor-pointer hover:bg-slate-800/50 ${isChecked ? 'bg-primary-950/20' : ''}`}
-                            onClick={() => togglePendingSelect(u.id)}
-                            data-testid="admin-users-pending-row"
-                          >
-                            <td className="px-3 py-2.5">
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => togglePendingSelect(u.id)}
-                                onClick={(e) => e.stopPropagation()}
-                                aria-label={tr('adminUsers.bulk.selectAccount', 'Select {{account}}', { account: pendingAccountName(u) })}
-                                className="h-4 w-4"
-                              />
-                            </td>
-                            <td className="px-3 py-2.5">{u.name}</td>
-                            <td className="px-3 py-2.5 text-slate-400">{u.email ?? '-'}</td>
-                            <td className="px-3 py-2.5 text-slate-500">{u.team ?? '-'}</td>
-                          </tr>
-                        )
-                      })}
-                      {pendingFound.length === 0 && (
-                        <tr data-testid="admin-users-pending-no-results">
-                          <td colSpan={4} className="px-3 py-6 text-center text-slate-400">{tr('common.noSearchResults', 'No results found.')}</td>
+        <Dialog
+          onClose={() => setPendingModalOpen(false)}
+          testId="admin-users-pending-window"
+          body="scroll"
+          icon={<Clock className="h-5 w-5 shrink-0 text-fg-warning" />}
+          size="mdl"
+          title={tr('adminUsers.pendingModal.title', 'Pending approval')}
+          subtitle={tr('adminUsers.pendingModal.subtitle', 'Select users to approve and assign a role.')}
+          footerStart={pendingRows.length > 0 && pendingSelectedIds.size > 0 ? (
+            <span className="text-xs" data-testid="admin-users-pending-chosen">
+              {tr('adminUsers.bulk.selectedEveryPage', '{{count}} selected, on every page', { count: pendingSelectedIds.size })}
+            </span>
+          ) : undefined}
+          footer={pendingRows.length > 0 ? (
+            /* Approving a pending user sets the GLOBAL account level.
+               Member = approved (access via per-cluster grants); Admin =
+               global superuser. Cluster Read/Write is granted separately. */
+            <>
+              <ActionButton
+                variant="brandSolid"
+                size="small"
+                onClick={() => handlePendingBulkApprove('Member')}
+                disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
+              >
+                {tr('adminUsers.bulk.approveMember', 'Approve as Member')}
+              </ActionButton>
+              <ActionButton
+                size="small"
+                onClick={() => handlePendingBulkApprove('Admin')}
+                disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
+              >
+                {tr('adminUsers.bulk.approveAdmin', 'Approve as Admin')}
+              </ActionButton>
+            </>
+          ) : null}
+        >
+          {pendingRows.length === 0 ? (
+            <ResultSection size="small" title={tr('adminUsers.pendingModal.empty', 'No pending users.')} />
+          ) : (
+            <>
+              <SearchInput
+                data-initial-focus
+                value={pendingSearch}
+                onValueChange={setPendingSearch}
+                placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team…')}
+                aria-label={tr('adminUsers.searchPlaceholder', 'Search by name, email or team…')}
+                data-testid="admin-users-pending-search"
+              />
+              <EditorFrame className="mt-3 overflow-x-auto">
+                <Table size="dense" className="!text-sm leading-4 [&_tr>*]:py-2.5">
+                  <TableHead>
+                    <tr>
+                      <Th width={40}>
+                        <Checkbox
+                          checked={allPendingSelected(pendingSelectedIds, pendingSearching ? pendingFoundIds : pendingIds)}
+                          onCheckedChange={toggleAllPending}
+                          title={selectAllLabel}
+                          aria-label={selectAllLabel}
+                          data-testid="admin-users-pending-select-all"
+                        />
+                      </Th>
+                      <Th>{tr('adminUsers.table.name', 'Name')}</Th>
+                      <Th>{tr('adminUsers.table.email', 'Email')}</Th>
+                      <Th>{tr('adminUsers.form.team', 'Team')}</Th>
+                    </tr>
+                  </TableHead>
+                  <TableBody divided={false}>
+                    {pendingPageRows.map((u) => {
+                      const isChecked = pendingSelectedIds.has(u.id)
+                      return (
+                        <tr
+                          key={u.id}
+                          className="border-t border-stroke-neutral-subtle text-fg-neutral cursor-pointer hover:bg-bg-layer-default/50"
+                          onClick={() => togglePendingSelect(u.id)}
+                          data-testid="admin-users-pending-row"
+                        >
+                          <Td>
+                            <Checkbox
+                              checked={isChecked}
+                              onCheckedChange={() => togglePendingSelect(u.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={tr('adminUsers.bulk.selectAccount', 'Select {{account}}', { account: pendingAccountName(u) })}
+                            />
+                          </Td>
+                          <Td>{u.name}</Td>
+                          <Td className="text-fg-neutral-muted">{u.email ?? '-'}</Td>
+                          <Td className="text-fg-neutral-subtle">{u.team ?? '-'}</Td>
                         </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <div data-testid="admin-users-pending-pages">{pendingNav}</div>
+                      )
+                    })}
+                    {pendingFound.length === 0 && (
+                      <tr data-testid="admin-users-pending-no-results">
+                        <td colSpan={4} className="px-3 py-6 text-center text-fg-neutral-muted">{tr('common.noSearchResults', 'No results found.')}</td>
+                      </tr>
+                    )}
+                  </TableBody>
+                </Table>
+              </EditorFrame>
+              <div data-testid="admin-users-pending-pages">{pendingNav}</div>
 
-                {actionError && (
-                  <div className="callout callout-critical mt-4 block" role="alert" data-testid="admin-users-bulk-error">
-                    {actionError}
-                  </div>
-                )}
-
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  {pendingSelectedIds.size > 0 && (
-                    <span className="text-xs text-slate-400" data-testid="admin-users-pending-chosen">
-                      {tr('adminUsers.bulk.selectedEveryPage', '{{count}} selected, on every page', { count: pendingSelectedIds.size })}
-                    </span>
-                  )}
-                  <div className="flex-1" />
-                  {/* Approving a pending user sets the GLOBAL account level.
-                      Member = approved (access via per-cluster grants); Admin =
-                      global superuser. Cluster Read/Write is granted separately. */}
-                  <button
-                    type="button"
-                    onClick={() => handlePendingBulkApprove('Member')}
-                    disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
-                    className="btn btn-primary btn-small"
-                  >
-                    {tr('adminUsers.bulk.approveMember', 'Approve as Member')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePendingBulkApprove('Admin')}
-                    disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
-                    className="btn btn-secondary btn-small"
-                  >
-                    {tr('adminUsers.bulk.approveAdmin', 'Approve as Admin')}
-                  </button>
-                </div>
-              </>
-            )}
-
-            <DialogClose onClose={() => setPendingModalOpen(false)} />
-          </div>
-        </ModalOverlay>
+              {actionError && (
+                <Callout tone="critical" className="mt-4" role="alert" data-testid="admin-users-bulk-error">
+                  {actionError}
+                </Callout>
+              )}
+            </>
+          )}
+        </Dialog>
       )}
 
       {/* Bulk upload modal */}
       {bulkUploadModalOpen && (
-        <ModalOverlay onClose={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }}>
-          <div
-            className="dialog relative w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto p-6"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="dialog-title pr-10">
-              {tr('adminUsers.bulkUploadTitle', 'Bulk upload users')}
-            </h2>
-            <p className="mt-1 text-sm text-slate-400">
-              {tr('adminUsers.bulkUploadDesc', 'Download the CSV template, fill in user data, and upload it.')}
-            </p>
+        <Dialog
+          size="smd"
+          onClose={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }}
+          body="scroll"
+          title={tr('adminUsers.bulkUploadTitle', 'Bulk upload users')}
+          subtitle={tr('adminUsers.bulkUploadDesc', 'Download the CSV template, fill in user data, and upload it.')}
+          footer={
+            <ActionButton size="small" className="hit-area-40" onClick={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }}>
+              {tr('adminUsers.form.cancel', 'Cancel')}
+            </ActionButton>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3 border-b border-stroke-neutral-muted py-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-bg-neutral-weak text-xs font-medium text-fg-neutral-muted">1</span>
+              <span className="flex-1 text-sm text-fg-neutral">{tr('adminUsers.bulkStep1', 'Download CSV template')}</span>
+              <ActionButton size="small" data-initial-focus onClick={downloadCsvTemplate} prefixIcon={<Download className="w-3.5 h-3.5" />}>
+                {tr('adminUsers.bulkDownload', 'Download')}
+              </ActionButton>
+            </div>
 
-            <div className="mt-5 space-y-4">
-              <div className="flex flex-wrap items-center gap-3 border-b border-hairline py-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-medium text-slate-300">1</span>
-                <span className="flex-1 text-sm text-slate-300">{tr('adminUsers.bulkStep1', 'Download CSV template')}</span>
-                <button
-                  type="button"
-                  onClick={downloadCsvTemplate}
-                  className="btn btn-secondary btn-small inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {tr('adminUsers.bulkDownload', 'Download')}
-                </button>
-              </div>
+            <div className="flex flex-wrap items-center gap-3 border-b border-stroke-neutral-muted py-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-bg-neutral-weak text-xs font-medium text-fg-neutral-muted">2</span>
+              <span className="flex-1 text-sm text-fg-neutral">{tr('adminUsers.bulkStep2', 'Upload filled CSV file')}</span>
+              <FilePicker
+                kind="csv"
+                variant="button"
+                primary
+                loading={bulkCreateMutation.isPending}
+                onFile={handleFileUpload}
+                label={tr('adminUsers.bulkUploadBtn', 'Upload')}
+              />
+            </div>
 
-              <div className="flex flex-wrap items-center gap-3 border-b border-hairline py-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-medium text-slate-300">2</span>
-                <span className="flex-1 text-sm text-slate-300">{tr('adminUsers.bulkStep2', 'Upload filled CSV file')}</span>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  disabled={bulkCreateMutation.isPending}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="btn btn-primary btn-small inline-flex items-center justify-center gap-1.5"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  {bulkCreateMutation.isPending
-                    ? tr('adminUsers.bulkUploading', 'Uploading...')
-                    : tr('adminUsers.bulkUploadBtn', 'Upload')}
-                </button>
-              </div>
+            <Box>
+              <p className="text-xs text-fg-neutral-subtle mb-1">{tr('adminUsers.bulkFormat', 'CSV format:')}</p>
+              <code className="text-xs text-fg-neutral-muted break-all" data-testid="admin-users-bulk-format">{BULK_CSV_HEADER}</code>
+            </Box>
 
-              <div className="box px-4 py-3">
-                <p className="text-xs text-slate-500 mb-1">{tr('adminUsers.bulkFormat', 'CSV format:')}</p>
-                <code className="text-xs text-slate-400 break-all" data-testid="admin-users-bulk-format">{BULK_CSV_HEADER}</code>
-              </div>
-
-              {bulkUploadResult && (
-                <div className="space-y-2">
-                  {bulkUploadResult.created.length > 0 && (
-                    <div className="callout callout-positive block">
-                      {tr('adminUsers.bulkCreated', '{{count}} users created.', { count: bulkUploadResult.created.length })}
-                    </div>
-                  )}
-                  {bulkUploadResult.failed.length > 0 && (
-                    <div className="callout callout-critical space-y-1 block" role="alert" data-testid="admin-users-bulk-create-failed">
+            {bulkUploadResult && (
+              <div className="space-y-2">
+                {bulkUploadResult.created.length > 0 && (
+                  <Callout tone="positive">
+                    {tr('adminUsers.bulkCreated', 'Created {{count}} users.', { count: bulkUploadResult.created.length })}
+                  </Callout>
+                )}
+                {bulkUploadResult.failed.length > 0 && (
+                  <Callout tone="critical" role="alert" data-testid="admin-users-bulk-create-failed">
+                    <div className="space-y-1">
                       <div className="font-medium">{bulkCreateSummary(t, bulkUploadResult.total, bulkUploadResult.failed.length)}</div>
                       {bulkFailureRows.map((row, i) => (
                         <div key={i} data-testid="admin-users-bulk-create-failed-row">{row}</div>
                       ))}
                       <div data-testid="admin-users-bulk-create-failed-pages">{bulkFailureNav}</div>
                     </div>
-                  )}
-                  {bulkUploadResult.error && (
-                    <div className="callout callout-critical block" role="alert" data-testid="admin-users-bulk-create-error">
-                      {bulkUploadResult.error}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }}
-                className={modalButton.cancel}
-              >
-                {tr('adminUsers.form.cancel', 'Cancel')}
-              </button>
-            </div>
-            <DialogClose onClose={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }} />
+                  </Callout>
+                )}
+                {bulkUploadResult.error && (
+                  <Callout tone="critical" role="alert" data-testid="admin-users-bulk-create-error">
+                    {bulkUploadResult.error}
+                  </Callout>
+                )}
+              </div>
+            )}
           </div>
-        </ModalOverlay>
+        </Dialog>
       )}
 
       <CreateUserModal
@@ -1018,85 +914,65 @@ export default function AdminUsers() {
 
       {/* Reset password result modal — 1회용 평문 비밀번호 표시 */}
       {resetResult && (
-        <ModalOverlay onClose={closeResetResult}>
-          <div
-            className="dialog relative w-full max-w-md p-6"
-            role="dialog"
-            aria-modal="true"
-            data-testid="reset-password-result"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3 mb-4 pr-10">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-700/60 border border-slate-600">
-                <KeyRound className="h-5 w-5 text-slate-300" />
-              </div>
-              <div>
-                <h2 className="dialog-title">
-                  {tr('adminUsers.resetResult.title', 'Password reset')}
-                </h2>
-                <p className="text-xs text-slate-400 break-all">
-                  {tr('adminUsers.resetResult.target', 'Target: {{target}}', { target: resetResult.targetLabel })}
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-400 mb-2">
-              {tr(
-                'adminUsers.resetResult.warning',
-                'Copy this temporary password now — it will not be shown again. Ask the user to change it after signing in.',
-              )}
+        <Dialog
+          onClose={closeResetResult}
+          size="sm"
+          testId="reset-password-result"
+          body="scroll"
+          icon={<KeyRound className="h-5 w-5 shrink-0 text-fg-neutral-muted" />}
+          title={tr('adminUsers.resetResult.title', 'Password reset')}
+          subtitle={tr('adminUsers.resetResult.target', 'Target: {{target}}', { target: resetResult.targetLabel })}
+          footer={
+            <ActionButton variant="brandSolid" size="small" onClick={closeResetResult} data-testid="reset-password-done">
+              {resetResult.self
+                ? tr('adminUsers.resetResult.signIn', 'Sign in again')
+                : tr('adminUsers.resetResult.close', 'Close')}
+            </ActionButton>
+          }
+        >
+          <p className="text-xs text-fg-neutral-muted mb-2">
+            {tr(
+              'adminUsers.resetResult.warning',
+              'Copy this temporary password now. It will not be shown again. Ask the user to change it after signing in.',
+            )}
+          </p>
+          {resetResult.self && (
+            <p className="text-xs text-fg-warning-contrast mb-2" data-testid="reset-password-self">
+              {tr('adminUsers.resetResult.self', 'This is your own account: closing this window signs you out. Sign in again with this password.')}
             </p>
-            {resetResult.self && (
-              <p className="text-xs text-amber-300 mb-2" data-testid="reset-password-self">
-                {tr('adminUsers.resetResult.self', 'This is your own account: closing this window signs you out. Sign in again with this password.')}
-              </p>
-            )}
+          )}
 
-            <div className="callout flex items-center gap-2 px-3 py-2">
-              <code className="flex-1 font-mono text-sm text-amber-300 break-all" data-testid="reset-password-value">
-                {resetResult.password}
-              </code>
-              <button
-                type="button"
-                onClick={async () => {
-                  const ok = await copyText(resetResult.password)
-                  setResetCopyFailed(!ok)
-                  if (!ok) return
-                  // Copied stays on the button while the window shows this password
-                  setResetCopied(true)
-                }}
-                className="btn-row inline-flex items-center gap-1"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {resetCopied
-                  ? tr('adminUsers.resetResult.copied', 'Copied')
-                  : tr('adminUsers.resetResult.copy', 'Copy')}
-              </button>
-            </div>
-            {resetCopyFailed && (
-              <p role="alert" data-testid="reset-password-copy-failed" className="mt-2 text-xs text-red-400">
-                {tr('common.copyFailed', 'Not copied: the browser did not take it. Select the text and copy it yourself.')}
-              </p>
-            )}
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={closeResetResult}
-                className="btn btn-primary text-sm"
-                data-testid="reset-password-done"
-              >
-                {resetResult.self
-                  ? tr('adminUsers.resetResult.signIn', 'Done — sign in again')
-                  : tr('adminUsers.resetResult.close', 'Done')}
-              </button>
-            </div>
-            <DialogClose onClose={closeResetResult} />
-          </div>
-        </ModalOverlay>
+          <Box padding="sm" className="flex items-center gap-2">
+            <code className="flex-1 font-mono text-sm text-fg-warning-contrast break-all" data-testid="reset-password-value">
+              {resetResult.password}
+            </code>
+            <ActionButton
+              size="xsmall"
+              data-initial-focus
+              onClick={async () => {
+                const ok = await copyText(resetResult.password)
+                setResetCopyFailed(!ok)
+                if (!ok) return
+                // Copied stays on the button while the window shows this password
+                setResetCopied(true)
+              }}
+              className="inline-flex items-center gap-1"
+              prefixIcon={<Copy className="h-3.5 w-3.5" />}
+            >
+              {resetCopied
+                ? tr('adminUsers.resetResult.copied', 'Copied')
+                : tr('adminUsers.resetResult.copy', 'Copy')}
+            </ActionButton>
+          </Box>
+          {resetCopyFailed && (
+            <p role="alert" data-testid="reset-password-copy-failed" className="mt-2 text-xs text-fg-critical">
+              {tr('common.copyFailed', 'Not copied: the browser did not take it. Select the text and copy it yourself.')}
+            </p>
+          )}
+        </Dialog>
       )}
 
       <ReauthModal open={reauthModalOpen} tr={tr} />
-    </div>
+    </PageShell>
   )
 }

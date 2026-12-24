@@ -14,7 +14,7 @@ import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   markEffectiveDefault,
   parseAgeSeconds,
@@ -24,6 +24,9 @@ import { applyStorageClassWatchEvent } from './storageclasses/storageClassWatchN
 import { StorageClassFilters } from './storageclasses/StorageClassFilters'
 import { StorageClassTable } from './storageclasses/StorageClassTable'
 import { countsOf } from '@/utils/listCounts'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
 
 export default function StorageClasses() {
   const queryClient = useQueryClient()
@@ -196,65 +199,46 @@ allowVolumeExpansion: true
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('storageclasses.title', 'StorageClasses')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('storageclasses.subtitle', 'Inspect and manage StorageClasses across the cluster.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('storageclasses.title', 'StorageClasses')}
+        description={tr('storageclasses.subtitle', 'Inspect and manage StorageClasses across the cluster.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('storageclasses.create', 'Create StorageClass')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('storageclasses.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('storageclasses.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('storageclasses.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <StorageClassFilters
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
-        searchPlaceholder={tr('storageclasses.searchPlaceholder', 'Search StorageClasses by name, provisioner, reclaim policy, binding mode, parameter or mount option...')}
+        searchPlaceholder={tr('storageclasses.searchPlaceholder', 'Search StorageClasses by name, provisioner, reclaim policy, binding mode, parameter or mount option…')}
       />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('storageclasses.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('storageclasses.stats.default', 'Default')}</p>
-          <p className="stat-value">{cards.defaults}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('storageclasses.stats.expandable', 'Expandable')}</p>
-          <p className="stat-value">{cards.expandable}</p>
-        </div>
-        <div className="stat">
-          {/* the longest label of the four: it takes a second line on a narrow screen instead of running past its card */}
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('storageclasses.stats.waitForFirstConsumer', 'WaitForFirstConsumer')}</p>
-          <p className="stat-value">{cards.waitForFirstConsumer}</p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+        <Stat className="whitespace-nowrap" label={tr('storageclasses.stats.total', 'Total')} value={cards.total} />
+        <Stat className="whitespace-nowrap" label={tr('storageclasses.stats.default', 'Default')} value={cards.defaults} />
+        <Stat className="whitespace-nowrap" label={tr('storageclasses.stats.expandable', 'Expandable')} value={cards.expandable} />
+        {/* the longest label of the four: it takes a second line on a narrow screen instead of running past its card */}
+        <Stat className="break-words" label={tr('storageclasses.stats.waitForFirstConsumer', 'Binding mode: WaitForFirstConsumer')} value={cards.waitForFirstConsumer} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('storageclasses.matchCount', '{{count}} storage class{{suffix}} match.', {
             count: filteredStorageClasses.length,
             suffix: filteredStorageClasses.length === 1 ? '' : 'es',

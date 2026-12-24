@@ -32,14 +32,14 @@ function SloBody({ r, objective }: { r: SloResult & { availability: number; rema
     <div className="flex h-full min-h-0 flex-col justify-center gap-2" data-testid="slo-panel" data-state={state} data-remaining={r.remaining}>
       <div className="flex items-baseline gap-2">
         <span className="text-3xl font-semibold" style={{ color }} data-testid="slo-availability">{pct(r.availability, 3)}%</span>
-        <span className="text-xs text-slate-400">{t('dashboards.slo.availability')} · {t('dashboards.slo.objective', { objective })}</span>
+        <span className="text-xs text-fg-neutral-muted">{t('dashboards.slo.availability')} · {t('dashboards.slo.objective', { objective })}</span>
       </div>
       <div role="img" aria-label={summary} data-testid="slo-budget">
-        <div className="h-2 w-full rounded bg-slate-700"><div className="h-2 rounded" style={{ width: `${left * 100}%`, background: color }} /></div>
-        <p className="pt-1 text-xs text-slate-300">{t('dashboards.slo.budget')}: {pct(r.remaining * 100, 1)}% {state !== 'ok' && <span data-testid="slo-mark">{state === 'crit' ? '×' : '!'}</span>}</p>
+        <div className="h-2 w-full rounded bg-bg-neutral-weak"><div className="h-2 rounded" style={{ width: `${left * 100}%`, background: color }} /></div>
+        <p className="pt-1 text-xs text-fg-neutral">{t('dashboards.slo.budget')}: {pct(r.remaining * 100, 1)}% {state !== 'ok' && <span data-testid="slo-mark">{state === 'crit' ? '×' : '!'}</span>}</p>
       </div>
-      <p className="text-xs text-slate-400" data-testid="slo-burn">{t('dashboards.slo.burn', { burn: pct(r.burn, 2) })}</p>
-      <p className="text-xs text-slate-400">{t('dashboards.slo.calls', { errors: Math.round(r.errors), total: Math.round(r.total) })}</p>
+      <p className="text-xs text-fg-neutral-muted" data-testid="slo-burn">{t('dashboards.slo.burn', { burn: pct(r.burn, 2) })}</p>
+      <p className="text-xs text-fg-neutral-muted">{t('dashboards.slo.calls', { errors: Math.round(r.errors), total: Math.round(r.total) })}</p>
       <span className="sr-only" data-testid="slo-summary">{summary}, {t(`dashboards.slo.state.${state}`)}</span>
     </div>
   )

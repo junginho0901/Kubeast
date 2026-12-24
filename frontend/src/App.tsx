@@ -8,6 +8,7 @@ import RouteFallback from './components/RouteFallback'
 import Login from './pages/Login'
 import { ClusterProvider } from './contexts/ClusterProvider'
 import ConfirmProvider from './components/ConfirmProvider'
+import SnackbarProvider from './components/ui/Snackbar'
 import { PageContextProvider } from './components/PageContextProvider'
 import { usePermission } from './hooks/usePermission'
 import type { ModuleContract, ModuleRedirect, ModuleRoute } from './modules/contract'
@@ -58,6 +59,7 @@ function App() {
     <BrowserRouter>
       <PageContextProvider>
       <ClusterProvider>
+      <SnackbarProvider>
       <ConfirmProvider>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
@@ -77,6 +79,7 @@ function App() {
           </Routes>
         </Suspense>
       </ConfirmProvider>
+      </SnackbarProvider>
       </ClusterProvider>
       </PageContextProvider>
     </BrowserRouter>

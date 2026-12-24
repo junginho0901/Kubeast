@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare } from '@/components/ui/icons'
+import { FloatingButton } from '@/components/ui/FloatingButton'
 import { chatShortcutNames, isMacPlatform } from '@/hooks/useChatShortcut'
 
 interface ToggleButtonProps {
@@ -25,27 +26,26 @@ export function ToggleButton({ onClick, visible, docked, buttonRef, scrollHidden
   const { t } = useTranslation()
   const shortcut = chatShortcutNames(isMacPlatform())
   return (
-    <button
+    <FloatingButton
       ref={buttonRef}
-      type="button"
+      tone="brand"
       onClick={onClick}
       tabIndex={visible ? 0 : -1}
       aria-hidden={!visible}
+      aria-label={t('floatingChat.openAriaLabel', { defaultValue: 'Open AI Chat' })}
+      aria-keyshortcuts={shortcut.aria}
+      title={t('floatingChat.openTitle', { shortcut: shortcut.label, defaultValue: 'Open AI Chat ({{shortcut}})' })}
+      icon={<MessageSquare className="h-5 w-5" />}
       data-testid="floating-chat-toggle"
-      className={`fixed bottom-6 right-6 z-1300 flex h-[3rem] w-[3rem] items-center justify-center rounded-xl border border-control bg-slate-800 text-primary-400 shadow-sm transition-all duration-200 ease-out motion-reduce:transition-none hover:bg-slate-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400 ${
+      className={`fixed bottom-6 right-6 z-1300 h-[3rem] w-[3rem] transition-all duration-200 ease-out motion-reduce:transition-none ${
         docked ? 'min-[1348px]:right-[756px]' : ''
       } ${
         visible
           ? scrollHidden
             ? 'opacity-0 scale-100 pointer-events-none focus:opacity-100 focus:pointer-events-auto'
-            : 'opacity-100 scale-100 hover:scale-105 motion-reduce:hover:scale-100 pointer-events-auto'
+            : 'opacity-100 scale-100 pointer-events-auto'
           : 'opacity-0 scale-90 pointer-events-none'
       }`}
-      aria-label={t('floatingChat.openAriaLabel', { defaultValue: 'Open AI Chat' })}
-      aria-keyshortcuts={shortcut.aria}
-      title={t('floatingChat.openTitle', { shortcut: shortcut.label, defaultValue: 'Open AI Chat ({{shortcut}})' })}
-    >
-      <MessageSquare className="h-5 w-5" />
-    </button>
+    />
   )
 }

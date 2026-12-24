@@ -1,7 +1,7 @@
 import { useMemo, useState, type MutableRefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/services/api'
-import { AlertCircle, Bot, Check, Loader2, Zap } from 'lucide-react'
+import { AlertCircle, Bot, Check, Zap } from '@/components/ui/icons'
 import {
   PROVIDER_CATALOG,
   getDefaultModel,
@@ -14,7 +14,15 @@ import {
   providerLabel,
   type ProviderDef,
 } from '@/constants/modelCatalog'
-import CustomDropdown, { type DropdownOption } from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Field } from '@/components/ui/Field'
+import { LinkButton } from '@/components/ui/LinkButton'
+import Select, { type SelectOption } from '@/components/ui/Select'
+import { SelectBox, SelectBoxGroup } from '@/components/ui/SelectBox'
+import { TextField } from '@/components/ui/TextField'
 import ClaudeSubscriptionNotice from '@/components/ClaudeSubscriptionNotice'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { useProviderAvailability } from '@/hooks/useProviderAvailability'
@@ -64,7 +72,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
   const keyEnvMissing = keyVariableMissing(currentProviderDef, aiApiKeyEnv)
   const keyEnvRefused = currentProviderDef.needsApiKey && keyVariableRefused(aiApiKeyEnv)
 
-  const modelDropdownOptions: DropdownOption[] = useMemo(
+  const modelDropdownOptions: SelectOption[] = useMemo(
     () =>
       currentProviderDef.models.map((m) => ({
         value: m.name,
@@ -131,83 +139,81 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
     <div className="mx-auto w-full max-w-3xl space-y-8">
       {/* header */}
       <div className="space-y-2">
-        <div className="badge badge-neutral gap-2">
-          <Bot className="h-3.5 w-3.5 text-primary-400" />
+        <Badge icon={<Bot className="text-fg-brand" />}>
           {tr('setup.ai.badge', 'AI configuration')}
-        </div>
-        <h1 className="text-3xl font-semibold">
+        </Badge>
+        <h1 className="text-screen-title">
           {tr('setup.ai.title', 'Configure AI model')}
         </h1>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-fg-neutral-muted">
           {tr('setup.ai.subtitle', 'Select an LLM provider for the AI assistant. You can change this later.')}
         </p>
       </div>
 
       {/* provider grid */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <SelectBoxGroup columns={3}>
         {PROVIDER_CATALOG.map((p) => (
-          <button
+          <SelectBox
             key={p.id}
-            type="button"
-            onClick={() => handleProviderChange(p.id)}
-            data-testid={`setup-provider-${p.id}`}
-            data-chosen={selectedProvider === p.id}
-            className="choice-card p-4 text-left"
-          >
-            <div className={`flex items-center gap-2 text-sm font-semibold ${unavailable[p.id] ? (selectedProvider === p.id ? 'text-slate-200' : 'text-slate-400') : ''}`}>
-              <span className="text-lg">{p.icon}</span>
-              {providerLabel(p, tr)}
-            </div>
-            {unavailable[p.id] && (
-              <div className={`mt-1 text-[10px] ${selectedProvider === p.id ? 'text-slate-200' : 'text-slate-400'}`}>{tr('admin.aiModels.providerNotSetUp', 'Not set up')}</div>
-            )}
-          </button>
+            selected={selectedProvider === p.id}
+            onSelect={() => handleProviderChange(p.id)}
+            testId={`setup-provider-${p.id}`}
+            className="!items-center"
+            media={<span className="text-lg">{p.icon}</span>}
+            title={<span className={`font-bold ${unavailable[p.id] && selectedProvider !== p.id ? 'text-fg-neutral-muted' : ''}`}>{providerLabel(p, tr)}</span>}
+            description={unavailable[p.id] ? tr('admin.aiModels.providerNotSetUp', 'Not set up') : undefined}
+          />
         ))}
-      </div>
+      </SelectBoxGroup>
 
       {/* model config fields */}
-      <div className="card space-y-4">
+      <Card className="space-y-4">
         {currentProviderDef.id === 'claude-code' && <ClaudeSubscriptionNotice unavailableReason={unavailableReason} />}
         {/* model selector — 2-tier dropdown */}
-        <div>
-          <div className="flex items-center justify-between">
-            <label className="field-label">
-              {tr('setup.ai.model', 'Model')}
-            </label>
-            {currentProviderDef.models.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAiCustomModel(!aiCustomModel)
-                  if (aiCustomModel && currentProviderDef.models.length > 0) {
-                    setAiModel(getDefaultModel(currentProviderDef.id))
-                  }
-                }}
-                className="min-h-6 text-xs link-button text-slate-500"
-              >
-                {aiCustomModel ? tr('admin.aiModels.selectFromList', '← Select from list') : tr('admin.aiModels.customModel', 'Custom model name →')}
-              </button>
+        <div className="relative">
+          {currentProviderDef.models.length > 0 && (
+            <LinkButton
+              tone="neutral"
+              size="xs"
+              className="absolute right-0 top-0 min-h-6"
+              onClick={() => {
+                setAiCustomModel(!aiCustomModel)
+                if (aiCustomModel && currentProviderDef.models.length > 0) {
+                  setAiModel(getDefaultModel(currentProviderDef.id))
+                }
+              }}
+            >
+              {aiCustomModel ? tr('admin.aiModels.selectFromList', '← Select from list') : tr('admin.aiModels.customModel', 'Custom model name →')}
+            </LinkButton>
+          )}
+          <Field label={tr('setup.ai.model', 'Model')}>
+            {(ids) => (
+              <>
+                {!aiCustomModel && currentProviderDef.models.length > 0 ? (
+                  <Select
+                    size="large"
+                    id={ids.id}
+                    options={modelDropdownOptions}
+                    value={aiModel}
+                    onChange={setAiModel}
+                    placeholder={tr('admin.aiModels.selectModel', 'Select model')}
+                  />
+                ) : (
+                  <TextField
+                    {...ids}
+                    size="large"
+                    value={aiModel}
+                    onChange={(e) => setAiModel(e.target.value)}
+                    placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
+                    className="w-full"
+                  />
+                )}
+                {currentProviderDef.modelHintKey && (
+                  <p className="text-t1 text-fg-neutral-subtle" data-testid="model-hint">{tr(currentProviderDef.modelHintKey, '')}</p>
+                )}
+              </>
             )}
-          </div>
-          {!aiCustomModel && currentProviderDef.models.length > 0 ? (
-            <CustomDropdown
-              options={modelDropdownOptions}
-              value={aiModel}
-              onChange={setAiModel}
-              placeholder={tr('admin.aiModels.selectModel', 'Select model')}
-            />
-          ) : (
-            <input
-              type="text"
-              value={aiModel}
-              onChange={(e) => setAiModel(e.target.value)}
-              placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
-              className="field login-field w-full"
-            />
-          )}
-          {currentProviderDef.modelHintKey && (
-            <p className="mt-1 text-[10px] text-slate-500" data-testid="model-hint">{tr(currentProviderDef.modelHintKey, '')}</p>
-          )}
+          </Field>
         </div>
 
         {/* tool calling warning */}
@@ -215,10 +221,9 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
           const md = currentProviderDef.models.find((m) => m.name === aiModel)
           if (md && !md.functionCalling) {
             return (
-              <div className="callout callout-warning text-xs flex items-center gap-2">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                {tr('setup.ai.noToolCalling', 'This model does not support tool/function calling. AI assistant features may be limited.')}
-              </div>
+              <Callout tone="warning" className="text-xs" icon={<AlertCircle />}>
+                {tr('setup.ai.noToolCalling', 'This model does not support tool calling (Function Calling).')}
+              </Callout>
             )
           }
           return null
@@ -226,77 +231,80 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
 
         {/* API Key */}
         {currentProviderDef.needsApiKey && (
-          <div>
-            <label className="field-label">
-              {tr('setup.ai.apiKey', 'API key env var')}
-            </label>
-            <input
-              type="text"
-              value={aiApiKeyEnv}
-              onChange={(e) => setAiApiKeyEnv(e.target.value)}
-              placeholder={keyVariablePlaceholder(currentProviderDef)}
-              spellCheck={false}
-              data-testid="setup-key-env"
-              className="field login-field w-full font-mono"
-            />
-            {keyEnvMissing && (
-              <p role="alert" data-testid="setup-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
-                {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
-              </p>
+          <Field
+            label={tr('setup.ai.apiKey', 'API key env var')}
+            hint={tr('setup.ai.apiKeyHint', 'Name of the ai-service environment variable that holds the key (Helm values ai.*ApiKey or a Secret via ai.apiKeysSecret). Keys are never stored in the database.')}
+          >
+            {(ids) => (
+              <>
+                <TextField
+                  {...ids}
+                  size="large"
+                  mono
+                  value={aiApiKeyEnv}
+                  invalid={keyEnvMissing || !!keyEnvRefused}
+                  onChange={(e) => setAiApiKeyEnv(e.target.value)}
+                  placeholder={keyVariablePlaceholder(currentProviderDef)}
+                  spellCheck={false}
+                  data-testid="setup-key-env"
+                  className="w-full"
+                />
+                {keyEnvMissing && (
+                  <p role="alert" data-testid="setup-key-env-missing" className="text-xs text-fg-critical">
+                    {tr('admin.aiModels.apiKeyEnvMissing', 'Enter the name of the env var that holds the API key')}
+                  </p>
+                )}
+                {keyEnvRefused && (
+                  <p role="alert" data-testid="setup-key-env-refused" className="text-xs text-fg-critical">
+                    {tr('admin.aiModels.apiKeyEnvRefused', 'Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).')}
+                  </p>
+                )}
+              </>
             )}
-            {keyEnvRefused && (
-              <p role="alert" data-testid="setup-key-env-refused" className="mt-1 text-xs text-notice-text-failed">
-                {tr('admin.aiModels.apiKeyEnvRefused', 'Enter the name of the variable, not the key itself. The name is OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, or starts with KUBEAST_AI_KEY_ (capital letters, digits and _).')}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-slate-500">
-              {tr('setup.ai.apiKeyHint', 'Name of the ai-service environment variable that holds the key (Helm values ai.*ApiKey or a Secret via ai.apiKeysSecret). Keys are never stored in the database.')}
-            </p>
-          </div>
+          </Field>
         )}
 
         {/* Base URL */}
         {currentProviderDef.needsBaseUrl && (
-          <div>
-            <label className="field-label">
-              {tr('setup.ai.baseUrl', 'Base URL')}
-            </label>
-            <input
-              type="text"
-              value={aiBaseUrl}
-              onChange={(e) => setAiBaseUrl(e.target.value)}
-              placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
-              data-testid="setup-base-url"
-              className="field login-field w-full"
-            />
-            <UrlFieldProblem problem={baseUrlProblem} testId="setup-base-url-problem" />
-            {currentProviderDef.baseUrlHintKey && (
-              <p className="mt-1 text-[10px] text-slate-500" data-testid="base-url-hint">{tr(currentProviderDef.baseUrlHintKey, '')}</p>
+          <Field label={tr('setup.ai.baseUrl', 'Base URL')}>
+            {(ids) => (
+              <>
+                <TextField
+                  {...ids}
+                  size="large"
+                  value={aiBaseUrl}
+                  invalid={!!baseUrlProblem}
+                  onChange={(e) => setAiBaseUrl(e.target.value)}
+                  placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
+                  data-testid="setup-base-url"
+                  className="w-full"
+                />
+                <UrlFieldProblem problem={baseUrlProblem} testId="setup-base-url-problem" />
+                {currentProviderDef.baseUrlHintKey && (
+                  <p className="text-t1 text-fg-neutral-subtle" data-testid="base-url-hint">{tr(currentProviderDef.baseUrlHintKey, '')}</p>
+                )}
+              </>
             )}
-          </div>
+          </Field>
         )}
 
         {/* Test connection */}
         <div className="flex items-center gap-3">
-          <button
-            type="button"
+          <ActionButton
+            size="xsmall"
             onClick={handleTestConnection}
+            loading={aiTesting}
             disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
             title={unavailableReason ?? undefined}
-            className="btn-row inline-flex items-center gap-1.5"
+            prefixIcon={<Zap className="h-3.5 w-3.5" />}
           >
-            {aiTesting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Zap className="h-3.5 w-3.5" />
-            )}
             {tr('setup.ai.test', 'Test connection')}
-          </button>
+          </ActionButton>
 
           {aiTestResult && (
             <span
               className={`text-xs font-medium ${
-                aiTestResult.success ? 'text-emerald-400' : 'text-red-400'
+                aiTestResult.success ? 'text-fg-positive' : 'text-fg-critical'
               }`}
             >
               {aiTestResult.success ? (
@@ -313,41 +321,31 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
             </span>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* error */}
       {aiError && (
-        <div className="callout callout-critical text-xs block">
+        <Callout tone="critical" className="text-xs">
           {aiError}
-        </div>
+        </Callout>
       )}
 
       {/* actions */}
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={handleSkipAi}
-          className="min-h-6 link-button text-xs text-slate-500"
-        >
-          {tr('setup.ai.skip', 'Skip — use defaults')}
-        </button>
+        <LinkButton tone="neutral" size="xs" className="min-h-6" onClick={handleSkipAi}>
+          {tr('setup.ai.skip', 'Skip: use defaults')}
+        </LinkButton>
 
-        <button
-          type="button"
+        <ActionButton
+          variant="brandSolid"
+          size="large"
           onClick={handleSaveModel}
+          progressWords loading={aiSaving}
           disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
           title={unavailableReason ?? undefined}
-          className="btn btn-primary"
         >
-          {aiSaving ? (
-            <span className="flex items-center gap-1.5">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {tr('setup.ai.saving', 'Saving...')}
-            </span>
-          ) : (
-            tr('setup.ai.save', 'Save & continue')
-          )}
-        </button>
+          {aiSaving ? tr('setup.ai.saving', 'Saving…') : tr('setup.ai.save', 'Save & continue')}
+        </ActionButton>
       </div>
     </div>
   )

@@ -2,16 +2,22 @@ import { failureText } from '@/utils/failureText'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { KeyRound, Loader2 } from 'lucide-react'
+import { KeyRound } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
 import { clustersApi } from '@/services/api/clusters'
 import type { AccessRequest } from '@/services/api/access_requests'
 import type { Member } from '@/services/api/types'
 import { ActionFailure } from '@/components/ActionFailure'
-import CustomDropdown from '@/components/CustomDropdown'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Card } from '@/components/ui/Card'
+import { Dialog } from '@/components/ui/Dialog'
+import { Field } from '@/components/ui/Field'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { SectionHead } from '@/components/ui/SectionHead'
+import Select from '@/components/ui/Select'
+import { Textarea, TextField } from '@/components/ui/TextField'
 import StatusBadge from '@/components/AccessRequestStatusBadge'
 import AccessHelp from '@/components/AccessHelp'
 import { usePagination } from '@/components/resource-detail/usePagination'
@@ -19,7 +25,9 @@ import { pagerNav } from '@/components/resource-detail/useServerPods'
 import { formatDuration, formatWhen } from '@/pages/admin/accessRequestFormat'
 import { parseNamespaceList } from '@/utils/namespaceScope'
 import { keepSameRead } from '@/utils/keepSameRead'
+import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { MY_REQUESTS_PER_PAGE, myRequestsKey, myRequestsQuery } from './myRequestPages'
+import { Divider } from '@/components/ui/Divider'
 
 // Settings → Cluster access: the signed-in user's role on each cluster, a
 // "request temporary access" modal (role, duration, reason) and their
@@ -140,34 +148,30 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
   const activeFor = (clusterId: string) => mine.find((r) => r.cluster_id === clusterId && r.status === 'approved')
 
   return (
-    <div className="card" data-testid="account-cluster-access">
+    <Card data-testid="account-cluster-access">
       <div className="flex items-center gap-3 mb-4">
-        <div className="callout p-2 block">
-          <KeyRound className="w-5 h-5 text-slate-400" />
-        </div>
-        <div>
-          <h2 className="text-lg font-semibold text-ink">{tr('accessRequests.mine.title', 'Cluster access')}</h2>
-          <p className="text-slate-400 text-sm">
-            {tr('accessRequests.mine.subtitle', 'Your role on each cluster. Ask for a higher role for a limited time when you need it; an admin approves.')}
-          </p>
-        </div>
+        <Callout className="p-2">
+          <KeyRound className="w-5 h-5 text-fg-neutral-muted" />
+        </Callout>
+        <SectionHead
+          title={tr('accessRequests.mine.title', 'Cluster access')}
+          description={tr('accessRequests.mine.subtitle', 'Your role on each cluster. Ask for a higher role for a limited time when you need it; an admin approves.')}
+        />
       </div>
 
-      {notice && (
-        <div className="callout callout-positive mb-3 block" data-testid="access-request-notice">
-          {notice}
-        </div>
-      )}
+      {notice && <SnackbarNotice message={notice} tone="positive" testId="access-request-notice" onShown={() => setNotice(null)} />}
 
       {isGlobalAdmin ? (
-        <p className="text-sm text-slate-300 border-t border-hairline pt-3">
-          {tr('accessRequests.mine.globalAdmin', 'Global admin — you reach every cluster already; nothing to request.')}
-        </p>
-      ) : rows.length === 0 ? (
         <div>
-          <p className="text-sm text-slate-400">{tr('accessRequests.mine.noClusters', 'You have no cluster access yet. Ask an admin for a grant first.')}</p>
-          <AccessHelp className="mt-2 text-sm" />
+          <Divider className="mb-3" />
+          <p className="text-sm text-fg-neutral">
+            {tr('accessRequests.mine.globalAdmin', 'Global admin: you reach every cluster already; nothing to request.')}
+          </p>
         </div>
+      ) : rows.length === 0 ? (
+        <ResultSection size="small" title={tr('accessRequests.mine.noClusters', 'You have no cluster access yet. Ask an admin for a grant first.')}>
+          <AccessHelp className="text-sm" />
+        </ResultSection>
       ) : (
         <div className="space-y-1.5" data-testid="cluster-access-rows">
           {shownRows.map(({ cluster, role: current }) => {
@@ -175,31 +179,31 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
             const active = activeFor(cluster.id)
             const requestable = (config?.roles ?? []).some((r) => r !== current)
             return (
-              <div key={cluster.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3" data-testid={`account-cluster-${cluster.id}`}>
+              <div key={cluster.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-stroke-neutral-muted py-3" data-testid={`account-cluster-${cluster.id}`}>
                 <div className="min-w-0">
-                  <div className="text-sm text-ink break-all">{cluster.display_name}</div>
-                  <div className="text-xs text-slate-400">
+                  <div className="text-sm text-fg-neutral break-all">{cluster.display_name}</div>
+                  <div className="text-xs text-fg-neutral-muted">
                     {current || tr('accessRequests.mine.noRole', 'No role')}
                     {active?.expires_at && (
-                      <span className="ml-2 text-amber-300" data-testid={`account-cluster-until-${cluster.id}`}>
+                      <span className="ml-2 text-fg-warning-contrast" data-testid={`account-cluster-until-${cluster.id}`}>
                         {tr('accessRequests.until', 'until {{time}}', { time: formatWhen(active.expires_at) })}
                       </span>
                     )}
                   </div>
                 </div>
                 {pending ? (
-                  <span className="text-xs text-amber-300" data-testid={`account-cluster-pending-${cluster.id}`}>
+                  <span className="text-xs text-fg-warning-contrast" data-testid={`account-cluster-pending-${cluster.id}`}>
                     {tr('accessRequests.mine.pendingShort', 'Request pending')}
                   </span>
                 ) : requestable ? (
-                  <button
-                    type="button"
+                  <ActionButton
+                    size="xsmall"
+                    variant="brandSolid"
                     data-testid={`access-request-open-${cluster.id}`}
                     onClick={() => open(cluster.id)}
-                    className="btn btn-primary btn-small"
                   >
                     {tr('accessRequests.mine.request', 'Request temporary access')}
-                  </button>
+                  </ActionButton>
                 ) : null}
               </div>
             )
@@ -211,15 +215,15 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
 
       {requestTotal > 0 && (
         <div className="mt-5">
-          <h3 className="text-sm font-semibold text-slate-200 mb-2">{tr('accessRequests.mine.list', 'My requests')}</h3>
+          <h3 className="text-subsection-title text-fg-neutral mb-2">{tr('accessRequests.mine.list', 'My requests')}</h3>
           <div className="space-y-1.5" data-testid="my-access-requests">
             {requestRows.map((r: AccessRequest) => (
-              <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3 text-sm" data-testid={`my-access-request-${r.id}`}>
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-stroke-neutral-muted py-3 text-sm" data-testid={`my-access-request-${r.id}`}>
                 <div className="min-w-0">
-                  <div className="text-slate-200 break-all">
+                  <div className="text-fg-neutral break-all">
                     <span className="font-medium">{r.cluster_name || r.cluster_id}</span> · {r.role} · {formatDuration(r.duration_minutes, t)}
                   </div>
-                  <div className="text-xs text-slate-400 break-words">
+                  <div className="text-xs text-fg-neutral-muted break-words">
                     {formatWhen(r.created_at)}
                     {r.expires_at && r.status === 'approved' && ` · ${tr('accessRequests.until', 'until {{time}}', { time: formatWhen(r.expires_at) })}`}
                     {r.decision_note && ` · ${r.decision_note}`}
@@ -228,15 +232,14 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
                 <div className="flex items-center gap-2 shrink-0">
                   <StatusBadge request={r} />
                   {r.status === 'pending' && (
-                    <button
-                      type="button"
+                    <ActionButton
+                      size="xsmall"
                       data-testid={`access-request-cancel-${r.id}`}
                       disabled={cancel.isPending}
                       onClick={() => { setNotice(null); cancel.mutate(r.id) }}
-                      className="btn-row"
                     >
                       {tr('accessRequests.mine.cancel', 'Cancel')}
-                    </button>
+                    </ActionButton>
                   )}
                 </div>
               </div>
@@ -248,7 +251,7 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
       )}
 
       {target && (
-        <ModalFrame
+        <Dialog
           size="md"
           title={tr('accessRequests.modal.title', 'Request temporary access')}
           subtitle={`${clusters.find((c) => c.id === target)?.display_name ?? target}${myRoles[target] ? ` · ${tr('accessRequests.modal.current', 'current role: {{role}}', { role: myRoles[target] })}` : ''}`}
@@ -257,74 +260,87 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
           testId="access-request-modal"
           footer={
             <>
-              <button type="button" onClick={() => setTarget(null)} className={modalButton.cancel} disabled={create.isPending}>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setTarget(null)} disabled={create.isPending}>
                 {tr('accessRequests.modal.cancel', 'Cancel')}
-              </button>
-              <button
-                type="button"
+              </ActionButton>
+              <ActionButton
+                size="small"
+                variant="brandSolid"
                 data-testid="access-request-submit"
+                loading={create.isPending}
                 disabled={create.isPending || !role || !reason.trim() || (!!scopedTo?.length && namespaceList.length === 0)}
                 onClick={() => create.mutate()}
-                className={modalButton.primary}
               >
-                {create.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 {tr('accessRequests.modal.submit', 'Send request')}
-              </button>
+              </ActionButton>
             </>
           }
         >
             <div className="space-y-3">
-              <label className="field-label">
-                {tr('accessRequests.modal.role', 'Role')}
-                <CustomDropdown
-                  testId="access-request-role"
-                  value={role}
-                  onChange={setRole}
-                  className="mt-1 w-full"
-                  options={(config?.roles ?? []).filter((r) => r !== myRoles[target]).map((r) => ({ value: r, label: r, testId: `access-request-role-opt-${r}` }))}
-                />
-              </label>
-              <label className="field-label">
-                {tr('accessRequests.modal.duration', 'Duration')}
-                <CustomDropdown
-                  testId="access-request-duration"
-                  value={String(duration)}
-                  onChange={(v) => setDuration(Number(v))}
-                  className="mt-1 w-full"
-                  options={durations.map((m) => ({ value: String(m), label: formatDuration(m, t), testId: `access-request-duration-opt-${m}` }))}
-                />
-              </label>
-              <label className="field-label">
-                {tr('accessRequests.modal.namespaces', 'Namespaces')}
-                <input
-                  data-testid="access-request-namespaces"
-                  value={namespaces}
-                  onChange={(e) => setNamespaces(e.target.value)}
-                  placeholder={tr('accessRequests.modal.namespacesPlaceholder', 'Empty = the whole cluster — or list some, comma-separated')}
-                  className="field mt-1 w-full"
-                />
-                <span className="mt-1 block font-normal text-[11px] text-slate-500" data-testid="access-request-namespaces-hint">
-                  {scopedTo?.length
-                    ? tr('accessRequests.modal.namespacesScoped', 'Your access here is limited to {{namespaces}}; a request stays within them.', { namespaces: scopedTo.join(', ') })
-                    : tr('accessRequests.modal.namespacesHint', 'The temporary role applies to the listed namespaces only.')}
-                </span>
-              </label>
-              <label className="field-label">
-                {tr('accessRequests.modal.reason', 'Reason')}
-                <textarea
-                  data-testid="access-request-reason"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  rows={3}
-                  maxLength={500}
-                  placeholder={tr('accessRequests.modal.reasonPlaceholder', 'What you need to do and why (ticket, incident, deploy…)')}
-                  className="field mt-1 w-full"
-                />
-              </label>
-              {error && <div className="text-sm text-red-300" data-testid="access-request-error">{error}</div>}
+              <Field label={tr('accessRequests.modal.role', 'Role')} required>
+                {(ids) => (
+                  <Select
+                    id={ids.id}
+                    testId="access-request-role"
+                    value={role}
+                    onChange={setRole}
+                    className="w-full"
+                    options={(config?.roles ?? []).filter((r) => r !== myRoles[target]).map((r) => ({ value: r, label: r, testId: `access-request-role-opt-${r}` }))}
+                  />
+                )}
+              </Field>
+              <Field label={tr('accessRequests.modal.duration', 'Duration')}>
+                {(ids) => (
+                  <Select
+                    id={ids.id}
+                    testId="access-request-duration"
+                    value={String(duration)}
+                    onChange={(v) => setDuration(Number(v))}
+                    className="w-full"
+                    options={durations.map((m) => ({ value: String(m), label: formatDuration(m, t), testId: `access-request-duration-opt-${m}` }))}
+                  />
+                )}
+              </Field>
+              <Field
+                label={tr('accessRequests.modal.namespaces', 'Namespaces')}
+                required={!!scopedTo?.length}
+                hint={
+                  <span data-testid="access-request-namespaces-hint">
+                    {scopedTo?.length
+                      ? tr('accessRequests.modal.namespacesScoped', 'Your access here is limited to {{namespaces}}; a request stays within them.', { namespaces: scopedTo.join(', ') })
+                      : tr('accessRequests.modal.namespacesHint', 'The temporary role applies to the listed namespaces only.')}
+                  </span>
+                }
+              >
+                {(ids) => (
+                  <TextField
+                    {...ids}
+                    data-testid="access-request-namespaces"
+                    value={namespaces}
+                    onChange={(e) => setNamespaces(e.target.value)}
+                    placeholder={tr('accessRequests.modal.namespacesPlaceholder', 'Empty = the whole cluster, or list some, comma-separated')}
+                    className="w-full"
+                  />
+                )}
+              </Field>
+              <Field label={tr('accessRequests.modal.reason', 'Reason')} required>
+                {(ids) => (
+                  <Textarea
+                    {...ids}
+                    data-testid="access-request-reason"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    rows={3}
+                    maxLength={500}
+                    placeholder={tr('accessRequests.modal.reasonPlaceholder', 'What you need to do and why (ticket, incident, deploy…)')}
+                    className="w-full"
+                  />
+                )}
+              </Field>
+              {error && <div className="text-sm text-fg-critical-contrast" data-testid="access-request-error">{error}</div>}
             </div>
-        </ModalFrame>
+        </Dialog>
       )}
-    </div>
+    </Card>
   )
 }

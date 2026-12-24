@@ -38,7 +38,7 @@ export default function HostMapPanel({ panel, result }: PanelProps) {
       <ul className="sr-only" data-testid="hostmap-rows">
         {cells.map((c, i) => <li key={`${c.name}-${i}`}>{t('dashboards.hostmap.row', { name: c.name, value: text(i), state: t(`dashboards.hostmap.state.${c.state}`) })}</li>)}
       </ul>
-      {left > 0 && <p className="text-xs text-slate-400" data-testid="hostmap-more">{t('dashboards.hostmap.more', { count: left })}</p>}
+      {left > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="hostmap-more">{t('dashboards.hostmap.more', { count: left })}</p>}
     </div>
   )
 }

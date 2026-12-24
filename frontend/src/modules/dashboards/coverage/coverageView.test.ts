@@ -15,6 +15,9 @@ vi.mock('../strings', () => ({}))
 vi.mock('@/hooks/useAdaptiveTable', () => ({ useAdaptiveTable: () => ({ containerRef: { current: null }, bodyRef: { current: null }, theadRef: { current: null }, firstRowRef: { current: null }, rowsPerPage: 50 }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: layerSeen }))
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+
 import { CellView, CoverageView } from './CoveragePage'
 import { registerRuleDraftEntry } from './seeds'
 import type { Cell, Row, SignalColumns } from './model'
@@ -23,7 +26,7 @@ import type { CoverageData } from './read'
 type El = { type: unknown; props: Record<string, unknown> }
 const gap: Cell = { panels: [], rules: [], state: 'gap' }
 const row: Row = { workload: { namespace: 'shop', name: 'web' }, gaps: 1, cells: { requests: gap, errors: gap, latency: gap, saturation: gap, logs: gap, dependencies: gap } }
-const buttons = (tree: unknown) => elementsOf(tree, (_p, type) => type === 'button') as El[]
+const buttons = (tree: unknown) => elementsOf(tree, (_p, type) => type === 'button' || type === ActionButton) as El[]
 const click = (b: El) => (b.props.onClick as () => void)()
 
 beforeEach(() => {
@@ -65,14 +68,14 @@ describe('a gap cell', () => {
     const t = fakeRender(() => CellView({ row, cluster: 'c1', signal: 'requests', cell: grouped, aiOn: true, alertOn: false }))
     expect(textsOf(t).join('|')).toContain('dashboards.coverage.grouped')
     expect(buttons(t)).toHaveLength(1)
-    expect(elementsOf(t, (_p, type) => type === 'Link')).toHaveLength(1)
+    expect(elementsOf(t, (_p, type) => type === LinkButton)).toHaveLength(1)
   })
 
   it('draws a covered cell with links to its panels, and an unknown cell with no button', () => {
     const covered: Cell = { state: 'covered', rules: [{ name: 'R', via: 'named' }], panels: [{ dashboardId: 'd 1', dashboardTitle: 'D', panel: 'p', title: 'P', via: 'named' }] }
     const t1 = fakeRender(() => CellView({ row, cluster: 'c1', signal: 'errors', cell: covered, aiOn: true, alertOn: true }))
     expect(buttons(t1)).toHaveLength(0)
-    expect((elementsOf(t1, (_p, type) => type === 'Link') as El[])[0].props.to).toBe('/dashboards/d%201')
+    expect((elementsOf(t1, (_p, type) => type === LinkButton) as El[])[0].props.to).toBe('/dashboards/d%201')
     const t2 = fakeRender(() => CellView({ row, cluster: 'c1', signal: 'errors', cell: { ...gap, state: 'unknown' }, aiOn: true, alertOn: true }))
     expect(buttons(t2)).toHaveLength(0)
   })

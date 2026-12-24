@@ -82,7 +82,7 @@ async function readDrawer(page: Page): Promise<View> {
         const label = d.firstElementChild
         if (!label || label.tagName !== 'SPAN') continue
         if (has(d, 'grid') && d.children.length === 2 && !isRow(d)) out[txt(label)] = txt(d.children[1])
-        else if (has(label, 'text-slate-400') && txt(label).endsWith(':')) out[txt(label).slice(0, -1)] = txt(d).slice(txt(label).length).trim()
+        else if (has(label, 'text-fg-neutral-muted') && txt(label).endsWith(':')) out[txt(label).slice(0, -1)] = txt(d).slice(txt(label).length).trim()
       }
       return out
     }

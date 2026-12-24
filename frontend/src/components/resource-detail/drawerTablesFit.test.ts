@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { tagsOf, TABLES } from '@/testing/sourceTags'
 
 // A drawer's table fits the drawer: its narrowest width is no wider than a section's box at the drawer's widest, so
 // no column and no header ("Last transition" of the Conditions table) sits past the box's edge behind a scroll that
@@ -13,18 +14,19 @@ const read = (file: string) => readFileSync(file, 'utf8')
 
 const drawerWidth = () => {
   const src = read(join(dir, '../ResourceDetailDrawer.tsx'))
-  const panel = src.match(/className="fixed inset-y-0 right-0 w-full max-w-\[(\d+)px\] [^"]*border-l\b[^"]*"/)
+  const panel = read(join(dir, '../ui/PanelFrame.tsx')).match(/side: 'fixed inset-y-0 right-0 w-full max-w-\[(\d+)px\] side-panel/)
+  expect(src).toMatch(/<PanelFrame\s+place="side"[\s\S]*?className="border-l\b/)
   const content = src.match(/<div className="p-(\d+) space-y-6 text-sm"[^>]*>/)
-  expect(panel, 'the drawer panel: fixed, right, max-w-[Npx], border-l').not.toBeNull()
+  expect(panel, 'the side frame: fixed, right, max-w-[Npx]').not.toBeNull()
   expect(content, 'the Info tab content: p-N').not.toBeNull()
   return { max: Number(panel![1]), padding: Number(content![1]) * 4 }
 }
 
 const sectionHorizontalInset = () => {
   const src = read(join(dir, 'DetailCommon.tsx'))
-  const section = src.match(/export function InfoSection[\s\S]*?<div data-detail-section="" className="([^"]+)">/)
+  const section = src.match(/export function InfoSection[\s\S]*?<div data-detail-section=""([^>]*)>/)
   expect(section, 'InfoSection: the section wrapper').not.toBeNull()
-  expect(section![1].split(/\s+/), 'only a top border and top padding').toEqual(['border-t', 'border-hairline', 'pt-4'])
+  expect(section![1], 'the line over the section and the space under it, no horizontal inset').toBe(' className="border-t border-stroke-neutral-muted pt-4"')
   return 0
 }
 
@@ -44,22 +46,21 @@ const walk = (d: string) => {
 }
 walk(dir)
 
-// every <table … min-w-[Npx] …> as file:line and its width; a variant's own (max-sm:min-w-…) is read apart
-const tableMinWidths = () => files.flatMap((f) => read(f).split('\n').flatMap((line, i) => {
-  const m = line.match(/<table\b[^>]*(?<![:\w-])min-w-\[(\d+)px\]/)
-  return m ? [{ at: `${relative(dir, f)}:${i + 1}`, width: Number(m[1]) }] : []
-}))
+// every table with a width it keeps, as file:line and the width: a class of the element or of the Table part
+// (min-w-[Npx]), or the part's minWidth; a variant's own (max-sm:min-w-…) is read apart
+const widthsOf = (src: string) => tagsOf(src, TABLES).flatMap((t) => {
+  const m = t.open.match(/(?<![:\w-])min-w-\[(\d+)px\]/) ?? t.open.match(/\sminWidth=(?:\{|"|\{["'])(\d+)(?:px)?["'}]/)
+  return m ? [{ line: t.line, width: Number(m[1]) }] : []
+})
+const tableMinWidths = () => files.flatMap((f) => widthsOf(read(f)).map((t) => ({ at: `${relative(dir, f)}:${t.line}`, width: t.width })))
 
 // a table's variant min-widths with the share of its first column, the name the drawer's reader goes by
-const variantMinWidths = () => files.flatMap((f) => {
-  const lines = read(f).split('\n')
-  return lines.flatMap((line, i) => [...(/<table\b/.test(line) ? line.matchAll(/([\w-]+):min-w-\[(\d+)px\]/g) : [])].map((m) => ({
-    at: `${relative(dir, f)}:${i + 1}`,
-    variant: m[1],
-    width: Number(m[2]),
-    share: Number(lines.slice(i + 1, i + 12).join('\n').match(/w-\[(\d+)%\]/)?.[1]) / 100,
-  })))
-})
+const variantMinWidths = () => files.flatMap((f) => tagsOf(read(f), TABLES).flatMap((t) => [...t.open.matchAll(/([\w-]+):min-w-\[(\d+)px\]/g)].map((m) => ({
+  at: `${relative(dir, f)}:${t.line}`,
+  variant: m[1],
+  width: Number(m[2]),
+  share: Number(t.inner.match(/\bw(?:-\[|idth="|idth=\{")(\d+)%/)?.[1]) / 100,
+}))))
 
 describe('drawer tables', () => {
   it('a section without horizontal inset is 682 px across', () => {
@@ -71,6 +72,10 @@ describe('drawer tables', () => {
     const tables = tableMinWidths()
     expect(tables.length, 'the drawer tables were found').toBeGreaterThan(40)
     expect(tables.filter((t) => t.width > box).map((t) => `${t.at} min-w-[${t.width}px]`)).toEqual([])
+  })
+
+  it('reads the width of a table element and of the Table part', () => {
+    expect(widthsOf('<table className="w-full min-w-[640px]"></table>\n<Table size="dense" minWidth={700}></Table>\n<Table minWidth="720px" />\n<Table className="min-w-[560px]" />\n<Table className="max-sm:min-w-[900px]" />').map((t) => t.width)).toEqual([640, 700, 720, 560])
   })
 
   // Under 640 px the drawer is the screen and its box scrolls whatever the table's width, so a table may be wider

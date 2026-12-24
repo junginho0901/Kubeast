@@ -6,6 +6,7 @@
 
 import { useTranslation } from 'react-i18next'
 
+import { Card } from '@/components/ui/Card'
 import { failureText } from '@/utils/failureText'
 import { StatusBarChart } from './StatusBarChart'
 
@@ -50,35 +51,35 @@ export function DashboardPodNodeStatus({
   const failure = podStatusFailure ? readFailureText(podStatusFailure, podTitle, tr) : null
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
       {(failure || podStatusData.length > 0) && (
-        <div className="card">
-          <h2 className="text-lg font-semibold text-ink">{podTitle}</h2>
+        <Card>
+          <h2 className="text-section-title text-fg-neutral">{podTitle}</h2>
           {failure ? (
             <div data-testid="pod-status-read-failed">
-              <p className="mt-2 text-2xl font-semibold text-ink tabular-nums">—</p>
-              <p className="mt-2 text-sm text-slate-400 break-words">{failure.text}</p>
-              {failure.reason && <p className="mt-1 text-xs text-slate-500 break-words">{failure.reason}</p>}
+              <p className="mt-2 text-2xl font-semibold text-fg-neutral tabular-nums">—</p>
+              <p className="mt-2 text-sm text-fg-neutral-muted break-words">{failure.text}</p>
+              {failure.reason && <p className="mt-1 text-xs text-fg-neutral-subtle break-words">{failure.reason}</p>}
             </div>
           ) : (
             <>
-              <p className="text-sm text-slate-400 mt-1 mb-4">
+              <p className="text-sm text-fg-neutral-muted mt-1 mb-4">
                 {tr('dashboard.podStatus.subtitle', 'Click to view pods in each status')}
               </p>
               <StatusBarChart data={podStatusData} colorFor={stateColor} onBarClick={onPodStatusClick} />
             </>
           )}
-        </div>
+        </Card>
       )}
 
       {nodeStatusChartData.length > 0 && (
-        <div className="card">
-          <h2 className="text-lg font-semibold text-ink">{tr('dashboard.nodeStatus.title', 'Node status')}</h2>
-          <p className="text-sm text-slate-400 mt-1 mb-4">
+        <Card>
+          <h2 className="text-section-title text-fg-neutral">{tr('dashboard.nodeStatus.title', 'Node status')}</h2>
+          <p className="text-sm text-fg-neutral-muted mt-1 mb-4">
             {tr('dashboard.nodeStatus.subtitle', 'Click to view nodes in each status')}
           </p>
           <StatusBarChart data={nodeStatusChartData} colorFor={nodeColor} onBarClick={onNodeStatusClick} />
-        </div>
+        </Card>
       )}
     </div>
   )

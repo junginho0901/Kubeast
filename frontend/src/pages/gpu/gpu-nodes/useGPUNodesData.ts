@@ -87,12 +87,12 @@ export function useGPUNodesData({ searchQuery, sortKey, sortDir, currentPage }: 
     () => {
       const n = (v: number) => (forbidden || !data ? NOT_COUNTED : v)
       return [
-        [tr('gpuNodes.stats.total', 'Total Nodes'), n(stats.total), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-        [tr('gpuNodes.stats.ready', 'Ready'), n(stats.ready), 'border-slate-700 bg-slate-900/50', 'text-emerald-300'],
-        [tr('gpuNodes.stats.notReady', 'Not ready'), n(stats.notReady), 'border-slate-700 bg-slate-900/50', 'text-summary-text-unready'],
-        [tr('gpuNodes.stats.capacity', 'GPU capacity'), n(stats.totalCapacity), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-        [tr('gpuNodes.stats.allocatable', 'Allocatable'), n(stats.totalAllocatable), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-        [tr('gpuNodes.stats.used', 'Used'), n(stats.totalUsed), 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+        [tr('gpuNodes.stats.total', 'Total Nodes'), n(stats.total), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
+        [tr('gpuNodes.stats.ready', 'Ready'), n(stats.ready), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-positive-contrast'],
+        [tr('gpuNodes.stats.notReady', 'Not ready'), n(stats.notReady), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-summary-text-unready'],
+        [tr('gpuNodes.stats.capacity', 'GPU capacity'), n(stats.totalCapacity), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
+        [tr('gpuNodes.stats.allocatable', 'Allocatable'), n(stats.totalAllocatable), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
+        [tr('gpuNodes.stats.used', 'In use'), n(stats.totalUsed), 'border-stroke-neutral-subtle bg-bg-layer-basement/50', 'text-fg-neutral-muted'],
       ]
     },
     [stats, tr, forbidden, data],

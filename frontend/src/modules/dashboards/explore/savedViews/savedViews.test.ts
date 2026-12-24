@@ -141,7 +141,7 @@ describe('the tools under the query box', () => {
       cluster: 'c1', signal: 'logs', title: 'Web errors', visibility: 'shared',
       state: { store: 'loki', expr: '{app="web"}', source: 'logs-a', from: 'now-6h', to: 'now', kind: 'logs', namespace: 'web' },
     })
-    expect(textsOf(draw('{app="web"}')).join(' ')).toContain('dashboards.explore.tools.views.saved')
+    expect(elementsOf(draw('{app="web"}'), (p) => typeof p.message === 'string').map((n) => n.props.message).join(' ')).toContain('dashboards.explore.tools.views.saved')
   })
 
   it('does not write for an empty title, and shows the service\'s refusal of a write', async () => {
@@ -170,8 +170,9 @@ describe('the tools under the query box', () => {
     expect(buttons(tree, 'explore-saved-row')).toHaveLength(1)
     expect(buttons(tree, 'explore-saved-remove')).toHaveLength(1)
     const row = buttons(tree, 'explore-saved-row')[0]
-    const open = elementsOf(row, (p) => typeof p.onClick === 'function' && p.title === 'Web')[0]
-    await (open.props.onClick as () => Promise<void>)()
+    const open = elementsOf(row, (p) => typeof p.onPress === 'function')[0]
+    expect(textsOf(open)).toContain('Web')
+    await (open.props.onPress as () => Promise<void>)()
     expect(nav).toHaveBeenCalledTimes(1)
     expect(nav.mock.calls[0][0].pathname).toBe('/logs')
     expect(new URLSearchParams(nav.mock.calls[0][0].search).get('expr')).toBe('{a="b"}')
@@ -184,8 +185,9 @@ describe('the tools under the query box', () => {
     ;(buttons(draw(), 'explore-saved-views-toggle')[0].props.onClick as () => void)()
     draw()
     await flush()
-    const open = elementsOf(buttons(draw(), 'explore-saved-row')[0], (p) => typeof p.onClick === 'function' && p.title === 'Web')[0]
-    const done = (open.props.onClick as () => Promise<void> | void)()
+    const open = elementsOf(buttons(draw(), 'explore-saved-row')[0], (p) => typeof p.onPress === 'function')[0]
+    expect(textsOf(open)).toContain('Web')
+    const done = (open.props.onPress as () => Promise<void> | void)()
     fakeUnmount()
     answer({ cluster: 'c1', state: { store: 'loki', expr: 'x' } })
     await done

@@ -1,4 +1,5 @@
 import { tokenColor } from '../format'
+import HoverCard from '@/components/ui/HoverCard'
 import { formatTime } from '../zoneTime'
 import { heatColumnBars, heatScalePercent, type HeatGrid } from './distribution'
 
@@ -24,13 +25,13 @@ export default function HeatmapTooltip({ at, grid, yHistogram, colorScale, lo, h
   const bars = heatColumnBars(grid.cells, at.c)
   const mark = heatScalePercent(v, lo, hi)
   return (
-    <div className="pointer-events-none hovercard absolute z-10 w-48" style={{ top: Math.max(0, at.y - 8), ...(at.flip ? { right: `calc(100% - ${at.x}px + 12px)` } : { left: at.x + 12 }) }} data-testid="heatmap-tooltip">
+    <HoverCard className="w-48" x={at.x + 12} y={Math.max(0, at.y - 8)} style={at.flip ? { left: 'auto', right: `calc(100% - ${at.x}px + 12px)` } : undefined} data-testid="heatmap-tooltip">
       <p className="font-mono">{formatTime(grid.times[at.c] * 1000)}{v !== null && v !== undefined && v > 0 ? ` · ${rowLabel(at.r)} · ${cellText(v)}` : ''}</p>
       {yHistogram && (
         <ul className="mt-1 flex max-h-32 flex-col-reverse overflow-hidden" data-testid="heatmap-tooltip-histogram">
           {bars.map((share, k) => (
             <li key={k} className="flex items-center gap-1" data-selected={k === at.r ? 'true' : 'false'}>
-              <span className="w-12 shrink-0 truncate text-right text-slate-400">{rowLabel(k)}</span>
+              <span className="w-12 shrink-0 truncate text-right text-fg-neutral-muted">{rowLabel(k)}</span>
               <span className="h-1.5 rounded-sm" style={{ width: `${share * 100}%`, background: tokenColor(token), opacity: k === at.r ? 1 : 0.6 }} />
             </li>
           ))}
@@ -39,11 +40,11 @@ export default function HeatmapTooltip({ at, grid, yHistogram, colorScale, lo, h
       {colorScale && (
         <div className="mt-1" data-testid="heatmap-tooltip-scale">
           <div className="relative h-2 rounded-sm" style={{ background: `linear-gradient(to right, ${stops.join(', ')})` }}>
-            {mark !== null && <span className="absolute -top-0.5 h-3 w-0.5 bg-ink" style={{ left: `${mark}%` }} data-testid="heatmap-tooltip-marker" />}
+            {mark !== null && <span className="absolute -top-0.5 h-3 w-0.5 bg-bg-neutral-inverted" style={{ left: `${mark}%` }} data-testid="heatmap-tooltip-marker" />}
           </div>
-          <div className="flex justify-between text-slate-400"><span>{cellText(lo)}</span><span>{cellText(hi)}</span></div>
+          <div className="flex justify-between text-fg-neutral-muted"><span>{cellText(lo)}</span><span>{cellText(hi)}</span></div>
         </div>
       )}
-    </div>
+    </HoverCard>
   )
 }

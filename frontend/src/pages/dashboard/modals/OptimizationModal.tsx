@@ -7,10 +7,22 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Check, ChevronDown, Copy, RefreshCw, MessageSquare, StopCircle, X, Zap } from 'lucide-react'
+import { AlertCircle, Check, Copy, MessageSquare, StopCircle, X, Zap } from '@/components/ui/icons'
+import { Accordion } from '@/components/ui/Accordion'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Box } from '@/components/ui/Box'
+import { Callout } from '@/components/ui/Callout'
+import { FieldButton } from '@/components/ui/FieldButton'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { Menu, MenuItem } from '@/components/ui/Menu'
+import { ResultSection } from '@/components/ui/ResultSection'
+import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
+import type { Tone } from '@/components/ui/badgeTone'
 import { AIMarkdown } from '@/components/AIMarkdown'
 
-import { ModalOverlay } from '@/components/ModalOverlay'
+import { Dialog } from '@/components/ui/Dialog'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { api } from '@/services/api'
 import type { OptimizationResponse, OptimizationRow, ResizeResult } from '@/services/api/types'
@@ -26,7 +38,6 @@ import { useConfirm } from '@/services/confirm'
 
 import { formatBytes, formatMillicores, optimizationApply, optimizationResizeRequest, optimizationRowKey } from '../utils'
 import { formatMoney } from '@/utils/money'
-import { useDismiss } from '@/hooks/useDismiss'
 
 interface UsageInfo {
   completion_tokens?: number
@@ -75,14 +86,14 @@ interface Props {
   onCopy: () => void
 }
 
-const FLAG_BADGE: Record<string, string> = {
-  cpu_under: 'badge-error',
-  mem_under: 'badge-error',
-  cpu_over: 'badge-warning',
-  mem_over: 'badge-warning',
-  no_cpu_request: 'badge-info',
-  no_mem_request: 'badge-info',
-  no_mem_limit: 'badge-info',
+const FLAG_TONE: Record<string, Tone> = {
+  cpu_under: 'critical',
+  mem_under: 'critical',
+  cpu_over: 'warning',
+  mem_over: 'warning',
+  no_cpu_request: 'informative',
+  no_mem_request: 'informative',
+  no_mem_limit: 'informative',
 }
 
 export function OptimizationModal({
@@ -168,18 +179,16 @@ export function OptimizationModal({
     return reasons.length ? `${parts.join(' · ')} — ${reasons.join('; ')}` : parts.join(' · ')
   }
 
-  // Outside-click → close namespace dropdown.
-  const dropdownRef = useRef<HTMLDivElement>(null)
-  useDismiss(isDropdownOpen, dropdownRef, setIsDropdownOpen)
+  const namespaceButton = useRef<HTMLButtonElement>(null)
 
   // the table did not come: the window says so with the reason (below), and so does the floating chat
   const tableRefused = !!tableErrorSource && classifyReadFailure(tableErrorSource).refused === true
   const tableHeadline = tableRefused
-    ? tr('dashboard.optimization.tableRefused', 'You may not read the table')
-    : tr('dashboard.optimization.tableError', 'Failed to load the table')
+    ? tr('dashboard.optimization.tableRefused', 'You may not read the table.')
+    : tr('dashboard.optimization.tableError', 'Could not load the table.')
   useAIContext(open && tableError && !(isTableLoading && !table) ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${tableHeadline}: ${tableError}`,
+    summary: `resource optimization — ${tableHeadline.replace(/\.$/, '')}: ${tableError}`,
     data: tableErrorSource ? failureFields('', tableErrorSource) : { failed: { status: undefined, reason: tableError } },
   } : null, [open, tableError, tableErrorSource, tableHeadline, isTableLoading, table])
 
@@ -217,55 +226,55 @@ export function OptimizationModal({
         : tr('dashboard.optimization.source.none', 'No usage data (no Prometheus or metrics-server in this cluster)')
 
   const renderRow = (row: OptimizationRow) => (
-    <tr key={rowKey(row)} data-testid="optimization-row" className="border-t border-slate-700/60">
+    <tr key={rowKey(row)} data-testid="optimization-row" className="border-t border-stroke-neutral-subtle/60">
       <td className="px-2 py-1.5 whitespace-nowrap">
         {/* the drawer opens over this window (the modal stack) */}
-        <button type="button" onClick={() => openDetail(optimizationRowTarget(row))} className="link-button text-left text-inherit!" data-testid="optimization-open">
-          <span className="text-slate-400">{row.kind}/</span>
-          <span className="text-slate-100 font-medium">{row.name}</span>
-        </button>
+        <LinkButton tone="neutral" onClick={() => openDetail(optimizationRowTarget(row))} className="text-left" data-testid="optimization-open">
+          <span className="text-fg-neutral-muted">{row.kind}/</span>
+          <span className="text-fg-neutral font-medium">{row.name}</span>
+        </LinkButton>
       </td>
-      <td className="px-2 py-1.5 text-slate-300 whitespace-nowrap">{row.container}</td>
-      <td className="px-2 py-1.5 text-right text-slate-300">{row.pods}</td>
-      <td className="px-2 py-1.5 text-right text-slate-300 whitespace-nowrap">{reqLim(row.cpu_request_m, row.cpu_limit_m, formatMillicores)}</td>
-      <td className="px-2 py-1.5 text-right text-slate-300">{row.cpu_usage_m != null ? formatMillicores(row.cpu_usage_m) : '-'}</td>
-      <td className="px-2 py-1.5 text-right text-slate-100">{row.cpu_recommend_m != null ? formatMillicores(row.cpu_recommend_m) : '-'}</td>
-      <td className="px-2 py-1.5 text-right text-slate-300 whitespace-nowrap">{reqLim(row.mem_request_bytes, row.mem_limit_bytes, formatBytes)}</td>
-      <td className="px-2 py-1.5 text-right text-slate-300">{row.mem_usage_bytes != null ? formatBytes(row.mem_usage_bytes) : '-'}</td>
-      <td className="px-2 py-1.5 text-right text-slate-100">{row.mem_recommend_bytes != null ? formatBytes(row.mem_recommend_bytes) : '-'}</td>
-      {priced && <td className="px-2 py-1.5 text-right text-slate-300 whitespace-nowrap" data-testid="optimization-cost">{formatMoney(row.cost_month_usd)}</td>}
-      {priced && <td className="px-2 py-1.5 text-right text-slate-100 whitespace-nowrap" data-testid="optimization-saving">{formatMoney(row.saving_month_usd)}</td>}
+      <td className="px-2 py-1.5 text-fg-neutral whitespace-nowrap">{row.container}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral">{row.pods}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap">{reqLim(row.cpu_request_m, row.cpu_limit_m, formatMillicores)}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral">{row.cpu_usage_m != null ? formatMillicores(row.cpu_usage_m) : '-'}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral">{row.cpu_recommend_m != null ? formatMillicores(row.cpu_recommend_m) : '-'}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap">{reqLim(row.mem_request_bytes, row.mem_limit_bytes, formatBytes)}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral">{row.mem_usage_bytes != null ? formatBytes(row.mem_usage_bytes) : '-'}</td>
+      <td className="px-2 py-1.5 text-right text-fg-neutral">{row.mem_recommend_bytes != null ? formatBytes(row.mem_recommend_bytes) : '-'}</td>
+      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-cost">{formatMoney(row.cost_month_usd)}</td>}
+      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-saving">{formatMoney(row.saving_month_usd)}</td>}
       {canResize && (
         <td className="px-2 py-1.5 max-w-[260px]">
           {writesRefused(row.namespace) && optimizationApply(row, true, table?.resize_kinds) === 'apply' && (
-            <p data-testid="optimization-resize-guarded" className="text-[11px] text-slate-400 break-words">
+            <p data-testid="optimization-resize-guarded" className="text-t1 text-fg-neutral-muted break-words">
               {tr('dashboard.optimization.resize.guarded', 'Kubeast guards this namespace: this cannot be applied here.')}
             </p>
           )}
           {applyOf(row) === 'kind' && (
-            <p data-testid="optimization-resize-kind" className="text-[11px] text-slate-400 break-words">
+            <p data-testid="optimization-resize-kind" className="text-t1 text-fg-neutral-muted break-words">
               {tr('dashboard.optimization.resize.kindRefused', 'Not available for {{kind}}: only {{kinds}} can be applied here.', { kind: row.kind, kinds: (table?.resize_kinds ?? []).join(', ') })}
             </p>
           )}
           {applyOf(row) === 'apply' && (
-            <button
-              type="button"
+            <ActionButton
+              size="xsmall"
               onClick={() => applyResize(row)}
               disabled={resize.isPending}
+              loading={resize.isPending && !!resize.variables && rowKey(resize.variables) === rowKey(row)}
+              prefixIcon={<Zap className="h-3 w-3" />}
               data-testid="optimization-resize"
-              className="btn-row"
               title={tr('dashboard.optimization.resize.title', 'Apply without restart')}
             >
-              <Zap className="w-3 h-3" />
               {resize.isPending && resize.variables && rowKey(resize.variables) === rowKey(row)
-                ? tr('dashboard.optimization.resize.applying', 'Applying...')
+                ? tr('dashboard.optimization.resize.applying', 'Applying…')
                 : tr('dashboard.optimization.resize.button', 'Apply')}
-            </button>
+            </ActionButton>
           )}
           {resizeResults[rowKey(row)] && (
             <p
               data-testid="optimization-resize-result"
-              className={`mt-1 text-[11px] break-words ${'error' in resizeResults[rowKey(row)] ? 'text-red-300' : 'text-slate-300'}`}
+              className={`mt-1 text-t1 break-words ${'error' in resizeResults[rowKey(row)] ? 'text-fg-critical-contrast' : 'text-fg-neutral'}`}
             >
               {'error' in resizeResults[rowKey(row)]
                 ? tr('dashboard.optimization.resize.error', 'Not applied: {{error}}', { error: (resizeResults[rowKey(row)] as { error: string }).error })
@@ -278,10 +287,10 @@ export function OptimizationModal({
         {/* the table is as wide as its content (w-max): a bounded box lets the badges wrap instead of running off */}
         <div className="flex flex-wrap gap-1 max-w-[220px]">
           {row.flags.length === 0 ? (
-            <span className="text-slate-500">-</span>
+            <span className="text-fg-neutral-subtle">-</span>
           ) : (
             row.flags.map((flag) => (
-              <span key={flag} className={`badge ${FLAG_BADGE[flag] ?? 'badge-info'}`} title={flag}>{flagLabel(flag)}</span>
+              <Badge key={flag} tone={FLAG_TONE[flag] ?? 'informative'} title={flag}>{flagLabel(flag)}</Badge>
             ))
           )}
         </div>
@@ -290,140 +299,116 @@ export function OptimizationModal({
   )
 
   return (
-    <ModalOverlay onClose={onClose}>
-      <div
-        className="dialog max-w-[98vw] w-full h-[85vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="p-5 border-b border-hairline shrink-0">
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div>
-              <h2 className="dialog-title">
-                {tr('dashboard.optimization.title', 'Optimization suggestions')}
-              </h2>
-              <p className="text-xs text-slate-400">
-                {tr(
-                  'dashboard.optimization.subtitle',
-                  'Requests and limits of each workload container against its usage; recommendation = CPU 95th percentile, memory peak + 15%.',
-                )}
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="btn-icon hit-area-40"
-              aria-label={tr('common.close', 'Close')}
-            >
-              <X className="w-5 h-5 text-slate-400" />
-            </button>
-          </div>
-
+    <Dialog
+      size="full"
+      fill={85}
+      keepChat
+      footer={null}
+      onClose={onClose}
+      title={tr('dashboard.optimization.title', 'Optimization suggestions')}
+      subtitle={tr(
+        'dashboard.optimization.subtitle',
+        'Requests and limits of each workload container against its usage; recommendation = CPU 95th percentile, memory peak + 15%.',
+      )}
+    >
+      <div className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+        <div className="px-6 pb-5 border-b border-stroke-neutral-muted shrink-0">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative" ref={dropdownRef}>
-              <button
+            <div>
+              <FieldButton
+                ref={namespaceButton}
+                open={isDropdownOpen}
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                aria-expanded={isDropdownOpen}
-                className="field flex items-center gap-2 w-[240px] max-w-full justify-between"
+                className="w-[240px] max-w-full"
                 title={tr('dashboard.optimization.selectNamespaceTitle', 'Select namespace')}
                 disabled={isLoadingNamespaces}
-              >
-                <span className="text-xs font-medium truncate">
-                  {namespace || (isLoadingNamespaces
-                    ? tr('dashboard.loading', 'Loading...')
-                    : tr('dashboard.optimization.selectNamespace', 'Select namespace'))}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${isDropdownOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
+                value={namespace || (isLoadingNamespaces
+                  ? tr('dashboard.loading', 'Loading data…')
+                  : tr('dashboard.optimization.selectNamespace', 'Select namespace'))}
+              />
               {isDropdownOpen && (
-                <div className="menu absolute top-full left-0 mt-2 w-full z-50 max-h-[340px] overflow-y-auto">
+                <Menu
+                  aria-label={tr('dashboard.optimization.selectNamespaceTitle', 'Select namespace')}
+                  anchorRef={namespaceButton}
+                  onClose={() => setIsDropdownOpen(false)}
+                  className="w-[240px] max-h-[340px]"
+                >
                   {namespaces.length === 0 ? (
-                    <div className="px-4 py-3 text-sm text-slate-200">
-                      {tr('dashboard.optimization.noNamespaces', 'No namespaces to display')}
-                    </div>
+                    <MenuItem disabled>{tr('dashboard.optimization.noNamespaces', 'No namespaces to display.')}</MenuItem>
                   ) : (
                     namespaces.map((ns) => (
-                      <button
-                        key={ns}
-                        onClick={() => {
-                          setNamespace(ns)
-                          setIsDropdownOpen(false)
-                        }}
-                        className="menu-item"
-                      >
-                        <span className={namespace === ns ? 'font-bold' : 'font-normal'}>{ns}</span>
-                        {namespace === ns && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
-                      </button>
+                      <MenuItem key={ns} checked={namespace === ns} onSelect={() => setNamespace(ns)}>
+                        {ns}
+                      </MenuItem>
                     ))
                   )}
-                </div>
+                </Menu>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <button
+              <ActionButton
+                variant="brandSolid"
+                size="xsmall"
                 onClick={onRun}
                 disabled={!namespace || isStreaming || !table}
-                className="btn btn-primary btn-small disabled:opacity-50 flex items-center gap-2"
+                loading={isStreaming}
+                prefixIcon={<MessageSquare className="h-4 w-4" />}
                 title={tr('dashboard.optimization.runTitle', 'Ask the AI to explain this table')}
               >
-                {isStreaming ? <RefreshCw className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4" />}
                 {isStreaming
-                  ? tr('dashboard.optimization.running', 'Explaining...')
+                  ? tr('dashboard.optimization.running', 'Explaining…')
                   : tr('dashboard.optimization.run', 'Explain with AI')}
-              </button>
+              </ActionButton>
 
               {isStreaming && (
-                <button
+                <ActionButton
+                  size="xsmall"
                   onClick={onStop}
-                  className="btn btn-secondary btn-small flex items-center gap-2"
+                  prefixIcon={<StopCircle className="h-4 w-4" />}
                   title={tr('dashboard.optimization.stopTitle', 'Stop')}
                 >
-                  <StopCircle className="w-4 h-4" />
                   {tr('dashboard.optimization.stop', 'Stop')}
-                </button>
+                </ActionButton>
               )}
 
-              <button
+              <ActionButton
+                size="xsmall"
                 onClick={onCopy}
                 disabled={!fullMarkdown}
-                className={`btn btn-secondary btn-small disabled:opacity-50 flex items-center gap-2 ${
-                  copied ? 'text-emerald-300' : copyFailed ? 'text-red-400' : 'text-slate-200'
-                }`}
+                prefixIcon={copied ? <Check className="h-4 w-4" /> : copyFailed ? <X className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 title={copyFailed
                   ? t('common.copyFailed', { defaultValue: 'Not copied: the browser did not take it. Select the text and copy it yourself.' })
                   : tr('dashboard.optimization.copyTitle', 'Copy result')}
                 data-testid="optimization-copy"
               >
-                {copied ? <Check className="w-4 h-4" /> : copyFailed ? <X className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copied
                   ? tr('dashboard.optimization.copied', 'Copied')
                   : copyFailed
                     ? t('common.notCopied', { defaultValue: 'Not copied' })
                     : tr('dashboard.optimization.copy', 'Copy')}
-              </button>
+              </ActionButton>
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="badge badge-info">
+            <Badge tone="informative">
               {tr('dashboard.optimization.namespaceBadge', 'Namespace {{namespace}}', {
                 namespace: namespace || empty,
               })}
-            </span>
+            </Badge>
             {table && (
-              <span className={`badge ${table.source === 'none' ? 'badge-warning' : 'badge-info'}`} data-testid="optimization-source">
+              <Badge tone={table.source === 'none' ? 'warning' : 'informative'} data-testid="optimization-source">
                 {sourceLabel(table)}
-              </span>
+              </Badge>
             )}
             {table?.store_refused && (
-              <span className="text-xs text-slate-300" data-testid="optimization-store-refused">
+              <span className="text-xs text-fg-neutral-muted" data-testid="optimization-store-refused">
                 {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
               </span>
             )}
             {table && table.source !== 'none' && table.rows.length > 0 && (
-              <span className="text-xs text-slate-300" data-testid="optimization-totals">
+              <span className="text-xs text-fg-neutral" data-testid="optimization-totals">
                 {tr('dashboard.optimization.totals', 'Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}', {
                   cpuReq: formatMillicores(table.totals.cpu_request_m),
                   memReq: formatBytes(table.totals.mem_request_bytes),
@@ -444,23 +429,23 @@ export function OptimizationModal({
               </span>
             )}
             {table?.pricing && (
-              <span className="badge badge-neutral" data-testid="optimization-pricing">
+              <Badge data-testid="optimization-pricing">
                 {tr('dashboard.optimization.pricing', 'OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h', {
                   cpu: formatMoney(table.pricing.cpu_core_hour_usd),
                   ram: formatMoney(table.pricing.ram_byte_hour_usd * 1024 ** 3),
                 })}
-              </span>
+              </Badge>
             )}
             {!!usage && (
-              <span className="badge badge-info">
+              <Badge tone="informative">
                 {tr('dashboard.optimization.tokensBadge', 'Tokens {{used}}{{max}}', {
                   used: usage.completion_tokens,
                   max: meta?.max_tokens ? `/${meta.max_tokens}` : '',
                 })}
-              </span>
+              </Badge>
             )}
             {!!meta?.finish_reason && meta.finish_reason !== 'stop' && (
-              <span className={`text-xs ${meta.finish_reason === 'length' ? 'text-yellow-300' : 'text-yellow-200'}`}>
+              <span className={`text-xs ${meta.finish_reason === 'length' ? 'text-fg-warning-contrast' : 'text-fg-warning-strong'}`}>
                 {tr(
                   'dashboard.optimization.finishReason',
                   'The response did not end with stop and may be truncated ({{reason}})',
@@ -469,111 +454,96 @@ export function OptimizationModal({
               </span>
             )}
             {!!streamError && (
-              <span className="text-xs text-red-300 wrap-break-word" data-testid="optimization-stream-error">
+              <span className="text-xs text-fg-critical-contrast wrap-break-word" data-testid="optimization-stream-error">
                 {tr('dashboard.optimization.streamError', 'Stream error')}: {streamError}
               </span>
             )}
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 text-sm">
-          <div ref={bodyRef} className="box overflow-x-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4 text-sm">
+          <Box padding="none">
+          <div ref={bodyRef} className="overflow-x-auto">
             {isTableLoading && !table ? (
-              <div className="flex items-center justify-center gap-2 py-10 text-slate-400">
-                <RefreshCw className="w-5 h-5 text-primary-400 animate-spin" />
-                {tr('dashboard.optimization.tableLoading', 'Computing the table...')}
-              </div>
+              <LoadingSection size={24} label={tr('dashboard.optimization.tableLoading', 'Computing the table…')} className="flex-row py-5" />
             ) : tableError ? (
-              <div className="flex items-start gap-3 p-4" data-testid={tableRefused ? 'optimization-table-refused' : 'optimization-table-error'}>
-                <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-100">{tableHeadline}</p>
-                  <p className="text-xs text-slate-400 mt-1 wrap-break-word">{tableError}</p>
-                </div>
-              </div>
+              <Callout tone="critical" icon={<AlertCircle />} title={tableHeadline} data-testid={tableRefused ? 'optimization-table-refused' : 'optimization-table-error'}>
+                <p className="wrap-break-word">{tableError}</p>
+              </Callout>
             ) : !table ? (
-              <p className="py-10 text-center text-slate-400">{tr('dashboard.optimization.selectPrompt', 'Select a namespace to load its table.')}</p>
+              <ResultSection size="small" className="py-10" title={tr('dashboard.optimization.selectPrompt', 'Select a namespace to load its table.')} />
             ) : table.rows.length === 0 ? (
-              <p className="py-10 text-center text-slate-400" data-testid="optimization-table-empty">
-                {tr('dashboard.optimization.tableEmpty', 'No running pods in this namespace')}
-              </p>
+              <ResultSection size="small" className="py-10" data-testid="optimization-table-empty" title={tr('dashboard.optimization.tableEmpty', 'No running pods in this namespace.')} />
             ) : (
-              <table className="min-w-full w-max text-xs" data-testid="optimization-table">
-                <thead className="text-slate-400">
+              <Table size="dense" className="min-w-full w-max!" data-testid="optimization-table">
+                <TableHead>
                   <tr>
-                    <th className="px-2 py-2 text-left font-medium">{tr('dashboard.optimization.table.workload', 'Workload')}</th>
-                    <th className="px-2 py-2 text-left font-medium">{tr('dashboard.optimization.table.container', 'Container')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.pods', 'Pods')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.cpuReqLim', 'CPU req / lim')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.cpuUsage', 'CPU usage')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.cpuRecommend', 'CPU rec.')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.memReqLim', 'Mem req / lim')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.memUsage', 'Mem usage')}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.memRecommend', 'Mem rec.')}</th>
-                    {priced && <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.costMonth', 'Cost / mo')}</th>}
-                    {priced && <th className="px-2 py-2 text-right font-medium">{tr('dashboard.optimization.table.savingMonth', 'Saving / mo')}</th>}
-                    {canResize && <th className="px-2 py-2 text-left font-medium">{tr('dashboard.optimization.resize.column', 'Apply')}</th>}
-                    <th className="px-2 py-2 text-left font-medium">{tr('dashboard.optimization.table.flags', 'Flags')}</th>
+                    <Th className="font-medium">{tr('dashboard.optimization.table.workload', 'Workload')}</Th>
+                    <Th className="font-medium">{tr('dashboard.optimization.table.container', 'Container')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.pods', 'Pods')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.cpuReqLim', 'CPU req / lim')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.cpuUsage', 'CPU usage')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.cpuRecommend', 'CPU rec.')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.memReqLim', 'Mem req / lim')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.memUsage', 'Mem usage')}</Th>
+                    <Th align="right" className="font-medium">{tr('dashboard.optimization.table.memRecommend', 'Mem rec.')}</Th>
+                    {priced && <Th align="right" className="font-medium">{tr('dashboard.optimization.table.costMonth', 'Cost / mo')}</Th>}
+                    {priced && <Th align="right" className="font-medium">{tr('dashboard.optimization.table.savingMonth', 'Saving / mo')}</Th>}
+                    {canResize && <Th className="font-medium">{tr('dashboard.optimization.resize.column', 'Apply')}</Th>}
+                    <Th className="font-medium">{tr('dashboard.optimization.table.flags', 'Flags')}</Th>
                   </tr>
-                </thead>
-                <tbody>{table.rows.map(renderRow)}</tbody>
-              </table>
+                </TableHead>
+                <TableBody divided={false}>{table.rows.map(renderRow)}</TableBody>
+              </Table>
             )}
           </div>
+          </Box>
 
           {isStreaming && !fullMarkdown ? (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-slate-700 bg-slate-900/20 py-10">
-              <RefreshCw className="w-7 h-7 text-primary-400 animate-spin mb-3" />
-              <p className="text-slate-400">
-                {tr('dashboard.optimization.generating', 'Asking the model to explain the table...')}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                {tr('dashboard.optimization.modelLatency', 'Model calls can take up to ~1 minute')}
-              </p>
-            </div>
+            <Box padding="none">
+              <LoadingSection
+                className="py-10"
+                label={
+                  <>
+                    <span className="block">{tr('dashboard.optimization.generating', 'Asking the model to explain the table…')}</span>
+                    <span className="mt-1 block text-xs">{tr('dashboard.optimization.modelLatency', 'Model calls can take up to ~1 minute.')}</span>
+                  </>
+                }
+              />
+            </Box>
           ) : streamError && !fullMarkdown ? (
-            <div className="box p-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-100">
-                    {tr('dashboard.optimization.failed', 'Failed to generate the explanation')}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1 wrap-break-word">{streamError}</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      onClick={onRun}
-                      className="btn btn-secondary btn-small"
-                    >
-                      {tr('dashboard.optimization.retry', 'Retry')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <Callout
+              tone="critical"
+              icon={<AlertCircle />}
+              title={tr('dashboard.optimization.failed', 'Could not write the explanation. Try again.')}
+              action={
+                <ActionButton size="xsmall" onClick={onRun}>
+                  {tr('dashboard.optimization.retry', 'Retry')}
+                </ActionButton>
+              }
+            >
+              <p className="wrap-break-word">{streamError}</p>
+            </Callout>
           ) : !fullMarkdown ? (
-            <p className="text-center text-xs text-slate-500 py-2">
-              {tr('dashboard.optimization.promptNote', '"Explain with AI" sends this table to the model and asks why the numbers look like this and what to change first; the numbers stay as they are.')}
+            <p className="text-center text-xs text-fg-neutral-subtle py-2">
+              {tr('dashboard.optimization.promptNote', '“Explain with AI” sends this table to the model and asks why the numbers look like this and what to change first; the numbers stay as they are.')}
             </p>
           ) : (
             <>
               {!!observedMarkdown && (
-                <details className="disclosure">
-                  <summary className="select-none">
-                    {tr('dashboard.optimization.observedData', 'Table as sent to the model')}
-                  </summary>
-                  <div className="mt-2 prose prose-invert prose-sm max-w-none leading-snug overflow-x-auto [&_table]:min-w-full [&_table]:w-max [&_table]:text-xs [&_th]:px-2 [&_td]:px-2 [&_th]:py-1 [&_td]:py-1 [&_pre]:text-xs">
+                <Accordion title={tr('dashboard.optimization.observedData', 'Table as sent to the model')}>
+                  <div className="prose prose-invert prose-sm max-w-none leading-snug overflow-x-auto [&_table]:min-w-full [&_table]:w-max [&_table]:text-xs [&_th]:px-2 [&_td]:px-2 [&_th]:py-1 [&_td]:py-1 [&_pre]:text-xs">
                     <AIMarkdown>{observedMarkdown}</AIMarkdown>
                   </div>
-                </details>
+                </Accordion>
               )}
 
-              {aiEnabled(features) && <div className="border-t border-hairline pt-3" data-testid="optimization-ai">
+              {aiEnabled(features) && <div className="border-t border-stroke-neutral-muted pt-3" data-testid="optimization-ai">
                 {isStreaming ? (
                   <div className="prose prose-invert prose-sm max-w-none leading-snug overflow-x-auto [&_table]:min-w-full [&_table]:w-max [&_table]:text-xs [&_th]:px-2 [&_td]:px-2 [&_th]:py-1 [&_td]:py-1 [&_pre]:text-xs">
                     <AIMarkdown>{answerMarkdownForStreaming}</AIMarkdown>
                     {!answerContent && (
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-t1 text-fg-neutral-subtle">
                         {tr('dashboard.optimization.writing', 'AI is writing…')}
                       </p>
                     )}
@@ -588,6 +558,6 @@ export function OptimizationModal({
           )}
         </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   )
 }

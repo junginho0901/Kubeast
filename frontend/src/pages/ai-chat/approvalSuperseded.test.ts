@@ -10,6 +10,7 @@ vi.mock('@/components/DashboardPlanTable', () => ({ DashboardPlanTable: () => nu
 
 import { ApprovalCard } from './ApprovalCard'
 import { announceApprovalsEnded } from '@/services/approvalEvents'
+import { ActionButton } from '@/components/ui/ActionButton'
 
 // A card a dashboards builder's newer card replaced: on screen it reads its approval again when the stream names it,
 // and when a press is refused as no longer pending; it then shows it expired, with the reason ai-service wrote in the
@@ -23,7 +24,7 @@ const REPLACED = approval('expired', 'replaced by a newer plan', 'superseded')
 const settle = () => new Promise((r) => setTimeout(r, 5))
 const draw = () => fakeRender(() => ApprovalCard({ approvalId: 'ap1', tool: 'dashboards_create', args: { dashboard: {} }, cluster: 'c1', initialStatus: 'pending' }))
 const status = () => elementsOf(draw(), (p) => p['data-testid'] === 'tool-approval-card')[0].props['data-approval-status']
-const buttons = () => elementsOf(draw(), (_p, type) => type === 'button')
+const buttons = () => elementsOf(draw(), (_p, type) => type === ActionButton)
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset()

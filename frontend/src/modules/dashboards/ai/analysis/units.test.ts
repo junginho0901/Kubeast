@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key) }) }))
 vi.mock('../../strings', () => ({}))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (p: { children?: unknown; footer?: unknown }) => [p.children, p.footer] }))
-vi.mock('@/components/CustomDropdown', async () => {
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (p: { children?: unknown; footer?: unknown }) => [p.children, p.footer] }))
+vi.mock('@/components/ui/Select', async () => {
   const { createElement: h } = await import('react')
   return { default: (p: { options: Array<{ value: string; label: string }>; value: string; onChange: (v: string) => void; testId?: string }) =>
     h('button', { 'data-testid': p.testId, onClick: () => p.onChange('1') }, p.options.find((o) => o.value === p.value)?.label) }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error the checker is a plain script with no types
 import { ratio, tokenColour } from '../../../scripts/token-contrast.mjs'
 import type { ColorMode } from '@/utils/colorMode'
-import { edgeStroke, edgeStyles, isIssueNode, kindWeight, nodeColor, nodeState, pointsUp, statusColor } from './constants'
+import { chosenChipStroke, edgeStroke, edgeStyles, isIssueNode, kindWeight, nodeColor, nodeState, pointsUp, statusColor } from './constants'
 import { lineColorFor } from './traffic'
 
 // Every edge k8s-service draws (internal/k8s/resource_graph*.go), source → target.
@@ -114,5 +114,21 @@ describe('resource graph colours by mode', () => {
     expect(nodeState({ status: 'Idle' })).toBe('other')
     expect(isIssueNode({ health: 'warn' })).toBe(true)
     expect(isIssueNode({ status: 'Running' })).toBe(false)
+  })
+})
+
+// the fills of a chosen chip: the ink of each mode (the four of the console, then carrot and green, light and dark)
+describe('a chosen legend chip', () => {
+  const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+  const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
+
+  it('draws its line 3:1 and over on its fill in every mode', () => {
+    for (const [mode, fill] of [['default', '#ffffff'], ['dark', '#ffffff'], ['hc', '#ffffff'], ['light', '#1f2328'], ['light', '#2a3038'], ['dark', '#f3f4f5']] as const) {
+      for (const type of [...Object.keys(edgeStyles), 'unknown']) {
+        expect(ratio(chosenChipStroke(type, mode), fill), `${type} ${mode} ${fill}`).toBeGreaterThanOrEqual(3)
+      }
+    }
   })
 })

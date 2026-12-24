@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Container, RotateCw, type LucideIcon } from 'lucide-react'
+import { ChevronsUpDown, Container, RotateCw, type LucideIcon } from '@/components/ui/icons'
 import { useTranslation } from 'react-i18next'
 import type { WorkloadAction } from './workloadActions'
 

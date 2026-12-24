@@ -1,4 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { Table } from '@/components/ui/Table'
+import { TextField } from '@/components/ui/TextField'
 import { useTranslation } from 'react-i18next'
 
 import { tokenColor } from '../format'
@@ -73,7 +76,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
           <>
             <button
               type="button"
-              className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)${dim ? ' opacity-50' : ''}`}
+              className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)${dim ? ' opacity-50' : ''}`}
               title={t(locked ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleOne', { name: e.name })}
               aria-label={t(locked ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleOne', { name: e.name })}
               aria-pressed={!dim}
@@ -86,7 +89,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
             {e.nameNode ?? (
               <button
                 type="button"
-                className="flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50"
+                className="flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50"
                 aria-pressed={!dim}
                 aria-disabled={locked || undefined}
                 title={t(locked ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleSeries', { name: e.name })}
@@ -117,7 +120,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
   const sortHead = (key: number, label: string) => (
     <button
       type="button"
-      className="-my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)"
+      className="-my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-bg-neutral-weak/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)"
       title={t('dashboards.chart.sortBy', { name: label })}
       data-testid={`${prefix}-legend-sort`}
       onClick={() => setClicked(nextSort(sort, key))}
@@ -131,13 +134,14 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
     <div className={`flex flex-col gap-1 ${side}`} style={layout.right ? { width: layout.width ?? undefined, maxWidth: layout.width ? undefined : '40%' } : undefined} data-testid={`${prefix}-legend-box`} data-legend-side={layout.right ? 'right' : 'below'}>
       {searching && (
         <div className="flex flex-wrap items-center gap-2 px-1 py-0.5">
-          <input
+          <TextField
+            size="xsmall"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('dashboards.chart.legendSearch')}
             aria-label={t('dashboards.chart.legendSearch')}
-            className="field h-8 min-h-8 min-w-32 flex-1 px-2 text-xs"
+            className="min-w-32 flex-1"
             data-testid={`${prefix}-legend-search`}
           />
           {pick && <LegendSetButtons onAll={pick.onAll} onInvert={pick.onInvert} canInvert={pick.canInvert} prefix={prefix} />}
@@ -150,8 +154,8 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
         </div>
       )}
       {columns ? (
-        <div className={`overflow-auto text-xs text-slate-400 ${listClass}`}>
-          <table className="w-full text-left" data-testid={`${prefix}-legend`}>
+        <div className={`overflow-auto text-xs text-fg-neutral-muted ${listClass}`}>
+          <Table size="dense" className="text-left" data-testid={`${prefix}-legend`}>
             <thead>
               <tr>
                 <th scope="col" className="px-1 py-0.5 font-medium">{t('dashboards.chart.series')}</th>
@@ -161,21 +165,21 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
             </thead>
             <tbody>
               {rows.map((i) => (
-                <tr key={`${entries[i].name}-${i}`} className="group/vrow border-t border-hairline" data-testid={`${prefix}-legend-row`} {...focusOf(i)}>
+                <tr key={`${entries[i].name}-${i}`} className="group/vrow border-t border-stroke-neutral-muted" data-testid={`${prefix}-legend-row`} {...focusOf(i)}>
                   <td className="w-full min-w-[8ch] max-w-0 px-1">{nameCell(entries[i], i)}</td>
-                  {heads.map((_, j) => <td key={j} className="whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-slate-100" data-testid={`${prefix}-legend-value`}>{entries[i].cols?.[j]?.text ?? ''}</td>)}
+                  {heads.map((_, j) => <td key={j} className="whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-fg-neutral" data-testid={`${prefix}-legend-value`}>{entries[i].cols?.[j]?.text ?? ''}</td>)}
                   {menus && <td className="w-7 px-0 text-right">{menuButton(entries[i])}</td>}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       ) : (
-        <ul className={`flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-slate-400 ${layout.right ? 'flex-col' : 'flex-wrap'} ${listClass}`} data-testid={`${prefix}-legend`}>
+        <ul className={`flex gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted ${layout.right ? 'flex-col' : 'flex-wrap'} ${listClass}`} data-testid={`${prefix}-legend`}>
           {rows.map((i) => inline ? (
             <li key={`${entries[i].name}-${i}`} className={`group/vrow flex min-w-0 items-center gap-x-1.5 ${layout.wrap ? 'flex-wrap gap-y-0.5' : 'flex-nowrap'}`} data-testid={`${prefix}-legend-row`} {...focusOf(i)}>
               <span className={`flex max-w-full flex-1 items-center gap-1.5 ${layout.wrap ? 'min-w-[2rem]' : 'min-w-0'}`}>{nameCell(entries[i], i)}</span>
-              {(entries[i].cols ?? []).map((c, j) => <span key={j} data-testid={`${prefix}-legend-value`} className="shrink-0 font-mono text-ink">{c.text}</span>)}
+              {(entries[i].cols ?? []).map((c, j) => <span key={j} data-testid={`${prefix}-legend-value`} className="shrink-0 font-mono text-fg-neutral">{c.text}</span>)}
               <span className="ml-auto">{menuButton(entries[i])}</span>
             </li>
           ) : (
@@ -187,9 +191,9 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
         </ul>
       )}
       {layout.limit !== null && (more > 0 || all) && (
-        <button type="button" className="link-button self-start px-1 text-xs" data-testid={`${prefix}-legend-more`} aria-expanded={all} onClick={() => setAll((v) => !v)}>
+        <LinkButton size="xs" className="self-start px-1" data-testid={`${prefix}-legend-more`} aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? t('dashboards.chart.legendFewer', { count: layout.limit }) : t('dashboards.chart.legendMore', { count: more })}
-        </button>
+        </LinkButton>
       )}
     </div>
   )

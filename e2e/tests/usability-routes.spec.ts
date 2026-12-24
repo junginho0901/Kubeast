@@ -33,7 +33,7 @@ test.describe('Usability and routes', () => {
     await page.goto('/namespaces')
     await expect(page).toHaveURL(/\/cluster\/namespaces$/)
     await expect(page.locator('nav a[href="/cluster/namespaces"]')).toHaveAttribute('aria-current', 'page')
-    await expect(page.locator('nav a[href="/cluster/namespaces"]')).toHaveClass(/bg-slate-700/)
+    await expect(page.locator('nav a[href="/cluster/namespaces"]')).toHaveClass(/bg-bg-neutral-weak/)
     await page.goto('/resources/default')
     await expect(page).toHaveURL(/\/workloads\/pods$/)
     await page.goto('/network/default')

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api, type CRDInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
@@ -8,26 +8,32 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
+import { Table, TableHead, TableBody, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useForbidden } from '@/services/forbiddenStore'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Stat } from '@/components/ui/Stat'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Loader2, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { crdVersionsText } from './crdVersions'
 import { applyCRDWatchEvent } from './crdWatchNormalize'
 import { countsOf } from '@/utils/listCounts'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
 type SortKey = null | 'name' | 'group' | 'version' | 'scope' | 'kind' | 'age'
-type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+type SummaryCard = [label: string, value: number | string]
 
 export default function CustomResourceDefinitions() {
   const queryClient = useQueryClient()
@@ -83,9 +89,9 @@ export default function CustomResourceDefinitions() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('crdPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('crdPage.stats.namespaced', 'Namespaced'), cards.namespaced, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('crdPage.stats.cluster', 'Cluster-scoped'), cards.cluster, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('crdPage.stats.total', 'Total'), cards.total],
+      [tr('crdPage.stats.namespaced', 'Namespaced'), cards.namespaced],
+      [tr('crdPage.stats.cluster', 'Cluster-scoped'), cards.cluster],
     ],
     [cards.total, cards.namespaced, cards.cluster, tr],
   )
@@ -97,12 +103,6 @@ export default function CustomResourceDefinitions() {
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
 
   const sortedItems = useMemo(() => {
     if (!sortKey) return filteredItems
@@ -196,113 +196,82 @@ spec:
 `
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('crdPage.title', 'CustomResourceDefinitions')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('crdPage.subtitle', 'Manage CustomResourceDefinitions registered in the cluster.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canCreate && (
-            <button type="button" onClick={() => setCreateDialogOpen(true)} className="btn btn-primary flex items-center gap-2">
-              <Plus className="w-4 h-4" />
-              {tr('crdPage.create', 'Create CRD')}
-            </button>
-          )}
-          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('crdPage.refreshTitle', 'Force refresh')} className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            {tr('crdPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('crdPage.title', 'CustomResourceDefinitions')}
+        description={tr('crdPage.subtitle', 'Manage CustomResourceDefinitions registered in the cluster.')}
+        actions={
+          <>
+            {canCreate && (
+              <ActionButton variant="brandSolid" onClick={() => setCreateDialogOpen(true)} prefixIcon={<Plus className="w-4 h-4" />}>
+                {tr('crdPage.create', 'Create CRD')}
+              </ActionButton>
+            )}
+            <ActionButton onClick={handleRefresh} loading={isRefreshing} disabled={isRefreshing} title={tr('crdPage.refreshTitle', 'Force refresh')} prefixIcon={<RefreshCw className="w-4 h-4" />}>
+              {tr('crdPage.refresh', 'Refresh')}
+            </ActionButton>
+          </>
+        }
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <div className="shrink-0">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input type="text" placeholder={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field w-full pl-10 pr-4" />
-        </div>
+        <SearchInput size="small" className="w-full" placeholder={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind…')} aria-label={tr('crdPage.searchPlaceholder', 'Search by name, group, or kind…')} value={searchQuery} onValueChange={setSearchQuery} />
       </div>
 
       <div className="grid grid-cols-3 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
+        {summaryCards.map(([label, value]) => (
+          <Stat key={label} label={label} value={value} />
         ))}
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('crdPage.matchCount', '{{count}} result(s) match.', { count: filteredItems.length })}
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('crdPage.matchCount', '{{count}} results match.', { count: filteredItems.length })}
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[900px] table-fixed">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table fixed minWidth={900}>
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{tr('crdPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('group')}>
-                  <SortButton>{tr('crdPage.table.group', 'Group')}{renderSortIcon('group')}</SortButton>
-                </th>
-                <th className="col-optional text-left py-3 px-4 w-[160px] cursor-pointer" {...sortHead('version')}>
-                  <SortButton>{tr('crdPage.table.versions', 'Versions')}{renderSortIcon('version')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('scope')}>
-                  <SortButton>{tr('crdPage.table.scope', 'Scope')}{renderSortIcon('scope')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('kind')}>
-                  <SortButton>{tr('crdPage.table.kind', 'Kind')}{renderSortIcon('kind')}</SortButton>
-                </th>
-                <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>{tr('crdPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-                </th>
+                <Th {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('crdPage.table.name', 'Name')}</Th>
+                <Th width={180} {...sortHead('group')} sort={sortKey === 'group' && sortDir}>{tr('crdPage.table.group', 'Group')}</Th>
+                <Th width={160} className="col-optional" {...sortHead('version')} sort={sortKey === 'version' && sortDir}>{tr('crdPage.table.versions', 'Versions')}</Th>
+                <Th width={120} {...sortHead('scope')} sort={sortKey === 'scope' && sortDir}>{tr('crdPage.table.scope', 'Scope')}</Th>
+                <Th width={150} {...sortHead('kind')} sort={sortKey === 'kind' && sortDir}>{tr('crdPage.table.kind', 'Kind')}</Th>
+                <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('crdPage.table.age', 'Age')}</Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {pagedItems.map((crd, idx) => (
                 <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={crd.name} className="text-slate-200 hover:bg-slate-800/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'CustomResourceDefinition', name: crd.name }))}>
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{crd.name}</span></td>
+                      ref={idx === 0 ? firstRowRef : undefined} key={crd.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'CustomResourceDefinition', name: crd.name }))}>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{crd.name}</span></td>
                   <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{crd.group}</span></td>
                   <td className="col-optional py-3 px-4 text-xs font-mono"><span className="block truncate" title={crdVersionsText(crd)}>{crdVersionsText(crd)}</span></td>
                   <td className="py-3 px-4 text-xs">
-                    <span className="badge badge-neutral inline-flex px-2 py-0.5 text-xs font-medium bg-slate-700 text-slate-300">
-                      {crd.scope}
-                    </span>
+                    <Badge>{crd.scope}</Badge>
                   </td>
                   <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{crd.kind}</span></td>
                   <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(crd.created_at)}</td>
                 </tr>
               ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={6} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {isLoading && <TableSkeletonRows columns={6} label={t('common.loading')} />}
 
               {sortedItems.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={6} resource="crds" searching={!!searchQuery.trim()} error={Array.isArray(crds) || crdsRefused ? undefined : crdsError} onRetry={() => void readAgain()} />
               )}
-            </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />
-          </table>
+            </TableBody>
+              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={6} />
+          </Table>
         </div>
 
         <ListPager columnsId="custom-resources/definitions" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
+      </Card>
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
@@ -314,6 +283,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

@@ -4,6 +4,8 @@ import type { ClusterViewNode } from './hooks/useClusterPodsQuery'
 import { GAP, layoutMap } from '@/utils/cellGrid'
 import { crossWidth, dotShape, focusSpokenCell, mapKey, mapNodeCount, mapSpeech, pointerFocusAfter, spokenAfter, traceDot, type MapSpoken } from './nodeMapLayout'
 import { nodeCordoned, nodeReadiness } from '@/utils/nodeStatus'
+import { Card } from '@/components/ui/Card'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 // Every node at a glance: a cell per node in the boxes' order, a dot per pod in the cards' colour (errors first, then
 // warnings, then the rest, so a problem is never at the end of a cell), a healthy pod's a square, a warning's a triangle
@@ -172,13 +174,12 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
   const notReady = notReadyNodes.length
   const cordoned = cordonedNodes.length
   const marked = Object.fromEntries(entries.filter((e, i) => marks[i] || (e.status && nodeCordoned(e.status))).map((e) => [e.node, e.status]))
-  const legendButton = 'link-button inline-flex items-center gap-1.5 text-inherit! hover:text-ink!'
   const speech = mapSpeech(tr)
   const say = (text: string, short?: string) => setSpoken((s) => spokenAfter(s, text, short))
   const speak = (i: number | null) => say(i === null ? '' : speech.cell(entries[i]))
 
   return (
-    <div className="card px-4 py-3" data-testid="cluster-view-map" data-list-bounded="one canvas of every node: about 194 px tall at 1,000 nodes, about 1.5 screens at 5,000">
+    <Card padding="sm" data-testid="cluster-view-map" data-list-bounded="one canvas of every node: about 194 px tall at 1,000 nodes, about 1.5 screens at 5,000">
       <div ref={wrapRef} className="w-full">
         <canvas
           ref={canvasRef}
@@ -226,27 +227,27 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
           }}
         />
       </div>
-      <div className="mt-3 space-y-1 text-xs text-slate-400" data-testid="cluster-view-map-legend">
+      <div className="mt-3 space-y-1 text-xs text-fg-neutral-muted" data-testid="cluster-view-map-legend">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {/* the dots' shapes: a cross, a triangle, a square */}
-          <span className="inline-flex items-center gap-1.5"><svg viewBox="0 0 8 8" className="h-2 w-2 shrink-0 stroke-red-400" fill="none" aria-hidden="true"><path d="M1.5 1.5L6.5 6.5M6.5 1.5L1.5 6.5" strokeWidth={2.5} /></svg>{tr('clusterView.map.error', 'Error')} {totals.error}</span>
-          <span className="inline-flex items-center gap-1.5"><svg viewBox="0 0 8 8" className="h-2 w-2 shrink-0 fill-yellow-400" aria-hidden="true"><path d="M4 0L8 8H0Z" /></svg>{tr('clusterView.map.warn', 'Warning')} {totals.warn}</span>
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-sm bg-green-400" />{tr('clusterView.map.ok', 'Healthy')} {totals.pods - totals.error - totals.warn}</span>
+          <span className="inline-flex items-center gap-1.5"><svg viewBox="0 0 8 8" className="h-2 w-2 shrink-0 stroke-fg-critical" fill="none" aria-hidden="true"><path d="M1.5 1.5L6.5 6.5M6.5 1.5L1.5 6.5" strokeWidth={2.5} /></svg>{tr('clusterView.map.error', 'Error')} {totals.error}</span>
+          <span className="inline-flex items-center gap-1.5"><svg viewBox="0 0 8 8" className="h-2 w-2 shrink-0 fill-fg-warning" aria-hidden="true"><path d="M4 0L8 8H0Z" /></svg>{tr('clusterView.map.warn', 'Warning')} {totals.warn}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-sm bg-fg-positive" />{tr('clusterView.map.ok', 'Healthy')} {totals.pods - totals.error - totals.warn}</span>
           {notReady > 0 && (
-            <button type="button" className={legendButton} data-testid="cluster-view-map-not-ready" onClick={() => onOpenNode?.(notReadyNodes[0].name)}
+            <LinkButton tone="neutral" size="xs" className="inline-flex items-center gap-1.5" data-testid="cluster-view-map-not-ready" onClick={() => onOpenNode?.(notReadyNodes[0].name)}
               title={tr('clusterView.map.openFirst', 'Open {{node}}, the first of them', { node: notReadyNodes[0].name })}>
-              <span className="inline-block h-2 w-2 rounded-sm border-2 border-red-400" />{tr('clusterView.map.notReady', 'Node not Ready')} {notReady}
-            </button>
+              <span className="inline-block h-2 w-2 rounded-sm border-2 border-fg-critical" />{tr('clusterView.map.notReady', 'Node not Ready')} {notReady}
+            </LinkButton>
           )}
           {cordoned > 0 && (
-            <button type="button" className={legendButton} data-testid="cluster-view-map-cordoned" onClick={() => onOpenNode?.(cordonedNodes[0].name)}
+            <LinkButton tone="neutral" size="xs" className="inline-flex items-center gap-1.5" data-testid="cluster-view-map-cordoned" onClick={() => onOpenNode?.(cordonedNodes[0].name)}
               title={tr('clusterView.map.openFirst', 'Open {{node}}, the first of them', { node: cordonedNodes[0].name })}>
-              <span className="inline-block h-2 w-2 rounded-sm border-2 border-dashed border-yellow-400" />{tr('clusterView.map.cordoned', 'SchedulingDisabled')} {cordoned}
-            </button>
+              <span className="inline-block h-2 w-2 rounded-sm border-2 border-dashed border-fg-warning" />{tr('clusterView.map.cordoned', 'SchedulingDisabled')} {cordoned}
+            </LinkButton>
           )}
         </div>
         <div className="min-h-[16px]">
-          <p className={h ? 'text-ink' : undefined} aria-hidden="true" data-testid="cluster-view-map-hover">{h ? speech.cell(h) : ''}</p>
+          <p className={h ? 'text-fg-neutral' : undefined} aria-hidden="true" data-testid="cluster-view-map-hover">{h ? speech.cell(h) : ''}</p>
           <p className="sr-only" aria-live="polite" data-testid="cluster-view-map-live">{spoken.text ? <span key={spoken.said}>{spoken.text}</span> : null}</p>
           <p id={hintId} hidden={!!h} data-testid="cluster-view-map-hint">
             {pageEnd > pageStart
@@ -255,6 +256,6 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
           </p>
         </div>
       </div>
-    </div>
+    </Card>
   )
 }

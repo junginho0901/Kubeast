@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
@@ -303,9 +303,9 @@ describe('gauge options', () => {
 describe('bar gauge options', () => {
   const f = [frame('alpha', [20]), frame('beta', [40])]
   it('draws the unfilled track unless showUnfilled is off', () => {
-    expect(draw(BarGaugePanel, bar({}), f)).toContain('bg-slate-700')
+    expect(draw(BarGaugePanel, bar({}), f)).toContain('bg-bg-neutral-weak')
     const off = draw(BarGaugePanel, bar({ showUnfilled: false }), f)
-    expect(off).not.toContain('bg-slate-700')
+    expect(off).not.toContain('bg-bg-neutral-weak')
     expect(off).toContain('bg-transparent')
   })
   it('hides the value text for value display Hidden and says it on hover', () => {
@@ -322,7 +322,7 @@ describe('bar gauge options', () => {
     expect(top).toContain('col-span-2')
     expect(top).not.toContain('grid-cols-[minmax(0,45%)')
     const hidden = draw(BarGaugePanel, bar({ namePlacement: 'hidden' }), f)
-    expect(hidden).not.toContain('text-slate-400')
+    expect(hidden).not.toContain('text-fg-neutral-muted')
     expect(hidden).toMatch(/data-testid="bargauge-row"[^>]*title="alpha"/)
   })
   it('writes the value, the name, both or none as the text mode says, saying the rest on hover over the innermost element too', () => {
@@ -330,20 +330,20 @@ describe('bar gauge options', () => {
     const one = [frame('alpha', [20])]
     const value = draw(BarGaugePanel, bar({ textMode: 'value' }), one)
     expect(value).toContain('font-mono')
-    expect(value).not.toContain('text-slate-400')
+    expect(value).not.toContain('text-fg-neutral-muted')
     expect(titles(value)).toEqual(['alpha'])
     const name = draw(BarGaugePanel, bar({ textMode: 'name' }), one)
     expect(name).not.toContain('font-mono')
-    expect(name).toContain('text-slate-400')
+    expect(name).toContain('text-fg-neutral-muted')
     expect(titles(name)).toEqual(['20', 'alpha: 20'])
     const none = draw(BarGaugePanel, bar({ textMode: 'none' }), one)
     expect(none).not.toContain('font-mono')
-    expect(none).not.toContain('text-slate-400')
+    expect(none).not.toContain('text-fg-neutral-muted')
     expect(titles(none)).toEqual(['alpha: 20'])
     const both = draw(BarGaugePanel, bar({ textMode: 'value_and_name' }), one)
     expect(both).toContain('font-mono')
-    expect(both).toContain('text-slate-400')
-    expect(draw(BarGaugePanel, bar({}), one)).toContain('text-slate-400')
+    expect(both).toContain('text-fg-neutral-muted')
+    expect(draw(BarGaugePanel, bar({}), one)).toContain('text-fg-neutral-muted')
     // Text mode goes with Value display: a value hidden there stays hidden under value_and_name
     expect(draw(BarGaugePanel, bar({ textMode: 'value_and_name', valueMode: 'hidden' }), one)).not.toContain('font-mono')
   })

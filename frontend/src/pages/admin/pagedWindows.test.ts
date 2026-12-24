@@ -1,5 +1,5 @@
 import { createElement, type ReactElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
@@ -15,7 +15,7 @@ import type { Member } from '@/services/api/types'
 // page and the pager that reaches the rest, never every row at once.
 
 // the window's overlay is a portal into the page, which a static render has not got
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -67,7 +67,7 @@ describe('Settings → Cluster access', () => {
   it('shows the first ten of twelve clusters and a pager to the other two', () => {
     const ids = testIds(html(), 'account-cluster-').filter((id) => /^c\d+$/.test(id))
     expect(ids).toEqual(clusters.slice(0, 10).map((c) => c.id))
-    expect(html()).toMatch(/data-testid="cluster-access-rows-pages"><div[^>]*><span>1-10 \/ 12<\/span>/)
+    expect(html()).toMatch(/data-testid="cluster-access-rows-pages"><div[^>]*>(?:<hr[^>]*>)?<span>1-10 \/ 12<\/span>/)
   })
 
   it('leaves nothing under the clusters while they fit one page, so the list ends on its last cluster', () => {
@@ -84,6 +84,6 @@ describe('Settings → Cluster access', () => {
 
   it('My requests shows the page the server sent and counts every request', () => {
     expect(testIds(html(), 'my-access-request-')).toEqual(requests.map((r) => r.id))
-    expect(html()).toMatch(/data-testid="my-access-requests-pages"><div[^>]*><span>1-10 \/ 12<\/span>/)
+    expect(html()).toMatch(/data-testid="my-access-requests-pages"><div[^>]*>(?:<hr[^>]*>)?<span>1-10 \/ 12<\/span>/)
   })
 })

@@ -11,7 +11,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import {
   parseAgeSeconds,
   getLimitTypes,
@@ -25,6 +25,10 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
 
 export default function LimitRanges() {
   const queryClient = useQueryClient()
@@ -213,37 +217,31 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('limitRanges.title', 'LimitRanges')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('limitRanges.subtitle', 'Manage limit ranges across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('limitRanges.title', 'LimitRanges')}
+        description={tr('limitRanges.subtitle', 'Manage limit ranges across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
+            <ActionButton
+              variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
+              prefixIcon={<Plus className="w-4 h-4" />}
             >
-              <Plus className="w-4 h-4" />
               {tr('limitRanges.create', 'Create LimitRange')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
-            disabled={isRefreshing}
             title={tr('limitRanges.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('limitRanges.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -256,23 +254,14 @@ spec:
         namespaces={namespaces}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('limitRanges.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('limitRanges.stats.containerLimits', 'Container limits')}</p>
-          <p className="stat-value">{cards.containerLimits}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('limitRanges.stats.podLimits', 'Pod limits')}</p>
-          <p className="stat-value">{cards.podLimits}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+        <Stat label={tr('limitRanges.stats.total', 'Total')} value={cards.total} />
+        <Stat label={tr('limitRanges.stats.containerLimits', 'Container limits')} value={cards.containerLimits} />
+        <Stat label={tr('limitRanges.stats.podLimits', 'Pod limits')} value={cards.podLimits} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('limitRanges.matchCount', '{{count}} limit range{{suffix}} match.', {
             count: filteredLimitRanges.length,
             suffix: filteredLimitRanges.length === 1 ? '' : 's',
@@ -315,6 +304,6 @@ spec:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

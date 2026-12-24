@@ -603,7 +603,7 @@ describe('the panel options of how a line looks', () => {
 
   it('draws the text smaller for the small font size', async () => {
     await showWith({ fontSize: 'small' })
-    expect(String(walk(container).find((n) => n.nodeName === 'OL')?.attributes.class ?? '')).toContain('text-[11px]')
+    expect(String(walk(container).find((n) => n.nodeName === 'OL')?.attributes.class ?? '')).toContain('text-t1')
   })
 
   it('shows only the labels the lines do not share, and the shared ones once when asked', async () => {
@@ -628,7 +628,7 @@ describe('the panel options of how a line looks', () => {
     await showWith({ syntaxHighlighting: true })
     const text = first().textContent
     expect(text).toContain('level=error code=500 msg="boom"')
-    expect(walk(first()).some((n) => String(n.attributes.class ?? '').includes('notice-text-warning'))).toBe(true)
+    expect(walk(first()).some((n) => String(n.attributes.class ?? '').includes('text-fg-warning-contrast'))).toBe(true)
   })
 
   it('opens no details when they are off', async () => {

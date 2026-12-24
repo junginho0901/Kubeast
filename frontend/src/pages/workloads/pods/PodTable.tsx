@@ -5,17 +5,16 @@
 // 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { PodListRow } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { formatAge, getStatusColor, runningNotReady, type SortKey } from './podHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
 import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -88,70 +87,35 @@ export function PodTable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[980px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={980} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {bulk && <BulkHeadCell column={bulk} />}
               {showNamespaceColumn && (
-                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">
+                <Th data-col="namespace" low width={140}>
                   {tr('pods.table.namespace', 'Namespace')}
-                </th>
+                </Th>
               )}
-              <th className="text-left py-3 px-4 w-[260px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>
-                  {tr('pods.table.name', 'Name')}{renderSortIcon('name')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('ready')}>
-                <SortButton>
-                  {tr('pods.table.ready', 'Ready')}{renderSortIcon('ready')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[180px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>
-                  {tr('pods.table.status', 'Status')}{renderSortIcon('status')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('restarts')}>
-                <SortButton>
-                  {tr('pods.table.restarts', 'Restarts')}{renderSortIcon('restarts')}
-                </SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('pod_ip')}>
-                <SortButton>
-                  {tr('pods.table.podIp', 'Pod IP')}{renderSortIcon('pod_ip')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[170px] cursor-pointer" {...sortHead('node_name')}>
-                <SortButton>
-                  {tr('pods.table.node', 'Node')}{renderSortIcon('node_name')}
-                </SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[100px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>
-                  {tr('pods.table.age', 'Age')}{renderSortIcon('age')}
-                </SortButton>
-              </th>
+              <Th width={260} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('pods.table.name', 'Name')}</Th>
+              <Th width={100} {...sortHead('ready')} sort={sortKey === 'ready' && sortDir}>{tr('pods.table.ready', 'Ready')}</Th>
+              <Th width={180} {...sortHead('status')} sort={sortKey === 'status' && sortDir}>{tr('pods.table.status', 'Status')}</Th>
+              <Th width={100} {...sortHead('restarts')} sort={sortKey === 'restarts' && sortDir}>{tr('pods.table.restarts', 'Restarts')}</Th>
+              <Th low width={140} {...sortHead('pod_ip')} sort={sortKey === 'pod_ip' && sortDir}>{tr('pods.table.podIp', 'Pod IP')}</Th>
+              <Th width={170} {...sortHead('node_name')} sort={sortKey === 'node_name' && sortDir}>{tr('pods.table.node', 'Node')}</Th>
+              <Th low width={100} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('pods.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedPods.map((pod, idx) => {
               const displayStatus = pod.status || '-'
               return (
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={`${pod.namespace}/${pod.name}`}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => openDetail({
                     kind: 'Pod',
                     name: pod.name,
@@ -161,15 +125,15 @@ export function PodTable({
                 >
                   {bulk && <BulkCell column={bulk} row={pod} />}
                   {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={pod.namespace}>{pod.namespace}</td>}
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{pod.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{pod.name}</span></td>
                   <td className="py-3 px-4 text-xs font-mono">{pod.ready || '-'}</td>
                   <td className="py-3 px-4">
                     {runningNotReady(pod) ? (
-                      <span className="badge badge-warning" title={tr('pods.table.notReadyHint', 'Not ready ({{ready}})', { ready: pod.ready })} data-testid="pod-status-not-ready">
+                      <Badge tone="warning" title={tr('pods.table.notReadyHint', 'Not ready ({{ready}})', { ready: pod.ready })} data-testid="pod-status-not-ready">
                         {displayStatus}
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className={`badge ${getStatusColor(displayStatus)}`}>{displayStatus}</span>
+                      <Badge tone={getStatusColor(displayStatus)}>{displayStatus}</Badge>
                     )}
                   </td>
                   <td className="py-3 px-4 text-xs font-mono">{pod.restart_count ?? 0}</td>
@@ -180,25 +144,17 @@ export function PodTable({
               )
             })}
             {isLoadingPods && (
-              <tr>
-                <td colSpan={columns} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={columns} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedPodsLength === 0 && !isLoadingPods && (
               <TableEmptyRow colSpan={columns} resource="pods" searching={searching} />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedPods.length} columnCount={columns} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedPods.length} columnCount={columns} />
+        </Table>
       </div>
       <ListPager columnsId="workloads/pods" currentPage={currentPage} totalPages={totalPages} total={sortedPodsLength} counted={counted} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

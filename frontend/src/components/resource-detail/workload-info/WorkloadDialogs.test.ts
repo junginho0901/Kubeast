@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -27,26 +27,38 @@ const render = () =>
     revisions: [{ revision: 5, is_current: true }, { revision: 4 }], selectedRevision: 4, setSelectedRevision: () => {},
   } as any)))
 
+// what a div holds, from just past its opening tag to the closing tag that matches it
+function innerOf(out: string, from: number) {
+  let depth = 1
+  for (const tag of out.slice(from).matchAll(/<(\/?)div\b[^>]*>/g)) {
+    depth += tag[1] ? -1 : 1
+    if (depth === 0) return out.slice(from, from + tag.index)
+  }
+  return out.slice(from)
+}
+
 describe('the rollback window', () => {
+  const windowOf = (out: string) => /<div role="dialog"[^>]*data-testid="rollback-dialog"[^>]*>/.exec(out)?.[0] ?? ''
   it('with the diff on: capped to the screen, the middle scrolls, the buttons sit outside it', () => {
     features.on = true
     const out = render()
-    expect(out).toMatch(/data-testid="rollback-dialog"/)
-    expect(out).toMatch(/class="[^"]*max-h-\[90vh\][^"]*flex flex-col[^"]*" data-testid="rollback-dialog"/)
-    const body = /<div class="[^"]*overflow-y-auto[^"]*" data-testid="rollback-body">([\s\S]*?)<\/div>(?:<p[^>]*data-testid="rollback-error"[\s\S]*?<\/p>)?<div class="[^"]*shrink-0[^"]*">([\s\S]*)$/.exec(out)
-    expect(body, 'the scrolling body then the fixed button row').not.toBeNull()
-    expect(body![1]).toContain('Revision')
-    expect(body![2]).toContain('workload-rollback-confirm')
-    expect(body![1]).not.toContain('workload-rollback-confirm')
+    expect(windowOf(out)).toMatch(/class="[^"]*max-h-\[calc\(100vh-2rem\)\] flex flex-col[^"]*"/)
+    const box = /<div class="[^"]*overflow-y-auto[^"]*" data-testid="rollback-body">/.exec(out)
+    expect(box, 'the scrolling body').not.toBeNull()
+    const inner = innerOf(out, box!.index + box![0].length)
+    const footer = out.split('<div class="dialog-footer">')[1]
+    expect(inner).toContain('Revision')
+    expect(footer).toContain('workload-rollback-confirm')
+    expect(inner).not.toContain('workload-rollback-confirm')
     // a refused rollback says so outside the scrolling body, above the buttons: it cannot sit below the screen's edge
-    expect(body![1]).not.toContain('rollback-error')
+    expect(inner).not.toContain('rollback-error')
     expect(out.indexOf('rollback-error')).toBeGreaterThan(out.indexOf('data-testid="rollback-body"'))
     expect(out.indexOf('rollback-error')).toBeLessThan(out.indexOf('workload-rollback-confirm'))
   })
-  it('with the diff off: the same window as before, no height cap', () => {
+  it('with the diff off: the smaller window, and the middle does not scroll on its own', () => {
     features.on = false
     const out = render()
-    expect(out).not.toContain('max-h-[90vh]')
+    expect(windowOf(out)).toContain('data-size="smd"')
     expect(out).not.toContain('overflow-y-auto')
   })
 })

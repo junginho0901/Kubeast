@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
+import { Chip } from '@/components/ui/Chip'
 import { ANNOTATION_LAYERS, type AnnotationKind, type AnnotationMark } from './annotations'
 
 /**
@@ -16,15 +17,9 @@ export default function AnnotationLayerToggle({ marks, hide = [], off, toggle }:
       {present.map((k) => {
         const hidden = off.has(k)
         return (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={!hidden}
-            onClick={() => toggle(k)}
-            className="chip h-7 px-2.5 text-xs"
-          >
+          <Chip key={k} selected={!hidden} onClick={() => toggle(k)}>
             {t(`dashboards.annotations.layers.${k}`)}
-          </button>
+          </Chip>
         )
       })}
     </div>

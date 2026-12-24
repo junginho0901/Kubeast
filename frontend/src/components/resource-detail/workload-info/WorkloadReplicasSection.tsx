@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, Tx } from '../DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, Tx, SummaryRow } from '../DetailCommon'
 import { PrometheusSection, MetricCard } from '../PrometheusMetrics'
 import { usePagination } from '../usePagination'
 import { busiestFirst, type PodSample } from './workloadInfoFormatters'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 
 interface ReplicaView {
   desired: string | number
@@ -50,7 +51,7 @@ export default function WorkloadReplicasSection({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <SummaryRow>
         <SummaryBadge label="Desired" value={replicaView.desired as string | number} />
         <SummaryBadge
           label="Ready"
@@ -73,7 +74,7 @@ export default function WorkloadReplicasSection({
             color={daemonSetStatus.unavailable > 0 ? 'red' : 'default'}
           />
         )}
-      </div>
+      </SummaryRow>
 
       <InfoSection title="Replicas">
         <InfoGrid>
@@ -122,20 +123,21 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
   const { items: paged, nav } = usePagination(sorted, 10)
   return (
     <div className="space-y-2" data-testid="per-pod-cpu">
-      <div className="text-xs text-slate-400 font-medium"><Tx>Per-Pod CPU (millicores)</Tx></div>
+      <div className="text-xs text-fg-neutral-muted font-medium"><Tx>Per-Pod CPU (millicores)</Tx></div>
       {paged.map((r) => {
         // null: Prometheus answered NaN or ±Inf, shown as "-" with an empty bar
         const cpu = r.value ?? 0
         return (
           <div key={r.metric?.pod} className="flex flex-wrap items-center gap-3" data-testid="per-pod-cpu-row">
-            <span className="text-xs text-slate-400 w-full sm:w-48 break-all">{r.metric?.pod}</span>
-            <div className="flex-1 min-w-[80px] h-2 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full ${cpu >= 500 ? 'bg-red-500' : cpu >= 200 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
-                style={{ width: `${Math.min((cpu / 1000) * 100, 100)}%` }}
-              />
-            </div>
-            <span className="text-xs font-mono text-slate-300 w-14 text-right">{r.value === null ? '-' : `${r.value.toFixed(0)}m`}</span>
+            <span className="text-xs text-fg-neutral-muted w-full sm:w-48 break-all">{r.metric?.pod}</span>
+            <ProgressBar
+              aria-label={r.metric?.pod ?? 'CPU'}
+              className="flex-1 min-w-[80px]"
+              value={cpu}
+              max={1000}
+              tone={cpu >= 500 ? 'critical' : cpu >= 200 ? 'warning' : 'brand'}
+            />
+            <span className="text-xs font-mono text-fg-neutral w-14 text-right">{r.value === null ? '-' : `${r.value.toFixed(0)}m`}</span>
           </div>
         )
       })}

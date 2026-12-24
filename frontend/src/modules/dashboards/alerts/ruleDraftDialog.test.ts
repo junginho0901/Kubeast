@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ backtest: vi.fn(), chat: vi.fn() }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o && 'count' in o ? `${key}:${o.count}` : key) }) }))
-vi.mock('@/components/ModalFrame', () => ({ ModalFrame: (props: { children?: unknown; footer?: unknown }) => createElement('div', null, props.children as never, props.footer as never) }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown; footer?: unknown }) => createElement('div', null, props.children as never, props.footer as never) }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => state.chat }))
 vi.mock('./backtest', async (importActual) => ({ ...(await importActual<Record<string, unknown>>()), runBacktest: state.backtest }))
 

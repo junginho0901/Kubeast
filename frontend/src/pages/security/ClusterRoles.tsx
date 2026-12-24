@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation, Trans } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { api, type ClusterRoleInfo } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { rowsFirst } from '@/services/firstRows'
@@ -8,24 +8,28 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Loader2, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { applyClusterRoleWatchEvent } from './clusterroles/clusterRoleWatchNormalize'
 import { countsOf } from '@/utils/listCounts'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Table, TableBody, TableHead, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { PageHead } from '@/components/ui/PageHead'
+import PageShell from '@/components/ui/PageShell'
+import { Stat } from '@/components/ui/Stat'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { Card } from '@/components/ui/Card'
 
 type SortKey = null | 'name' | 'rules' | 'age'
-type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
+type SummaryCard = [label: string, value: number | string]
 
 export default function ClusterRoles() {
   const queryClient = useQueryClient()
@@ -73,8 +77,8 @@ export default function ClusterRoles() {
 
   const summaryCards = useMemo<SummaryCard[]>(
     () => [
-      [tr('clusterRolesPage.stats.total', 'Total'), cards.total, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
-      [tr('clusterRolesPage.stats.totalRules', 'Total rules'), cards.totalRules, 'border-slate-700 bg-slate-900/50', 'text-slate-400'],
+      [tr('clusterRolesPage.stats.total', 'Total'), cards.total],
+      [tr('clusterRolesPage.stats.totalRules', 'Total rules'), cards.totalRules],
     ],
     [cards.total, cards.totalRules, tr],
   )
@@ -83,14 +87,6 @@ export default function ClusterRoles() {
     if (sortKey !== key) { setSortKey(key); setSortDir('asc'); return }
     if (sortDir === 'asc') { setSortDir('desc'); return }
     setSortKey(null)
-  }
-
-  const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
   }
 
   const sortedItems = useMemo(() => {
@@ -165,97 +161,85 @@ rules:
 `
 
   return (
-    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('clusterRolesPage.title', 'Cluster Roles')}</h1>
-          <p className="mt-1 text-sm text-slate-400">{tr('clusterRolesPage.subtitle', 'Manage ClusterRoles across the cluster.')}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <PageShell className="h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]">
+      <PageHead
+        className="items-center shrink-0"
+        title={tr('clusterRolesPage.title', 'ClusterRoles')}
+        description={tr('clusterRolesPage.subtitle', 'Manage ClusterRoles across the cluster.')}
+        actions={<>
           {canCreate && (
-            <button type="button" onClick={() => setCreateDialogOpen(true)} className="btn btn-primary flex items-center gap-2">
-              <Plus className="w-4 h-4" />
+            <ActionButton
+              variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}
+              prefixIcon={<Plus className="w-4 h-4" />}
+            >
               {tr('clusterRolesPage.create', 'Create ClusterRole')}
-            </button>
+            </ActionButton>
           )}
-          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('clusterRolesPage.refreshTitle', 'Force refresh')} className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <ActionButton
+            onClick={handleRefresh}
+            title={tr('clusterRolesPage.refreshTitle', 'Force refresh')}
+            loading={isRefreshing}
+            prefixIcon={<RefreshCw className="w-4 h-4" />}
+          >
             {tr('clusterRolesPage.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
       <div className="shrink-0">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input type="text" placeholder={tr('clusterRolesPage.searchPlaceholder', 'Search by name...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field w-full pl-10 pr-4" />
-        </div>
+        <SearchInput size="small"
+          aria-label={tr('clusterRolesPage.searchPlaceholder', 'Search by name…')}
+          placeholder={tr('clusterRolesPage.searchPlaceholder', 'Search by name…')}
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          className="w-full"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
-        {summaryCards.map(([label, value, , labelClass]) => (
-          <div key={label} className="stat">
-            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
-            <p className="stat-value">{value}</p>
-          </div>
-        ))}
+        {summaryCards.map(([label, value]) => <Stat key={label} label={label} value={value} />)}
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
-          {tr('clusterRolesPage.matchCount', '{{count}} result(s) match.', { count: filteredItems.length })}
+        <p className="text-sm text-fg-neutral-muted shrink-0">
+          {tr('clusterRolesPage.matchCount', '{{count}} results match.', { count: filteredItems.length })}
         </p>
       )}
 
-      <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+      <Card ref={tableContainerRef} fill>
         <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-          <table className="w-full text-sm min-w-[700px] table-fixed">
-            <thead ref={theadRef} className="text-slate-400">
+          <Table fixed minWidth={700}>
+            <TableHead ref={theadRef}>
               <tr>
-                <th className="text-left py-3 px-4 cursor-pointer" {...sortHead('name')}>
-                  <SortButton>{tr('clusterRolesPage.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-                </th>
-                <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('rules')}>
-                  <SortButton>{tr('clusterRolesPage.table.rules', 'Rules')}{renderSortIcon('rules')}</SortButton>
-                </th>
-                <th className="col-low text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('age')}>
-                  <SortButton>{tr('clusterRolesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-                </th>
+                <Th sort={sortKey === 'name' && sortDir} onSort={() => handleSort('name')} data-col="name">{tr('clusterRolesPage.table.name', 'Name')}</Th>
+                <Th width={120} sort={sortKey === 'rules' && sortDir} onSort={() => handleSort('rules')} data-col="rules">{tr('clusterRolesPage.table.rules', 'Rules')}</Th>
+                <Th low width={120} sort={sortKey === 'age' && sortDir} onSort={() => handleSort('age')} data-col="age">{tr('clusterRolesPage.table.age', 'Age')}</Th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700">
+            </TableHead>
+            <TableBody>
               {pagedItems.map((cr, idx) => (
                 <tr
-                      ref={idx === 0 ? firstRowRef : undefined} key={cr.name} className="text-slate-200 hover:bg-slate-800/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ClusterRole', name: cr.name }))}>
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{cr.name}</span></td>
+                      ref={idx === 0 ? firstRowRef : undefined} key={cr.name} className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(() => openDetail({ kind: 'ClusterRole', name: cr.name }))}>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{cr.name}</span></td>
                   <td className="py-3 px-4 text-xs font-mono">{cr.rules_count}</td>
                   <td className="col-low py-3 px-4 text-xs font-mono">{formatAge(cr.created_at)}</td>
                 </tr>
               ))}
-              {isLoading && (
-                <tr>
-                  <td colSpan={3} className="py-10 px-4 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      
-                      <Trans i18nKey="common.loading" />
-                    </div>
-                  </td>
-                </tr>
-              )}
+              {isLoading && <TableSkeletonRows columns={3} label={t('common.loading')} />}
 
               {sortedItems.length === 0 && !isLoading && (
                 <TableEmptyRow colSpan={3} resource="clusterroles" searching={!!searchQuery.trim()} />
               )}
-            </tbody>
-              <AdaptiveTableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3} />
-          </table>
+            </TableBody>
+              <TableFillerRows count={rowsPerPage - pagedItems.length} columnCount={3} />
+          </Table>
         </div>
 
         <ListPager columnsId="security/clusterroles" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-      </div>
+      </Card>
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog
@@ -267,6 +251,6 @@ rules:
           }}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

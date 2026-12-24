@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
@@ -93,7 +93,7 @@ describe('the lane on the dashboard', () => {
     const folded = html(true, { features: FEATURES_ON, items: ITEMS }, false)
     expect(folded).toContain('data-testid="dashboard-alert-lane-toggle"')
     expect(folded).toContain('aria-expanded="false"')
-    expect(folded).toMatch(/text-notice-text-failed" data-testid="dashboard-alert-lane-number">1</)
+    expect(folded).toMatch(/text-fg-critical" data-testid="dashboard-alert-lane-number">1</)
     expect(folded).toContain('1 firing · 0 stale · 1 resolved')
     expect(folded).not.toContain('dashboard-alert-lane-list')
     expect(html(true, { features: FEATURES_ON, items: ITEMS })).toContain('dashboard-alert-lane-list')
@@ -145,7 +145,7 @@ describe('a read that stops short of the range', () => {
     granted = true; limited = null
     const seed = { features: FEATURES_ON, items: [recent('a', '2026-12-11T20:00:00Z')], total: 500 }
     const out = html(true, seed)
-    expect(out).toContain('Only the latest 1 alerts were read')
+    expect(out).toContain('Only the latest 1 alert was read')
     expect(out).not.toContain('No alerts in this time range')
     expect(html(true, { ...seed, total: 1 })).toContain('No alerts in this time range')
   })

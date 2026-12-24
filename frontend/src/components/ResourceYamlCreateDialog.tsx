@@ -1,9 +1,10 @@
 import { useContext, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import Editor from '@/components/monaco/CodeEditor'
-import FilePicker from '@/components/FilePicker'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton, yamlEditorHeight } from '@/components/modalStyles'
+import FilePicker from '@/components/ui/FilePicker'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
+import { yamlEditorHeight } from '@/components/modalStyles'
 import { readYamlFile, YAML_FILE_ACCEPT, YAML_FILE_MAX } from '@/components/yamlFile'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api } from '@/services/api'
@@ -118,7 +119,7 @@ export default function ResourceYamlCreateDialog({
       onCreated?.()
       onClose()
     } catch (err: any) {
-      const detail = err?.response?.data?.detail || err?.message || t('yamlCreate.failed', { defaultValue: 'Failed to create resource' })
+      const detail = err?.response?.data?.detail || err?.message || t('yamlCreate.failed', { defaultValue: 'Could not create the resource. Check the YAML and try again.' })
       setError(String(detail))
       const made = createdOf(err?.response?.data)
       setMadeBefore(made)
@@ -130,7 +131,7 @@ export default function ResourceYamlCreateDialog({
   }
 
   return (
-    <ModalFrame
+    <Dialog
       size="lg"
       body="fill"
       title={title}
@@ -144,12 +145,12 @@ export default function ResourceYamlCreateDialog({
       testId="yaml-create-dialog"
       footer={
         <>
-          <button type="button" onClick={onClose} className={modalButton.cancel} disabled={isCreating}>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={isCreating}>
             {t('yamlCreate.cancel', { defaultValue: 'Cancel' })}
-          </button>
-          <button type="button" onClick={handleCreate} disabled={isCreating || !yaml.trim()} className={modalButton.primary}>
-            {isCreating ? t('yamlCreate.creating', { defaultValue: 'Creating...' }) : t('yamlCreate.create', { defaultValue: 'Create' })}
-          </button>
+          </ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={handleCreate} disabled={isCreating || !yaml.trim()} progressWords loading={isCreating}>
+            {isCreating ? t('yamlCreate.creating', { defaultValue: 'Creating…' }) : t('yamlCreate.create', { defaultValue: 'Create' })}
+          </ActionButton>
         </>
       }
     >
@@ -165,7 +166,7 @@ export default function ResourceYamlCreateDialog({
           />
         </div>
         <div
-          className="relative min-h-24 border border-control rounded-lg overflow-hidden"
+          className="relative min-h-24 border border-stroke-neutral-weak rounded-lg overflow-hidden"
           style={{ height: yamlEditorHeight(yaml) }}
           onDragOverCapture={(e) => { if (dropsFiles(e)) e.preventDefault() }}
           onDropCapture={onEditorDrop}
@@ -183,7 +184,7 @@ export default function ResourceYamlCreateDialog({
           </div>
         </div>
         {!yaml.trim() && (
-          <p role="alert" data-testid="yaml-create-empty" className="mt-1 text-[11px] text-red-400">
+          <p role="alert" data-testid="yaml-create-empty" className="mt-1 text-t1 text-fg-critical">
             {t('yamlCreate.empty', { defaultValue: 'Nothing to create: enter the YAML of an object.' })}
           </p>
         )}
@@ -193,18 +194,18 @@ export default function ResourceYamlCreateDialog({
           <p
             data-testid="yaml-create-error"
             tabIndex={0}
-            className="mt-3 max-h-40 shrink-0 overflow-y-auto text-sm text-red-400 wrap-break-word whitespace-pre-wrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
+            className="mt-3 max-h-40 shrink-0 overflow-y-auto text-sm text-fg-critical wrap-break-word whitespace-pre-wrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring"
           >
             {error}
           </p>
         )}
         {error && madeBefore.length > 0 && (
-          <p data-testid="yaml-create-made-before" className="mt-1 text-sm text-emerald-300 wrap-break-word">
+          <p data-testid="yaml-create-made-before" className="mt-1 text-sm text-fg-positive-contrast wrap-break-word">
             {t('yamlCreate.madeBefore', { defaultValue: 'Created before it stopped: {{objects}}', objects: madeBefore.map(createdText).join(', ') })}
           </p>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   )
 }
 

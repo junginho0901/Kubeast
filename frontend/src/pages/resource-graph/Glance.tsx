@@ -5,6 +5,7 @@
 // stays while the pointer moves from the node onto the card (WCAG 2.2 1.4.13 — useGlance).
 
 import { useTranslation } from 'react-i18next'
+import HoverCard from '@/components/ui/HoverCard'
 import type { ResourceGraphNode } from '@/services/api'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { kindIcon, nodeColor } from './constants'
@@ -27,8 +28,9 @@ export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
   const flip = leftEdge !== undefined && typeof window !== 'undefined' && position.x + 16 + 300 > window.innerWidth
 
   return (
-    <div
-      className={`fixed z-200 hovercard p-4 text-sm min-w-[220px] max-w-[300px] before:absolute before:inset-y-0 before:w-4 ${flip ? 'before:-right-4' : 'before:-left-4'}`}
+    <HoverCard
+      interactive
+      className={`fixed! z-200! p-4 text-sm min-w-[220px] max-w-[300px] before:absolute before:inset-y-0 before:w-4 ${flip ? 'before:-right-4' : 'before:-left-4'}`}
       style={flip ? { right: window.innerWidth - leftEdge! + 16, top: position.y - 10 } : { left: position.x + 16, top: position.y - 10 }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -36,22 +38,22 @@ export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
       <div className="flex items-center gap-2 mb-2">
         <span className="text-base">{kindIcon[node.kind] || '📄'}</span>
         <div className="min-w-0 flex-1">
-          <div className="text-xs text-slate-400">{node.group ? t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: node.kind }) : node.kind}</div>
-          <div className="text-sm font-semibold text-ink break-all">{node.group && node.kind === 'Pod' ? node.ownerName : node.name}</div>
+          <div className="text-xs text-fg-neutral-muted">{node.group ? t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: node.kind }) : node.kind}</div>
+          <div className="text-sm font-semibold text-fg-neutral break-all">{node.group && node.kind === 'Pod' ? node.ownerName : node.name}</div>
         </div>
         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: borderColor }} />
       </div>
 
       <div className="space-y-1.5 text-xs break-all">
-        <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.status', 'Status')}</span><span className="text-ink">{node.status}</span></div>
-        {node.ready && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.ready', 'Ready')}</span><span className="text-ink">{node.ready}</span></div>}
-        {node.namespace && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.namespace', 'Namespace')}</span><span className="text-ink">{node.namespace}</span></div>}
-        {node.nodeName && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.node', 'Node')}</span><span className="text-ink">{node.nodeName}</span></div>}
-        {node.ownerKind && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.owner', 'Owner')}</span><span className="text-ink">{node.group ? `${node.ownerKind}/${node.ownerName}` : node.ownerKind}</span></div>}
-        {node.group && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.members', 'In this box')}</span><span className="text-ink">{node.count}</span></div>}
-        {node.group && (node.restarted ?? 0) > 0 && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.restarted', 'Restarted')}</span><span className="text-ink">{node.restarted}</span></div>}
-        {node.instanceLabel && <div className="flex justify-between"><span className="text-slate-400">{t('resourceGraph.glance.instance', 'Instance')}</span><span className="text-ink">{node.instanceLabel}</span></div>}
+        <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.status', 'Status')}</span><span className="text-fg-neutral">{node.status}</span></div>
+        {node.ready && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.ready', 'Ready')}</span><span className="text-fg-neutral">{node.ready}</span></div>}
+        {node.namespace && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.namespace', 'Namespace')}</span><span className="text-fg-neutral">{node.namespace}</span></div>}
+        {node.nodeName && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.node', 'Node')}</span><span className="text-fg-neutral">{node.nodeName}</span></div>}
+        {node.ownerKind && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.owner', 'Owner')}</span><span className="text-fg-neutral">{node.group ? `${node.ownerKind}/${node.ownerName}` : node.ownerKind}</span></div>}
+        {node.group && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.members', 'In this box')}</span><span className="text-fg-neutral">{node.count}</span></div>}
+        {node.group && (node.restarted ?? 0) > 0 && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.restarted', 'Restarted')}</span><span className="text-fg-neutral">{node.restarted}</span></div>}
+        {node.instanceLabel && <div className="flex justify-between"><span className="text-fg-neutral-muted">{t('resourceGraph.glance.instance', 'Instance')}</span><span className="text-fg-neutral">{node.instanceLabel}</span></div>}
       </div>
-    </div>
+    </HoverCard>
   )
 }

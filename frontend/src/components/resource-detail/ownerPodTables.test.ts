@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -135,7 +135,7 @@ describe.each(drawers)('the $kind drawer\'s table of its pods', (d) => {
     const r = render(d, () => {})
     expect(r.wholeAsked).toBe(false)
     expect(r.watchOpen).toBe(false)
-    expect(r.html).toContain('Loading...')
+    expect(r.html).toContain('data-testid="section-loading"')
   })
 
   it('reads its pods whole and follows them as before when they are few', () => {

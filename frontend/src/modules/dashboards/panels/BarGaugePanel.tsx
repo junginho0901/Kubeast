@@ -57,7 +57,7 @@ function BarGaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsF
     const borderRadius = lcd ? undefined : vertical ? (fromMax ? '0 0 6px 6px' : '6px 6px 0 0') : (fromMax ? '6px 0 0 6px' : '0 6px 6px 0')
     return vertical ? { height: `${pct}%`, width: '100%', background: colour, borderRadius } : { width: `${pct}%`, height: '100%', background: colour, borderRadius }
   }
-  const track = `relative overflow-hidden rounded-md forced-colors:border forced-colors:border-solid ${unfilled ? 'bg-slate-700' : 'bg-transparent'}`
+  const track = `relative overflow-hidden rounded-md forced-colors:border forced-colors:border-solid ${unfilled ? 'bg-bg-neutral-weak' : 'bg-transparent'}`
   const rowClass = vertical
     ? 'relative flex min-h-0 min-w-0 flex-1 flex-col items-center gap-1 text-xs'
     : layout.name === 'top'
@@ -67,16 +67,16 @@ function BarGaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsF
     <ul className={`flex min-h-0 flex-1 gap-1.5 overflow-auto ${vertical ? 'flex-row items-stretch' : 'flex-col justify-center'}`} data-testid="bargauge-panel">
       {rows.map((r) => {
         const hover = hiddenHover(r.field.name, r.shown.text, nameShown, showValue)
-        const name = layout.name === 'hidden' ? null : <span className={`truncate text-slate-400 ${layout.name === 'top' ? 'col-span-2' : ''}`} title={nameTitle(r.field.name, hover, showValue)}>{r.field.name}</span>
+        const name = layout.name === 'hidden' ? null : <span className={`truncate text-fg-neutral-muted ${layout.name === 'top' ? 'col-span-2' : ''}`} title={nameTitle(r.field.name, hover, showValue)}>{r.field.name}</span>
         const menu = itemsFor(seriesLinkRow(r.field.name, r.labels, r.shown.text, r.value), r.labels, links)
         return (
           <li key={r.key} className={rowClass} style={vertical ? { minWidth: minW } : manual ? { maxHeight: maxH, minHeight: minH } : undefined} data-testid="bargauge-row" data-token={r.token} data-percent={r.pct.toFixed(1)} title={hover || undefined}>
-            {vertical && showValue && <span className="font-mono text-ink">{r.shown.text}</span>}
+            {vertical && showValue && <span className="font-mono text-fg-neutral">{r.shown.text}</span>}
             {!vertical && name}
             <span aria-hidden className={`${track} ${vertical ? 'w-full flex-1' : 'h-full max-h-8 min-h-3'}`}>
               <span className={`absolute forced-color-adjust-none ${vertical ? (r.fromMax ? 'left-0 top-0' : 'bottom-0 left-0') : (r.fromMax ? 'right-0 top-0' : 'left-0 top-0')}`} style={fill(r.token, r.pct, r.fromMax)} data-mode={lcd ? 'lcd' : 'basic'} />
             </span>
-            {!vertical && showValue && <span className="font-mono text-ink">{r.shown.text}</span>}
+            {!vertical && showValue && <span className="font-mono text-fg-neutral">{r.shown.text}</span>}
             {vertical && name}
             {itemCount(menu) > 0 ? <StatTileMenu name={r.field.name} value={r.shown.text} items={menu} /> : null}
             <span className="sr-only" data-testid="bargauge-summary">{scaleSummary(t, r.field, r.shownValue, r.min, r.max, r.state)}</span>
@@ -91,7 +91,7 @@ function BarGaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsF
     <ValuesCut shown={rows.length} cut={set.cut}>
     <div className={`flex h-full min-h-0 gap-2 ${right ? 'flex-row' : 'flex-col'}`} data-testid="bargauge-with-legend">
       {list}
-      <ul className={`flex shrink-0 gap-x-3 gap-y-0.5 overflow-auto text-xs text-slate-400 ${right ? 'max-w-[40%] flex-col' : 'flex-row flex-wrap'}`} data-testid="bargauge-legend" aria-label={t('dashboards.chart.legendLabel')}>
+      <ul className={`flex shrink-0 gap-x-3 gap-y-0.5 overflow-auto text-xs text-fg-neutral-muted ${right ? 'max-w-[40%] flex-col' : 'flex-row flex-wrap'}`} data-testid="bargauge-legend" aria-label={t('dashboards.chart.legendLabel')}>
         {rows.map((r) => (
           <li key={r.key} className="flex min-w-0 items-center gap-1" data-testid="bargauge-legend-row">
             <span aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ background: tokenColor(r.token) }} />

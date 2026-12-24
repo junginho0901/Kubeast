@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, CircleHelp, CircleMinus, CircleX, Copy, Check, HandIcon, Loader2, RefreshCw, TriangleAlert } from 'lucide-react'
-import { ModalFrame } from '@/components/ModalFrame'
-import { modalButton } from '@/components/modalStyles'
+import { CircleCheck, CircleHelp, CircleMinus, CircleX, Copy, Check, HandIcon, RefreshCw, TriangleAlert } from '@/components/ui/icons'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Callout } from '@/components/ui/Callout'
+import { Dialog } from '@/components/ui/Dialog'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
 import { clustersApi, type CheckFix, type CheckRow, type ClusterMeta } from '@/services/api/clusters'
 import { copyText } from '@/utils/clipboard'
 import { failureText } from '@/utils/failureText'
@@ -27,15 +31,19 @@ function CopyBox({ text, testId, block }: { text: string; testId: string; block?
   const press = async () => setDone({ text, ok: await copyText(text) })
   const state = done?.text !== text ? 'idle' : done.ok ? 'copied' : 'failed'
   return (
-    <div className="callout mt-1 flex items-start gap-2 px-3 py-2">
+    <Callout
+      className="mt-1"
+      action={
+        <ActionButton size="xsmall" data-testid={`${testId}-copy`} onClick={press} className="shrink-0">
+          {state === 'copied' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {state === 'copied' ? t('cluster.check.copied', { defaultValue: 'Copied' }) : state === 'failed' ? t('cluster.check.copyFailed', { defaultValue: 'Not copied' }) : t('cluster.check.copy', { defaultValue: 'Copy' })}
+        </ActionButton>
+      }
+    >
       {block
-        ? <pre data-testid={testId} className="min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-xs text-slate-200">{text}</pre>
-        : <code data-testid={testId} className="min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-xs text-slate-200">{text}</code>}
-      <button type="button" data-testid={`${testId}-copy`} onClick={press} className="btn-row shrink-0">
-        {state === 'copied' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-        {state === 'copied' ? t('cluster.check.copied', { defaultValue: 'Copied' }) : state === 'failed' ? t('cluster.check.copyFailed', { defaultValue: 'Not copied' }) : t('cluster.check.copy', { defaultValue: 'Copy' })}
-      </button>
-    </div>
+        ? <pre data-testid={testId} className="min-w-0 overflow-x-auto whitespace-pre font-mono text-xs text-fg-neutral">{text}</pre>
+        : <code data-testid={testId} className="block min-w-0 overflow-x-auto whitespace-pre font-mono text-xs text-fg-neutral">{text}</code>}
+    </Callout>
   )
 }
 
@@ -45,14 +53,14 @@ function FixBlock({ fix, rowId, language, everyCluster }: { fix: CheckFix; rowId
   const link = docUrl(fix, language)
   return (
     <div className="mt-2" data-testid={`check-fix-${rowId}`}>
-      <p className="text-xs font-semibold text-slate-400">
+      <p className="text-xs font-semibold text-fg-neutral-muted">
         {everyCluster && fix.kind === 'values' ? t('cluster.check.suggest.orEvery', { defaultValue: 'Or for every cluster (chart values)' }) : t(kind.key, { defaultValue: kind.label })}
       </p>
       <CopyBox text={fix.text} testId={`check-fix-text-${rowId}`} block={fix.kind !== 'command'} />
       {link && (
-        <a href={link} target="_blank" rel="noreferrer" data-testid={`check-fix-doc-${rowId}`} className="link-button mt-1 inline-block text-xs underline">
+        <LinkButton href={link} target="_blank" rel="noreferrer" data-testid={`check-fix-doc-${rowId}`} size="xs" className="mt-1 inline-block underline">
           {t('cluster.check.doc', { defaultValue: 'Why this is needed' })}
-        </a>
+        </LinkButton>
       )}
     </div>
   )
@@ -84,13 +92,13 @@ function UseNames({ row, clusterId, reasked, onSaved }: { row: CheckRow; cluster
   return (
     <div className="mt-2" data-testid={`check-suggest-${row.id}`}>
       {phase === 'idle' && (
-        <button type="button" data-testid={`check-suggest-use-${row.id}`} onClick={() => setPhase('confirm')} className="btn-row">
+        <ActionButton size="xsmall" data-testid={`check-suggest-use-${row.id}`} onClick={() => setPhase('confirm')}>
           {tr('cluster.check.suggest.use', 'Use for this cluster')}
-        </button>
+        </ActionButton>
       )}
       {(phase === 'confirm' || phase === 'saving' || phase === 'failed') && (
-        <div className="callout px-3 py-2 block">
-          <div data-testid={`check-suggest-names-${row.id}`} className="text-xs text-slate-200 [overflow-wrap:anywhere]">
+        <Callout>
+          <div data-testid={`check-suggest-names-${row.id}`} className="text-xs text-fg-neutral [overflow-wrap:anywhere]">
             {lines.map((l) => (
               <p key={l.signal}>
                 {l.pairs === null
@@ -99,25 +107,24 @@ function UseNames({ row, clusterId, reasked, onSaved }: { row: CheckRow; cluster
               </p>
             ))}
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">{tr('cluster.check.suggest.note', 'Saved for this cluster only. The other clusters keep the install’s names.')}</p>
+          <p className="mt-1 text-t1 text-fg-neutral-subtle">{tr('cluster.check.suggest.note', 'Saved for this cluster only. The other clusters keep the install’s names.')}</p>
           <div className="mt-2 flex items-center gap-2">
-            <button type="button" data-testid={`check-suggest-confirm-${row.id}`} onClick={() => void save()} disabled={phase === 'saving'} aria-busy={phase === 'saving' || undefined} className="btn-row">
-              {phase === 'saving' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <ActionButton size="xsmall" data-testid={`check-suggest-confirm-${row.id}`} onClick={() => void save()} disabled={phase === 'saving'} loading={phase === 'saving'}>
               {tr('cluster.check.suggest.confirm', 'Save these names')}
-            </button>
-            <button type="button" data-testid={`check-suggest-cancel-${row.id}`} onClick={() => setPhase('idle')} disabled={phase === 'saving'} className="btn-row">
+            </ActionButton>
+            <ActionButton size="xsmall" data-testid={`check-suggest-cancel-${row.id}`} onClick={() => setPhase('idle')} disabled={phase === 'saving'}>
               {tr('common.cancel', 'Cancel')}
-            </button>
+            </ActionButton>
           </div>
-        </div>
+        </Callout>
       )}
       {phase === 'failed' && (
-        <p role="alert" data-testid={`check-suggest-status-${row.id}`} className="mt-1 text-xs text-notice-text-failed [overflow-wrap:anywhere]">
+        <p role="alert" data-testid={`check-suggest-status-${row.id}`} className="mt-1 text-xs text-fg-critical [overflow-wrap:anywhere]">
           {tr('cluster.check.suggest.failed', 'Not saved: {{reason}}', { reason: failure })}
         </p>
       )}
       {phase === 'saved' && (
-        <p role="status" data-testid={`check-suggest-status-${row.id}`} className="text-xs text-notice-text-succeeded">
+        <p role="status" data-testid={`check-suggest-status-${row.id}`} className="text-xs text-fg-positive-contrast">
           {tr('cluster.check.suggest.saved', 'Saved. Checking again in 5 seconds.')}
         </p>
       )}
@@ -132,18 +139,18 @@ function RowView({ row, language, clusterId, reasked, canUse, onNamesSaved }: { 
   const title = rowTitle(row)
   const label = title.key ? t(title.key, { defaultValue: title.label, ...(title.vars ?? {}) }) : title.label
   return (
-    <li className="border-b border-hairline py-3 last:border-b-0" data-testid={`check-row-${row.id}`} data-state={row.state}>
+    <li className="border-b border-stroke-neutral-muted py-3 last:border-b-0" data-testid={`check-row-${row.id}`} data-state={row.state}>
       <div className="flex items-start gap-2">
         <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${TONE_CLASS[view.tone]}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-sm font-medium text-ink">{label}</span>
+            <span className="text-sm font-medium text-fg-neutral">{label}</span>
             <span className={`text-xs ${TONE_CLASS[view.tone]}`} data-testid={`check-state-${row.id}`}>{t(view.key, { defaultValue: view.label })}</span>
           </div>
-          {row.detail && <p className="mt-0.5 text-sm text-slate-300 [overflow-wrap:anywhere]">{row.detail}</p>}
+          {row.detail && <p className="mt-0.5 text-sm text-fg-neutral [overflow-wrap:anywhere]">{row.detail}</p>}
           {row.verify && (
             <div className="mt-2">
-              <p className="text-xs font-semibold text-slate-400">{t('cluster.check.verify', { defaultValue: 'Verify' })}</p>
+              <p className="text-xs font-semibold text-fg-neutral-muted">{t('cluster.check.verify', { defaultValue: 'Verify' })}</p>
               <CopyBox text={row.verify} testId={`check-verify-${row.id}`} />
             </div>
           )}
@@ -213,7 +220,7 @@ export default function ClusterCheck({ cluster, onClose }: { cluster: ClusterMet
   const age = answerAge(answer?.checked_at, now)
 
   return (
-    <ModalFrame
+    <Dialog
       title={tr('cluster.check.title', 'Connection check')}
       subtitle={tr('cluster.check.subtitle', 'What Kubeast finds on {{name}}, asked as you. A command beside a row asks the same by hand.', { name: cluster.display_name })}
       size="lg"
@@ -221,7 +228,7 @@ export default function ClusterCheck({ cluster, onClose }: { cluster: ClusterMet
       onClose={onClose}
       testId="cluster-check"
       footerStart={answer && (
-        <span className="text-xs text-slate-400" data-testid="cluster-check-age">
+        <span className="text-xs text-fg-neutral-muted" data-testid="cluster-check-age">
           {answer.cached
             ? tr('cluster.check.cachedAge', 'Answer from {{s}} s ago', { s: age ?? 0 })
             : tr('cluster.check.freshAge', 'Asked {{s}} s ago', { s: age ?? 0 })}
@@ -229,40 +236,38 @@ export default function ClusterCheck({ cluster, onClose }: { cluster: ClusterMet
       )}
       footer={
         <>
-          <button
-            type="button"
+          <ActionButton
+            size="small"
+            className="hit-area-40"
             data-testid="cluster-check-again"
             onClick={() => void query.refetch()}
             disabled={busy || wait > 0}
-            aria-busy={busy || undefined}
-            className={modalButton.cancel}
+            loading={busy}
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            <RefreshCw className="h-4 w-4" />
             {wait > 0 ? tr('cluster.check.againWait', 'Run again in {{s}} s', { s: wait }) : tr('cluster.check.again', 'Run again')}
-          </button>
-          <button type="button" onClick={onClose} className={modalButton.cancel}>{tr('common.close', 'Close')}</button>
+          </ActionButton>
+          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{tr('common.close', 'Close')}</ActionButton>
         </>
       }
     >
-      {query.isLoading && <p className="text-sm text-slate-400" data-testid="cluster-check-loading">{tr('cluster.check.loading', 'Asking the cluster...')}</p>}
+      {query.isLoading && <LoadingSection size={24} testId="cluster-check-loading" label={tr('cluster.check.loading', 'Asking the cluster...')} />}
       {query.isError && (
-        <p role="alert" data-testid="cluster-check-error" className="text-sm text-red-400 [overflow-wrap:anywhere]">
-          {tr('cluster.check.failed', 'The check did not run: {{reason}}', { reason: failureText(query.error) })}
-        </p>
+        <ResultSection size="small" tone="critical" data-testid="cluster-check-error" title={tr('cluster.check.failed', 'The check did not run: {{reason}}', { reason: failureText(query.error) })} />
       )}
       {answer && (
         <>
-          <p className="mb-2 text-sm text-ink" data-testid="cluster-check-summary" role="status">
+          <p className="mb-2 text-sm text-fg-neutral" data-testid="cluster-check-summary" role="status">
             {summary.attention > 0
               ? tr('cluster.check.attention', '{{n}} to fix', { n: summary.attention })
               : tr('cluster.check.allWell', 'Nothing to fix')}
-            {summary.open > 0 && <span className="text-slate-400">{` · ${tr('cluster.check.open', '{{n}} not decided', { n: summary.open })}`}</span>}
+            {summary.open > 0 && <span className="text-fg-neutral-muted">{` · ${tr('cluster.check.open', '{{n}} not decided', { n: summary.open })}`}</span>}
           </p>
           {orderedSections(answer.sections).map((section) => {
             const title = sectionTitle(section.id)
             return (
               <section key={section.id} className="mb-4" data-testid={`check-section-${section.id}`}>
-                <h3 className="text-sm font-semibold text-ink">{title.key ? t(title.key, { defaultValue: title.label }) : title.label}</h3>
+                <h3 className="text-subsection-title text-fg-neutral">{title.key ? t(title.key, { defaultValue: title.label }) : title.label}</h3>
                 <ul>
                   {section.rows.map((row) => (
                     <RowView
@@ -281,6 +286,6 @@ export default function ClusterCheck({ cluster, onClose }: { cluster: ClusterMet
           })}
         </>
       )}
-    </ModalFrame>
+    </Dialog>
   )
 }

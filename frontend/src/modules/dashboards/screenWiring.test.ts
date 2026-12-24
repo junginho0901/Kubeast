@@ -1,5 +1,5 @@
 import { createElement, createRef } from 'react'
-import { renderToString } from 'react-dom/server'
+import { renderToString } from '@/testing/renderMarkup'
 import { describe, expect, it } from 'vitest'
 
 import { InputArea } from '@/components/FloatingAIChat/InputArea'

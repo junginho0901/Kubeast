@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionButton } from '@/components/ui/ActionButton'
+import { ListItem } from '@/components/ui/ListItem'
 import '../../strings'
 import type { PanelResult } from '../../panels/common'
 import type { QueryStore } from '../completion'
@@ -33,13 +35,13 @@ export default function CorrelateBar({ result, store, offered, onPick }: Props) 
   return (
     <div className="flex flex-col gap-1" data-testid="explore-correlate">
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('dashboards.explore.correlate.label')}>
-        <span className="text-xs text-slate-400">{t('dashboards.explore.correlate.label')}</span>
+        <span className="text-xs text-fg-neutral-muted">{t('dashboards.explore.correlate.label')}</span>
         {fields.map(({ f }) => {
           const on = open?.name === f.name && open.value === f.value
           return (
-            <button key={`${f.name}=${f.value}`} type="button" className="btn-row" aria-expanded={on} onClick={() => setOpen(on ? null : f)} data-testid="explore-correlate-field">
+            <ActionButton key={`${f.name}=${f.value}`} size="xsmall" aria-expanded={on} onClick={() => setOpen(on ? null : f)} data-testid="explore-correlate-field">
               {f.name}={f.value}
-            </button>
+            </ActionButton>
           )
         })}
       </div>
@@ -47,9 +49,9 @@ export default function CorrelateBar({ result, store, offered, onPick }: Props) 
         <ul className="flex flex-col gap-1" aria-label={t('dashboards.explore.correlate.choices')} data-testid="explore-correlate-choices">
           {choices.map((c) => (
             <li key={`${c.store}:${c.expr}`}>
-              <button type="button" className="list-row gap-2 px-2 py-1.5" onClick={() => { onPick(c); setOpen(null) }} data-testid="explore-correlate-pick">
-                <span className="text-xs text-slate-400">{t(STORE_NAME[c.store])}</span> <code className="break-all text-xs">{c.expr}</code>
-              </button>
+              <ListItem onPress={() => { onPick(c); setOpen(null) }} data-testid="explore-correlate-pick">
+                <span className="text-xs text-fg-neutral-muted">{t(STORE_NAME[c.store])}</span> <code className="break-all text-xs">{c.expr}</code>
+              </ListItem>
             </li>
           ))}
         </ul>

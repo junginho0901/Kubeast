@@ -2,7 +2,12 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useCallback, useContext, useMemo, useState, useEffect, lazy, Suspense, type ComponentType } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Activity, LogOut, Search } from 'lucide-react'
+import { Activity, LogOut, Search } from '@/components/ui/icons'
+import SideNavigation from '@/components/ui/SideNavigation'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { RailButton, RailLink } from '@/components/ui/SideNavigationRail'
+import { PageBannerSlot } from '@/components/ui/pageBannerSlot'
+import { useSideNavigation } from '@/components/ui/sideNavigationContext'
 import { api } from '@/services/api'
 import { askBeforeSignOut, logoutSession } from '@/services/auth'
 import { ConfirmContext } from '@/services/confirm'
@@ -15,7 +20,6 @@ import { ResourceDetailProvider } from './ResourceDetailProvider'
 import ResourceDetailDrawer from './LazyResourceDetailDrawer'
 import PendingApproval from './PendingApproval'
 import FloatingAIChat from './FloatingAIChat'
-import { BetaTag } from './BetaTag'
 import ClusterPicker from './ClusterPicker'
 import { ClusterBand } from './ClusterMark'
 import { markOf, markSummary } from './clusterMarkStyle'
@@ -48,6 +52,8 @@ import { useObsSources } from '@/hooks/useObsSources'
 import { obsLineSwitches, obsMenuSwitches } from '@/utils/obsMenu'
 import { ChatChartActionsContext } from '@/contexts/ChatChartActionsContext'
 import BrandIcon from '@/components/BrandIcon'
+import { Avatar } from '@/components/ui/Avatar'
+import { Divider } from '@/components/ui/Divider'
 
 // the Go to window's code is fetched the first time it is opened
 const GoToWindow = lazy(() => import('./goto/GoToWindow'))
@@ -85,9 +91,91 @@ type NavGroup = {
   requiredPermission?: string
 }
 
-// A line may break where the words of a kind name meet (MutatingWebhook|Configurations), so a long name wraps in the bar
-const breakableName = (name: string) =>
-  name.split(/(?<=\p{Ll})(?=\p{Lu})/u).flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]))
+function GoToButton({ onClick, keys }: { onClick: () => void; keys: { aria: string; label: string } }) {
+  const { collapsed } = useSideNavigation()
+  if (collapsed) {
+    return (
+      <div className="px-1 pt-2">
+        <RailButton data-testid="goto-open" onClick={onClick} aria-keyshortcuts={keys.aria} title={`Go to (${keys.label})`}>
+          <Search aria-hidden="true" className="h-5 w-5 shrink-0" />
+          <span className="sr-only">Go to</span>
+        </RailButton>
+      </div>
+    )
+  }
+  return (
+    <div className="px-4 pt-3">
+      <ActionButton data-testid="goto-open" onClick={onClick} aria-keyshortcuts={keys.aria} className="w-full text-left">
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-fg-neutral-muted" />
+        <span className="flex-1">Go to</span>
+        <kbd className="rounded-sm border border-stroke-neutral-weak px-1.5 py-0.5 font-mono text-[11px] text-fg-neutral-muted">{keys.label}</kbd>
+      </ActionButton>
+    </div>
+  )
+}
+
+interface AccountBoxProps {
+  name?: string
+  email?: string
+  onLogout: () => void
+  status: { dot: string; text: string }
+}
+
+function AccountBox({ name, email, onLogout, status }: AccountBoxProps) {
+  const { t } = useTranslation()
+  const { collapsed } = useSideNavigation()
+  const statusLine = (
+    <div
+      className={`flex items-center gap-2 text-sm text-fg-neutral-muted ${collapsed ? 'justify-center py-2' : 'mt-3'}`}
+      data-testid="cluster-status"
+      title={collapsed ? status.text : undefined}
+    >
+      <div className={`w-2 h-2 rounded-full ${status.dot}`}></div>
+      <span className={collapsed ? 'sr-only' : undefined}>{status.text}</span>
+    </div>
+  )
+  if (collapsed) {
+    return (
+      <div className="shrink-0 space-y-1 border-t border-stroke-neutral-muted px-1 py-2">
+        <RailLink to="/account" title={`${t('layout.accountTitle')}: ${name ?? '...'}`}>
+          <Avatar letter={name} size={24} />
+          <span className="sr-only">{t('layout.account')} {name}</span>
+        </RailLink>
+        <RailButton onClick={onLogout} title={t('layout.logout')}>
+          <LogOut aria-hidden="true" className="h-5 w-5" />
+          <span className="sr-only">{t('layout.logout')}</span>
+        </RailButton>
+        {statusLine}
+      </div>
+    )
+  }
+  return (
+    <div className="shrink-0 px-6 py-4">
+      <Link
+        to="/account"
+        className="block rounded-lg border border-stroke-neutral-muted px-3 py-2 hover:bg-bg-neutral-weak/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring"
+        title={t('layout.accountTitle')}
+      >
+        <div className="text-[11px] text-fg-neutral-muted">{t('layout.account')}</div>
+        <div className="mt-0.5 flex items-center gap-2">
+          <Avatar letter={name} />
+          <div className="min-w-0">
+            <div className="truncate text-sm text-fg-neutral">{name ?? '...'}</div>
+            {email && email !== name && <div className="truncate text-xs text-fg-neutral-muted">{email}</div>}
+          </div>
+        </div>
+      </Link>
+
+      <ActionButton onClick={onLogout} className="mt-3 w-full">
+        <LogOut className="w-4 h-4" />
+        {t('layout.logout')}
+      </ActionButton>
+
+      <Divider className="-mx-6 mt-4 w-auto" />
+      {statusLine}
+    </div>
+  )
+}
 
 export default function Layout() {
   const location = useLocation()
@@ -200,6 +288,7 @@ export default function Layout() {
   const clusterSettled = useClusterSettled()
   const noAccessibleCluster = hasNoCluster && location.pathname !== '/account'
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ core: true })
+  const [bannerSlot, setBannerSlot] = useState<HTMLDivElement | null>(null)
 
   // Access requests (temporary role grants): the admin menu item appears only
   // when the installation has them on, with the number waiting for a decision.
@@ -357,7 +446,7 @@ export default function Layout() {
   }
 
   if (isMeLoading || !me) {
-    return <div className="min-h-screen bg-slate-900" />
+    return <div className="min-h-screen bg-bg-layer-basement" />
   }
 
   // Approved = a non-Pending global role. A Member with no per-cluster grants is
@@ -367,11 +456,42 @@ export default function Layout() {
     return <PendingApproval />
   }
 
+  const pulse = ' animate-pulse motion-reduce:animate-none'
+  const status = hasNoCluster
+    ? { dot: 'bg-bg-neutral-solid-muted', text: t('layout.noAccessibleCluster', { defaultValue: 'No accessible cluster' }) }
+    : clusterStatus === 'checking'
+      ? { dot: `bg-mark-warning${pulse}`, text: t('layout.clusterChecking') }
+      : clusterStatus === 'connected'
+        ? { dot: `bg-mark-healthy${pulse}`, text: t('layout.clusterConnected') }
+        : { dot: `bg-bg-critical-solid${pulse}`, text: t('layout.clusterDisconnected') }
+
+  const menu = navGroups
+    .filter((group) => groupItems(group).length > 0)
+    .map((group) => ({
+      id: group.id,
+      label: group.label,
+      tag: group.tag,
+      items: groupItems(group).map((item) => ({
+        href: item.href,
+        name: item.name,
+        icon: item.icon,
+        current: item.match
+          ? item.match(location.pathname, location.search)
+          : item.exact
+            ? location.pathname === item.href
+            : location.pathname === item.href || location.pathname.startsWith(`${item.href}/`),
+        badge: item.badge,
+        tag: item.tag,
+        testId: item.testId,
+        below: item.below,
+      })),
+    }))
+
   return (
     <ResourceDetailProvider>
     <ModuleSlotsContext.Provider value={moduleSlots}>
     <ChatChartActionsContext.Provider value={chartActions}>
-    <div className="min-h-screen bg-slate-900">
+    <div className="min-h-screen bg-bg-layer-basement">
       {!kiosk && <ClusterBand mark={clusterMark} />}
       {goToOpen && (
         <Suspense fallback={null}>
@@ -401,153 +521,35 @@ export default function Layout() {
       <SidebarShell
         kiosk={kiosk}
         place={location.pathname + location.search}
+        pending={pendingAccessCount}
         sidebar={
-        <div className="flex flex-col h-full">
-          <div className="flex items-center gap-3 px-6 border-b border-hairline h-[100px]">
-            <BrandIcon className="w-8 h-8" data-testid="brand-logo" />
-            <div>
-              {/* not an <h1>: the page title is the one heading of each screen */}
-              <p className="text-xl font-bold text-ink">Kubeast</p>
-              <p className="text-xs text-slate-400">{t('nav.tagline', 'K8s DevOps platform')}</p>
-            </div>
-          </div>
-
-          <ClusterPicker />
-
-          <div className="px-4 pt-3">
-            <button
-              type="button"
-              data-testid="goto-open"
-              onClick={() => setGoToOpen(true)}
-              aria-keyshortcuts={goToKeys.aria}
-              className="btn btn-secondary flex items-center gap-2 w-full text-left text-sm"
-            >
-              <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="flex-1">Go to</span>
-              <kbd className="rounded-sm border border-control px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{goToKeys.label}</kbd>
-            </button>
-          </div>
-
-          {/* min-h-0: a flex child defaults to min-height:auto, so without it the nav grows
-              past the sidebar and the ADMIN items end up under the account box */}
-          <nav data-testid="sidebar-nav" className="sidebar-nav flex-1 min-h-0 px-4 py-4 space-y-2 overflow-y-auto">
-            {navGroups
-              .filter((group) => groupItems(group).length > 0)
-              .map((group) => (
-                <div key={group.label} className="space-y-0.5 border-t border-hairline pt-2 first:border-t-0 first:pt-0">
-                  {/* a group's name: smaller, spaced and dimmer than its entries, which sit indented under it */}
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.id)}
-                    className={`w-full flex items-center rounded-lg px-4 py-1.5 text-[11px] font-semibold tracking-wider transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400 ${
-                      openGroups[group.id] ? 'text-slate-400' : 'text-slate-500 hover:text-slate-300'
-                    }`}
-                  >
-                    <span>{group.label}</span>
-                    {group.tag && <span className="ml-2"><BetaTag label={group.tag} /></span>}
-                  </button>
-                  <div
-                    className={`grid transition-[grid-template-rows,opacity] motion-reduce:transition-none duration-200 ease-out ${
-                      openGroups[group.id] ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="space-y-1">
-                      {groupItems(group).map((item) => {
-                        const isActive = item.match
-                          ? item.match(location.pathname, location.search)
-                          : item.exact
-                            ? location.pathname === item.href
-                            : location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)
-                        const Icon = item.icon
-                        const Below = item.below
-                        return (
-                          <div key={item.href} className="space-y-0.5">
-                          <Link
-                            to={item.href}
-                            data-testid={item.testId}
-                            title={item.name}
-                            aria-current={isActive ? 'page' : undefined}
-                            className={`
-                              relative flex items-center gap-3 pl-6 pr-4 py-2.5 rounded-lg text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400
-                              ${isActive ? 'bg-slate-700 text-ink sidebar-selected' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'}
-                            `}
-                          >
-                            {/* shrink-0: a long name squeezed the icon; a long kind name wraps at its word joins instead of running out of the bar */}
-                            {Icon && <Icon className="w-4 h-4 shrink-0" />}
-                            <span className="min-w-0 break-words font-medium">{breakableName(item.name)}</span>
-                            {item.tag && <BetaTag label={item.tag} />}
-                            {item.badge ? (
-                              <span
-                                className="ml-auto rounded-full bg-badge-surface-pending px-1.5 text-[10px] font-semibold text-badge-text-pending"
-                                data-testid={item.testId ? `${item.testId}-badge` : undefined}
-                              >
-                                {item.badge}
-                              </span>
-                            ) : null}
-                          </Link>
-                          {Below && <Suspense fallback={null}><Below open={!!openGroups[group.id]} /></Suspense>}
-                          </div>
-                        )
-                      })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-          </nav>
-
-          <div className="px-6 py-4">
-            <Link
-              to="/account"
-              className="block rounded-lg border border-hairline px-3 py-2 hover:bg-slate-700/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400"
-              title={t('layout.accountTitle')}
-            >
-              <div className="text-[11px] text-slate-400">{t('layout.account')}</div>
-              <div className="mt-0.5 truncate text-sm text-ink">{me?.name ?? '...'}</div>
-              {me?.email && me.email !== me.name && <div className="truncate text-xs text-slate-400">{me.email}</div>}
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="btn btn-secondary flex items-center gap-2 mt-3 w-full justify-center text-sm"
-            >
-              <LogOut className="w-4 h-4" />
-              {t('layout.logout')}
-            </button>
-
-            <div className="-mx-6 mt-4 border-t border-hairline" />
-            <div className="mt-3 flex items-center gap-2 text-sm text-slate-400" data-testid="cluster-status">
-              {hasNoCluster ? (
-                <>
-                  <div className="w-2 h-2 bg-slate-500 rounded-full"></div>
-                  <span>{t('layout.noAccessibleCluster', { defaultValue: 'No accessible cluster' })}</span>
-                </>
-              ) : clusterStatus === 'checking' ? (
-                <>
-                  <div className="w-2 h-2 bg-mark-warning rounded-full animate-pulse motion-reduce:animate-none"></div>
-                  <span>{t('layout.clusterChecking')}</span>
-                </>
-              ) : clusterStatus === 'connected' ? (
-                <>
-                  <div className="w-2 h-2 bg-mark-healthy rounded-full animate-pulse motion-reduce:animate-none"></div>
-                  <span>{t('layout.clusterConnected')}</span>
-                </>
-              ) : (
-                <>
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse motion-reduce:animate-none"></div>
-                  <span>{t('layout.clusterDisconnected')}</span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+          <SideNavigation
+            brand={<BrandIcon className="w-8 h-8" data-testid="brand-logo" />}
+            title="Kubeast"
+            tagline={t('nav.tagline', 'K8s DevOps platform')}
+            top={(
+              <>
+                <ClusterPicker />
+                <GoToButton onClick={() => setGoToOpen(true)} keys={goToKeys} />
+              </>
+            )}
+            groups={menu}
+            openGroups={openGroups}
+            onToggleGroup={toggleGroup}
+            footer={<AccountBox name={me?.name} email={me?.email} onLogout={handleLogout} status={status} />}
+          />
         }
       >
         <ClusterSwitchProgress />
         {/* floating-chat-room: the list footers on a page keep their page buttons clear of the floating chat button (index.css) */}
         <main className={`min-h-[calc(100vh_-_var(--app-bar-h,0px))] ${location.pathname === '/ai-chat' || kiosk ? '' : 'p-8'}${aiOn ? ' floating-chat-room' : ''}`}>
+          {/* page banners span main's whole width: pulled out over its margin, gone while empty */}
+          <div
+            ref={setBannerSlot}
+            data-testid="page-banner-slot"
+            className={`empty:hidden *:!mb-0 ${location.pathname === '/ai-chat' || kiosk ? '' : '-mx-8 -mt-8 mb-8'}`}
+          />
+          <PageBannerSlot value={bannerSlot}>
           {/* Remount page content on cluster switch so cluster-specific local UI
               state (selected namespace, filters, open modals) never carries over
               to a different cluster — its namespaces/resources differ. */}
@@ -564,13 +566,13 @@ export default function Layout() {
                   data-testid="no-accessible-cluster"
                   className="flex min-h-[60vh] flex-col items-center justify-center text-center px-6"
                 >
-                  <div className="rounded-xl bg-slate-800 border border-hairline p-4 mb-4">
-                    <Activity className="w-8 h-8 text-slate-500" />
+                  <div className="rounded-xl bg-bg-layer-default border border-stroke-neutral-muted p-4 mb-4">
+                    <Activity className="w-8 h-8 text-fg-neutral-subtle" />
                   </div>
-                  <h2 className="text-lg font-semibold text-ink">
+                  <h2 className="text-section-title text-fg-neutral">
                     {t('cluster.noAccess.title', { defaultValue: 'No accessible cluster' })}
                   </h2>
-                  <p className="mt-1 max-w-md text-sm text-slate-400">
+                  <p className="mt-1 max-w-md text-sm text-fg-neutral-muted">
                     {t('cluster.noAccess.body', {
                       defaultValue:
                         'You have not been granted access to any cluster yet. Ask an administrator to grant you a role on a cluster.',
@@ -587,6 +589,7 @@ export default function Layout() {
               )}
             </ClusterGate>
           </div>
+          </PageBannerSlot>
         </main>
       </SidebarShell>
     </div>

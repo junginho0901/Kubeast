@@ -141,7 +141,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
           const check = () => {
             const rows = body.querySelectorAll('tr')
             const text = (body as HTMLElement).innerText
-            if (rows.length === 0 || /Loading\.\.\.|No results found\./.test(text)) w.__auditFlash.push(rows.length === 0 ? '(no rows)' : text.slice(0, 40))
+            if (rows.length === 0 || /Loading…|No results found\./.test(text)) w.__auditFlash.push(rows.length === 0 ? '(no rows)' : text.slice(0, 40))
           }
           new MutationObserver(check).observe(body, { subtree: true, childList: true, characterData: true })
         })
@@ -371,7 +371,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
       await expect(testButton('default')).toHaveAttribute('aria-busy', 'true')
       release()
       await expect(line('default')).toHaveText(a.want, { timeout: 15_000 })
-      await expect(line('default').locator('span')).toHaveClass(/text-red-400/)
+      await expect(line('default').locator('span')).toHaveClass(/text-fg-critical/)
       await expect(testButton('default'), 'done').toBeEnabled()
       await page.unroute(testPath)
     }
@@ -549,8 +549,8 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
       const count = (n: number) => (n === 1 ? EN.aiChat.messageCount_one : EN.aiChat.messageCount).replace('{{count}}', String(n))
       // the cards on screen, top down: title and count
       const cards = () => page.evaluate(() => [...document.querySelectorAll('[title]')]
-        .filter((el) => /^\d+ messages?$/.test((el.nextElementSibling as HTMLElement | null)?.innerText.trim() ?? ''))
-        .map((el) => [el.getAttribute('title'), (el.nextElementSibling as HTMLElement).innerText.trim()]))
+        .filter((el) => /^\d+ messages?$/.test((el.parentElement?.nextElementSibling as HTMLElement | null)?.innerText.trim() ?? ''))
+        .map((el) => [el.getAttribute('title'), (el.parentElement!.nextElementSibling as HTMLElement).innerText.trim()]))
       await expect.poll(async () => (await cards()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
       const onScreen = await cards()
       expect.soft(onScreen, 'the cards = the session list answer, in order').toEqual(sessions.slice(0, onScreen.length).map((s) => [s.title, count(s.message_count)]))

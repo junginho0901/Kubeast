@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Bot, Loader2 } from 'lucide-react'
+import { Bot } from '@/components/ui/icons'
 
-import CustomDropdown from '@/components/CustomDropdown'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { LinkButton } from '@/components/ui/LinkButton'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { ResultSection } from '@/components/ui/ResultSection'
+import Select from '@/components/ui/Select'
+import { Table, TableBody, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { api } from '@/services/api'
 import type { AlertIncidentDetail, AlertIncidentSummary, AlertInboxItem } from '@/services/api/alertInbox'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -41,41 +49,36 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
 
   return (
-    <div className="card flex-1 min-h-0 flex flex-col overflow-auto" data-testid="alert-incidents">
-      <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-slate-300">
+    <Card fill className="overflow-auto" data-testid="alert-incidents">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-fg-neutral-muted">
         <span>{tr('alertIncidents.subtitle', 'Alerts that belong to one problem, grouped by the same Alertmanager group, or suggested when they start close together on the same workload.')}</span>
-        <label className="flex items-center gap-2 whitespace-nowrap">
-          <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} data-testid="incident-show-closed" />
-          {tr('alertIncidents.showClosed', 'Show closed')}
-        </label>
+        <Checkbox className="whitespace-nowrap" checked={showClosed} onCheckedChange={setShowClosed} label={tr('alertIncidents.showClosed', 'Show closed')} data-testid="incident-show-closed" />
       </div>
-      {refreshAt && <p role="alert" className="px-4 pb-2 text-sm text-notice-text-failed break-words" data-testid="incident-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
-      <table className="w-full text-sm table-fixed min-w-[640px]">
-        <thead className="text-slate-400">
+      {refreshAt && <p role="alert" className="px-4 pb-2 text-sm text-fg-critical break-words" data-testid="incident-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
+      <Table fixed minWidth={640}>
+        <TableHead>
           <tr>
-            <th className="text-left py-3 px-4">{tr('alertIncidents.col.incident', 'Incident')}</th>
-            <th className="text-right py-3 px-4 w-[90px]">{tr('alertIncidents.col.alerts', 'Alerts')}</th>
-            <th className="text-left py-3 px-4 w-[110px]">{tr('alertIncidents.col.severity', 'Severity')}</th>
-            <th className="text-left py-3 px-4 w-[100px]">{tr('alertIncidents.col.first', 'First')}</th>
-            <th className="text-left py-3 px-4 w-[100px]">{tr('alertIncidents.col.last', 'Last')}</th>
+            <Th>{tr('alertIncidents.col.incident', 'Incident')}</Th>
+            <Th align="right" width={90}>{tr('alertIncidents.col.alerts', 'Alerts')}</Th>
+            <Th width={110}>{tr('alertIncidents.col.severity', 'Severity')}</Th>
+            <Th width={100}>{tr('alertIncidents.col.first', 'First')}</Th>
+            <Th width={100}>{tr('alertIncidents.col.last', 'Last')}</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-700">
+        </TableHead>
+        <TableBody>
           {shown.map((i) => (
             <IncidentRow key={i.id} item={i} open={openId === i.id} onToggle={() => setOpenId(openId === i.id ? null : i.id)}
               siblings={items} onOpenAlert={onOpenAlert} onChanged={refresh} tr={tr} />
           ))}
-          {isLoading && (
-            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400"><span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{tr('common.loading', 'Loading…')}</span></td></tr>
-          )}
+          {isLoading && <TableSkeletonRows columns={5} label={tr('common.loading', 'Loading…')} />}
           {!isLoading && shown.length === 0 && (
-            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid="incident-empty">
-              {error ? failureText(error) : tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.')}
+            <tr><td colSpan={5}>
+              <ResultSection size="small" tone={error ? 'critical' : 'neutral'} title={error ? failureText(error) : tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.')} data-testid="incident-empty" />
             </td></tr>
           )}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
 
@@ -90,24 +93,24 @@ function IncidentRow({ item, open, onToggle, siblings, onOpenAlert, onChanged, t
 }) {
   return (
     <>
-      <tr className="text-slate-200 hover:bg-slate-800/60 cursor-pointer" {...openOnPress(onToggle)} data-testid={`incident-row-${item.id}`}>
+      <tr className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer" {...openOnPress(onToggle)} data-testid={`incident-row-${item.id}`}>
         <td className="py-3 px-4">
-          <span className="block truncate font-medium text-ink" title={item.title}>{item.title || '-'}</span>
-          {item.state === 'resolved' && <span className="text-xs text-slate-400">{tr('alertIncidents.closed', 'Closed')}</span>}
+          <span className="block truncate font-medium text-fg-neutral" title={item.title}>{item.title || '-'}</span>
+          {item.state === 'resolved' && <span className="text-xs text-fg-neutral-muted">{tr('alertIncidents.closed', 'Closed')}</span>}
           {item.suggested_count > 0 && (
-            <span className="badge badge-warning ml-2" data-testid="incident-suggested-chip">
+            <Badge tone="warning" className="ml-2" data-testid="incident-suggested-chip">
               {tr('alertIncidents.suggestedChip', '{{count}} suggested', { count: item.suggested_count })}
-            </span>
+            </Badge>
           )}
         </td>
         <td className="py-3 px-4 text-right">{item.alert_count}</td>
-        <td className={`py-3 px-4 text-xs ${severityClass[item.top_severity] ?? 'text-slate-400'}`}>{item.top_severity || '-'}</td>
+        <td className={`py-3 px-4 text-xs ${severityClass[item.top_severity] ?? 'text-fg-neutral-muted'}`}>{item.top_severity || '-'}</td>
         <td className="py-3 px-4 text-xs whitespace-nowrap" title={item.first_at ? utcTitle(item.first_at) : undefined}>{item.first_at ? formatAge(item.first_at) : '-'}</td>
         <td className="py-3 px-4 text-xs whitespace-nowrap" title={item.last_at ? utcTitle(item.last_at) : undefined}>{item.last_at ? formatAge(item.last_at) : '-'}</td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={5} className="bg-slate-900/40 px-4 py-3">
+          <td colSpan={5} className="bg-bg-layer-basement/40 px-4 py-3">
             <IncidentDetail id={item.id} siblings={siblings} onOpenAlert={onOpenAlert} onChanged={onChanged} tr={tr} />
           </td>
         </tr>
@@ -147,36 +150,36 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
     mutationFn: (again: boolean) => api.investigateAlertIncident(id, again),
     onSuccess: done, onError: (e) => setProblem(investigateErrorText(e, tr)),
   })
-  if (!data) return <span className="text-slate-400">{error ? failureText(error) : tr('common.loading', 'Loading…')}</span>
+  if (!data) return error ? <span className="text-fg-neutral-muted">{failureText(error)}</span> : <LoadingSection size={24} label={tr('common.loading', 'Loading…')} />
   const view = investigateIncidentView(data.investigate_now, tr)
   const targets = mergeTargets(siblings, id)
   const busy = member.isPending || close.isPending || merge.isPending || investigate.isPending
   const alertLine = (a: AlertInboxItem, actions: React.ReactNode) => (
     <li key={a.id} className="flex items-center gap-3 py-1" data-testid={`incident-alert-${a.id}`}>
-      <button type="button" onClick={() => onOpenAlert(a.id)} className="min-w-0 flex-1 truncate text-left link-button" title={a.alertname}>
+      <LinkButton onClick={() => onOpenAlert(a.id)} className="min-w-0 flex-1 truncate text-left" title={a.alertname}>
         {a.alertname || '-'}{a.namespace ? ` · ${a.namespace}` : ''}
-      </button>
-      <span className={`text-xs ${severityClass[a.severity] ?? 'text-slate-400'}`}>{a.severity || '-'}</span>
-      <span className="text-xs text-slate-400">{tr(`alertInbox.status.${a.status}`, a.status)}</span>
+      </LinkButton>
+      <span className={`text-xs ${severityClass[a.severity] ?? 'text-fg-neutral-muted'}`}>{a.severity || '-'}</span>
+      <span className="text-xs text-fg-neutral-muted">{tr(`alertInbox.status.${a.status}`, a.status)}</span>
       {actions}
     </li>
   )
   return (
     <div className="space-y-3 text-sm" data-testid="incident-detail">
-      <ul className="divide-y divide-slate-700/60">
+      <ul className="divide-y divide-stroke-neutral-subtle/60">
         {data.alerts.map((a) => alertLine(a, data.state === 'open' && (
-          <button type="button" className="btn-row" disabled={busy} data-testid="incident-remove"
-            onClick={() => member.mutate({ alertId: a.id, op: 'remove' })}>{tr('alertIncidents.remove', 'Take out')}</button>
+          <ActionButton size="xsmall" disabled={busy} data-testid="incident-remove"
+            onClick={() => member.mutate({ alertId: a.id, op: 'remove' })}>{tr('alertIncidents.remove', 'Take out')}</ActionButton>
         )))}
       </ul>
       {data.suggested.length > 0 && (
         <div>
-          <p className="mb-1 text-xs text-amber-300">{tr('alertIncidents.suggestedHead', 'Suggested: started close to these, on the same workload. Not part of the incident until accepted.')}</p>
-          <ul className="divide-y divide-slate-700/60">
+          <p className="mb-1 text-xs text-fg-warning-contrast">{tr('alertIncidents.suggestedHead', 'Suggested: started close to these, on the same workload. Not part of the incident until accepted.')}</p>
+          <ul className="divide-y divide-stroke-neutral-subtle/60">
             {data.suggested.map((a) => alertLine(a, (
               <>
-                <button type="button" className="btn-row" disabled={busy} data-testid="incident-accept" onClick={() => member.mutate({ alertId: a.id, op: 'accept' })}>{tr('alertIncidents.accept', 'Add')}</button>
-                <button type="button" className="btn-row" disabled={busy} data-testid="incident-reject" onClick={() => member.mutate({ alertId: a.id, op: 'reject' })}>{tr('alertIncidents.reject', 'Not related')}</button>
+                <ActionButton size="xsmall" disabled={busy} data-testid="incident-accept" onClick={() => member.mutate({ alertId: a.id, op: 'accept' })}>{tr('alertIncidents.accept', 'Add')}</ActionButton>
+                <ActionButton size="xsmall" disabled={busy} data-testid="incident-reject" onClick={() => member.mutate({ alertId: a.id, op: 'reject' })}>{tr('alertIncidents.reject', 'Not related')}</ActionButton>
               </>
             )))}
           </ul>
@@ -184,33 +187,31 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
       )}
       <div className="flex flex-wrap items-center gap-2">
         {view.show && (
-          <button type="button" className="btn-row inline-flex items-center gap-1" disabled={!view.enabled || busy} data-testid="incident-investigate"
-            onClick={() => investigate.mutate(false)}>
-            {investigate.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+          <ActionButton size="xsmall" loading={investigate.isPending} disabled={!view.enabled || busy} data-testid="incident-investigate"
+            onClick={() => investigate.mutate(false)} prefixIcon={<Bot className="w-4 h-4" />}>
             {tr('alertIncidents.investigate', 'Investigate incident')}
-          </button>
+          </ActionButton>
         )}
         {canInvestigateAgain(data.investigate_now, data.investigation?.status) && (
-          <button type="button" className="btn-row inline-flex items-center gap-1" disabled={busy} data-testid="incident-investigate-again"
-            onClick={() => investigate.mutate(true)}>
-            {investigate.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+          <ActionButton size="xsmall" loading={investigate.isPending} disabled={busy} data-testid="incident-investigate-again"
+            onClick={() => investigate.mutate(true)} prefixIcon={<Bot className="w-4 h-4" />}>
             {tr('alertIncidents.investigateAgain', 'Investigate again')}
-          </button>
+          </ActionButton>
         )}
-        {view.show && view.note &&<span className="text-xs text-slate-400">{view.note}</span>}
+        {view.show && view.note &&<span className="text-xs text-fg-neutral-muted">{view.note}</span>}
         {data.investigation && (
-          <span className="text-xs text-slate-300" data-testid="incident-investigation-status">
+          <span className="text-xs text-fg-neutral" data-testid="incident-investigation-status">
             {tr('alertIncidents.investigation', 'Investigation: {{status}}', { status: tr(`investigations.status.${data.investigation.status}`, data.investigation.status) })}
           </span>
         )}
-        <button type="button" className="btn-row ml-auto" disabled={busy} data-testid="incident-close" onClick={() => close.mutate(data.state !== 'open')}>
+        <ActionButton size="xsmall" loading={close.isPending} className="ml-auto" disabled={busy} data-testid="incident-close" onClick={() => close.mutate(data.state !== 'open')}>
           {data.state === 'open' ? tr('alertIncidents.close', 'Close incident') : tr('alertIncidents.reopen', 'Reopen')}
-        </button>
+        </ActionButton>
         {data.state === 'open' && targets.length > 0 && (
           <>
-            <CustomDropdown
+            <Select
               className="w-64 max-w-full"
-              size="sm"
+              size="xsmall"
               wrap
               placement="auto"
               testId="incident-merge-select"
@@ -219,11 +220,11 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
               onChange={setMergeInto}
               options={[{ value: '', label: tr('alertIncidents.mergeInto', 'Merge into') }, ...targets.map((o) => ({ value: o.id, label: o.title }))]}
             />
-            <button type="button" className="btn-row" disabled={busy || !mergeInto} data-testid="incident-merge" onClick={() => merge.mutate(mergeInto)}>{tr('alertIncidents.merge', 'Merge')}</button>
+            <ActionButton size="xsmall" loading={merge.isPending} disabled={busy || !mergeInto} data-testid="incident-merge" onClick={() => merge.mutate(mergeInto)}>{tr('alertIncidents.merge', 'Merge')}</ActionButton>
           </>
         )}
       </div>
-      {problem && <p className="text-xs text-red-300" data-testid="incident-problem">{problem}</p>}
+      {problem && <p className="text-xs text-fg-critical-contrast" data-testid="incident-problem">{problem}</p>}
     </div>
   )
 }

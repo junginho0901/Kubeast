@@ -55,7 +55,7 @@ async function readDrawer(page: Page): Promise<View> {
     })
     // "Label: value": a div whose first element is the grey label ending in ":"
     const isLabel = (el: Element | null): el is Element =>
-      !!el && el.tagName === 'SPAN' && (has(el, 'text-slate-400') || has(el, 'text-slate-500')) && txt(el).endsWith(':')
+      !!el && el.tagName === 'SPAN' && (has(el, 'text-fg-neutral-muted') || has(el, 'text-fg-neutral-subtle')) && txt(el).endsWith(':')
     const linesOf = (els: Element[]) => {
       const out: Record<string, string> = {}
       for (const d of els) {
@@ -105,7 +105,7 @@ async function readDrawer(page: Page): Promise<View> {
         lines: linesOf(divs.filter((d) => !inCard(d))),
         marks: [...sec.querySelectorAll('span, div, button')]
           .filter((el) => el.children.length === 0 && txt(el) !== '' && !inCard(el)
-            && !['table', 'p', 'div.grid', '[data-detail-tag]', '[data-summary-badge]', '[data-detail-chip]'].some((s) => within(el, s)))
+            && !['table', 'p', 'div.grid', '[data-detail-tag]', '[data-summary-badge]', '[data-detail-chip]', '.tag-separator'].some((s) => within(el, s)))
           .map(txt),
       }
     }
@@ -676,7 +676,7 @@ test.describe('number check — cluster configuration, RBAC and admission drawer
         } else {
           await page.goto(`${x.list}?cluster=${CLUSTER}${x.namespaced ? `&namespace=${NS}` : ''}`)
           // the list's search box, then the row's name cell (the names here have no regular expression characters)
-          await page.locator('main input[type="text"][placeholder]').first().fill(name)
+          await page.locator('main input[type="search"][placeholder]').first().fill(name)
           const exact = { hasText: new RegExp(`^\\s*${name}\\s*$`) }
           await page.locator('main tbody tr').filter({ has: page.locator('td', exact) }).first().locator('td', exact).click({ timeout: 20_000 })
         }

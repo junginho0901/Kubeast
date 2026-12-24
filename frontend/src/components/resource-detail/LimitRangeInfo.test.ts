@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -68,7 +68,7 @@ describe('the Violating Pods of a LimitRange', () => {
     expect(html).toContain('Violating Pods: -')
     expect(html).toContain('Violating Pods (-)')
     expect(html).not.toContain('Violating Pods: 0')
-    expect(html).not.toContain('border-emerald-500/60')
+    expect(html).not.toContain('border-stroke-positive-solid/60')
   })
 
   it('says neither while the list has not answered', () => {

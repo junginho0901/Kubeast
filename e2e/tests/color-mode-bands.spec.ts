@@ -118,7 +118,7 @@ test.describe('notice bands in every colour mode', () => {
       route.fulfill({ status: 200, json: [], headers: { 'X-Kubeast-Total': '3' } }))
     await readInEveryMode(page, info, '/admin/access-requests', [
       '[data-testid="nav-access-requests-badge"]',
-      '[data-testid="access-requests-tab-pending"] span',
+      '[data-testid="access-requests-tab-pending"] .notification-badge',
     ])
   })
 

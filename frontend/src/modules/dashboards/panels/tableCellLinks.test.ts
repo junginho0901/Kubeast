@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
@@ -57,7 +57,7 @@ describe('a table of pods for a person who may read them', () => {
     expect(count(html, 'data-testid="table-cell-link"')).toBe(4)
     expect(count(html, 'data-kind="Pod"')).toBe(2)
     expect(count(html, 'data-kind="Namespace"')).toBe(2)
-    expect(html).toContain('text-primary-400')
+    expect(count(html, 'class="link-button')).toBeGreaterThanOrEqual(4)
     expect(html).toContain('web-1')
   })
 

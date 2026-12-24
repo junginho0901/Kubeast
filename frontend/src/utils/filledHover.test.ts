@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { rolesRead, withSteps } from '@/testing/colourRoles'
 import { srcSources } from '@/testing/srcFiles'
 
 // White text on a filled colour hovers to another fill that white still reads on. A hover to a step
@@ -35,24 +36,33 @@ function classStrings(text: string): { s: string; line: number }[] {
   return out
 }
 
+// a class string with its colour roles read as steps, white text among them (text-fg-on-critical-solid)
+const paleHover = (s: string) => {
+  const steps = withSteps(s)
+  return WHITE_TEXT.test(steps) ? PALE_HOVER.exec(steps)?.[0] : undefined
+}
+
 describe('the hover of a filled colour under white text', () => {
   it('no white text hovers to a step a colour mode draws pale', () => {
     const found: string[] = []
+    let white = 0
     for (const { rel: at, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
       for (const { s, line } of classStrings(text)) {
-        if (!WHITE_TEXT.test(s)) continue
-        const hover = s.match(PALE_HOVER)
-        if (hover) found.push(`${at}:${line} ${hover[0]}`)
+        if (WHITE_TEXT.test(withSteps(s))) white += 1
+        const hover = paleHover(s)
+        if (hover) found.push(`${at}:${line} ${hover}`)
       }
     }
     expect(found).toEqual([])
+    expect(white, 'class strings with white text were read').toBeGreaterThan(0)
+    expect(rolesRead).toBeGreaterThan(40)
   }, 30_000)
 
   // The other filled buttons are .btn-primary and .btn-danger, whose hover is a fill of its own (a point-colour mode's
   // is the accent's pressed one): their words on that fill are measured in every colour mode.
   it('the words on a hovered .btn-primary and .btn-danger read at 4.5:1 in every mode, Carrot\'s primary by name', () => {
-    expect(readFileSync(join(SRC, 'ui-components.css'), 'utf8')).toMatch(/\.btn-danger \{\s*@apply bg-red-600 hover:bg-red-700 text-white;/)
-    expect(INDEX_CSS).toMatch(/\.btn-primary \{\s*@apply bg-primary-600 hover:bg-primary-700 text-white;/)
+    expect(readFileSync(join(SRC, 'ui-components.css'), 'utf8')).toMatch(/\.btn-danger \{\s*@apply bg-bg-critical-solid-pressed hover:bg-bg-critical-solid-strong text-white;/)
+    expect(INDEX_CSS).toMatch(/\.btn-primary \{\s*@apply bg-bg-brand-solid hover:bg-bg-brand-solid-pressed text-white;/)
     expect(readFileSync(join(SRC, 'ui-theme.css'), 'utf8')).toMatch(/:is\(:hover, :active\):not\(:disabled\) \{\s*background-color: var\(--ui-brand-pressed\);/)
     const dir = mkdtempSync(join(tmpdir(), 'contrast-'))
     try {
@@ -69,10 +79,13 @@ describe('the hover of a filled colour under white text', () => {
   }, 30_000)
 
   it('reads the hover a white-text button had before as pale, and the two branches of a choice apart', () => {
-    const before = 'rounded-lg bg-emerald-600 px-3 text-white hover:bg-emerald-800 disabled:opacity-50'
+    const before = 'rounded-lg bg-bg-positive-solid-pressed px-3 text-white hover:bg-emerald-800 disabled:opacity-50'
     expect(PALE_HOVER.test(before) && WHITE_TEXT.test(before)).toBe(true)
-    expect(PALE_HOVER.test('btn bg-amber-600 hover:bg-amber-700 text-white')).toBe(false)
-    const choice = 'className={`h-8 ${on ? \'bg-primary-600 text-white\' : \'text-slate-400 hover:bg-slate-800\'}`}'
-    expect(classStrings(choice).map((c) => c.s)).toEqual(['bg-primary-600 text-white', 'text-slate-400 hover:bg-slate-800', 'h-8  '])
+    expect(paleHover('btn bg-bg-warning-solid-pressed hover:bg-bg-warning-solid-strong text-white')).toBeUndefined()
+    // written by role: a tint under white is pale in light, whichever way the white is named
+    expect(paleHover('bg-bg-positive-solid-pressed text-white hover:bg-bg-positive-tint')).toBe('hover:bg-emerald-900')
+    expect(paleHover('bg-bg-critical-solid text-fg-on-critical-solid hover:bg-bg-layer-default-pressed')).toBe('hover:bg-slate-700')
+    const choice = 'className={`h-8 ${on ? \'bg-bg-brand-solid text-white\' : \'text-fg-neutral-muted hover:bg-bg-layer-default\'}`}'
+    expect(classStrings(choice).map((c) => c.s)).toEqual(['bg-bg-brand-solid text-white', 'text-fg-neutral-muted hover:bg-bg-layer-default', 'h-8  '])
   })
 })

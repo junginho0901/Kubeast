@@ -3,7 +3,9 @@
 // cluster version (when known) and the refresh handler/spinner state.
 
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { RefreshCw } from '@/components/ui/icons'
+import { PageHead } from '@/components/ui/PageHead'
 
 interface Props {
   clusterVersion?: string
@@ -17,27 +19,30 @@ export function DashboardHeader({ clusterVersion, isRefreshing, onRefresh }: Pro
     t(key, { defaultValue: fallback, ...options })
 
   return (
-    <div className="page-head items-start">
-      <div>
-        <h1 className="text-3xl font-semibold text-ink">{tr('dashboard.title', 'Overview')}</h1>
-        <p className="mt-1 text-sm text-slate-400">
+    <PageHead
+      className="items-start"
+      title={tr('dashboard.title', 'Overview')}
+      description={
+        <>
           {tr('dashboard.subtitle', 'Get a quick overview of your Kubernetes cluster.')}
-        </p>
-        {clusterVersion && (
-          <p className="mt-1 text-sm text-slate-500">
-            {tr('dashboard.clusterVersion', 'Cluster version: {{version}}', { version: clusterVersion })}
-          </p>
-        )}
-      </div>
-      <button
-        onClick={onRefresh}
-        disabled={isRefreshing}
-        title={tr('dashboard.refreshTitle', 'Force refresh')}
-        className="btn btn-secondary flex items-center gap-2 disabled:opacity-50"
-      >
-        <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-        {tr('dashboard.refresh', 'Refresh')}
-      </button>
-    </div>
+          {clusterVersion && (
+            <span className="mt-1 block text-fg-neutral-subtle">
+              {tr('dashboard.clusterVersion', 'Cluster version: {{version}}', { version: clusterVersion })}
+            </span>
+          )}
+        </>
+      }
+      actions={
+        <ActionButton
+          onClick={onRefresh}
+          disabled={isRefreshing}
+          loading={isRefreshing}
+          title={tr('dashboard.refreshTitle', 'Force refresh')}
+          prefixIcon={<RefreshCw className="h-4 w-4" />}
+        >
+          {tr('dashboard.refresh', 'Refresh')}
+        </ActionButton>
+      }
+    />
   )
 }

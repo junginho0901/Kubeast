@@ -3,7 +3,9 @@ import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import { elementsOf, fakeRender, fakeUnmount, textsOf } from '@/testing/fakeHooks'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Field } from '@/components/ui/Field'
+import { TextField } from '@/components/ui/TextField'
 
 // #955 review L5a: Save with no role name said "Role name is required" in the box at the window's foot, with no alert
 // role, no tie to the field and the same words for spaces. It is said under the field as Teams says its name's.
@@ -46,18 +48,26 @@ beforeEach(() => {
 afterEach(() => fakeUnmount())
 
 type Props = Record<string, unknown>
-const page = () => fakeRender(() => AdminRoles())
+// Field and its footer draw the label, the control and the reason: they are called here as React would
+const drawFields = (node: unknown): unknown => {
+  if (Array.isArray(node)) return node.map(drawFields)
+  if (node === null || typeof node !== 'object' || !('props' in node)) return node
+  const el = node as { type: unknown; props: Props }
+  if (el.type === Field || (typeof el.type === 'function' && el.type.name === 'Footer')) return drawFields((el.type as (p: Props) => unknown)(el.props))
+  return { ...el, props: Object.fromEntries(Object.entries(el.props).map(([k, v]) => [k, drawFields(v)])) }
+}
+const page = () => drawFields(fakeRender(() => AdminRoles()))
 const one = (tree: unknown, match: (p: Props, type: unknown) => boolean, what: string) => {
   const found = elementsOf(tree, match)
   expect(found, what).toHaveLength(1)
   return found[0].props
 }
-const nameField = (tree: unknown) => one(tree, (p, type) => type === 'input' && p.maxLength !== undefined, 'the name field')
+const nameField = (tree: unknown) => one(tree, (p, type) => type === TextField && p.maxLength !== undefined, 'the name field')
 const problems = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'role-name-problem')
 const reasonText = () => textsOf(problems(page())).join('')
 const problemKey = () => (problems(page())[0] as unknown as { key: string | null }).key
 const openCreate = () => {
-  const create = one(page(), (p, type) => type === 'button' && textsOf(p.children).join('') === 'Create Role', 'Create Role')
+  const create = one(page(), (p, type) => type === ActionButton && textsOf(p.children).join('') === 'Create Role', 'Create Role')
   ;(create.onClick as () => void)()
 }
 const enterName = (text: string) => (nameField(page()).onChange as (e: { target: { value: string } }) => void)({ target: { value: text } })
@@ -67,7 +77,7 @@ const pressCreate = () => {
   const tree = page()
   const focus = vi.fn()
   ;(nameField(tree).ref as { current: unknown }).current = { focus }
-  const create = one(tree, (p, type) => type === 'button' && p.className === modalButton.primary, "the window's Create")
+  const create = one(tree, (p, type) => type === ActionButton && p['data-testid'] === 'role-save', "the window's Create")
   ;(create.onClick as () => void)()
   return focus.mock.calls.length > 0
 }
@@ -140,7 +150,7 @@ describe('Roles: Create with no name', () => {
   it('leaves no reason behind when the window is closed and opened again', () => {
     openCreate()
     pressCreate()
-    const close = one(page(), (p, type) => type === 'button' && p.className === modalButton.cancel, 'Cancel')
+    const close = one(page(), (p, type) => type === ActionButton && textsOf(p.children).join('') === 'Cancel', 'Cancel')
     ;(close.onClick as () => void)()
     openCreate()
     expect(problems(page())).toHaveLength(0)
@@ -156,7 +166,7 @@ describe('Roles: the name field', () => {
     expect(id).toMatch(/^_r_\w+_$/)
     const labels = elementsOf(tree, (p, type) => type === 'label' && p.htmlFor === id)
     expect(labels.map((l) => textsOf(l).join(''))).toEqual(['Role name'])
-    expect(problems(tree)[0].props.id).toMatch(/^_r_\w+_$/)
+    expect(problems(tree)[0].props.id).toBe(`${id}-problem`)
     expect(problems(tree)[0].props.id).not.toBe(id)
   })
 })

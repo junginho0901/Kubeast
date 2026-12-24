@@ -21,7 +21,7 @@ export function LeaseFilters({ searchQuery, onSearchChange, selectedNamespace, o
       setSelectedNamespace={onNamespaceChange}
       selectedNamespaces={selectedNamespaces}
       namespaces={namespaces}
-      searchPlaceholder={t('leases.searchPlaceholder', { defaultValue: 'Search leases by name, namespace or holder...' })}
+      searchPlaceholder={t('leases.searchPlaceholder', { defaultValue: 'Search leases by name, namespace or holder…' })}
       allNamespacesLabel={t('leases.allNamespaces', { defaultValue: 'All namespaces' })}
     />
   )

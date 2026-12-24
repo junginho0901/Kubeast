@@ -13,7 +13,7 @@ export default function ClusterMark({ mark, className = '' }: { mark: ClusterDis
       data-testid="cluster-mark"
       data-color={m.color}
       title={m.label}
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-sm border border-control px-1.5 py-0.5 text-[11px] font-semibold text-ink ${className}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-sm border border-stroke-neutral-weak px-1.5 py-0.5 text-t1 font-semibold text-fg-neutral ${className}`}
     >
       <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${MARK_STYLE[m.color].fill}`} />
       <span className="truncate">{m.label}</span>

@@ -9,6 +9,8 @@ import { genericObjectLayer } from './drawerObjectLayer'
 import { kindToPlural } from './utils'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
+import { Badge } from '@/components/ui/Badge'
+import type { Tone } from '@/components/ui/badgeTone'
 
 interface Props {
   name: string
@@ -69,7 +71,7 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
         <InfoSection title="Status">
           <div className="space-y-2">
             {typeof status.phase === 'string' && (
-              <InfoRow label="Phase" value={<span className={`badge ${phaseColor(status.phase)}`}>{status.phase}</span>} />
+              <InfoRow label="Phase" value={<Badge tone={phaseTone(status.phase)}>{status.phase}</Badge>} />
             )}
             {typeof status.replicas === 'number' && (
               <InfoRow label="Replicas" value={`${(status.readyReplicas as number) ?? 0}/${status.replicas}`} />
@@ -93,12 +95,12 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
             {typeof spec.serviceAccountName === 'string' && <InfoRow label="ServiceAccount" value={spec.serviceAccountName} />}
             {Array.isArray(spec.containers) && (
               <div className="mt-2">
-                <p className="text-xs text-slate-500 mb-1"><Tx>Containers</Tx></p>
+                <p className="text-xs text-fg-neutral-subtle mb-1"><Tx>Containers</Tx></p>
                 <div className="space-y-1">
                   {(spec.containers as any[]).map((c: any, i: number) => (
-                    <div key={i} className="text-xs text-slate-300 break-words">
+                    <div key={i} className="text-xs text-fg-neutral break-words">
                       <span className="font-medium">{c.name}</span>
-                      <span className="text-slate-500 ml-2">{c.image}</span>
+                      <span className="text-fg-neutral-subtle ml-2">{c.image}</span>
                     </div>
                   ))}
                 </div>
@@ -106,9 +108,9 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
             )}
             {Array.isArray(spec.ports) && (
               <div className="mt-2">
-                <p className="text-xs text-slate-500 mb-1"><Tx>Ports</Tx></p>
+                <p className="text-xs text-fg-neutral-subtle mb-1"><Tx>Ports</Tx></p>
                 {(spec.ports as any[]).map((p: any, i: number) => (
-                  <div key={i} className="text-xs text-slate-300 break-words">
+                  <div key={i} className="text-xs text-fg-neutral break-words">
                     {p.name && <span className="font-medium">{p.name}: </span>}
                     {p.port}{p.targetPort ? ` → ${p.targetPort}` : ''} {p.protocol && `(${p.protocol})`}
                   </div>
@@ -136,10 +138,10 @@ export default function GenericInfo({ name, namespace, kind, apiVersion, rawJson
   )
 }
 
-function phaseColor(phase: string) {
+function phaseTone(phase: string): Tone {
   const p = phase.toLowerCase()
-  if (['running', 'active', 'bound', 'succeeded'].includes(p)) return 'badge-success'
-  if (['pending'].includes(p)) return 'badge-warning'
-  if (['failed', 'error', 'crashloopbackoff'].includes(p)) return 'badge-error'
-  return 'badge-info'
+  if (['running', 'active', 'bound', 'succeeded'].includes(p)) return 'positive'
+  if (['pending'].includes(p)) return 'warning'
+  if (['failed', 'error', 'crashloopbackoff'].includes(p)) return 'critical'
+  return 'informative'
 }

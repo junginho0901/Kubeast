@@ -111,8 +111,8 @@ function warningEvents(events: unknown, used: Set<unknown>): DiagnosisItem[] {
         reason: str(e.reason) || undefined,
         message: str(e.message) || undefined,
         facts: [
-          ...(count > 1 ? [fact('eventCount', '{{n}} times', { n: count })] : []),
-          ...(str(e.last_timestamp) ? [fact('eventLast', 'last {{at}}', { at: str(e.last_timestamp) })] : []),
+          ...(count > 1 ? [fact('eventCount', 'Seen {{n}}×', { n: count })] : []),
+          ...(str(e.last_timestamp) ? [fact('eventLast', 'Last {{at}}', { at: str(e.last_timestamp) })] : []),
         ],
         actions: [{ kind: 'events' as const }],
       }
@@ -174,7 +174,7 @@ export function diagnosePod(d: Fields | undefined, opts: { now: number; spec?: F
     const facts: DiagnosisFact[] = []
     if (ended.exit_code != null) facts.push(fact('exitCode', 'Exit code {{code}}', { code: Number(ended.exit_code) }))
     if (str(ended.finished_at)) facts.push(fact('endedAt', 'Ended {{at}}', { at: str(ended.finished_at) }))
-    facts.push(fact('restarts', '{{n}} restarts', { n: Number(c.restart_count) }))
+    facts.push(fact('restarts', 'Restarts: {{n}}', { n: Number(c.restart_count) }))
     if (exitReason === 'OOMKilled') {
       const limit = str(c.resources?.limits?.memory) || str(c.limits?.memory)
       if (limit) facts.push(fact('memoryLimit', 'Memory limit {{limit}}', { limit }))
@@ -196,7 +196,7 @@ export function diagnosePod(d: Fields | undefined, opts: { now: number; spec?: F
   if (scheduled) {
     const facts: DiagnosisFact[] = []
     const selector = d.node_selector && typeof d.node_selector === 'object' ? Object.keys(d.node_selector).length : 0
-    if (selector > 0) facts.push(fact('nodeSelector', 'The Pod has a node selector of {{n}} labels', { n: selector }))
+    if (selector > 0) facts.push(fact('nodeSelector', "Labels in the Pod's node selector: {{n}}", { n: selector }))
     if (opts.spec?.affinity && typeof opts.spec.affinity === 'object' && Object.keys(opts.spec.affinity).length > 0) facts.push(fact('affinity', 'The Pod has affinity rules'))
     const claims = claimNames(d)
     if (claims.length > 0) facts.push(fact('claims', 'The Pod uses PVCs {{names}}', { names: claims.join(', ') }))

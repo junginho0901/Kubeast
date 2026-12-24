@@ -12,7 +12,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from '@/components/ui/icons'
 import { parseAgeSeconds, type SortKey } from './pdbs/pdbHelpers'
 import { applyPDBWatchEvent } from './pdbs/pdbWatchNormalize'
 import { PDBFilters } from './pdbs/PDBFilters'
@@ -21,6 +21,9 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { PageHead } from '@/components/ui/PageHead'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Stat } from '@/components/ui/Stat'
 
 export default function PDBs() {
   const queryClient = useQueryClient()
@@ -198,36 +201,27 @@ spec:
 
   return (
     <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
-      <div className="page-head items-center shrink-0">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">{tr('pdbs.title', 'PodDisruptionBudgets')}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {tr('pdbs.subtitle', 'Manage pod disruption budgets across namespaces.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHead className="items-center shrink-0"
+        title={tr('pdbs.title', 'PodDisruptionBudgets')}
+        description={tr('pdbs.subtitle', 'Manage pod disruption budgets across namespaces.')}
+        actions={<>
           {canCreate && (
-            <button
-              type="button"
-              onClick={() => setCreateDialogOpen(true)}
-              className="btn btn-primary flex items-center gap-2"
-            >
+            <ActionButton variant="brandSolid"
+              onClick={() => setCreateDialogOpen(true)}>
               <Plus className="w-4 h-4" />
               {tr('pdbs.create', 'Create PDB')}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
+          <ActionButton
             onClick={handleRefresh}
             disabled={isRefreshing}
-            title={tr('pdbs.refreshTitle', 'Force refresh')}
-            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            loading={isRefreshing}
+            title={tr('pdbs.refreshTitle', 'Force refresh')}>
+            <RefreshCw className="w-4 h-4" />
             {tr('pdbs.refresh', 'Refresh')}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </>}
+      />
 
       <RefreshFailure failure={refreshFailure} />
 
@@ -238,27 +232,18 @@ spec:
         setSelectedNamespace={setSelectedNamespace}
         selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
-        searchPlaceholder={tr('pdbs.searchPlaceholder', 'Search PDBs by name or namespace...')}
+        searchPlaceholder={tr('pdbs.searchPlaceholder', 'Search PDBs by name or namespace…')}
         allNamespacesLabel={tr('pdbs.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap">{tr('pdbs.stats.total', 'Total')}</p>
-          <p className="stat-value">{cards.total}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap text-emerald-300">{tr('pdbs.stats.healthy', 'Healthy')}</p>
-          <p className="stat-value">{cards.healthy}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-label whitespace-nowrap text-red-300">{tr('pdbs.stats.disrupted', 'Disrupted')}</p>
-          <p className="stat-value">{cards.disrupted}</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
+        <Stat className="whitespace-nowrap" label={tr('pdbs.stats.total', 'Total')} value={cards.total} />
+        <Stat className="whitespace-nowrap" tone="positive" label={tr('pdbs.stats.healthy', 'Healthy')} value={cards.healthy} />
+        <Stat className="whitespace-nowrap" tone="critical" label={tr('pdbs.stats.disrupted', 'Disrupted')} value={cards.disrupted} />
       </div>
 
       {searchQuery && (
-        <p className="text-sm text-slate-400 shrink-0">
+        <p className="text-sm text-fg-neutral-muted shrink-0">
           {tr('pdbs.matchCount', '{{count}} PDB{{suffix}} match.', {
             count: filteredPDBs.length,
             suffix: filteredPDBs.length === 1 ? '' : 's',

@@ -5,21 +5,20 @@
 // 는 부모에서 hook 호출 후 props 로 전달 (DOM 연결을 위해).
 
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 import type { VPAInfo } from '@/services/api'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { ListPager } from '@/components/ui/TablePagination'
 import {
   formatAge,
   vpaCount,
   vpaToRawJson,
   type SortKey,
 } from './vpaHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Badge } from '@/components/ui/Badge'
+import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Card } from '@/components/ui/Card'
 
 interface OpenDetailArgs {
   kind: string
@@ -85,76 +84,33 @@ export function VPATable({
   }
 
   const sortHead = sortHeaderProps(sortKey, sortDir, handleSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc'
-      ? <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-      : <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[1300px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table minWidth={1300} fixed>
+          <TableHead ref={theadRef}>
             <tr>
               {showNamespaceColumn && (
-                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('vpas.table.namespace', 'Namespace')}</th>
+                <Th data-col="namespace" low width={150}>{tr('vpas.table.namespace', 'Namespace')}</Th>
               )}
-              <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>
-                  {tr('vpas.table.name', 'Name')}{renderSortIcon('name')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[200px] cursor-pointer" {...sortHead('target')}>
-                <SortButton>
-                  {tr('vpas.table.reference', 'Reference')}{renderSortIcon('target')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('updateMode')}>
-                <SortButton>
-                  {tr('vpas.table.mode', 'Mode')}{renderSortIcon('updateMode')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('cpu')}>
-                <SortButton>
-                  {tr('vpas.table.cpu', 'CPU')}{renderSortIcon('cpu')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('memory')}>
-                <SortButton>
-                  {tr('vpas.table.memory', 'Memory')}{renderSortIcon('memory')}
-                </SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('provided')}>
-                <SortButton>
-                  {tr('vpas.table.provided', 'Provided')}{renderSortIcon('provided')}
-                </SortButton>
-              </th>
+              <Th width={220} {...sortHead('name')} sort={sortKey === 'name' && sortDir}>{tr('vpas.table.name', 'Name')}</Th>
+              <Th width={200} {...sortHead('target')} sort={sortKey === 'target' && sortDir}>{tr('vpas.table.reference', 'Reference')}</Th>
+              <Th width={120} {...sortHead('updateMode')} sort={sortKey === 'updateMode' && sortDir}>{tr('vpas.table.mode', 'Mode')}</Th>
+              <Th width={120} {...sortHead('cpu')} sort={sortKey === 'cpu' && sortDir}>{tr('vpas.table.cpu', 'CPU')}</Th>
+              <Th width={120} {...sortHead('memory')} sort={sortKey === 'memory' && sortDir}>{tr('vpas.table.memory', 'Memory')}</Th>
+              <Th width={130} {...sortHead('provided')} sort={sortKey === 'provided' && sortDir}>{tr('vpas.table.provided', 'Provided')}</Th>
               {/* the CRD's wide columns MinReplicas and OOMSeconds (VPA 1.7) */}
-              <th className="col-optional text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('minReplicas')}>
-                <SortButton>
-                  {tr('vpas.table.minReplicas', 'Min replicas')}{renderSortIcon('minReplicas')}
-                </SortButton>
-              </th>
-              <th className="col-optional text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('oomSeconds')}>
-                <SortButton>
-                  {tr('vpas.table.oomSeconds', 'OOM seconds')}{renderSortIcon('oomSeconds')}
-                </SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>
-                  {tr('vpas.table.age', 'Age')}{renderSortIcon('age')}
-                </SortButton>
-              </th>
+              <Th width={130} className="col-optional" {...sortHead('minReplicas')} sort={sortKey === 'minReplicas' && sortDir}>{tr('vpas.table.minReplicas', 'Min replicas')}</Th>
+              <Th width={130} className="col-optional" {...sortHead('oomSeconds')} sort={sortKey === 'oomSeconds' && sortDir}>{tr('vpas.table.oomSeconds', 'OOM seconds')}</Th>
+              <Th low width={130} {...sortHead('age')} sort={sortKey === 'age' && sortDir}>{tr('vpas.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedVPAs.map((v, idx) => (
               <tr
                     ref={idx === 0 ? firstRowRef : undefined}
                 key={`${v.namespace}/${v.name}`}
-                className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                 {...openOnPress(() => openDetail({
                   kind: 'VerticalPodAutoscaler',
                   name: v.name,
@@ -163,18 +119,18 @@ export function VPATable({
                 }))}
               >
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={v.namespace}>{v.namespace}</td>}
-                <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{v.name}</span></td>
+                <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{v.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono"><span className="block truncate">{v.target_ref || '-'}</span></td>
                 <td className="py-3 px-4 text-xs">{v.update_mode || '-'}</td>
                 <td className="py-3 px-4 text-xs font-mono">{v.cpu_target || '-'}</td>
                 <td className="py-3 px-4 text-xs font-mono">{v.memory_target || '-'}</td>
                 <td className="py-3 px-4">
                   {v.provided ? (
-                    <span className={`badge ${v.provided === 'True' ? 'badge-success' : 'badge-warning'}`}>
+                    <Badge tone={v.provided === 'True' ? 'positive' : 'warning'}>
                       {v.provided}
-                    </span>
+                    </Badge>
                   ) : (
-                    <span className="text-xs font-mono text-slate-500">-</span>
+                    <span className="text-xs font-mono text-fg-neutral-subtle">-</span>
                   )}
                 </td>
                 <td className="col-optional py-3 px-4 text-xs font-mono">{vpaCount(v.min_replicas)}</td>
@@ -183,25 +139,17 @@ export function VPATable({
               </tr>
             ))}
             {isLoading && (
-              <tr>
-                <td colSpan={showNamespaceColumn ? 10 : 9} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
+              <TableSkeletonRows columns={showNamespaceColumn ? 10 : 9} label={tr('common.loading', 'Loading…')} />
             )}
 
             {sortedVPAsLength === 0 && !isLoading && (
               <TableEmptyRow colSpan={showNamespaceColumn ? 10 : 9} resource="vpas" searching={searching} />
             )}
-          </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedVPAs.length} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
-        </table>
+          </TableBody>
+            <TableFillerRows count={rowsPerPage - pagedVPAs.length} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
+        </Table>
       </div>
       <ListPager columnsId="workloads/vpas" currentPage={currentPage} totalPages={totalPages} total={sortedVPAsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
-    </div>
+    </Card>
   )
 }

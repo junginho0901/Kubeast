@@ -8,15 +8,18 @@ import { openOnPress } from '@/components/openOnPress'
 import { networkPolicyToRawJson } from '@/pages/network/networkpolicies/networkPolicyHelpers'
 import { applyNetworkPolicyToDrawer } from '@/pages/network/networkpolicies/networkPolicyWatchNormalize'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx } from '../DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx, SectionEmpty } from '../DetailCommon'
 import { eventsForAI, fmtRel, fmtTs } from '../detailFormat'
 import { useNamespacePodTable } from '../useNamespacePodTable'
 import { podsCount } from '../useServerPods'
 import { PodsReadNote } from '../PodsReadNote'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { peerOf, peerText, portOf, portsText, selectorText, type Tr } from '../netpolText'
-import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
+import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { Table, TableBody, TableHead } from '@/components/ui/Table'
+import { ValueChip } from '@/components/ui/ValueChip'
+import { Badge } from '@/components/ui/Badge'
 
 interface Props {
   name: string
@@ -88,9 +91,9 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
     return (
       <span className="inline-flex flex-wrap gap-1 ml-1">
         {Object.entries(matchLabels).map(([k, v]) => (
-          <span key={`${k}=${v}`} data-detail-chip="" className="value-chip break-all font-mono">
+          <ValueChip key={`${k}=${v}`} data-detail-chip="" mono className="break-all">
             ns:{k}={v}
-          </span>
+          </ValueChip>
         ))}
       </span>
     )
@@ -106,8 +109,8 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
         <DescribeStale error={describeError} readAt={dataUpdatedAt} />
         {(isDefaultDenyIngress || isDefaultDenyEgress) && (
           <div className="flex flex-wrap gap-2 mb-3">
-            {isDefaultDenyIngress && <span className="badge badge-warning"><Tx>Default deny Ingress</Tx></span>}
-            {isDefaultDenyEgress && <span className="badge badge-warning"><Tx>Default deny Egress</Tx></span>}
+            {isDefaultDenyIngress && <Badge tone="warning"><Tx>Default deny Ingress</Tx></Badge>}
+            {isDefaultDenyEgress && <Badge tone="warning"><Tx>Default deny Egress</Tx></Badge>}
           </div>
         )}
         <div className="space-y-2">
@@ -121,18 +124,18 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
       <InfoSection title="Pod selector">
         {podSelector && Object.keys(podSelector).length > 0 && <KeyValueTags data={podSelector} />}
         {((spec.podSelector as any)?.matchExpressions?.length ?? 0) > 0 && (
-          <p className="mt-1 text-xs font-mono text-slate-200" data-testid="netpol-pod-selector-expressions">{selectorText({ matchExpressions: (spec.podSelector as any).matchExpressions })}</p>
+          <p className="mt-1 text-xs font-mono text-fg-neutral" data-testid="netpol-pod-selector-expressions">{selectorText({ matchExpressions: (spec.podSelector as any).matchExpressions })}</p>
         )}
-        {!selectorStr && <p className="text-xs text-slate-400" data-testid="netpol-pod-selector-all">{tr('netpolCheck.peer.allPodsHere', 'every pod in this namespace')}</p>}
+        {!selectorStr && <p className="text-xs text-fg-neutral-muted" data-testid="netpol-pod-selector-all">{tr('netpolCheck.peer.allPodsHere', 'every pod in this namespace')}</p>}
       </InfoSection>
 
       {ingress.length > 0 && (
         <InfoSection title="Ingress rules">
           <div className="space-y-2 text-xs">
             {ingress.map((rule: any, i: number) => (
-              <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 break-words">
-                {rule.ports?.length > 0 && <div className="text-slate-400" data-testid="netpol-rule-ports">Ports: {renderPorts(rule.ports)}</div>}
-                <div className="text-slate-200" data-testid="netpol-rule-peers">From: {renderPeers(rule.from, true)}</div>
+              <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 break-words">
+                {rule.ports?.length > 0 && <div className="text-fg-neutral-muted" data-testid="netpol-rule-ports">Ports: {renderPorts(rule.ports)}</div>}
+                <div className="text-fg-neutral" data-testid="netpol-rule-peers">From: {renderPeers(rule.from, true)}</div>
               </div>
             ))}
           </div>
@@ -145,9 +148,9 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
             {egress.map((rule: any, i: number) => {
               const peers: any[] = rule.to || []
               return (
-                <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 break-words">
-                  {rule.ports?.length > 0 && <div className="text-slate-400" data-testid="netpol-rule-ports">Ports: {renderPorts(rule.ports)}</div>}
-                  <div className="text-slate-200" data-testid="netpol-rule-peers">To: {renderPeers(rule.to, false)}</div>
+                <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 break-words">
+                  {rule.ports?.length > 0 && <div className="text-fg-neutral-muted" data-testid="netpol-rule-ports">Ports: {renderPorts(rule.ports)}</div>}
+                  <div className="text-fg-neutral" data-testid="netpol-rule-peers">To: {renderPeers(rule.to, false)}</div>
                   {peers.some((p) => p?.namespaceSelector?.matchLabels) && (
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       {peers.map((peer, pi) => {
@@ -168,11 +171,11 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
           {pods.note}
           <PodsReadNote pods={{ unread: pods.unread || (!object && describeLoading), error: pods.error }} list="Affected Pods" />
           {pods.unread || (!object && describeLoading) ? null : pods.total === 0 ? (
-            <p className="text-xs text-slate-400"><Tx>No pods match this podSelector.</Tx></p>
+            <SectionEmpty><Tx>No pods match this podSelector.</Tx></SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-slate-400">
+              <Table size="dense">
+                <TableHead>
                   <tr>
                     <Th className="text-left py-1">Pod</Th>
                     <Th className="text-left py-1">Status</Th>
@@ -181,24 +184,24 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
                     <Th className="text-left py-1">Node</Th>
                     <Th className="text-left py-1">Age</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {pods.items.map((p) => (
                     <tr
                       key={`${p.namespace}/${p.name}`}
-                      className="text-slate-200 hover:bg-slate-800/40 cursor-pointer"
+                      className="text-fg-neutral hover:bg-bg-layer-default/40 cursor-pointer"
                       {...openOnPress(() => openDetail({ kind: 'Pod', name: p.name, namespace: p.namespace }))}
                     >
                       <td className="py-1 pr-2 font-mono">{p.name}</td>
-                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p as any)} /></td>
+                      <td className="py-1 pr-2"><StatusBadge status={podTableStatus(p as any)} tone={podStatusTone(p as any)} /></td>
                       <td className="py-1 pr-2">{(p as any).ready ?? '-'}</td>
                       <td className="py-1 pr-2">{String((p as any).restart_count ?? 0)}</td>
                       <td className="py-1 pr-2 truncate max-w-[160px]">{(p as any).node_name || '-'}</td>
-                      <td className="py-1 pr-2 text-slate-400">{fmtRel((p as any).created_at)}</td>
+                      <td className="py-1 pr-2 text-fg-neutral-muted">{fmtRel((p as any).created_at)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {pods.nav}
             </div>
           )}
@@ -211,7 +214,7 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
         <InfoSection title="Finalizers">
           <div className="flex flex-wrap gap-1.5">
             {finalizers.map((f, i) => (
-              <span key={`${f}-${i}`} data-detail-chip="" className="value-chip break-all">{f}</span>
+              <ValueChip key={`${f}-${i}`} data-detail-chip="" className="break-all">{f}</ValueChip>
             ))}
           </div>
         </InfoSection>

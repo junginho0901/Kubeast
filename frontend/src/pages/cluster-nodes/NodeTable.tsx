@@ -1,14 +1,12 @@
 import { RefObject } from 'react'
-import { Loader2, ChevronDown, ChevronUp } from 'lucide-react'
-import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
-import { ListPager } from '@/components/ListPager'
-import { TableEmptyRow } from '@/components/TableEmptyRow'
-import { formatAge, getStatusColor } from './clusterNodeHelpers'
+import { ListPager } from '@/components/ui/TablePagination'
+import { formatAge, nodeTone } from './clusterNodeHelpers'
 import type { NodeInfo, NodeMetric, SortKey, SortDir } from './clusterNodeHelpers'
-import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
-import { SortButton } from '@/components/SortButton'
-import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { Table, TableBody, TableHead, Th, TableFillerRows, TableSkeletonRows } from '@/components/ui/Table'
+import { TableEmptyRow } from '@/components/TableEmptyRow'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
 
 interface Props {
   pagedNodes: NodeInfo[]
@@ -51,66 +49,38 @@ export default function NodeTable({
   onRowClick,
   tr,
 }: Props) {
-  const sortHead = sortHeaderProps(sortKey, sortDir, onSort)
-  const renderSortIcon = (key: NonNullable<SortKey>) => {
-    if (sortKey !== key) return null
-    return sortDir === 'asc' ? (
-      <ChevronUp className="w-3.5 h-3.5 text-slate-300" />
-    ) : (
-      <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
-    )
-  }
-
   return (
-    <div ref={tableContainerRef} className="card flex-1 min-h-0 flex flex-col">
+    <Card ref={tableContainerRef} fill>
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
-        <table className="w-full text-sm min-w-[980px] table-fixed">
-          <thead ref={theadRef} className="text-slate-400">
+        <Table fixed minWidth={980}>
+          <TableHead ref={theadRef}>
             <tr>
-              <th className="text-left py-3 px-4 w-[240px] cursor-pointer" {...sortHead('name')}>
-                <SortButton>{tr('nodes.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[120px] cursor-pointer" {...sortHead('status')}>
-                <SortButton>{tr('nodes.table.status', 'Status')}{renderSortIcon('status')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('roles')}>
-                <SortButton>{tr('nodes.table.roles', 'Roles')}{renderSortIcon('roles')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('cpu')}>
-                <SortButton>{tr('nodes.table.cpu', 'CPU')}{renderSortIcon('cpu')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('memory')}>
-                <SortButton>{tr('nodes.table.memory', 'Memory')}{renderSortIcon('memory')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[130px] cursor-pointer" {...sortHead('version')}>
-                <SortButton>{tr('nodes.table.version', 'Version')}{renderSortIcon('version')}</SortButton>
-              </th>
-              <th className="text-left py-3 px-4 w-[140px] cursor-pointer" {...sortHead('internal_ip')}>
-                <SortButton>{tr('nodes.table.internalIp', 'Internal IP')}{renderSortIcon('internal_ip')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('external_ip')}>
-                <SortButton>{tr('nodes.table.externalIp', 'External IP')}{renderSortIcon('external_ip')}</SortButton>
-              </th>
-              <th className="col-low text-left py-3 px-4 w-[110px] cursor-pointer" {...sortHead('age')}>
-                <SortButton>{tr('nodes.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
-              </th>
+              <Th width={240} sort={sortKey === 'name' && sortDir} onSort={() => onSort('name')} data-col="name">{tr('nodes.table.name', 'Name')}</Th>
+              <Th width={120} sort={sortKey === 'status' && sortDir} onSort={() => onSort('status')} data-col="status">{tr('nodes.table.status', 'Status')}</Th>
+              <Th width={150} sort={sortKey === 'roles' && sortDir} onSort={() => onSort('roles')} data-col="roles">{tr('nodes.table.roles', 'Roles')}</Th>
+              <Th width={130} sort={sortKey === 'cpu' && sortDir} onSort={() => onSort('cpu')} data-col="cpu">{tr('nodes.table.cpu', 'CPU')}</Th>
+              <Th width={140} sort={sortKey === 'memory' && sortDir} onSort={() => onSort('memory')} data-col="memory">{tr('nodes.table.memory', 'Memory')}</Th>
+              <Th width={130} sort={sortKey === 'version' && sortDir} onSort={() => onSort('version')} data-col="version">{tr('nodes.table.version', 'Version')}</Th>
+              <Th width={140} sort={sortKey === 'internal_ip' && sortDir} onSort={() => onSort('internal_ip')} data-col="internal_ip">{tr('nodes.table.internalIp', 'Internal IP')}</Th>
+              <Th low width={150} sort={sortKey === 'external_ip' && sortDir} onSort={() => onSort('external_ip')} data-col="external_ip">{tr('nodes.table.externalIp', 'External IP')}</Th>
+              <Th low width={110} sort={sortKey === 'age' && sortDir} onSort={() => onSort('age')} data-col="age">{tr('nodes.table.age', 'Age')}</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {pagedNodes.map((node, idx) => {
               const metric = metricsMap.get(node.name)
               return (
                 <tr
                   ref={idx === 0 ? firstRowRef : undefined}
                   key={node.name}
-                  className="text-slate-200 hover:bg-slate-800/60 cursor-pointer"
+                  className="text-fg-neutral hover:bg-bg-layer-default/60 cursor-pointer"
                   {...openOnPress(() => onRowClick(node.name))}
                 >
-                  <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{node.name}</span></td>
+                  <td className="py-3 px-4 font-medium text-fg-neutral"><span className="block truncate">{node.name}</span></td>
                   <td className="py-3 px-4">
                     <div className="flex flex-wrap gap-1">
                       {node.status.split(',').map((s: string, i: number) => (
-                        <span key={i} className={`badge ${getStatusColor(s.trim())}`}>{s.trim()}</span>
+                        <Badge key={i} tone={nodeTone(s.trim())}>{s.trim()}</Badge>
                       ))}
                     </div>
                   </td>
@@ -124,26 +94,16 @@ export default function NodeTable({
                 </tr>
               )
             })}
-            {isLoadingNodes && (
-              <tr>
-                <td colSpan={9} className="py-10 px-4 text-center text-slate-400">
-                  <div className="inline-flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    
-                    <Trans i18nKey="common.loading" />
-                  </div>
-                </td>
-              </tr>
-            )}
+            {isLoadingNodes && <TableSkeletonRows columns={9} label={tr('common.loading', 'Loading…')} />}
 
             {sortedNodesCount === 0 && !isLoadingNodes && (
               <TableEmptyRow colSpan={9} resource="nodes" searching={searching} />
             )}
-          </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedNodes.length} columnCount={9} />
-        </table>
+          </TableBody>
+          <TableFillerRows count={rowsPerPage - pagedNodes.length} columnCount={9} />
+        </Table>
       </div>
       <ListPager columnsId="cluster/nodes" currentPage={currentPage} totalPages={totalPages} total={sortedNodesCount} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
-    </div>
+    </Card>
   )
 }

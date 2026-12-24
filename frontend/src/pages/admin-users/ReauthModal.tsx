@@ -6,8 +6,8 @@
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { logoutSession } from '@/services/auth'
-import { ModalOverlay } from '@/components/ModalOverlay'
-import { modalButton } from '@/components/modalStyles'
+import { ActionButton } from '@/components/ui/ActionButton'
+import { Dialog } from '@/components/ui/Dialog'
 
 interface Props {
   open: boolean
@@ -20,37 +20,32 @@ export function ReauthModal({ open, tr }: Props) {
 
   if (!open) return null
   return (
-    <ModalOverlay>
-      <div
-        className="dialog w-full max-w-md p-6"
-        role="dialog"
-        aria-modal="true"
-        aria-label={tr('adminUsers.reauth.ariaLabel', 'Re-authentication required')}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="dialog-title">
-          {tr('adminUsers.reauth.title', 'Role updated')}
-        </h2>
-        <p className="mt-2 text-sm text-slate-300">
-          {tr('adminUsers.reauth.subtitle', 'For security, please sign in again. You will be taken to the login page.')}
-        </p>
-
-        <div className="mt-5 flex justify-end">
-          <button
-            type="button"
-            autoFocus
-            onClick={() => {
-              // The role change already ended every token of the account: the cookie goes, nothing is left to end.
-              void logoutSession({ asked: false })
-              queryClient.clear()
-              navigate('/login', { replace: true })
-            }}
-            className={modalButton.primary}
-          >
-            {tr('adminUsers.reauth.confirm', 'OK')}
-          </button>
-        </div>
-      </div>
-    </ModalOverlay>
+    // alert: a question to answer — no X, and a press outside does nothing
+    <Dialog
+      alert
+      size="sm"
+      title={tr('adminUsers.reauth.title', 'Role updated')}
+      onClose={() => {}}
+      describedBy="reauth-message"
+      footer={
+        <ActionButton
+          size="small"
+          variant="brandSolid"
+          autoFocus
+          onClick={() => {
+            // The role change already ended every token of the account: the cookie goes, nothing is left to end.
+            void logoutSession({ asked: false })
+            queryClient.clear()
+            navigate('/login', { replace: true })
+          }}
+        >
+          {tr('adminUsers.reauth.confirm', 'Sign in again')}
+        </ActionButton>
+      }
+    >
+      <p id="reauth-message" className="text-sm text-fg-neutral-muted">
+        {tr('adminUsers.reauth.subtitle', 'For security, sign in again. You will be taken to the login page.')}
+      </p>
+    </Dialog>
   )
 }

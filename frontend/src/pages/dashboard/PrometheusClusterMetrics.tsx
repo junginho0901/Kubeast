@@ -6,6 +6,8 @@
 
 import { useTranslation } from 'react-i18next'
 
+import { Card } from '@/components/ui/Card'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
 import { failureText } from '@/utils/failureText'
 import { podsShown } from './podsShown'
@@ -20,38 +22,36 @@ interface Props {
   podCapacity?: number | null
 }
 
-function threshold(v: number, normalClass: string): string {
-  if (v >= 80) return 'bg-red-500'
-  if (v >= 60) return 'bg-mark-warning'
-  return normalClass
+function threshold(v: number): 'brand' | 'warning' | 'critical' {
+  if (v >= 80) return 'critical'
+  if (v >= 60) return 'warning'
+  return 'brand'
 }
 
-function Slot({ label, title, value, figure, normalClass, missing, testId }: {
+function Slot({ label, title, value, figure, missing, testId }: {
   label: string
   title?: string
   value: number | null
   figure?: string
-  normalClass: string
   missing: string
   testId: string
 }) {
   return (
     <div className="space-y-2" data-testid={testId}>
       <div className="flex items-center justify-between text-xs">
-        <span className="text-slate-400" title={title}>{label}</span>
-        <span className="font-mono text-slate-300" title={value === null && !figure ? missing : undefined}>
+        <span className="text-fg-neutral-muted" title={title}>{label}</span>
+        <span className="font-mono text-fg-neutral" title={value === null && !figure ? missing : undefined}>
           {figure ?? (value === null ? '-' : `${Math.round(value)}%`)}
         </span>
       </div>
-      <div className="progress h-2 w-full">
-        {value !== null && (
-          <div
-            className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${threshold(value, normalClass)}`}
-            style={{ width: `${Math.min(value, 100)}%` }}
-          />
-        )}
-      </div>
-      {value === null && !figure && <p className="text-[11px] text-slate-500 truncate" title={missing}>{missing}</p>}
+      <ProgressBar
+        aria-label={label}
+        aria-valuetext={value === null ? figure ?? missing : undefined}
+        value={value ?? 0}
+        tone={value === null ? 'brand' : threshold(value)}
+        className="h-2 w-full"
+      />
+      {value === null && !figure && <p className="text-t1 text-fg-neutral-subtle truncate" title={missing}>{missing}</p>}
     </div>
   )
 }
@@ -64,38 +64,37 @@ export function PrometheusClusterMetricsFailure({ title, failure }: { title: str
   const text = t('dashboard.prometheusNotAnswering', { defaultValue: 'Prometheus did not answer: {{reason}}', reason })
   useMetricsNotReadForChat({ summary: `${title}: ${text}`, data: { section: title, prometheus_not_answering: reason } })
   return (
-    <div className="card" data-testid="prometheus-not-answering">
-      <h2 className="text-lg font-semibold text-ink mb-2">{title}</h2>
-      <p className="text-sm text-slate-400">{text}</p>
-    </div>
+    <Card data-testid="prometheus-not-answering">
+      <h2 className="text-section-title text-fg-neutral mb-2">{title}</h2>
+      <p className="text-sm text-fg-neutral-muted">{text}</p>
+    </Card>
   )
 }
 
 export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, podCapacity = null }: Props) {
   const { t } = useTranslation()
-  const missing = (what: string) => t('dashboard.metricMissing', { defaultValue: 'No {{what}} data from Prometheus', what })
+  const missing = (what: string) => t('dashboard.metricMissing', { defaultValue: 'No {{what}} data from Prometheus.', what })
   const pods = podsShown(podCount, podCapacity)
   return (
-    <div className="card">
+    <Card>
       <div className="flex items-center gap-2 mb-4">
-        <div className="h-2 w-2 rounded-full bg-emerald-400" />
-        <h2 className="text-lg font-semibold text-ink">{title}</h2>
-        <span className="text-xs text-slate-500">{t('dashboard.live', 'Live')}</span>
+        <div className="h-2 w-2 rounded-full bg-fg-positive" />
+        <h2 className="text-section-title text-fg-neutral">{title}</h2>
+        <span className="text-xs text-fg-neutral-subtle">{t('dashboard.live', 'Live')}</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
-        <Slot testId="cluster-metric-cpu" label="CPU" value={cpu} normalClass="bg-primary-bright" missing={missing('CPU')} />
-        <Slot testId="cluster-metric-memory" label={t('dashboard.memory', 'Memory')} value={memory} normalClass="bg-primary-bright" missing={missing(t('dashboard.memory', 'Memory'))} />
-        <Slot testId="cluster-metric-disk" label={t('dashboard.disk', 'Disk')} value={disk} normalClass="bg-primary-bright" missing={missing(t('dashboard.disk', 'Disk'))} />
+        <Slot testId="cluster-metric-cpu" label="CPU" value={cpu} missing={missing('CPU')} />
+        <Slot testId="cluster-metric-memory" label={t('dashboard.memory', 'Memory')} value={memory} missing={missing(t('dashboard.memory', 'Memory'))} />
+        <Slot testId="cluster-metric-disk" label={t('dashboard.disk', 'Disk')} value={disk} missing={missing(t('dashboard.disk', 'Disk'))} />
         <Slot
           testId="cluster-metric-pods"
           label={t('dashboard.pods', 'Pods')}
-          title={t('dashboard.podsSource', { defaultValue: "Pods on nodes and not finished, as the cluster's Prometheus counts them (kube-state-metrics, each namespace/pod once), of the pods the nodes can take (allocatable). The Pods card above counts every pod from the Kubernetes API." })}
+          title={t('dashboard.podsSource', { defaultValue: "Pods on nodes and not finished, of the pods the nodes can take (allocatable). The cluster's Prometheus counts the first number (kube-state-metrics, each namespace/pod once). The Pods card above counts every pod from the Kubernetes API." })}
           value={pods?.percent ?? null}
           figure={pods?.text}
-          normalClass="bg-primary-bright"
           missing={missing(t('dashboard.pods', 'Pods'))}
         />
       </div>
-    </div>
+    </Card>
   )
 }

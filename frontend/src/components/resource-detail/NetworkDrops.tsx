@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/icons'
 import { api } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
-import CustomDropdown from '@/components/CustomDropdown'
+import Select from '@/components/ui/Select'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
-import { InfoSection } from './DetailCommon'
+import { InfoSection, SectionFailed, SectionEmpty } from './DetailCommon'
 import NetworkPolicyCheckModal, { type NetpolCheckInitial } from './NetworkPolicyCheckModal'
 import { checkInitial, peerLabel, rows } from './netdropText'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { IconButton } from '@/components/ui/IconButton'
+import { LinkButton } from '@/components/ui/LinkButton'
 
 // "Network drops": the drops the cluster's Hubble agents counted for this pod or workload (Prometheus
 // hubble_drop_total) — how many, why and from or to whom. A metrics read like the drawer graphs, so it loads
@@ -41,9 +44,9 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
   if (on && !res && drops.error) {
     return (
       <InfoSection title="Network drops">
-        <p role="alert" data-testid="netdrop-read-error" className="text-xs text-red-400 break-words">
+        <SectionFailed data-testid="netdrop-read-error">
           {tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(drops.error) })}
-        </p>
+        </SectionFailed>
       </InfoSection>
     )
   }
@@ -55,69 +58,67 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
       title="Network drops"
       actions={res.available ? (
         <div className="flex flex-wrap items-center gap-2">
-          <CustomDropdown
-            size="sm"
+          <Select
+            size="xsmall"
             value={range}
             onChange={setRange}
             options={['15m', '1h', '6h', '24h'].map((v) => ({ value: v, label: tr('netdrops.range', 'last {{w}}', { w: v }), testId: `netdrop-range-opt-${v}` }))}
             testId="netdrop-range"
           />
-          <button type="button" onClick={() => drops.refetch()} className="btn-icon" aria-label={tr('netdrops.refresh', 'Refresh')} data-testid="netdrop-refresh">
-            <RefreshCw className={`w-3.5 h-3.5 ${drops.isFetching ? 'animate-spin' : ''}`} />
-          </button>
+          <IconButton onClick={() => drops.refetch()} aria-label={tr('netdrops.refresh', 'Refresh')} data-testid="netdrop-refresh" loading={drops.isFetching} icon={<RefreshCw className="w-3.5 h-3.5" />} />
         </div>
       ) : undefined}
     >
       <div className="space-y-2 text-xs overflow-x-auto" data-testid="netdrop-section">
         <RefreshFailure failure={failureOf(drops.error, drops.errorUpdatedAt)} className="text-xs" />
         {!res.available ? (
-          <p className="text-slate-400" data-testid="netdrop-no-labels">{tr('netdrops.noLabels', "The cluster's Hubble drop metric has no pod or workload labels, so drops cannot be shown per workload. See the cluster requirements (Hubble metrics).")}</p>
+          <p className="text-fg-neutral-muted" data-testid="netdrop-no-labels">{tr('netdrops.noLabels', "The cluster's Hubble drop metric has no pod or workload labels, so drops cannot be shown per workload. See the cluster requirements (Hubble metrics).")}</p>
         ) : (
           <>
-            <p className="text-slate-300" data-testid="netdrop-totals">
+            <p className="text-fg-neutral" data-testid="netdrop-totals">
               {tr('netdrops.totals', 'Incoming {{in}} · Outgoing {{out}} in the last {{w}}', { in: res.incoming.total, out: res.outgoing.total, w: range })}
             </p>
             {list.length === 0 ? (
-              <p className="text-slate-400" data-testid="netdrop-none">{tr('netdrops.none', 'No drops in the last {{w}}.', { w: range })}</p>
+              <SectionEmpty data-testid="netdrop-none">{tr('netdrops.none', 'No drops in the last {{w}}.', { w: range })}</SectionEmpty>
             ) : (
-              <table className="w-full min-w-[480px]" data-testid="netdrop-table">
-                <thead className="text-slate-400">
+              <Table size="dense" className="min-w-[480px]" data-testid="netdrop-table">
+                <TableHead>
                   <tr>
                     <th className="text-left py-1 pr-2 font-medium" />
                     <th className="text-left py-1 pr-2 font-medium">{tr('netdrops.peer', 'Peer')}</th>
                     <th className="text-left py-1 pr-2 font-medium">{tr('netdrops.reason', 'Reason')}</th>
                     <th className="text-left py-1 font-medium">{tr('netdrops.count', 'Drops')}</th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
+                </TableHead>
+                <TableBody>
                   {list.map((r, i) => {
                     const init = checkInitial(r)
                     return (
-                      <tr key={i} className="text-slate-200 align-top" data-testid="netdrop-row">
-                        <td className="py-1.5 pr-2 whitespace-nowrap text-slate-400">{r.direction === 'incoming' ? tr('netdrops.in', 'in') : tr('netdrops.out', 'out')}</td>
+                      <tr key={i} className="text-fg-neutral align-top" data-testid="netdrop-row">
+                        <td className="py-1.5 pr-2 whitespace-nowrap text-fg-neutral-muted">{r.direction === 'incoming' ? tr('netdrops.in', 'in') : tr('netdrops.out', 'out')}</td>
                         <td className="py-1.5 pr-2 font-mono break-all" data-testid="netdrop-peer">{peerLabel(r, namespace) || tr('netdrops.unknownPeer', 'outside the cluster or unknown')}</td>
-                        <td className="py-1.5 pr-2 text-red-300 break-all" data-testid="netdrop-reason">
+                        <td className="py-1.5 pr-2 text-fg-critical-contrast break-all" data-testid="netdrop-reason">
                           {r.reason}
                           {init && (
-                            <button type="button" className="link-button ml-2" onClick={() => setWhy(init)} data-testid="netdrop-why">
+                            <LinkButton className="ml-2" onClick={() => setWhy(init)} data-testid="netdrop-why">
                               {tr('netdrops.why', 'Why?')}
-                            </button>
+                            </LinkButton>
                           )}
                         </td>
                         <td className="py-1.5 whitespace-nowrap" data-testid="netdrop-count">{r.count}</td>
                       </tr>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             )}
             {notes.has('workload_level') && res.workload && (
-              <p className="text-slate-500" data-testid="netdrop-workload-level">{tr('netdrops.workloadLevel', 'The metric has no pod label: these are the drops of {{workload}}.', { workload: `${res.workload.kind}/${res.workload.name}` })}</p>
+              <p className="text-fg-neutral-subtle" data-testid="netdrop-workload-level">{tr('netdrops.workloadLevel', 'The metric has no pod label: these are the drops of {{workload}}.', { workload: `${res.workload.kind}/${res.workload.name}` })}</p>
             )}
-            {notes.has('no_workload') && <p className="text-slate-500">{tr('netdrops.noWorkload', 'This pod has no workload and the metric has no pod label, so its drops cannot be told apart.')}</p>}
-            {notes.has('pods_truncated') && <p className="text-slate-500">{tr('netdrops.podsTruncated', 'Only the first 50 pods are counted.')}</p>}
-            {res.redacted && <p className="text-slate-500">{tr('netdrops.redacted', 'Peers outside your namespaces show their namespace only.')}</p>}
-            <p className="text-slate-500">{tr('netdrops.source', 'Counted by the Hubble agents (Prometheus), one per dropped packet.')}</p>
+            {notes.has('no_workload') && <p className="text-fg-neutral-subtle">{tr('netdrops.noWorkload', 'This pod has no workload and the metric has no pod label, so its drops cannot be told apart.')}</p>}
+            {notes.has('pods_truncated') && <p className="text-fg-neutral-subtle">{tr('netdrops.podsTruncated', 'Only the first 50 pods are counted.')}</p>}
+            {res.redacted && <p className="text-fg-neutral-subtle">{tr('netdrops.redacted', 'Peers outside your namespaces show their namespace only.')}</p>}
+            <p className="text-fg-neutral-subtle">{tr('netdrops.source', 'Counted by the Hubble agents (Prometheus), one per dropped packet.')}</p>
           </>
         )}
       </div>

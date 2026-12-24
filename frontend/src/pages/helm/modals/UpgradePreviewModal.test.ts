@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-query', async (original) => ({
   useMutation: () => ({ isPending: false, mutate: () => {} }),
   useQueryClient: () => ({ invalidateQueries: () => {} }),
 }))
-vi.mock('@/components/ModalOverlay', () => ({ ModalOverlay: ({ children }: { children: ReactNode }) => children }))
+vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 const aiContext = vi.fn()
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (snapshot: unknown) => aiContext(snapshot) }))
 vi.mock('./DiffView', () => ({ default: ({ diff }: { diff: string }) => createElement('pre', { 'data-testid': 'diff' }, diff) }))
@@ -61,12 +61,12 @@ describe('a values preview that failed', () => {
   it('shows what the server said as an error, not as a diff', () => {
     const html = draw(failed(refused))
     expect(html).not.toContain('data-testid="diff"')
-    expect(/data-testid="helm-upgrade-preview-failed"[^>]*>([^<]*)</.exec(html)?.[1]).toBe('Values: yaml: line 3: mapping values are not allowed')
+    expect(/data-testid="helm-upgrade-preview-failed"[^>]*><div[^>]*>([^<]*)</.exec(html)?.[1]).toBe('Values: yaml: line 3: mapping values are not allowed')
     expect(html).not.toContain(en.helmReleaseDetail.upgrade.noChange)
   })
 
   it('reads the message of a failure the server did not answer', () => {
-    expect(/data-testid="helm-upgrade-preview-failed"[^>]*>([^<]*)</.exec(draw(failed(new Error('Network Error'))))?.[1]).toBe('Network Error')
+    expect(/data-testid="helm-upgrade-preview-failed"[^>]*><div[^>]*>([^<]*)</.exec(draw(failed(new Error('Network Error'))))?.[1]).toBe('Network Error')
   })
 
   it('tells the assistant the preview failed, not that a change is on its way', () => {
@@ -83,7 +83,7 @@ describe('a values preview that failed', () => {
     for (const lng of ['en', 'ko'] as const) {
       aiContext.mockClear()
       const html = draw(failed({ response: { data: { detail: refusal } } }), lng)
-      expect(/data-testid="helm-upgrade-preview-failed"[^>]*>([^<]*)</.exec(html)?.[1]).toBe(refusal)
+      expect(/data-testid="helm-upgrade-preview-failed"[^>]*><div[^>]*>([^<]*)</.exec(html)?.[1]).toBe(refusal)
       expect(applyOff(html, lng)).toBe(true)
       expect(html).not.toContain('data-testid="diff"')
       expect(html).not.toContain((lng === 'en' ? en : ko).helmReleaseDetail.upgrade.noChange)

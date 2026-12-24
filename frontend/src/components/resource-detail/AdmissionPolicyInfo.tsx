@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, Tx } from './DetailCommon'
+import { InfoSection, InfoRow, SummaryBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
+import { TagGroup } from '@/components/ui/TagGroup'
 import { fmtRel } from './detailFormat'
 import { usePagination } from './usePagination'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
+import { Table, TableHead, TableBody } from '@/components/ui/Table'
+import { Card } from '@/components/ui/Card'
+import { Callout } from '@/components/ui/Callout'
 
 // ValidatingAdmissionPolicy / MutatingAdmissionPolicy drawer: the policy's
 // spec as the API writes it (match constraints, conditions, variables, the
@@ -31,12 +35,12 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
   useResourceDetailOverlay({ kind, name, describe: desc })
 
   if (isLoading) {
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></div>
+    return <SectionLoading />
   }
   if (!desc) {
     // a read that failed is not an object with no data
     if (describeError) return <DescribeFailure error={describeError} className="py-4" />
-    return <div className="text-xs text-slate-400 py-4 text-center"><Tx>No data</Tx></div>
+    return <SectionEmpty><Tx>No data</Tx></SectionEmpty>
   }
 
   const spec: any = desc.spec || {}
@@ -57,11 +61,11 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
   return (
     <div className="space-y-4" data-testid="admission-policy-info">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
-      <div className="flex flex-wrap gap-2">
+      <SummaryRow>
         <SummaryBadge label={validating ? 'Validations' : 'Mutations'} value={ruleCount} color={ruleCount > 0 ? 'green' : 'default'} />
         <SummaryBadge label="Bindings" value={bindings.length} color={bindings.length > 0 ? 'green' : 'amber'} />
         <SummaryBadge label="Failure policy" value={desc.failure_policy || 'Fail'} color={desc.failure_policy === 'Ignore' ? 'amber' : 'default'} />
-      </div>
+      </SummaryRow>
 
       <InfoSection title="Summary">
         <div className="space-y-2">
@@ -99,14 +103,14 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
 
       {validating ? (
         <InfoSection title="Validations">
-          {validations.length === 0 ? <div className="text-xs text-slate-400">-</div> : (
+          {validations.length === 0 ? <div className="text-xs text-fg-neutral-muted">-</div> : (
             <div className="space-y-2">
               {validations.map((v, i) => (
-                <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1" data-testid="admission-policy-validation">
-                  <p className="font-mono text-xs text-slate-200 break-all">{v?.expression || '-'}</p>
-                  {v?.message && <p className="text-xs text-slate-300"><Tx>Message</Tx>: {v.message}</p>}
-                  {v?.messageExpression && <p className="text-xs text-slate-300"><Tx>Message expression</Tx>: <span className="font-mono break-all">{v.messageExpression}</span></p>}
-                  {v?.reason && <p className="text-xs text-slate-400"><Tx>Reason</Tx>: {v.reason}</p>}
+                <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 space-y-1" data-testid="admission-policy-validation">
+                  <p className="font-mono text-xs text-fg-neutral break-all">{v?.expression || '-'}</p>
+                  {v?.message && <p className="text-xs text-fg-neutral"><span className="text-fg-neutral-muted"><Tx>Message</Tx>:</span> {v.message}</p>}
+                  {v?.messageExpression && <p className="text-xs text-fg-neutral"><span className="text-fg-neutral-muted"><Tx>Message expression</Tx>:</span> <span className="font-mono break-all">{v.messageExpression}</span></p>}
+                  {v?.reason && <p className="text-xs text-fg-neutral-muted"><Tx>Reason</Tx>: {v.reason}</p>}
                 </div>
               ))}
             </div>
@@ -114,12 +118,12 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
         </InfoSection>
       ) : (
         <InfoSection title="Mutations">
-          {mutations.length === 0 ? <div className="text-xs text-slate-400">-</div> : (
+          {mutations.length === 0 ? <div className="text-xs text-fg-neutral-muted">-</div> : (
             <div className="space-y-2">
               {mutations.map((m, i) => (
-                <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1" data-testid="admission-policy-mutation">
-                  <p className="text-xs text-slate-400"><Tx>Patch type</Tx>: {m?.patchType || '-'}</p>
-                  <p className="font-mono text-xs text-slate-200 break-all">{m?.applyConfiguration?.expression || m?.jsonPatch?.expression || '-'}</p>
+                <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2 space-y-1" data-testid="admission-policy-mutation">
+                  <p className="text-xs text-fg-neutral-muted"><Tx>Patch type</Tx>: {m?.patchType || '-'}</p>
+                  <p className="font-mono text-xs text-fg-neutral break-all">{m?.applyConfiguration?.expression || m?.jsonPatch?.expression || '-'}</p>
                 </div>
               ))}
             </div>
@@ -137,20 +141,20 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
         <InfoSection title="Type checking">
           <div className="space-y-2">
             {warnings.map((w, i) => (
-              <div key={i} data-detail-card="" className="callout callout-warning flex-col gap-0 px-2 py-1.5">
-                <p className="text-xs text-amber-300 font-mono">{w?.fieldRef || '-'}</p>
-                <p className="text-xs text-slate-200 break-all">{w?.warning || '-'}</p>
-              </div>
+              <Callout tone="warning" key={i} data-detail-card="">
+                <p className="text-xs text-fg-warning-contrast font-mono">{w?.fieldRef || '-'}</p>
+                <p className="text-xs text-fg-neutral break-all">{w?.warning || '-'}</p>
+              </Callout>
             ))}
             {conditions.map((c, i) => (
-              <InfoRow key={i} label={c?.type || '-'} value={`${c?.status || '-'}${c?.reason ? ` · ${c.reason}` : ''}${c?.message ? ` · ${c.message}` : ''}`} />
+              <InfoRow key={i} label={c?.type || '-'} value={<TagGroup size="t4" items={[c?.status || '-', c?.reason, c?.message].map((v) => v && { label: v, tone: 'neutral' as const })} />} />
             ))}
           </div>
         </InfoSection>
       )}
 
       <InfoSection title="Bindings">
-        {bindings.length === 0 ? <div className="text-xs text-slate-400">-</div> : <BindingsTable bindings={bindings} validating={validating} />}
+        {bindings.length === 0 ? <div className="text-xs text-fg-neutral-muted">-</div> : <BindingsTable bindings={bindings} validating={validating} />}
       </InfoSection>
 
       <EventsSection events={desc.events} error={desc.events_error} />
@@ -170,25 +174,25 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
 function BindingsTable({ bindings, validating }: { bindings: any[]; validating: boolean }) {
   const { items: paged, nav } = usePagination(bindings, 10)
   return (
-    <div className="overflow-x-auto" data-testid="admission-policy-bindings-list">
-      <table className="w-full text-xs border border-slate-700 rounded-sm" data-testid="admission-policy-bindings">
-        <thead>
-          <tr className="bg-slate-800/60 text-slate-400">
+    <Card padding="none" scrollX data-testid="admission-policy-bindings-list">
+      <Table size="dense" data-testid="admission-policy-bindings">
+        <TableHead>
+          <tr className="bg-bg-layer-default/60 text-fg-neutral-muted">
             <Th className="text-left px-2 py-1.5">Name</Th>
             {validating && <Th className="text-left px-2 py-1.5">Validation actions</Th>}
             <Th className="text-left px-2 py-1.5">Param ref</Th>
             <Th className="text-left px-2 py-1.5">Namespace selector</Th>
             <Th className="text-left px-2 py-1.5">Resource rules</Th>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-700">
+        </TableHead>
+        <TableBody>
           {paged.map((b) => {
             const bs: any = b?.spec || {}
             const mr: any = bs.matchResources || {}
             const brules: any[] = Array.isArray(mr.resourceRules) ? mr.resourceRules : []
             return (
-              <tr key={b.name} className="text-slate-200">
-                <td className="px-2 py-1.5 font-medium text-ink break-all">{b.name}</td>
+              <tr key={b.name} className="text-fg-neutral">
+                <td className="px-2 py-1.5 font-medium text-fg-neutral break-all">{b.name}</td>
                 {validating && <td className="px-2 py-1.5">{Array.isArray(bs.validationActions) && bs.validationActions.length > 0 ? bs.validationActions.join(', ') : '-'}</td>}
                 <td className="px-2 py-1.5 break-all">{paramRefText(bs.paramRef)}</td>
                 <td className="px-2 py-1.5 break-all">{selectorText(mr.namespaceSelector) || '-'}</td>
@@ -196,10 +200,10 @@ function BindingsTable({ bindings, validating }: { bindings: any[]; validating: 
               </tr>
             )
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {nav}
-    </div>
+    </Card>
   )
 }
 
@@ -207,9 +211,9 @@ function ExpressionList({ items }: { items: { name?: string; expression?: string
   return (
     <div className="space-y-1">
       {items.map((it, i) => (
-        <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
-          <p className="text-xs text-slate-300">{it.name || '-'}</p>
-          <p className="font-mono text-xs text-slate-200 break-all">{it.expression || '-'}</p>
+        <div key={i} data-detail-card="" className="border-b border-stroke-neutral-muted last:border-b-0 py-2">
+          <p className="text-xs text-fg-neutral">{it.name || '-'}</p>
+          <p className="font-mono text-xs text-fg-neutral break-all">{it.expression || '-'}</p>
         </div>
       ))}
     </div>
@@ -251,11 +255,11 @@ function RulesTable({ label, rules }: { label: string; rules: any[] }) {
   if (rules.length === 0) return <InfoRow label={label} value="-" />
   return (
     <div className="mt-2">
-      <p className="text-xs font-medium text-slate-400 mb-1"><Tx>{label}</Tx></p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs border border-slate-700 rounded-sm">
-          <thead>
-            <tr className="bg-slate-800/60 text-slate-400">
+      <p className="text-xs font-medium text-fg-neutral-muted mb-1"><Tx>{label}</Tx></p>
+      <Card padding="none" scrollX>
+        <Table size="dense">
+          <TableHead>
+            <tr className="bg-bg-layer-default/60 text-fg-neutral-muted">
               <Th className="text-left px-2 py-1.5">API groups</Th>
               <Th className="text-left px-2 py-1.5">API versions</Th>
               <Th className="text-left px-2 py-1.5">Operations</Th>
@@ -263,10 +267,10 @@ function RulesTable({ label, rules }: { label: string; rules: any[] }) {
               <Th className="text-left px-2 py-1.5">Resource names</Th>
               <Th className="text-left px-2 py-1.5">Scope</Th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-700">
+          </TableHead>
+          <TableBody>
             {rules.map((rule, idx) => (
-              <tr key={idx} className="text-slate-200">
+              <tr key={idx} className="text-fg-neutral">
                 <td className="px-2 py-1.5 wrap-break-word whitespace-pre-wrap">{Array.isArray(rule?.apiGroups) ? rule.apiGroups.map((g: string) => g || '""').join(', ') : '-'}</td>
                 <td className="px-2 py-1.5 wrap-break-word whitespace-pre-wrap">{Array.isArray(rule?.apiVersions) ? rule.apiVersions.join(', ') : '-'}</td>
                 <td className="px-2 py-1.5 wrap-break-word whitespace-pre-wrap">{Array.isArray(rule?.operations) ? rule.operations.join(', ') : '-'}</td>
@@ -275,9 +279,9 @@ function RulesTable({ label, rules }: { label: string; rules: any[] }) {
                 <td className="px-2 py-1.5">{rule?.scope || '*'}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </Card>
     </div>
   )
 }

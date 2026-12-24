@@ -20,8 +20,8 @@ const gpu = (uuid: string, pod: string, util: number, used: number, free: number
 
 describe('GPU screen numbers', () => {
   it('draws a pod being deleted as a warning on both pod lists', () => {
-    expect(gpuPodsStatusColor('Terminating')).toBe('badge-warning')
-    expect(dashboardStatusColor('Terminating')).toBe('badge-warning')
+    expect(gpuPodsStatusColor('Terminating')).toBe('warning')
+    expect(dashboardStatusColor('Terminating')).toBe('warning')
   })
 
   it('draws a status in the colour the Pods list gives it, on both pod lists', () => {
@@ -34,8 +34,8 @@ describe('GPU screen numbers', () => {
   // the GPU Pods cards count these as Failed, so a list beside them cannot say they only wait
   it('keeps a status naming an error red, in an init container too', () => {
     for (const status of ['Init:Error', 'Init:CrashLoopBackOff', 'Init:ImagePullBackOff', 'Init:OOMKilled']) {
-      expect(gpuPodsStatusColor(status), status).toBe('badge-error')
-      expect(dashboardStatusColor(status), status).toBe('badge-error')
+      expect(gpuPodsStatusColor(status), status).toBe('critical')
+      expect(dashboardStatusColor(status), status).toBe('critical')
     }
   })
 

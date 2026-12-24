@@ -72,7 +72,7 @@ test.describe('Cluster View — node map, boxes on screen, live', () => {
     const errors = (await mapCells(page)).find(([n]) => n === node)?.[3] ?? 0
     // the box draws its errors first, up to its twelve cards
     await expect(box(page, node).getByTestId('cluster-view-pod').first()).toBeVisible()
-    await expect(box(page, node).getByTestId('cluster-view-pod').locator('svg.lucide-circle-x, svg.lucide-x-circle')).toHaveCount(Math.min(errors, PREVIEW_CARDS))
+    await expect(box(page, node).getByTestId('cluster-view-pod').locator('svg[data-icon="x-circle"]')).toHaveCount(Math.min(errors, PREVIEW_CARDS))
   })
 
   test('a pod made, deleted and replaced shows in its node\'s own view at once, and the map follows', async ({ page }) => {

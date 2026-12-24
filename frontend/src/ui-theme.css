@@ -36,12 +36,14 @@
   --ui-floating-pressed: var(--color-slate-700);
   --ui-weak: var(--color-slate-700);
   --ui-weak-pressed: var(--color-slate-600);
+  --ui-layer-pressed: var(--color-slate-700);
   --ui-weak-alpha: color-mix(in oklab, var(--color-slate-700) 45%, transparent);
   --ui-fg: var(--color-ink);
   --ui-fg-muted: var(--color-slate-300);
   --ui-solid: var(--color-ink);
   --ui-inverted: var(--color-slate-900);
-  --ui-stroke: var(--color-control);
+  /* the line round a field, a chip and a segment: as strong as SEED's stroke-neutral-weak, so every point colour draws it alike */
+  --ui-stroke: color-mix(in srgb, var(--color-ink) 26%, transparent);
   --ui-stroke-muted: var(--color-hairline);
   --ui-card-border: transparent;
   --ui-edge: transparent;
@@ -59,6 +61,7 @@
   --ui-more: color-mix(in srgb, var(--ui-fg) 16%, transparent);
 }
 :root[data-color-mode='light'] {
+  --ui-stroke: color-mix(in srgb, var(--color-ink) 15%, transparent);
   --ui-seg-on: var(--color-slate-800);
   --ui-btn-on-page: #e4e9ee;
   --ui-btn-on-page-pressed: #d8e0e7;
@@ -67,6 +70,98 @@
 :root[data-color-mode='hc'] {
   --ui-card-border: var(--color-hairline);
   --ui-edge: var(--color-control);
+  --ui-stroke: var(--color-control);
+}
+
+/* SEED's own variables, for the console's four modes too: what SEED's CSS reads says what the console's classes say */
+:root:not([data-accent]) {
+  --seed-color-fg-neutral: var(--color-ink);
+  --seed-color-fg-neutral-muted: var(--color-slate-400);
+  --seed-color-fg-neutral-subtle: var(--color-slate-500);
+  --seed-color-fg-neutral-inverted: var(--ui-inverted);
+  --seed-color-fg-disabled: var(--color-slate-500);
+  --seed-color-fg-placeholder: var(--color-slate-500);
+  --seed-color-fg-brand: var(--color-primary-400);
+  --seed-color-fg-brand-contrast: var(--color-primary-300);
+  --seed-color-fg-critical: var(--color-red-400);
+  --seed-color-fg-critical-contrast: var(--color-red-300);
+  --seed-color-fg-positive: var(--color-emerald-400);
+  --seed-color-fg-positive-contrast: var(--color-emerald-300);
+  --seed-color-fg-warning: var(--color-amber-400);
+  --seed-color-fg-warning-contrast: var(--color-amber-300);
+  --seed-color-fg-informative: var(--color-primary-400);
+  --seed-color-fg-informative-contrast: var(--color-primary-300);
+  --seed-color-fg-on-brand-solid: var(--ui-on-brand);
+  --seed-color-fg-on-critical-solid: #fff;
+  --seed-color-fg-on-informative-solid: #fff;
+  --seed-color-fg-on-neutral-solid: var(--ui-inverted);
+  --seed-color-fg-on-positive-solid: #fff;
+  --seed-color-fg-on-warning-solid: #fff;
+  --seed-color-bg-layer-basement: var(--color-slate-900);
+  --seed-color-bg-layer-default: var(--color-slate-800);
+  --seed-color-bg-layer-default-pressed: var(--color-slate-700);
+  --seed-color-bg-layer-floating: var(--ui-floating);
+  --seed-color-bg-layer-floating-pressed: var(--ui-floating-pressed);
+  --seed-color-bg-neutral-weak: var(--color-slate-700);
+  --seed-color-bg-neutral-weak-pressed: var(--color-slate-600);
+  --seed-color-bg-neutral-weak-alpha: var(--ui-weak-alpha);
+  --seed-color-bg-neutral-weak-alpha-pressed: var(--ui-weak-alpha);
+  --seed-color-bg-neutral-muted: var(--color-slate-700);
+  --seed-color-bg-neutral-subtle: var(--color-slate-800);
+  --seed-color-bg-neutral-solid: var(--color-slate-400);
+  --seed-color-bg-neutral-solid-pressed: var(--color-slate-300);
+  --seed-color-bg-neutral-solid-muted: var(--color-slate-500);
+  --seed-color-bg-neutral-solid-muted-pressed: var(--color-slate-400);
+  --seed-color-bg-neutral-inverted: var(--color-ink);
+  --seed-color-bg-neutral-inverted-pressed: var(--color-slate-200);
+  --seed-color-bg-transparent-pressed: var(--color-control-pressed-shade);
+  --seed-color-bg-transparent-selected: var(--ui-weak);
+  --seed-color-bg-transparent-selected-pressed: var(--ui-weak-pressed);
+  --seed-color-bg-disabled: var(--ui-weak);
+  --seed-color-bg-brand-solid: var(--color-primary-600);
+  --seed-color-bg-brand-solid-pressed: var(--color-primary-700);
+  --seed-color-bg-brand-weak: color-mix(in oklab, var(--color-primary-500) 10%, transparent);
+  --seed-color-bg-brand-weak-pressed: color-mix(in oklab, var(--color-primary-500) 20%, transparent);
+  --seed-color-bg-critical-solid: var(--color-red-500);
+  --seed-color-bg-critical-solid-pressed: var(--color-red-600);
+  --seed-color-bg-critical-weak: color-mix(in oklab, var(--color-red-500) 10%, transparent);
+  --seed-color-bg-critical-weak-pressed: color-mix(in oklab, var(--color-red-500) 20%, transparent);
+  --seed-color-bg-positive-solid: var(--color-emerald-500);
+  --seed-color-bg-positive-solid-pressed: var(--color-emerald-600);
+  --seed-color-bg-positive-weak: color-mix(in oklab, var(--color-emerald-500) 10%, transparent);
+  --seed-color-bg-positive-weak-pressed: color-mix(in oklab, var(--color-emerald-500) 20%, transparent);
+  --seed-color-bg-warning-solid: var(--color-amber-500);
+  --seed-color-bg-warning-solid-pressed: var(--color-amber-600);
+  --seed-color-bg-warning-weak: color-mix(in oklab, var(--color-amber-500) 10%, transparent);
+  --seed-color-bg-warning-weak-pressed: color-mix(in oklab, var(--color-amber-500) 20%, transparent);
+  --seed-color-bg-informative-solid: var(--color-primary-bright);
+  --seed-color-bg-informative-solid-pressed: var(--color-primary-600);
+  --seed-color-bg-informative-weak: color-mix(in oklab, var(--color-primary-500) 10%, transparent);
+  --seed-color-bg-informative-weak-pressed: color-mix(in oklab, var(--color-primary-500) 20%, transparent);
+  --seed-color-stroke-neutral-muted: var(--color-hairline);
+  --seed-color-stroke-neutral-weak: var(--color-control);
+  --seed-color-stroke-neutral-subtle: var(--color-slate-700);
+  --seed-color-stroke-neutral-solid: var(--color-slate-600);
+  --seed-color-stroke-neutral-contrast: var(--color-slate-500);
+  --seed-color-stroke-focus-ring: var(--color-primary-400);
+  --seed-color-stroke-brand-solid: var(--color-primary-500);
+  --seed-color-stroke-brand-weak: var(--color-primary-800);
+  --seed-color-stroke-critical-solid: var(--color-red-500);
+  --seed-color-stroke-critical-weak: var(--color-red-800);
+  --seed-color-stroke-positive-solid: var(--color-emerald-500);
+  --seed-color-stroke-positive-weak: var(--color-emerald-800);
+  --seed-color-stroke-warning-solid: var(--color-amber-500);
+  --seed-color-stroke-warning-weak: var(--color-amber-800);
+  --seed-color-stroke-informative-solid: var(--color-primary-bright);
+  --seed-color-stroke-informative-weak: var(--color-primary-800);
+}
+
+/* a floating ground is one step above the card in the dark modes (SEED elevation: higher is brighter) */
+:root:not([data-accent]):not([data-color-mode]),
+:root:not([data-accent])[data-color-mode='default'],
+:root:not([data-accent])[data-color-mode='dark'] {
+  --ui-floating: color-mix(in oklab, var(--color-slate-800) 45%, var(--color-slate-700));
+  --ui-floating-pressed: color-mix(in oklab, var(--color-slate-700) 65%, var(--color-slate-600));
 }
 
 /* ── modes with an accent: SEED's grounds, light or dark ── */
@@ -75,13 +170,13 @@
   --color-ink: var(--seed-color-palette-gray-1000);
   --color-hairline: var(--seed-color-stroke-neutral-muted);
   --color-control: var(--seed-color-palette-gray-600);
-  /* slate-500: SEED's gray-600 is 3.9:1 on a hover surface (gray-300), so a step between gray-600 and 700 */
+  /* slate-400 and -500: SEED's gray-700 and -600 are under APCA Lc 60 on these grounds, so two steps below gray-800 */
   --color-slate-50: var(--seed-color-palette-gray-1000); --color-gray-50: var(--seed-color-palette-gray-1000);
   --color-slate-100: var(--seed-color-palette-gray-1000); --color-gray-100: var(--seed-color-palette-gray-1000);
   --color-slate-200: var(--seed-color-palette-gray-900); --color-gray-200: var(--seed-color-palette-gray-900);
   --color-slate-300: var(--seed-color-palette-gray-800); --color-gray-300: var(--seed-color-palette-gray-800);
-  --color-slate-400: var(--seed-color-palette-gray-700); --color-gray-400: var(--seed-color-palette-gray-700);
-  --color-slate-500: #969ba4; --color-gray-500: #969ba4;
+  --color-slate-400: #c3c6cf; --color-gray-400: #c3c6cf;
+  --color-slate-500: #b7bac3; --color-gray-500: #b7bac3;
   --color-slate-600: var(--seed-color-palette-gray-400); --color-gray-600: var(--seed-color-palette-gray-400);
   --color-slate-700: var(--seed-color-palette-gray-300); --color-gray-700: var(--seed-color-palette-gray-300);
   --color-slate-800: var(--seed-color-bg-layer-default); --color-gray-800: var(--seed-color-bg-layer-default);
@@ -154,6 +249,7 @@
   --ui-floating-pressed: var(--seed-color-bg-layer-floating-pressed);
   --ui-weak: var(--seed-color-bg-neutral-weak);
   --ui-weak-pressed: var(--seed-color-bg-neutral-weak-pressed);
+  --ui-layer-pressed: var(--seed-color-bg-layer-default-pressed);
   --ui-weak-alpha: var(--seed-color-bg-neutral-weak-alpha);
   --ui-fg: var(--seed-color-fg-neutral);
   --ui-fg-muted: var(--seed-color-fg-neutral-muted);
@@ -173,6 +269,27 @@
   --ui-btn-on-page: var(--seed-color-palette-gray-400);
   --ui-on-weak: var(--seed-color-palette-gray-400);
   --ui-btn-on-page-pressed: var(--seed-color-palette-gray-500);
+}
+
+/* "information" is a status colour: blue under every accent */
+:root[data-accent][data-color-mode] {
+  --color-fg-informative: var(--seed-color-palette-blue-700);
+  --color-fg-informative-contrast: var(--seed-color-palette-blue-800);
+  --color-bg-informative-solid: var(--seed-color-palette-blue-700);
+  --color-bg-informative-solid-pressed: var(--seed-color-palette-blue-800);
+  --color-bg-informative-weak: color-mix(in oklab, var(--seed-color-palette-blue-600) 12%, transparent);
+  --color-bg-informative-weak-pressed: color-mix(in oklab, var(--seed-color-palette-blue-600) 22%, transparent);
+  --color-stroke-informative-solid: var(--seed-color-palette-blue-700);
+  --color-stroke-informative-weak: var(--seed-color-palette-blue-400);
+}
+:root[data-accent][data-color-mode='light'] {
+  --color-fg-informative: var(--seed-color-palette-blue-800);
+  --color-fg-informative-contrast: var(--seed-color-palette-blue-900);
+}
+/* white words need the deeper blue */
+:root[data-accent] .badge.badge-solid.badge-info {
+  background-color: #135fcd;
+  color: #fff;
 }
 
 /* ── accent bundles ── */
@@ -242,10 +359,6 @@
 }
 
 :root {
-  & .page-head h1.text-3xl {
-    font-weight: 700;
-  }
-
   /* table rows keep their 20px line: the list screens measure and size their rows from it */
   & table {
     --text-sm--line-height: 1.25rem;
@@ -256,23 +369,8 @@
     border-radius: var(--seed-radius-r1_5);
   }
 
-  /* shadows */
-  & :is(.shadow-sm, .shadow-md) {
-    --tw-shadow: var(--seed-shadow-s1);
-  }
-  & .shadow-lg {
-    --tw-shadow: var(--seed-shadow-s2);
-  }
-  & :is(.shadow-xl, .shadow-2xl) {
-    --tw-shadow: var(--seed-shadow-s3);
-  }
-
-  /* dialogs r5, menus r3 */
-  & .rounded-xl.w-full:is(.shadow-xl, .shadow-2xl) {
-    border-radius: var(--seed-radius-r5);
-  }
-  & :is([role='listbox'], [role='menu']),
-  & .rounded-lg:is(.shadow-lg, .shadow-xl):is(.p-1, .py-1) {
+  /* menus r3 */
+  & [role='listbox'] {
     border-radius: var(--seed-radius-r3);
   }
 
@@ -286,12 +384,12 @@
 :root {
   /* cards: no border, told apart by the two layer colours */
   & .card,
-  & .rounded-xl.border.bg-slate-800:is(.border-hairline, .border-slate-700):not([class*='shadow']) {
+  & .rounded-xl.border.bg-bg-layer-default:is(.border-stroke-neutral-muted, .border-stroke-neutral-subtle):not([class*='shadow']) {
     border-color: var(--ui-card-border);
   }
 
   /* what floats over the page: dialogs, menus */
-  & :is(.bg-slate-800, .bg-slate-700):is(.shadow-lg, .shadow-xl, .shadow-2xl) {
+  & :is(.bg-bg-layer-default, .bg-bg-neutral-weak):is(.shadow-lg, .shadow-xl) {
     background-color: var(--ui-floating);
   }
   & [role='listbox'] {
@@ -305,10 +403,6 @@
   & :is([role='listbox'] [role='option'], [role='menu'] [role='menuitem']):not([aria-disabled='true']):is(:hover, :focus-visible) {
     background-color: var(--ui-floating-pressed);
   }
-  & [role='menu'] [role='menuitem'] {
-    padding-block: calc(var(--spacing) * 2.5);
-  }
-
   & .btn-secondary {
     box-shadow: inset 0 0 0 1px var(--ui-stroke);
   }
@@ -316,7 +410,7 @@
   /* fields: the layer, a 1px line, 2px on focus without a change of size */
   & :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea).border,
   & button[aria-haspopup='listbox'].border,
-  & button.bg-slate-700.border.border-control:not([aria-pressed]) {
+  & button.bg-bg-neutral-weak.border.border-stroke-neutral-weak:not([aria-pressed]) {
     background-color: var(--ui-layer);
     border-color: var(--ui-stroke);
     border-radius: var(--seed-radius-r2);
@@ -342,8 +436,8 @@
   &[data-accent] table thead th {
     color: var(--color-slate-500);
   }
-  & table:is(.border-hairline, .border-slate-700),
-  & table :is(.border-hairline, .border-slate-700, [class*='border-slate-700/'], [class*='border-slate-800']),
+  & table:is(.border-stroke-neutral-muted, .border-stroke-neutral-subtle),
+  & table :is(.border-stroke-neutral-muted, .border-stroke-neutral-subtle, [class*='border-stroke-neutral-subtle/'], [class*='border-stroke-neutral-faint']),
   & table :is(.divide-y) > :not(:last-child) {
     border-color: var(--ui-stroke-muted);
   }
@@ -380,8 +474,7 @@
   }
 
   /* underline tabs */
-  & [role='tablist']:not(.seed-segmented, .seg, .tabs) > [role='tab'],
-  & .seed-tabs > button {
+  & [role='tablist']:not(.seg, .tabs) > [role='tab'] {
     border-style: solid;
     border-width: 0 0 2px;
     border-color: transparent;
@@ -391,33 +484,10 @@
     --tw-inset-ring-shadow: 0 0 #0000;
     color: var(--color-slate-400);
   }
-  & [role='tablist']:not(.seed-segmented, .seg, .tabs) > [role='tab'][aria-selected='true'],
-  & .seed-tabs > button[aria-pressed='true'] {
+  & [role='tablist']:not(.seg, .tabs) > [role='tab'][aria-selected='true'] {
     border-color: var(--ui-fg);
     color: var(--ui-fg);
     font-weight: 700;
-  }
-
-  /* segmented control: a neutral pill, the chosen segment on layer-default */
-  & .seed-segmented {
-    border-color: var(--ui-edge);
-    border-radius: var(--seed-radius-full);
-    background-color: var(--ui-weak-alpha);
-  }
-  & .seed-segmented > button {
-    border-radius: var(--seed-radius-full);
-    background-color: transparent;
-    color: var(--color-slate-400);
-    --tw-ring-shadow: 0 0 #0000;
-    --tw-inset-ring-shadow: 0 0 #0000;
-  }
-  & .seed-segmented > button:is(.bg-primary-600, .bg-slate-700, [aria-selected='true'], [aria-checked='true'], [aria-pressed='true']) {
-    background-color: var(--ui-seg-on);
-    color: var(--ui-fg);
-    font-weight: 700;
-    box-shadow:
-      inset 0 0 0 1px var(--ui-stroke),
-      var(--seed-shadow-s1);
   }
 
   /* sidebar: the chosen item is a neutral-weak ground in bold, without the side marker */
@@ -433,32 +503,32 @@
 :root {
   /* action-button: brandSolid is the one accent button of a screen. The console's own modes keep .btn-primary; an
      accent mode takes its brand and the text on it */
-  &[data-accent] :is(.btn-primary, .bg-primary-600.text-white) {
+  &[data-accent] :is(.btn-primary, .bg-bg-brand-solid.text-white) {
     background-color: var(--ui-brand);
     color: var(--ui-on-brand);
     font-weight: 700;
   }
-  &[data-accent] :is(.btn-primary, button.bg-primary-600.text-white):is(:hover, :active):not(:disabled) {
+  &[data-accent] :is(.btn-primary, button.bg-bg-brand-solid.text-white):is(:hover, :active):not(:disabled) {
     background-color: var(--ui-brand-pressed);
   }
-  &[data-accent] :is(.btn-primary, button.bg-primary-600.text-white):is(.btn-small, .text-xs, [class*='text-[11px]'], [class*='text-[12px]']):not(.seed-secondary):not(:disabled) {
+  &[data-accent] :is(.btn-primary, button.bg-bg-brand-solid.text-white):is(.btn-small, .text-xs, .text-t1):not(.seed-secondary):not(:disabled) {
     background-color: var(--acc-small-bg);
     color: var(--acc-small-fg);
   }
-  &[data-accent] :is(.btn-primary, button.bg-primary-600.text-white):is(.btn-small, .text-xs, [class*='text-[11px]'], [class*='text-[12px]']):not(.seed-secondary):is(:hover, :active):not(:disabled) {
+  &[data-accent] :is(.btn-primary, button.bg-bg-brand-solid.text-white):is(.btn-small, .text-xs, .text-t1):not(.seed-secondary):is(:hover, :active):not(:disabled) {
     background-color: var(--acc-small-bg-pressed);
   }
-  & .bg-primary-600.text-white {
+  & .bg-bg-brand-solid.text-white {
     font-weight: 700;
   }
   /* neutralWeak: secondary buttons, header helpers (.seed-secondary keeps .btn-primary for High contrast) */
-  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])) {
+  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])) {
     background-color: var(--ui-btn-ground, var(--ui-weak));
     border-color: transparent;
     box-shadow: inset 0 0 0 1px var(--ui-edge);
     font-weight: 700;
   }
-  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])):is(:hover, :active):not(:disabled) {
+  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])):is(:hover, :active):not(:disabled) {
     background-color: var(--ui-btn-ground-pressed, var(--ui-weak-pressed));
   }
   & .btn-row {
@@ -467,7 +537,7 @@
     font-weight: 700;
   }
   /* neutral ink, unless the screen gives the button a state or accent text colour */
-  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle']), .btn-row):not(:where([class^='text-emerald-'], [class*=' text-emerald-'], [class^='text-red-'], [class*=' text-red-'], [class^='text-amber-'], [class*=' text-amber-'], [class^='text-yellow-'], [class*=' text-yellow-'], [class^='text-primary-'], [class*=' text-primary-'])) {
+  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle']), .btn-row):not(:where([class^='text-fg-positive'], [class*=' text-fg-positive'], [class^='text-fg-critical'], [class*=' text-fg-critical'], [class^='text-fg-warning'], [class*=' text-fg-warning'], [class^='text-fg-brand'], [class*=' text-fg-brand'])) {
     color: var(--ui-fg);
   }
   & .btn-row:hover:not(:disabled) {
@@ -489,12 +559,14 @@
     background-color: var(--color-red-800);
   }
   /* SEED's pressed feedback: the control gives a little */
-  & :is(.btn, .btn-row, .btn-row-danger, .seed-chip, .seed-segmented > button, button[type='submit'], [data-testid^='stat-card-']) {
+  & :is(.btn, .btn-row, .btn-row-danger, .btn-icon, .chip, .seg-content, .tabs > *, .switch, [role='switch'], .floating-button, [data-testid='floating-chat-toggle'], button[type='submit'], [data-testid^='stat-card-']) {
     transition-property: color, background-color, border-color, scale;
     transition-duration: var(--seed-duration-color-transition), var(--seed-duration-color-transition), var(--seed-duration-color-transition), var(--seed-duration-pressed-scale);
   }
-  & :is(.btn, .btn-row, .btn-row-danger, .seed-chip, .seed-segmented > button, button[type='submit'], [data-testid^='stat-card-']):active:not(:disabled) {
-    scale: 0.97;
+  /* --press-scale is measured at the press (components/ui/pressScale.ts); a segment gives in its content only */
+  & :is(.btn, .btn-row, .btn-row-danger, .btn-icon, .chip, .tabs > *, .switch, [role='switch'], .floating-button, [data-testid='floating-chat-toggle'], button[type='submit'], [data-testid^='stat-card-']):active:not(:disabled, [aria-disabled='true'], [aria-busy='true']),
+  & .seg > :active:not(:disabled) > .seg-content {
+    scale: var(--press-scale, 0.97);
   }
 
   /* floating action button: round, the filled primary button (High contrast keeps its outline) */
@@ -525,20 +597,14 @@
     font-weight: 500;
     padding-inline: 0.875rem;
   }
-  & .seed-chip:is(.bg-primary-600, [aria-pressed='true']) {
+  & .seed-chip:is(.bg-bg-brand-solid, [aria-pressed='true']) {
     background-color: var(--ui-solid);
     box-shadow: none;
     color: var(--ui-inverted);
     font-weight: 700;
   }
-  & .seed-chip.bg-primary-600 * {
+  & .seed-chip.bg-bg-brand-solid * {
     color: inherit;
-  }
-  & .seed-chip-static {
-    border-radius: var(--seed-radius-full);
-    background-color: var(--ui-layer);
-    color: var(--ui-fg-muted);
-    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
   }
 
   /* work in progress (a node draining) is a state: blue in every accent mode */
@@ -547,27 +613,11 @@
     --drain-active-tint: var(--seed-color-palette-blue-600);
   }
 
-  /* info is blue, not the accent: orange reads as a warning */
-  &[data-accent] :is(.bg-primary-500\/10, .bg-primary-500\/20):is(.text-primary-200, .text-primary-300) {
-    background-color: var(--seed-color-palette-blue-100);
-    border-color: var(--seed-color-stroke-informative-weak);
-    color: var(--seed-color-fg-informative-contrast);
-  }
-
   /* cards: a layer on the page, r4 */
-  & div.rounded-lg.border.bg-slate-800:is(.border-hairline, .border-slate-700, .border-slate-700\/70):not([class*='shadow']) {
+  & div.rounded-lg.border.bg-bg-layer-default:is(.border-stroke-neutral-muted, .border-stroke-neutral-subtle, .border-stroke-neutral-subtle\/70):not([class*='shadow']) {
     border-radius: var(--seed-radius-r4);
     border-color: var(--ui-card-border);
   }
-  & .rounded-xl.w-full:is(.shadow-xl, .shadow-2xl).p-5 {
-    padding: calc(var(--spacing) * 6);
-  }
-  & .rounded-xl.w-full:is(.shadow-xl, .shadow-2xl) :is(h2, h3):first-of-type {
-    font-size: 1.25rem;
-    line-height: 1.6875rem;
-    font-weight: 700;
-  }
-
   /* summary numbers: a card each, big and bold */
   & .seed-stats {
     gap: 0.5rem;
@@ -592,13 +642,9 @@
   & :is([role='menu'], [role='listbox']) {
     border-color: var(--ui-stroke-muted);
   }
-  & [role='menu'] [role^='menuitem'] {
-    border-radius: var(--seed-radius-r2);
-  }
-
-  /* side navigation: pills */
+  /* side navigation: rows with SEED's r10 */
   & [data-testid='sidebar-nav'] :is(a, button) {
-    border-radius: var(--seed-radius-full);
+    border-radius: var(--seed-radius-r2_5);
   }
   &[data-accent] .sidebar-selected {
     background-color: var(--ui-weak);
@@ -609,7 +655,7 @@
     color: var(--color-primary-400);
   }
 
-  /* sign-in pages: the chosen mode's ground, big bold words, large fields and the mode's brand buttons */
+  /* sign-in pages: the chosen mode's ground and big bold words */
   & .seed-auth {
     background-color: var(--ui-page);
     color: var(--ui-fg);
@@ -618,10 +664,10 @@
   & .seed-auth [class*='radial-gradient'] {
     display: none;
   }
-  & .seed-auth .text-white:not(.bg-primary-600) {
+  & .seed-auth .text-white:not(.bg-bg-brand-solid) {
     color: var(--ui-fg);
   }
-  & .seed-auth [class*='hover:text-white']:hover:not(.bg-primary-600) {
+  & .seed-auth [class*='hover:text-white']:hover:not(.bg-bg-brand-solid) {
     color: var(--ui-fg);
   }
   & .seed-auth .rounded-3xl {
@@ -629,33 +675,6 @@
     border-radius: 1.5rem;
     background-color: var(--ui-layer);
     --tw-shadow: var(--seed-shadow-s1);
-  }
-  & .seed-auth :is(input.login-field, textarea) {
-    border-radius: var(--seed-radius-r3);
-    background-color: var(--ui-layer);
-    color: var(--ui-fg);
-  }
-  & .seed-auth button.field {
-    height: 3.25rem;
-    padding-inline: 1rem;
-    border-radius: var(--seed-radius-r3);
-    font-size: 1rem;
-  }
-  & .seed-auth input.login-field {
-    height: 3.25rem;
-    padding-inline: 1rem;
-    font-size: 1rem;
-  }
-  & .seed-auth :is(button[type='submit'], [data-testid='sso-login'], button.bg-primary-600) {
-    min-height: 3.25rem;
-    border-radius: var(--seed-radius-r3);
-    background-color: var(--ui-brand);
-    color: var(--ui-on-brand);
-    font-size: 1.125rem;
-    font-weight: 700;
-  }
-  & .seed-auth :is(button[type='submit'], [data-testid='sso-login'], button.bg-primary-600):is(:hover, :active):not(:disabled) {
-    background-color: var(--ui-brand-pressed);
   }
   &[data-accent] .seed-auth [data-testid='login-word']:hover {
     text-shadow: 0 0 14px var(--acc-solid);
@@ -665,14 +684,20 @@
 /* checkmark: square, brand fill with a white check */
 @layer components {
   :root input[type='checkbox'] {
-    width: 1rem;
-    height: 1rem;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  :root input[type='checkbox'][data-size='large'] {
+    width: 1.35rem;
+    height: 1.35rem;
   }
 }
 :root input[type='checkbox']:not([role='switch']):not(.sr-only):not(.hidden) {
   appearance: none;
   flex-shrink: 0;
-  border: 1.5px solid var(--color-slate-500);
+  @apply border-fg-neutral-subtle;
+  border-width: 1.5px;
+  border-style: solid;
   border-radius: var(--seed-radius-r1);
   background: var(--ui-layer) center / 100% 100% no-repeat;
   cursor: pointer;
@@ -685,30 +710,59 @@
 :root input[type='checkbox']:indeterminate:not([role='switch']):not(.sr-only):not(.hidden) {
   background-image: var(--ui-mixed);
 }
-:root input[type='checkbox']:disabled {
-  opacity: 0.5;
+/* High contrast: the dark fill of a ticked box is told from the black page by a light edge */
+:root[data-color-mode='hc'] input[type='checkbox']:is(:checked, :indeterminate):not(:disabled):not([role='switch']):not(.sr-only):not(.hidden) {
+  border-color: var(--color-primary-300);
+}
+:root input[type='checkbox']:active:not(:disabled, [role='switch'], .sr-only, .hidden) {
+  filter: brightness(0.85);
+}
+:root input[type='checkbox']:disabled:not([role='switch']):not(.sr-only):not(.hidden) {
+  @apply bg-bg-disabled border-stroke-neutral-weak;
   cursor: default;
+}
+:root input[type='checkbox']:disabled:is(:checked, :indeterminate):not([role='switch']):not(.sr-only):not(.hidden) {
+  @apply bg-bg-neutral-solid-muted;
+  border-color: transparent;
+}
+/* High contrast: the white tick keeps 3:1 and over on the fill of a ticked box that cannot be changed */
+:root[data-color-mode='hc'] input[type='checkbox']:disabled:is(:checked, :indeterminate):not([role='switch']):not(.sr-only):not(.hidden) {
+  background-color: var(--color-slate-600);
+  border-color: var(--color-hairline);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root * {
     scale: none !important;
   }
+  /* spinners and pulses stop; the words beside them say that something is being read */
+  :root :is(.animate-spin, .animate-pulse, .animate-bounce, .animate-indeterminate-bar) {
+    animation: none !important;
+  }
+}
+
+/* SEED's magic gradients, for the AI's own places in the Carrot modes only: elsewhere these classes paint nothing
+   (their orange would be a second accent). */
+:root[data-accent='carrot'] .bg-magic-glow {
+  background-image: linear-gradient(90deg, var(--seed-gradient-glow-magic));
+}
+:root[data-accent='carrot'] .bg-magic-highlight {
+  background-image: linear-gradient(90deg, var(--seed-gradient-highlight-magic));
 }
 
 /* a neutral button's ground: on the page a step that shows there, on a card, a menu or a dialog the weak one
    (custom properties: the nearest one wins) */
 :root,
-:root .bg-slate-900:not(button, input, select, textarea) {
+:root .bg-bg-layer-basement:not(button, input, select, textarea) {
   --ui-btn-ground: var(--ui-btn-on-page);
   --ui-btn-ground-pressed: var(--ui-btn-on-page-pressed, var(--ui-weak-pressed));
 }
-:root :is(.bg-slate-800, .card, .seed-stats, [role='listbox'], [role='menu']):not(button, input, select, textarea) {
+:root :is(.bg-bg-layer-default, .card, .seed-stats, [role='listbox'], [role='menu']):not(button, input, select, textarea) {
   --ui-btn-ground: var(--ui-weak);
   --ui-btn-ground-pressed: var(--ui-weak-pressed);
 }
 /* a box of the weak ground itself (a callout with no tone): its button takes the next step, or it is words on the box */
-:root :is(.bg-slate-700, .callout:not(.callout-info, .callout-positive, .callout-warning, .callout-critical, [class*='bg-'])):not(button, input, select, textarea) {
+:root :is(.bg-bg-neutral-weak, .callout:not(.callout-info, .callout-positive, .callout-warning, .callout-critical, [class*='bg-'])):not(button, input, select, textarea) {
   --ui-btn-ground: var(--ui-on-weak);
   --ui-btn-ground-pressed: color-mix(in oklab, var(--ui-on-weak) 85%, var(--ui-fg));
 }
@@ -717,22 +771,23 @@
 :root .sidebar-selected * {
   font-weight: 700;
 }
-
-/* a chosen segment has no underline of its own */
-:root .seed-segmented > button {
-  border-width: 0;
+/* the menu's chosen name is thickened by a stroke, not a heavier face: its letters keep their width, so it keeps its lines */
+:root .sidebar-selected .sidenav-name {
+  font-weight: 500;
+  -webkit-text-stroke: 0.4px currentColor;
 }
+
 
 /* light grounds: a solid yellow mark drawn with a text step takes the warning fill */
-:root[data-color-mode='light'] :is(.bg-yellow-400, .bg-yellow-500, .bg-amber-400, .bg-amber-500) {
+:root[data-color-mode='light'] .bg-fg-warning {
   background-color: var(--color-mark-warning);
 }
-:root[data-color-mode='light'] .fill-yellow-400 {
+:root[data-color-mode='light'] .fill-fg-warning {
   fill: var(--color-mark-warning);
 }
 
 /* sign-in, first setup, approval pending: big titles, readable words */
-:root .seed-auth :is(.rounded-3xl h2, h1.text-3xl) {
+:root .seed-auth :is(.rounded-3xl h2, h1.text-screen-title) {
   font-size: 1.625rem;
   line-height: 2.1875rem;
   font-weight: 700;
@@ -740,23 +795,18 @@
 :root[data-color-mode='light'] .seed-auth [data-testid='login-word'] {
   opacity: 1;
 }
-:root .seed-auth div.rounded-2xl {
-  border-color: var(--ui-card-border);
-  border-radius: var(--seed-radius-r4);
-  background-color: var(--ui-layer);
-}
 
 /* the half-tinted boxes (summary tiles, filter bars, table frames) are white cards on the page, a tint inside a card */
-:root :is(.rounded-lg, .rounded-xl):is(.border-slate-700, .border-slate-800, [class*='border-slate-700/']):is([class*=' bg-slate-800/'], [class*=' bg-slate-900/']):not(button, input, select, textarea, .seed-segmented, .border-dashed) {
+:root :is(.rounded-lg, .rounded-xl):is(.border-stroke-neutral-subtle, .border-stroke-neutral-faint, [class*='border-stroke-neutral-subtle/']):is([class*=' bg-bg-layer-default/'], [class*=' bg-bg-layer-basement/']):not(button, input, select, textarea, .border-dashed) {
   border-color: var(--ui-card-border);
   border-radius: var(--seed-radius-r4);
   background-color: var(--ui-layer);
 }
-:root :is(.card, div.bg-slate-800, [role='dialog']) :is(.rounded-lg, .rounded-xl):is(.border-slate-700, .border-slate-800, [class*='border-slate-700/']):is([class*=' bg-slate-800/'], [class*=' bg-slate-900/']):not(button, input, select, textarea, .seed-segmented, .border-dashed) {
+:root :is(.card, div.bg-bg-layer-default, [role='dialog'], [role='alertdialog']) :is(.rounded-lg, .rounded-xl):is(.border-stroke-neutral-subtle, .border-stroke-neutral-faint, [class*='border-stroke-neutral-subtle/']):is([class*=' bg-bg-layer-default/'], [class*=' bg-bg-layer-basement/']):not(button, input, select, textarea, .border-dashed) {
   background-color: var(--ui-weak-alpha);
 }
-:root main button.text-left.rounded-lg.border[class*=' bg-slate-800/'],
-:root main div.rounded-lg.border.border-slate-800:has(> div > table) {
+:root main button.text-left.rounded-lg.border[class*=' bg-bg-layer-default/'],
+:root main div.rounded-lg.border.border-stroke-neutral-faint:has(> div > table) {
   border-color: var(--ui-card-border);
   border-radius: var(--seed-radius-r4);
   background-color: var(--ui-layer);
@@ -766,9 +816,11 @@
 :root input[type='radio']:not(.sr-only):not(.hidden) {
   appearance: none;
   flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  border: 1.5px solid var(--color-slate-500);
+  width: 1.125rem;
+  height: 1.125rem;
+  @apply border-fg-neutral-subtle;
+  border-width: 1.5px;
+  border-style: solid;
   border-radius: 9999px;
   background-color: var(--ui-layer);
   cursor: pointer;
@@ -777,14 +829,26 @@
   border: 5px solid var(--acc-switch, var(--ui-brand));
   background-color: var(--ui-on-brand);
 }
-:root input[type='radio']:disabled {
-  opacity: 0.5;
+:root input[type='radio'][data-size='large']:not(.sr-only):not(.hidden) {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+:root input[type='radio']:active:not(:disabled, .sr-only, .hidden) {
+  filter: brightness(0.85);
+}
+:root input[type='radio']:disabled:not(.sr-only):not(.hidden) {
+  @apply border-stroke-neutral-weak bg-bg-disabled;
   cursor: default;
 }
-
-/* every page title one weight, with or without .page-head */
-:root main h1:is(.text-2xl, .text-3xl) {
-  font-weight: 700;
+:root input[type='radio']:disabled:checked:not(.sr-only):not(.hidden) {
+  @apply border-bg-neutral-solid-muted bg-bg-layer-default;
+}
+/* High contrast: the dark ring of a chosen radio takes a light edge; one that cannot be changed, a grey ring */
+:root[data-color-mode='hc'] input[type='radio']:checked:not(:disabled):not(.sr-only):not(.hidden) {
+  box-shadow: 0 0 0 1px var(--color-primary-300);
+}
+:root[data-color-mode='hc'] input[type='radio']:disabled:checked:not(.sr-only):not(.hidden) {
+  border-color: var(--color-slate-600);
 }
 
 /* a side panel is a floating ground (white in light); what was a card inside it is a tint on it */
@@ -796,7 +860,7 @@
 
 /* a narrow window has no room beside a dialog's buttons: the chat button steps aside */
 @media (max-width: 1023px) {
-  :root body:has(.dialog[role='dialog']) [data-testid='floating-chat-toggle'] {
+  :root body:has(.dialog:is([role='dialog'], [role='alertdialog']):not([data-keep-chat])) [data-testid='floating-chat-toggle'] {
     display: none;
   }
 }
@@ -812,37 +876,29 @@
   }
 }
 
-/* a fixed chip that is no control: white on the page's floor, grey on a card */
-:root,
-:root .bg-slate-900:not(button, input, select, textarea) {
-  --ui-chip-ground: var(--ui-layer);
-}
-:root :is(.bg-slate-800, .card, .seed-stats):not(button, input, select, textarea) {
-  --ui-chip-ground: var(--ui-weak);
-}
-:root:root .seed-chip-static.seed-chip-static {
-  background-color: var(--ui-chip-ground);
-}
-
 /* a control that cannot be pressed (:disabled, or aria-disabled where it keeps the focus). A control with a ground of its
    own (SEED's disabled): grey ground, pale words, no fill of its own, whatever its tone, so the pointer changes nothing.
    The repeated :root outweighs the tone, ink and hover rules above, the longest of which is :root :is(button.a.b.c:not(x)).
-   High contrast keeps the line the control has when it can be pressed (primary and danger: below). A pressed toggle keeps its look, paled below. */
-:root:root:root:root:root:root:root:root :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-primary-600, button[type='submit'], button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+   High contrast keeps a line round it, a darker grey than a control that can be pressed has (below). A pressed toggle keeps its look, paled below. */
+:root:root:root:root:root:root:root:root :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-bg-brand-solid, button[type='submit'], button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
   opacity: 1;
   background-color: var(--ui-btn-ground, var(--ui-weak));
   color: var(--color-slate-500);
 }
-:root:root:root:root:root:root:root:root:not([data-color-mode='hc']) :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-primary-600, button[type='submit'], button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+:root:root:root:root:root:root:root:root:not([data-color-mode='hc']) :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-bg-brand-solid, button[type='submit'], button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
   border-color: transparent;
   box-shadow: none;
 }
 :root:root:root:root:root:root:root:root:root .btn-ghost.btn-ghost:is(:disabled, [aria-disabled='true']) {
   background-color: transparent;
 }
-/* High contrast: a disabled primary or danger button drops its bright ring or red line for the grey line of a disabled
-   neutral one, so it does not stand out beside it as if it had the focus */
-:root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-primary, .btn-danger, button.bg-primary-600, button[type='submit']):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+/* High contrast: a disabled button, a filled one too, takes a grey line about 2:1 on the black page, so it reads apart
+   from the one beside it that can be pressed (that line is --ui-edge, 3:1 and over) */
+:root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-bg-brand-solid, button[type='submit'], button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+  --ui-edge: var(--color-slate-600);
+}
+/* a filled one drops its bright ring or red line for that grey one */
+:root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-primary, .btn-danger, button.bg-bg-brand-solid, button[type='submit']):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
   border-color: transparent;
   box-shadow: inset 0 0 0 1px var(--ui-edge);
 }
@@ -850,7 +906,7 @@
   border-color: var(--ui-edge);
 }
 /* every other control, and a pressed toggle: paled */
-:root:root:root:root:root:root:root:root :is(.btn-icon, .link-button, .seg > *, .seed-segmented > button, .tabs > *, .chip, .seed-chip, .tile, .choice-card, .menu-item, .list-row, .switch, input[type='checkbox'], input[type='radio'], button.field, [aria-pressed='true'], [data-on='true']):is(:disabled, [aria-disabled='true']) {
+:root:root:root:root:root:root:root:root :is(.btn-icon, .link-button, .seg > *, .tabs > *, .chip, .seed-chip, .tile, .choice-card, .menu-item, .list-row, .switch, [aria-pressed='true'], [data-on='true']):is(:disabled, [aria-disabled='true']) {
   opacity: 0.5;
   cursor: default;
 }
@@ -862,7 +918,7 @@
 :root[data-color-mode='hc'] .sidebar-selected {
   box-shadow: inset 0 0 0 2px var(--color-primary-300);
 }
-:root[data-color-mode='hc'] :is(.badge, .chip, .seed-chip, .seed-chip-static, span.rounded-full[class*='px-']) {
+:root[data-color-mode='hc'] :is(.badge, .chip, .seed-chip, span.rounded-full[class*='px-']) {
   box-shadow: inset 0 0 0 1px var(--ui-stroke);
 }
 
@@ -874,16 +930,50 @@
   border-color: var(--ui-stroke-muted);
 }
 /* High contrast: a divider written with a ground shade (#0a0a0a to #1f1f1f) does not show on black */
-:root[data-color-mode='hc'] :is([class*='border-slate-700'], [class*='border-slate-800']):not(button, input, select, textarea, [class*='border-primary'], [class*='border-red'], [class*='border-amber'], [class*='border-yellow'], [class*='border-green'], [class*='border-transparent']) {
+:root[data-color-mode='hc'] :is([class*='border-stroke-neutral-subtle'], [class*='border-stroke-neutral-faint']):not(button, input, select, textarea, [class*='border-fg-brand'], [class*='border-fg-critical'], [class*='border-stroke-critical'], [class*='border-fg-warning'], [class*='border-stroke-warning'], [class*='border-stroke-positive'], [class*='border-transparent']) {
   border-color: var(--color-hairline);
 }
-:root[data-color-mode='hc'] :is([class*='divide-slate-700'], [class*='divide-slate-800']) > :not(:last-child) {
+:root[data-color-mode='hc'] :is([class*='divide-stroke-neutral-subtle'], [class*='divide-stroke-neutral-faint']) > :not(:last-child) {
   border-color: var(--color-hairline);
 }
 /* High contrast: the chosen line of a list takes an outline, its ground is 1.2:1 on the window */
 :root[data-color-mode='hc'] [role='option'][aria-selected='true'] {
   outline: 2px solid var(--color-primary-400);
   outline-offset: -2px;
+}
+/* a marked or open line is ringed by a shadow instead: the outline stays the focus's, and a log line's level colour
+   (its left border) stays in sight */
+:root[data-color-mode='hc'] :is([data-testid='logs-panel-line'][data-marked='true'], [data-testid='trace-span-row'] > button[data-row-button][aria-expanded='true']) {
+  box-shadow: inset 0 0 0 2px var(--color-primary-400);
+}
+/* a table's row draws it on its cells */
+:root[data-color-mode='hc'] [data-testid='trace-table-row'][aria-current='true'] > td {
+  box-shadow: inset 0 2px 0 var(--color-primary-400), inset 0 -2px 0 var(--color-primary-400);
+}
+:root[data-color-mode='hc'] [data-testid='trace-table-row'][aria-current='true'] > td:first-child {
+  box-shadow: inset 2px 0 0 var(--color-primary-400), inset 0 2px 0 var(--color-primary-400), inset 0 -2px 0 var(--color-primary-400);
+}
+:root[data-color-mode='hc'] [data-testid='trace-table-row'][aria-current='true'] > td:last-child {
+  box-shadow: inset -2px 0 0 var(--color-primary-400), inset 0 2px 0 var(--color-primary-400), inset 0 -2px 0 var(--color-primary-400);
+}
+/* High contrast: a quiet button on a ground of its own (an example to press) takes the line of a control */
+:root[data-color-mode='hc'] .btn-ghost.bg-bg-layer-default {
+  box-shadow: inset 0 0 0 1px var(--ui-edge);
+}
+/* High contrast: a trace chart's axes, and the grid and zero line of a chat chart, 3:1 and over */
+:root[data-color-mode='hc'] :is([data-testid='trace-scatter'] line, [data-chart-grid]) {
+  stroke: var(--color-hairline);
+}
+/* High contrast: a box told apart by its ground alone takes a line, and a line drawn in a ground shade takes the hairline */
+:root[data-color-mode='hc'] :is([data-json-box], [data-usage-track]) {
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+:root[data-color-mode='hc'] [data-timeline-line] {
+  background-color: var(--color-hairline);
+}
+/* High contrast: the mark of a column that can be sorted by and is not keeps 3:1 (40% is 2.7:1 on black) */
+:root[data-color-mode='hc'] [data-sort-idle] {
+  opacity: 0.6;
 }
 /* the code editor's floating boxes are rounded like the console's menus */
 :root .monaco-editor :is(.suggest-widget, .parameter-hints-widget, .monaco-hover) {
