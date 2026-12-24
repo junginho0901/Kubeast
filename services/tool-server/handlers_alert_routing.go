@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -21,6 +22,12 @@ import (
 const alertRoutingMaxBytes = 256 << 10
 
 const routingNoConfigAlternative = "The alert store did not give its configuration, so where alerts go cannot be read. Call alerts_list without routing for the alerts and their states, and say that routes and inhibit rules are not visible here."
+
+// alertStoreNote is written in front of every answer: nothing in it says which object the store is, and no address is given.
+const alertStoreNote = "Kubeast reads the alert store set in its chart value features.alertStore.url. This answer does not say which cluster, namespace or object that is: an Alertmanager found by name may be another one. Before naming an object to edit or restart, say that it is not confirmed to be this store."
+
+// receiverSettingsAbout is written before receiver_settings where a field of them is only said to be set.
+const receiverSettingsAbout = "A field in set is configured but its value is not given here; it is in the configuration the store runs with. The Alerts screens show a receiver's name, kind and number of routes only."
 
 // alertRouting is AI_ALERT_ROUTING by the one switch rule, read at each call.
 func alertRouting() bool { return config.EnvSwitch("AI_ALERT_ROUTING") }
@@ -56,7 +63,8 @@ func handleAlertRouting(ctx context.Context, args map[string]interface{}, header
 	// explain first (the model reads a long answer to its length), then the receivers; the rule list and the tree
 	// last, since they are the first to go when the answer is past its size
 	// receiver_settings goes last without an explain: past the model's length it is what is cut, never the tree
-	first, last := []string{"explain", "receivers"}, []string{"inhibit", "route", "intervals", "evaluated_at", "receiver_settings_note", "receiver_settings"}
+	first, last := []string{"alert_store_note", "explain", "receivers"}, []string{"inhibit", "route", "intervals", "evaluated_at", "receiver_settings_note", "receiver_settings_about", "receiver_settings"}
+	reply["alert_store_note"] = alertStoreNote
 	ex, _ := reply["explain"].(map[string]interface{})
 	for _, key := range []string{"inhibit", "silences"} {
 		if items, ok := ex[key].([]interface{}); ok { // how many there were stays in front when the list is cut behind
@@ -217,24 +225,46 @@ func receiverSettings(reply, ex map[string]interface{}, first, last []string) er
 		if err != nil {
 			return err
 		}
-		room := max(answerRead-len(whole), min(receiverSettingsReached, answerRead-len(front)))
+		// the two texts of the answer are read with the settings: the store's note stands before the explain (whole counts
+		// it already, front does not), and what is said about the settings before them
+		keys := len(`,"receiver_settings":[]`)
+		about := 0
+		if slices.ContainsFunc(all, hasSetField) {
+			about = len(`,"receiver_settings_about":""`) + len(receiverSettingsAbout)
+		}
+		note := len(`"alert_store_note":"","explain":,`) + len(alertStoreNote)
+		room := max(answerRead-len(whole)-about-keys, min(receiverSettingsReached, answerRead-len(front)-note-about-keys))
 		budget = min(receiverSettingsMax, max(room, 0))
 	}
 	var picked []interface{}
-	used := 0
+	used, anySet := 0, false
 	for _, one := range all {
 		size, err := json.Marshal(one)
 		if err != nil {
 			return err
+		}
+		// a receiver that does not fit gives its first integrations, as many as do, and counts the rest; it is left out
+		// only where its first alone does not
+		for items, _ := one["settings"].([]interface{}); used+len(size) > budget && len(items) > 1; {
+			items = items[:len(items)-1]
+			omitted, _ := one["settings_omitted"].(float64)
+			one["settings"], one["settings_omitted"] = items, omitted+1
+			if size, err = json.Marshal(one); err != nil {
+				return err
+			}
 		}
 		if used+len(size) > budget {
 			continue
 		}
 		used += len(size)
 		picked = append(picked, one)
+		anySet = anySet || hasSetField(one)
 	}
 	if picked != nil {
 		into["receiver_settings"] = picked
+	}
+	if anySet {
+		into["receiver_settings_about"] = receiverSettingsAbout
 	}
 	if left := len(all) - len(picked); left > 0 {
 		note := fmt.Sprintf("The settings of %d receivers are not shown (answer size).", left)
@@ -246,12 +276,22 @@ func receiverSettings(reply, ex map[string]interface{}, first, last []string) er
 	return nil
 }
 
+// hasSetField reports a receiver's settings with a field that is only said to be set.
+func hasSetField(one map[string]interface{}) bool {
+	integrations, _ := one["settings"].([]interface{})
+	return slices.ContainsFunc(integrations, func(it interface{}) bool {
+		in, _ := it.(map[string]interface{})
+		set, _ := in["set"].([]interface{})
+		return len(set) > 0
+	})
+}
+
 // explainBlocking are the explain's first fields: what the store decided, what mutes now, and the routes taken with
 // their receivers. explainFirst and explainLast are the order of all of them. The model reads the start of an answer
 // to its length (6,000 characters, 12,000 for a cause question), and a map's keys are written by name otherwise.
 var (
 	explainBlocking = []string{"labels", "store_total", "store_states", "store_note", "store", "store_time_note", "silences_total", "silences_blocking", "silences", "inhibit_total", "inhibit_note", "inhibit", "matches"}
-	explainFirst    = append(append([]string{}, explainBlocking...), "receiver_settings_note", "receiver_settings", "notes", "evaluated_at", "intervals", "config_hash", "read_at")
+	explainFirst    = append(append([]string{}, explainBlocking...), "receiver_settings_note", "receiver_settings_about", "receiver_settings", "notes", "evaluated_at", "intervals", "config_hash", "read_at")
 	explainLast     = []string{"ended_silences", "silences_other", "inhibit_other"}
 )
 

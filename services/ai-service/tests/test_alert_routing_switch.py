@@ -177,3 +177,18 @@ def test_a_question_for_a_secret_value_is_answered_with_how_it_is_set(monkeypatc
         assert words in description
     for words in ("거절로 끝내지 말고", "다른 데서 읽어 보이지도 않습니다"):
         assert words in prompts.ALERT_ROUTING_WHY_RULE
+
+
+def test_the_hash_is_not_an_objects_and_only_named_screens_show_a_value(monkeypatch):
+    """config_hash is of the text the store gives back, and a value is shown only by a screen the prompt or a result names."""
+    hash_words = "not of a ConfigMap or Secret"
+    screen_words = "값을 볼 수 있는 화면은 이 지시문이나 도구 답이 이름을 댄 것만 안내하세요."
+    monkeypatch.setenv(SWITCH, "true")
+    assert hash_words in _alerts(tools.offer_alert_routing(CATALOGUE))["description"]
+    assert screen_words in prompts.ALERT_ROUTING_WHY_RULE
+    for words in ('written_in "receiver or global.<field>"', "values_written_in", "and why where a value"):
+        assert words in _alerts(tools.offer_alert_routing(CATALOGUE))["description"]
+    assert "written_in이 있으면 그대로" in prompts.ALERT_ROUTING_WHY_RULE
+    monkeypatch.delenv(SWITCH)
+    off = _alerts(tools.offer_alert_routing(CATALOGUE))["description"]
+    assert hash_words not in off and "written_in" not in off

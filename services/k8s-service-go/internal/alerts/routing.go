@@ -242,6 +242,8 @@ type amNamed struct {
 }
 
 type amConfig struct {
+	// Global is read for the receivers' settings alone, and not kept past the read.
+	Global        map[string]interface{}   `yaml:"global"`
 	Route         *amRoute                 `yaml:"route"`
 	Receivers     []map[string]interface{} `yaml:"receivers"`
 	InhibitRules  []yaml.Node              `yaml:"inhibit_rules"`
@@ -796,7 +798,7 @@ func (s *Store) readRouting(ctx context.Context) (*parsedRouting, error) {
 		name = cut(name, maxRoutingValue)
 		info := ReceiverInfo{Name: name, Kinds: receiverKinds(rc), Routes: b.perRecv[name]}
 		if settings {
-			info.Settings, info.SettingsOmitted = receiverSettings(rc, masks)
+			info.Settings, info.SettingsOmitted = receiverSettings(rc, cfg.Global, masks)
 		}
 		res.Receivers = append(res.Receivers, info)
 	}
