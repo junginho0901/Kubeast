@@ -218,7 +218,7 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
 - `modules.dashboards.enabled: false`로 두고 업그레이드하세요. 차트가 dashboards-service, 질의 풀, 그 Service, NetworkPolicy, 게이트웨이 location, ConfigMap의 이 모듈 줄을 걷어 냅니다. ConfigMap을 읽는 파드와 게이트웨이 파드가 한 번 교체됩니다.
 - 화면 옆의 떠 있는 채팅과 MCP 서버에는 이 모듈의 읽기 도구(`dashboards_search`, `dashboards_get`, `dashboards_signal_links`, `dashboards_versions`, `dashboards_version_get`, `dashboards_panel_query`, `dashboards_panel_state`, `dashboards_analysis`, 그리고 클러스터에 프로파일 저장소가 있으면 `dashboards_profiles`)가 부른 사람의 토큰이 허락하는 만큼 주어집니다. 쓰기는 채팅에만 있고 알림 조사에는 하나도 주어지지 않습니다. 모듈의 화면은 패널의 질의를 떠 있는 채팅에 알리고, 편집기·이력·가져오기·읽지 못한 대시보드 화면도 자기가 보여 주는 것을 알립니다.
 - 화면은 `GET /api/v1/cluster/features`가 이 모듈 이름을 더 알리지 않으면 이 모듈을 보이지 않고, AI에도 그 도구가 더 주어지지 않습니다.
-- `dash_dashboards`·`dash_versions`의 행과 이 모듈의 감사 행은 남습니다. 다시 켜면 모듈이 그대로 다시 다룹니다.
+- `dash_` 표들의 행과 이 모듈의 감사 행은 남습니다. 다시 켜면 모듈이 그대로 다시 다룹니다.
 
 ## 5. 0.8.5로 되돌리기
 

@@ -179,7 +179,7 @@ func TestACreateIsRefusedBeforeTheStore(t *testing.T) {
 // condition, one whose cluster pattern its value meets — each with its scope; another cluster's and expired ones not.
 func TestTheListHoldsEverySilenceThatMutesTheCluster(t *testing.T) {
 	scopes := func(s *Store, id string) []string {
-		got, err := s.Silences(context.Background(), id)
+		got, _, err := s.Silences(context.Background(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func TestTheListHoldsEverySilenceThatMutesTheCluster(t *testing.T) {
 			t.Errorf("%s silences:\n got  %v\n want %v", id, got, want)
 		}
 	}
-	got, _ := s.Silences(context.Background(), "alpha")
+	got, _, _ := s.Silences(context.Background(), "alpha")
 	if len(got) == 0 || got[0].ID != "s-all" || got[len(got)-1].ID != "s-notbeta" {
 		t.Errorf("not the soonest to end first: %v", got)
 	}
@@ -213,7 +213,7 @@ func TestTheListHoldsEverySilenceThatMutesTheCluster(t *testing.T) {
 
 func TestOnlyTheClustersOwnSilencesAreExpired(t *testing.T) {
 	s, w := writesAM(t, twoClusters, true)
-	got, err := s.Silences(context.Background(), "alpha")
+	got, _, err := s.Silences(context.Background(), "alpha")
 	if err != nil || len(got) == 0 {
 		t.Fatalf("alpha silences %v %v", got, err)
 	}

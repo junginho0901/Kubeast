@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -294,32 +295,56 @@ func TestAlertmanagerOtherSecretsAsJSON(t *testing.T) {
 // A text a person can store (lists that never close, many keys on one line) is read once, not once per key. The bound is
 // far above what one pass takes and far below what a pass per key took (31 s).
 func TestAlertmanagerHeaderSecretsLongInput(t *testing.T) {
-	for name, in := range map[string]string{
-		"unclosed lists":       "receivers:\n  http_headers:\n" + strings.Repeat("    X:\n      secrets: [\n", 40000),
-		"closed lists":         "receivers:\n  http_headers:\n" + strings.Repeat("    X:\n      secrets: [a]\n", 40000),
-		"many keys on a line":  "receivers:\n  http_headers: {" + strings.Repeat("secrets: [a], ", 70000) + "}\n",
-		"many unclosed quotes": "receivers:\n  http_headers: {" + strings.Repeat("secrets: ['a, ", 70000) + "}\n",
-		"unclosed proxy lists": "receivers:\n  proxy_connect_header:\n" + strings.Repeat("    X: [\n", 100000),
-		"many proxy collections on a line": "receivers:\n  a: {" +
-			strings.Repeat("proxy_connect_header: {X: [a]}, ", 30000) + "}\n",
-		"quoted items that never close": "receivers:\n  http_headers:\n" + strings.Repeat("    secrets:\n    - \"a\n", 50000),
-		"commented lines":               "receivers:\n" + strings.Repeat("    # secrets: [a, {url: b}, c: d\n", 30000),
-		"blanks in front of a mark":     "receivers:\n  http_headers:\n" + strings.Repeat(" ", 200000) + "password: abc x <REDACTED:a>\n",
-		"dashes in front of a mark":     "receivers:\n  http_headers:\n" + strings.Repeat("- ", 100000) + "x <REDACTED:a>\n",
-		"a line of hashes":              "receivers:\n  http_headers:\n    " + strings.Repeat("#", 200000) + "x\n",
-		"dashes as a secrets value":     "receivers:\n  http_headers:\n    secrets: " + strings.Repeat("- ", 100000) + "\n",
-		"header maps that never close":  "receivers:\n  http_headers:\n" + strings.Repeat("    X: {secrets: [\n", 10000),
-		"brackets behind anchors":       "receivers:\n  http_headers:\n    x " + strings.Repeat("&[ ", 100000) + "\n",
-		"brackets behind tags":          "receivers:\n  http_headers:\n    x " + strings.Repeat("!{ ", 100000) + "\n",
-		"commas and brackets after blanks": "receivers:\n  http_headers:\n" + strings.Repeat(" ", 150000) + "a" +
-			strings.Repeat(",[", 75000) + "\n",
-		"blanks after a mark": "receivers:\n  http_headers:\n    x: <REDACTED:a>" + strings.Repeat(" ", 300000) + "y\n",
-	} {
-		start := time.Now()
+	// inputs(2) are half as long as inputs(1). A text read in linear time takes about twice as long at twice the length and
+	// one read in square time four times; the ratio holds on a busy machine, where a limit in seconds does not.
+	inputs := func(k int) map[string]string {
+		return map[string]string{
+			"unclosed lists":       "receivers:\n  http_headers:\n" + strings.Repeat("    X:\n      secrets: [\n", 40000/k),
+			"closed lists":         "receivers:\n  http_headers:\n" + strings.Repeat("    X:\n      secrets: [a]\n", 40000/k),
+			"many keys on a line":  "receivers:\n  http_headers: {" + strings.Repeat("secrets: [a], ", 70000/k) + "}\n",
+			"many unclosed quotes": "receivers:\n  http_headers: {" + strings.Repeat("secrets: ['a, ", 70000/k) + "}\n",
+			"unclosed proxy lists": "receivers:\n  proxy_connect_header:\n" + strings.Repeat("    X: [\n", 100000/k),
+			"many proxy collections on a line": "receivers:\n  a: {" +
+				strings.Repeat("proxy_connect_header: {X: [a]}, ", 30000/k) + "}\n",
+			"quoted items that never close": "receivers:\n  http_headers:\n" + strings.Repeat("    secrets:\n    - \"a\n", 50000/k),
+			"commented lines":               "receivers:\n" + strings.Repeat("    # secrets: [a, {url: b}, c: d\n", 30000/k),
+			"blanks in front of a mark":     "receivers:\n  http_headers:\n" + strings.Repeat(" ", 200000/k) + "password: abc x <REDACTED:a>\n",
+			"dashes in front of a mark":     "receivers:\n  http_headers:\n" + strings.Repeat("- ", 100000/k) + "x <REDACTED:a>\n",
+			"a line of hashes":              "receivers:\n  http_headers:\n    " + strings.Repeat("#", 200000/k) + "x\n",
+			"dashes as a secrets value":     "receivers:\n  http_headers:\n    secrets: " + strings.Repeat("- ", 100000/k) + "\n",
+			"header maps that never close":  "receivers:\n  http_headers:\n" + strings.Repeat("    X: {secrets: [\n", 10000/k),
+			"brackets behind anchors":       "receivers:\n  http_headers:\n    x " + strings.Repeat("&[ ", 100000/k) + "\n",
+			"brackets behind tags":          "receivers:\n  http_headers:\n    x " + strings.Repeat("!{ ", 100000/k) + "\n",
+			"commas and brackets after blanks": "receivers:\n  http_headers:\n" + strings.Repeat(" ", 150000/k) + "a" +
+				strings.Repeat(",[", 75000/k) + "\n",
+			"blanks after a mark": "receivers:\n  http_headers:\n    x: <REDACTED:a>" + strings.Repeat(" ", 300000/k) + "y\n",
+		}
+	}
+	// CPU time of this process, so what else runs on the machine counts little; short and long are read in turn, and only a
+	// text that is over the ratio every time fails.
+	cpu := func() time.Duration {
+		var u syscall.Rusage
+		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
+			t.Fatal(err)
+		}
+		return time.Duration(u.Utime.Nano() + u.Stime.Nano())
+	}
+	read := func(in string) time.Duration {
+		start := cpu()
 		var st Stats
 		maskAlertmanagerConfig(in+"_configs:\n", &st)
-		if d := time.Since(start); d > 5*time.Second {
-			t.Errorf("%s: %d characters took %v", name, len(in), d)
+		return cpu() - start
+	}
+	half := inputs(2)
+	for name, in := range inputs(1) {
+		var short, long time.Duration
+		linear := false
+		for i := 0; i < 5 && !linear; i++ {
+			short, long = read(half[name]), read(in)
+			linear = long <= 3*short+100*time.Millisecond
+		}
+		if !linear {
+			t.Errorf("%s: %d characters took %v, half as many %v", name, len(in), long, short)
 		}
 	}
 }

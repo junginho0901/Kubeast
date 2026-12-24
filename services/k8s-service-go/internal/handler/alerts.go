@@ -126,7 +126,9 @@ func (h *Handler) AlertStoreAlerts(w http.ResponseWriter, r *http.Request) {
 }
 
 // AlertStoreRouting handles GET /api/v1/alertstore/routing?alertname=&label=name=value…: the store's route tree, its
-// receivers by name and kind (never a setting of one) and, for an alert name or labels, the routes such an alert
+// receivers by name and kind (with AI_ALERT_ROUTING and settings=true, which tool-server asks, also their listed
+// non-secret settings, never a secret, token or URL,
+// for a user who also holds ai.tool.alerts_list) and, for an alert name or labels, the routes such an alert
 // takes. A plain read: no audit row.
 func (h *Handler) AlertStoreRouting(w http.ResponseWriter, r *http.Request) {
 	id, payload, ok := h.alertStoreGate(w, r, "resource.pod.read", "")
@@ -134,7 +136,7 @@ func (h *Handler) AlertStoreRouting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	query := alerts.Query{AlertName: strings.TrimSpace(q.Get("alertname")), Labels: map[string]string{}}
+	query := alerts.Query{AlertName: strings.TrimSpace(q.Get("alertname")), Labels: map[string]string{}, Settings: q.Get("settings") == "true" && h.canForCluster(r, "ai.tool.alerts_list")}
 	for _, pair := range q["label"] {
 		name, value, ok := strings.Cut(pair, "=")
 		if !ok {
@@ -165,12 +167,16 @@ func (h *Handler) AlertStoreSilences(w http.ResponseWriter, r *http.Request) {
 	if !ok || !h.allowAlertRead(w, payload) {
 		return
 	}
-	out, err := h.alertStore.Silences(r.Context(), id)
+	out, ended, err := h.alertStore.Silences(r.Context(), id)
 	if err != nil {
 		alertStoreError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{"silences": out})
+	body := map[string]interface{}{"silences": out}
+	if ended != nil {
+		body["ended"] = ended // beside the list, never in it: an ended silence mutes nothing
+	}
+	response.JSON(w, http.StatusOK, body)
 }
 
 // AlertStoreSilencePreview handles GET /api/v1/alertstore/silences/preview?matchers=<JSON list>: the cluster's

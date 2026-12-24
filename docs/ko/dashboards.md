@@ -12,7 +12,7 @@
 | --- | --- |
 | dashboards-service | 게이트웨이 `/api/v1/dashboards` 뒤의 파드 기본 1개(`modules.dashboards.replicas`, 2 이상이면 PodDisruptionBudget이 생기며, 저장이 지우는 버전은 그 저장의 트랜잭션 안에서 행 잠금으로 지우므로 파드끼리 순번을 정할 필요가 없습니다), 포트 8010. 대시보드와 그 버전을 저장하고 Grafana 대시보드를 가져오고 내보냅니다. 지표 저장소나 로그 저장소는 읽지 않습니다. 대시보드에는 질의와 제목이 있을 뿐 시리즈는 없습니다 |
 | 질의 풀 k8s-service-query | k8s-service 이미지를 `SERVER_ROLE=query`로 한 벌 더 띄운 것으로, 게이트웨이 `/api/v1/obs/` 뒤에 있습니다. 패널과 변수와 Explore와 트레이스 보기가 하는 Prometheus·로그 저장소·트레이스 저장소 읽기만 받으며, 여는 사람으로 읽습니다. `modules.dashboards.queryPool.enabled: false`면 같은 경로가 k8s-service 파드로 갑니다 |
-| 표 | `dash_dashboards`(대시보드마다 한 행)와 `dash_versions`(저장마다 한 행), 이주 00044. 모듈을 켜든 끄든 모든 설치가 이 이주를 적용합니다([코어와 모듈](core-and-modules.md#테이블)) |
+| 표 | `dash_dashboards`(대시보드마다 한 행)와 `dash_versions`(저장마다 한 행), 이주 00044. 다른 `dash_` 표는 뒤의 이주가 만듭니다. 모듈을 켜든 끄든 모든 설치가 이 이주를 적용합니다([코어와 모듈](core-and-modules.md#테이블)) |
 | 화면 | Observability > Dashboards와 Observability > Explore. 브라우저는 모듈이 켜져 있을 때만 이 화면들을 받습니다. Explore는 그 클러스터에 읽을 수 있는 데이터 원천이 있을 때만 보입니다. Prometheus가 있거나, 로그·트레이스 저장소가 있고 `resource.pod.read`가 있을 때입니다 |
 | AI 도구 | `ai.enabled`가 켜져 있으면 AI 채팅에 도구 열세 개([AI 도구](#ai-도구)) |
 
@@ -39,7 +39,6 @@ Docker Compose는 dashboards-service를 돌리지 않고 `MODULES_ON`도 두지 
 | 프로파일 읽기(종류, 레이블, 플레임 그래프, 상위 함수) | `GET /api/v1/obs/profiles/{status,types,labels,render,series,top}`, `/api/v1/dashboards` 아래가 아님 | 클러스터의 `resource.pod.read`, 그리고 클러스터가 그 사람에게 요청한 네임스페이스의 파드 로그 읽기를 허용할 것. AI 도구는 `ai.tool.dashboards_profiles`도 필요 | `render`, `series`, `top`에 `k8s.profiles.query` |
 | 저장 보기 읽기 | `GET /saved-views`, `GET /saved-views/{id}` | 그 보기 클러스터의 `resource.dashboard.read`(공유 보기와 본인 것) | 없음 |
 | 저장 보기 추가·변경·삭제 | `POST /saved-views`, `PATCH`·`DELETE /saved-views/{id}` | 그 보기 클러스터의 `resource.dashboard.write`, 변경·삭제는 만든 사람만(네임스페이스로 좁힌 권한은 거절) | `dashboard.saved_view.create`, `.update`, `.delete` |
-
 | 재생 목록 읽기·만들기·바꾸기·지우기 | `GET /playlists`, `GET /playlists/{id}`, `POST /playlists`, `PUT /playlists/{id}`, `DELETE /playlists/{id}` | 읽기는 재생 목록의 클러스터에서 `resource.dashboard.read`, 쓰기는 같은 곳에서 `resource.dashboard.write`이며 네임스페이스로 제한된 권한은 거절됩니다 | `dashboard.playlist.create`, `dashboard.playlist.update`, `dashboard.playlist.delete` |
 | AI 답 평가 | `POST /ai-feedback` | 본문의 클러스터에서 `ai.tool.dashboards_assist`와 `resource.dashboard.read`(네임스페이스 없음으로 한정된 권한은 거절) | `dashboard.ai_feedback.create` |
 | AI 답 평가 세기 | `GET /ai-feedback/summary?since=&until=` | `admin.audit.read`(Admin > AI usage가 묻는 것과 같음) | 없음 |
@@ -49,7 +48,7 @@ Docker Compose는 dashboards-service를 돌리지 않고 `MODULES_ON`도 두지 
 - **쓰기 키는 늘 필요**: 그 클러스터에서 읽기 키만 가진 주인은 자기 대시보드도 바꾸지 못합니다.
 - **다시 확인**: 저장, 되돌리기, 지우기는 자기 트랜잭션 안에서 행을 잠근 뒤 다시 확인합니다. 그사이 다른 쓰기가 바꾼 것이 판단을 정합니다.
 - **네임스페이스로 한정된 권한**은 그 클러스터의 대시보드를 클러스터 전체 권한처럼 읽습니다. 목록, 대시보드, 그 버전이 해당합니다. 쓰기, 가져오기, 내보내기는 거절합니다(403). 대시보드와 버전을 읽을 때 가져온 대시보드의 원본 Grafana JSON(`source.raw`)은 빼고 줍니다. 내보내기가 줄 그 JSON입니다. 대시보드 자체의 글(질의, 제목, 변수 값)에는 다른 네임스페이스 이름이 있을 수 있습니다. 패널이 보이는 시리즈는 질의 풀을 거쳐서만 오며, 그 사람의 네임스페이스로 묶입니다([질의 풀과 네임스페이스](#질의-풀과-네임스페이스)).
-- **기본 역할**: Read는 `resource.*.read`를 가지므로 대시보드를 읽고, `ai.tool.dashboards_search`, `ai.tool.dashboards_get`, `ai.tool.dashboards_signal_links`, `ai.tool.dashboards_versions`, `ai.tool.dashboards_version_get`, `ai.tool.dashboards_panel_query`, `ai.tool.dashboards_panel_state`, `ai.tool.dashboards_analysis`도 가집니다. Write는 `resource.dashboard.write`와 `ai.tool.*`를 더 가집니다. Admin은 모든 키를 가집니다. 역할 편집 화면에서는 이 키들을 Dashboards 아래에 보입니다.
+- **기본 역할**: Read는 `resource.*.read`를 가지므로 대시보드를 읽고, `ai.tool.dashboards_search`, `ai.tool.dashboards_get`, `ai.tool.dashboards_signal_links`, `ai.tool.dashboards_versions`, `ai.tool.dashboards_version_get`, `ai.tool.dashboards_panel_query`, `ai.tool.dashboards_profiles`, `ai.tool.dashboards_panel_state`, `ai.tool.dashboards_analysis`도 가집니다. Write는 `resource.dashboard.write`와 `ai.tool.*`를 더 가집니다. Admin은 모든 키를 가집니다. 역할 편집 화면에서는 이 키들을 Dashboards 아래에 보입니다.
 - **메뉴**: Observability는 `resource.dashboard.read`를 가진 사람에게 보입니다. New dashboard와 Import는 어느 클러스터든 `resource.dashboard.write`가 있을 때, 보기의 편집 단추와 편집기의 저장·지우기, 이력의 되돌리기는 대시보드 클러스터에서 그 키가 있고 그곳 권한이 네임스페이스로 한정되지 않았을 때 보입니다. Export는 권한이 네임스페이스로 한정되지 않았으면 보입니다. 요청마다 판단은 서비스가 합니다.
 - **패널의 읽기**는 콘솔이 그 클러스터의 저장소를 읽는 것과 같습니다. API 서버 프록시를 거치는 Prometheus 읽기는 그 사람으로 가고, 외부 지표 저장소는 그 클러스터의 `resource.pod.read`가 필요하며, 로그 읽기는 로그 검색의 확인을 거칩니다. 대시보드를 열 수는 있지만 그 클러스터의 저장소를 읽을 수 없는 사람에게는 패널에 "Permission needed"가 보입니다.
 
@@ -259,7 +258,7 @@ state timeline, status history, trend, XY chart, candlestick 패널은 패널 �
 
 셋 모두 패널의 질의가 이미 읽은 것으로 그리며, 자기 질의는 보내지 않습니다.
 
-- **플레임 그래프**: 스택은 시리즈에서 오므로 질의가 그것을 돌려줘야 합니다(`stack` 라벨, 또는 `main;handler;query` 같은 이름). 프로파일 저장소는 뒤에 더합니다. 트리는 브라우저에서 만들고 넓은 프레임부터 그립니다.
+- **플레임 그래프**: 스택은 시리즈에서 오므로 질의가 그것을 돌려줘야 합니다(`stack` 라벨, 또는 `main;handler;query` 같은 이름). 패널은 프로파일 저장소를 읽지 않으며, 저장소는 [프로파일 화면](#프로파일)이 읽습니다. 트리는 브라우저에서 만들고 넓은 프레임부터 그립니다.
 - **캔버스**: 요소를 Grafana가 쓰는 옵션 그대로 읽으므로, 가져온 캔버스는 그려지고 내보낸 캔버스는 바뀌지 않습니다. 파일이 필요한 요소(아이콘, 이미지)는 그리지 않습니다.
 - **지오맵**: 땅 윤곽이 콘솔에 들어 있어 페이지의 콘텐츠 보안 정책은 `'self'`로 남고 타일 서버를 부르지 않습니다. 표시는 시리즈 라벨에서 옵니다.
 
@@ -641,8 +640,6 @@ PromQL 질의가 있는 패널이나 span metrics가 있는 트레이스 탐색�
 
 대시보드 모듈이 켜져 있으면 알림 화면에 Incidents, Silences 옆으로 **Rules** 탭이 있습니다. 클러스터의 Prometheus에 올라온 알림 규칙을 보여 주며, 관측 범위 지도가 쓰는 읽기 전용 `GET /api/v1/prometheus/rules`를 그대로 읽습니다. 칸은 규칙, 그룹, 상태(firing·pending 알림 개수), 건강도, 마지막 평가 오류, 유지 시간, 질의입니다. 평가가 실패하는 규칙이 먼저이고 그 다음이 firing, pending입니다. 규칙·그룹·질의로 거를 수 있고 한 번에 최대 200행만 보입니다. 탭을 누를 때 한 번 읽고 새로고침을 누르면 다시 읽습니다. 탭을 보일지 정하려고 읽는 것은 없고 타이머도 없습니다. 다른 클러스터와 함께 쓰는 저장소에서는 규칙이 그쪽 것도 포함할 수 있고 상태는 이 클러스터의 알림만 세며, 탭이 그렇게 알립니다. 탭은 알림 메뉴 줄처럼 네임스페이스 제한이 없는 권한에만 보이고, 네임스페이스로 제한된 권한에는 탭이 없습니다. 각 행은 `/coverage?rule=<이름>`으로 이어집니다. 관측 범위 지도가 그 규칙이 덮는 워크로드 행만 남기고(그룹이 달라도 이름이 같은 규칙은 함께 잡음) 해당 칸을 표시하며, 거르기를 푸는 칩이 있습니다. 지도가 이미 읽은 것을 거르기만 하므로 더 읽는 것은 없습니다. 평가에 실패하는 행에는, AI가 켜져 있고 쓰기 권한이 있을 때 **AI 채팅에서 고치기** 단추가 있습니다. 규칙과 마지막 오류를 채팅 입력에 넣을 뿐 보내지 않으며, 모델은 사람이 보낼 때만 호출되고 변경은 채팅의 승인 카드로만 갑니다. 탭 자체가 쓰는 것은 없습니다. 규칙 초안은 초안을 내놓는 패널에 그대로 있습니다.
 
-## 알림
-
 ### 알림 창 패널
 
 대시보드 모듈을 켜면, 알림 창이 다섯 종류의 알림에 대해 처리 영역 위에 **상황** 패널을 보입니다.
@@ -921,9 +918,7 @@ exemplar는 측정 표본 가운데 그 값을 낸 트레이스를 적은 것입
 
 ## 감사
 
-쓰기마다 성공과 실패 모두 그 액션의 행을 남깁니다. `dashboard.dashboard.create`, `.update`(저장과 JSON Patch), `.delete`, `.restore`, `.import`이고 메모에는 `dashboard.annotation.create`, `.delete`, 저장 보기에는 `dashboard.saved_view.create`, `.update`, `.delete`입니다. 행에는 대시보드의 이름, 제목, 폴더, 범위, 공개 범위, 버전, 패널 수가 있으며 질의나 글은 없습니다. 감사 저장소가 행을 받지 못하는 동안 쓰기는 503으로 거절합니다. 읽기, 내보내기, 검사, 미리 보기는 행을 남기지 않습니다. 승인한 AI 쓰기는 AI의 `ai.tool.*` 행이 더해집니다. 칸과 실패 코드는 [감사 로그 계획](audit-log-plan.md) §5-2에 있습니다.
-
-쓰기마다 성공과 실패 모두 그 액션의 행을 남깁니다. `dashboard.dashboard.create`, `.update`(저장과 JSON Patch), `.delete`, `.restore`, `.import`이고 메모에는 `dashboard.annotation.create`, `.delete`, AI 답 평가에는 `dashboard.ai_feedback.create`입니다. 행에는 대시보드의 이름, 제목, 폴더, 범위, 공개 범위, 버전, 패널 수가 있으며 질의나 글은 없습니다. 감사 저장소가 행을 받지 못하는 동안 쓰기는 503으로 거절합니다. 읽기, 내보내기, 검사, 미리 보기는 행을 남기지 않습니다. 승인한 AI 쓰기는 AI의 `ai.tool.*` 행이 더해집니다. 칸과 실패 코드는 [감사 로그 계획](audit-log-plan.md) §5-2에 있습니다.
+쓰기마다 성공과 실패 모두 그 액션의 행을 남깁니다. `dashboard.dashboard.create`, `.update`(저장과 JSON Patch), `.delete`, `.restore`, `.undelete`, `.import`, `.purge`(개수를 적은 행 하나), `.expire`(끝난 임시 대시보드)이고 메모에는 `dashboard.annotation.create`, `.delete`, 저장 보기에는 `dashboard.saved_view.create`, `.update`, `.delete`, 재생 목록에는 `dashboard.playlist.create`, `.update`, `.delete`, 라이브러리 패널에는 `dashboard.library_panel.create`, `.update`, `.delete`, `.connect`, `.disconnect`, AI 답 평가에는 `dashboard.ai_feedback.create`입니다. 대시보드 행에는 그 이름, 제목, 폴더, 범위, 공개 범위, 버전, 패널 수가 있으며 질의나 글은 없습니다. 감사 저장소가 행을 받지 못하는 동안 쓰기는 503으로 거절합니다. 읽기, 내보내기, 검사, 미리 보기는 행을 남기지 않습니다. 승인한 AI 쓰기는 AI의 `ai.tool.*` 행이 더해집니다. 칸과 실패 코드는 [감사 로그 계획](audit-log-plan.md) §5-2에 있습니다.
 
 ## 탭, 자동 격자, 표시 규칙, 반복, ad hoc 필터
 

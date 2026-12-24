@@ -382,3 +382,18 @@ func TestTheseTestsWriteTheMasksTheTextHas(t *testing.T) {
 		t.Errorf("the text shows %s", got)
 	}
 }
+
+// A line ending in a blank makes the marshaller write a long string in quotes, which is read and masked as YAML.
+func TestAFileInAQuotedValueKeepsWhatItHides(t *testing.T) {
+	file := "route: a \nreceivers:\n- name: a\n  webhook_configs:\n  - url: https://hook.fake.test/path/fake-one\n"
+	current := map[string]interface{}{"config": file}
+	shown := shownValues(current)
+	text, _ := shown["config"].(string)
+	if !strings.Contains(text, maskMark) || strings.Contains(text, "fake-one") {
+		t.Fatalf("shown: %q", text)
+	}
+	got, kept := keepMaskedValues(map[string]interface{}{"config": text}, current)
+	if got["config"] != file || kept.refusal() != nil || len(kept.changed) != 0 {
+		t.Fatalf("kept: %v %v %v", got, kept.refusal(), kept.changed)
+	}
+}

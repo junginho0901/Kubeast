@@ -63,7 +63,10 @@ func handleSilencesList(ctx context.Context, headers http.Header) (string, error
 		silences = silences[:silencesCap]
 	}
 	result["returned"], result["silences"] = len(silences), silences
-	return marshalOrdered(result, nil, []string{"silences"})
+	if ended, _ := reply["ended"].(map[string]interface{}); ended != nil && alertRouting() {
+		result["recently_ended"] = ended // its note, how many there were and the latest of them
+	}
+	return marshalOrdered(result, nil, []string{"silences", "recently_ended"})
 }
 
 // handleAlertsList lists the cluster's alerts (firing first, then by severity)

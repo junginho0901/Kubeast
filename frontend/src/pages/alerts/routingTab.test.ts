@@ -169,4 +169,13 @@ describe('the Routing tab', () => {
     expect(html).toContain('No silence covers these labels.')
     expect(html).toContain('No inhibit rule has target conditions these labels meet.')
   })
+  it('says how many alerts and silences there are when a test lists only some of them', () => {
+    const base: RoutingExplain = { labels: {}, matches: [], read_at: '2026-12-22T01:00:00Z', store: [{ fingerprint: 'f1', state: 'firing' }], silences: [{ id: 's1', state: 'active', matchers: [], endsAt: '2026-12-22T02:00:00Z' } as unknown as NonNullable<RoutingExplain['silences']>[number]] }
+    const view = (explain: RoutingExplain) => renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(ExplainView, { explain })))
+    const cut = view({ ...base, store_total: 12, store_states: { firing: 7, silenced: 5 }, silences_total: 25, silences_blocking: 22 })
+    expect(cut).toContain('12 alerts: 7 firing, 5 silenced. 1 shown.')
+    expect(cut).toContain('25 silences: 22 muting these labels now. 1 shown.')
+    const whole = view({ ...base, store_total: 1, store_states: { firing: 1 }, silences_total: 1, silences_blocking: 1 })
+    expect(whole).not.toContain('-count"')
+  })
 })
