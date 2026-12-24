@@ -54,6 +54,8 @@ interface Applied {
   filter: ProfileFilter
   a: { fromMs: number; toMs: number }
   b: { fromMs: number; toMs: number } | null
+  // the press asked for a second range and it was no range
+  bBad?: boolean
   // the second profile of a comparison of two values of one label (b is then the first range again); unset: the second range's
   bFilter?: ProfileFilter
   // the label and the two values that bFilter and filter were read with: what the screen and the chat say was compared
@@ -255,7 +257,7 @@ export default function ProfilesView() {
     const windows = runWindows({ range, tz: zone, compare, bFrom: bFromField.commit(), bTo: bToField.commit() }, now)
     if (!windows.a || bFromSkipped || bToSkipped) return
     setSandwich('')
-    setApplied({ nowMs: now, filter: filterNow(), a: windows.a, b: windows.b })
+    setApplied({ nowMs: now, filter: filterNow(), a: windows.a, b: windows.b, bBad: windows.bBad })
     if (labelText && labelPairs(labelText).bad.length === 0) addLabel()
   }
   // Split: one read of the profile by the chosen label over the first range (pressed, never on its own)
@@ -291,7 +293,7 @@ export default function ProfilesView() {
     setLabelText('')
   }
 
-  const bCompareBad = compare && !!applied && !applied.b
+  const bCompareBad = compare && !!applied?.bBad
   const failed = aRead.isError || bRead.isError
   const failure = profileFailure([aRead.error, bRead.error]) ?? ''
   const reading = aRead.isFetching || bRead.isFetching
@@ -321,7 +323,7 @@ export default function ProfilesView() {
   const answer: RenderAnswer | undefined = aRead.data
 
   return (
-    <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-6" data-testid="profiles-screen">
+    <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 pb-16" data-testid="profiles-screen">
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run() }}>
         {choices.length > 1 && (
           <div className="flex flex-col gap-1 text-xs font-semibold text-ink">
@@ -351,36 +353,36 @@ export default function ProfilesView() {
         </div>
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
           {t('dashboards.profiles.service')}
-          <input className={inputClass} value={service} maxLength={200} onChange={(e) => setService(e.target.value)} data-testid="profiles-service" />
+          <input className={`${inputClass} h-8`} value={service} maxLength={200} onChange={(e) => setService(e.target.value)} data-testid="profiles-service" />
         </label>
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
           {t('dashboards.profiles.pod')}
-          <input className={inputClass} value={pod} maxLength={200} onChange={(e) => setPod(e.target.value)} data-testid="profiles-pod" />
+          <input className={`${inputClass} h-8`} value={pod} maxLength={200} onChange={(e) => setPod(e.target.value)} data-testid="profiles-pod" />
         </label>
         <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
           {t('dashboards.profiles.label')}
-          <SuggestInput className={inputClass} aria-label={t('dashboards.profiles.label')} suggestions={suggestions} listTestId="profiles-label-options" value={labelText} maxLength={200} onChange={setLabelText} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) { e.preventDefault(); addLabel() } }} placeholder="name=value" data-testid="profiles-label" />
+          <SuggestInput className={`${inputClass} h-8`} aria-label={t('dashboards.profiles.label')} suggestions={suggestions} listTestId="profiles-label-options" value={labelText} maxLength={200} onChange={setLabelText} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) { e.preventDefault(); addLabel() } }} placeholder="name=value" data-testid="profiles-label" />
         </label>
-        <button type="button" className="btn-row" onClick={addLabel} data-testid="profiles-label-add">{t('dashboards.profiles.addLabel')}</button>
-        <button type="submit" className="btn btn-secondary" disabled={!chosenType || !resolved || bFromSkipped || bToSkipped} data-testid="profiles-run">{t('dashboards.profiles.run')}</button>
+        <button type="button" className="btn-row btn-field" onClick={addLabel} data-testid="profiles-label-add">{t('dashboards.profiles.addLabel')}</button>
+        <button type="submit" className="btn btn-primary h-8 py-0 text-sm" disabled={!chosenType || !resolved || bFromSkipped || bToSkipped} data-testid="profiles-run">{t('dashboards.profiles.run')}</button>
       </form>
       {labels.length > 0 && (
         <ul className="flex flex-wrap gap-2 text-xs" data-testid="profiles-labels">
-          {labels.map((l) => <li key={l}><button type="button" className="btn-row" onClick={() => setLabels(labels.filter((x) => x !== l))} aria-label={t('dashboards.profiles.removeLabel', { label: l })}>{l} ×</button></li>)}
+          {labels.map((l) => <li key={l}><button type="button" className="chip chip-small" onClick={() => setLabels(labels.filter((x) => x !== l))} aria-label={t('dashboards.profiles.removeLabel', { label: l })}>{l} ×</button></li>)}
         </ul>
       )}
       <section className="flex flex-wrap items-end gap-2 text-xs" aria-label={t('dashboards.profiles.presets.title')} data-testid="profiles-presets">
         <label className="flex flex-col gap-1 font-semibold text-ink">
           {t('dashboards.profiles.presets.name')}
-          <input className={inputClass} value={presetName} maxLength={FILTER_PRESET_NAME_MAX} onChange={(e) => setPresetName(e.target.value)} data-testid="profiles-preset-name" />
+          <input className={`${inputClass} h-8`} value={presetName} maxLength={FILTER_PRESET_NAME_MAX} onChange={(e) => setPresetName(e.target.value)} data-testid="profiles-preset-name" />
         </label>
-        <button type="button" className="btn-row" onClick={savePreset} data-testid="profiles-preset-save">{t('dashboards.profiles.presets.save')}</button>
+        <button type="button" className="btn-row btn-field" onClick={savePreset} data-testid="profiles-preset-save">{t('dashboards.profiles.presets.save')}</button>
         {presets.length > 0 && (
           <ul className="flex flex-wrap gap-2" data-testid="profiles-preset-list">
             {presets.map((p) => (
               <li key={p.name} className="flex items-center gap-1">
-                <button type="button" className="btn-row" title={[p.service && `service=${p.service}`, p.pod && `pod=${p.pod}`, ...p.labels].filter(Boolean).join(' · ')} onClick={() => applyPreset(p)} data-testid="profiles-preset-apply">{p.name}</button>
-                <button type="button" className="btn-row-danger" onClick={() => setPresets(deleteFilterPreset(personStorage, p.name))} aria-label={t('dashboards.profiles.presets.delete', { name: p.name })} data-testid="profiles-preset-delete">×</button>
+                <button type="button" className="btn-row btn-field" title={[p.service && `service=${p.service}`, p.pod && `pod=${p.pod}`, ...p.labels].filter(Boolean).join(' · ')} onClick={() => applyPreset(p)} data-testid="profiles-preset-apply">{p.name}</button>
+                <button type="button" className="btn-row-danger h-8" onClick={() => setPresets(deleteFilterPreset(personStorage, p.name))} aria-label={t('dashboards.profiles.presets.delete', { name: p.name })} data-testid="profiles-preset-delete">×</button>
               </li>
             ))}
           </ul>
@@ -399,8 +401,8 @@ export default function ProfilesView() {
               testId="profiles-split-by"
             />
           </div>
-          <button type="button" className="btn-row" disabled={!chosenType || !splitBy || !resolved} onClick={split} data-testid="profiles-split-run">{t('dashboards.profiles.split')}</button>
-          <button type="button" className="btn-row" disabled={!chosenType || !splitBy || picked.length !== 2 || !resolved} onClick={compareValues} data-testid="profiles-split-compare">{t('dashboards.profiles.compareValues')}</button>
+          <button type="button" className="btn-row btn-field" disabled={!chosenType || !splitBy || !resolved} onClick={split} data-testid="profiles-split-run">{t('dashboards.profiles.split')}</button>
+          <button type="button" className="btn-row btn-field" disabled={!chosenType || !splitBy || picked.length !== 2 || !resolved} onClick={compareValues} data-testid="profiles-split-compare">{t('dashboards.profiles.compareValues')}</button>
           {splitBy && picked.length !== 2 && <span className="text-slate-400" data-testid="profiles-pick-two">{t('dashboards.profiles.pickTwo')}</span>}
           {splitBy && picked.length > 0 && <span className="text-slate-400" data-testid="profiles-picked">{picked.map((v) => `${splitBy}=${v}`).join(' · ')}</span>}
         </div>
@@ -428,13 +430,13 @@ export default function ProfilesView() {
         )}
       </section>
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <fieldset className="flex items-center gap-1" data-testid="profiles-view">
+        <fieldset className="seg" data-testid="profiles-view">
           <legend className="sr-only">{t('dashboards.profiles.view')}</legend>
-          {(['table', 'flame', 'both'] as View[]).map((v) => <button key={v} type="button" className={view === v ? 'btn-row ring-1 ring-primary-500' : 'btn-row'} aria-pressed={view === v} onClick={() => setView(v)} data-testid={`profiles-view-${v}`}>{t(`dashboards.profiles.view_${v}`)}</button>)}
+          {(['table', 'flame', 'both'] as View[]).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`profiles-view-${v}`}>{t(`dashboards.profiles.view_${v}`)}</button>)}
         </fieldset>
-        <fieldset className="flex items-center gap-1" data-testid="profiles-value">
+        <fieldset className="seg" data-testid="profiles-value">
           <legend className="sr-only">{t('dashboards.profiles.value')}</legend>
-          {(['total', 'self'] as const).map((v) => <button key={v} type="button" className={valueMode === v ? 'btn-row ring-1 ring-primary-500' : 'btn-row'} aria-pressed={valueMode === v} onClick={() => setValueMode(v)} data-testid={`profiles-value-${v}`}>{t(`dashboards.profiles.value_${v}`)}</button>)}
+          {(['total', 'self'] as const).map((v) => <button key={v} type="button" aria-pressed={valueMode === v} onClick={() => setValueMode(v)} data-testid={`profiles-value-${v}`}>{t(`dashboards.profiles.value_${v}`)}</button>)}
         </fieldset>
         <Toggle on={inverted} onChange={setInverted} testId="profiles-invert">{t('dashboards.profiles.invert')}</Toggle>
         <Toggle on={grouped} onChange={setGrouped} testId="profiles-group">{t('dashboards.profiles.group')}</Toggle>
@@ -523,7 +525,7 @@ function FunctionTable({ rows, all, total, bRows, bTotal, units, mode, search, o
             const d = bRows ? (bTotal > 0 ? (b?.total ?? 0) / bTotal : 0) - (total > 0 ? r.total / total : 0) : 0
             return (
               <tr key={r.name} className={picked === r.name ? 'bg-slate-800/40' : undefined} data-testid="profiles-row">
-                <td className="py-1 pr-3"><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => onPick(r.name)} data-testid="profiles-pick">{r.name}</button></td>
+                <td className="py-1 pr-3"><button type="button" className="link-button min-h-6 text-left text-ink" onClick={() => onPick(r.name)} data-testid="profiles-pick">{r.name}</button></td>
                 <td className="py-1 pr-3 text-right tabular-nums">{unitText(r.self, units)} · {percent(r.self, total)}</td>
                 <td className="py-1 pr-3 text-right tabular-nums">{unitText(r.total, units)} · {percent(r.total, total)}</td>
                 {bRows && <td className="py-1 text-right tabular-nums">{d >= 0 ? '+' : ''}{(d * 100).toFixed(2)}</td>}

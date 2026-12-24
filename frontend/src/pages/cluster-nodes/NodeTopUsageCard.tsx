@@ -75,7 +75,7 @@ export default function NodeTopUsageCard({
                 key={node.name}
                 onClick={() => openDetail({ kind: 'Node', name: node.name })}
                 data-testid="node-top-usage"
-                className="block min-w-0 w-full text-left rounded-lg px-3 py-2 hover:bg-slate-700/50 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400"
+                className="list-row block min-w-0 py-2 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400"
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-ink">
                   <span className="min-w-0 font-medium break-all">#{index + 1} {node.name}</span>
@@ -86,7 +86,7 @@ export default function NodeTopUsageCard({
                     <span>CPU</span>
                     <span className="font-medium text-slate-200">{node.cpu_percent}</span>
                   </div>
-                  <div className="w-full h-2.5 bg-slate-700 rounded-full overflow-hidden">
+                  <div className="progress w-full h-2.5">
                     <div
                       className={`h-full rounded-full ${cpuPercent >= 80 ? 'bg-red-500' : cpuPercent >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                       style={{ width: `${Math.min(cpuPercent, 100)}%` }}
@@ -96,7 +96,7 @@ export default function NodeTopUsageCard({
                     <span>MEM</span>
                     <span className="font-medium text-slate-200">{node.memory_percent}</span>
                   </div>
-                  <div className="w-full h-2.5 bg-slate-700 rounded-full overflow-hidden">
+                  <div className="progress w-full h-2.5">
                     <div
                       className={`h-full rounded-full ${memPercent >= 80 ? 'bg-red-500' : memPercent >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                       style={{ width: `${Math.min(memPercent, 100)}%` }}

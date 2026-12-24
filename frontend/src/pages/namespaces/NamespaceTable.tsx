@@ -108,7 +108,7 @@ export default function NamespaceTable({
                         ? labelEntries.slice(0, 2).map(([k, v]) => (
                             <span
                               key={k}
-                              className="inline-block rounded-lg bg-slate-700/40 px-2 py-0.5 text-slate-300 truncate max-w-[160px]"
+                              className="badge badge-neutral inline-block bg-slate-700/40 px-2 py-0.5 font-normal text-slate-300 truncate max-w-[160px]"
                               title={`${k}=${v}`}
                             >
                               {`${k}=${v}`}

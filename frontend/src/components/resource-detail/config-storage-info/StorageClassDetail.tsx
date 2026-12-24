@@ -143,7 +143,7 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
         <InfoSection title="Mount options">
           <div className="flex flex-wrap gap-2">
             {mountOptions.map((opt, idx) => (
-              <span key={`${opt}-${idx}`} data-detail-tag="" className="text-xs max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-1">{String(opt)}</span>
+              <span key={`${opt}-${idx}`} data-detail-tag="" className="value-chip break-all">{String(opt)}</span>
             ))}
           </div>
         </InfoSection>

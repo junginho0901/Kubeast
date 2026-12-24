@@ -108,13 +108,13 @@ export function IssuesModal({
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="bg-slate-800 rounded-xl border border-hairline shadow-xl max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col"
+        className="dialog max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="max-h-[50%] overflow-y-auto p-5 border-b border-hairline shrink-0">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">{tr('dashboard.issues.title', 'Issues')}</h2>
+              <h2 className="dialog-title">{tr('dashboard.issues.title', 'Issues')}</h2>
               <p className="text-sm text-slate-400">
                 {tr(
                   'dashboard.issues.subtitle',
@@ -125,7 +125,7 @@ export function IssuesModal({
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-slate-700 rounded-lg transition-colors hit-area-40"
+              className="btn-icon hit-area-40"
               aria-label={tr('common.close', 'Close')}
             >
               <X className="w-5 h-5 text-slate-400" />
@@ -150,14 +150,14 @@ export function IssuesModal({
           </div>
 
           <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-stretch">
-            <div className="flex flex-wrap items-center justify-between gap-3 py-2 sm:w-72">
+            <div className="flex flex-wrap items-center justify-between gap-3 py-2 sm:shrink-0">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-slate-200">{tr('dashboard.issues.window', 'Events window')}</p>
                 <p className="text-xs text-slate-400">
                   {tr('dashboard.issues.windowHint', 'Warning events newer than this are attached to their object.')}
                 </p>
               </div>
-              <div className="flex items-center gap-1" role="group" aria-label={tr('dashboard.issues.window', 'Events window')}>
+              <div className="seg" role="group" aria-label={tr('dashboard.issues.window', 'Events window')}>
                 {windowOptions.map((m) => (
                   <button
                     key={m}
@@ -165,7 +165,6 @@ export function IssuesModal({
                     data-testid={`issues-window-${m}`}
                     aria-pressed={m === effectiveWindow}
                     onClick={() => setWindowMinutes(m === defaultWindowMinutes ? null : m)}
-                    className={`px-2 py-1 rounded text-xs font-medium transition-colors ${m === effectiveWindow ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
                   >
                     {windowLabel(m)}
                   </button>
@@ -189,13 +188,13 @@ export function IssuesModal({
                 type="checkbox"
                 checked={includeRestartHistory}
                 onChange={(e) => setIncludeRestartHistory(e.target.checked)}
-                className="h-4 w-4 rounded-sm border-slate-600 bg-slate-700 accent-primary-500 focus:ring-primary-500"
+                className="h-4 w-4"
               />
             </label>
           </div>
 
           {hasTopics && (
-            <div className="flex items-center gap-2 mb-3" role="group" aria-label={tr('dashboard.issues.groupBy', 'Group by')}>
+            <div className="seg mb-3" role="group" aria-label={tr('dashboard.issues.groupBy', 'Group by')}>
               <span className="text-xs text-slate-400">{tr('dashboard.issues.groupBy', 'Group by')}</span>
               {(['kind', 'topic'] as const).map((g) => (
                 <button
@@ -204,7 +203,6 @@ export function IssuesModal({
                   data-testid={`issues-group-${g}`}
                   aria-pressed={groupBy === g}
                   onClick={() => setGroupBy(g)}
-                  className={`px-2 py-1 rounded text-xs font-medium transition-colors ${groupBy === g ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
                 >
                   {g === 'kind' ? 'Kind' : 'Topic'}
                 </button>
@@ -219,12 +217,12 @@ export function IssuesModal({
               placeholder={tr('dashboard.issues.searchPlaceholder', 'Search issues (name/namespace/kind/severity/message)...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-10 pl-10 pr-10 bg-slate-900 text-sm text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors"
+              className="field w-full pl-10 pr-10"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-slate-600 rounded-sm transition-colors"
+                className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
                 aria-label={tr('common.clearSearch', 'Clear the search')}
               >
                 <X className="w-4 h-4 text-slate-400" />
@@ -249,7 +247,7 @@ export function IssuesModal({
             // a search that kept none of them is not a cluster without issues: no green check
             <div className="flex flex-col items-center justify-center h-full min-h-[240px]" data-testid="issues-no-search-results">
               <p className="text-slate-300 font-medium">{tr('common.noSearchResults', 'No results found.')}</p>
-              <button type="button" onClick={() => setSearchQuery('')} className="mt-2 text-sm text-primary-400 hover:underline">
+              <button type="button" onClick={() => setSearchQuery('')} className="btn btn-ghost btn-small mt-2">
                 {tr('common.clearSearch', 'Clear the search')}
               </button>
             </div>
@@ -272,7 +270,7 @@ export function IssuesModal({
                         {tr('dashboard.issues.count', '{{count}}', { count: kindTotal })}
                       </span>
                     </div>
-                    <div className="divide-y divide-slate-700 rounded-lg border border-slate-700 overflow-hidden">
+                    <div className="box divide-y divide-hairline overflow-hidden">
                       {items.map((issue) => {
                         const openable = !NO_DRAWER_KINDS.has(issue.kind)
                         return (

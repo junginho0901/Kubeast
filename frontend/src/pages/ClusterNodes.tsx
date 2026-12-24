@@ -157,11 +157,11 @@ export default function ClusterNodes() {
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('nodes.title', 'Nodes')}</h1>
-          <p className="mt-2 text-slate-400">{tr('nodes.subtitle', 'Inspect cluster node status and capacity.')}</p>
+          <p className="mt-1 text-sm text-slate-400">{tr('nodes.subtitle', 'Inspect cluster node status and capacity.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
@@ -179,7 +179,7 @@ export default function ClusterNodes() {
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('nodes.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('nodes.refresh', 'Refresh')}
@@ -190,13 +190,13 @@ export default function ClusterNodes() {
       <RefreshFailure failure={refreshFailure} />
 
       <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <input
           type="text"
           placeholder={tr('nodes.searchPlaceholder', 'Search nodes by name...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-10 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field w-full pl-10 pr-4"
         />
       </div>
 

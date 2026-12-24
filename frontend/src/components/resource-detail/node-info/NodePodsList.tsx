@@ -42,7 +42,7 @@ export default function NodePodsList({
           value={podFilter}
           onChange={e => setPodFilter(e.target.value)}
           placeholder={dl('Filter...')}
-          className="h-8 bg-slate-800 border border-control rounded-lg px-2 text-xs text-slate-200 placeholder:text-slate-500 w-36"
+          className="field h-8 px-2 text-xs w-36"
         />
       }
     >
@@ -80,8 +80,8 @@ export default function NodePodsList({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 pt-1 border-t border-slate-800 mt-2">
         <span>{filteredPods.length === 0 ? <Tx>None</Tx> : `${(podPage - 1) * pageSize + 1}-${Math.min(podPage * pageSize, filteredPods.length)} / ${filteredPods.length}`}</span>
         <div className="flex gap-2">
-          <button onClick={() => setPodPage(p => Math.max(1, p - 1))} disabled={podPage === 1} className="px-2 py-1 rounded-lg border border-control disabled:opacity-40"><Tx>Prev</Tx></button>
-          <button onClick={() => setPodPage(p => Math.min(totalPages, p + 1))} disabled={podPage >= totalPages} className="px-2 py-1 rounded-lg border border-control disabled:opacity-40"><Tx>Next</Tx></button>
+          <button onClick={() => setPodPage(p => Math.max(1, p - 1))} disabled={podPage === 1} className="btn-row px-2 py-1"><Tx>Prev</Tx></button>
+          <button onClick={() => setPodPage(p => Math.min(totalPages, p + 1))} disabled={podPage >= totalPages} className="btn-row px-2 py-1"><Tx>Next</Tx></button>
         </div>
       </div>
       </>)}

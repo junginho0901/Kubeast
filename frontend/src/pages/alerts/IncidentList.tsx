@@ -95,7 +95,7 @@ function IncidentRow({ item, open, onToggle, siblings, onOpenAlert, onChanged, t
           <span className="block truncate font-medium text-ink" title={item.title}>{item.title || '-'}</span>
           {item.state === 'resolved' && <span className="text-xs text-slate-400">{tr('alertIncidents.closed', 'Closed')}</span>}
           {item.suggested_count > 0 && (
-            <span className="ml-2 rounded-full border border-amber-800/60 bg-amber-900/30 px-1.5 py-0.5 text-xs text-amber-300" data-testid="incident-suggested-chip">
+            <span className="badge badge-warning ml-2" data-testid="incident-suggested-chip">
               {tr('alertIncidents.suggestedChip', '{{count}} suggested', { count: item.suggested_count })}
             </span>
           )}
@@ -153,7 +153,7 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
   const busy = member.isPending || close.isPending || merge.isPending || investigate.isPending
   const alertLine = (a: AlertInboxItem, actions: React.ReactNode) => (
     <li key={a.id} className="flex items-center gap-3 py-1" data-testid={`incident-alert-${a.id}`}>
-      <button type="button" onClick={() => onOpenAlert(a.id)} className="min-w-0 flex-1 truncate text-left text-primary-300 hover:underline" title={a.alertname}>
+      <button type="button" onClick={() => onOpenAlert(a.id)} className="min-w-0 flex-1 truncate text-left link-button" title={a.alertname}>
         {a.alertname || '-'}{a.namespace ? ` · ${a.namespace}` : ''}
       </button>
       <span className={`text-xs ${severityClass[a.severity] ?? 'text-slate-400'}`}>{a.severity || '-'}</span>

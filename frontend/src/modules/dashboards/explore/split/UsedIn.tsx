@@ -48,7 +48,7 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
         <ul className="flex flex-col gap-0.5" aria-label={t('dashboards.explore.usedIn.list')} data-testid="explore-used-in-list">
           {state.items.map((p) => (
             <li key={`${p.dashboard_id}/${p.panel}`}>
-              <Link to={panelHref(p)} className="text-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400" data-testid="explore-used-in-link">
+              <Link to={panelHref(p)} className="link-button text-sm" data-testid="explore-used-in-link">
                 {p.dashboard_title} · {p.panel_title || p.panel}
               </Link>
             </li>

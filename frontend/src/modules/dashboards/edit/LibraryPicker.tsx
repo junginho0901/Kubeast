@@ -69,10 +69,10 @@ export default function LibraryPicker({ onPick, onClose }: Props) {
         {error && <p role="alert" className="text-xs text-notice-text-failed" data-testid="library-error">{error}</p>}
         {list.isLoading && <p className="text-xs text-slate-400">{t('dashboards.library.loading')}</p>}
         {list.isError && <p role="alert" className="text-xs text-notice-text-failed">{t('dashboards.library.failed', { reason: errorText(list.error) })}</p>}
-        {list.data && list.data.items.length === 0 && <p className="text-sm text-slate-400" data-testid="library-none">{t('dashboards.library.none')}</p>}
+        {list.data && list.data.items.length === 0 && <p className="state" data-testid="library-none">{t('dashboards.library.none')}</p>}
         <ul className="flex flex-col gap-2">
           {list.data?.items.map((row) => (
-            <li key={row.id} className="rounded-lg border border-hairline bg-slate-800 p-2" data-testid="library-row">
+            <li key={row.id} className="card p-2!" data-testid="library-row">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{row.name}</p>
@@ -81,7 +81,7 @@ export default function LibraryPicker({ onPick, onClose }: Props) {
                 {row.uses > 0 && (
                   <button type="button" className="btn-row" onClick={() => setOpen(open === row.id ? null : row.id)} aria-expanded={open === row.id}>{t('dashboards.library.usedBy')}</button>
                 )}
-                <button type="button" className="btn btn-primary text-xs" onClick={() => void pick(row)} disabled={busy !== ''} data-testid="library-use">{t('dashboards.library.use')}</button>
+                <button type="button" className="btn-row" onClick={() => void pick(row)} disabled={busy !== ''} data-testid="library-use">{t('dashboards.library.use')}</button>
                 <button type="button" className="btn-row-danger" onClick={() => void remove(row)} disabled={busy !== ''} data-testid="library-delete">{t('dashboards.library.delete')}</button>
               </div>
               {open === row.id && uses.data && (

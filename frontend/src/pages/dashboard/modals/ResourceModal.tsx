@@ -109,7 +109,7 @@ export function ResourceModal({
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="bg-slate-800 rounded-xl border border-hairline shadow-xl max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col [&_h3]:break-all"
+        className="dialog max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col [&_h3]:break-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 모달 헤더 */}
@@ -122,7 +122,7 @@ export function ResourceModal({
                 </div>
               )}
               <div>
-                <h2 className="text-lg font-semibold text-ink">
+                <h2 className="dialog-title">
                   {selectedStat?.name || selectedResourceType}
                 </h2>
                 {!failure && (
@@ -139,7 +139,7 @@ export function ResourceModal({
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-slate-700 rounded-lg transition-colors hit-area-40"
+              className="btn-icon hit-area-40"
               aria-label={tr('common.close', 'Close')}
             >
               <X className="w-5 h-5 text-slate-400" />
@@ -153,12 +153,12 @@ export function ResourceModal({
               placeholder={tr('dashboard.resourceModal.searchPlaceholder', 'Search...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-10 pl-10 pr-10 bg-slate-900 text-sm text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors"
+              className="field w-full pl-10 pr-10"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-slate-600 rounded-sm transition-colors"
+                className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
                 aria-label={tr('common.clearSearch', 'Clear the search')}
               >
                 <X className="w-4 h-4 text-slate-400" />
@@ -175,7 +175,7 @@ export function ResourceModal({
               <p className="text-slate-400">{tr('dashboard.loading', 'Loading data...')}</p>
             </div>
           ) : failure ? (
-            <div className="text-center py-12">
+            <div className="state py-12">
               <p role="alert" className="text-red-400 break-words" data-testid={failure.refused ? 'resource-modal-refused' : 'resource-modal-read-failed'}>
                 {failureLine}
               </p>
@@ -189,7 +189,7 @@ export function ResourceModal({
                       <div
                         key={ns.name}
                         {...openOnPress(() => openDetail({ kind: 'Namespace', name: ns.name }), { button: true })}
-                        className="p-3 border-b border-hairline hover:bg-slate-700/50 transition-colors cursor-pointer break-words"
+                        className="list-row block border-b border-hairline cursor-pointer break-words"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -210,7 +210,7 @@ export function ResourceModal({
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {searchQuery
                           ? tr('common.noSearchResults', 'No results found.')
@@ -231,7 +231,7 @@ export function ResourceModal({
                         <div
                           key={`${pod.namespace}-${pod.name}`}
                           {...openOnPress(() => openDetail({ kind: 'Pod', name: pod.name, namespace: pod.namespace }), { button: true })}
-                          className="p-3 border-b border-hairline hover:bg-slate-700/50 transition-colors cursor-pointer break-words"
+                          className="list-row block border-b border-hairline cursor-pointer break-words"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="min-w-0 flex-1 flex items-center gap-3">
@@ -264,7 +264,7 @@ export function ResourceModal({
                       )
                     })
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {searchQuery
                           ? tr('common.noSearchResults', 'No results found.')
@@ -282,7 +282,7 @@ export function ResourceModal({
                       <div
                         key={`${svc.namespace}-${svc.name}`}
                         {...openOnPress(() => openDetail({ kind: 'Service', name: svc.name, namespace: svc.namespace }), { button: true })}
-                        className="p-3 border-b border-hairline hover:bg-slate-700/50 transition-colors cursor-pointer break-words"
+                        className="list-row block border-b border-hairline cursor-pointer break-words"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -296,7 +296,7 @@ export function ResourceModal({
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {searchQuery
                           ? tr('common.noSearchResults', 'No results found.')
@@ -314,7 +314,7 @@ export function ResourceModal({
                       <div
                         key={`${deploy.namespace}-${deploy.name}`}
                         {...openOnPress(() => openDetail({ kind: 'Deployment', name: deploy.name, namespace: deploy.namespace }), { button: true })}
-                        className="p-3 border-b border-hairline hover:bg-slate-700/50 transition-colors cursor-pointer break-words"
+                        className="list-row block border-b border-hairline cursor-pointer break-words"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -331,7 +331,7 @@ export function ResourceModal({
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {searchQuery
                           ? tr('common.noSearchResults', 'No results found.')
@@ -349,7 +349,7 @@ export function ResourceModal({
                       <div
                         key={`${pvc.namespace}-${pvc.name}`}
                         {...openOnPress(() => openDetail({ kind: 'PersistentVolumeClaim', name: pvc.name, namespace: pvc.namespace }), { button: true })}
-                        className="p-3 border-b border-hairline hover:bg-slate-700/50 transition-colors cursor-pointer break-words"
+                        className="list-row block border-b border-hairline cursor-pointer break-words"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -366,7 +366,7 @@ export function ResourceModal({
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {searchQuery
                           ? tr('common.noSearchResults', 'No results found.')
@@ -384,7 +384,7 @@ export function ResourceModal({
                       <div
                         key={node.name}
                         {...openOnPress(() => openDetail({ kind: 'Node', name: node.name }), { button: true })}
-                        className="p-3 border-b border-hairline hover:bg-slate-700/50 transition-colors cursor-pointer break-words"
+                        className="list-row block border-b border-hairline cursor-pointer break-words"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -404,7 +404,7 @@ export function ResourceModal({
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {searchQuery
                           ? tr('common.noSearchResults', 'No results found.')

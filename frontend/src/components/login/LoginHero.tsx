@@ -18,7 +18,8 @@ import {
   type Intro,
   type PlacedWord,
 } from '@/utils/particles'
-import { LOGIN_AMBIENT, LOGIN_WORDS } from './features'
+import { LOGIN_WORDS } from './features'
+import { accentColor, brandIcon, useColorMode } from '@/utils/colorMode'
 
 // How far the nearest and farthest layers move with the pointer, CSS px.
 const PARALLAX = 16
@@ -31,9 +32,21 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 
 type Area = { x: number; y: number; w: number; h: number }
 
+// The dots' gradient in a mode with an accent, from its variables; without one, utils/particles' own.
+function accentStops() {
+  const names = ['--acc-particle', '--acc-solid', '--acc-solid-pressed'] as const
+  // the built stylesheet may write #ff6600 as #f60
+  const colors = names.map((n) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(accentColor(n))?.[1].replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3'))
+  if (colors.some((c) => !c)) return undefined
+  return colors.map((c, i): [number, [number, number, number]] => [i / 2, [0, 2, 4].map((j) => parseInt(c!.slice(j, j + 2), 16)) as [number, number, number]])
+}
+
 // Draw /icon.svg on a hidden canvas and turn its pixels into dots, each with its way in (from anywhere in
 // the area) if there is one.
 function loadDots(size: number, cx: number, cy: number, area: Area | null): Promise<Dot[]> {
+  // light ground: the face stays white, as in the icon, and the blue around it is filled in so it reads
+  const light = document.documentElement.dataset.colorMode === 'light'
+  const stops = accentStops()
   return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {
@@ -47,10 +60,22 @@ function loadDots(size: number, cx: number, cy: number, area: Area | null): Prom
       const rand = seeded(42)
       const introRand = seeded(5)
       const samples = sampleImage(ctx.getImageData(0, 0, size, size).data, size, size, step, rand, 0.3)
+      // sampleImage leaves the dark eyes and nose out: a dark ground shows them as holes, a light one needs
+      // dots. The three triangles of icon.svg, in its 64-unit box.
+      for (const [ax, ay, bx, by, qx, qy] of light ? [[20.5, 34, 28, 36, 23, 39], [43.5, 34, 36, 36, 41, 39], [28, 44.5, 36, 44.5, 32, 49]] : []) {
+        for (let a = 0; a <= 7; a++) {
+          for (let b = 0; a + b <= 7; b++) {
+            const x = ((ax + ((bx - ax) * a + (qx - ax) * b) / 7) * size) / 64
+            const y = ((ay + ((by - ay) * a + (qy - ay) * b) / 7) * size) / 64
+            samples.push({ x, y, white: false, edge: false, feature: true } as (typeof samples)[number])
+          }
+        }
+      }
       const dots = samples.map((s): Dot => {
         const hx = cx - size / 2 + s.x
         const hy = cy - size / 2 + s.y
         const big = rand() < 0.08
+        const feature = 'feature' in s
         const intro = area ? makeIntro(hx, hy, area, introRand, DOT_TIMING) : undefined
         return {
           hx,
@@ -60,28 +85,29 @@ function loadDots(size: number, cx: number, cy: number, area: Area | null): Prom
           intro,
           vx: 0,
           vy: 0,
-          radius: (big ? 1.9 + rand() * 0.9 : 0.8 + rand() * 0.9) * (s.edge ? 1.15 : 1) * (step / 4.5),
-          color: dotColor(s, size, rand),
+          radius: (big ? 1.9 + rand() * 0.9 : 0.8 + rand() * 0.9) * (s.edge ? 1.15 : 1) * (step / 4.5) * (feature ? 1 : light && !s.white ? 1.5 : 1),
+          color: feature ? 'rgb(15,23,42)' : light && s.white ? (rand(), 'rgb(255,255,255)') : dotColor(s, size, rand, stops),
           // the face bright, the outline brighter still, the body's inside a little dimmer: the icon reads
-          alpha: s.edge ? 1 : s.white ? 0.95 : 0.62 + rand() * 0.3,
+          alpha: light ? 1 : s.edge ? 1 : s.white ? 0.95 : 0.62 + rand() * 0.3,
           phase: rand() * Math.PI * 2,
         }
       })
       resolve(dots)
     }
     img.onerror = () => resolve([])
-    img.src = '/icon.svg'
+    img.src = brandIcon()
   })
 }
 
 export function LoginHero() {
   const { t } = useTranslation()
+  const colorMode = useColorMode()
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pointer = useRef<{ x: number; y: number } | null>(null)
   const [box, setBox] = useState<{ w: number; h: number } | null>(null)
-  // near: the features, in front of the logo; far: the Kubernetes names behind it
-  const [layers, setLayers] = useState<{ near: PlacedWord[]; far: PlacedWord[] }>({ near: [], far: [] })
+  // the features, around the logo
+  const [words, setWords] = useState<PlacedWord[]>([])
   const wordEls = useRef(new Map<string, HTMLElement>())
   const glowRef = useRef<HTMLDivElement>(null)
   // The way in plays once per page: the names and the glow stay hidden until it starts.
@@ -125,9 +151,8 @@ export function LoginHero() {
     const cy = box.h / 2
     const logo = { cx, cy, r: size * 0.52 }
     const near = scatterWords(LOGIN_WORDS, box, logo, { seed: 7, depth: [0.55, 1], fontSize: [10.5, 16.5], opacity: [0.45, 0.95], avoidLogo: true })
-    const far = scatterWords(LOGIN_AMBIENT, box, logo, { seed: 13, depth: [0, 0.4], fontSize: [9.5, 12.5], opacity: [0.22, 0.5], avoidLogo: false, avoid: near })
-    setLayers({ near, far })
-    const placed = [...near, ...far]
+    setWords(near)
+    const placed = near
     const dust = makeDust(Math.round((box.w * box.h) / 2600), box)
 
     const still = reducedMotion()
@@ -193,10 +218,11 @@ export function LoginHero() {
       eased.y += (target.y - eased.y) * 0.06
 
       // Specks at their depths, shifting with the pointer.
+      const speck = accentColor('--acc-particle') || '#bae6fd'
       for (const s of dust) {
         const { dx, dy } = parallax(s.z, eased.x, eased.y, PARALLAX)
         ctx.globalAlpha = dawn * s.alpha * (still ? 1 : 0.6 + 0.4 * Math.sin(time * 0.0015 + s.phase))
-        ctx.fillStyle = '#bae6fd'
+        ctx.fillStyle = speck
         ctx.beginPath()
         ctx.arc(s.x + dx, s.y + dy, s.radius, 0, Math.PI * 2)
         ctx.fill()
@@ -320,14 +346,14 @@ export function LoginHero() {
       window.removeEventListener('resize', fit)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [box])
+  }, [box, colorMode])
 
   const onMove = (e: React.PointerEvent) => {
     const r = boxRef.current?.getBoundingClientRect()
     if (r) pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top }
   }
 
-  const text = new Map([...LOGIN_WORDS, ...LOGIN_AMBIENT].map((f) => [f.id, f.text]))
+  const text = new Map(LOGIN_WORDS.map((f) => [f.id, f.text]))
   const keep = (id: string) => (el: HTMLElement | null) => {
     if (el) wordEls.current.set(id, el)
     else wordEls.current.delete(id)
@@ -346,38 +372,11 @@ export function LoginHero() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(14,165,233,0.22),rgba(99,102,241,0.10)_32%,rgba(2,6,23,0)_62%)]"
         style={{ opacity: entering ? 0 : undefined }}
       />
-      {/* The far layer sits behind the logo: small, dim, a little soft — on hover it comes into focus, less
-          than the near layer. */}
-      {layers.far.map((w) => (
-        <span
-          key={w.id}
-          ref={keep(w.id)}
-          className="absolute whitespace-nowrap will-change-transform"
-          style={{ left: w.x, top: w.y, opacity: entering ? 0 : undefined }}
-          aria-hidden="true"
-        >
-          <span
-            className="inline-block cursor-default text-sky-100 transition-[scale,opacity,filter] duration-500 ease-in-out [opacity:var(--o)] [filter:var(--blur)] hover:scale-[1.08] hover:[opacity:var(--o-hover)] hover:[filter:blur(0)]"
-            style={
-              {
-                fontSize: w.fontSize,
-                lineHeight: 1.3,
-                '--o': w.opacity,
-                '--o-hover': Math.min(0.8, w.opacity + 0.3),
-                '--blur': `blur(${((0.4 - w.z) * 1.5).toFixed(2)}px)`,
-              } as React.CSSProperties
-            }
-            data-testid="login-ambient"
-          >
-            {text.get(w.id)}
-          </span>
-        </span>
-      ))}
       {/* The whole window, under the sign-in box (z-0 against its z-10). The pointer is read on the box, so
           the canvas lets it through to the words behind and to the page. */}
       <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-0 h-full w-full" aria-hidden="true" data-testid="login-particles" />
       {/* The features in front: on hover a little larger and brighter. */}
-      {layers.near.map((w) => (
+      {words.map((w) => (
         <span
           key={w.id}
           ref={keep(w.id)}

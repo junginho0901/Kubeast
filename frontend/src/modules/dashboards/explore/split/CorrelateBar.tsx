@@ -47,7 +47,7 @@ export default function CorrelateBar({ result, store, offered, onPick }: Props) 
         <ul className="flex flex-col gap-1" aria-label={t('dashboards.explore.correlate.choices')} data-testid="explore-correlate-choices">
           {choices.map((c) => (
             <li key={`${c.store}:${c.expr}`}>
-              <button type="button" className="btn-row w-full text-left" onClick={() => { onPick(c); setOpen(null) }} data-testid="explore-correlate-pick">
+              <button type="button" className="list-row gap-2 px-2 py-1.5" onClick={() => { onPick(c); setOpen(null) }} data-testid="explore-correlate-pick">
                 <span className="text-xs text-slate-400">{t(STORE_NAME[c.store])}</span> <code className="break-all text-xs">{c.expr}</code>
               </button>
             </li>

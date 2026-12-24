@@ -28,17 +28,17 @@ export default function GrafanaLinkPage() {
   const state = found.isError ? (unreadableState((found.error as { response?: { status?: number } } | null)?.response?.status) === 'refused' ? 'refused' : 'failed') : picked && 'choose' in picked ? 'choose' : goPath ? null : 'not_found'
   const reason = found.isError ? errorText(found.error) : ''
   useAIContext(!found.isPending && state ? grafanaLinkLayer(uid, state, reason, picked && 'choose' in picked ? picked.choose.length : 0) : null, [uid, found.isPending, state, reason, picked && 'choose' in picked ? picked.choose.length : 0])
-  if (found.isPending) return <p className="p-6 text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
-  if (found.isError) return <p className="p-6 text-sm text-notice-text-failed" role="status" data-testid="dashboard-grafana-link-failed">{t('dashboards.view.linkedLookupFailed', { reason })}</p>
+  if (found.isPending) return <p className="text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
+  if (found.isError) return <p className="text-sm text-notice-text-failed" role="status" data-testid="dashboard-grafana-link-failed">{t('dashboards.view.linkedLookupFailed', { reason })}</p>
   if (goPath) return <Navigate to={goPath} replace />
   if (picked && 'choose' in picked) {
     return (
-      <div className="flex flex-col gap-2 p-6 text-sm" data-testid="dashboard-grafana-link-choose">
+      <div className="flex flex-col gap-2 text-sm" data-testid="dashboard-grafana-link-choose">
         <p className="text-ink">{t('dashboards.view.linkedChoose')}</p>
         <ul className="flex flex-col gap-1">
           {picked.choose.map((d) => (
             <li key={d.id}>
-              <RouterLink to={storedDashboardPath(d.id, query) ?? `/dashboards/${d.id}`} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400" data-testid="dashboard-grafana-link-choice">{d.title}</RouterLink>
+              <RouterLink to={storedDashboardPath(d.id, query) ?? `/dashboards/${d.id}`} className="link-button" data-testid="dashboard-grafana-link-choice">{d.title}</RouterLink>
               <span className="text-xs text-slate-400"> · {d.scope.cluster} · {formatTime(d.updated_at)}</span>
             </li>
           ))}
@@ -46,5 +46,5 @@ export default function GrafanaLinkPage() {
       </div>
     )
   }
-  return <p className="p-6 text-sm text-notice-text-failed" role="status" data-testid="dashboard-grafana-link-missing">{t('dashboards.view.linkedNotFound')}</p>
+  return <p className="text-sm text-notice-text-failed" role="status" data-testid="dashboard-grafana-link-missing">{t('dashboards.view.linkedNotFound')}</p>
 }

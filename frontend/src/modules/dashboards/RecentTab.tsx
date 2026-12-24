@@ -16,7 +16,7 @@ export default function RecentTab() {
   const recent = useQuery({ queryKey: ['dashboards', 'recent'], queryFn: ({ signal }) => starsApi.recent(signal), retry: false, staleTime: 15_000 })
   const items = recent.data?.items ?? []
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800" data-testid="dashboards-recent-tab">
+    <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!" data-testid="dashboards-recent-tab">
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full text-sm" data-testid="dashboards-recent-table">
           <thead className="bg-slate-800 text-slate-400">
@@ -31,7 +31,7 @@ export default function RecentTab() {
             {items.map((d) => (
               <tr key={d.id} className="border-t border-slate-700 text-slate-100" data-testid="dashboards-recent-row">
                 <td className="px-4 py-3 font-medium">
-                  <Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{d.title}</Link>
+                  <Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="link-button">{d.title}</Link>
                 </td>
                 <td className="px-4 py-3 text-slate-400">{d.folder || '-'}</td>
                 <td className="px-4 py-3 text-slate-400">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>

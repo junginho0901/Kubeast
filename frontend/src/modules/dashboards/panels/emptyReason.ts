@@ -9,7 +9,7 @@ export const sentCount = (requests: PanelRequest[]): number => requests.filter((
 /** Series came back and every value in them is empty: the line is there, nothing on it. */
 export function allValuesEmpty(result: PanelResult | null | undefined): boolean {
   const frames = result?.frames ?? []
-  return frames.length > 0 && frames.every((f) => f.text === undefined && f.values.every((v) => v === null || v === undefined || Number.isNaN(v)))
+  return frames.length > 0 && frames.every((f) => f.text === undefined && !f.histograms?.length && f.values.every((v) => v === null || v === undefined || Number.isNaN(v)))
 }
 
 /** A 32-hex trace ID or a trace_id field in a log query: the lines were asked for by a trace. */

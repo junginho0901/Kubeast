@@ -201,7 +201,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('resourceClaimsPage.title', 'ResourceClaims')}</h1>
@@ -223,7 +223,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('resourceClaimsPage.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('resourceClaimsPage.refresh', 'Refresh')}
@@ -245,19 +245,19 @@ spec:
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+        <div data-list-summary-card="" className="stat">
           <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceClaimsPage.stats.total', 'Total')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.total}</p>
         </div>
-        <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+        <div data-list-summary-card="" className="stat">
           <p className="text-xs leading-4 break-words text-emerald-300">{tr('resourceClaimsPage.stats.allocated', 'Allocated')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.allocated}</p>
         </div>
-        <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+        <div data-list-summary-card="" className="stat">
           <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceClaimsPage.stats.reserved', 'Reserved')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.reserved}</p>
         </div>
-        <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+        <div data-list-summary-card="" className="stat">
           <p className="text-xs leading-4 break-words text-amber-300">{tr('resourceClaimsPage.stats.pending', 'Pending')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.pending}</p>
         </div>

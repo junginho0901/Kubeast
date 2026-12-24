@@ -45,14 +45,14 @@ export default function TrashTab() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="trash-tab">
       <p className="text-sm text-slate-400" data-testid="trash-note">{t('dashboards.trash.note', { days: list.data?.keep_days ?? 30 })}</p>
-      {failure && <p role="alert" className="text-sm text-notice-text-error" data-testid="trash-failure">{failure}</p>}
+      {failure && <p role="alert" className="text-sm text-notice-text-failed" data-testid="trash-failure">{failure}</p>}
       {restored && (
         <p role="status" className="text-sm text-slate-200" data-testid="trash-restored">
           {t('dashboards.trash.restored', { title: restored.title })}{' '}
-          {restored.id && <Link to={`/dashboards/${encodeURIComponent(restored.id)}`} className="rounded-sm text-primary-400 hover:underline">{t('dashboards.trash.open')}</Link>}
+          {restored.id && <Link to={`/dashboards/${encodeURIComponent(restored.id)}`} className="link-button">{t('dashboards.trash.open')}</Link>}
         </p>
       )}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
         <div className="relative min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm" data-testid="trash-table">
             <thead className="bg-slate-800 text-slate-400">

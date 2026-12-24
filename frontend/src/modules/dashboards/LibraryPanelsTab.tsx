@@ -42,19 +42,19 @@ export default function LibraryPanelsTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="library-panels-tab">
-      <div className="relative min-w-64 shrink-0">
-        <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+      <div className="search-field min-w-64 shrink-0">
+        <Search aria-hidden />
         <input
           type="search"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           placeholder={t('dashboards.libraryList.search')}
           aria-label={t('dashboards.libraryList.search')}
-          className="h-10 w-full rounded-lg border border-control bg-slate-700 pl-10 pr-4 text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+          className="field h-9"
           data-testid="library-panels-search"
         />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
         <div className="relative min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm" data-testid="library-panels-table">
             <thead className="bg-slate-800 text-slate-400">
@@ -95,7 +95,7 @@ export default function LibraryPanelsTab() {
                             <ul className="flex flex-col gap-1">
                               {uses.data?.items.map((u) => (
                                 <li key={`${u.dashboard_id}/${u.panel}`}>
-                                  <Link to={`/dashboards/${encodeURIComponent(u.dashboard_id)}`} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{u.title}</Link>
+                                  <Link to={`/dashboards/${encodeURIComponent(u.dashboard_id)}`} className="link-button">{u.title}</Link>
                                   {u.folder ? <span className="text-slate-400"> · {u.folder}</span> : null}
                                 </li>
                               ))}
@@ -120,7 +120,7 @@ export default function LibraryPanelsTab() {
           </table>
         </div>
         {list.data?.more && <p className="border-t border-hairline px-4 py-2 text-xs text-slate-400" data-testid="library-panels-more">{t('dashboards.libraryList.more', { rows: items.length.toLocaleString() })}</p>}
-        <ListPager currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={ROWS} showPageSize={false} onPageChange={setPage} testId="library-panels-pager" />
+        <ListPager currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={ROWS} showPageSize={false} endsPage onPageChange={setPage} testId="library-panels-pager" />
       </div>
     </div>
   )

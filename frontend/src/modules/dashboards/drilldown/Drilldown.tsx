@@ -45,7 +45,7 @@ export default function Drilldown({ screen }: { screen: Screen }) {
   }
   return (
     <section className="w-full" aria-label={t('dashboards.signal.drilldown.title')} data-testid="drilldown">
-      <button type="button" className="btn-row flex h-8 items-center gap-2" aria-expanded={open} onClick={toggle} data-testid="drilldown-toggle">
+      <button type="button" className="btn-row flex h-8 items-center gap-2" aria-expanded={open} data-on={open} onClick={toggle} data-testid="drilldown-toggle">
         <Layers aria-hidden className="h-4 w-4" />
         {t(open ? 'dashboards.signal.drilldown.close' : 'dashboards.signal.drilldown.open')}
       </button>
@@ -88,9 +88,9 @@ function DrilldownBody({ screen, nowMs, onRefresh }: { screen: Screen; nowMs: nu
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(draft) }}>
             <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold text-ink">
               {t(`dashboards.signal.drilldown.${screen}Subject`)}
-              <input type="text" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} className={inputClass} data-testid="drilldown-subject" />
+              <input type="text" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} className={`${inputClass} h-8`} data-testid="drilldown-subject" />
             </label>
-            <button type="submit" className="btn btn-secondary" data-testid="drilldown-apply">{t('dashboards.signal.drilldown.apply')}</button>
+            <button type="submit" className="btn-row btn-field" data-testid="drilldown-apply">{t('dashboards.signal.drilldown.apply')}</button>
           </form>
           {screen === 'metrics' && <OutlierSortPanel cluster={ctx.cluster} atMs={ctx.toMs} onPick={(metric) => { setDraft(metric); setApplied(metric) }} />}
           {screen === 'metrics'
@@ -216,7 +216,7 @@ function RedTable({ ctx, params, on, onRefresh }: { ctx: PanelContext; params: U
               <tr key={`${r.service}\u0000${r.name}`} className="border-t border-slate-700" data-testid="drilldown-red-row">
                 <td className="py-1 pr-3 text-ink">{r.service}</td>
                 <td className="py-1 pr-3">
-                  <Link to={redSearchHref(r, link)} className="text-primary-400 hover:underline" data-testid="drilldown-red-link">{r.name}</Link>
+                  <Link to={redSearchHref(r, link)} className="link-button" data-testid="drilldown-red-link">{r.name}</Link>
                 </td>
                 <td className="py-1 pr-3 text-right tabular-nums">{r.rate.toFixed(r.rate < 1 ? 3 : 1)}/s</td>
                 <td className="py-1 pr-3 text-right tabular-nums">{r.errorKnown ? `${(r.errorRatio * 100).toFixed(1)}%` : '—'}</td>

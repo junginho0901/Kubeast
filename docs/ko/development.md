@@ -100,7 +100,7 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 - **감사 싱크·세션 기록 스펙** — `deploy/kind/devtools.yaml`(S3 스탠드인, Mailpit, 웹훅 수신기)과 dev 값의 싱크 설정, `sessionRecording.enabled`가 필요합니다.
 - 리셋하면 위 데이터가 모두 사라지므로 다시 만드세요.
 
-`e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 네 가지 색 모드로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그(High contrast에서는 `color-contrast-enhanced`, 7:1 포함)로 axe-core를 실행하고(고대비에서는 `color-contrast`, `color-contrast-enhanced`, `link-in-text-block` 규칙만, 글자 7:1) 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
+`e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 여덟 가지 색 모드 값(Default, Dark, Light, High contrast, Light와 Dark의 Carrot·Green)으로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그(High contrast에서는 `color-contrast-enhanced`, 7:1 포함)로 axe-core를 실행하고(고대비에서는 `color-contrast`, `color-contrast-enhanced`, `link-in-text-block` 규칙만, 글자 7:1) 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
 
 `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`로 실행하세요. `e2e/guard/a11y-baseline.json`에 없는 결과가 나오면 `e2e/guard/a11y-exempt.json`에 예외 사유가 있어야 통과합니다. `E2E_A11Y_WRITE=1`로 기준선을 기록할 수 있습니다. 기준선이 없으면 결과만 알립니다.
 
@@ -170,7 +170,7 @@ npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
 npm run lint:boundaries   # 틀 · 공용 코드 · 모듈 경계: eslint-boundaries-suppressions.json에 없는 넘나듦
 npm run test     # vitest
-npm run check:contrast   # 색 모드 넷(High contrast는 글자 7:1)에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
+npm run check:contrast   # 색 모드 값 여덟 가지(High contrast는 글자 7:1)에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
 npm run check:colours    # src에 손으로 쓴 색(scripts/hand-colours-exempt.json이 까닭과 함께 일부를 넘김)
 npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle-budget.json과 비교
 ```

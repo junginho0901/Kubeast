@@ -27,7 +27,7 @@ function CopyBox({ text, testId, block }: { text: string; testId: string; block?
   const press = async () => setDone({ text, ok: await copyText(text) })
   const state = done?.text !== text ? 'idle' : done.ok ? 'copied' : 'failed'
   return (
-    <div className="mt-1 flex items-start gap-2 rounded-lg border border-hairline bg-slate-900 px-3 py-2">
+    <div className="callout mt-1 flex items-start gap-2 px-3 py-2">
       {block
         ? <pre data-testid={testId} className="min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-xs text-slate-200">{text}</pre>
         : <code data-testid={testId} className="min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-xs text-slate-200">{text}</code>}
@@ -50,7 +50,7 @@ function FixBlock({ fix, rowId, language, everyCluster }: { fix: CheckFix; rowId
       </p>
       <CopyBox text={fix.text} testId={`check-fix-text-${rowId}`} block={fix.kind !== 'command'} />
       {link && (
-        <a href={link} target="_blank" rel="noreferrer" data-testid={`check-fix-doc-${rowId}`} className="mt-1 inline-block text-xs text-primary-400 underline">
+        <a href={link} target="_blank" rel="noreferrer" data-testid={`check-fix-doc-${rowId}`} className="link-button mt-1 inline-block text-xs underline">
           {t('cluster.check.doc', { defaultValue: 'Why this is needed' })}
         </a>
       )}
@@ -89,7 +89,7 @@ function UseNames({ row, clusterId, reasked, onSaved }: { row: CheckRow; cluster
         </button>
       )}
       {(phase === 'confirm' || phase === 'saving' || phase === 'failed') && (
-        <div className="rounded-lg border border-hairline px-3 py-2">
+        <div className="callout px-3 py-2 block">
           <div data-testid={`check-suggest-names-${row.id}`} className="text-xs text-slate-200 [overflow-wrap:anywhere]">
             {lines.map((l) => (
               <p key={l.signal}>

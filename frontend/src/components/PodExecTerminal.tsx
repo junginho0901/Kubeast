@@ -7,6 +7,7 @@ import '@xterm/xterm/css/xterm.css'
 import { handleUnauthorized } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { uiLang } from '@/utils/uiLang'
+import { terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
@@ -112,10 +113,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
       cursorBlink: true,
       fontSize: 12,
       minimumContrastRatio: terminalContrast(getColorMode()),
-      theme: {
-        background: '#0a0a0a',
-        foreground: '#e0e0e0',
-      },
+      theme: terminalTheme(getColorMode() === 'hc'),
     })
     const fit = new FitAddon()
     term.loadAddon(fit)
@@ -338,7 +336,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
           )}
           <button
             type="button"
-            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 hit-area-40"
+            className="btn-icon shrink-0 hit-area-40"
             aria-label={t('common.close', { defaultValue: 'Close' })}
             onClick={() => {
               try {
@@ -376,7 +374,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
           )}
         </div>
       )}
-      <div className="min-h-0 min-w-0 flex-1 bg-slate-950" ref={containerRef} />
+      <div className="min-h-0 min-w-0 flex-1 [&_.xterm-viewport]:bg-transparent! [&_.xterm]:p-2" style={{ backgroundColor: terminalTheme(colorMode === 'hc').background }} ref={containerRef} />
       <TerminalKeyHint id={hintId} tabMovesFocus={tabMovesFocus} />
     </div>
   )

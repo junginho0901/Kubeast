@@ -115,23 +115,23 @@ export default function ClusterAccessModal({
 
   return (
     <ModalOverlay onClose={() => pending || onClose()}>
-      <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl">
+      <div className="dialog w-full max-w-lg max-h-[85vh] overflow-y-auto p-6">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-slate-400 shrink-0" />
             <div>
-              <h3 className="text-lg font-semibold text-ink">
+              <h3 className="dialog-title">
                 {tr('cluster.access.title', 'Cluster access')}
               </h3>
               <p className="text-xs text-slate-400 break-all">
                 {cluster.display_name}
                 {cluster.is_self_cluster && (
-                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300">self</span>
+                  <span className="badge badge-neutral ml-2">self</span>
                 )}
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => pending || onClose()} className="text-slate-400 hover:text-ink hit-area-40" aria-label={tr('common.close', 'Close')}>
+          <button type="button" onClick={() => pending || onClose()} className="btn-icon hit-area-40" aria-label={tr('common.close', 'Close')}>
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -153,8 +153,8 @@ export default function ClusterAccessModal({
         )}
 
         {grants.length > 0 && (
-          <div className="relative mt-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <div className="search-field mt-4">
+            <Search />
             <input
               type="text"
               value={search}
@@ -162,7 +162,7 @@ export default function ClusterAccessModal({
               placeholder={tr('cluster.access.search', 'Search by name or email…')}
               aria-label={tr('cluster.access.search', 'Search by name or email…')}
               data-testid="cluster-access-search"
-              className="h-10 w-full pl-9 pr-3 bg-slate-900/40 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+              className="field"
             />
           </div>
         )}
@@ -187,7 +187,7 @@ export default function ClusterAccessModal({
               <>
               {page.map((g) => (
               <div key={g.user_id} className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3">
-                <div className="min-w-40 flex-1">
+                <div className="min-w-60 flex-1">
                   <div className="text-sm text-ink break-all">{g.name || g.email}</div>
                   <div className="text-xs text-slate-400 break-all">
                     {g.email}
@@ -198,13 +198,13 @@ export default function ClusterAccessModal({
                     )}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <div className="flex basis-full flex-wrap items-center justify-end gap-2 min-w-0">
                   <NamespaceScopeInput
                     testId={`cluster-access-namespaces-${g.user_id}`}
                     value={g.namespaces}
                     disabled={pending}
                     onCommit={(namespaces) => setMutation.mutate({ userId: g.user_id, role: g.role, namespaces })}
-                    className="w-40"
+                    className="min-w-40 flex-1"
                   />
                   <CustomDropdown
                     testId={`cluster-access-role-${g.user_id}`}
@@ -226,7 +226,7 @@ export default function ClusterAccessModal({
                     title={tr('cluster.access.revoke', 'Revoke')}
                     disabled={pending}
                     onClick={() => removeMutation.mutate(g.user_id)}
-                    className="rounded-lg border border-red-900/60 p-1.5 text-red-300 hover:bg-red-900/20 disabled:opacity-50"
+                    className="btn-row-danger"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -296,7 +296,7 @@ export default function ClusterAccessModal({
             data-testid="cluster-access-add-btn"
             onClick={onAdd}
             disabled={pending || !addUserId}
-            className="flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-1.5 text-sm text-white hover:bg-primary-700 disabled:opacity-50"
+            className="btn btn-primary btn-small inline-flex items-center justify-center gap-1"
           >
             {pending ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
             {tr('cluster.access.add', 'Add')}

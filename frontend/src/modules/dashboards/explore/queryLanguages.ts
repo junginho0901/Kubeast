@@ -113,14 +113,14 @@ export function monarchOf(store: QueryStore) {
 
 // --- theme -----------------------------------------------------------------------------------------------------------
 
-export interface SyntaxColours { keyword: string; function: string; string: string; number: string; operator: string; ink: string; ground: string; border: string; selected: string }
+export interface SyntaxColours { keyword: string; function: string; string: string; number: string; operator: string; ink: string; ground: string; border: string; selected: string; selection: string }
 
 // the fallback is the default mode's; a value that is not a hex colour (monaco cannot read oklch) is the fallback too.
 // The built CSS shortens #ffffff to #fff: three digits are read and doubled, as monaco takes six
-const FALLBACK: SyntaxColours = { keyword: '#c4b5fd', function: '#7dd3fc', string: '#86efac', number: '#fdba74', operator: '#f9a8d4', ink: '#ffffff', ground: '#111827', border: '#718096', selected: '#202936' }
+const FALLBACK: SyntaxColours = { keyword: '#c4b5fd', function: '#7dd3fc', string: '#86efac', number: '#fdba74', operator: '#f9a8d4', ink: '#ffffff', ground: '#111827', border: '#718096', selected: '#202936', selection: '#0284c7' }
 const VARS: Record<keyof SyntaxColours, string> = {
   keyword: '--color-syntax-keyword', function: '--color-syntax-function', string: '--color-syntax-string', number: '--color-syntax-number', operator: '--color-syntax-operator',
-  ink: '--color-ink', ground: '--color-slate-800', border: '--color-control', selected: '--color-slate-700',
+  ink: '--color-ink', ground: '--color-slate-800', border: '--color-control', selected: '--color-slate-700', selection: '--color-primary-400',
 }
 const HEX = /^#(?:[0-9a-fA-F]{3}){1,2}$/
 const long = (hex: string) => (hex.length === 4 ? hex.replace(/[0-9a-fA-F]/g, '$&$&') : hex)
@@ -166,9 +166,9 @@ export function themeColours(c: SyntaxColours): Record<string, string> {
     'editor.foreground': c.ink,
     'editorGutter.background': '#00000000',
     'editorCursor.foreground': c.ink,
-    'editor.selectionBackground': '#0284c799',
-    'editor.inactiveSelectionBackground': '#0284c755',
-    'editorBracketMatch.background': '#0284c744',
+    'editor.selectionBackground': `${c.selection}40`,
+    'editor.inactiveSelectionBackground': `${c.selection}26`,
+    'editorBracketMatch.background': `${c.selection}33`,
     'editorBracketMatch.border': c.keyword,
     'editorSuggestWidget.background': c.ground,
     'editorSuggestWidget.foreground': c.ink,
@@ -284,7 +284,12 @@ function registerProviders(m: typeof Monaco): void {
 export function defineQueryThemes(m: typeof Monaco, read: (name: string) => string): void {
   const c = readSyntaxColours(read)
   for (const [name, base] of [[THEME.dark, 'vs-dark'], [THEME.light, 'vs'], [THEME.hc, 'hc-black']] as const) {
-    m.editor.defineTheme(name, { base, inherit: true, rules: themeRules(c), colors: themeColours(c) })
+    // a High contrast base draws chosen words in its own colour (black on the dark ground here): they take the ink
+    // (its own focus and active outlines are orange: they take the list's accent)
+    const colors = base === 'hc-black'
+      ? { ...themeColours(c), 'editor.selectionForeground': c.ink, focusBorder: c.function, contrastActiveBorder: c.function, contrastBorder: c.border, 'editorHoverWidget.highlightForeground': c.function }
+      : themeColours(c)
+    m.editor.defineTheme(name, { base, inherit: true, rules: themeRules(c), colors })
   }
 }
 

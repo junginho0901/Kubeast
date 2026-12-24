@@ -214,7 +214,7 @@ export default function HelmReleasesPage() {
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{t('helmReleases.title')}</h1>
@@ -223,7 +223,7 @@ export default function HelmReleasesPage() {
         <button
           onClick={() => void refresh()}
           disabled={isFetching}
-          className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
           {t('helmReleases.refresh')}
@@ -244,10 +244,10 @@ export default function HelmReleasesPage() {
           header numbers stay stable when the search input narrows the
           table. */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelColor]) => (
-          <div key={label} className={`rounded-lg border px-3 py-2.5 ${boxClass}`}>
-            <div className={`text-xs leading-4 break-words ${labelColor}`}>{label}</div>
-            <div className="mt-1 text-lg font-semibold text-ink">{value}</div>
+        {summaryCards.map(([label, value, , labelColor]) => (
+          <div key={label} className="stat">
+            <div className={`stat-label break-words ${labelColor}`}>{label}</div>
+            <div className="stat-value">{value}</div>
           </div>
         ))}
       </div>
@@ -259,7 +259,7 @@ export default function HelmReleasesPage() {
       ) : helmForbidden ? (
         <div
           data-testid="helm-forbidden"
-          className="flex items-center justify-center rounded-lg border border-hairline bg-slate-800 py-16 text-center text-notice-text-empty"
+          className="flex items-center justify-center box py-16 text-center text-notice-text-empty"
         >
           {isProtectedNamespaceError(error) ? t('helmReleases.protected') : t('helmReleases.forbidden')}
         </div>
@@ -267,7 +267,7 @@ export default function HelmReleasesPage() {
         <div
           role="alert"
           data-testid="helm-read-failed"
-          className="flex items-center justify-center rounded-lg border border-hairline bg-slate-800 px-4 py-16 text-center text-notice-text-failed break-words"
+          className="flex items-center justify-center box px-4 py-16 text-center text-notice-text-failed break-words"
         >
           {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(error) })}
         </div>

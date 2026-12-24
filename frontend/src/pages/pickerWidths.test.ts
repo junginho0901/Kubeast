@@ -16,10 +16,10 @@ const classOf = (src: string, testId: string) =>
 
 describe('a picker whose label a longer translation cut', () => {
   it('grows from the width it had, and wraps in the AI Models columns', () => {
-    expect(classOf(timelineSrc, 'timeline-namespace')).toBe('min-w-44 max-w-xs')
+    expect(classOf(timelineSrc, 'timeline-namespace')).toBe('min-w-[11rem] max-w-xs')
     expect(classOf(searchSrc, 'advanced-search-namespace')).toBe('min-w-48 max-w-xs')
-    expect(classOf(podInfoSrc, 'pod-logs-lines')).toBe('min-w-28')
-    expect(hygieneSrc).toMatch(/<div className="min-w-44">\s*<CustomDropdown options=\{severityOptions\}/)
+    expect(classOf(podInfoSrc, 'pod-logs-lines')).toBe('min-w-[7rem]')
+    expect(hygieneSrc).toMatch(/<div className="min-w-\[11rem\]">\s*<CustomDropdown options=\{severityOptions\}/)
     const modelUses = modelUsesSrc.match(/<CustomDropdown(?:(?!\/>)[\s\S])*?testId=\{`model-use-\$\{u\.use\}-select`\}(?:(?!\/>)[\s\S])*?\/>/g) ?? []
     expect(modelUses).toHaveLength(2)
     for (const field of modelUses) expect(field).toMatch(/^\s*wrap$/m)

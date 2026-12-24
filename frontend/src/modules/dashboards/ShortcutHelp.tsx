@@ -13,6 +13,7 @@ export default function ShortcutHelp({ scopes, off, onClose }: { scopes: Scope[]
   return (
     <ModalFrame
       size="sm"
+      body="scroll"
       title={t('dashboards.shortcuts.title')}
       onClose={onClose}
       testId="dashboard-shortcuts"
@@ -23,7 +24,7 @@ export default function ShortcutHelp({ scopes, off, onClose }: { scopes: Scope[]
           {rows.map((s) => (
             <tr key={s.id} className="border-t border-hairline first:border-t-0">
               <th scope="row" className="py-2 pr-4 text-left font-normal text-ink">{t(`dashboards.shortcuts.${s.id}`, { defaultValue: s.id === 'goTo' ? 'Go to (screens, clusters, pods, dashboards)' : s.id })}</th>
-              <td className="py-2 text-right"><kbd className="rounded-sm border border-control bg-slate-700 px-1.5 py-0.5 font-mono text-xs text-ink">{mac ? s.keys.replace('Ctrl+', '⌘') : s.keys}</kbd></td>
+              <td className="py-2 text-right"><kbd className="badge badge-neutral px-1.5 font-mono">{mac ? s.keys.replace('Ctrl+', '⌘') : s.keys}</kbd></td>
             </tr>
           ))}
         </tbody>

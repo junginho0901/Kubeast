@@ -66,7 +66,7 @@ export default function ContainerCard({
           {isContainer && canResize && stateKey === 'running' && onResize && (
             <button
               onClick={() => onResize(c.name, requests)}
-              className="p-1 rounded-sm hover:bg-slate-700 text-slate-400 hover:text-primary-400 transition-colors"
+              className="btn-icon btn-small"
               title={resizeTooltip}
               data-testid={`pod-resize-${c.name}`}
             >
@@ -76,7 +76,7 @@ export default function ContainerCard({
           {isContainer && canExec && stateKey === 'running' && onExec && (
             <button
               onClick={() => onExec(c.name)}
-              className="p-1 rounded-sm hover:bg-slate-700 text-slate-400 hover:text-emerald-400 transition-colors"
+              className="btn-icon btn-small"
               title={execTooltip}
             >
               <Terminal className="w-3.5 h-3.5" />
@@ -117,7 +117,7 @@ export default function ContainerCard({
           <ContainerKvRow label="Ports">
             <div className="flex flex-wrap gap-1">
               {toPorts(c.ports).map((port, idx) => (
-                <span key={`${port}-${idx}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                <span key={`${port}-${idx}`} data-detail-chip="" className="value-chip break-all font-mono">
                   {port}
                 </span>
               ))}
@@ -128,7 +128,7 @@ export default function ContainerCard({
           <ContainerKvRow label="Requests">
             <div className="flex flex-wrap gap-1">
               {toEntryPairs(requests).map(([k, v]) => (
-                <span key={`req-${kp}-${k}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                <span key={`req-${kp}-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
                   {k}={v}
                 </span>
               ))}
@@ -139,7 +139,7 @@ export default function ContainerCard({
           <ContainerKvRow label="Limits">
             <div className="flex flex-wrap gap-1">
               {toEntryPairs(limits).map(([k, v]) => (
-                <span key={`lim-${kp}-${k}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                <span key={`lim-${kp}-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
                   {k}={v}
                 </span>
               ))}
@@ -177,7 +177,7 @@ export default function ContainerCard({
           <ContainerKvRow label="Mounts">
             <div className="flex flex-wrap gap-1">
               {toMounts(mounts).map((mount, idx) => (
-                <span key={`${mount}-${idx}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                <span key={`${mount}-${idx}`} data-detail-chip="" className="value-chip break-all font-mono">
                   {mount}
                 </span>
               ))}

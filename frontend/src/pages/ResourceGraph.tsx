@@ -25,7 +25,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
-import { useColorMode } from '@/utils/colorMode'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import {
   ALL_EDGE_TYPES,
   edgeLabel,
@@ -75,18 +75,19 @@ function focusLines(nodes: Node[], edges: Edge[], focus: { edge?: string; node?:
   }
   if (focus.node) litNodes.add(focus.node)
   if (lit.size === 0) return { nodes, edges }
-  const faded = 0.12
+  const faded = 0.3
+  const fadedWords = 0.7 // the number on a faded line stays readable
   return {
     edges: edges.map((e) => (lit.has(e.id)
       ? { ...e, animated: !!e.data?.line && e.data?.state !== 'dropped', zIndex: 2 }
-      : { ...e, style: { ...e.style, opacity: faded }, labelStyle: { ...e.labelStyle, opacity: faded }, labelBgStyle: { ...e.labelBgStyle, fillOpacity: faded } })),
+      : { ...e, style: { ...e.style, opacity: faded }, labelStyle: { ...e.labelStyle, opacity: fadedWords }, labelBgStyle: { ...e.labelBgStyle, fillOpacity: fadedWords } })),
     nodes: nodes.map((n) => (litNodes.has(n.id) || n.id.startsWith('group-') ? n : { ...n, style: { ...n.style, opacity: 0.35 } })),
   }
 }
 
 export default function ResourceGraph() {
   const { t } = useTranslation()
-  const colorMode = useColorMode()
+  const colorMode = baseColorMode(useColorMode())
   const { open: openDetail, target: drawerTarget } = useResourceDetail()
   // React Flow's control buttons and mini map name themselves in English unless given these
   const flowLabels = useMemo(() => ({
@@ -543,7 +544,7 @@ export default function ResourceGraph() {
   const nodeCount = totals.nodes
 
   return (
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 64px - var(--app-bar-h, 0px))' }}>
+    <div className="flex flex-col" style={{ height: 'calc(100vh - var(--spacing) * 16 - var(--app-bar-h, 0px))' }}>
       <ResourceGraphHeader
         shown={shown}
         totals={totals}
@@ -608,7 +609,7 @@ export default function ResourceGraph() {
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400">
             <div className="w-full max-w-lg px-5 py-6 text-center">
               <div className="text-6xl mb-6 opacity-30">🔗</div>
-              <h2 className="text-xl font-semibold text-ink mb-3">{t('resourceGraph.title', 'Resource Graph')}</h2>
+              <h2 className="text-3xl font-semibold text-ink mb-3">{t('resourceGraph.title', 'Resource Graph')}</h2>
               <p className="text-sm text-slate-400 mb-6 leading-relaxed">
                 {t('resourceGraph.emptyDesc1')}<br />
                 {t('resourceGraph.emptyDesc2')}<br />
@@ -707,14 +708,15 @@ export default function ResourceGraph() {
               onKeyDown={onGraphKey}
               fitView
               // with lines on screen, room for the status box above and the open legend on the left, so they cover no box
-              fitViewOptions={{ padding: routed ? { top: '64px', right: 0.1, bottom: 0.1, left: legendOpen ? '180px' : 0.1 } : 0.2 }}
+              // room at the bottom for the zoom buttons, and from 768 to 1279px for the small map, so neither lies over a box
+              fitViewOptions={{ padding: { top: routed ? '64px' : 0.2, right: routed ? 0.1 : 0.2, bottom: typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1280 ? '176px' : '64px', left: legendOpen && (routed || (typeof window !== 'undefined' && window.innerWidth < 1280)) ? '180px' : routed ? 0.1 : 0.2 } }}
               minZoom={0.05}
               maxZoom={2}
               ariaLabelConfig={flowLabels}
             >
               <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--color-slate-700)" />
               {/* bottom centre: the legend holds the bottom-left corner and the traffic panel the right edge */}
-              <Controls position="bottom-center" orientation="horizontal" className="bg-slate-800! border-control! rounded-lg! [&>button]:bg-slate-800! [&>button]:border-hairline! [&>button]:text-ink! [&>button:hover]:bg-slate-700!" />
+              <Controls position="bottom-center" orientation="horizontal" className="overflow-hidden rounded-full! px-1! border! border-control! bg-slate-800! [&>button]:bg-slate-800! [&>button]:border-hairline! [&>button]:text-ink! [&>button:hover]:bg-slate-700!" />
               <MiniMap
                 className="max-md:hidden!"
                 nodeColor={node => {
@@ -722,7 +724,7 @@ export default function ResourceGraph() {
                   return raw ? nodeColor(raw, colorMode) :'var(--color-slate-500)'
                 }}
                 maskColor="color-mix(in srgb, var(--color-slate-900) 70%, transparent)"
-                style={{ background: 'var(--color-slate-800)', border: '1px solid var(--color-hairline)', borderRadius: '8px' }}
+                style={{ background: 'var(--color-slate-800)', border: '1px solid var(--color-hairline)', borderRadius: 'var(--radius-xl)' }}
               />
             </ReactFlow>
           </div>
@@ -730,7 +732,7 @@ export default function ResourceGraph() {
 
         {hasSelection && forbiddenKinds.length > 0 && (
           <div
-            className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 max-w-[calc(100%-24px)] rounded-lg border border-amber-700/50 bg-slate-800 px-3 py-1.5 text-xs text-amber-300 break-words shadow-sm"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 max-w-[calc(100%-24px)] hovercard px-3 py-1.5 text-amber-300 break-words shadow-sm"
             data-testid="resource-graph-forbidden"
           >
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
@@ -773,11 +775,11 @@ export default function ResourceGraph() {
             has nothing to decode and the panel overlapped its cards at 1024px),
             and collapsible to a single line */}
         {(graphData?.nodes?.length ?? 0) > 0 && (
-        <div className="absolute bottom-4 left-4 bg-slate-800 border border-hairline rounded-xl p-3 text-xs space-y-1.5 z-10 shadow-sm max-h-[calc(100%-32px)] overflow-y-auto">
+        <div className="hovercard absolute bottom-4 left-4 p-3 text-xs space-y-1.5 z-10 max-h-[calc(100%-32px)] overflow-y-auto">
           <button
             type="button"
             onClick={() => setLegendOpen((v) => !v)}
-            className="w-full flex items-center justify-between gap-3 font-medium text-slate-300"
+            className="w-full min-h-7 flex items-center justify-between gap-3 rounded-sm font-medium text-slate-300 hover:text-ink"
             aria-expanded={legendOpen}
           >
             <span>{t('resourceGraph.legend', 'Legend')}</span>
@@ -880,7 +882,7 @@ function TrafficStatus({ error, result, selfLoops }: { error?: string; result?: 
   }
   if (lines.length === 0) return null
   return (
-    <div className="absolute top-3 left-3 z-10 max-w-[min(28rem,calc(100%-24px))] rounded-lg border border-hairline bg-slate-800 px-3 py-2 text-xs space-y-0.5 break-words shadow-sm" data-testid="traffic-status">
+    <div className="absolute top-3 left-3 z-10 max-w-[min(28rem,calc(100%-24px))] hovercard px-3 py-2 space-y-0.5 break-words shadow-sm" data-testid="traffic-status">
       {lines.map((l) => <p key={l.key} className={l.warn ? 'text-amber-300' : 'text-slate-300'} data-testid={`traffic-status-${l.key}`}>{l.text}</p>)}
     </div>
   )

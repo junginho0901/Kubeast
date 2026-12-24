@@ -42,7 +42,7 @@ export default function StarredNav({ open }: MenuBelowProps) {
               title={d.title}
               aria-current={here ? 'page' : undefined}
               data-testid="nav-starred-item"
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400 ${here ? 'bg-slate-700 text-ink' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'}`}
+              className="list-row gap-2 px-3 py-1.5 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus)"
             >
               <Star aria-hidden className="h-3 w-3 shrink-0 fill-current" />
               <span className="min-w-0 truncate">{d.title}</span>
@@ -51,7 +51,7 @@ export default function StarredNav({ open }: MenuBelowProps) {
         )
       })}
       <li>
-        <Link to="/dashboards?starred=1" data-testid="nav-starred-all" className="block rounded-lg px-3 py-1.5 text-xs text-slate-400 hover:bg-slate-700/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-400">
+        <Link to="/dashboards?starred=1" data-testid="nav-starred-all" className="list-row px-3 py-1.5 text-xs text-slate-400 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus)">
           {t('dashboards.nav.allStarred')}{more ? ' …' : ''}
         </Link>
       </li>

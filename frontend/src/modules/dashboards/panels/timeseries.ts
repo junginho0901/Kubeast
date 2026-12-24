@@ -580,7 +580,8 @@ export function plotOptions(args: PlotArgs): uPlot.Options {
       }),
     ],
     axes: [
-      { stroke: args.axis, grid: { stroke: args.grid, width: 1 }, ticks: { stroke: args.grid, width: 1 } },
+      // space: the least width of a tick, so two time labels do not run into each other (uPlot's own is 50px)
+      { space: 70, stroke: args.axis, grid: { stroke: args.grid, width: 1 }, ticks: { stroke: args.grid, width: 1 } },
       // one more row of time labels for each further zone the panel asks for, on the same x scale
       ...(args.extraZones ?? []).map((zone): uPlot.Axis => ({
         scale: 'x',

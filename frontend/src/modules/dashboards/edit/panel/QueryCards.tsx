@@ -132,7 +132,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
           // leaving a card reads the preview; moving inside it does not
           <div
             key={key}
-            className="flex flex-col gap-3 rounded-xl border border-hairline bg-slate-800 p-3"
+            className="card flex flex-col gap-3 p-3!"
             data-testid="panel-query"
             data-ai-changed={aiChanged.has(`query:${q.refId}`) ? 'true' : undefined}
             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave() }}
@@ -142,7 +142,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
               <button type="button" className={iconButtonClass} aria-expanded={!closed} aria-label={t(closed ? 'dashboards.edit.qcard.expand' : 'dashboards.edit.qcard.collapse', { refId: q.refId || i + 1 })} onClick={() => toggleShut(key)} data-testid="panel-query-collapse">
                 {closed ? <ChevronRight aria-hidden className="h-3.5 w-3.5" /> : <ChevronDown aria-hidden className="h-3.5 w-3.5" />}
               </button>
-              <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-slate-700 px-1.5 text-xs font-semibold text-ink" data-testid="panel-query-id">{q.refId || i + 1}</span>
+              <span className="badge badge-neutral h-6 min-w-6 justify-center px-1.5" data-testid="panel-query-id">{q.refId || i + 1}</span>
             {aiChanged.has(`query:${q.refId}`) && <AiMark />}
               <div className="w-40">
                 <FieldSelect
@@ -210,8 +210,8 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
             )}
             {problem(`queries.${i}.expr`) && <p className="text-xs text-notice-text-failed" data-testid="field-problem">{problem(`queries.${i}.expr`)}</p>}
 
-            <details className="group" data-testid="panel-query-options">
-              <summary className="min-h-6 cursor-pointer rounded-sm text-xs text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400">
+            <details className="disclosure [&>:not(summary)]:mx-3 [&>:not(summary)]:mb-3" data-testid="panel-query-options">
+              <summary className="min-h-8 cursor-pointer select-none py-1.5 text-xs text-slate-400 hover:text-ink focus-visible:outline-2">
                 {t('dashboards.edit.wb.queryOptions')}
                 {reads && <span className="ml-2" data-testid="panel-query-reads">{readsSummary(reads, { points: t('dashboards.edit.wb.maxPoints'), interval: t('dashboards.edit.wb.interval') })}</span>}
                 {cost && <span className={`ml-2 ${cost.heavy ? 'text-notice-text-warning' : ''}`} data-testid="panel-query-cost" data-heavy={cost.heavy ? 'true' : undefined}>{costText(t, cost)}</span>}
@@ -283,13 +283,13 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
         )
       })}
       {onMaxPoints && takesPoints(queries, kind) && (
-        <div className="rounded-xl border border-hairline bg-slate-800 p-3" data-testid="panel-points-options">
+        <div className="card p-3!" data-testid="panel-points-options">
           <MaxPointsField value={maxPoints} onCommit={onMaxPoints} placeholder={reads ? String(reads.maxDataPoints) : ''} cap={pointsCap(widthPx > 0 ? widthPx : POINTS_CEILING / 2)} />
         </div>
       )}
       {time && onTime && (
-        <details className="rounded-xl border border-hairline bg-slate-800 p-3" open={timeOpen} onToggle={(e) => setTimeOpen(e.currentTarget.open)} data-testid="panel-time-options">
-          <summary className="min-h-6 cursor-pointer rounded-sm text-xs text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400">{t('dashboards.edit.qcard.panelTime')}</summary>
+        <details className="disclosure [&>:not(summary)]:mx-3 [&>:not(summary)]:mb-3" open={timeOpen} onToggle={(e) => setTimeOpen(e.currentTarget.open)} data-testid="panel-time-options">
+          <summary className="min-h-8 cursor-pointer select-none py-1.5 text-xs text-slate-400 hover:text-ink focus-visible:outline-2">{t('dashboards.edit.qcard.panelTime')}</summary>
           <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label={t('dashboards.edit.qcard.relativeTime')} hint={t('dashboards.edit.qcard.relativeTimeHint')} problem={problem('timeFrom')}>
               {(ids) => <input {...ids} type="text" value={time.from} onChange={(e) => onTime({ timeFrom: e.target.value })} placeholder="1h" className={inputClass} spellCheck={false} data-testid="panel-time-from" />}

@@ -96,7 +96,7 @@ export default function AlertLaneStrip({ on, cluster, fromMs, toMs, defaultOpen 
                 <span className="text-slate-400">{[a.severity, a.namespace].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
               </span>
               <span className="text-slate-400">{formatAge(a.status === 'resolved' && a.resolved_at ? a.resolved_at : a.starts_at)}</span>
-              <Link to={inboxAlertHref(a)} className="text-primary-300 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="dashboard-alert-lane-open">
+              <Link to={inboxAlertHref(a)} className="link-button" data-testid="dashboard-alert-lane-open">
                 {a.status === 'resolved' ? t('dashboards.alertLane.open') : t('dashboards.alertLane.investigate')}
               </Link>
             </li>

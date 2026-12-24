@@ -17,6 +17,7 @@ import { maskValuesOf } from '@/services/maskValues'
 import { UserQuestion } from '@/components/ChatAttachments/UserQuestion'
 import { answerCluster, ChatAnswerClusterContext } from '@/contexts/ChatAnswerClusterContext'
 import type { CopyResult } from './hooks/useMessageActions'
+import BrandIcon from '@/components/BrandIcon'
 
 // 단일 메시지 말풍선 — user / assistant(Kubeast 아이콘) 아바타 + 콘텐츠 + 답변 대기 중인 로딩 점 +
 // (assistant 의 경우) 아래쪽 사용량 / Copy / Download ZIP 줄. 그 줄은 답이 나오는 동안 닫혀 있다가
@@ -52,14 +53,12 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
           <User className="w-5 h-5 text-slate-300" />
         </div>
       ) : (
-        <img src="/icon.svg" alt="" className="shrink-0 w-8 h-8" data-testid="assistant-avatar" />
+        <BrandIcon className="shrink-0 w-8 h-8" data-testid="assistant-avatar" />
       )}
       <div
         onKeyDown={onToolBlockKey}
-        className={`min-w-0 flex-1 p-4 rounded-lg prose prose-invert prose-sm max-w-3xl overflow-x-auto ${
-          message.role === 'user'
-            ? 'bg-slate-700 text-ink'
-            : 'bg-slate-800 text-slate-100'
+        className={`min-w-0 flex-1 p-4 prose prose-invert prose-sm max-w-3xl overflow-x-auto ${
+          message.role === 'user' ? 'box bg-primary-600/15 border border-primary-400 text-ink' : 'card text-slate-100'
         }`}
       >
         {(() => {

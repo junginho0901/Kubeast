@@ -22,7 +22,7 @@ export function WorkloadMenuItems({ kind, actions, onPick }: { kind: string; act
             type="button"
             role="menuitem"
             onClick={() => onPick(action)}
-            className="w-full px-4 py-2 text-left text-sm text-slate-200 hover:bg-slate-600 focus-visible:bg-slate-600 focus-visible:outline-none flex items-center gap-2"
+            className="menu-item"
             data-testid={`workload-row-action-${action}`}
           >
             <Icon className="w-4 h-4" aria-hidden />
@@ -123,7 +123,7 @@ export function WorkloadRowMenu({ kind, name, actions, onPick }: { kind: string;
             ref={menuRef}
             role="menu"
             aria-label={t('workloadActions.menu', { name, defaultValue: 'Actions for {{name}}' })}
-            className="fixed bg-slate-700 border border-slate-600 rounded-lg shadow-lg py-1 min-w-[160px]"
+            className="fixed menu min-w-[160px]"
             style={{ zIndex: layer, right: at.right, top: at.top, bottom: at.bottom }}
             onKeyDown={moveFocus}
           >

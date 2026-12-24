@@ -42,7 +42,7 @@ export function RefreshFailure({ failure, className = '', note, onRetry, retryin
               onClick={onRetry}
               disabled={retrying}
               data-testid="refresh-failed-retry"
-              className="ml-3 rounded-lg border border-control px-2 py-1 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="btn-row ml-3 disabled:cursor-not-allowed"
             >
               {t('common.retry', { defaultValue: 'Retry' })}
             </button>

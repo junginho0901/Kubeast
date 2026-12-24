@@ -102,7 +102,7 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
           {validations.length === 0 ? <div className="text-xs text-slate-400">-</div> : (
             <div className="space-y-2">
               {validations.map((v, i) => (
-                <div key={i} data-detail-card="" className="border-b border-hairline py-2 space-y-1" data-testid="admission-policy-validation">
+                <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1" data-testid="admission-policy-validation">
                   <p className="font-mono text-xs text-slate-200 break-all">{v?.expression || '-'}</p>
                   {v?.message && <p className="text-xs text-slate-300"><Tx>Message</Tx>: {v.message}</p>}
                   {v?.messageExpression && <p className="text-xs text-slate-300"><Tx>Message expression</Tx>: <span className="font-mono break-all">{v.messageExpression}</span></p>}
@@ -117,7 +117,7 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
           {mutations.length === 0 ? <div className="text-xs text-slate-400">-</div> : (
             <div className="space-y-2">
               {mutations.map((m, i) => (
-                <div key={i} data-detail-card="" className="border-b border-hairline py-2 space-y-1" data-testid="admission-policy-mutation">
+                <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1" data-testid="admission-policy-mutation">
                   <p className="text-xs text-slate-400"><Tx>Patch type</Tx>: {m?.patchType || '-'}</p>
                   <p className="font-mono text-xs text-slate-200 break-all">{m?.applyConfiguration?.expression || m?.jsonPatch?.expression || '-'}</p>
                 </div>
@@ -137,7 +137,7 @@ export default function AdmissionPolicyInfo({ name, kind }: Props) {
         <InfoSection title="Type checking">
           <div className="space-y-2">
             {warnings.map((w, i) => (
-              <div key={i} data-detail-card="" className="rounded-sm border border-amber-700/60 bg-amber-900/20 px-2 py-1.5">
+              <div key={i} data-detail-card="" className="callout callout-warning flex-col gap-0 px-2 py-1.5">
                 <p className="text-xs text-amber-300 font-mono">{w?.fieldRef || '-'}</p>
                 <p className="text-xs text-slate-200 break-all">{w?.warning || '-'}</p>
               </div>
@@ -207,7 +207,7 @@ function ExpressionList({ items }: { items: { name?: string; expression?: string
   return (
     <div className="space-y-1">
       {items.map((it, i) => (
-        <div key={i} data-detail-card="" className="border-b border-hairline py-2">
+        <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
           <p className="text-xs text-slate-300">{it.name || '-'}</p>
           <p className="font-mono text-xs text-slate-200 break-all">{it.expression || '-'}</p>
         </div>

@@ -73,7 +73,7 @@ describe('Change History', () => {
 
   it('sizes the page to the screen, so the list scrolls in its box and the page does not', () => {
     const root = render().match(/^<div class="([^"]*)"/)?.[1] ?? ''
-    expect(root.split(' ')).toContain('h-[calc(100vh-4rem-var(--app-bar-h,0px))]')
+    expect(root.split(' ')).toContain('h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]')
   })
 
   it('keeps the count of the whole window and the newest-500 note', () => {

@@ -52,7 +52,7 @@ interface Props {
   testId?: string
 }
 
-const inputClass = 'h-8 rounded-lg border border-control bg-slate-700 px-2 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
+const inputClass = 'field h-8 px-2 text-xs'
 
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
@@ -153,7 +153,7 @@ function OperationCard({ op, index, count, state, onChange, source, disabled, te
   const groupLabels = op.labels ?? []
   const swaps = swapChoices(op.id)
   return (
-    <div className="space-y-2 rounded-lg border border-hairline bg-slate-800 p-3" data-testid={`${testId}-op`} data-op={op.id}>
+    <div className="card space-y-2 p-3!" data-testid={`${testId}-op`} data-op={op.id}>
       <div className="flex items-center justify-between gap-2">
         {swaps.length > 1 ? (
           <CustomDropdown
@@ -183,9 +183,9 @@ function OperationCard({ op, index, count, state, onChange, source, disabled, te
             onChange={(v) => set({ ...op, without: v === 'without' ? true : undefined })}
           />
           {groupLabels.map((l) => (
-            <span key={l} className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-slate-700 pl-2 font-mono text-xs text-ink">
+            <span key={l} className="badge badge-neutral h-7 gap-1 pl-2 font-mono">
               {l}
-              <button type="button" className="px-1 text-slate-400 hover:text-ink" disabled={disabled} onClick={() => set({ ...op, labels: groupLabels.filter((x) => x !== l) })} aria-label={t('dashboards.builder.removeGroupLabel', { label: l })}><X className="h-3 w-3" /></button>
+              <button type="button" className="btn-icon h-[24px] w-[24px]" disabled={disabled} onClick={() => set({ ...op, labels: groupLabels.filter((x) => x !== l) })} aria-label={t('dashboards.builder.removeGroupLabel', { label: l })}><X className="h-3 w-3" /></button>
             </span>
           ))}
           <SearchPicker
@@ -409,23 +409,20 @@ export default function PromQueryBuilder({ value, onChange, onRun, source, compl
     }
   }
 
-  const switchClass = (on: boolean) => `h-8 px-3 text-xs font-medium transition-colors border-b-2 ${on ? 'border-primary-400 bg-slate-600 text-ink' : 'border-transparent text-slate-400 hover:text-ink'}`
   return (
     <div className="space-y-3" data-testid={testId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label={t('dashboards.builder.mode')} className="inline-flex overflow-hidden rounded-lg border border-control bg-slate-700">
-          <button type="button" aria-pressed={effective === 'builder'} disabled={disabled || !held} title={!held ? t('dashboards.builder.cannotBuild') : undefined} onClick={() => setMode('builder')} className={`${switchClass(effective === 'builder')} disabled:cursor-not-allowed disabled:opacity-50`} data-testid={`${testId}-mode-builder`}>
+        <div role="group" aria-label={t('dashboards.builder.mode')} className="seg">
+          <button type="button" aria-pressed={effective === 'builder'} disabled={disabled || !held} title={!held ? t('dashboards.builder.cannotBuild') : undefined} onClick={() => setMode('builder')} className="min-h-7 text-xs disabled:cursor-not-allowed disabled:opacity-50" data-testid={`${testId}-mode-builder`}>
             {t('dashboards.builder.modeBuilder')}
           </button>
-          <button type="button" aria-pressed={effective === 'code'} disabled={disabled} onClick={() => setMode('code')} className={switchClass(effective === 'code')} data-testid={`${testId}-mode-code`}>
+          <button type="button" aria-pressed={effective === 'code'} disabled={disabled} onClick={() => setMode('code')} className="min-h-7 text-xs disabled:opacity-50" data-testid={`${testId}-mode-code`}>
             {t('dashboards.builder.modeCode')}
           </button>
         </div>
         {held && (
-          <button type="button" role="switch" aria-checked={explaining} onClick={() => setExplaining(!explaining)} className="inline-flex items-center gap-2 text-xs text-ink" data-testid={`${testId}-explain-toggle`}>
-            <span className={`inline-flex h-5 w-9 items-center rounded-full border border-control px-0.5 transition-colors ${explaining ? 'bg-primary-500' : 'bg-slate-700'}`}>
-              <span className={`h-3.5 w-3.5 rounded-full bg-white transition-transform motion-reduce:transition-none ${explaining ? 'translate-x-4' : ''}`} />
-            </span>
+          <button type="button" role="switch" aria-checked={explaining} onClick={() => setExplaining(!explaining)} className="inline-flex min-h-[24px] items-center gap-2 text-xs text-ink" data-testid={`${testId}-explain-toggle`}>
+            <span className="switch"><span /></span>
             {t('dashboards.builder.explainToggle')}
           </button>
         )}
@@ -440,7 +437,7 @@ export default function PromQueryBuilder({ value, onChange, onRun, source, compl
       {effective === 'builder' && held ? (
         <>
           <StateEditor state={held} onChange={edit} source={source} depth={0} onMetric={onMetric} seriesCounts={seriesCounts} disabled={disabled} testId={`${testId}-form`} />
-          <div className="rounded-lg border border-hairline bg-slate-800 px-3 py-2">
+          <div className="card px-3! py-2!">
             <div className="mb-1 text-xs font-semibold text-slate-400">{t('dashboards.builder.query')}</div>
             <code className="block break-all font-mono text-xs text-ink" data-testid={`${testId}-query`}>{isComplete(held) ? render(held) || '—' : value || '—'}</code>
           </div>

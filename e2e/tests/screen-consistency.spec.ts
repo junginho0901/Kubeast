@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
 
+import { GROUND, lowContrast, MODES } from './contrast'
 import { footersThatFit, listProblems, listsOnScreen, readExemptions, skippedTables } from './list-guard'
 import { sidebarScreens } from './sidebar-screens'
 
@@ -21,7 +21,6 @@ import { sidebarScreens } from './sidebar-screens'
 //   (list-guard.ts; Access review's tabs once listed 500 accounts down the page and Admin → Users' footer sat two
 //   screens down), also on the Silences tab and test2's GPU screens.
 
-const MODES = ['default', 'dark', 'light', 'hc'] as const
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
 const LIST_EXEMPTIONS = readExemptions(JSON.parse(readFileSync(join(__dirname, 'list-guard-exempt.json'), 'utf8')))
 
@@ -47,20 +46,7 @@ async function setMode(page: Page, mode: string) {
 async function open(page: Page, path: string, mode: string) {
   await page.goto(`${path}${path.includes('?') ? '&' : '?'}cluster=self`)
   await expect(page.locator('main h1').first()).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')).toBe(mode)
-}
-
-// texts below the contrast WCAG asks for, as "where: text (fg on bg, ratio)"
-async function lowContrast(page: Page, where: string, include?: string, ran?: { enhanced: number }) {
-  // High contrast is held to SC 1.4.6 (7:1, large text 4.5:1): axe's enhanced rule
-  const enhanced = (await page.evaluate(() => document.documentElement.dataset.colorMode)) === 'hc'
-  const builder = new AxeBuilder({ page }).withRules(enhanced ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast'])
-  const result = await (include ? builder.include(include) : builder).analyze()
-  if (ran) ran.enhanced += [...result.passes, ...result.violations, ...result.incomplete].filter((r) => r.id === 'color-contrast-enhanced').length
-  return result.violations.flatMap((v) => v.nodes.map((n) => {
-    const d = (n.any[0]?.data ?? {}) as { fgColor?: string; bgColor?: string; contrastRatio?: number }
-    return `${where}: ${v.id} ${n.target.join(' ')} (${d.fgColor} on ${d.bgColor}, ${d.contrastRatio}:1)`
-  }))
+  expect(await page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')).toBe(GROUND[mode] ?? mode)
 }
 
 // How far the page scrolls past the screen, read again for a moment while it does (a list still coming in).
@@ -208,13 +194,13 @@ test.describe('every screen in every colour mode', () => {
       await expect(page.getByTestId('routing-tab')).toBeVisible()
       await expect(page.getByTestId('routing-tree')).toBeVisible({ timeout: 15_000 })
       found.push(...await listsAt(page, '/alerts', `Routing tab (${mode})`))
-      found.push(...await lowContrast(page, `Routing tab (${mode})`, '[data-testid="routing-tab"]'))
+      found.push(...await lowContrast(page, `Routing tab (${mode})`, '[data-testid="routing-tab"]', undefined, mode))
       // and the answer of a test: its routes, the store's decision, the inhibit rules and silences
       await page.getByTestId('routing-test-alertname').fill('RoutingTabProbe')
       await page.getByTestId('routing-test-labels').fill('kubeast_e2e=store')
       await page.getByTestId('routing-test-run').click()
       await expect(page.getByTestId('routing-explain')).toBeVisible({ timeout: 15_000 })
-      found.push(...await lowContrast(page, `Routing tab test (${mode})`, '[data-testid="routing-tab"]'))
+      found.push(...await lowContrast(page, `Routing tab test (${mode})`, '[data-testid="routing-tab"]', undefined, mode))
     }
     expect(found).toEqual([])
   })
@@ -234,13 +220,14 @@ test.describe('every screen in every colour mode', () => {
   })
 
   for (const mode of MODES) {
-    test(`${mode}: header buttons are btn-primary, buttons of one job look alike, text is readable`, async ({ page }) => {
+    test(`${mode}: one filled header button at most, the rest secondary, buttons of one job look alike, text is readable`, async ({ page }) => {
       test.setTimeout(600_000)
       await page.setViewportSize({ width: 1440, height: 900 })
       const paths = await screens(page)
       await setMode(page, mode)
-      const notPrimary: string[] = []
-      const headerLooks = new Map<string, string>()
+      const tooMany: string[] = []
+      const neither: string[] = []
+      const headerLooks = { primary: new Map<string, string>(), secondary: new Map<string, string>() }
       const jobLooks = new Map<string, Map<string, string>>()
       const unreadable: string[] = []
       const ran = { enhanced: 0 }
@@ -253,12 +240,14 @@ test.describe('every screen in every colour mode', () => {
           const areas = head ? [...head.children].slice(1) : []
           return areas
             .flatMap((a) => (a.matches('button, a.btn') ? [a] : [...a.children].filter((e) => e.matches('button, a.btn'))))
-            .map((b) => ({ text: (b.textContent ?? '').trim().slice(0, 30), primary: b.classList.contains('btn-primary'), look: `${getComputedStyle(b).backgroundColor} / ${getComputedStyle(b).color}` }))
+            .map((b) => ({ text: (b.textContent ?? '').trim().slice(0, 30), role: b.classList.contains('btn-secondary') || b.classList.contains('seed-secondary') ? 'secondary' as const : b.classList.contains('btn-primary') ? 'primary' as const : null, look: `${getComputedStyle(b).backgroundColor} / ${getComputedStyle(b).color}` }))
         })
         for (const b of header) {
-          if (!b.primary) notPrimary.push(`${path} "${b.text}"`)
-          headerLooks.set(b.look, `${path} "${b.text}"`)
+          if (b.role) headerLooks[b.role].set(b.look, `${path} "${b.text}"`)
+          else neither.push(`${path} "${b.text}"`)
         }
+        const filled = header.filter((b) => b.role === 'primary')
+        if (filled.length > 1) tooMany.push(`${path}: ${filled.map((b) => `"${b.text}"`).join(', ')}`)
         const worded = await page.locator('main button').evaluateAll((bs) => bs
           .filter((b) => b.getBoundingClientRect().width > 0 && (b.textContent ?? '').trim() !== '')
           .map((b) => {
@@ -271,14 +260,17 @@ test.describe('every screen in every colour mode', () => {
           if (!jobLooks.has(job)) jobLooks.set(job, new Map())
           jobLooks.get(job)!.set(b.look, `${path} "${b.text.slice(0, 30)}"`)
         }
-        unreadable.push(...(await lowContrast(page, path, undefined, ran)))
+        unreadable.push(...(await lowContrast(page, path, undefined, ran, mode)))
       }
       if (mode === 'hc') expect(ran.enhanced, 'color-contrast-enhanced ran on the screens').toBeGreaterThan(0)
-      expect(notPrimary, 'header buttons that are not btn-primary').toEqual([])
-      expect([...headerLooks.keys()], `header buttons by background / text: ${[...headerLooks.values()].join(', ')}`).toHaveLength(1)
-      for (const [job, byLook] of jobLooks) {
-        expect([...byLook.keys()], `${job} buttons look different: ${[...byLook.entries()].map(([l, w]) => `${w} = ${l}`).join(' · ')}`).toHaveLength(1)
+      expect(neither, 'header buttons that are neither primary nor secondary').toEqual([])
+      expect(tooMany, 'screens with more than one filled primary button in the header').toEqual([])
+      for (const [role, looks] of Object.entries(headerLooks)) {
+        expect([...looks.keys()], `${role} header buttons by background / text: ${[...looks.values()].join(', ')}`).toHaveLength(1)
       }
+      const differing = [...jobLooks].filter(([, byLook]) => byLook.size > 1)
+        .map(([job, byLook]) => `${job}: ${[...byLook.entries()].map(([l, w]) => `${w} = ${l}`).join(' · ')}`)
+      expect(differing, 'buttons of one job that look different').toEqual([])
       expect(jobLooks.size, 'refresh, create, delete and export buttons were seen').toBe(4)
       expect(unreadable, 'texts below the contrast WCAG asks for').toEqual([])
     })
@@ -342,7 +334,7 @@ test.describe('every screen in every colour mode', () => {
         await expect(bubble.getByText('NAME READY STATUS')).toBeVisible()
         await expect(bubble.locator('table th').first()).toHaveText('NAME')
         const ran = { enhanced: 0 }
-        expect(await lowContrast(page, `${mode} answer`, 'main', ran)).toEqual([])
+        expect(await lowContrast(page, `${mode} answer`, 'main', ran, mode)).toEqual([])
         if (mode === 'hc') expect(ran.enhanced, 'color-contrast-enhanced ran on the answer').toBeGreaterThan(0)
       } finally {
         await dropSession(page, sessionId)

@@ -8,7 +8,7 @@ import { modalButton } from '@/components/modalStyles'
 import { useAIContext } from '@/hooks/useAIContext'
 import { bytesToMiB, cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
 
-const inputClass = 'h-10 w-full rounded-lg border border-control bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-50'
+const inputClass = 'field h-9 w-full font-mono'
 
 interface Props {
   namespace: string

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, ChevronDown } from 'lucide-react'
+import { ChevronDown, Check } from 'lucide-react'
 import { useDismiss } from '@/hooks/useDismiss'
 import { MAX_NAMESPACES } from '@/hooks/useNamespaceParam'
 
@@ -20,7 +20,7 @@ interface Props {
  * The namespace choice of a list screen: a name pressed is that one alone (the list closes), the box before it adds or
  * takes it off (the list stays), All namespaces clears. At most 20 at once.
  */
-export function NamespacePicker({ namespaces, selected, onChange, allLabel, heightClass = 'h-10', testId }: Props) {
+export function NamespacePicker({ namespaces, selected, onChange, allLabel, heightClass = 'h-9', testId }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -42,13 +42,13 @@ export function NamespacePicker({ namespaces, selected, onChange, allLabel, heig
         aria-expanded={open}
         data-testid={testId}
         title={selected.length > 1 ? selected.join(', ') : undefined}
-        className={`${heightClass} w-full px-3 bg-slate-700 border border-control rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent flex items-center justify-between gap-2`}
+        className={`${heightClass} field w-full flex items-center justify-between gap-2`}
       >
         <span className="text-sm font-medium truncate min-w-0">{label}</span>
         <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-100 max-h-[240px] overflow-y-auto">
+        <div className="absolute top-full left-0 mt-2 w-full menu z-100 max-h-[240px] overflow-y-auto">
           <button
             type="button"
             data-testid={testId ? `${testId}-opt-all` : undefined}
@@ -56,15 +56,15 @@ export function NamespacePicker({ namespaces, selected, onChange, allLabel, heig
               onChange([])
               setOpen(false)
             }}
-            className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg"
+            className="menu-item"
           >
-            {selected.length === 0 && <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />}
-            <span className={selected.length === 0 ? 'font-medium break-all' : 'break-all'}>{allLabel}</span>
+            <span className={selected.length === 0 ? 'font-bold break-all' : 'font-normal break-all'}>{allLabel}</span>
+            {selected.length === 0 && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
           </button>
           {(namespaces || []).map((ns) => {
             const on = selected.includes(ns.name)
             return (
-              <div key={ns.name} className="flex items-center hover:bg-slate-600 transition-colors">
+              <div key={ns.name} className="flex items-center rounded-lg hover:bg-slate-700/50">
                 <input
                   type="checkbox"
                   checked={on}
@@ -81,9 +81,9 @@ export function NamespacePicker({ namespaces, selected, onChange, allLabel, heig
                     onChange([ns.name])
                     setOpen(false)
                   }}
-                  className="flex-1 min-w-0 px-3 py-2.5 text-left text-sm text-ink flex items-center gap-2 last:rounded-b-lg"
+                  className="menu-item flex-1 min-w-0"
                 >
-                  <span className={on ? 'font-medium break-all' : 'break-all'}>{ns.name}</span>
+                  <span className={on ? 'font-bold break-all' : 'font-normal break-all'}>{ns.name}</span>
                 </button>
               </div>
             )

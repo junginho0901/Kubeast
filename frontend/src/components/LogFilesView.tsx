@@ -47,7 +47,7 @@ export function LogSourceToggle({
     <div
       role="group"
       aria-label={t('clusterView.logFiles.sourceLabel', 'Log source')}
-      className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-control bg-slate-900 p-1"
+      className="seg max-w-full"
     >
       {options.map((o) => (
         <button
@@ -56,9 +56,7 @@ export function LogSourceToggle({
           data-testid={`log-source-${o.v}`}
           aria-pressed={value === o.v}
           onClick={() => onChange(o.v)}
-          className={`${item} rounded-lg whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary-400 transition-colors ${
-            value === o.v ? 'bg-primary-600 text-white' : 'text-slate-400 hover:text-ink hover:bg-slate-800'
-          }`}
+          className={`${item} whitespace-nowrap focus-visible:outline-2 focus-visible:outline-(--ui-focus)`}
         >
           {o.label}
         </button>
@@ -189,7 +187,7 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
   useStickyScroll(outputRef, `${streamText.length}:${follow}:${content.data?.content?.length ?? 0}`, { paused, pause, resume })
 
   const sm = size === 'sm'
-  const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm'
+  const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm'
   const labelFor = (text: string) => (sm ? undefined : text)
 
   let body: string
@@ -243,11 +241,7 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
                 setStreamNote(null)
                 setFollow((f) => !f)
               }}
-              className={`${buttonSize} rounded-lg border whitespace-nowrap flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                follow
-                  ? 'bg-primary-600 border-primary-500 text-white hover:bg-primary-700'
-                  : 'bg-slate-800 border-control text-ink hover:bg-slate-700'
-              }`}
+              className={`btn btn-secondary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
             >
               <Radio className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${follow ? 'animate-pulse motion-reduce:animate-none' : ''}`} />
               {t('clusterView.logFiles.follow', 'Follow')}
@@ -261,7 +255,7 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
                 void list.refetch()
                 void content.refetch()
               }}
-              className={`${buttonSize} rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 whitespace-nowrap flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
+              className={`btn btn-secondary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
             >
               <RefreshCw className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${content.isFetching ? 'animate-spin' : ''}`} />
               {t('clusterView.logFiles.refresh', 'Refresh')}
@@ -284,8 +278,8 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
         tabIndex={0}
         className={`${
           sm
-            ? 'bg-slate-900 border border-hairline rounded-lg p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto'
-            : 'flex-1 min-h-0 bg-slate-900 border border-hairline rounded-lg p-4 mt-3 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto'
+            ? 'bg-slate-900 border border-hairline rounded-xl p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto'
+            : 'flex-1 min-h-0 bg-slate-900 border border-hairline rounded-xl p-4 mt-3 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto'
         } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400`}
       >
         <pre className={sm ? 'whitespace-pre-wrap break-all' : 'whitespace-pre-wrap wrap-break-word'}>{body}</pre>

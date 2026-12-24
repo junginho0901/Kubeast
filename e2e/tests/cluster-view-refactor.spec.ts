@@ -57,7 +57,7 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
 
     // Logs 탭 default 표시 — the selected tab
     const logsTab = page.locator('button').filter({ hasText: /^Logs$|^로그$/i }).first()
-    await expect(logsTab).toHaveClass(/border-primary-400/)
+    await expect(logsTab).toHaveAttribute('data-on', 'true')
 
     // ESC close — modal 의 X 버튼이 hidden 되어야
     await page.keyboard.press('Escape')
@@ -85,8 +85,8 @@ test.describe('ClusterView refactor — Context / hook 분리 회귀', () => {
       const tabBtn = page.locator('button').filter({ hasText: new RegExp(`^(${tabName})$`, 'i') }).first()
       await tabBtn.click()
       // exactly one tab is selected, the one clicked
-      await expect(tabBtn).toHaveClass(/border-primary-400/)
-      await expect(page.locator('button[class*="border-primary-400"]')).toHaveCount(1)
+      await expect(tabBtn).toHaveAttribute('data-on', 'true')
+      await expect(page.locator('.tabs').filter({ has: tabBtn }).locator('[data-on="true"]')).toHaveCount(1)
     }
 
     await page.keyboard.press('Escape')

@@ -42,7 +42,7 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
               <ul className="mt-1 flex flex-col gap-0.5">
                 {searches.map((s) => (
                   <li key={s.service}>
-                    <Link to={s.href} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="trace-deps-search">{t('dashboards.traces.deps.searchService', { service: s.service })}</Link>
+                    <Link to={s.href} className="link-button" data-testid="trace-deps-search">{t('dashboards.traces.deps.searchService', { service: s.service })}</Link>
                   </li>
                 ))}
               </ul>

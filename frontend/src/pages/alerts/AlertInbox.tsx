@@ -15,6 +15,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import CustomDropdown from '@/components/CustomDropdown'
 import { ModalFrame } from '@/components/ModalFrame'
+import { modalButton } from '@/components/modalStyles'
 import { ListPager } from '@/components/ListPager'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
@@ -55,9 +56,9 @@ import { openOnPress } from '@/components/openOnPress'
 const COLUMNS = 8
 
 const statusClass: Record<string, string> = {
-  firing: 'bg-red-900/40 text-red-300 border-red-800/60',
-  stale: 'bg-amber-900/40 text-amber-300 border-amber-800/60',
-  resolved: 'bg-emerald-900/40 text-emerald-300 border-emerald-800/60',
+  firing: 'badge-error',
+  stale: 'badge-warning',
+  resolved: 'badge-success',
 }
 
 const liveClass: Record<LiveState, string> = {
@@ -242,28 +243,29 @@ export default function AlertInbox() {
       type="button"
       onClick={() => { setStatus(value); setShowSilences(false); setShowIncidents(false); setShowRouting(false); setScreenTab(null) }}
       data-testid={`alert-tab-${value || 'all'}`}
-      className={`h-10 rounded-lg border px-3 text-sm ${!listHidden && status === value ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+      data-on={!listHidden && status === value}
+            className="chip h-9"
     >
-      {label}<span className={`ml-2 text-xs ${!listHidden && status === value ? 'text-white' : 'text-slate-400'}`}>{counted ? count : '-'}</span>
+      {label}<span className="ml-1 text-xs opacity-80">{counted ? count : '-'}</span>
     </button>
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('alertInbox.title', 'Alerts')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('alertInbox.subtitle', 'Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.')}
           </p>
         </div>
-        <button type="button" onClick={() => void (routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch())} className="btn btn-primary flex items-center gap-2">
+        <button type="button" onClick={() => void (routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch())} className="btn btn-primary seed-secondary flex items-center gap-2">
           <RefreshCw className={`w-4 h-4 ${(routingShown || inboxOff ? silencesFetching : isFetching) ? 'animate-spin' : ''}`} /> {tr('alertInbox.refresh', 'Refresh')}
         </button>
       </div>
 
       {inboxOff && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-inbox-disabled">
+        <div className="callout callout-warning shrink-0 block" data-testid="alert-inbox-disabled">
           {inbox === 'aiOff'
             ? tr('alertInbox.disabledNoAI', 'The alert webhook is part of alert investigation, which needs AI: AI is off on this installation (ai.enabled), so no alerts come in.')
             : tr('alertInbox.disabled', 'The alert webhook is off on this installation (features.alertInvestigation.enabled), so no alerts come in.')}
@@ -271,32 +273,32 @@ export default function AlertInbox() {
       )}
       <RefreshFailure failure={!forbidden && rows.length ? failureOf(error, errorUpdatedAt) : null} />
       {(forbidden || (inboxOff && storeForbidden)) && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-inbox-forbidden">
+        <div className="callout callout-warning shrink-0 block" data-testid="alert-inbox-forbidden">
           {forbiddenText}
         </div>
       )}
       {cut && !silencesShown && !routingShown && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200">
+        <div className="callout callout-warning shrink-0 block">
           {tr('alertInbox.storeCut', 'The alert store sent the first {{listed}} of its {{total}} alerts for this cluster (its limit, alertStore.maxAlerts): for an alert not among them, what Alertmanager says now is not shown.', cut)}
         </div>
       )}
 
       {limitedSeconds !== null && !silencesShown && !routingShown && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-store-limited">
+        <div className="callout callout-warning shrink-0 block" data-testid="alert-store-limited">
           {tr('alertInbox.storeLimited', 'Alertmanager\'s state could not be read for now (request limit). Reading again in {{seconds}} s.', { seconds: limitedSeconds })}
         </div>
       )}
 
       {storeFailed && !silencesShown && !routingShown && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-store-failed">
+        <div className="callout callout-warning shrink-0 block" data-testid="alert-store-failed">
           {storeFailed.shownFrom !== null
             ? tr('alertInbox.storeFailedShown', 'Alertmanager\'s state could not be read: {{reason}}. What it said at {{time}} is shown.', { reason: storeFailed.reason, time: formatTime(storeFailed.shownFrom) })
             : tr('alertInbox.storeFailed', 'Alertmanager\'s state could not be read: {{reason}}', { reason: storeFailed.reason })}
         </div>
       )}
 
-      <div className={`relative shrink-0 ${listHidden ? 'hidden' : ''}`}>
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+      <div className={`search-field shrink-0 ${listHidden ? 'hidden' : ''}`}>
+        <Search />
         <input
           type="text"
           value={searchInput}
@@ -304,7 +306,7 @@ export default function AlertInbox() {
           placeholder={tr('alertInbox.searchPlaceholder', 'Search by alert name, namespace, label, annotation or assignee...')}
           maxLength={200}
           data-testid="alert-inbox-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-900 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field"
         />
       </div>
 
@@ -319,7 +321,8 @@ export default function AlertInbox() {
               type="button"
               onClick={() => { setShowIncidents(true); setShowSilences(false); setShowRouting(false); setScreenTab(null) }}
               data-testid="alert-tab-incidents"
-              className={`h-10 rounded-lg border px-3 text-sm ${incidentsShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+              data-on={incidentsShown}
+            className="chip h-9"
             >
               {tr('alertIncidents.tab', 'Incidents')}
             </button>
@@ -330,7 +333,8 @@ export default function AlertInbox() {
             type="button"
             onClick={() => { setShowSilences(true); setShowIncidents(false); setShowRouting(false); setScreenTab(null) }}
             data-testid="alert-tab-silences"
-            className={`h-10 inline-flex items-center gap-1 rounded-lg border px-3 text-sm ${silencesShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            data-on={silencesShown}
+            className="chip h-9"
           >
             <BellOff className="w-4 h-4" /> {tr('alertInbox.silence.tab', 'Silences')}
           </button>
@@ -341,7 +345,7 @@ export default function AlertInbox() {
             onClick={() => { setShowRouting(true); setShowSilences(false); setShowIncidents(false); setScreenTab(null) }}
             data-testid="alert-tab-routing"
             aria-pressed={routingShown}
-            className={`h-10 inline-flex items-center gap-1 rounded-lg border px-3 text-sm ${routingShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            className="chip h-9"
           >
             <Route className="w-4 h-4" /> {tr('alertInbox.routing.tab', 'Routing')}
           </button>
@@ -353,7 +357,7 @@ export default function AlertInbox() {
             onClick={() => setScreenTab(x.id)}
             data-testid={x.testId}
             aria-pressed={activeScreenTab?.id === x.id}
-            className={`h-10 rounded-lg border px-3 text-sm ${activeScreenTab?.id === x.id ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+            className="chip h-9"
           >
             {tr(x.label, x.defaultLabel)}
           </button>
@@ -366,11 +370,11 @@ export default function AlertInbox() {
             options={[{ value: '', label: tr('alertInbox.status.all', 'All') }, ...severities.map((s) => ({ value: s, label: s }))]}
           />
         </div>
-        <label className={`flex h-10 items-center gap-2 text-sm text-slate-300 ${listHidden ? 'hidden' : ''}`}>
+        <label className={`flex h-9 items-center gap-2 text-sm text-slate-300 ${listHidden ? 'hidden' : ''}`}>
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} data-testid="alert-filter-mine" />
           {tr('alertInbox.filter.mine', 'Assigned to me')}
         </label>
-        <label className={`flex h-10 items-center gap-2 text-sm text-slate-300 ${listHidden ? 'hidden' : ''}`}>
+        <label className={`flex h-9 items-center gap-2 text-sm text-slate-300 ${listHidden ? 'hidden' : ''}`}>
           <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} data-testid="alert-filter-open" />
           {tr('alertInbox.filter.open', 'Not done')}
         </label>
@@ -385,7 +389,7 @@ export default function AlertInbox() {
       {routingShown && <RoutingTab key={currentCluster} />}
       {incidentsShown && <IncidentList cluster={currentCluster} onOpenAlert={open} />}
       {activeScreenTab && (
-        <Suspense fallback={<div className="py-6 text-center text-slate-500">{tr('common.loading', 'Loading…')}</div>}>
+        <Suspense fallback={<div className="state">{tr('common.loading', 'Loading…')}</div>}>
           <activeScreenTab.panel />
         </Suspense>
       )}
@@ -420,7 +424,7 @@ export default function AlertInbox() {
                     data-testid={`alert-row-${r.id}`}
                   >
                     <td className="py-3 px-4">
-                      <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs ${statusClass[r.status] ?? ''}`} data-testid="alert-status">
+                      <span className={`badge ${statusClass[r.status] ?? ''}`} data-testid="alert-status">
                         {statusLabel(r.status)}
                       </span>
                       {live && live !== 'firing' && (
@@ -443,7 +447,7 @@ export default function AlertInbox() {
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); openDetail(target) }}
-                          className="block max-w-full truncate text-left text-primary-300 hover:underline"
+                          className="block max-w-full truncate text-left link-button"
                           title={`${target.kind} ${target.name}`}
                           data-testid="alert-object"
                         >
@@ -455,7 +459,7 @@ export default function AlertInbox() {
                     <td className="col-optional py-3 px-4 text-right text-xs">{r.received_count}</td>
                     <td className="col-optional py-3 px-4 text-xs">
                       {r.investigation ? (
-                        <span className={`inline-block whitespace-nowrap rounded-full border px-1.5 py-0.5 ${investigationClass[r.investigation.status] ?? ''}`} title={skip?.text}>
+                        <span className={`badge border ${investigationClass[r.investigation.status] ?? ''}`} title={skip?.text}>
                           {tr(`investigations.status.${r.investigation.status}`, r.investigation.status)}
                         </span>
                       ) : '-'}
@@ -493,9 +497,9 @@ function Marks({ item, tr }: { item: Pick<AlertInboxItem, 'acknowledged' | 'assi
   if (!item.acknowledged && !item.assignee && !item.done) return <>-</>
   return (
     <span className="flex flex-wrap gap-1">
-      {item.done && <span className="rounded-full border border-emerald-800/60 bg-emerald-900/30 px-1.5 py-0.5 text-emerald-300">{tr('alertInbox.mark.done', 'Done')}</span>}
-      {item.acknowledged && !item.done && <span className="rounded-full border border-slate-600 px-1.5 py-0.5 text-slate-300">{tr('alertInbox.mark.acknowledged', 'Acknowledged')}</span>}
-      {item.assignee && <span className="max-w-full truncate rounded-full border border-slate-600 px-1.5 py-0.5 text-slate-300" title={item.assignee}>{item.assignee}</span>}
+      {item.done && <span className="badge badge-success">{tr('alertInbox.mark.done', 'Done')}</span>}
+      {item.acknowledged && !item.done && <span className="badge badge-neutral">{tr('alertInbox.mark.acknowledged', 'Acknowledged')}</span>}
+      {item.assignee && <span className="badge badge-neutral max-w-full truncate" title={item.assignee}>{item.assignee}</span>}
     </span>
   )
 }
@@ -612,16 +616,16 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
         onClose={onClose}
         busy={save.isPending || start.isPending}
         testId="alert-detail"
-        footer={<button type="button" onClick={onClose} className="btn btn-secondary hit-area-40">{tr('common.close', 'Close')}</button>}
+        footer={<button type="button" onClick={onClose} className={modalButton.cancel}>{tr('common.close', 'Close')}</button>}
       >
-        {isLoading && <div className="py-6 text-center text-slate-500">{tr('common.loading', 'Loading…')}</div>}
+        {isLoading && <div className="state">{tr('common.loading', 'Loading…')}</div>}
         {error && (
-          <div className="rounded-lg border border-red-800/60 bg-red-900/20 px-3 py-2 text-sm text-red-200">
+          <div className="callout callout-critical block">
             {tr('alertInbox.loadFailed', 'The alert could not be opened.')}
           </div>
         )}
         {data && extraTabs.length > 0 && (
-          <div className="mb-3 flex gap-1 border-b border-slate-700" role="tablist" data-testid="alert-detail-tabs">
+          <div className="tabs mb-3" role="tablist" data-testid="alert-detail-tabs">
             {[{ id: '', label: tr('alertInbox.tab.details', 'Details') }, ...extraTabs.map((x) => ({ id: x.id, label: tr(x.label ?? `alertInbox.tab.${x.id}`, x.defaultLabel) }))].map((x) => (
               <button
                 key={x.id}
@@ -629,7 +633,6 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 role="tab"
                 aria-selected={activeTab === x.id}
                 onClick={() => setTab(x.id)}
-                className={`px-3 py-1.5 text-sm ${activeTab === x.id ? 'border-b-2 border-primary-500 text-ink' : 'text-slate-400 hover:text-ink'}`}
               >
                 {x.label}
               </button>
@@ -637,14 +640,14 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
           </div>
         )}
         {data && activeExtra && (
-          <Suspense fallback={<div className="py-6 text-center text-slate-500">{tr('common.loading', 'Loading…')}</div>}>
+          <Suspense fallback={<div className="state">{tr('common.loading', 'Loading…')}</div>}>
             <activeExtra.panel alert={data} />
           </Suspense>
         )}
         {data && (
           <div className={activeExtra ? 'hidden' : 'space-y-5'}>
-            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400" data-testid="alert-detail-meta">
-              <span>{tr('alertInbox.col.status', 'Status')}: <span className={`rounded-full border px-1.5 py-0.5 ${statusClass[data.status] ?? ''}`}>{tr(`alertInbox.status.${data.status}`, data.status)}</span></span>
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-xs text-slate-400" data-testid="alert-detail-meta">
+              <span>{tr('alertInbox.col.status', 'Status')}: <span className={`badge ${statusClass[data.status] ?? ''}`}>{tr(`alertInbox.status.${data.status}`, data.status)}</span></span>
               {liveLine && (
                 <span>
                   {tr('alertInbox.liveLabel', 'Alertmanager now')}:{' '}
@@ -660,7 +663,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
               <span>{tr('alertInbox.col.received', 'Received')}: <span className="text-slate-300">{data.received_count}</span></span>
             </div>
             {data.status === 'stale' && (
-              <div className="rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-stale-note">
+              <div className="callout callout-warning block" data-testid="alert-stale-note">
                 {tr('alertInbox.staleNote', 'No notification for this firing alert for a while: the resolved notification may have been missed (it resolved while silenced, the route changed, or delivery failed).')}
               </div>
             )}
@@ -671,7 +674,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
               </div>
             )}
             {elsewhere && (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-other-cluster">
+              <div className="callout callout-warning flex flex-wrap items-center gap-2" data-testid="alert-other-cluster">
                 {registered ? (
                   <>
                     <span>{tr('alertInbox.otherCluster', 'This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.', { cluster: clusterLabel(clusters, data.cluster), selected: clusterLabel(clusters, currentCluster) })}</span>
@@ -692,16 +695,16 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 )}
               </div>
             )}
-            <div className="flex flex-wrap gap-4 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-xs">
               {target && !elsewhere && !!currentCluster && (
-                <button type="button" onClick={() => openDetail(target)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-detail-object">
+                <button type="button" onClick={() => openDetail(target)} className="link-button inline-flex min-h-6 items-center gap-1" data-testid="alert-detail-object">
                   <ExternalLink className="w-3.5 h-3.5" /> {target.kind}/{target.name}
                 </button>
               )}
               {data.generator_url && <ExternalHttpLink url={data.generator_url}>{tr('investigations.link.source', 'Source query')}</ExternalHttpLink>}
               {data.alertmanager_url && <ExternalHttpLink url={data.alertmanager_url}>{tr('investigations.link.sender', 'Alert sender')}</ExternalHttpLink>}
               {dashboardLinkShown && (
-                <Link to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), data.namespace, data.cluster)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-open-in-dashboards">
+                <Link to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), data.namespace, data.cluster)} className="inline-flex items-center gap-1 text-primary-400 hover:underline" data-testid="alert-open-in-dashboards">
                   <ExternalLink className="w-3.5 h-3.5" /> {tr('alertInbox.openInDashboards', 'Open in dashboards')}
                 </Link>
               )}
@@ -735,24 +738,24 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 {data.assignee && <span data-testid="alert-assignee">{tr('alertInbox.assignee', 'Assignee: {{who}}', { who: data.assignee })}</span>}
                 {data.done && <span>{tr('alertInbox.doneBy', 'Done by {{who}} · {{when}}', { who: data.done_by, when: formatTime(data.done_at) })}</span>}
               </div>
-              <label className="mt-3 block text-xs font-semibold text-slate-400 mb-1" htmlFor="alert-note">{tr('alertInbox.note', 'Note')}</label>
+              <label className="field-label mt-3" htmlFor="alert-note">{tr('alertInbox.note', 'Note')}</label>
               <textarea
                 id="alert-note"
                 value={noteValue}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={2000}
                 rows={3}
-                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+                className="field w-full"
                 data-testid="alert-note"
               />
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span>{data.note_by ? tr('alertInbox.noteBy', 'Last written by {{who}} · {{when}}', { who: data.note_by, when: formatTime(data.note_at) }) : ''}</span>
-                <button type="button" disabled={save.isPending || note === null || note.trim() === data.note} onClick={() => save.mutate({ alert: id, marks: { note: noteValue } })} className="btn btn-primary" data-testid="alert-note-save">
+                <button type="button" disabled={save.isPending || note === null || note.trim() === data.note} onClick={() => save.mutate({ alert: id, marks: { note: noteValue } })} className="btn btn-secondary" data-testid="alert-note-save">
                   {tr('alertInbox.action.saveNote', 'Save note')}
                 </button>
               </div>
               {failed && (
-                <div className="mt-2 rounded-lg border border-red-800/60 bg-red-900/20 px-3 py-2 text-sm text-red-200" data-testid="alert-save-error">
+                <div className="callout callout-critical mt-2 block" data-testid="alert-save-error">
                   {failed.response?.status === 503
                     ? tr('alertInbox.auditUnavailable', 'Not saved: the audit log cannot take the record right now.')
                     : tr('alertInbox.saveFailed', 'Not saved: {{reason}}', { reason: failureText(failed) })}
@@ -767,14 +770,14 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
               {(data.investigation || now.show) && <div className="flex h-8 flex-nowrap items-center gap-3 text-sm">
                 {data.investigation && (
                   <>
-                    <span className={`inline-block min-w-[4.5rem] shrink-0 rounded-full border px-1.5 py-0.5 text-center text-xs ${investigationClass[data.investigation.status] ?? ''}`} data-testid="alert-investigation-status">
+                    <span className={`badge border inline-block min-w-[4.5rem] shrink-0 text-center ${investigationClass[data.investigation.status] ?? ''}`} data-testid="alert-investigation-status">
                       {tr(`investigations.status.${data.investigation.status}`, data.investigation.status)}
                     </span>
                     <button
                       type="button"
                       onClick={() => setReportOpen(true)}
                       disabled={data.investigation.status === 'queued' || data.investigation.status === 'running'}
-                      className="btn-row shrink-0 disabled:opacity-40"
+                      className="btn btn-secondary btn-small inline-flex items-center justify-center shrink-0 gap-1"
                       data-testid="alert-report"
                     >
                       <FileSearch className="w-3.5 h-3.5" /> {tr('investigations.open', 'Report')}
@@ -788,7 +791,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                       onClick={() => start.mutate(id)}
                       disabled={!now.enabled || start.isPending}
                       title={now.enabled ? undefined : now.note}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary-600 px-2 py-1 text-xs text-white hover:bg-primary-700 disabled:opacity-40"
+                      className="btn btn-primary btn-small inline-flex items-center justify-center shrink-0 gap-1"
                       data-testid="alert-investigate-now"
                     >
                       {start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />} {tr('alertInbox.investigateNow.button', 'Investigate now')}

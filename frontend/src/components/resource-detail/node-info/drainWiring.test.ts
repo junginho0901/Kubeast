@@ -55,7 +55,7 @@ describe('NodeInfo: a drain whose status read fails', () => {
     await tick(10)
     const drainButtons = (): FakeNode[] => m.findAll((n) => n.nodeName === 'BUTTON' && n.textContent === 'Drain')
     await m.click(drainButtons()[0])
-    const confirm = drainButtons().find((b) => String(m.props(b).className).includes('bg-red-600'))!
+    const confirm = drainButtons().find((b) => String(m.props(b).className).includes('btn-danger'))!
     expect(confirm).toBeTruthy()
     await m.click(confirm)
     const said: string[] = []

@@ -15,9 +15,9 @@ import { SelfNote } from './selfRead'
 import { listEvery, readState, useTell } from './selfState'
 
 const STATUS_CLASS: Record<string, string> = {
-  firing: 'text-notice-text-failed',
-  stale: 'text-notice-text-warning',
-  resolved: 'text-notice-text-succeeded',
+  firing: 'badge-error',
+  stale: 'badge-warning',
+  resolved: 'badge-success',
 }
 
 // An alert list panel: the console's alert inbox for the panel's cluster, newest first, at most maxItems of it, each
@@ -78,8 +78,8 @@ export function AlertRows({ items, total }: { items: AlertInboxItem[]; total: nu
       <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-auto text-xs">
         {items.map((a) => (
           <li key={a.id} data-testid="alertlist-row" data-status={a.status}>
-            <Link to={inboxAlertHref(a)} className="grid min-h-8 grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-sm px-1 py-1 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400">
-              <span className={`font-medium ${STATUS_CLASS[a.status] ?? 'text-slate-400'}`}>{t(`dashboards.lists.alerts.status.${a.status}`, { defaultValue: a.status })}</span>
+            <Link to={inboxAlertHref(a)} className="list-row grid min-h-8 grid-cols-[5rem_minmax(0,1fr)_auto] gap-2 px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-(--ui-focus)">
+              <span className={`badge justify-self-start ${STATUS_CLASS[a.status] ?? 'badge-neutral'}`}>{t(`dashboards.lists.alerts.status.${a.status}`, { defaultValue: a.status })}</span>
               <span className="min-w-0 truncate text-ink" title={a.summary || a.alertname}>
                 {a.alertname}
                 <span className="text-slate-400">{[a.severity, a.namespace].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>

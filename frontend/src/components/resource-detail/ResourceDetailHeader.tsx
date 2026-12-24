@@ -85,7 +85,7 @@ export function ResourceDetailHeader({
             ref={titleRef}
             id={labelId && `${labelId}-title`}
             tabIndex={-1}
-            className="text-lg font-semibold text-ink truncate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+            className="text-lg font-semibold text-ink truncate rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
             title={name}
           >
             {name}
@@ -97,13 +97,13 @@ export function ResourceDetailHeader({
           {canGoBack && (
             <button
               onClick={onGoBack}
-              className="text-slate-400 hover:text-ink p-1 rounded-lg hover:bg-slate-700 transition-colors hit-area-40"
+              className="btn-icon btn-small hit-area-40"
               title={t('common.back', { defaultValue: 'Back' })}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <button onClick={onClose} className="text-slate-400 hover:text-ink p-1 rounded-lg hover:bg-slate-700 hit-area-40" aria-label={t('common.close', { defaultValue: 'Close' })}>
+          <button onClick={onClose} className="btn-icon btn-small hit-area-40" aria-label={t('common.close', { defaultValue: 'Close' })}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -111,18 +111,15 @@ export function ResourceDetailHeader({
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between px-5 py-2 border-b border-hairline text-xs shrink-0 gap-2">
-        {/* as tall as the Delete button, so the row does not move while the cluster is asked or when it is hidden */}
-        <div className="flex items-center gap-2 min-h-7.5">
+        {/* as tall as the Delete button and the row's padding, so the row does not move while the cluster is asked or when it is hidden;
+            the tabs take the row's padding too, so the chosen one's line sits on the row's own */}
+        <div className="tabs shadow-none min-h-12 -my-2 self-stretch items-stretch">
           {tabs.map(({ id, label, defaultLabel, icon: Icon }) => (
             <button
               key={id}
               onClick={() => onTabChange(id)}
               aria-pressed={tab === id}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border transition-colors ${
-                tab === id
-                  ? 'border-primary-400 bg-slate-800 text-primary-400'
-                  : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-ink'
-              }`}
+              className="flex items-center gap-1.5 py-1! text-xs!"
             >
               <Icon className="w-3.5 h-3.5" />
               {label ? t(label, { defaultValue: defaultLabel }) : defaultLabel}

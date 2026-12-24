@@ -112,7 +112,7 @@ export default function ResourceQuotaInfo({ name, namespace }: Props) {
         <InfoSection title="Scopes">
           <div className="flex flex-wrap gap-2 text-xs text-slate-200">
             {scopes.map((scope, idx) => (
-              <span key={`${scope}-${idx}`} data-detail-tag="" className="inline-flex max-w-full break-all items-center rounded-lg bg-slate-700/40 px-2 py-1">
+              <span key={`${scope}-${idx}`} data-detail-tag="" className="value-chip break-all items-center">
                 {scope}
               </span>
             ))}

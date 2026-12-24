@@ -41,14 +41,14 @@ export default function OAuthGrantsSection() {
   return (
     <div className="card" data-testid="account-oauth-grants">
       <div className="mb-3 flex items-center gap-3">
-        <div className="rounded-lg bg-slate-700/50 p-2"><Bot className="h-5 w-5 text-slate-400" /></div>
+        <div className="callout p-2 block"><Bot className="h-5 w-5 text-slate-400" /></div>
         <div>
           <h2 className="text-lg font-semibold text-ink">{tr('oauth.grants.title', 'AI agents signed in')}</h2>
           <p className="text-sm text-slate-400">{tr('oauth.grants.subtitle', 'Agents you allowed in the browser. Each holds only the clusters and the role you picked, and stops at its expiry or when you revoke it.')}</p>
         </div>
       </div>
       <div className="text-xs text-slate-500">{tr('oauth.grants.command', 'Registration command (the agent opens your browser to ask)')}</div>
-      <pre className="mt-1 mb-3 overflow-x-auto rounded-sm bg-slate-950/60 p-2 font-mono text-xs text-slate-300" data-testid="oauth-grants-command">
+      <pre className="callout mt-1 mb-3 block overflow-x-auto p-2 font-mono text-xs" data-testid="oauth-grants-command">
         {`claude mcp add --transport http kubeast ${window.location.origin}${mcp.path}`}
       </pre>
 
@@ -61,7 +61,7 @@ export default function OAuthGrantsSection() {
         <div className="space-y-1.5" data-testid="oauth-grants-list" data-list-bounded="agents one person allowed by hand">
           {live.map((g) => (
             <div key={g.id}>
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-900/40 px-3 py-2" data-testid={`oauth-grant-row-${g.id}`}>
+              <div className="callout flex items-center justify-between gap-3 px-3 py-2" data-testid={`oauth-grant-row-${g.id}`}>
                 <div className="min-w-0">
                   <div className="break-all text-sm font-medium text-ink">{g.client_name || g.client_id}</div>
                   <div className="break-words text-xs text-slate-400">
@@ -72,15 +72,15 @@ export default function OAuthGrantsSection() {
                 </div>
                 {confirm === g.id ? (
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" data-testid={`oauth-grant-revoke-confirm-${g.id}`} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)} className="rounded-lg bg-red-600 px-2 py-1 text-xs text-white hover-shade disabled:opacity-50">
+                    <button type="button" data-testid={`oauth-grant-revoke-confirm-${g.id}`} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)} className="btn btn-danger btn-small">
                       {tr('oauth.grants.confirmRevoke', 'Revoke now')}
                     </button>
-                    <button type="button" onClick={() => setConfirm(null)} className="rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">
+                    <button type="button" onClick={() => setConfirm(null)} className="btn-row">
                       {tr('oauth.grants.cancel', 'Cancel')}
                     </button>
                   </div>
                 ) : (
-                  <button type="button" data-testid={`oauth-grant-revoke-${g.id}`} onClick={() => { revoke.reset(); setConfirm(g.id) }} className="shrink-0 rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">
+                  <button type="button" data-testid={`oauth-grant-revoke-${g.id}`} onClick={() => { revoke.reset(); setConfirm(g.id) }} className="btn-row shrink-0">
                     {tr('oauth.grants.revoke', 'Revoke')}
                   </button>
                 )}

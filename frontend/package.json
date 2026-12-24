@@ -22,6 +22,7 @@
     "@lezer/lr": "1.4.10",
     "@monaco-editor/react": "^4.7.0",
     "@prometheus-io/lezer-promql": "0.316.0",
+    "@seed-design/css": "3.7.1",
     "@tanstack/react-query": "^5.108.1",
     "@tanstack/react-virtual": "^3.14.26",
     "@xterm/addon-fit": "^0.11.0",

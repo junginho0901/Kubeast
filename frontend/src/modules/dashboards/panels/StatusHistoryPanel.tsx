@@ -66,7 +66,7 @@ function StatusHistoryBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
                   <span key={j} className="flex min-w-0 items-center justify-center">
                     {c.token && (
                       <span
-                        className="flex w-full items-center justify-center overflow-hidden rounded-[2px] border border-solid text-ink forced-color-adjust-none"
+                        className="flex w-full items-center justify-center overflow-hidden rounded-sm border border-solid text-ink forced-color-adjust-none"
                         {...(linked ? { onClick: (e: { clientX: number; clientY: number }) => click.show(e, () => itemsOf(c.text, j),`${field.name} · ${c.text}`), 'data-menu': 'cell' } : {})}
                         style={{ cursor: linked ? 'pointer' : undefined, width: `${look.colWidth * 100}%`, height: `${look.rowHeight * 100}%`, background: stateFill(c.token, look.fillOpacity), borderColor: tokenColor(c.token), borderWidth: look.lineWidth }}
                         title={t('dashboards.chart.spanTitle', { name: field.name, text: c.text, from: formatTime(fromMs + j * cellMs), to: formatTime(fromMs + (j + 1) * cellMs) })}
@@ -97,7 +97,7 @@ function StatusHistoryBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
         <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-400" data-testid="history-legend">
           {legend.map((l) => (
             <li key={`${l.text}|${l.token}`} className="flex items-center gap-1">
-              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-sm forced-color-adjust-none" style={{ background: tokenColor(l.token) }} />
+              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full forced-color-adjust-none" style={{ background: tokenColor(l.token) }} />
               <span className="truncate">{l.text}</span>
             </li>
           ))}

@@ -458,6 +458,7 @@
     "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer..."
   },
   "nav": {
+    "relatedPanels": "Related panels",
     "appMap": "App map",
     "gitops": "GitOps",
     "argocd": "Argo CD",
@@ -3409,8 +3410,7 @@
     "pendingModal": {
       "title": "Pending approval",
       "subtitle": "Select users to approve and assign a role.",
-      "empty": "No pending users.",
-      "close": "Close"
+      "empty": "No pending users."
     },
     "bulk": {
       "selected": "{{count}} selected",
@@ -3485,7 +3485,13 @@
       "default": "Default",
       "dark": "Dark",
       "light": "Light",
-      "hc": "High contrast"
+      "hc": "High contrast",
+      "brightness": "Brightness",
+      "point": "Point color",
+      "blue": "Blue",
+      "carrot": "Carrot",
+      "green": "Green",
+      "pointFixed": "Default and High contrast keep blue. Choose Dark or Light for another point color."
     },
     "password": {
       "changed": "Password updated.",
@@ -4686,8 +4692,7 @@
     },
     "revision": {
       "title": "Revision {{rev}} detail",
-      "diffVsCurrent": "Diff vs current",
-      "close": "Close"
+      "diffVsCurrent": "Diff vs current"
     },
     "resources": {
       "empty": "No resources tracked for this release."
@@ -4730,8 +4735,7 @@
       "passed": "All tests passed",
       "failed": "Tests failed — see per-hook details below",
       "noHooks": "This chart defines no test hooks.",
-      "runFailed": "test failed",
-      "close": "Close"
+      "runFailed": "test failed"
     },
     "uninstall": {
       "button": "Uninstall",

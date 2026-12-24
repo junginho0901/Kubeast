@@ -74,10 +74,10 @@ describe('series colours', () => {
   it('are the tokens of index.css, each set once to the colour the charts drew before', () => {
     const css = readFileSync('src/index.css', 'utf8')
     expect(SERIES_COLORS).toEqual(SERIES_BEFORE.map((_, i) => `var(--color-series-${i + 1})`))
-    // the dark value, light's 600 step and High contrast's (DESIGN.md Data colours), and the dark value again on the sign-in pages
+    // the dark value, light's 600 step and High contrast's (DESIGN.md Data colours)
     SERIES_BEFORE.forEach((hex, i) => {
       const v = tokenValues(css, `series-${i + 1}`)
-      expect([v[0], v.length, v[3]], `series-${i + 1}`).toEqual([hex, 4, hex])
+      expect([v[0], v.length], `series-${i + 1}`).toEqual([hex, 3])
     })
   })
 
@@ -87,7 +87,7 @@ describe('series colours', () => {
     const block = model.match(/var ColorTokens = map\[string\]bool\{([\s\S]*?)\n\}/)?.[1] ?? ''
     const named = [...block.matchAll(/"([a-z0-9-]+)": true/g)].map((m) => m[1])
     expect(named.length).toBe(15)
-    for (const token of named) expect(tokenValues(css, token), token).toHaveLength(token.startsWith('series-') ? 4 : 1)
+    for (const token of named) expect(tokenValues(css, token), token).toHaveLength(token.startsWith('series-') ? 3 : 1)
   })
 })
 

@@ -115,10 +115,9 @@ export default function OAuthConsent() {
       </fieldset>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="block text-xs text-slate-400">
-          {tr('oauth.consent.ceiling', 'Most it may do')}
+        <div>
+          <span className="field-label">{tr('oauth.consent.ceiling', 'Most it may do')}</span>
           <CustomDropdown
-            className="mt-1"
             wrap
             placement="auto"
             testId="oauth-consent-ceiling"
@@ -129,9 +128,9 @@ export default function OAuthConsent() {
             options={[{ value: 'Read', label: tr('oauth.consent.read', 'Read only') }, ...(canWrite ? [{ value: 'Write', label: tr('oauth.consent.write', 'Read and change') }] : [])]}
           />
         </div>
-        <label className="block text-xs text-slate-400">
-          {tr('oauth.consent.days', 'Allowed for (days, up to {{max}})', { max: maxDays })}
-          <input className="mt-1 w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" inputMode="numeric" value={daysText} onChange={(e) => setDaysText(e.target.value)} disabled={busy} data-testid="oauth-consent-days" />
+        <label>
+          <span className="field-label">{tr('oauth.consent.days', 'Allowed for (days, up to {{max}})', { max: maxDays })}</span>
+          <input className="field w-full" inputMode="numeric" value={daysText} onChange={(e) => setDaysText(e.target.value)} disabled={busy} data-testid="oauth-consent-days" />
         </label>
       </div>
 
@@ -152,7 +151,7 @@ export default function OAuthConsent() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-8" data-testid="oauth-consent">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--ui-page)] px-4 py-8" data-testid="oauth-consent">
       <div className="card w-full max-w-lg">{children}</div>
     </div>
   )

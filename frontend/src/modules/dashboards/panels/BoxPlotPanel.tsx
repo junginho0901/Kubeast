@@ -34,7 +34,7 @@ export default function BoxPlotPanel({ panel, result }: PanelProps) {
                 <line x1={x(b.whiskerLow)} x2={x(b.whiskerHigh)} y1={y} y2={y} stroke={tokenColor(fields[i].token)} strokeWidth={1.5} />
                 <line x1={x(b.whiskerLow)} x2={x(b.whiskerLow)} y1={y - 4} y2={y + 4} stroke="currentColor" className="text-slate-400" />
                 <line x1={x(b.whiskerHigh)} x2={x(b.whiskerHigh)} y1={y - 4} y2={y + 4} stroke="currentColor" className="text-slate-400" />
-                <rect x={x(b.q1)} y={y - BOX_H / 2} width={Math.max(1, x(b.q3) - x(b.q1))} height={BOX_H} rx={2} className="fill-slate-700 stroke-slate-400" />
+                <rect x={x(b.q1)} y={y - BOX_H / 2} width={Math.max(1, x(b.q3) - x(b.q1))} height={BOX_H} rx={4} className="fill-slate-700 stroke-slate-400" />
                 <line x1={x(b.median)} x2={x(b.median)} y1={y - BOX_H / 2} y2={y + BOX_H / 2} strokeWidth={2.5} className="stroke-ink" />
                 {b.outliers.map((o, k) => <circle key={k} cx={x(o)} cy={y} r={2.5} className="fill-none stroke-slate-400" data-testid="boxplot-outlier" />)}
               </g>

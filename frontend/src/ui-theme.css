@@ -1,0 +1,892 @@
+/* Component shapes from SEED Design (@seed-design/css 3.7.1, Apache-2.0) for every colour mode, and SEED's colours
+   for the modes with an accent. The shape rules read --ui-* variables only, so a mode is a set of those. An accent is
+   one bundle of --acc-* variables and a primary ladder ([data-accent='<name>']); no rule names an accent.
+   layer(theme): SEED's color-scheme lines must not beat the console's own (@layer base). */
+@import '@seed-design/css/base.css' layer(theme);
+
+/* type and shape, every mode. SEED's sizes in rem, so the browser's font size setting still applies */
+:root {
+  font-family: var(--seed-font-family);
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.1875rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.6875rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --font-weight-semibold: 700;
+  --radius-sm: var(--seed-radius-r1);
+  --radius-md: var(--seed-radius-r1_5);
+  --radius-lg: var(--seed-radius-r2);
+  --radius-xl: var(--seed-radius-r4);
+  --radius-2xl: var(--seed-radius-r5);
+}
+
+/* ── the colours the shapes use ──
+   The console's own four modes keep their palette (index.css); only the steps a shape sits on are named here. */
+:root {
+  --ui-page: var(--color-slate-900);
+  --ui-layer: var(--color-slate-800);
+  --ui-floating: var(--color-slate-800);
+  --ui-floating-pressed: var(--color-slate-700);
+  --ui-weak: var(--color-slate-700);
+  --ui-weak-pressed: var(--color-slate-600);
+  --ui-weak-alpha: color-mix(in oklab, var(--color-slate-700) 45%, transparent);
+  --ui-fg: var(--color-ink);
+  --ui-fg-muted: var(--color-slate-300);
+  --ui-solid: var(--color-ink);
+  --ui-inverted: var(--color-slate-900);
+  --ui-stroke: var(--color-control);
+  --ui-stroke-muted: var(--color-hairline);
+  --ui-card-border: transparent;
+  --ui-edge: transparent;
+  --ui-seg-on: var(--color-slate-600);
+  --ui-brand: var(--color-primary-600);
+  --ui-brand-pressed: var(--color-primary-700);
+  --ui-on-brand: #fff;
+  --ui-focus: var(--color-primary-400);
+  --ui-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  --ui-mixed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+  --ui-btn-on-page: var(--ui-weak);
+  /* what has to show on the weak ground: a button on a plain notice box, a bar's track on the row under the pointer */
+  --ui-on-weak: var(--ui-weak-pressed);
+  /* the fade on the edge of a table that goes on: the ink of the mode, since the page's own colour is that of a box or near it */
+  --ui-more: color-mix(in srgb, var(--ui-fg) 16%, transparent);
+}
+:root[data-color-mode='light'] {
+  --ui-seg-on: var(--color-slate-800);
+  --ui-btn-on-page: #e4e9ee;
+  --ui-btn-on-page-pressed: #d8e0e7;
+}
+/* High contrast takes the shapes and keeps its lines: cards, buttons and tracks have an edge */
+:root[data-color-mode='hc'] {
+  --ui-card-border: var(--color-hairline);
+  --ui-edge: var(--color-control);
+}
+
+/* ── modes with an accent: SEED's grounds, light or dark ── */
+:root[data-accent][data-color-mode='dark'] {
+  color-scheme: dark;
+  --color-ink: var(--seed-color-palette-gray-1000);
+  --color-hairline: var(--seed-color-stroke-neutral-muted);
+  --color-control: var(--seed-color-palette-gray-600);
+  /* slate-500: SEED's gray-600 is 3.9:1 on a hover surface (gray-300), so a step between gray-600 and 700 */
+  --color-slate-50: var(--seed-color-palette-gray-1000); --color-gray-50: var(--seed-color-palette-gray-1000);
+  --color-slate-100: var(--seed-color-palette-gray-1000); --color-gray-100: var(--seed-color-palette-gray-1000);
+  --color-slate-200: var(--seed-color-palette-gray-900); --color-gray-200: var(--seed-color-palette-gray-900);
+  --color-slate-300: var(--seed-color-palette-gray-800); --color-gray-300: var(--seed-color-palette-gray-800);
+  --color-slate-400: var(--seed-color-palette-gray-700); --color-gray-400: var(--seed-color-palette-gray-700);
+  --color-slate-500: #969ba4; --color-gray-500: #969ba4;
+  --color-slate-600: var(--seed-color-palette-gray-400); --color-gray-600: var(--seed-color-palette-gray-400);
+  --color-slate-700: var(--seed-color-palette-gray-300); --color-gray-700: var(--seed-color-palette-gray-300);
+  --color-slate-800: var(--seed-color-bg-layer-default); --color-gray-800: var(--seed-color-bg-layer-default);
+  --color-slate-900: var(--seed-color-bg-layer-basement); --color-gray-900: var(--seed-color-bg-layer-basement);
+  --color-slate-950: #000; --color-gray-950: #000;
+  --color-primary-bright: var(--seed-color-palette-blue-600);
+  --color-red-50: var(--seed-color-palette-red-1000); --color-red-100: var(--seed-color-palette-red-1000); --color-red-200: var(--seed-color-palette-red-900); --color-red-300: var(--seed-color-palette-red-800); --color-red-400: var(--seed-color-palette-red-700); --color-red-500: var(--seed-color-palette-red-600); --color-red-600: var(--seed-color-palette-red-500); --color-red-700: var(--seed-color-palette-red-400); --color-red-800: var(--seed-color-palette-red-300); --color-red-900: var(--seed-color-palette-red-200); --color-red-950: var(--seed-color-palette-red-100);
+  --color-rose-50: var(--seed-color-palette-red-1000); --color-rose-100: var(--seed-color-palette-red-1000); --color-rose-200: var(--seed-color-palette-red-900); --color-rose-300: var(--seed-color-palette-red-800); --color-rose-400: var(--seed-color-palette-red-700); --color-rose-500: var(--seed-color-palette-red-600); --color-rose-600: var(--seed-color-palette-red-500); --color-rose-700: var(--seed-color-palette-red-400); --color-rose-800: var(--seed-color-palette-red-300); --color-rose-900: var(--seed-color-palette-red-200); --color-rose-950: var(--seed-color-palette-red-100);
+  --color-green-50: var(--seed-color-palette-green-1000); --color-green-100: var(--seed-color-palette-green-1000); --color-green-200: var(--seed-color-palette-green-900); --color-green-300: var(--seed-color-palette-green-800); --color-green-400: var(--seed-color-palette-green-700); --color-green-500: var(--seed-color-palette-green-700); --color-green-600: var(--seed-color-palette-green-500); --color-green-700: var(--seed-color-palette-green-400); --color-green-800: var(--seed-color-palette-green-300); --color-green-900: var(--seed-color-palette-green-200); --color-green-950: var(--seed-color-palette-green-100);
+  --color-emerald-50: var(--seed-color-palette-green-1000); --color-emerald-100: var(--seed-color-palette-green-1000); --color-emerald-200: var(--seed-color-palette-green-900); --color-emerald-300: var(--seed-color-palette-green-800); --color-emerald-400: var(--seed-color-palette-green-700); --color-emerald-500: var(--seed-color-palette-green-700); --color-emerald-600: var(--seed-color-palette-green-500); --color-emerald-700: var(--seed-color-palette-green-400); --color-emerald-800: var(--seed-color-palette-green-300); --color-emerald-900: var(--seed-color-palette-green-200); --color-emerald-950: var(--seed-color-palette-green-100);
+  --color-teal-50: var(--seed-color-palette-green-1000); --color-teal-100: var(--seed-color-palette-green-1000); --color-teal-200: var(--seed-color-palette-green-900); --color-teal-300: var(--seed-color-palette-green-800); --color-teal-400: var(--seed-color-palette-green-700); --color-teal-500: var(--seed-color-palette-green-700); --color-teal-600: var(--seed-color-palette-green-500); --color-teal-700: var(--seed-color-palette-green-400); --color-teal-800: var(--seed-color-palette-green-300); --color-teal-900: var(--seed-color-palette-green-200); --color-teal-950: var(--seed-color-palette-green-100);
+  --color-lime-50: var(--seed-color-palette-green-1000); --color-lime-100: var(--seed-color-palette-green-1000); --color-lime-200: var(--seed-color-palette-green-900); --color-lime-300: var(--seed-color-palette-green-800); --color-lime-400: var(--seed-color-palette-green-700); --color-lime-500: var(--seed-color-palette-green-700); --color-lime-600: var(--seed-color-palette-green-500); --color-lime-700: var(--seed-color-palette-green-400); --color-lime-800: var(--seed-color-palette-green-300); --color-lime-900: var(--seed-color-palette-green-200); --color-lime-950: var(--seed-color-palette-green-100);
+  --color-amber-50: var(--seed-color-palette-yellow-1000); --color-amber-100: var(--seed-color-palette-yellow-1000); --color-amber-200: var(--seed-color-palette-yellow-900); --color-amber-300: var(--seed-color-palette-yellow-800); --color-amber-400: var(--seed-color-palette-yellow-700); --color-amber-500: var(--seed-color-palette-yellow-700); --color-amber-600: var(--seed-color-palette-yellow-500); --color-amber-700: var(--seed-color-palette-yellow-400); --color-amber-800: var(--seed-color-palette-yellow-300); --color-amber-900: var(--seed-color-palette-yellow-200); --color-amber-950: var(--seed-color-palette-yellow-100);
+  --color-yellow-50: var(--seed-color-palette-yellow-1000); --color-yellow-100: var(--seed-color-palette-yellow-1000); --color-yellow-200: var(--seed-color-palette-yellow-900); --color-yellow-300: var(--seed-color-palette-yellow-800); --color-yellow-400: var(--seed-color-palette-yellow-700); --color-yellow-500: var(--seed-color-palette-yellow-700); --color-yellow-600: var(--seed-color-palette-yellow-500); --color-yellow-700: var(--seed-color-palette-yellow-400); --color-yellow-800: var(--seed-color-palette-yellow-300); --color-yellow-900: var(--seed-color-palette-yellow-200); --color-yellow-950: var(--seed-color-palette-yellow-100);
+  --color-orange-50: var(--seed-color-palette-carrot-1000); --color-orange-100: var(--seed-color-palette-carrot-1000); --color-orange-200: var(--seed-color-palette-carrot-900); --color-orange-300: var(--seed-color-palette-carrot-800); --color-orange-400: var(--seed-color-palette-carrot-700); --color-orange-500: var(--seed-color-palette-carrot-600); --color-orange-600: var(--seed-color-palette-carrot-500); --color-orange-700: var(--seed-color-palette-carrot-400); --color-orange-800: var(--seed-color-palette-carrot-300); --color-orange-900: var(--seed-color-palette-carrot-200); --color-orange-950: var(--seed-color-palette-carrot-100);
+  --color-blue-50: var(--seed-color-palette-blue-1000); --color-blue-100: var(--seed-color-palette-blue-1000); --color-blue-200: var(--seed-color-palette-blue-900); --color-blue-300: var(--seed-color-palette-blue-800); --color-blue-400: var(--seed-color-palette-blue-700); --color-blue-500: var(--seed-color-palette-blue-600); --color-blue-600: var(--seed-color-palette-blue-500); --color-blue-700: var(--seed-color-palette-blue-400); --color-blue-800: var(--seed-color-palette-blue-300); --color-blue-900: var(--seed-color-palette-blue-200); --color-blue-950: var(--seed-color-palette-blue-100);
+  --color-sky-50: var(--seed-color-palette-blue-1000); --color-sky-100: var(--seed-color-palette-blue-1000); --color-sky-200: var(--seed-color-palette-blue-900); --color-sky-300: var(--seed-color-palette-blue-800); --color-sky-400: var(--seed-color-palette-blue-700); --color-sky-500: var(--seed-color-palette-blue-600); --color-sky-600: var(--seed-color-palette-blue-500); --color-sky-700: var(--seed-color-palette-blue-400); --color-sky-800: var(--seed-color-palette-blue-300); --color-sky-900: var(--seed-color-palette-blue-200); --color-sky-950: var(--seed-color-palette-blue-100);
+  --color-cyan-50: var(--seed-color-palette-blue-1000); --color-cyan-100: var(--seed-color-palette-blue-1000); --color-cyan-200: var(--seed-color-palette-blue-900); --color-cyan-300: var(--seed-color-palette-blue-800); --color-cyan-400: var(--seed-color-palette-blue-700); --color-cyan-500: var(--seed-color-palette-blue-600); --color-cyan-600: var(--seed-color-palette-blue-500); --color-cyan-700: var(--seed-color-palette-blue-400); --color-cyan-800: var(--seed-color-palette-blue-300); --color-cyan-900: var(--seed-color-palette-blue-200); --color-cyan-950: var(--seed-color-palette-blue-100);
+  --color-indigo-50: var(--seed-color-palette-blue-1000); --color-indigo-100: var(--seed-color-palette-blue-1000); --color-indigo-200: var(--seed-color-palette-blue-900); --color-indigo-300: var(--seed-color-palette-blue-800); --color-indigo-400: var(--seed-color-palette-blue-700); --color-indigo-500: var(--seed-color-palette-blue-600); --color-indigo-600: var(--seed-color-palette-blue-500); --color-indigo-700: var(--seed-color-palette-blue-400); --color-indigo-800: var(--seed-color-palette-blue-300); --color-indigo-900: var(--seed-color-palette-blue-200); --color-indigo-950: var(--seed-color-palette-blue-100);
+  --color-violet-50: var(--seed-color-palette-purple-1000); --color-violet-100: var(--seed-color-palette-purple-1000); --color-violet-200: var(--seed-color-palette-purple-900); --color-violet-300: var(--seed-color-palette-purple-800); --color-violet-400: var(--seed-color-palette-purple-700); --color-violet-500: var(--seed-color-palette-purple-600); --color-violet-600: var(--seed-color-palette-purple-500); --color-violet-700: var(--seed-color-palette-purple-400); --color-violet-800: var(--seed-color-palette-purple-300); --color-violet-900: var(--seed-color-palette-purple-200); --color-violet-950: var(--seed-color-palette-purple-100);
+  --color-purple-50: var(--seed-color-palette-purple-1000); --color-purple-100: var(--seed-color-palette-purple-1000); --color-purple-200: var(--seed-color-palette-purple-900); --color-purple-300: var(--seed-color-palette-purple-800); --color-purple-400: var(--seed-color-palette-purple-700); --color-purple-500: var(--seed-color-palette-purple-600); --color-purple-600: var(--seed-color-palette-purple-500); --color-purple-700: var(--seed-color-palette-purple-400); --color-purple-800: var(--seed-color-palette-purple-300); --color-purple-900: var(--seed-color-palette-purple-200); --color-purple-950: var(--seed-color-palette-purple-100);
+  --color-fuchsia-50: var(--seed-color-palette-purple-1000); --color-fuchsia-100: var(--seed-color-palette-purple-1000); --color-fuchsia-200: var(--seed-color-palette-purple-900); --color-fuchsia-300: var(--seed-color-palette-purple-800); --color-fuchsia-400: var(--seed-color-palette-purple-700); --color-fuchsia-500: var(--seed-color-palette-purple-600); --color-fuchsia-600: var(--seed-color-palette-purple-500); --color-fuchsia-700: var(--seed-color-palette-purple-400); --color-fuchsia-800: var(--seed-color-palette-purple-300); --color-fuchsia-900: var(--seed-color-palette-purple-200); --color-fuchsia-950: var(--seed-color-palette-purple-100);
+  --color-series-1: var(--seed-color-palette-blue-700); --color-series-2: var(--seed-color-palette-purple-700); --color-series-3: var(--seed-color-palette-green-700); --color-series-4: var(--seed-color-palette-yellow-700); --color-series-5: var(--seed-color-palette-red-700); --color-series-9: var(--seed-color-palette-carrot-700);
+  --color-mark-healthy: var(--seed-color-palette-green-700);
+  --color-mark-warning: var(--seed-color-palette-yellow-700);
+}
+:root[data-accent][data-color-mode='light'] {
+  color-scheme: light;
+  --color-ink: var(--seed-color-palette-gray-1000);
+  --color-hairline: var(--seed-color-stroke-neutral-muted);
+  --color-control: var(--seed-color-palette-gray-700);
+  /* slate-500: SEED's gray-700 (#868b94) is 3.4:1 on white; #626a79 keeps 4.5:1 on white, the page and gray-300 */
+  --color-slate-50: var(--seed-color-palette-gray-1000); --color-gray-50: var(--seed-color-palette-gray-1000);
+  --color-slate-100: var(--seed-color-palette-gray-1000); --color-gray-100: var(--seed-color-palette-gray-1000);
+  --color-slate-200: var(--seed-color-palette-gray-900); --color-gray-200: var(--seed-color-palette-gray-900);
+  --color-slate-300: var(--seed-color-palette-gray-900); --color-gray-300: var(--seed-color-palette-gray-900);
+  --color-slate-400: var(--seed-color-palette-gray-800); --color-gray-400: var(--seed-color-palette-gray-800);
+  --color-slate-500: #626a79; --color-gray-500: #626a79;
+  --color-slate-600: var(--seed-color-palette-gray-500); --color-gray-600: var(--seed-color-palette-gray-500);
+  --color-slate-700: var(--seed-color-palette-gray-300); --color-gray-700: var(--seed-color-palette-gray-300);
+  --color-slate-800: var(--seed-color-bg-layer-default); --color-gray-800: var(--seed-color-bg-layer-default);
+  --color-slate-900: var(--seed-color-bg-layer-basement); --color-gray-900: var(--seed-color-bg-layer-basement);
+  --color-slate-950: #fff; --color-gray-950: #fff;
+  --color-primary-bright: var(--seed-color-palette-blue-700);
+  --color-red-50: var(--seed-color-palette-red-100); --color-red-100: var(--seed-color-palette-red-1000); --color-red-200: var(--seed-color-palette-red-1000); --color-red-300: var(--seed-color-palette-red-900); --color-red-400: var(--seed-color-palette-red-800); --color-red-500: var(--seed-color-palette-red-700); --color-red-600: var(--seed-color-palette-red-800); --color-red-700: var(--seed-color-palette-red-900); --color-red-800: var(--seed-color-palette-red-300); --color-red-900: var(--seed-color-palette-red-200); --color-red-950: var(--seed-color-palette-red-100);
+  --color-rose-50: var(--seed-color-palette-red-100); --color-rose-100: var(--seed-color-palette-red-1000); --color-rose-200: var(--seed-color-palette-red-1000); --color-rose-300: var(--seed-color-palette-red-900); --color-rose-400: var(--seed-color-palette-red-800); --color-rose-500: var(--seed-color-palette-red-700); --color-rose-600: var(--seed-color-palette-red-800); --color-rose-700: var(--seed-color-palette-red-900); --color-rose-800: var(--seed-color-palette-red-300); --color-rose-900: var(--seed-color-palette-red-200); --color-rose-950: var(--seed-color-palette-red-100);
+  --color-green-50: var(--seed-color-palette-green-100); --color-green-100: var(--seed-color-palette-green-1000); --color-green-200: var(--seed-color-palette-green-1000); --color-green-300: var(--seed-color-palette-green-900); --color-green-400: var(--seed-color-palette-green-800); --color-green-500: var(--seed-color-palette-green-700); --color-green-600: var(--seed-color-palette-green-800); --color-green-700: var(--seed-color-palette-green-900); --color-green-800: var(--seed-color-palette-green-300); --color-green-900: var(--seed-color-palette-green-200); --color-green-950: var(--seed-color-palette-green-100);
+  --color-emerald-50: var(--seed-color-palette-green-100); --color-emerald-100: var(--seed-color-palette-green-1000); --color-emerald-200: var(--seed-color-palette-green-1000); --color-emerald-300: var(--seed-color-palette-green-900); --color-emerald-400: var(--seed-color-palette-green-800); --color-emerald-500: var(--seed-color-palette-green-700); --color-emerald-600: var(--seed-color-palette-green-800); --color-emerald-700: var(--seed-color-palette-green-900); --color-emerald-800: var(--seed-color-palette-green-300); --color-emerald-900: var(--seed-color-palette-green-200); --color-emerald-950: var(--seed-color-palette-green-100);
+  --color-teal-50: var(--seed-color-palette-green-100); --color-teal-100: var(--seed-color-palette-green-1000); --color-teal-200: var(--seed-color-palette-green-1000); --color-teal-300: var(--seed-color-palette-green-900); --color-teal-400: var(--seed-color-palette-green-800); --color-teal-500: var(--seed-color-palette-green-700); --color-teal-600: var(--seed-color-palette-green-800); --color-teal-700: var(--seed-color-palette-green-900); --color-teal-800: var(--seed-color-palette-green-300); --color-teal-900: var(--seed-color-palette-green-200); --color-teal-950: var(--seed-color-palette-green-100);
+  --color-lime-50: var(--seed-color-palette-green-100); --color-lime-100: var(--seed-color-palette-green-1000); --color-lime-200: var(--seed-color-palette-green-1000); --color-lime-300: var(--seed-color-palette-green-900); --color-lime-400: var(--seed-color-palette-green-800); --color-lime-500: var(--seed-color-palette-green-700); --color-lime-600: var(--seed-color-palette-green-800); --color-lime-700: var(--seed-color-palette-green-900); --color-lime-800: var(--seed-color-palette-green-300); --color-lime-900: var(--seed-color-palette-green-200); --color-lime-950: var(--seed-color-palette-green-100);
+  --color-amber-50: var(--seed-color-palette-yellow-100); --color-amber-100: var(--seed-color-palette-yellow-1000); --color-amber-200: var(--seed-color-palette-yellow-1000); --color-amber-300: var(--seed-color-palette-yellow-900); --color-amber-400: var(--seed-color-palette-yellow-800); --color-amber-500: var(--seed-color-palette-yellow-700); --color-amber-600: var(--seed-color-palette-yellow-800); --color-amber-700: var(--seed-color-palette-yellow-900); --color-amber-800: var(--seed-color-palette-yellow-300); --color-amber-900: var(--seed-color-palette-yellow-200); --color-amber-950: var(--seed-color-palette-yellow-100);
+  --color-yellow-50: var(--seed-color-palette-yellow-100); --color-yellow-100: var(--seed-color-palette-yellow-1000); --color-yellow-200: var(--seed-color-palette-yellow-1000); --color-yellow-300: var(--seed-color-palette-yellow-900); --color-yellow-400: var(--seed-color-palette-yellow-800); --color-yellow-500: var(--seed-color-palette-yellow-700); --color-yellow-600: var(--seed-color-palette-yellow-800); --color-yellow-700: var(--seed-color-palette-yellow-900); --color-yellow-800: var(--seed-color-palette-yellow-300); --color-yellow-900: var(--seed-color-palette-yellow-200); --color-yellow-950: var(--seed-color-palette-yellow-100);
+  --color-orange-50: var(--seed-color-palette-carrot-100); --color-orange-100: var(--seed-color-palette-carrot-1000); --color-orange-200: var(--seed-color-palette-carrot-1000); --color-orange-300: var(--seed-color-palette-carrot-900); --color-orange-400: var(--seed-color-palette-carrot-800); --color-orange-500: var(--seed-color-palette-carrot-700); --color-orange-600: var(--seed-color-palette-carrot-800); --color-orange-700: var(--seed-color-palette-carrot-900); --color-orange-800: var(--seed-color-palette-carrot-300); --color-orange-900: var(--seed-color-palette-carrot-200); --color-orange-950: var(--seed-color-palette-carrot-100);
+  --color-blue-50: var(--seed-color-palette-blue-100); --color-blue-100: var(--seed-color-palette-blue-1000); --color-blue-200: var(--seed-color-palette-blue-1000); --color-blue-300: var(--seed-color-palette-blue-900); --color-blue-400: var(--seed-color-palette-blue-800); --color-blue-500: var(--seed-color-palette-blue-700); --color-blue-600: var(--seed-color-palette-blue-800); --color-blue-700: var(--seed-color-palette-blue-900); --color-blue-800: var(--seed-color-palette-blue-300); --color-blue-900: var(--seed-color-palette-blue-200); --color-blue-950: var(--seed-color-palette-blue-100);
+  --color-sky-50: var(--seed-color-palette-blue-100); --color-sky-100: var(--seed-color-palette-blue-1000); --color-sky-200: var(--seed-color-palette-blue-1000); --color-sky-300: var(--seed-color-palette-blue-900); --color-sky-400: var(--seed-color-palette-blue-800); --color-sky-500: var(--seed-color-palette-blue-700); --color-sky-600: var(--seed-color-palette-blue-800); --color-sky-700: var(--seed-color-palette-blue-900); --color-sky-800: var(--seed-color-palette-blue-300); --color-sky-900: var(--seed-color-palette-blue-200); --color-sky-950: var(--seed-color-palette-blue-100);
+  --color-cyan-50: var(--seed-color-palette-blue-100); --color-cyan-100: var(--seed-color-palette-blue-1000); --color-cyan-200: var(--seed-color-palette-blue-1000); --color-cyan-300: var(--seed-color-palette-blue-900); --color-cyan-400: var(--seed-color-palette-blue-800); --color-cyan-500: var(--seed-color-palette-blue-700); --color-cyan-600: var(--seed-color-palette-blue-800); --color-cyan-700: var(--seed-color-palette-blue-900); --color-cyan-800: var(--seed-color-palette-blue-300); --color-cyan-900: var(--seed-color-palette-blue-200); --color-cyan-950: var(--seed-color-palette-blue-100);
+  --color-indigo-50: var(--seed-color-palette-blue-100); --color-indigo-100: var(--seed-color-palette-blue-1000); --color-indigo-200: var(--seed-color-palette-blue-1000); --color-indigo-300: var(--seed-color-palette-blue-900); --color-indigo-400: var(--seed-color-palette-blue-800); --color-indigo-500: var(--seed-color-palette-blue-700); --color-indigo-600: var(--seed-color-palette-blue-800); --color-indigo-700: var(--seed-color-palette-blue-900); --color-indigo-800: var(--seed-color-palette-blue-300); --color-indigo-900: var(--seed-color-palette-blue-200); --color-indigo-950: var(--seed-color-palette-blue-100);
+  --color-violet-50: var(--seed-color-palette-purple-100); --color-violet-100: var(--seed-color-palette-purple-1000); --color-violet-200: var(--seed-color-palette-purple-1000); --color-violet-300: var(--seed-color-palette-purple-900); --color-violet-400: var(--seed-color-palette-purple-800); --color-violet-500: var(--seed-color-palette-purple-700); --color-violet-600: var(--seed-color-palette-purple-800); --color-violet-700: var(--seed-color-palette-purple-900); --color-violet-800: var(--seed-color-palette-purple-300); --color-violet-900: var(--seed-color-palette-purple-200); --color-violet-950: var(--seed-color-palette-purple-100);
+  --color-purple-50: var(--seed-color-palette-purple-100); --color-purple-100: var(--seed-color-palette-purple-1000); --color-purple-200: var(--seed-color-palette-purple-1000); --color-purple-300: var(--seed-color-palette-purple-900); --color-purple-400: var(--seed-color-palette-purple-800); --color-purple-500: var(--seed-color-palette-purple-700); --color-purple-600: var(--seed-color-palette-purple-800); --color-purple-700: var(--seed-color-palette-purple-900); --color-purple-800: var(--seed-color-palette-purple-300); --color-purple-900: var(--seed-color-palette-purple-200); --color-purple-950: var(--seed-color-palette-purple-100);
+  --color-fuchsia-50: var(--seed-color-palette-purple-100); --color-fuchsia-100: var(--seed-color-palette-purple-1000); --color-fuchsia-200: var(--seed-color-palette-purple-1000); --color-fuchsia-300: var(--seed-color-palette-purple-900); --color-fuchsia-400: var(--seed-color-palette-purple-800); --color-fuchsia-500: var(--seed-color-palette-purple-700); --color-fuchsia-600: var(--seed-color-palette-purple-800); --color-fuchsia-700: var(--seed-color-palette-purple-900); --color-fuchsia-800: var(--seed-color-palette-purple-300); --color-fuchsia-900: var(--seed-color-palette-purple-200); --color-fuchsia-950: var(--seed-color-palette-purple-100);
+  --color-series-1: var(--seed-color-palette-blue-700); --color-series-2: var(--seed-color-palette-purple-700); --color-series-3: var(--seed-color-palette-green-700); --color-series-4: #b87f00; --color-series-5: var(--seed-color-palette-red-700); --color-series-9: var(--seed-color-palette-carrot-700);
+  --color-mark-healthy: var(--seed-color-palette-green-700);
+  /* a fill, not words: 3:1 on white, on a bar's track and on its own tint, outside SEED (its yellow steps at 3:1 and over read brown) */
+  --color-mark-warning: #b87f00;
+}
+:root[data-accent] {
+  --ui-page: var(--seed-color-bg-layer-basement);
+  --ui-layer: var(--seed-color-bg-layer-default);
+  --ui-floating: var(--seed-color-bg-layer-floating);
+  --ui-floating-pressed: var(--seed-color-bg-layer-floating-pressed);
+  --ui-weak: var(--seed-color-bg-neutral-weak);
+  --ui-weak-pressed: var(--seed-color-bg-neutral-weak-pressed);
+  --ui-weak-alpha: var(--seed-color-bg-neutral-weak-alpha);
+  --ui-fg: var(--seed-color-fg-neutral);
+  --ui-fg-muted: var(--seed-color-fg-neutral-muted);
+  --ui-solid: var(--seed-color-bg-neutral-solid);
+  --ui-inverted: var(--seed-color-fg-neutral-inverted);
+  --ui-stroke: var(--seed-color-stroke-neutral-weak);
+  --ui-stroke-muted: var(--seed-color-stroke-neutral-muted);
+  --ui-seg-on: var(--seed-color-bg-layer-default);
+  --ui-brand: var(--acc-solid);
+  --ui-brand-pressed: var(--acc-solid-pressed);
+  --ui-on-brand: var(--acc-on-solid);
+  --ui-focus: var(--acc-focus);
+  --ui-check: var(--acc-check);
+  --ui-mixed: var(--acc-mixed);
+}
+:root[data-accent][data-color-mode='light'] {
+  --ui-btn-on-page: var(--seed-color-palette-gray-400);
+  --ui-on-weak: var(--seed-color-palette-gray-400);
+  --ui-btn-on-page-pressed: var(--seed-color-palette-gray-500);
+}
+
+/* ── accent bundles ── */
+:root[data-accent='carrot'] {
+  --acc-solid: #ff6600;
+  --acc-solid-pressed: #e14d00;
+  --acc-on-solid: #fff;
+  /* a filled button with words of 12px or less: a pale tint and dark words, not white on orange */
+  --acc-small-bg: color-mix(in oklab, #ff6600 16%, var(--ui-floating));
+  --acc-small-bg-pressed: color-mix(in oklab, #ff6600 26%, var(--ui-floating));
+  --acc-small-fg: var(--color-primary-200);
+  --acc-icon: #ff6600;
+  --acc-particle: #ff9364;
+  --acc-focus: var(--seed-color-palette-carrot-700);
+  --acc-switch: #e14d00;
+  --acc-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  --acc-mixed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+}
+:root[data-accent='carrot'][data-color-mode='light'] {
+  --color-primary-50: var(--seed-color-palette-carrot-100); --color-primary-100: var(--seed-color-palette-carrot-100); --color-primary-200: var(--seed-color-palette-carrot-900); --color-primary-300: var(--seed-color-palette-carrot-900); --color-primary-400: var(--seed-color-palette-carrot-800); --color-primary-500: var(--seed-color-palette-carrot-700); --color-primary-600: var(--seed-color-palette-carrot-600); --color-primary-700: var(--seed-color-palette-carrot-700); --color-primary-800: var(--seed-color-palette-carrot-300); --color-primary-900: var(--seed-color-palette-carrot-200);
+}
+:root[data-accent='carrot'][data-color-mode='dark'] {
+  --color-primary-50: var(--seed-color-palette-carrot-1000); --color-primary-100: var(--seed-color-palette-carrot-1000); --color-primary-200: var(--seed-color-palette-carrot-900); --color-primary-300: var(--seed-color-palette-carrot-800); --color-primary-400: var(--seed-color-palette-carrot-700); --color-primary-500: var(--seed-color-palette-carrot-700); --color-primary-600: var(--seed-color-palette-carrot-700); --color-primary-700: var(--seed-color-palette-carrot-800); --color-primary-800: var(--seed-color-palette-carrot-300); --color-primary-900: var(--seed-color-palette-carrot-200);
+}
+:root[data-accent='green'] {
+  --acc-solid: #00c362;
+  --acc-solid-pressed: #00a854;
+  --acc-on-solid: #000;
+  --acc-small-bg: color-mix(in oklab, #00c362 16%, var(--ui-floating));
+  --acc-small-bg-pressed: color-mix(in oklab, #00c362 26%, var(--ui-floating));
+  --acc-small-fg: var(--color-primary-200);
+  --acc-icon: #00c362;
+  --acc-particle: #5fe3a0;
+  --acc-focus: #008f47;
+  --acc-switch: #008f47;
+  --acc-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  --acc-mixed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+}
+:root[data-accent='green'][data-color-mode='light'] {
+  --color-primary-50: #d5f5e4; --color-primary-100: #d5f5e4; --color-primary-200: #00572b; --color-primary-300: #00572b; --color-primary-400: #00753a; --color-primary-500: #008f47; --color-primary-600: #00c362; --color-primary-700: #00a854; --color-primary-800: #b8ecd2; --color-primary-900: #d5f5e4;
+}
+:root[data-accent='green'][data-color-mode='dark'] {
+  --color-primary-50: #e8fbf0; --color-primary-100: #e8fbf0; --color-primary-200: #b5f0d1; --color-primary-300: #7fe6b0; --color-primary-400: #3fd98a; --color-primary-500: #00c362; --color-primary-600: #00c362; --color-primary-700: #00a854; --color-primary-800: #12462b; --color-primary-900: #173524;
+  --acc-focus: #00c362;
+}
+
+@layer components {
+  :root {
+    & .btn {
+      font-weight: 700;
+      /* t4's 19px line would make a 40px button 39px */
+      --text-sm--line-height: 1.25rem;
+    }
+    & .btn-row,
+    & .btn-row-danger {
+      border-radius: var(--seed-radius-full);
+    }
+    /* a row button that stands beside a field or a select: that control's height (the small one) and corners */
+    & .btn-row.btn-field {
+      height: calc(var(--spacing) * 8);
+      border-radius: var(--seed-radius-r2);
+    }
+    & .badge {
+      border-radius: var(--seed-radius-r1_5);
+    }
+  }
+}
+
+:root {
+  & .page-head h1.text-3xl {
+    font-weight: 700;
+  }
+
+  /* table rows keep their 20px line: the list screens measure and size their rows from it */
+  & table {
+    --text-sm--line-height: 1.25rem;
+  }
+
+  /* count and state pills are SEED badges (6px); dots and round buttons have no padding class and stay round */
+  & span.rounded-full[class*='px-'] {
+    border-radius: var(--seed-radius-r1_5);
+  }
+
+  /* shadows */
+  & :is(.shadow-sm, .shadow-md) {
+    --tw-shadow: var(--seed-shadow-s1);
+  }
+  & .shadow-lg {
+    --tw-shadow: var(--seed-shadow-s2);
+  }
+  & :is(.shadow-xl, .shadow-2xl) {
+    --tw-shadow: var(--seed-shadow-s3);
+  }
+
+  /* dialogs r5, menus r3 */
+  & .rounded-xl.w-full:is(.shadow-xl, .shadow-2xl) {
+    border-radius: var(--seed-radius-r5);
+  }
+  & :is([role='listbox'], [role='menu']),
+  & .rounded-lg:is(.shadow-lg, .shadow-xl):is(.p-1, .py-1) {
+    border-radius: var(--seed-radius-r3);
+  }
+
+  & input[type='checkbox'],
+  & input[type='radio'] {
+    accent-color: var(--acc-switch, var(--ui-brand));
+  }
+}
+
+/* colour and surfaces */
+:root {
+  /* cards: no border, told apart by the two layer colours */
+  & .card,
+  & .rounded-xl.border.bg-slate-800:is(.border-hairline, .border-slate-700):not([class*='shadow']) {
+    border-color: var(--ui-card-border);
+  }
+
+  /* what floats over the page: dialogs, menus */
+  & :is(.bg-slate-800, .bg-slate-700):is(.shadow-lg, .shadow-xl, .shadow-2xl) {
+    background-color: var(--ui-floating);
+  }
+  & [role='listbox'] {
+    padding: 0.25rem;
+    border-color: var(--ui-stroke-muted);
+  }
+  & [role='listbox'] [role='option'] {
+    border-radius: var(--seed-radius-r2);
+    padding-inline: 0.75rem;
+  }
+  & :is([role='listbox'] [role='option'], [role='menu'] [role='menuitem']):not([aria-disabled='true']):is(:hover, :focus-visible) {
+    background-color: var(--ui-floating-pressed);
+  }
+  & [role='menu'] [role='menuitem'] {
+    padding-block: calc(var(--spacing) * 2.5);
+  }
+
+  & .btn-secondary {
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+  }
+
+  /* fields: the layer, a 1px line, 2px on focus without a change of size */
+  & :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea).border,
+  & button[aria-haspopup='listbox'].border,
+  & button.bg-slate-700.border.border-control:not([aria-pressed]) {
+    background-color: var(--ui-layer);
+    border-color: var(--ui-stroke);
+    border-radius: var(--seed-radius-r2);
+  }
+  & :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea).border:focus:not([aria-invalid='true']) {
+    border-color: var(--ui-focus);
+    outline: 2px solid transparent;
+    box-shadow: inset 0 0 0 1px var(--ui-focus);
+  }
+
+  /* tables */
+  & table thead th {
+    font-weight: 500;
+  }
+  /* no line between a heading and its first row, in any list: lines only part rows */
+  & table:not(.prose table, [role='grid']) > thead > tr,
+  & table:not(.prose table, [role='grid']) > thead > tr > th {
+    border-block-width: 0;
+  }
+  & table:not(.prose table, [role='grid']) > thead + tbody > tr:first-child {
+    border-block-start-width: 0;
+  }
+  &[data-accent] table thead th {
+    color: var(--color-slate-500);
+  }
+  & table:is(.border-hairline, .border-slate-700),
+  & table :is(.border-hairline, .border-slate-700, [class*='border-slate-700/'], [class*='border-slate-800']),
+  & table :is(.divide-y) > :not(:last-child) {
+    border-color: var(--ui-stroke-muted);
+  }
+
+  /* badges of an accent mode: weak — a light tint under the contrast step */
+  &[data-accent] .badge-success {
+    background-color: var(--seed-color-palette-green-100);
+    color: var(--seed-color-fg-positive-contrast);
+  }
+  &[data-accent] .callout-info {
+    background-color: var(--seed-color-palette-blue-100);
+    border-color: var(--seed-color-stroke-informative-weak);
+    color: var(--seed-color-fg-informative-contrast);
+  }
+  &[data-accent] .callout-warning {
+    background-color: var(--seed-color-palette-yellow-100);
+    color: var(--seed-color-fg-warning-contrast);
+  }
+  &[data-accent] .badge-warning {
+    background-color: var(--seed-color-palette-yellow-100);
+    color: var(--seed-color-fg-warning-contrast);
+  }
+  &[data-accent] .badge-error {
+    background-color: var(--seed-color-palette-red-100);
+    color: var(--seed-color-fg-critical-contrast);
+  }
+  &[data-accent] .badge-info {
+    background-color: var(--seed-color-palette-blue-100);
+    color: var(--seed-color-fg-informative-contrast);
+  }
+  &[data-accent] .badge-neutral {
+    background-color: var(--seed-color-bg-neutral-weak);
+    color: var(--seed-color-fg-neutral-muted);
+  }
+
+  /* underline tabs */
+  & [role='tablist']:not(.seed-segmented, .seg, .tabs) > [role='tab'],
+  & .seed-tabs > button {
+    border-style: solid;
+    border-width: 0 0 2px;
+    border-color: transparent;
+    border-radius: 0;
+    background-color: transparent;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-inset-ring-shadow: 0 0 #0000;
+    color: var(--color-slate-400);
+  }
+  & [role='tablist']:not(.seed-segmented, .seg, .tabs) > [role='tab'][aria-selected='true'],
+  & .seed-tabs > button[aria-pressed='true'] {
+    border-color: var(--ui-fg);
+    color: var(--ui-fg);
+    font-weight: 700;
+  }
+
+  /* segmented control: a neutral pill, the chosen segment on layer-default */
+  & .seed-segmented {
+    border-color: var(--ui-edge);
+    border-radius: var(--seed-radius-full);
+    background-color: var(--ui-weak-alpha);
+  }
+  & .seed-segmented > button {
+    border-radius: var(--seed-radius-full);
+    background-color: transparent;
+    color: var(--color-slate-400);
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-inset-ring-shadow: 0 0 #0000;
+  }
+  & .seed-segmented > button:is(.bg-primary-600, .bg-slate-700, [aria-selected='true'], [aria-checked='true'], [aria-pressed='true']) {
+    background-color: var(--ui-seg-on);
+    color: var(--ui-fg);
+    font-weight: 700;
+    box-shadow:
+      inset 0 0 0 1px var(--ui-stroke),
+      var(--seed-shadow-s1);
+  }
+
+  /* sidebar: the chosen item is a neutral-weak ground in bold, without the side marker */
+  & .sidebar-selected {
+    font-weight: 700;
+  }
+  & .sidebar-selected::before {
+    display: none;
+  }
+}
+
+/* ── the app's look, component by component (values from @seed-design/css recipes) ── */
+:root {
+  /* action-button: brandSolid is the one accent button of a screen. The console's own modes keep .btn-primary; an
+     accent mode takes its brand and the text on it */
+  &[data-accent] :is(.btn-primary, .bg-primary-600.text-white) {
+    background-color: var(--ui-brand);
+    color: var(--ui-on-brand);
+    font-weight: 700;
+  }
+  &[data-accent] :is(.btn-primary, button.bg-primary-600.text-white):is(:hover, :active):not(:disabled) {
+    background-color: var(--ui-brand-pressed);
+  }
+  &[data-accent] :is(.btn-primary, button.bg-primary-600.text-white):is(.btn-small, .text-xs, [class*='text-[11px]'], [class*='text-[12px]']):not(.seed-secondary):not(:disabled) {
+    background-color: var(--acc-small-bg);
+    color: var(--acc-small-fg);
+  }
+  &[data-accent] :is(.btn-primary, button.bg-primary-600.text-white):is(.btn-small, .text-xs, [class*='text-[11px]'], [class*='text-[12px]']):not(.seed-secondary):is(:hover, :active):not(:disabled) {
+    background-color: var(--acc-small-bg-pressed);
+  }
+  & .bg-primary-600.text-white {
+    font-weight: 700;
+  }
+  /* neutralWeak: secondary buttons, header helpers (.seed-secondary keeps .btn-primary for High contrast) */
+  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])) {
+    background-color: var(--ui-btn-ground, var(--ui-weak));
+    border-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--ui-edge);
+    font-weight: 700;
+  }
+  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])):is(:hover, :active):not(:disabled) {
+    background-color: var(--ui-btn-ground-pressed, var(--ui-weak-pressed));
+  }
+  & .btn-row {
+    border-color: var(--ui-edge);
+    background-color: var(--ui-btn-ground, var(--ui-weak));
+    font-weight: 700;
+  }
+  /* neutral ink, unless the screen gives the button a state or accent text colour */
+  & :is(.btn-secondary, .btn.seed-secondary, button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle']), .btn-row):not(:where([class^='text-emerald-'], [class*=' text-emerald-'], [class^='text-red-'], [class*=' text-red-'], [class^='text-amber-'], [class*=' text-amber-'], [class^='text-yellow-'], [class*=' text-yellow-'], [class^='text-primary-'], [class*=' text-primary-'])) {
+    color: var(--ui-fg);
+  }
+  & .btn-row:hover:not(:disabled) {
+    background-color: var(--ui-btn-ground-pressed, var(--ui-weak-pressed));
+  }
+  & .btn-row-danger {
+    font-weight: 700;
+  }
+  &[data-accent] :is(.btn-row-danger, .btn.btn-weak-danger) {
+    border-color: transparent;
+    background-color: var(--seed-color-palette-red-100);
+    color: var(--seed-color-fg-critical-contrast);
+  }
+  /* light's palest red is white to the eye on a white card */
+  &[data-color-mode='light']:not([data-accent]) .btn.btn-weak-danger {
+    background-color: var(--color-red-900);
+  }
+  &[data-color-mode='light']:not([data-accent]) .btn.btn-weak-danger:hover {
+    background-color: var(--color-red-800);
+  }
+  /* SEED's pressed feedback: the control gives a little */
+  & :is(.btn, .btn-row, .btn-row-danger, .seed-chip, .seed-segmented > button, button[type='submit'], [data-testid^='stat-card-']) {
+    transition-property: color, background-color, border-color, scale;
+    transition-duration: var(--seed-duration-color-transition), var(--seed-duration-color-transition), var(--seed-duration-color-transition), var(--seed-duration-pressed-scale);
+  }
+  & :is(.btn, .btn-row, .btn-row-danger, .seed-chip, .seed-segmented > button, button[type='submit'], [data-testid^='stat-card-']):active:not(:disabled) {
+    scale: 0.97;
+  }
+
+  /* floating action button: round, the filled primary button (High contrast keeps its outline) */
+  & [data-testid='floating-chat-toggle'] {
+    border-radius: var(--seed-radius-full);
+    --tw-shadow: var(--seed-shadow-s3);
+  }
+  &:not([data-color-mode='hc']) [data-testid='floating-chat-toggle'] {
+    border-color: transparent;
+    background-color: var(--acc-switch, var(--ui-brand));
+    color: var(--ui-on-brand);
+  }
+  &:not([data-color-mode='hc']) [data-testid='floating-chat-toggle']:hover {
+    background-color: var(--ui-brand-pressed);
+  }
+  /* the icon keeps 3:1 (SC 1.4.11): a point colour's filled round button takes the switch's step, not the brand */
+  &[data-accent] [data-testid='floating-chat-toggle']:hover {
+    background-color: color-mix(in oklab, var(--acc-switch) 88%, #000);
+  }
+
+  /* chip (outlineStrong): filters; the chosen one is neutral solid, not orange */
+  & .seed-chip {
+    border-radius: var(--seed-radius-full);
+    border-color: transparent;
+    background-color: var(--ui-layer);
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+    color: var(--ui-fg);
+    font-weight: 500;
+    padding-inline: 0.875rem;
+  }
+  & .seed-chip:is(.bg-primary-600, [aria-pressed='true']) {
+    background-color: var(--ui-solid);
+    box-shadow: none;
+    color: var(--ui-inverted);
+    font-weight: 700;
+  }
+  & .seed-chip.bg-primary-600 * {
+    color: inherit;
+  }
+  & .seed-chip-static {
+    border-radius: var(--seed-radius-full);
+    background-color: var(--ui-layer);
+    color: var(--ui-fg-muted);
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+  }
+
+  /* work in progress (a node draining) is a state: blue in every accent mode */
+  &[data-accent] {
+    --drain-active-ink: var(--seed-color-fg-informative-contrast);
+    --drain-active-tint: var(--seed-color-palette-blue-600);
+  }
+
+  /* info is blue, not the accent: orange reads as a warning */
+  &[data-accent] :is(.bg-primary-500\/10, .bg-primary-500\/20):is(.text-primary-200, .text-primary-300) {
+    background-color: var(--seed-color-palette-blue-100);
+    border-color: var(--seed-color-stroke-informative-weak);
+    color: var(--seed-color-fg-informative-contrast);
+  }
+
+  /* cards: a layer on the page, r4 */
+  & div.rounded-lg.border.bg-slate-800:is(.border-hairline, .border-slate-700, .border-slate-700\/70):not([class*='shadow']) {
+    border-radius: var(--seed-radius-r4);
+    border-color: var(--ui-card-border);
+  }
+  & .rounded-xl.w-full:is(.shadow-xl, .shadow-2xl).p-5 {
+    padding: calc(var(--spacing) * 6);
+  }
+  & .rounded-xl.w-full:is(.shadow-xl, .shadow-2xl) :is(h2, h3):first-of-type {
+    font-size: 1.25rem;
+    line-height: 1.6875rem;
+    font-weight: 700;
+  }
+
+  /* summary numbers: a card each, big and bold */
+  & .seed-stats {
+    gap: 0.5rem;
+    border: 0;
+    background-color: transparent;
+  }
+  & .seed-stats > button {
+    border-radius: var(--seed-radius-r4);
+    background-color: var(--ui-layer);
+    box-shadow: inset 0 0 0 1px var(--ui-edge);
+  }
+  & .seed-stats > button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--ui-solid);
+  }
+  & .seed-stats > button > span:last-child {
+    font-size: 1.375rem;
+    line-height: 1.875rem;
+    font-weight: 700;
+  }
+
+  /* menu / list-item */
+  & :is([role='menu'], [role='listbox']) {
+    border-color: var(--ui-stroke-muted);
+  }
+  & [role='menu'] [role^='menuitem'] {
+    border-radius: var(--seed-radius-r2);
+  }
+
+  /* side navigation: pills */
+  & [data-testid='sidebar-nav'] :is(a, button) {
+    border-radius: var(--seed-radius-full);
+  }
+  &[data-accent] .sidebar-selected {
+    background-color: var(--ui-weak);
+    color: var(--ui-fg);
+  }
+  /* the chosen item's icon takes the point colour, the others stay grey */
+  & .sidebar-selected svg {
+    color: var(--color-primary-400);
+  }
+
+  /* sign-in pages: the chosen mode's ground, big bold words, large fields and the mode's brand buttons */
+  & .seed-auth {
+    background-color: var(--ui-page);
+    color: var(--ui-fg);
+  }
+  & .seed-auth > .pointer-events-none.absolute.inset-0,
+  & .seed-auth [class*='radial-gradient'] {
+    display: none;
+  }
+  & .seed-auth .text-white:not(.bg-primary-600) {
+    color: var(--ui-fg);
+  }
+  & .seed-auth [class*='hover:text-white']:hover:not(.bg-primary-600) {
+    color: var(--ui-fg);
+  }
+  & .seed-auth .rounded-3xl {
+    border-color: var(--ui-card-border);
+    border-radius: 1.5rem;
+    background-color: var(--ui-layer);
+    --tw-shadow: var(--seed-shadow-s1);
+  }
+  & .seed-auth :is(input.login-field, textarea) {
+    border-radius: var(--seed-radius-r3);
+    background-color: var(--ui-layer);
+    color: var(--ui-fg);
+  }
+  & .seed-auth button.field {
+    height: 3.25rem;
+    padding-inline: 1rem;
+    border-radius: var(--seed-radius-r3);
+    font-size: 1rem;
+  }
+  & .seed-auth input.login-field {
+    height: 3.25rem;
+    padding-inline: 1rem;
+    font-size: 1rem;
+  }
+  & .seed-auth :is(button[type='submit'], [data-testid='sso-login'], button.bg-primary-600) {
+    min-height: 3.25rem;
+    border-radius: var(--seed-radius-r3);
+    background-color: var(--ui-brand);
+    color: var(--ui-on-brand);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  & .seed-auth :is(button[type='submit'], [data-testid='sso-login'], button.bg-primary-600):is(:hover, :active):not(:disabled) {
+    background-color: var(--ui-brand-pressed);
+  }
+  &[data-accent] .seed-auth [data-testid='login-word']:hover {
+    text-shadow: 0 0 14px var(--acc-solid);
+  }
+}
+
+/* checkmark: square, brand fill with a white check */
+@layer components {
+  :root input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+:root input[type='checkbox']:not([role='switch']):not(.sr-only):not(.hidden) {
+  appearance: none;
+  flex-shrink: 0;
+  border: 1.5px solid var(--color-slate-500);
+  border-radius: var(--seed-radius-r1);
+  background: var(--ui-layer) center / 100% 100% no-repeat;
+  cursor: pointer;
+}
+:root input[type='checkbox']:is(:checked, :indeterminate):not([role='switch']):not(.sr-only):not(.hidden) {
+  border-color: transparent;
+  background-color: var(--acc-switch, var(--ui-brand));
+  background-image: var(--ui-check);
+}
+:root input[type='checkbox']:indeterminate:not([role='switch']):not(.sr-only):not(.hidden) {
+  background-image: var(--ui-mixed);
+}
+:root input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root * {
+    scale: none !important;
+  }
+}
+
+/* a neutral button's ground: on the page a step that shows there, on a card, a menu or a dialog the weak one
+   (custom properties: the nearest one wins) */
+:root,
+:root .bg-slate-900:not(button, input, select, textarea) {
+  --ui-btn-ground: var(--ui-btn-on-page);
+  --ui-btn-ground-pressed: var(--ui-btn-on-page-pressed, var(--ui-weak-pressed));
+}
+:root :is(.bg-slate-800, .card, .seed-stats, [role='listbox'], [role='menu']):not(button, input, select, textarea) {
+  --ui-btn-ground: var(--ui-weak);
+  --ui-btn-ground-pressed: var(--ui-weak-pressed);
+}
+/* a box of the weak ground itself (a callout with no tone): its button takes the next step, or it is words on the box */
+:root :is(.bg-slate-700, .callout:not(.callout-info, .callout-positive, .callout-warning, .callout-critical, [class*='bg-'])):not(button, input, select, textarea) {
+  --ui-btn-ground: var(--ui-on-weak);
+  --ui-btn-ground-pressed: color-mix(in oklab, var(--ui-on-weak) 85%, var(--ui-fg));
+}
+
+/* sidebar: the chosen line in bold, its label too */
+:root .sidebar-selected * {
+  font-weight: 700;
+}
+
+/* a chosen segment has no underline of its own */
+:root .seed-segmented > button {
+  border-width: 0;
+}
+
+/* light grounds: a solid yellow mark drawn with a text step takes the warning fill */
+:root[data-color-mode='light'] :is(.bg-yellow-400, .bg-yellow-500, .bg-amber-400, .bg-amber-500) {
+  background-color: var(--color-mark-warning);
+}
+:root[data-color-mode='light'] .fill-yellow-400 {
+  fill: var(--color-mark-warning);
+}
+
+/* sign-in, first setup, approval pending: big titles, readable words */
+:root .seed-auth :is(.rounded-3xl h2, h1.text-3xl) {
+  font-size: 1.625rem;
+  line-height: 2.1875rem;
+  font-weight: 700;
+}
+:root[data-color-mode='light'] .seed-auth [data-testid='login-word'] {
+  opacity: 1;
+}
+:root .seed-auth div.rounded-2xl {
+  border-color: var(--ui-card-border);
+  border-radius: var(--seed-radius-r4);
+  background-color: var(--ui-layer);
+}
+
+/* the half-tinted boxes (summary tiles, filter bars, table frames) are white cards on the page, a tint inside a card */
+:root :is(.rounded-lg, .rounded-xl):is(.border-slate-700, .border-slate-800, [class*='border-slate-700/']):is([class*=' bg-slate-800/'], [class*=' bg-slate-900/']):not(button, input, select, textarea, .seed-segmented, .border-dashed) {
+  border-color: var(--ui-card-border);
+  border-radius: var(--seed-radius-r4);
+  background-color: var(--ui-layer);
+}
+:root :is(.card, div.bg-slate-800, [role='dialog']) :is(.rounded-lg, .rounded-xl):is(.border-slate-700, .border-slate-800, [class*='border-slate-700/']):is([class*=' bg-slate-800/'], [class*=' bg-slate-900/']):not(button, input, select, textarea, .seed-segmented, .border-dashed) {
+  background-color: var(--ui-weak-alpha);
+}
+:root main button.text-left.rounded-lg.border[class*=' bg-slate-800/'],
+:root main div.rounded-lg.border.border-slate-800:has(> div > table) {
+  border-color: var(--ui-card-border);
+  border-radius: var(--seed-radius-r4);
+  background-color: var(--ui-layer);
+}
+
+/* radio: a ring; the chosen one is a thick ring of the brand (SEED radiomark) */
+:root input[type='radio']:not(.sr-only):not(.hidden) {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--color-slate-500);
+  border-radius: 9999px;
+  background-color: var(--ui-layer);
+  cursor: pointer;
+}
+:root input[type='radio']:checked:not(.sr-only):not(.hidden) {
+  border: 5px solid var(--acc-switch, var(--ui-brand));
+  background-color: var(--ui-on-brand);
+}
+:root input[type='radio']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* every page title one weight, with or without .page-head */
+:root main h1:is(.text-2xl, .text-3xl) {
+  font-weight: 700;
+}
+
+/* a side panel is a floating ground (white in light); what was a card inside it is a tint on it */
+:root .side-panel {
+  --color-slate-900: var(--ui-floating);
+  --color-slate-800: color-mix(in oklab, var(--color-slate-700) 55%, var(--ui-floating));
+  background-color: var(--ui-floating);
+}
+
+/* a narrow window has no room beside a dialog's buttons: the chat button steps aside */
+@media (max-width: 1023px) {
+  :root body:has(.dialog[role='dialog']) [data-testid='floating-chat-toggle'] {
+    display: none;
+  }
+}
+
+/* a window as wide as the screen reaches the chat button's corner: its closing row ends short of it */
+@media (min-width: 1024px) {
+  :root body:has([data-testid='floating-chat-toggle']) .dialog[class*='max-w-[calc(100vw'] > .dialog-footer {
+    padding-right: 4rem;
+  }
+  /* the panel editor's options can be scrolled clear of the button */
+  :root body:has([data-testid='floating-chat-toggle']) [data-testid='panel-options-pane'] > .overflow-y-auto {
+    padding-bottom: 4rem;
+  }
+}
+
+/* a fixed chip that is no control: white on the page's floor, grey on a card */
+:root,
+:root .bg-slate-900:not(button, input, select, textarea) {
+  --ui-chip-ground: var(--ui-layer);
+}
+:root :is(.bg-slate-800, .card, .seed-stats):not(button, input, select, textarea) {
+  --ui-chip-ground: var(--ui-weak);
+}
+:root:root .seed-chip-static.seed-chip-static {
+  background-color: var(--ui-chip-ground);
+}
+
+/* a control that cannot be pressed (:disabled, or aria-disabled where it keeps the focus). A control with a ground of its
+   own (SEED's disabled): grey ground, pale words, no fill of its own, whatever its tone, so the pointer changes nothing.
+   The repeated :root outweighs the tone, ink and hover rules above, the longest of which is :root :is(button.a.b.c:not(x)).
+   High contrast keeps the line the control has when it can be pressed (primary and danger: below). A pressed toggle keeps its look, paled below. */
+:root:root:root:root:root:root:root:root :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-primary-600, button[type='submit'], button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+  opacity: 1;
+  background-color: var(--ui-btn-ground, var(--ui-weak));
+  color: var(--color-slate-500);
+}
+:root:root:root:root:root:root:root:root:not([data-color-mode='hc']) :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-primary-600, button[type='submit'], button.border.border-control.bg-slate-800:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+  border-color: transparent;
+  box-shadow: none;
+}
+:root:root:root:root:root:root:root:root:root .btn-ghost.btn-ghost:is(:disabled, [aria-disabled='true']) {
+  background-color: transparent;
+}
+/* High contrast: a disabled primary or danger button drops its bright ring or red line for the grey line of a disabled
+   neutral one, so it does not stand out beside it as if it had the focus */
+:root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-primary, .btn-danger, button.bg-primary-600, button[type='submit']):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--ui-edge);
+}
+:root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-weak-danger, .btn-row-danger):is(:disabled, [aria-disabled='true']) {
+  border-color: var(--ui-edge);
+}
+/* every other control, and a pressed toggle: paled */
+:root:root:root:root:root:root:root:root :is(.btn-icon, .link-button, .seg > *, .seed-segmented > button, .tabs > *, .chip, .seed-chip, .tile, .choice-card, .menu-item, .list-row, .switch, input[type='checkbox'], input[type='radio'], button.field, [aria-pressed='true'], [data-on='true']):is(:disabled, [aria-disabled='true']) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* High contrast: what is told apart by a tint alone takes an edge (SC 1.4.11) */
+:root[data-color-mode='hc'] :is(.btn-row-danger, .btn-weak-danger) {
+  border: 1px solid var(--color-red-400);
+}
+:root[data-color-mode='hc'] .sidebar-selected {
+  box-shadow: inset 0 0 0 2px var(--color-primary-300);
+}
+:root[data-color-mode='hc'] :is(.badge, .chip, .seed-chip, .seed-chip-static, span.rounded-full[class*='px-']) {
+  box-shadow: inset 0 0 0 1px var(--ui-stroke);
+}
+
+/* the panel editor's window has the cards' own colour: its boxes take a line */
+:root:not([data-color-mode='hc']) .editor-column {
+  --ui-card-border: var(--ui-stroke-muted);
+}
+:root:not([data-color-mode='hc']) .editor-column .card:not(.card .card) {
+  border-color: var(--ui-stroke-muted);
+}
+/* High contrast: a divider written with a ground shade (#0a0a0a to #1f1f1f) does not show on black */
+:root[data-color-mode='hc'] :is([class*='border-slate-700'], [class*='border-slate-800']):not(button, input, select, textarea, [class*='border-primary'], [class*='border-red'], [class*='border-amber'], [class*='border-yellow'], [class*='border-green'], [class*='border-transparent']) {
+  border-color: var(--color-hairline);
+}
+:root[data-color-mode='hc'] :is([class*='divide-slate-700'], [class*='divide-slate-800']) > :not(:last-child) {
+  border-color: var(--color-hairline);
+}
+/* High contrast: the chosen line of a list takes an outline, its ground is 1.2:1 on the window */
+:root[data-color-mode='hc'] [role='option'][aria-selected='true'] {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: -2px;
+}
+/* the code editor's floating boxes are rounded like the console's menus */
+:root .monaco-editor :is(.suggest-widget, .parameter-hints-widget, .monaco-hover) {
+  border-radius: var(--seed-radius-r2);
+  overflow: hidden;
+}

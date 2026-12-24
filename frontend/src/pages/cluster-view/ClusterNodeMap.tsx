@@ -67,7 +67,7 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
   }, [])
   useEffect(() => {
     const mo = new MutationObserver(() => setMode((m) => m + 1))
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-mode', 'class'] })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-mode', 'data-accent', 'class'] })
     return () => mo.disconnect()
   }, [])
 
@@ -172,7 +172,7 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
   const notReady = notReadyNodes.length
   const cordoned = cordonedNodes.length
   const marked = Object.fromEntries(entries.filter((e, i) => marks[i] || (e.status && nodeCordoned(e.status))).map((e) => [e.node, e.status]))
-  const legendButton = 'inline-flex items-center gap-1.5 hover:text-ink underline-offset-2 hover:underline'
+  const legendButton = 'link-button inline-flex items-center gap-1.5 text-inherit! hover:text-ink!'
   const speech = mapSpeech(tr)
   const say = (text: string, short?: string) => setSpoken((s) => spokenAfter(s, text, short))
   const speak = (i: number | null) => say(i === null ? '' : speech.cell(entries[i]))
@@ -190,6 +190,7 @@ export function ClusterNodeMap({ entries, pageStart, pageEnd, onSelect, nodeList
           data-dim-cells={entries.some((e) => e.dim) ? entries.filter((e) => e.dim).length : undefined}
           data-node-marks={Object.keys(marked).length > 0 ? JSON.stringify(marked) : undefined}
           tabIndex={0}
+          className="rounded-md"
           onPointerDown={() => { byPointer.current = pointerFocusAfter('pointerdown') }}
           onPointerCancel={() => { byPointer.current = pointerFocusAfter('pointercancel') }}
           onFocus={() => {

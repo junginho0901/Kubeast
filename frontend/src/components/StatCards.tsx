@@ -27,7 +27,7 @@ interface Props {
  */
 export function StatCards({ cards, active, onPick, className, testId }: Props) {
   return (
-    <div className={className} data-testid={testId} role="group">
+    <div className={`seed-stats ${className}`} data-testid={testId} role="group">
       {cards.map((card) => {
         const pressed = card.state !== null && card.state === active
         return (

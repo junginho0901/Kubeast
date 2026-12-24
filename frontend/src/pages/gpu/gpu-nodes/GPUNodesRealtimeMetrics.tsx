@@ -44,7 +44,7 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
           {tr('gpuNodes.realtimeMetrics', 'Real-time GPU utilization')}
         </h2>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-list="GPU hosts">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4" data-list="GPU hosts">
         {pagedHosts.map(([hostname, gpus]) => {
           const averages = gpuHostAverages(gpus)
           return (
@@ -59,8 +59,8 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
                     <span className="text-xs text-slate-400 w-16 shrink-0">GPU {gpu.gpu}</span>
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 w-7 shrink-0">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>
-                        <div className="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <span className="text-xs text-slate-500 w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>
+                        <div className="progress flex-1 h-2">
                           <div
                             className={`h-full rounded-full ${(gpu.gpu_util ?? 0) >= 80 ? 'bg-red-500' : (gpu.gpu_util ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                             style={{ width: `${Math.min(gpu.gpu_util ?? 0, 100)}%` }}
@@ -69,8 +69,8 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
                         <span className="text-xs font-mono text-slate-300 w-10 shrink-0 text-right" data-testid="gpu-nodes-core">{gpuPercentText(gpu.gpu_util)}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 w-7 shrink-0">{tr('gpuDashboardPage.realtime.mem', 'Mem')}</span>
-                        <div className="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <span className="text-xs text-slate-500 w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.mem', 'Mem')}</span>
+                        <div className="progress flex-1 h-2">
                           <div
                             className={`h-full rounded-full ${(gpu.memory_util_percent ?? 0) >= 80 ? 'bg-red-500' : (gpu.memory_util_percent ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                             style={{ width: `${Math.min(gpu.memory_util_percent ?? 0, 100)}%` }}

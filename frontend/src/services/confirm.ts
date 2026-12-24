@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   danger?: boolean
   // red box under the message
   warning?: string
+  // amber instead, for a change that can be taken back
+  warningTone?: 'caution'
   // the confirm button stays off until this exact text is typed
   typeToConfirm?: string
 }

@@ -111,7 +111,7 @@ export function PrometheusSection({
   }
   if (!available && failure) {
     return (
-      <div className="mt-4 rounded-lg border border-slate-700/50 bg-slate-800/30 p-4" data-testid="prometheus-not-answering">
+      <div className="mt-4 box p-4" data-testid="prometheus-not-answering">
         <h3 className="text-xs font-semibold text-slate-300 mb-2"><Tx>{title}</Tx></h3>
         <p className="text-xs text-slate-400"><Tx text="Prometheus did not answer: {{reason}}" values={{ reason: failureText(failure) }} /></p>
       </div>

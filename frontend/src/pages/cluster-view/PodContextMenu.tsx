@@ -36,7 +36,7 @@ export function PodContextMenu({ menu, canExec, onClose, onExec, onDelete }: Pro
         }}
       />
       <div
-        className="fixed z-50 bg-slate-700 border border-slate-600 rounded-lg shadow-lg py-1 min-w-[140px]"
+        className="menu fixed z-50 min-w-[140px]"
         style={{ left: `${menu.x}px`, top: `${menu.y}px` }}
         role="menu"
       >
@@ -47,7 +47,7 @@ export function PodContextMenu({ menu, canExec, onClose, onExec, onDelete }: Pro
               onExec(menu.pod)
               onClose()
             }}
-            className="w-full px-4 py-2 text-left text-sm text-slate-200 hover:bg-slate-600 flex items-center gap-2"
+            className="menu-item"
             role="menuitem"
           >
             <Terminal className="w-4 h-4" />
@@ -60,7 +60,7 @@ export function PodContextMenu({ menu, canExec, onClose, onExec, onDelete }: Pro
             onDelete(menu.pod)
             onClose()
           }}
-          className="w-full px-4 py-2 text-left text-sm text-red-200 hover:bg-slate-600 flex items-center gap-2"
+          className="menu-item menu-item-danger"
           role="menuitem"
         >
           <Trash2 className="w-4 h-4" />

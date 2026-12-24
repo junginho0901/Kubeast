@@ -14,7 +14,7 @@ export interface ViewMenuItem {
   testId: string
 }
 
-const itemClass = 'block w-full min-h-7 rounded-md px-2 py-1 text-left text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400'
+const itemClass = 'menu-item min-h-7 py-1'
 
 // The view's other actions (variables and settings, history, export) behind one button at the head, as Grafana keeps
 // them, so the head holds the one action a person comes for (Edit). A closed list stays in the page, hidden.
@@ -34,12 +34,12 @@ export default function ViewMenu({ items }: { items: ViewMenuItem[] }) {
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 aria-expanded:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        className="btn btn-secondary flex h-8 w-8 items-center justify-center p-0"
         data-testid="dashboard-more"
       >
         <Ellipsis aria-hidden className="h-4 w-4" />
       </button>
-      <div id={listId} hidden={!open} className="absolute right-0 top-full z-30 mt-1 w-48 rounded-lg border border-control bg-slate-800 p-1 shadow-xl" data-testid="dashboard-more-list">
+      <div id={listId} hidden={!open} className="menu absolute right-0 top-full z-30 mt-1 w-48" data-testid="dashboard-more-list">
         {items.map((i) => i.to
           ? <Link key={i.key} to={i.to} className={itemClass} onClick={() => setOpen(false)} data-testid={i.testId}>{i.label}</Link>
           : <button key={i.key} type="button" className={itemClass} onClick={() => { setOpen(false); i.onSelect?.() }} data-testid={i.testId}>{i.label}</button>)}

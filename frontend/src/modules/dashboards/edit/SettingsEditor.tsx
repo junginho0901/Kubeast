@@ -155,8 +155,8 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
         )}
       </Field>
 
-      <fieldset className="flex flex-col gap-3 rounded-xl border border-hairline bg-slate-800 p-3 md:col-span-2" data-testid="settings-annotations">
-        <legend className="px-1 text-xs font-semibold text-ink">{t('dashboards.edit.settings.annotations')}</legend>
+      <fieldset className="box flex flex-col gap-3 p-3 md:col-span-2" data-testid="settings-annotations">
+        <legend className="float-left w-full text-xs font-semibold text-ink">{t('dashboards.edit.settings.annotations')}</legend>
         <p className="text-xs text-slate-400">{t('dashboards.edit.settings.annotationsHint')}</p>
         <Toggle on={form.annRollouts} onChange={(on) => onChange({ annRollouts: on })} testId="settings-ann-rollouts">{t('dashboards.edit.settings.annRollouts')}</Toggle>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -193,7 +193,7 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
           ? <FieldSelect ids={ids} value={form.cluster} onChange={(v) => onChange({ cluster: v })} options={clusterOptions.map((c) => ({ value: c.id, label: c.name }))} testId="settings-cluster" />
           : <input {...ids} type="text" value={clusterOptions.find((c) => c.id === form.cluster)?.name ?? form.cluster} readOnly className={`${inputClass} read-only:opacity-70`} data-testid="settings-cluster-kept" />)}
       </Field>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 [&_.seg]:min-h-8 [&_.seg]:p-0.5">
         <span className="text-xs font-semibold text-ink">{t('dashboards.list.colVisibility')}</span>
         <Segmented
           label={t('dashboards.list.colVisibility')}
@@ -220,14 +220,14 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
               ))}
             </div>
             {teamMore && <p className="text-xs text-slate-400" data-testid="settings-team-more">{t('dashboards.teamSharing.more')}</p>}
-            {p('teams') && <p id="settings-teams-problem" role="alert" className="text-xs text-red-400">{p('teams')}</p>}
+            {p('teams') && <p id="settings-teams-problem" role="alert" className="text-xs text-notice-text-failed">{p('teams')}</p>}
           </fieldset>
         )}
         {!ownsIt && <p className="text-xs text-slate-400">{t('dashboards.edit.settings.ownerOnly')}</p>}
       </div>
 
-      <details className="rounded-xl border border-hairline bg-slate-800 md:col-span-2" open={custom || !!p('name') || !!p('folder') || !!p('timeFrom') || !!p('timeTo') || undefined} data-testid="settings-more">
-        <summary className="min-h-8 cursor-pointer select-none rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400">{t('dashboards.edit.variables.more')}</summary>
+      <details className="disclosure md:col-span-2" open={custom || !!p('name') || !!p('folder') || !!p('timeFrom') || !!p('timeTo') || undefined} data-testid="settings-more">
+        <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.variables.more')}</summary>
         <div className="grid grid-cols-1 gap-3 border-t border-hairline p-3 md:grid-cols-2">
           <Field label={t('dashboards.edit.settings.name')} problem={p('name')} hint={isNew ? t('dashboards.edit.settings.nameHint') : t('dashboards.edit.settings.nameKept')}>
             {(ids) => <input {...ids} type="text" value={form.name} readOnly={!isNew} maxLength={63} onChange={(e) => onChange({ name: e.target.value })} className={`${inputClass} font-mono read-only:opacity-70`} data-testid="settings-name" />}

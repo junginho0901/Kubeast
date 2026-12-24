@@ -129,28 +129,28 @@ const STOPS: Array<[number, [number, number, number]]> = [
   [1, [99, 102, 241]],
 ]
 
-export function gradientAt(t: number): [number, number, number] {
+export function gradientAt(t: number, stops = STOPS): [number, number, number] {
   const v = Math.min(1, Math.max(0, t))
-  for (let i = 1; i < STOPS.length; i++) {
-    const [t1, c1] = STOPS[i]
-    const [t0, c0] = STOPS[i - 1]
+  for (let i = 1; i < stops.length; i++) {
+    const [t1, c1] = stops[i]
+    const [t0, c0] = stops[i - 1]
     if (v <= t1) {
       const k = (v - t0) / (t1 - t0)
       return [0, 1, 2].map((j) => Math.round(c0[j] + (c1[j] - c0[j]) * k)) as [number, number, number]
     }
   }
-  return STOPS[STOPS.length - 1][1]
+  return stops[stops.length - 1][1]
 }
 
 // A dot's colour: the face a soft white, the rest the gradient by position across the icon. Colours come in
 // a few dozen steps so the canvas can keep one glow sprite per colour.
-export function dotColor(s: Sample, size: number, rand: () => number): string {
+export function dotColor(s: Sample, size: number, rand: () => number, stops = STOPS): string {
   if (s.white) {
     const l = [206, 214, 222, 230][Math.floor(rand() * 4)]
     return `rgb(${l},${l},${Math.min(255, l + 4)})`
   }
   const t = Math.round(((s.x + s.y) / (2 * size)) * 24) / 24
-  const [r, g, b] = gradientAt(t)
+  const [r, g, b] = gradientAt(t, stops)
   return `rgb(${r},${g},${b})`
 }
 

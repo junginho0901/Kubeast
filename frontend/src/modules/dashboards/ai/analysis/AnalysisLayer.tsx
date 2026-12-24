@@ -20,9 +20,9 @@ const SEVERITY_KEY: Record<Severity, string> = {
   none: 'dashboards.analysis.health.levelNone',
 }
 const SEVERITY_CLASS: Record<Severity, string> = {
-  ok: 'bg-emerald-600/50',
-  warn: 'bg-amber-500/70',
-  crit: 'bg-red-600/70',
+  ok: 'bg-state-ok/50',
+  warn: 'bg-state-warn/70',
+  crit: 'bg-state-crit/70',
   none: 'bg-slate-500/30',
 }
 const clock = (s: number): string => formatTime(s * 1000)
@@ -53,8 +53,8 @@ export function HealthStrip({ segments, title, onPick, ask, selected }: {
   const named = (s: HealthSegment) => (s.series ? ` (${s.series})` : '')
   const picked = open !== null ? segments[open] : undefined
   return (
-    <div data-testid="health-strip" className="mt-1">
-      <div role="list" aria-label={t('dashboards.analysis.health.title')} className="flex h-3 w-full overflow-hidden rounded">
+    <div data-testid="health-strip" className="mt-2.5 mb-1.5">
+      <div role="list" aria-label={t('dashboards.analysis.health.title')} className="flex h-3 w-full">
         {segments.map((s, i) => (
           <button
             key={`${s.from}-${i}`}
@@ -64,7 +64,7 @@ export function HealthStrip({ segments, title, onPick, ask, selected }: {
             aria-pressed={open === i}
             title={t('dashboards.analysis.health.segment', { level: t(SEVERITY_KEY[s.severity]), from: clock(s.from), to: clock(s.to), series: named(s) })}
             aria-label={t('dashboards.analysis.health.segment', { level: t(SEVERITY_KEY[s.severity]), from: clock(s.from), to: clock(s.to), series: named(s) })}
-            className={`h-full min-w-[2px] ${SEVERITY_CLASS[s.severity]} ${open === i ? 'ring-2 ring-white' : ''}`}
+            className={`relative h-full min-w-[2px] first:rounded-l-full last:rounded-r-full after:w-full ${SEVERITY_CLASS[s.severity]} ${open === i ? 'outline-2 -outline-offset-2 outline-(--ui-fg)' : ''}`}
             style={{ flexGrow: Math.max(0.001, s.to - s.from) / span, flexBasis: 0 }}
             onClick={() => { setOpen(i); onPick?.({ from: s.from, to: s.to }) }}
           />
@@ -77,7 +77,7 @@ export function HealthStrip({ segments, title, onPick, ask, selected }: {
         <button
           type="button"
           data-testid="health-investigate"
-          className="mt-1 text-xs underline"
+          className="link-button mt-1 block text-xs"
           onClick={() => ask(t('dashboards.analysis.health.investigateDraft', { title, level: t(SEVERITY_KEY[picked.severity]), from: utcClock(picked.from), to: utcClock(picked.to), series: named(picked), interpolation: { escapeValue: false } }))}
         >
           {t('dashboards.analysis.health.investigate')}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
+import { DialogClose } from '@/components/DialogClose'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmSection } from '@/services/api'
@@ -34,22 +35,22 @@ export default function RevisionDetailModal({
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="bg-slate-800 border border-hairline rounded-xl shadow-2xl p-5 w-full max-w-4xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
+        className="dialog relative p-6 w-full max-w-4xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-lg font-semibold text-ink mb-1">
+        <h3 className="dialog-title mb-1 pr-10">
           {t('helmReleaseDetail.revision.title', { rev: revision })}
         </h3>
         <p className="text-sm text-slate-400 mb-4 break-words">
           {namespace}/{name} — rev {revision}
           {revision === currentRevision && (
-            <span className="ml-2 rounded-md bg-slate-700/50 px-1.5 py-0.5 text-xs text-primary-300">
+            <span className="badge badge-info ml-2">
               {t('helmReleaseDetail.history.current')}
             </span>
           )}
         </p>
 
-        <div className="flex flex-wrap gap-1 border-b border-hairline mb-3">
+        <div className="tabs mb-3">
           {(
             [
               ['manifest', t('helmReleaseDetail.tabs.manifest')],
@@ -62,11 +63,7 @@ export default function RevisionDetailModal({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`px-3 py-1.5 text-xs -mb-px border-b-2 transition ${
-                tab === id
-                  ? 'border-primary-500 text-ink'
-                  : 'border-transparent text-slate-400 hover:text-ink'
-              }`}
+              data-on={tab === id}
             >
               {label}
             </button>
@@ -79,15 +76,7 @@ export default function RevisionDetailModal({
           <SectionPane namespace={namespace} name={name} revision={revision} section={tab === 'diff' ? 'manifest' : tab} />
         )}
 
-        <div className="flex justify-end mt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn btn-secondary h-9 text-sm"
-          >
-            {t('helmReleaseDetail.revision.close')}
-          </button>
-        </div>
+        <DialogClose onClose={onClose} />
       </div>
     </ModalOverlay>
   )

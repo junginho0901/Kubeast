@@ -186,14 +186,16 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
         {!state.linked && (
           <TimeRangePicker range={range} timezone={timezone} nowMs={nowMs} onRange={({ from, to }) => onChange({ ...state, from, to })} onTimezone={onTimezone} />
         )}
-        <button type="button" className="btn-row flex items-center gap-1.5" onClick={run} disabled={!!block} data-testid="explore-split-run">
-          <Play aria-hidden className="h-3.5 w-3.5" />
-          {t('dashboards.explore.run')}
-        </button>
-        <button type="button" className="btn-row ml-auto flex items-center gap-1.5" onClick={onClose} data-testid="explore-split-close">
-          <X aria-hidden className="h-3.5 w-3.5" />
-          {t('dashboards.explore.split.close')}
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 py-0 text-xs" onClick={run} disabled={!!block} data-testid="explore-split-run">
+            <Play aria-hidden className="h-3.5 w-3.5" />
+            {t('dashboards.explore.run')}
+          </button>
+          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 py-0 text-xs" onClick={onClose} data-testid="explore-split-close">
+            <X aria-hidden className="h-3.5 w-3.5" />
+            {t('dashboards.explore.split.close')}
+          </button>
+        </div>
       </div>
       {block ? (
         <p className="text-sm text-slate-400" role="status" data-testid="explore-split-block">{t(`dashboards.explore.split.block.${block}`, { store: t(NAME[state.store]) })}</p>
@@ -207,6 +209,7 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
           label={t('dashboards.explore.split.query')}
           placeholder={t(PLACEHOLDER[state.store])}
           hint={t('dashboards.explore.keys')}
+          minLines={1}
           testId="explore-split-query"
         />
       )}

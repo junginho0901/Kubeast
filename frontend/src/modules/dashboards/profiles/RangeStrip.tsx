@@ -29,7 +29,7 @@ export default function RangeStrip({ fromMs, toMs, picked, onPick }: {
         ref={ref}
         role="img"
         aria-label={t('dashboards.profiles.stripLabel', { from: stamp(fromMs), to: stamp(toMs) })}
-        className="relative h-6 w-full max-w-xl cursor-col-resize touch-none select-none rounded border border-slate-600 bg-slate-800/40"
+        className="relative h-6 w-full max-w-xl cursor-col-resize touch-none select-none box"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); setDrag({ x0: local(e.clientX), x1: local(e.clientX) }) }}
         onPointerMove={(e) => { if (drag) setDrag({ x0: drag.x0, x1: local(e.clientX) }) }}
         onPointerUp={(e) => {
@@ -40,7 +40,7 @@ export default function RangeStrip({ fromMs, toMs, picked, onPick }: {
         onPointerCancel={() => setDrag(null)}
         data-testid="profiles-strip-bar"
       >
-        {shown && <div className="absolute inset-y-0 rounded bg-primary-500/40 ring-1 ring-primary-500" style={{ left: `${shown.left * 100}%`, width: `${shown.width * 100}%` }} data-testid="profiles-strip-picked" />}
+        {shown && <div className="absolute inset-y-0 rounded-md bg-primary-500/40 ring-1 ring-primary-500" style={{ left: `${shown.left * 100}%`, width: `${shown.width * 100}%` }} data-testid="profiles-strip-picked" />}
       </div>
       <span className="text-slate-400">{t('dashboards.profiles.stripHint')}</span>
     </div>

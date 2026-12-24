@@ -7,18 +7,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import {
-  AlertCircle,
-  Check,
-  CheckCircle,
-  ChevronDown,
-  Copy,
-  RefreshCw,
-  MessageSquare,
-  StopCircle,
-  X,
-  Zap,
-} from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, Copy, RefreshCw, MessageSquare, StopCircle, X, Zap } from 'lucide-react'
 import { AIMarkdown } from '@/components/AIMarkdown'
 
 import { ModalOverlay } from '@/components/ModalOverlay'
@@ -26,6 +15,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { api } from '@/services/api'
 import type { OptimizationResponse, OptimizationRow, ResizeResult } from '@/services/api/types'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -164,6 +154,7 @@ export function OptimizationModal({
         pods: row.pods,
       }),
       warning: tr('dashboard.optimization.resize.warning', 'The workload template is not changed: the next rollout restores its values. Containers whose resizePolicy restarts on this change are skipped, and the QoS class is kept.'),
+      warningTone: 'caution',
       confirmLabel: tr('dashboard.optimization.resize.confirm', 'Apply'),
     })
     if (ok) resize.mutate(row)
@@ -210,6 +201,9 @@ export function OptimizationModal({
     },
   } : null, [open, table, tableError, answerContent])
 
+  // edge fade and chevron while the table is wider than the dialog
+  const { bodyRef } = useAdaptiveTable({ recalculationKey: `${open}:${table?.rows.length ?? 0}` })
+
   if (!open) return null
 
   const reqLim = (req: number, lim: number, fmt: (v: number) => string) =>
@@ -226,7 +220,7 @@ export function OptimizationModal({
     <tr key={rowKey(row)} data-testid="optimization-row" className="border-t border-slate-700/60">
       <td className="px-2 py-1.5 whitespace-nowrap">
         {/* the drawer opens over this window (the modal stack) */}
-        <button type="button" onClick={() => openDetail(optimizationRowTarget(row))} className="text-left hover:underline" data-testid="optimization-open">
+        <button type="button" onClick={() => openDetail(optimizationRowTarget(row))} className="link-button text-left text-inherit!" data-testid="optimization-open">
           <span className="text-slate-400">{row.kind}/</span>
           <span className="text-slate-100 font-medium">{row.name}</span>
         </button>
@@ -259,7 +253,7 @@ export function OptimizationModal({
               onClick={() => applyResize(row)}
               disabled={resize.isPending}
               data-testid="optimization-resize"
-              className="h-7 px-2 rounded-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed text-[11px] text-ink inline-flex items-center gap-1 whitespace-nowrap"
+              className="btn-row"
               title={tr('dashboard.optimization.resize.title', 'Apply without restart')}
             >
               <Zap className="w-3 h-3" />
@@ -298,13 +292,13 @@ export function OptimizationModal({
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="bg-slate-800 rounded-xl border border-hairline shadow-xl max-w-[98vw] w-full h-[85vh] overflow-hidden flex flex-col"
+        className="dialog max-w-[98vw] w-full h-[85vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 border-b border-hairline shrink-0">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">
+              <h2 className="dialog-title">
                 {tr('dashboard.optimization.title', 'Optimization suggestions')}
               </h2>
               <p className="text-xs text-slate-400">
@@ -316,7 +310,7 @@ export function OptimizationModal({
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-slate-700 rounded-lg transition-colors hit-area-40"
+              className="btn-icon hit-area-40"
               aria-label={tr('common.close', 'Close')}
             >
               <X className="w-5 h-5 text-slate-400" />
@@ -328,7 +322,7 @@ export function OptimizationModal({
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 aria-expanded={isDropdownOpen}
-                className="h-10 px-4 bg-slate-900 hover:bg-slate-700 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 w-[240px] max-w-full justify-between disabled:opacity-60 disabled:cursor-not-allowed"
+                className="field flex items-center gap-2 w-[240px] max-w-full justify-between"
                 title={tr('dashboard.optimization.selectNamespaceTitle', 'Select namespace')}
                 disabled={isLoadingNamespaces}
               >
@@ -343,7 +337,7 @@ export function OptimizationModal({
               </button>
 
               {isDropdownOpen && (
-                <div className="absolute top-full left-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50 max-h-[340px] overflow-y-auto">
+                <div className="menu absolute top-full left-0 mt-2 w-full z-50 max-h-[340px] overflow-y-auto">
                   {namespaces.length === 0 ? (
                     <div className="px-4 py-3 text-sm text-slate-200">
                       {tr('dashboard.optimization.noNamespaces', 'No namespaces to display')}
@@ -356,12 +350,10 @@ export function OptimizationModal({
                           setNamespace(ns)
                           setIsDropdownOpen(false)
                         }}
-                        className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg last:rounded-b-lg"
+                        className="menu-item"
                       >
-                        {namespace === ns && (
-                          <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-                        )}
-                        <span className={namespace === ns ? 'font-medium' : ''}>{ns}</span>
+                        <span className={namespace === ns ? 'font-bold' : 'font-normal'}>{ns}</span>
+                        {namespace === ns && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
                       </button>
                     ))
                   )}
@@ -373,7 +365,7 @@ export function OptimizationModal({
               <button
                 onClick={onRun}
                 disabled={!namespace || isStreaming || !table}
-                className="h-9 px-3 rounded-lg text-xs font-medium transition-colors bg-primary-600 hover:bg-primary-700 text-white disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2"
+                className="btn btn-primary btn-small disabled:opacity-50 flex items-center gap-2"
                 title={tr('dashboard.optimization.runTitle', 'Ask the AI to explain this table')}
               >
                 {isStreaming ? <RefreshCw className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4" />}
@@ -385,7 +377,7 @@ export function OptimizationModal({
               {isStreaming && (
                 <button
                   onClick={onStop}
-                  className="h-10 px-4 rounded-lg text-sm font-medium transition-colors bg-slate-700 hover:bg-slate-600 text-slate-200 flex items-center gap-2"
+                  className="btn btn-secondary btn-small flex items-center gap-2"
                   title={tr('dashboard.optimization.stopTitle', 'Stop')}
                 >
                   <StopCircle className="w-4 h-4" />
@@ -396,7 +388,7 @@ export function OptimizationModal({
               <button
                 onClick={onCopy}
                 disabled={!fullMarkdown}
-                className={`h-9 px-3 rounded-lg text-xs font-medium transition-colors bg-slate-700 hover:bg-slate-600 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2 ${
+                className={`btn btn-secondary btn-small disabled:opacity-50 flex items-center gap-2 ${
                   copied ? 'text-emerald-300' : copyFailed ? 'text-red-400' : 'text-slate-200'
                 }`}
                 title={copyFailed
@@ -485,7 +477,7 @@ export function OptimizationModal({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 text-sm">
-          <div className="rounded-lg border border-slate-700 bg-slate-900/20 overflow-x-auto">
+          <div ref={bodyRef} className="box overflow-x-auto">
             {isTableLoading && !table ? (
               <div className="flex items-center justify-center gap-2 py-10 text-slate-400">
                 <RefreshCw className="w-5 h-5 text-primary-400 animate-spin" />
@@ -540,7 +532,7 @@ export function OptimizationModal({
               </p>
             </div>
           ) : streamError && !fullMarkdown ? (
-            <div className="rounded-lg border border-slate-700 bg-slate-900/20 p-4">
+            <div className="box p-4">
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
                 <div className="min-w-0">
@@ -551,7 +543,7 @@ export function OptimizationModal({
                   <div className="mt-3 flex items-center gap-2">
                     <button
                       onClick={onRun}
-                      className="px-3 py-2 rounded-lg text-sm font-medium transition-colors bg-slate-700 hover:bg-slate-600 text-slate-200"
+                      className="btn btn-secondary btn-small"
                     >
                       {tr('dashboard.optimization.retry', 'Retry')}
                     </button>
@@ -566,8 +558,8 @@ export function OptimizationModal({
           ) : (
             <>
               {!!observedMarkdown && (
-                <details className="border-t border-hairline pt-3">
-                  <summary className="cursor-pointer select-none text-xs font-medium text-slate-200">
+                <details className="disclosure">
+                  <summary className="select-none">
                     {tr('dashboard.optimization.observedData', 'Table as sent to the model')}
                   </summary>
                   <div className="mt-2 prose prose-invert prose-sm max-w-none leading-snug overflow-x-auto [&_table]:min-w-full [&_table]:w-max [&_table]:text-xs [&_th]:px-2 [&_td]:px-2 [&_th]:py-1 [&_td]:py-1 [&_pre]:text-xs">

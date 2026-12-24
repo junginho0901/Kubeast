@@ -30,6 +30,8 @@ import { failureOf } from '@/hooks/useRefresh'
 import { clustersMatching } from './adminListSearch'
 import ClusterMark from '@/components/ClusterMark'
 import { announceCreated, announceDeleted, announceDone } from '@/services/createdNoticeStore'
+import { DialogClose } from '@/components/DialogClose'
+import { modalButton } from '@/components/modalStyles'
 
 // Admin > Clusters (step 11): list every registered cluster with register /
 // connection-test / delete. Registration & deletion are rollout-free, so the
@@ -122,7 +124,7 @@ export default function AdminClusters() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink flex items-center gap-2">
@@ -148,8 +150,8 @@ export default function AdminClusters() {
 
       <RefreshFailure failure={clusters.length ? failureOf(listError, errorUpdatedAt) : null} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+      <div className="search-field shrink-0">
+        <Search />
         <input
           type="text"
           value={search}
@@ -157,7 +159,7 @@ export default function AdminClusters() {
           placeholder={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator...')}
           aria-label={tr('cluster.admin.searchPlaceholder', 'Search clusters by name, API server or creator...')}
           data-testid="clusters-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field"
         />
       </div>
 
@@ -166,14 +168,14 @@ export default function AdminClusters() {
             never clipped on a narrow / portrait viewport. */}
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
         <table data-testid="clusters-table" className="w-full text-sm min-w-[820px]">
-          <thead ref={theadRef} className="bg-slate-900/40 text-slate-400">
+          <thead ref={theadRef} className="text-slate-400">
             <tr>
-              <th className="text-left px-4 py-3">{tr('cluster.admin.name', 'Name')}</th>
-              <th className="text-left px-4 py-3">{tr('cluster.admin.mode', 'Mode')}</th>
-              <th className="text-left px-4 py-3">{tr('cluster.admin.apiServer', 'API server')}</th>
-              <th className="text-left px-4 py-3">{tr('cluster.admin.health', 'Health')}</th>
-              <th className="text-left px-4 py-3">{tr('cluster.admin.createdBy', 'Created by')}</th>
-              <th className="text-right px-4 py-3">{tr('cluster.admin.actions', 'Actions')}</th>
+              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.name', 'Name')}</th>
+              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.mode', 'Mode')}</th>
+              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.apiServer', 'API server')}</th>
+              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.health', 'Health')}</th>
+              <th className="text-left px-2.5 2xl:px-4 py-3">{tr('cluster.admin.createdBy', 'Created by')}</th>
+              <th className="text-right px-2.5 2xl:px-4 py-3">{tr('cluster.admin.actions', 'Actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/60">
@@ -194,37 +196,37 @@ export default function AdminClusters() {
               const hasBadges = Boolean(c.prometheus_url || c.prometheus_service || c.log_search_url || c.log_search_service)
               return (
                 <tr key={c.id} ref={idx === 0 ? firstRowRef : undefined} className="text-ink">
-                  <td className="px-4 py-3">
+                  <td className="px-2.5 2xl:px-4 py-3 whitespace-nowrap">
                     {c.display_name}
                     <ClusterMark mark={c.display_mark} className="ml-2 align-middle" />
                     {c.is_self_cluster && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300">self</span>
+                      <span className="badge badge-neutral ml-2">self</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
-                  <td className="px-4 py-3 text-slate-400 max-w-[320px]">
+                  <td className="px-2.5 2xl:px-4 py-3 text-slate-300" title={c.mode}>{tr(`cluster.admin.modeValue.${c.mode}`, c.mode)}</td>
+                  <td className="px-2.5 2xl:px-4 py-3 text-slate-400 max-w-28 xl:max-w-[15rem] min-[1800px]:max-w-[320px]">
                     <span className="block truncate" title={c.api_server_url || undefined}>{shownApiServer(c)}</span>
                     {hasBadges && (
                       <span className="mt-1 flex min-h-5 flex-wrap gap-1" data-testid={`cluster-badges-${c.id}`}>
                       {c.prometheus_url && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_url} data-testid="cluster-prometheus-external">
+                        <span className="badge badge-neutral" title={c.prometheus_url} data-testid="cluster-prometheus-external">
                           {tr('cluster.admin.prometheusExternal', 'Prometheus: external')}
                         </span>
                       )}
                       {!c.prometheus_url && c.prometheus_service && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.prometheus_service} data-testid="cluster-prometheus-service">
+                        <span className="badge badge-neutral" title={c.prometheus_service} data-testid="cluster-prometheus-service">
                           {tr('cluster.admin.prometheusService', 'Prometheus: Service set')}
                         </span>
                       )}
                       {(c.log_search_url || c.log_search_service) && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
+                        <span className="badge badge-neutral" title={c.log_search_url || c.log_search_service} data-testid="cluster-logsearch-own">
                           {tr('cluster.admin.logSearchOwn', 'Log search: own store')}
                         </span>
                       )}
                     </span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-2.5 2xl:px-4 py-3">
                     <span className="inline-flex items-center gap-2">
                       <span className={`w-2 h-2 rounded-full ${healthDotClass(c.health_status)}`} />
                       <span className="text-slate-300">
@@ -247,10 +249,10 @@ export default function AdminClusters() {
                       )}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-400">{c.created_by || '-'}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-2.5 2xl:px-4 py-3 text-slate-400">{c.created_by || '-'}</td>
+                  <td className="px-2.5 2xl:px-4 py-3">
                     {/* wraps on a narrow screen, so the buttons stay in the card instead of behind its sideways scroll */}
-                    <div className="flex flex-wrap items-center justify-end gap-2 whitespace-nowrap">
+                    <div className="flex min-w-64 flex-wrap items-center justify-end gap-1.5 whitespace-nowrap min-[1440px]:flex-nowrap">
                       <button
                         type="button"
                         data-testid={`cluster-test-${c.id}`}
@@ -379,8 +381,8 @@ export default function AdminClusters() {
 
       {deleteTarget && (
         <ModalOverlay onClose={() => deleteMutation.isPending || setDeleteTarget(null)}>
-          <div className="w-full max-w-md rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl">
-            <h3 className="text-lg font-semibold text-ink">{tr('cluster.delete.title', 'Delete cluster')}</h3>
+          <div className="dialog relative w-full max-w-md p-6">
+            <h3 className="dialog-title pr-10">{tr('cluster.delete.title', 'Delete cluster')}</h3>
             <p className="mt-2 text-sm text-slate-300">
               {tr('cluster.delete.confirm', 'Remove')} <span className="break-all font-semibold text-ink">{deleteTarget.display_name}</span>
               {deleteTarget.is_self_cluster
@@ -396,7 +398,7 @@ export default function AdminClusters() {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg px-4 py-2 text-sm text-slate-300 hover:bg-slate-700/40"
+                className={modalButton.cancel}
               >
                 {tr('common.cancel', 'Cancel')}
               </button>
@@ -405,12 +407,13 @@ export default function AdminClusters() {
                 data-testid="delete-confirm"
                 onClick={() => deleteMutation.mutate(deleteTarget.id)}
                 disabled={deleteMutation.isPending}
-                className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700 disabled:opacity-50"
+                className={modalButton.danger}
               >
                 {deleteMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 {tr('cluster.delete.submit', 'Delete')}
               </button>
             </div>
+            <DialogClose onClose={() => setDeleteTarget(null)} />
           </div>
         </ModalOverlay>
       )}

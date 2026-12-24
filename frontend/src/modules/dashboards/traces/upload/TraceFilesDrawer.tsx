@@ -22,7 +22,7 @@ export default function TraceFilesDrawer() {
       size="lg"
       body="scroll"
       onClose={close}
-      footer={<button type="button" className={modalButton.primary} onClick={close} data-testid="trace-files-close">{t('dashboards.traces.close')}</button>}
+      footer={<button type="button" className={modalButton.cancel} onClick={close} data-testid="trace-files-close">{t('dashboards.traces.close')}</button>}
       testId="trace-files-drawer"
     >
       <TraceFiles />

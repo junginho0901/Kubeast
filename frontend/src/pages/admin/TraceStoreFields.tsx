@@ -4,8 +4,8 @@ import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { urlProblem } from '@/utils/urlField'
 import type { TraceStoreForm, TraceStoreKind } from './traceStoreService'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
-const labelClass = 'block text-xs font-semibold text-slate-400'
+const inputClass = 'field mt-1 w-full'
+const labelClass = 'field-label'
 
 // Edit cluster's "Trace store": the kind of store this cluster's traces live in, its address or Service, credentials,
 // tenant and the value of the cluster attribute its spans carry. All empty = the deployment's store (features.traceStore).
@@ -32,7 +32,7 @@ export default function TraceStoreFields({ form }: { form: TraceStoreForm }) {
     value: tr('cluster.edit.traceStore.valueRequired', 'Enter the cluster attribute value: every read of this cluster is limited to it.'),
   }
   return (
-    <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-tracestore">
+    <div className="mt-5 border-t border-hairline pt-4" data-testid="edit-tracestore">
       <p className="text-sm font-semibold text-ink">{tr('cluster.edit.traceStore.title', 'Trace store')}</p>
       <p className="mt-1 text-[11px] text-slate-500">
         {tr('cluster.edit.traceStore.hint', "Leave everything empty to read the deployment's trace store (features.traceStore). Pick a kind and enter an address when this cluster's traces live in another Tempo, Jaeger or VictoriaTraces — it is used for this cluster only.")}

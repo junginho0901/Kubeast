@@ -208,7 +208,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
         onPointerDown={() => { byPointer.current = true }}
         onClick={() => pick(o.value, multi ? !on : true)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !multi) { e.preventDefault(); pick(o.value, true); close() } }}
-        className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400"
+        className="menu-item min-h-7 px-2 py-1 text-xs"
       >
         <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center ${on ? 'text-primary-400' : 'text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
         <span className="[overflow-wrap:anywhere]">{o.text || '-'}</span>
@@ -234,14 +234,14 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
         aria-expanded={open}
         aria-controls={popupId}
         onClick={() => { if (open) settleRef.current(); setTop(0); setOpen((o) => !o) }}
-        className="flex h-8 max-w-64 items-center gap-1.5 rounded-lg border border-control bg-slate-800 px-2.5 text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-50"
+        className="field flex h-8 max-w-64 items-center gap-1.5 px-2.5 text-xs"
         data-testid={testId}
       >
         <span className="truncate">{summary}</span>
         <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       </button>
       {open && (
-        <div id={popupId} ref={popup} style={{ marginLeft: shift }} className="absolute left-0 top-full z-30 mt-1 w-max min-w-48 max-w-[min(24rem,90vw)] rounded-lg border border-control bg-slate-800 p-1.5 shadow-xl">
+        <div id={popupId} ref={popup} style={{ marginLeft: shift }} className="menu absolute left-0 top-full z-30 mt-1 w-max min-w-48 max-w-[min(24rem,90vw)]">
           {(options.length > 10 || allowCustom || names.values.length > 10) && (
             <input
               type="search"
@@ -250,7 +250,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
               onKeyDown={(e) => { if (e.key === 'Enter' && typedNew && !isImeKey(e)) { e.preventDefault(); takeTyped() } }}
               placeholder={t('dashboards.variables.filter')}
               aria-label={t('dashboards.variables.filter')}
-              className="mb-1 h-7 w-full rounded-md border border-control bg-slate-900 px-2 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+              className="field mb-1 h-7 w-full px-2 text-xs"
             />
           )}
           {cutAt !== undefined && <p className="px-2 pb-1 text-xs text-notice-text-warning" data-testid="choice-cut">{t('dashboards.variables.cutShown', { count: cutAt })}</p>}
@@ -294,7 +294,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
                   onPointerDown={() => { byPointer.current = true }}
                   onClick={() => pick(o.value, multi ? !on : true)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !multi) { e.preventDefault(); pick(o.value, true); close() } }}
-                  className={`flex w-full items-center gap-2 rounded-md px-2 text-left text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400 ${virtual ? 'h-7' : 'min-h-6 py-1'}`}
+                  className={`menu-item px-2 text-xs ${virtual ? 'h-[28px] py-0' : 'min-h-7 py-1'}`}
                   title={virtual ? o.text : undefined}
                 >
                   <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center ${on ? 'text-primary-400' : 'text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
@@ -304,7 +304,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
             })}
             {virtual && rows.end < shown.length && <div aria-hidden style={{ height: (shown.length - rows.end) * ROW }} />}
             {typedNew && (
-              <button type="button" data-pick className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400" onClick={takeTyped} data-testid="choice-use-typed">
+              <button type="button" data-pick className="menu-item min-h-7 px-2 py-1 text-xs" onClick={takeTyped} data-testid="choice-use-typed">
                 <span className="[overflow-wrap:anywhere]">{t('dashboards.variables.useTyped', { text: typed })}</span>
               </button>
             )}

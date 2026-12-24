@@ -7,7 +7,7 @@ export default function HelmSectionFailure({ section, error }: { section: string
   const { t } = useTranslation()
   const f = classifyReadFailure(error)
   return (
-    <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200 break-words" role="alert" data-testid={f.refused ? 'helm-section-refused' : 'helm-section-failed'}>
+    <div className="callout callout-critical block px-4 py-3 break-words" role="alert" data-testid={f.refused ? 'helm-section-refused' : 'helm-section-failed'}>
       {t(f.refused ? 'helmReleaseDetail.section.refused' : 'helmReleaseDetail.section.failed', {
         defaultValue: f.refused ? 'You may not read the {{section}}: {{reason}}' : 'Could not read the {{section}}: {{reason}}',
         section,

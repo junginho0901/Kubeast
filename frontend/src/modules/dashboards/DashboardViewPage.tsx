@@ -125,7 +125,7 @@ const RuleDraftDialog = lazy(() => import('./alerts/RuleDraftDialog'))
 const CopyToDashboardDialog = lazy(() => import('./edit/CopyToDashboardDialog'))
 
 // The time range's step buttons (back, zoom out, forward), the pause button's look.
-const nudgeClass = 'flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const nudgeClass = 'btn btn-secondary flex h-8 w-8 items-center justify-center p-0'
 
 // Past this many panels a dashboard says it may be slow.
 const MANY_PANELS = 40
@@ -149,9 +149,9 @@ export default function DashboardViewPage() {
   // a dashboard that could not be read: the floating chat is told why (a read that is going on tells nothing)
   useAIContext(one.isError && !shown ? unreadableLayer('dashboard', id, unreadableState(failedStatus), errorText(one.error)) : null, [one.isError, one.error, failedStatus, id, !shown])
   if (!shown) {
-    if (one.isPending) return <p className="p-6 text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
+    if (one.isPending) return <p className="text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
     return (
-      <div className="flex flex-col gap-3 p-6" data-testid="dashboard-unreadable">
+      <div className="flex flex-col gap-3" data-testid="dashboard-unreadable">
         <BackLink />
         <PlaylistGoesOn id={id} />
         <p className="text-sm text-notice-text-failed">
@@ -186,7 +186,7 @@ function DashboardChatLayer({ store, about, notices }: { store: PanelShownStore;
 function BackLink({ onLeave }: { onLeave?: () => void }) {
   const { t } = useTranslation()
   return (
-    <Link to="/dashboards" onClick={onLeave ? (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return; e.preventDefault(); onLeave() } : undefined} className="w-fit rounded-sm text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400" data-testid="dashboard-back">
+    <Link to="/dashboards" onClick={onLeave ? (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return; e.preventDefault(); onLeave() } : undefined} className="link-button w-fit text-xs" data-testid="dashboard-back">
       {t('dashboards.view.back')}
     </Link>
   )
@@ -1057,7 +1057,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
                 type="button"
                 aria-expanded={!folded[s.index]}
                 onClick={() => setFolded((f) => ({ ...f, [s.index]: !f[s.index] }))}
-                className="flex min-h-6 items-center gap-1 rounded-sm hover:text-primary-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+                className="btn btn-ghost -ml-2 flex h-8 items-center gap-1 px-2 py-0 text-sm"
                 data-testid="dashboard-row-toggle"
               >
                 {folded[s.index] ? <ChevronRight aria-hidden className="h-4 w-4" /> : <ChevronDown aria-hidden className="h-4 w-4" />}
@@ -1098,7 +1098,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     if (!tab) return null
     return (
       <div key={b.key} className="flex flex-col gap-2" data-testid="dashboard-tabs">
-        <div role="tablist" aria-label={t('dashboards.view.tabs')} className="flex flex-wrap gap-1 border-b border-control">
+        <div role="tablist" aria-label={t('dashboards.view.tabs')} className="tabs flex-wrap">
           {shown.map((x, i) => (
             <button
               key={x.index}
@@ -1117,7 +1117,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
                 setTabAt((cur) => ({ ...cur, [b.key]: to }))
                 ;(e.currentTarget.parentElement?.children[to] as HTMLElement | undefined)?.focus()
               }}
-              className={`px-3 py-1.5 text-sm ${i === at ? 'border-b-2 border-primary-400 text-ink' : 'text-slate-400 hover:text-ink'}`}
+              className="px-3 py-1.5"
               data-testid="dashboard-tab"
             >
               {write(x.row.title ?? '') || t('dashboards.view.tab')}
@@ -1203,7 +1203,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     <AlarmOnlyContext.Provider value={alarmOnly}>
     <AskNoteScope cluster={cluster} dashboardId={d.metadata.id ?? ''}>
     <div
-      className="mx-auto flex max-w-[1800px] flex-col gap-3 p-6"
+      className="mx-auto flex max-w-[1800px] flex-col gap-3"
       data-testid="dashboard-view"
       data-dashboard={d.metadata.id}
       data-focus-var={focusVar ?? undefined}
@@ -1213,19 +1213,19 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       {focusCss && <style>{focusCss}</style>}
       <DashboardChatLayer store={panelsShown} about={about} notices={notices} />
       {changedByOther && (
-        <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-notice-text-warning/40 px-3 py-2 text-xs text-notice-text-warning" data-testid="dashboard-changed-elsewhere">
+        <p role="status" className="callout callout-warning flex-wrap items-center gap-2 text-xs" data-testid="dashboard-changed-elsewhere">
           {t(editing ? 'dashboards.view.changedElsewhereEditing' : 'dashboards.view.changedElsewhere')}
-          <button type="button" className="rounded-sm underline hover:text-ink" onClick={() => void reload()} data-testid="dashboard-changed-reload">{t('dashboards.view.changedReload')}</button>
+          <button type="button" className="link-button underline" onClick={() => void reload()} data-testid="dashboard-changed-reload">{t('dashboards.view.changedReload')}</button>
         </p>
       )}
       {readFailed && (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-notice-text-failed" data-testid="dashboard-read-failed">
           {t(gone ? 'dashboards.view.goneKept' : 'dashboards.view.readFailedKept', { reason: readFailed })}
-          <button type="button" className="rounded-sm underline hover:text-ink" onClick={onRetry} data-testid="dashboard-read-retry">{t('dashboards.view.readRetry')}</button>
+          <button type="button" className="link-button underline" onClick={onRetry} data-testid="dashboard-read-retry">{t('dashboards.view.readRetry')}</button>
         </p>
       )}
       {preview
-        ? <p role="status" className="rounded-lg border border-notice-text-warning/40 px-3 py-2 text-xs text-notice-text-warning" data-testid="dashboard-preview-banner">{t('dashboards.temporary.previewBanner')}</p>
+        ? <p role="status" className="callout callout-warning text-xs" data-testid="dashboard-preview-banner">{t('dashboards.temporary.previewBanner')}</p>
         : !kiosk && <BackLink onLeave={dirty ? () => void leaveTo('/dashboards') : undefined} />}
       {kept && dirty && <p role="status" className="text-xs text-notice-text-warning" data-testid="dashboard-draft-restored">{t('dashboards.view.draftRestored')}</p>}
       {heldBack && !editing && <p role="status" className="text-xs text-notice-text-warning" data-testid="dashboard-draft-held">{t('dashboards.view.draftHeld')}</p>}
@@ -1237,7 +1237,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             <LayoutGrid aria-hidden className="h-7 w-7 shrink-0 text-slate-400" />
             <span className="truncate">{d.metadata.title}</span>
             {locked && (
-              <span className="flex shrink-0 items-center gap-1 rounded-md border border-hairline px-2 py-0.5 text-xs font-normal text-ink" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
+              <span className="badge badge-neutral shrink-0 gap-1 font-normal" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
                 <Lock aria-hidden className="h-3.5 w-3.5" />
                 {t('dashboards.view.locked', 'Locked')}
               </span>
@@ -1250,7 +1250,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         </div>
         {!kiosk && <div className="flex flex-wrap items-center gap-2">
           {!editing && !!cluster && (d.metadata.tags ?? []).includes(SERVICE_TEMPLATE_TAG) && (
-            <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" disabled={!resolved} onClick={() => setServiceOpen(true)} data-testid="dashboard-service-detail">{t('dashboards.serviceDetail.open')}</button>
+            <button type="button" className="btn btn-secondary btn-small" disabled={!resolved} onClick={() => setServiceOpen(true)} data-testid="dashboard-service-detail">{t('dashboards.serviceDetail.open')}</button>
           )}
           {!spec.hideTimePicker && <TimeRangePicker
             range={range}
@@ -1290,7 +1290,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
           />
           <button
             type="button"
-            className={`${nudgeClass} aria-pressed:border-primary-400 aria-pressed:text-primary-400`}
+            className={nudgeClass}
             aria-pressed={alarmOnly}
             aria-label={t('dashboards.view.alarmsOnly')}
             title={t('dashboards.view.alarmsOnlyHint')}
@@ -1299,8 +1299,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
           >
             <BellRing aria-hidden className="h-4 w-4" />
           </button>
-          {mayUnlock && !editing && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void unlock()} data-testid="dashboard-unlock">{t('dashboards.view.unlock', 'Unlock')}</button>}
-          {mayWrite && !editing && <button type="button" className="btn btn-primary max-sm:hidden" onClick={startEdit} data-testid="dashboard-edit">{t('dashboards.view.startEdit')}</button>}
+          {mayUnlock && !editing && <button type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => void unlock()} data-testid="dashboard-unlock">{t('dashboards.view.unlock', 'Unlock')}</button>}
+          {mayWrite && !editing && <button type="button" className="btn btn-primary h-8 px-3 py-0 max-sm:hidden" onClick={startEdit} data-testid="dashboard-edit">{t('dashboards.view.startEdit')}</button>}
           <ViewMenu
             items={[
               ...(mayWrite && !editing ? [{ key: 'full', label: t('dashboards.edit.live.fullEditor'), to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`, testId: 'dashboard-edit-full' }] : []),
@@ -1319,14 +1319,14 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
 
       {editing && (
         <nav aria-label={t('dashboards.view.actions')} className="flex flex-wrap items-center gap-2" data-testid="dashboard-actions">
-          <button type="button" className="btn btn-primary flex h-8 items-center gap-2 px-3 py-0 text-xs" onClick={() => { setOutcome(null); setSaving(true) }} disabled={!dirty} data-testid="dashboard-live-save">{t('dashboards.edit.live.save')}</button>
-          <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" onClick={() => void discard()} data-testid="dashboard-live-discard">{dirty ? t('dashboards.edit.live.discard') : t('dashboards.edit.live.done')}</button>
-          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1 px-3 py-0 text-xs" onClick={addPanel} data-testid="dashboard-live-add">
+          <button type="button" className="btn btn-primary h-8 px-3 py-0 text-sm flex items-center gap-2" onClick={() => { setOutcome(null); setSaving(true) }} disabled={!dirty} data-testid="dashboard-live-save">{t('dashboards.edit.live.save')}</button>
+          <button type="button" className="btn btn-secondary btn-small" onClick={() => void discard()} data-testid="dashboard-live-discard">{dirty ? t('dashboards.edit.live.discard') : t('dashboards.edit.live.done')}</button>
+          <button type="button" className="btn btn-secondary btn-small flex items-center gap-1" onClick={addPanel} data-testid="dashboard-live-add">
             <Plus aria-hidden className="h-4 w-4" />
             {t('dashboards.edit.live.addPanel')}
           </button>
-          <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" onClick={pastePanel} data-testid="dashboard-live-paste-panel">{t('dashboards.edit.clip.pastePanel')}</button>
-          <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" onClick={() => setStructureOpen(true)} data-testid="dashboard-live-structure">{t('dashboards.edit.structure.open')}</button>
+          <button type="button" className="btn btn-secondary btn-small" onClick={pastePanel} data-testid="dashboard-live-paste-panel">{t('dashboards.edit.clip.pastePanel')}</button>
+          <button type="button" className="btn btn-secondary btn-small" onClick={() => setStructureOpen(true)} data-testid="dashboard-live-structure">{t('dashboards.edit.structure.open')}</button>
           {dirty && <span className="text-xs text-notice-text-warning" data-testid="dashboard-live-unsaved">{t('dashboards.edit.live.unsaved')}</span>}
         </nav>
       )}
@@ -1366,9 +1366,9 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
 
       {chips(spec.questions, sections.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide'), d.metadata.title)}
       {panelCount > MANY_PANELS && <p className="text-xs text-notice-text-warning" data-testid="dashboard-many-panels">{t('dashboards.view.manyPanels', { count: panelCount, max: MANY_PANELS })}</p>}
-      {panelCount === 0 && <p className="text-sm text-slate-400">{t('dashboards.view.noPanels')}</p>}
+      {panelCount === 0 && <p className="state">{t('dashboards.view.noPanels')}</p>}
       {mayWrite && draftOffered({ ai: aiState, modulesOn: modulesOn.names, matrix: parsePermissions(me.data?.permissions_matrix), me: me.data, cluster: currentCluster, panels: panelCount }) && (
-        <div><Link className="btn btn-secondary inline-flex h-8 items-center px-3 py-0 text-xs" to={`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-draft-link">{t('dashboards.ai.draft.viewLink')}</Link></div>
+        <div className="flex justify-center"><Link className="btn btn-secondary inline-flex h-8 items-center px-3 py-0 text-xs" to={`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`} state={{ ai: true }} onClick={() => { if (handOverLiveDraft(sessionStore(), d.metadata.id, d.metadata.version ?? 0, d, draft, envelope.visibility, envelope.teams, me.data?.id)) dropDraft() }} data-testid="view-ai-draft-link">{t('dashboards.ai.draft.viewLink')}</Link></div>
       )}
 
       {/* a new choice keeps the values before it on screen until the variables after it are read again */}
@@ -1395,7 +1395,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         <nav aria-label={t('dashboards.view.outline')} className="flex flex-wrap items-center gap-2 text-xs" data-testid="dashboard-outline">
           <span className="font-medium text-slate-400">{t('dashboards.view.outline')}</span>
           {outline.map((o) => (
-            <button key={o.index} type="button" className="rounded-sm text-primary-300 hover:underline" aria-label={t('dashboards.view.outlineGo', { title: o.title })} onClick={() => goTo(o)}>{o.title}</button>
+            <button key={o.index} type="button" className="link-button min-h-[24px]" aria-label={t('dashboards.view.outlineGo', { title: o.title })} onClick={() => goTo(o)}>{o.title}</button>
           ))}
         </nav>
       )}

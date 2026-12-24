@@ -153,7 +153,7 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
                 <span className="min-w-40 flex-1 text-sm text-slate-200 break-all">
                   {c.display_name}
                   {c.is_self_cluster && (
-                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-700 text-slate-300">self</span>
+                    <span className="badge badge-neutral ml-2">self</span>
                   )}
                 </span>
                 {current && (

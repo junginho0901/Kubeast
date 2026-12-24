@@ -25,7 +25,7 @@ function LinkList({ links, compact }: { links: ReturnType<typeof exploreLinksSho
           target="_blank"
           rel="noopener noreferrer"
           title={l.store === PANEL_STORE ? l.title || l.query : l.query}
-          className="inline-flex items-center gap-1 text-xs text-primary-400 underline"
+          className="inline-flex min-h-6 items-center gap-1 text-xs text-primary-400 underline"
           data-testid="explore-link"
           data-store={l.store}
         >

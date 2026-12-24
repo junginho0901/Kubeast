@@ -45,7 +45,7 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
   const nodeFor = reads.node.state === 'ok' ? reads.node.data : null
 
   return (
-    <section className="space-y-3 rounded-lg border border-hairline p-3" data-testid="alert-enrich" data-kind={kind}>
+    <section className="box space-y-3 p-3" data-testid="alert-enrich" data-kind={kind}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="text-xs font-semibold text-slate-400">{t(`${P}.title`)}</h3>
@@ -57,7 +57,7 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
       </div>
       {phrases.state && <p className="text-sm font-medium text-slate-100" data-testid="enrich-state">{phrases.state}</p>}
       {open && <>
-      <div className="grid gap-2 text-xs md:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-2 text-xs md:grid-cols-2">
         <p className="text-slate-300" data-testid="enrich-meaning"><span className="font-semibold text-slate-400">{t(`${P}.meaningTitle`)}: </span>{phrases.meaning}</p>
         <p className="text-slate-300" data-testid="enrich-action"><span className="font-semibold text-slate-400">{t(`${P}.actionTitle`)}: </span>{phrases.action}</p>
       </div>

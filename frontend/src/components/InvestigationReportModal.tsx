@@ -55,7 +55,7 @@ export default function InvestigationReportModal({ id, load, onClose }: {
     >
       {isLoading && <div className="py-6 text-center text-slate-500">{tr('investigations.loading', 'Loading…')}</div>}
       {error && (
-        <div className="rounded-lg border border-red-800/60 bg-red-900/20 px-3 py-2 text-sm text-red-200" data-testid="investigation-error">
+        <div className="callout callout-critical" data-testid="investigation-error">
           {tr('investigations.loadFailed', 'The report could not be opened.')}
         </div>
       )}
@@ -74,10 +74,10 @@ export default function InvestigationReportModal({ id, load, onClose }: {
           </div>
 
           {data.status === 'failed' && data.error && (
-            <div className="rounded-lg border border-red-800/60 bg-red-900/20 px-3 py-2 text-sm text-red-200 break-words">{data.error}</div>
+            <div className="callout callout-critical break-words">{data.error}</div>
           )}
           {data.status === 'skipped' && (
-            <div className="rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200">
+            <div className="callout callout-warning" data-testid="investigation-skip-reason">
               {skipReason(data, tr).text}
             </div>
           )}

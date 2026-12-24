@@ -90,7 +90,7 @@ test.describe('Layout consistency', () => {
           }
           return false
         }
-        const leaves = [...main.querySelectorAll('button, label, th, td, .badge, span.rounded-full, span.rounded-sm, p, h1, h2, h3, a')]
+        const leaves = [...main.querySelectorAll('button, label, th, td, .badge, span.rounded-full, span.rounded-sm, .chip, .value-chip, [data-detail-chip], p, h1, h2, h3, a')]
           .filter(visible)
           .filter((e) => e.children.length === 0 || e.tagName === 'BUTTON')
         const broken = leaves.filter(brokenWord).map((e) => (e as HTMLElement).innerText.trim().slice(0, 30))

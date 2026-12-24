@@ -103,9 +103,9 @@ function PeerBox({ peer, cluster, range, kind, held }: { peer: AppPeer; cluster:
   }
   return (
     <>
-      <button ref={button} type="button" disabled={entries.length === 0} aria-haspopup={entries.length ? 'menu' : undefined} onClick={open} className="flex min-w-0 flex-col gap-1 rounded-lg border border-line bg-slate-800 px-3 py-2 text-left text-sm disabled:cursor-default" style={{ opacity: lit ? 1 : 0.35 }} data-testid="app-map-peer" data-direction={kind} data-token={peer.token} data-failing={peer.failing ? 'true' : undefined}>
+      <button ref={button} type="button" disabled={entries.length === 0} aria-haspopup={entries.length ? 'menu' : undefined} onClick={open} className="tile flex min-w-0 flex-col gap-1 px-3 py-2 text-sm disabled:cursor-default" style={{ opacity: lit ? 1 : 0.35 }} data-testid="app-map-peer" data-direction={kind} data-token={peer.token} data-failing={peer.failing ? 'true' : undefined}>
         <span className="flex items-center gap-2">
-          <span aria-hidden className="inline-block w-6 shrink-0 rounded" style={{ height: peer.width * 2, background: tokenColor(peer.token) }} data-testid="app-map-line" />
+          <span aria-hidden className="inline-block w-6 shrink-0 rounded-full" style={{ height: peer.width * 2, background: tokenColor(peer.token) }} data-testid="app-map-line" />
           <span className="min-w-0 truncate font-medium text-ink" title={label}>{peer.failing ? '! ' : ''}{label}</span>
         </span>
         <span className="text-xs text-slate-400">{peerText(t, peer)}</span>
@@ -125,7 +125,7 @@ function Middle({ view, namespace, held }: { view: View; namespace: string; held
   const more = pods.length - shown.length
   if (!app) return null
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border-2 border-line bg-slate-800 p-3" aria-label={app.name} data-testid="app-map-center" data-health={app.health}>
+    <section className="card flex min-w-0 flex-col gap-2 p-3" aria-label={app.name} data-testid="app-map-center" data-health={app.health}>
       <div className="min-w-0">
         <h2 className="truncate text-base font-medium text-ink" title={app.name}>{app.name}</h2>
         <p className="text-xs text-slate-400">{[app.kind, namespace, app.status, app.ready].filter(Boolean).join(' · ')}</p>
@@ -157,7 +157,7 @@ function PodRow({ pod, held }: { pod: AppPod; held: Held | null }) {
   const pick: Pick = { side: 'own', key: pod.name }
   return (
     <li className="min-w-0" data-testid="app-map-pod" data-health={pod.health} data-lit={lit ? 'true' : 'false'} style={{ opacity: lit ? 1 : 0.35 }}>
-      <button type="button" aria-pressed={isPinned(held, 'own', pod.name)} className="flex w-full min-w-0 items-center gap-2 rounded px-1 text-left text-xs aria-pressed:bg-slate-700" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onClick={() => held.pin(pick)} data-testid="app-map-pod-button">{body}</button>
+      <button type="button" aria-pressed={isPinned(held, 'own', pod.name)} className="list-row min-h-6 min-w-0 gap-2 px-1 py-0 text-xs" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onClick={() => held.pin(pick)} data-testid="app-map-pod-button">{body}</button>
     </li>
   )
 }
@@ -176,7 +176,7 @@ function PeerPods({ peerId, held }: { peerId: string; held: Held }) {
         const pick: Pick = { side: 'peer', key: p.key }
         return (
           <li key={p.key} style={{ opacity: lit ? 1 : 0.35 }} data-lit={lit ? 'true' : 'false'}>
-            <button type="button" aria-pressed={isPinned(held, 'peer', p.key)} className="flex w-full min-w-0 items-center gap-2 rounded px-1 text-left text-xs aria-pressed:bg-slate-700" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onClick={() => held.pin(pick)} data-testid="app-map-peer-pod">
+            <button type="button" aria-pressed={isPinned(held, 'peer', p.key)} className="list-row min-h-6 min-w-0 gap-2 px-1 py-0 text-xs" onPointerEnter={() => held.hold(pick)} onPointerLeave={() => held.hold(null)} onFocus={() => held.hold(pick)} onBlur={() => held.hold(null)} onClick={() => held.pin(pick)} data-testid="app-map-peer-pod">
               <span className="min-w-0 truncate text-ink" title={p.label}>{p.label}</span>
               <span className="shrink-0 text-slate-400">{p.count}</span>
             </button>

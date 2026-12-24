@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLOR_MODE_KEY, forgetColorModeChoiceMadeHere, getColorMode, restoreColorMode, setColorMode } from './colorMode'
+import { baseColorMode, brandIcon, COLOR_MODE_KEY, COLOR_MODES, forgetColorModeChoiceMadeHere, getColorMode, modeFor, restoreColorMode, setColorMode } from './colorMode'
 
 let store: Map<string, string>
 let dataset: Record<string, string>
@@ -37,6 +39,34 @@ describe('color mode', () => {
     expect(store.get(COLOR_MODE_KEY)).toBe('default')
     expect('colorMode' in dataset).toBe(false)
     expect(getColorMode()).toBe('default')
+  })
+
+  it('an accent mode is kept by its name and puts its ground and its accent on <html>', () => {
+    setColorMode('carrot-dark')
+    expect(store.get(COLOR_MODE_KEY)).toBe('carrot-dark')
+    expect(dataset).toEqual({ colorMode: 'dark', accent: 'carrot', seedColorMode: 'dark-only' })
+    expect(getColorMode()).toBe('carrot-dark')
+    setColorMode('carrot')
+    expect(dataset).toEqual({ colorMode: 'light', accent: 'carrot', seedColorMode: 'light-only' })
+    setColorMode('light')
+    expect(dataset).toEqual({ colorMode: 'light' })
+    expect(COLOR_MODES.map(baseColorMode)).toEqual(['default', 'dark', 'light', 'hc', 'light', 'dark', 'light', 'dark'])
+  })
+
+  it('puts a brightness and a point colour together as one mode', () => {
+    expect(modeFor('light', 'green')).toBe('green')
+    expect(modeFor('dark', 'carrot')).toBe('carrot-dark')
+    expect(modeFor('dark', 'blue')).toBe('dark')
+    expect(modeFor('hc', 'green')).toBe('hc')
+    expect(modeFor('default', 'carrot')).toBe('default')
+  })
+
+  it('draws the icon in the accent colour, and keeps the file without one', () => {
+    expect(brandIcon()).toBe('/icon.svg')
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => ' #ff6600' }))
+    expect(brandIcon()).toBe('/icon.svg')
+    setColorMode('carrot')
+    expect(decodeURIComponent(brandIcon())).toContain('fill="#ff6600"')
   })
 
   it('still changes the page when storage is blocked', () => {
@@ -105,5 +135,20 @@ describe('color mode', () => {
       restoreColorMode()
       expect('colorMode' in dataset).toBe(false)
     })
+  })
+})
+
+describe('public/color-mode.js and utils/colorMode.ts', () => {
+  it('put the same on <html> for every stored mode', () => {
+    const script = readFileSync(join(process.cwd(), 'public', 'color-mode.js'), 'utf8')
+    for (const mode of COLOR_MODES) {
+      store.set(COLOR_MODE_KEY, mode)
+      new Function(script)()
+      const first = { ...dataset }
+      for (const key of Object.keys(dataset)) delete dataset[key]
+      setColorMode(mode)
+      expect(first, mode).toEqual(dataset)
+      for (const key of Object.keys(dataset)) delete dataset[key]
+    }
   })
 })

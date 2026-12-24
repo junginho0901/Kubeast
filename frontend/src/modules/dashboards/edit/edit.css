@@ -1,6 +1,45 @@
 /* The editor under forced colours (Windows contrast themes): a held or dragged panel's dashed outline in the system's
    highlight, the pointer's resize corner in the text colour, and only the selected tab underlined (a transparent border
    shows there), so each still shows. Loaded with the editor. */
+/* What is held, dragged or resized: the panel's own radius, a dashed outline and the drop's place in the brand colour */
+.dash-edit-box,
+.dash-edit-ghost {
+  border-radius: var(--seed-radius-r4);
+}
+
+.dash-edit-held {
+  outline: 2px dashed var(--acc-switch, var(--ui-brand));
+  outline-offset: 2px;
+}
+
+.dash-edit-ghost {
+  border: 2px dashed var(--color-slate-500);
+}
+
+.dash-edit-ghost-own {
+  border-color: var(--acc-switch, var(--ui-brand));
+  background-color: color-mix(in srgb, var(--acc-switch, var(--ui-brand)) 15%, transparent);
+}
+
+.dash-edit-resize {
+  border-color: var(--color-slate-500);
+}
+
+/* the tools over a panel drawn under the editor: a bar on the floating ground */
+.dash-edit-bar {
+  border-radius: var(--seed-radius-r4) var(--seed-radius-r4) 0 0;
+  border-bottom: 1px solid var(--ui-stroke-muted);
+  background-color: var(--ui-floating);
+}
+
+@container (max-width: 16rem) {
+  .dash-edit-tools {
+    border-radius: 0 0 var(--seed-radius-r2) var(--seed-radius-r2);
+    border-bottom: 1px solid var(--ui-stroke-muted);
+    background-color: var(--ui-floating);
+  }
+}
+
 @media (forced-colors: active) {
   .dash-edit-held {
     outline-color: Highlight;

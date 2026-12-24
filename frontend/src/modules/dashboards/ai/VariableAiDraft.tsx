@@ -80,13 +80,13 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
     }
   }
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-hairline p-2" data-testid="variable-ai">
+    <div className="box flex flex-col gap-1 p-2" data-testid="variable-ai">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-slate-400">
           {t('dashboards.ai.cells.variableAsk')}
           <input type="text" value={text} maxLength={1000} onFocus={ensure} onChange={(e) => setText(e.target.value)} placeholder={t('dashboards.ai.cells.variablePlaceholder')} className={inputClass} data-testid="variable-ai-text" />
         </label>
-        <button type="button" className="btn btn-secondary" disabled={busy || !text.trim()} onClick={() => void run()} data-testid="variable-ai-draft">{t('dashboards.ai.cells.draftVariable')}</button>
+        <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" disabled={busy || !text.trim()} onClick={() => void run()} data-testid="variable-ai-draft">{t('dashboards.ai.cells.draftVariable')}</button>
       </div>
       {busy && <p className="text-xs text-slate-400" role="status">{t('dashboards.ai.working')}</p>}
       {failure && <p role="alert" className="text-xs text-notice-text-failed" data-testid="variable-ai-failure">{failure}</p>}

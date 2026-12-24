@@ -378,9 +378,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
           if (!isDeleting) handlePodContextMenu(event, pod)
         }}
         disabled={isDeleting}
-        className={`flex flex-col items-stretch justify-start min-w-0 min-h-[132px] p-3 bg-slate-800 border border-hairline rounded-lg transition-colors text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400 ${focused ? 'ring-2 ring-primary-400' : hit ? 'ring-1 ring-primary-400' : ''} ${
-          isDeleting ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-700'
-        }`}
+        className={`tile flex flex-col items-stretch justify-start min-w-0 min-h-[132px] p-2.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-400 ${focused ? 'ring-2 ring-primary-400' : hit ? 'ring-1 ring-primary-400' : ''} ${isDeleting ? 'opacity-60 cursor-not-allowed' : ''}`}
       >
         <div className="flex items-start justify-between mb-2">
           <Box className="w-4 h-4 text-slate-400 shrink-0" />
@@ -390,7 +388,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
             getHealthIcon(health.level, health.reason)
           )}
         </div>
-        <div className="min-w-0 h-10 text-sm font-medium text-ink break-all line-clamp-2" title={pod.name} data-testid="cluster-view-pod-name">
+        <div className="min-w-0 h-[2.5rem] text-sm font-medium text-ink break-all line-clamp-2" title={pod.name} data-testid="cluster-view-pod-name">
           {pod.name}
         </div>
         <div title={pod.namespace} className="text-xs text-slate-400 mt-1 break-all">{pod.namespace}</div>
@@ -405,7 +403,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
     )
   }
   const placeholders = (n: number) => Array.from({ length: n }, (_, i) => (
-    <div key={i} className="h-[132px] rounded-lg bg-slate-700/50" aria-hidden="true" data-testid="cluster-view-card-placeholder" />
+    <div key={i} className="h-[132px] rounded-xl bg-slate-700/50" aria-hidden="true" data-testid="cluster-view-card-placeholder" />
   ))
   const grid = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3'
   // the node's STATUS parts but Ready, as the Nodes list draws them (NotReady, Unknown, SchedulingDisabled)

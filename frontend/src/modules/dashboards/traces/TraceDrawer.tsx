@@ -73,11 +73,11 @@ export function TraceView({ cluster, traceId, namespace }: { cluster: string; tr
   if (view === 'failed') return <p className="text-sm text-notice-text-failed" role="alert" data-testid="trace-view-error">{t('dashboards.traces.failed', { reason: errorText(read.error) })}</p>
   if (!read.data) return <p className="text-sm text-slate-400" data-testid="trace-view-loading">{t('dashboards.traces.loading')}</p>
   return (
-    <div className="flex h-[60vh] min-h-0 flex-col gap-1">
+    <div className="flex h-[68vh] min-h-0 flex-col gap-1">
       <div className="flex items-center gap-2 text-xs text-slate-400">
-        <button type="button" className="h-8 rounded-md border border-hairline px-2 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="trace-view-reload" onClick={() => { void read.refetch(); if (rest) void readRest.refetch() }}>{t('dashboards.traces.readAgain')}</button>
+        <button type="button" className="btn-row h-8" data-testid="trace-view-reload" onClick={() => { void read.refetch(); if (rest) void readRest.refetch() }}>{t('dashboards.traces.readAgain')}</button>
         {restCount > 0 && !(rest && readRest.data) && (
-          <button type="button" className="h-8 rounded-md border border-hairline px-2 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="trace-view-read-rest" disabled={rest && readRest.isFetching} aria-busy={rest && readRest.isFetching} onClick={() => { if (rest) void readRest.refetch(); else setRest(true) }}>
+          <button type="button" className="btn-row h-8" data-testid="trace-view-read-rest" disabled={rest && readRest.isFetching} aria-busy={rest && readRest.isFetching} onClick={() => { if (rest) void readRest.refetch(); else setRest(true) }}>
             {rest && readRest.isFetching ? t('dashboards.traces.loading') : t('dashboards.traces.readRest', { count: restCount })}
           </button>
         )}
@@ -127,7 +127,7 @@ export default function TraceDrawer() {
       size="lg"
       body="scroll"
       onClose={close}
-      footer={<button type="button" className={modalButton.primary} onClick={close} data-testid="trace-drawer-close">{t('dashboards.traces.close')}</button>}
+      footer={<button type="button" className={modalButton.cancel} onClick={close} data-testid="trace-drawer-close">{t('dashboards.traces.close')}</button>}
       testId="trace-drawer"
     >
       <TraceView key={`${cluster}/${id}/${namespace}`} cluster={cluster} traceId={id} namespace={namespace || undefined} />

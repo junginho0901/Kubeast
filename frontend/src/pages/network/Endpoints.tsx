@@ -223,7 +223,7 @@ subsets:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">
@@ -249,7 +249,7 @@ subsets:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('endpointsPage.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('endpointsPage.refresh', 'Refresh')}
@@ -271,10 +271,10 @@ subsets:
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelClass]) => (
-          <div key={label} className={`rounded-lg border px-4 py-3 ${boxClass}`}>
-            <p className={`text-xs leading-4 break-words ${labelClass}`}>{label}</p>
-            <p className="text-lg text-ink font-semibold mt-1">{value}</p>
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <div key={label} className="stat">
+            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
+            <p className="stat-value">{value}</p>
           </div>
         ))}
       </div>

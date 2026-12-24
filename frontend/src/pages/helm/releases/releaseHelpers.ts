@@ -28,12 +28,10 @@ export function formatUpdated(iso: string): string {
 
 export function statusBadge(status: string): string {
   const s = status.toLowerCase()
-  if (s === 'deployed') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-  if (s === 'failed') return 'bg-red-500/15 text-red-300 border border-red-500/30'
-  if (s.startsWith('pending')) return 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-  if (s === 'superseded') return 'bg-slate-500/15 text-slate-300 border border-slate-500/30'
-  if (s.startsWith('uninstall')) return 'bg-slate-600/40 text-slate-300 border border-slate-600'
-  return 'bg-slate-500/15 text-slate-300 border border-slate-500/30'
+  if (s === 'deployed') return 'badge-success'
+  if (s === 'failed') return 'badge-error'
+  if (s.startsWith('pending')) return 'badge-warning'
+  return 'badge-neutral'
 }
 
 export function sortReleases(

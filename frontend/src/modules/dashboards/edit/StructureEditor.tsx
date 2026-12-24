@@ -38,7 +38,7 @@ function ShowRuleEditor({ rule, names, onChange, testId }: { rule: ShowRule | un
           {rule.conditions.map((c, i) => {
             const bad = problems.find((p) => p.at === i)
             return (
-              <div key={i} className="flex flex-col gap-2 rounded-lg border border-hairline bg-slate-800 p-2" data-testid="show-condition">
+              <div key={i} className="card flex flex-col gap-2 p-2!" data-testid="show-condition">
                 <div className="flex items-end gap-2">
                   <Field label={t('dashboards.edit.structure.condition')} className="flex-1">
                     {(ids) => <FieldSelect ids={ids} value={c.kind} onChange={(kind) => setCondition(i, blankCondition(kind, names))} options={choice(t, 'dashboards.edit.structure.conditionName', ['variable', 'timeRangeSize', 'data'])} />}
@@ -145,8 +145,8 @@ function QuestionsEditor({ questions, onChange, testId }: { questions: string[];
   )
 }
 
-const detailsClass = 'rounded-xl border border-hairline bg-slate-800'
-const summaryClass = 'min-h-8 cursor-pointer select-none rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400'
+const detailsClass = 'disclosure'
+const summaryClass = 'min-h-8 select-none py-1.5'
 
 /**
  * The structure of a dashboard that Grafana 13 added to the grid, edited on the screen: the panels above the first row and
@@ -239,7 +239,7 @@ export default function StructureEditor({ spec, cluster, onApply, onClose }: { s
               <ul className="flex flex-col gap-1" data-testid="structure-panels-with-rule">
                 {withRule.map(([key, p]) => (
                   <li key={key} className="flex items-center justify-between gap-2 text-xs text-ink">
-                    <button type="button" className="truncate text-left text-primary-300 hover:underline" onClick={() => setPanelKey(key)}>{p.title || key}</button>
+                    <button type="button" className="link-button truncate text-left" onClick={() => setPanelKey(key)}>{p.title || key}</button>
                     <button type="button" className="btn-row-danger" onClick={() => setDraft((s) => setPanelShow(s, key, undefined))}>{t('dashboards.edit.structure.removeRule')}</button>
                   </li>
                 ))}

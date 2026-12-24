@@ -110,7 +110,7 @@ export function Plot({ chart, width, height }: PlotProps) {
       </svg>
       {hover && hover.length > 0 && (
         <div
-          className="absolute top-1 z-10 max-w-[70%] rounded-md border border-slate-600 bg-slate-900/95 px-2 py-1.5 text-[11px] text-slate-200 shadow-lg"
+          className="absolute top-1 z-10 max-w-[70%] hovercard text-[11px]"
           style={hoverX > width / 2 ? { right: width - hoverX + 8 } : { left: hoverX + 8 }}
           data-testid="chat-chart-tooltip"
         >
@@ -183,17 +183,17 @@ export function ChatChart({ chart, query = null, capturedAt }: { chart: ChatChar
   return (
     <div
       ref={ref}
-      className="not-prose mt-3 rounded-lg border border-slate-600/70 bg-slate-900/40 p-2.5"
+      className="not-prose mt-3 box p-2.5"
       data-testid="chat-chart"
       data-narrow={narrow ? 'true' : 'false'}
       data-series={chart.series.length}
     >
-      <div className="mb-1 flex items-center gap-2">
-        <span className="min-w-0 truncate text-xs font-semibold text-slate-200" title={chart.promql}>{chart.title}</span>
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-[1_1_10rem] truncate text-xs font-semibold text-slate-200" title={chart.promql}>{chart.title}</span>
         <button
           type="button"
           onClick={() => setLarge(true)}
-          className="ml-auto flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] text-slate-300 hover:bg-slate-700 hover:text-ink"
+          className="btn-row ml-auto shrink-0 px-1.5 py-0.5 text-[11px]"
           data-testid="chat-chart-enlarge"
         >
           <Maximize2 className="h-3 w-3" />
@@ -275,9 +275,9 @@ function CallCard({ call, query, capturedAt }: { call: unknown; query: ChatChart
   if (!values) return null
   const title = query.title || query.expr
   return (
-    <div className="not-prose mt-3 rounded-lg border border-slate-600/70 bg-slate-900/40 p-2.5" data-testid="chat-call">
-      <div className="mb-1 flex items-center gap-2">
-        <span className="min-w-0 truncate text-xs font-semibold text-slate-200" title={query.expr}>{title}</span>
+    <div className="not-prose mt-3 box p-2.5" data-testid="chat-call">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-[1_1_10rem] truncate text-xs font-semibold text-slate-200" title={query.expr}>{title}</span>
         <ChartActions query={query} captured={capturedAt ? { at: capturedAt } : undefined} />
       </div>
       <StoredTable values={values} />

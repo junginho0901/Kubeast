@@ -5,7 +5,7 @@ import type { CompletionSource } from './source'
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('@/utils/colorMode', () => ({ useColorMode: () => 'dark' }))
+vi.mock('@/utils/colorMode', () => ({ useColorMode: () => 'dark', baseColorMode: (mode: string) => mode }))
 
 import QueryEditor from './QueryEditor'
 

@@ -50,20 +50,21 @@ function Suggested({ panel, result, fromMs, toMs, kind, onPick, instant, sources
           // the button's own box is stretched over the whole card, so a press anywhere on the card picks the kind
           <li
             key={s.kind}
-            className={`relative flex h-full flex-col gap-1.5 rounded-xl border border-hairline bg-slate-800 p-2 hover:bg-slate-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-400 ${kind === s.kind ? 'ring-2 ring-inset ring-primary-400' : ''}`}
+            data-chosen={kind === s.kind}
+            className="choice-card relative flex h-full flex-col gap-1.5 p-2"
           >
-            <div inert className="pointer-events-none block h-20 overflow-hidden" data-testid={`suggest-${s.kind}-picture`}>
-              {Body && <Body panel={{ ...panel, kind: s.kind }} title="" result={result} fromMs={fromMs} toMs={toMs} />}
+            <div inert className="pointer-events-none block h-20 overflow-hidden [&_[role=status]]:hidden" data-testid={`suggest-${s.kind}-picture`}>
+              {Body && <Body panel={{ ...panel, kind: s.kind, options: { ...panel.options, legend: { showLegend: false } } }} title="" result={result} fromMs={fromMs} toMs={toMs} />}
             </div>
             <button
               type="button"
               aria-pressed={kind === s.kind}
               onClick={() => onPick(s.kind)}
-              className="flex flex-col gap-1.5 text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+              className="flex flex-col gap-1.5 text-left outline-none after:absolute after:inset-0 after:content-['']"
               data-testid={`suggest-${s.kind}`}
             >
               <span className="text-xs font-medium text-ink">{t(`dashboards.edit.wb.kind.${s.kind}`)}{i === 0 ? ` · ${t('dashboards.edit.wb.best')}` : ''}</span>
-              <span className="text-xs text-slate-400">{t(`dashboards.suggest.reason.${s.reason}`)}</span>
+              <span className={`text-xs ${kind === s.kind ? 'text-slate-200' : 'text-slate-400'}`}>{t(`dashboards.suggest.reason.${s.reason}`)}</span>
             </button>
           </li>
         )

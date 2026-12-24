@@ -74,12 +74,12 @@ export function PodSummaryTab({
               placeholder={tr('clusterView.containers.searchPlaceholder', 'Search containers...')}
               value={containerSearchQuery}
               onChange={(e) => onContainerSearchChange(e.target.value)}
-              className="w-full h-10 pl-10 pr-10 bg-slate-700 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors"
+              className="field w-full pl-10 pr-10"
             />
             {containerSearchQuery && (
               <button
                 onClick={() => onContainerSearchChange('')}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-slate-600 rounded-lg transition-colors"
+                className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
                 aria-label={tr('common.clearSearch', 'Clear the search')}
               >
                 <X className="w-4 h-4 text-slate-400" />
@@ -138,7 +138,7 @@ export function PodSummaryTab({
               )
             })
           ) : (
-            <div className="text-center py-8">
+            <div className="state py-8">
               <p className="text-slate-400">
                 {containerSearchQuery
                   ? tr('common.noSearchResults', 'No results found.')

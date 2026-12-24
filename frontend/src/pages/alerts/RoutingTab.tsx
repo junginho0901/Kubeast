@@ -24,8 +24,8 @@ import { routeRows, routingTest, type RoutingTest } from './routingView'
 const MAX_RECEIVERS = 200
 const SECTION = 'text-sm font-medium text-ink'
 const TH = 'text-left py-2 px-3 font-normal'
-const CHIP = 'rounded-lg border border-hairline px-1.5 py-0.5 font-mono text-xs text-slate-200 break-all'
-const INPUT = 'h-10 w-full px-3 bg-slate-900 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent'
+const CHIP = 'box px-1.5 py-0.5 font-mono text-xs text-slate-200 break-all'
+const INPUT = 'field h-9 w-full'
 
 export default function RoutingTab() {
   const { t } = useTranslation()
@@ -107,7 +107,7 @@ export default function RoutingTab() {
   return (
     <div className="card flex-1 min-h-0 overflow-y-auto p-4 space-y-6" data-testid="routing-tab">
       {refreshAt && <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid="routing-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
-      {isLoading && <div className="py-10 text-center text-slate-400"><Loader2 className="inline w-4 h-4 animate-spin" /></div>}
+      {isLoading && <div className="state"><Loader2 className="inline w-4 h-4 animate-spin" /></div>}
       {!isLoading && !data && error && (
         <p role="alert" className="text-sm text-notice-text-failed break-words" data-testid={refused ? 'routing-refused' : 'routing-failed'}>
           {refused

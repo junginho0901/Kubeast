@@ -71,11 +71,11 @@ export default function ExportDialog({ id, name, onClose }: { id: string; name: 
                 type="button"
                 aria-pressed={format === f}
                 onClick={() => { setFormat(f); setCopied('') }}
-                className="flex min-h-8 flex-col items-start rounded-lg border border-hairline bg-slate-800 px-3 py-1.5 text-left text-xs hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-primary-400"
+                className="choice-card flex min-h-8 flex-col items-start px-3 py-1.5 text-left text-xs"
                 data-testid={`export-format-${f}`}
               >
                 <span className="font-medium text-ink">{x.name}</span>
-                <span className="text-slate-400">{x.hint}</span>
+                <span className={format === f ? 'text-slate-200' : 'text-slate-400'}>{x.hint}</span>
               </button>
             )
           })}
@@ -97,7 +97,7 @@ export default function ExportDialog({ id, name, onClose }: { id: string; name: 
                 </ul>
               )}
             </div>
-            <pre tabIndex={0} aria-label={t('dashboards.export.preview')} className="max-h-80 overflow-auto rounded-lg border border-hairline bg-slate-900 p-3 font-mono text-xs text-slate-100" data-testid="export-text">
+            <pre tabIndex={0} aria-label={t('dashboards.export.preview')} className="editor-frame max-h-80 overflow-auto bg-slate-900 p-3 font-mono text-xs text-slate-100" data-testid="export-text">
               {lines.slice(0, PREVIEW_LINES).join('\n')}
             </pre>
             {lines.length > PREVIEW_LINES && <p className="text-xs text-slate-400">{t('dashboards.export.more', { count: lines.length - PREVIEW_LINES })}</p>}

@@ -118,7 +118,7 @@ test.describe('notice bands in every colour mode', () => {
       route.fulfill({ status: 200, json: [], headers: { 'X-Kubeast-Total': '3' } }))
     await readInEveryMode(page, info, '/admin/access-requests', [
       '[data-testid="nav-access-requests-badge"]',
-      '[data-testid="access-requests-tab-pending"] span.rounded-full',
+      '[data-testid="access-requests-tab-pending"] span',
     ])
   })
 
@@ -172,8 +172,8 @@ test.describe('notice bands in every colour mode', () => {
     })
   })
 
-  test('the sign-in page keeps the default colours of its texts and icons in light', async ({ browser }, info) => {
-    const seen: Record<string, string[]> = {}
+  test("the sign-in page's refusal is readable in every mode, and its colours follow the mode", async ({ browser }, info) => {
+    const seen: Record<string, string> = {}
     const low: string[] = []
     for (const mode of MODES) {
       const ctx = await browser.newContext()
@@ -184,22 +184,17 @@ test.describe('notice bands in every colour mode', () => {
       await page.goto('/login')
       await page.locator('input[autocomplete="email"]').first().fill('nobody@example.com')
       await page.locator('input[autocomplete="current-password"]').first().fill('wrong-password')
-      await page.locator('[data-color-mode="default"] button[type="submit"]').first().click()
-      const band = page.locator('[data-color-mode="default"] form div[aria-live="polite"]').first()
+      await page.locator('.seed-auth button[type="submit"]').first().click()
+      const band = page.locator('.seed-auth form div[aria-live="polite"]').first()
       await expect(band).toBeVisible()
       expect(await htmlMode(page)).toBe(mode)
-      low.push(...await lowContrast(page, '[data-color-mode="default"] form div[aria-live="polite"]', `sign-in ${mode}`))
-      seen[mode] = [
-        await band.evaluate((el) => getComputedStyle(el).color),
-        await band.evaluate((el) => getComputedStyle(el).backgroundColor),
-        await page.locator('[data-color-mode="default"] svg.lucide-lock').first().evaluate((el) => getComputedStyle(el).color),
-      ]
+      low.push(...await lowContrast(page, '.seed-auth form div[aria-live="polite"]', `sign-in ${mode}`))
+      seen[mode] = await band.evaluate((el) => getComputedStyle(el).color)
       if (mode === 'light') await info.attach('sign-in-error-light.png', { body: await band.screenshot(), contentType: 'image/png' })
       await ctx.close()
     }
     expect(low).toEqual([])
-    expect(seen.light).toEqual(seen.default)
-    expect(seen.dark).toEqual(seen.default)
-    expect(seen.hc).toEqual(seen.default)
+    // light words on the dark grounds, dark words on the light one
+    expect(seen.light).not.toBe(seen.default)
   })
 })

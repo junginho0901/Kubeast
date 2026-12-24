@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type * as MonacoApi from 'monaco-editor'
 
 import CodeEditor, { type Monaco } from '@/components/monaco/CodeEditor'
-import { useColorMode } from '@/utils/colorMode'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import type { QueryStore } from './completion'
 import { recordRunInBrowser } from './history'
 import { CHECK_DEBOUNCE_MS, CHECK_LANG, checkQuery, loadParser, type QueryProblem } from './queryCheck'
@@ -37,7 +37,8 @@ const FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", 
 // imported nowhere here as a value, so the first screen's bundle does not hold it.
 export default function QueryEditor({ store, value, onChange, onRun, source, label, placeholderLead, placeholderExample, hint, testId, minLines = 1 }: Props) {
   const { t } = useTranslation()
-  const colorMode = useColorMode()
+  const mode = useColorMode()
+  const colorMode = baseColorMode(mode)
   const path = `kubeast-query-${useId().replace(/[^A-Za-z0-9]/g, '')}`
   const [content, setContent] = useState(0)
   const [focused, setFocused] = useState(false)
@@ -55,8 +56,8 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
   useEffect(() => {
     if (!monaco) return
     defineQueryThemes(monaco as unknown as typeof MonacoApi, colour)
-    monaco.editor.setTheme(themeOf(colorMode))
-  }, [monaco, colorMode])
+    monaco.editor.setTheme(themeOf(baseColorMode(mode)))
+  }, [monaco, mode])
   useEffect(() => () => { detach.current(); unbind.current.dispose() }, [])
 
   // the syntax check: after a pause in typing the query is parsed in the browser (the parser is loaded on first use) and
@@ -103,7 +104,7 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
   return (
     <div className="relative min-w-0 flex-1">
       <div
-        className={`overflow-hidden rounded-lg border border-control bg-slate-700 ${focused ? 'ring-2 ring-primary-500' : ''}`}
+        className={`field overflow-hidden px-0 ${focused ? 'outline-2 -outline-offset-1 outline-(--ui-focus)' : ''}`}
         style={{ height: boxHeight(height) }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -202,7 +203,7 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
       </div>
       <p className="sr-only">{hint}</p>
       {/* one line kept for the check's state, so "checking" and a problem never push what is below */}
-      <div className="mt-1 h-4 overflow-hidden text-xs leading-4" role="status">
+      <div className="mt-1 h-[1rem] overflow-hidden text-xs leading-4" role="status">
         {checking
           ? <p className="truncate text-slate-400" data-testid="explore-query-checking">{t('dashboards.explore.check.checking')}</p>
           : problems.length > 0 && (

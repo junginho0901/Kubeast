@@ -23,7 +23,7 @@ export default function AccessHelp({ className = '' }: { className?: string }) {
           href={data.help_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 inline-flex items-center gap-1 text-primary-300 hover:text-primary-200 underline"
+          className="link-button mt-1 inline-flex min-h-6 items-center gap-1 underline"
           data-testid="access-help-link"
         >
           {t('cluster.noAccess.helpLink', { defaultValue: 'Request access' })}

@@ -41,21 +41,21 @@ type Tab = AccessReviewSection | 'history'
 const HISTORY_COLUMNS = 5
 
 const FLAG_TONE: Record<string, string> = {
-  global_admin: 'bg-red-500/20 text-red-300',
-  lock_exempt: 'bg-yellow-500/20 text-yellow-300',
-  api_key_only: 'bg-slate-700 text-slate-300',
-  admin_role: 'bg-red-500/20 text-red-300',
-  has_admin_permissions: 'bg-red-500/20 text-red-300',
-  sensitive_access: 'bg-yellow-500/20 text-yellow-300',
-  dormant: 'bg-red-500/20 text-red-300',
-  expired: 'bg-red-500/20 text-red-300',
-  locked: 'bg-yellow-500/20 text-yellow-300',
-  dormant_locked: 'bg-red-500/20 text-red-300',
-  never_logged_in: 'bg-yellow-500/20 text-yellow-300',
-  expiring_30d: 'bg-yellow-500/20 text-yellow-300',
-  unused_30d: 'bg-yellow-500/20 text-yellow-300',
-  unused: 'bg-yellow-500/20 text-yellow-300',
-  temporary: 'bg-primary-500/20 text-primary-300',
+  global_admin: 'badge-error',
+  lock_exempt: 'badge-warning',
+  api_key_only: 'badge-neutral',
+  admin_role: 'badge-error',
+  has_admin_permissions: 'badge-error',
+  sensitive_access: 'badge-warning',
+  dormant: 'badge-error',
+  expired: 'badge-error',
+  locked: 'badge-warning',
+  dormant_locked: 'badge-error',
+  never_logged_in: 'badge-warning',
+  expiring_30d: 'badge-warning',
+  unused_30d: 'badge-warning',
+  unused: 'badge-warning',
+  temporary: 'badge-info',
 }
 
 interface Column<T> {
@@ -109,7 +109,7 @@ export default function AccessReview() {
   const flags = (list: string[]) => (
     <div className="flex flex-wrap gap-1">
       {list.map((f) => (
-        <span key={f} className={`inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${FLAG_TONE[f] ?? 'bg-slate-700 text-slate-300'}`} title={f}>
+        <span key={f} className={`badge ${FLAG_TONE[f] ?? 'badge-neutral'}`} title={f}>
           {flagLabel(f)}
         </span>
       ))}
@@ -128,7 +128,7 @@ export default function AccessReview() {
       { key: 'auth_source', label: tr('accessReview.col.authSource', 'Sign-in'), render: (r) => (r.auth_source ? tr(`accessReview.auth.${r.auth_source}`, r.auth_source) : '-') },
       { key: 'last_login_at', label: tr('accessReview.col.lastLogin', 'Last login'), render: (r) => whenCell(r.last_login_at) },
       { key: 'created_at', label: tr('accessReview.col.created', 'Created'), render: (r) => whenCell(r.created_at) },
-      { key: 'counts', label: tr('accessReview.col.grantsKeys', 'Clusters / keys / temp'), render: (r) => `${r.cluster_roles} / ${r.api_keys} / ${r.temporary_grants}` },
+      { key: 'counts', label: tr('accessReview.col.grantsKeys', 'Clusters / keys / temp'), render: (r) => <span className="whitespace-nowrap">{`${r.cluster_roles} / ${r.api_keys} / ${r.temporary_grants}`}</span> },
       { key: 'flags', label: tr('accessReview.col.flags', 'Flags'), render: (r) => flags(r.flags), text: (r) => r.flags.join(' ') },
     ],
     cluster_roles: [
@@ -218,7 +218,7 @@ export default function AccessReview() {
   const keyCount = report ? apiKeyTabCount(report) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-4 shrink-0">
         <div>
           <div className="flex items-center gap-2">
@@ -246,7 +246,7 @@ export default function AccessReview() {
           <button
             onClick={() => refetch()}
             disabled={isFetching || !!viewId}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
             {tr('accessReview.refresh', 'Refresh')}
@@ -255,20 +255,20 @@ export default function AccessReview() {
       </div>
 
       {viewId && viewed && (
-        <div className="shrink-0 rounded-lg border border-primary-500/40 bg-primary-500/10 p-3 text-sm text-primary-200 flex items-center justify-between gap-3" data-testid="access-review-snapshot-banner">
+        <div className="callout callout-info shrink-0 flex items-center justify-between gap-3" data-testid="access-review-snapshot-banner">
           <span>
             <History className="inline w-4 h-4 mr-1" />
             {tr('accessReview.snapshot.viewing', 'Viewing the report as signed off on {{when}} by {{who}}.', { when: formatWhen(viewed.reviewed_at), who: viewed.reviewed_by_email })}
             {viewed.note && <span className="text-primary-300"> · {viewed.note}</span>}
           </span>
-          <button onClick={() => setViewId(null)} className="rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink flex items-center gap-1 hit-area-40">
+          <button onClick={() => setViewId(null)} className="btn-row flex items-center gap-1 hit-area-40">
             <X className="w-3 h-3" /> {tr('accessReview.snapshot.back', 'Back to now')}
           </button>
         </div>
       )}
 
       {reportError && !report && (
-        <div className="shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200" data-testid="access-review-error">
+        <div className="callout callout-critical shrink-0 block" data-testid="access-review-error">
           {failureText(reportError)}
         </div>
       )}
@@ -292,7 +292,7 @@ export default function AccessReview() {
             ['api_keys_active', summary.api_keys_active, 'accessReview.card.apiKeys', 'Active API keys'],
             ['api_keys_expiring', summary.api_keys_expiring, 'accessReview.card.apiKeysExpiring', 'Keys expiring ≤30d'],
           ] as [string, number, string, string, string?, string?][]).map(([key, value, i18nKey, fallback, sub, hint]) => (
-            <div key={key} className="rounded-lg bg-slate-800/50 border border-slate-700 p-3" data-testid={`access-review-card-${key}`} title={hint}>
+            <div key={key} className="tile p-3" data-testid={`access-review-card-${key}`} title={hint}>
               <div className="text-xs text-slate-400">{tr(i18nKey, fallback)}</div>
               <div className={`text-2xl font-semibold ${['dormant', 'global_admins', 'api_keys_expiring'].includes(key) && value > 0 ? 'text-yellow-300' : 'text-ink'}`}>{value}</div>
               {sub !== undefined && <div className="text-[11px] text-slate-400" data-testid={`access-review-card-${key}-sub`}>{sub}</div>}
@@ -302,7 +302,7 @@ export default function AccessReview() {
       )}
 
       {report && (
-        <div className="shrink-0 rounded-lg bg-slate-800/50 border border-slate-700 p-3 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="access-review-last-review">
+        <div className="tile shrink-0 p-3 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="access-review-last-review">
           <span className="text-slate-300">
             {report.last_review
               ? tr('accessReview.lastReview', 'Last review {{when}} by {{who}}', { when: formatWhen(report.last_review.reviewed_at), who: report.last_review.reviewed_by_email })
@@ -327,7 +327,8 @@ export default function AccessReview() {
             key={s}
             onClick={() => setTab(s)}
             data-testid={`access-review-tab-${s}`}
-            className={`rounded-lg px-3 py-1.5 text-sm ${tab === s ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
+            className="chip"
+            data-on={tab === s}
           >
             {sectionLabel(s)}{' '}
             {report ? (
@@ -342,41 +343,42 @@ export default function AccessReview() {
         <button
           onClick={() => setTab('history')}
           data-testid="access-review-tab-history"
-          className={`rounded-lg px-3 py-1.5 text-sm flex items-center gap-1 ${tab === 'history' ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
+          className="chip"
+            data-on={tab === 'history'}
         >
           <History className="w-4 h-4" /> {tr('accessReview.section.history', 'Past reviews')}
         </button>
         {tab !== 'history' && (
-          <>
+          <div className="ml-auto flex items-center gap-2">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tr('accessReview.search', 'Search...')}
-              className="ml-auto h-10 px-3 bg-slate-900 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 text-sm"
+              className="field h-auto w-32 self-stretch xl:w-48"
             />
             <button
               onClick={() => download(tab)}
               disabled={!report || !!downloading}
               data-testid="access-review-export"
-              className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+              className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
             >
               {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               {downloading ? tr('common.downloading', 'Downloading...') : 'CSV'}
             </button>
-          </>
+          </div>
         )}
       </div>
 
       <ActionFailure error={downloadFailure?.error} action="download" testId="access-review-export-failed" className="shrink-0" />
 
       {tab === 'access_requests' && cut && (
-        <div className="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200" data-testid="access-review-requests-cut">
+        <div className="callout callout-warning shrink-0 block" data-testid="access-review-requests-cut">
           {tr('accessReview.requestsCut', 'The newest {{shown}} of {{total}} requests since {{since}} are listed here and in the CSV.', { shown: cut.shown, total: cut.total, since: formatWhen(cut.since) })}
         </div>
       )}
 
-      <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg bg-slate-800/50 border border-slate-700">
+      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
           {tab === 'history' ? (
             <table className="min-w-full text-sm" data-testid="access-review-history-table">
@@ -391,20 +393,20 @@ export default function AccessReview() {
               </thead>
               <tbody>
                 {history.map((h, idx) => (
-                  <tr key={h.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700/60 text-slate-300" data-testid="access-review-history-row">
+                  <tr key={h.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline text-slate-300" data-testid="access-review-history-row">
                     <td className="px-3 py-2 whitespace-nowrap text-ink" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
                     <td className="px-3 py-2">{h.reviewed_by_email}</td>
                     <td className="px-3 py-2">{h.note || '-'}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{h.counts?.users ?? '-'} / {h.counts?.global_admins ?? '-'} / {h.counts?.dormant ?? '-'} / {h.counts?.api_keys_active ?? '-'}</td>
                     <td className="px-3 py-2 text-right">
-                      <button onClick={() => { setViewId(h.id); setTab('users') }} className="rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink">
+                      <button onClick={() => { setViewId(h.id); setTab('users') }} className="btn-row">
                         {tr('accessReview.open', 'Open')}
                       </button>
                     </td>
                   </tr>
                 ))}
                 {history.length === 0 && (
-                  <TableEmptyRow colSpan={HISTORY_COLUMNS} resource="access-review-history" className="p-6 text-left text-slate-400">
+                  <TableEmptyRow colSpan={HISTORY_COLUMNS} resource="access-review-history" className="p-6 text-center text-slate-400">
                     {historyLoading ? (
                       <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('accessReview.loading', 'Loading...')}</span>
                     ) : historyError && !past ? (
@@ -422,12 +424,12 @@ export default function AccessReview() {
               </thead>
               <tbody>
                 {shown.rows.map((r, i) => (
-                  <tr key={i} ref={i === 0 ? firstRowRef : undefined} className="border-t border-slate-700/60 text-slate-300 align-top" data-testid="access-review-row">
+                  <tr key={i} ref={i === 0 ? firstRowRef : undefined} className="border-t border-hairline text-slate-300 align-top" data-testid="access-review-row">
                     {columns[tab].map((c) => <td key={c.key} className="px-3 py-2">{c.render(r)}</td>)}
                   </tr>
                 ))}
                 {shown.rows.length === 0 && (
-                  <TableEmptyRow colSpan={columns[tab].length} resource="access-review" className="p-6 text-left text-slate-400">
+                  <TableEmptyRow colSpan={columns[tab].length} resource="access-review" className="p-6 text-center text-slate-400">
                     {isLoading || (viewId && !viewed) ? (
                       <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('accessReview.loading', 'Loading...')}</span>
                     ) : search.trim() ? tr('common.noSearchResults', 'No results found.') : tr('accessReview.empty', 'Nothing to show.')}
@@ -496,7 +498,7 @@ export default function AccessReview() {
             autoFocus
             placeholder={tr('accessReview.signoff.notePlaceholder', 'Findings and actions taken (optional)')}
             data-testid="access-review-signoff-note"
-            className="w-full px-3 py-2 bg-slate-900 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 text-sm"
+            className="field w-full"
           />
         </ModalFrame>
       )}

@@ -65,7 +65,7 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-hairline bg-slate-800 p-3" aria-label={t('dashboards.library.heading')} data-testid="library-section">
+    <section className="card flex flex-col gap-2 p-3!" aria-label={t('dashboards.library.heading')} data-testid="library-section">
       <h3 className="text-sm font-medium text-ink">{t('dashboards.library.heading')}</h3>
       {link ? (
         <>
@@ -78,9 +78,9 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
           {changed && !link.missing && !link.tooLarge && <p role="status" className="text-xs text-notice-text-warning" data-testid="library-changed">{t('dashboards.library.changed', { count: link.uses ?? 0 })}</p>}
           <div className="flex flex-wrap items-center gap-2">
             {changed && !link.missing && !link.tooLarge && (
-              <button type="button" className="btn btn-primary text-xs" onClick={() => void saveChanges()} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</button>
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => void saveChanges()} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</button>
             )}
-            <button type="button" className="btn btn-secondary text-xs" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</button>
+            <button type="button" className="btn btn-secondary btn-small" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</button>
           </div>
           <p className="text-xs text-slate-400">{t('dashboards.library.unlinkHint')}</p>
         </>
@@ -103,7 +103,7 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
             </Field>
           </div>
           <div>
-            <button type="button" className="btn btn-secondary text-xs" onClick={() => void create()} disabled={busy || name.trim() === ''} data-testid="library-create">{t('dashboards.library.create')}</button>
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => void create()} disabled={busy || name.trim() === ''} data-testid="library-create">{t('dashboards.library.create')}</button>
           </div>
         </div>
       )}

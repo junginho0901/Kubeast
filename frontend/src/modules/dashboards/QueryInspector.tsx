@@ -28,7 +28,7 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
       <div
         role="tablist"
         aria-label={t('dashboards.inspect.tabs')}
-        className="flex gap-1"
+        className="tabs"
         onKeyDown={(e) => {
           const next = nextTab(tab, e.key)
           if (!next) return
@@ -47,7 +47,7 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
             aria-controls={`inspect-panel-${k}`}
             tabIndex={tab === k ? 0 : -1}
             onClick={() => setTab(k)}
-            className="min-h-6 rounded-sm border-b-2 border-transparent px-2 text-xs text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 aria-selected:border-primary-400 aria-selected:text-ink"
+            className="py-1 text-xs"
             data-testid={`inspect-tab-${k}`}
           >
             {t(`dashboards.inspect.${k}`)}
@@ -107,8 +107,8 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
               <li key={r.refId} className="font-mono [overflow-wrap:anywhere]">
                 {r.refId}: {r.expr}
                 {ruleable(r.kind, r.expr) && (
-                  <details className="mt-0.5 font-sans" data-testid={`inspect-rule-${r.refId}`}>
-                    <summary className="cursor-pointer text-slate-400">{t('dashboards.inspect.rule')}</summary>
+                  <details className="disclosure mt-0.5 px-2 pb-1 font-sans" data-testid={`inspect-rule-${r.refId}`}>
+                    <summary className="-mx-2 text-slate-400">{t('dashboards.inspect.rule')}</summary>
                     <p className="text-slate-400">{t('dashboards.inspect.ruleHint')}</p>
                     <pre className="overflow-x-auto font-mono">{recordingRuleYaml(r.expr)}</pre>
                     <button type="button" className="btn-row" onClick={() => void navigator.clipboard?.writeText(recordingRuleYaml(r.expr))}>{t('dashboards.inspect.copy')}</button>

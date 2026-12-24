@@ -256,7 +256,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             aria-busy={tracesAsking}
             disabled={tracesAsking}
             title={t('clusterView.logSearch.tracesKubeastTitle', 'Search the traces of {{service}} in Kubeast', { service: podService })}
-            className="ml-auto btn-row text-primary-400"
+            className="ml-auto btn-row"
             onClick={async () => {
               setTracesAsking(true)
               setTracesNote(null)
@@ -276,7 +276,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             rel="noopener noreferrer"
             data-testid="pod-traces-link"
             title={t('clusterView.logSearch.tracesTitle', 'Search the traces of {{service}} in a new tab', { service: podService })}
-            className="ml-auto btn-row text-primary-400"
+            className="ml-auto btn-row"
           >
             <Waypoints className="w-3.5 h-3.5" />
             {t('clusterView.logSearch.traces', 'Traces')}
@@ -527,12 +527,12 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           return terms.map((term: any, ti: number) => (
             <div key={ti} className="space-y-1">
               {Array.isArray(term.matchExpressions) && term.matchExpressions.map((expr: any, ei: number) => (
-                <span key={ei} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono mr-1 mb-1">
+                <span key={ei} data-detail-chip="" className="value-chip break-all font-mono mr-1 mb-1">
                   {expr.key} {expr.operator} {Array.isArray(expr.values) ? expr.values.join(', ') : ''}
                 </span>
               ))}
               {Array.isArray(term.matchFields) && term.matchFields.map((field: any, fi: number) => (
-                <span key={`f-${fi}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono mr-1 mb-1">
+                <span key={`f-${fi}`} data-detail-chip="" className="value-chip break-all font-mono mr-1 mb-1">
                   {field.key} {field.operator} {Array.isArray(field.values) ? field.values.join(', ') : ''}
                 </span>
               ))}
@@ -546,7 +546,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
             const selectors = t.labelSelector?.matchExpressions || []
             const labels = t.labelSelector?.matchLabels ? Object.entries(t.labelSelector.matchLabels) : []
             return (
-              <div key={`${prefix}-${ti}`} data-detail-card="" className="border-b border-hairline py-2 space-y-1 text-xs">
+              <div key={`${prefix}-${ti}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1 text-xs">
                 {t.topologyKey && <div className="text-slate-400">topologyKey: <span className="text-slate-200 font-mono">{t.topologyKey}</span></div>}
                 {Array.isArray(t.namespaces) && t.namespaces.length > 0 && (
                   <div className="text-slate-400">namespaces: <span className="text-slate-200 font-mono">{t.namespaces.join(', ')}</span></div>
@@ -554,7 +554,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                 {labels.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {labels.map(([k, v]) => (
-                      <span key={`${k}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                      <span key={`${k}`} data-detail-chip="" className="value-chip break-all font-mono">
                         {k}={String(v)}
                       </span>
                     ))}
@@ -563,7 +563,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                 {selectors.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {selectors.map((expr: any, ei: number) => (
-                      <span key={ei} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                      <span key={ei} data-detail-chip="" className="value-chip break-all font-mono">
                         {expr.key} {expr.operator} {Array.isArray(expr.values) ? expr.values.join(', ') : ''}
                       </span>
                     ))}
@@ -715,7 +715,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
         (((podDescribe?.volumes as any[]) ?? (spec.volumes as any[])) as any[]).length > 0 && (
         <InfoSection title={tr('pod.volumesTitle', 'Volumes')}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[500px]">
+            <table className="w-full text-xs table-fixed min-w-[534px]">
               <thead className="text-slate-400">
                 <tr>
                   <th className="text-left py-1 w-[30%]">{tr('pod.volumes.name', 'Name')}</th>

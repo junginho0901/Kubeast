@@ -117,7 +117,7 @@ function AddressList({ label, addresses, testId }: { label: string; addresses: s
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {paged.map((ip, i) => (
-            <span key={`${ip}-${i}`} data-detail-chip="" className="max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 font-mono text-xs text-slate-200" data-testid="service-address">{ip}</span>
+            <span key={`${ip}-${i}`} data-detail-chip="" className="value-chip break-all font-mono" data-testid="service-address">{ip}</span>
           ))}
         </div>
       )}

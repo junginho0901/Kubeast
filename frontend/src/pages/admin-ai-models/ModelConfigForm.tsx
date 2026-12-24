@@ -64,7 +64,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
     unavailable[o.value] ? { ...o, muted: true, hint: tr('admin.aiModels.providerNotSetUp', 'Not set up') } : o)
 
   return (
-    <div className={inModal ? 'space-y-4' : 'rounded-xl border border-hairline bg-slate-800 p-5 space-y-4 mt-2'}>
+    <div className={inModal ? 'space-y-4' : 'card space-y-4 mt-2'}>
       {!inModal && <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
           {editingId ? (
@@ -79,7 +79,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             </>
           )}
         </h2>
-        <button onClick={resetForm} className="text-slate-500 hover:text-slate-300 transition hit-area-40" aria-label={tr('common.close', 'Close')}>
+        <button onClick={resetForm} className="btn-icon hit-area-40" aria-label={tr('common.close', 'Close')}>
           <X className="h-4 w-4" />
         </button>
       </div>}
@@ -87,14 +87,14 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       <div className="grid gap-4 md:grid-cols-2">
         {/* Name */}
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('admin.aiModels.name', 'Name')}</label>
+          <label className="field-label">{tr('admin.aiModels.name', 'Name')}</label>
           <input
             type="text"
             value={formName}
             maxLength={NAME_MAX}
             onChange={(e) => setFormName(e.target.value)}
             placeholder={tr('admin.aiModels.namePlaceholder', 'e.g. my-gpt4')}
-            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+            className="field w-full"
           />
         </div>
 
@@ -110,8 +110,8 @@ export default function ModelConfigForm({ form, inModal }: Props) {
 
         {/* Model — 2-tier: dropdown + custom toggle */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-semibold text-slate-400">{tr('admin.aiModels.model', 'Model')}</label>
+          <div className="flex items-center justify-between">
+            <label className="field-label">{tr('admin.aiModels.model', 'Model')}</label>
             {currentModelOptions.length > 0 && (
               <button
                 type="button"
@@ -121,7 +121,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
                     setFormModel(listDefault(formProvider, currentModelOptions.map((o) => o.value)))
                   }
                 }}
-                className="text-xs text-slate-400 hover:text-primary-400 transition"
+                className="min-h-6 text-xs link-button text-slate-400"
               >
                 {formCustomModel ? tr('admin.aiModels.selectFromList', '← Select from list') : tr('admin.aiModels.customModel', 'Custom model name →')}
               </button>
@@ -155,7 +155,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               onChange={(e) => setFormModel(e.target.value)}
               placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
               data-testid="model-input"
-              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+              className="field w-full"
             />
           )}
           {/* typed by hand, or a list with no candidates: why the provider's list is not here still shows */}
@@ -172,7 +172,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         {/* Base URL */}
         {currentProviderDef.needsBaseUrl && (
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">
+            <label className="field-label">
               Base URL {currentProviderDef.id !== 'custom' ? tr('admin.aiModels.required', '(required)') : ''}
             </label>
             <input
@@ -181,7 +181,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               onChange={(e) => setFormBaseUrl(e.target.value)}
               placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
               data-testid="model-base-url"
-              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+              className="field w-full"
             />
             <UrlFieldProblem problem={baseUrlProblem} testId="model-base-url-problem" />
             {currentProviderDef.baseUrlHintKey && (
@@ -193,7 +193,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         {/* API key env var — the key itself is never stored */}
         {currentProviderDef.needsApiKey !== false && (
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('admin.aiModels.apiKeyEnv', 'API key env var')}</label>
+            <label className="field-label">{tr('admin.aiModels.apiKeyEnv', 'API key env var')}</label>
             <input
               type="text"
               value={formApiKeyEnv}
@@ -201,7 +201,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               placeholder={keyVariablePlaceholder(currentProviderDef)}
               spellCheck={false}
               data-testid="model-key-env"
-              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+              className="field w-full font-mono"
             />
             {keyEnvMissing && (
               <p role="alert" data-testid="model-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
@@ -227,7 +227,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         const md = currentProviderDef.models.find((m) => m.name === formModel)
         if (md && !md.functionCalling) {
           return (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex items-center gap-2">
+            <div className="callout callout-warning text-xs flex items-center gap-2">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               {tr('admin.aiModels.noToolCalling', 'This model does not support tool/function calling. AI assistant features that require tools will not work.')}
             </div>
@@ -237,9 +237,9 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       })()}
 
       {/* Limits — every provider (options.max_tokens, options.tool_result_chars) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="model-limits">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="model-limits">
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('admin.aiModels.maxTokens', 'Answer length (tokens)')}</label>
+          <label className="field-label">{tr('admin.aiModels.maxTokens', 'Answer length (tokens)')}</label>
           <input
             type="text"
             inputMode="numeric"
@@ -247,7 +247,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             onChange={(e) => setFormMaxTokens(e.target.value)}
             placeholder={formProvider === 'claude-code' ? '' : '4096'}
             data-testid="max-tokens-input"
-            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
+            className="field w-full"
           />
           <p className="mt-1 text-xs text-slate-500">
             {formProvider === 'claude-code'
@@ -256,7 +256,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
           </p>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('admin.aiModels.toolResultChars', 'Tool result length (characters)')}</label>
+          <label className="field-label">{tr('admin.aiModels.toolResultChars', 'Tool result length (characters)')}</label>
           <input
             type="text"
             inputMode="numeric"
@@ -264,7 +264,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             onChange={(e) => setFormToolResultChars(e.target.value)}
             placeholder="6000"
             data-testid="tool-result-chars-input"
-            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+            className="field w-full"
           />
           <p className="mt-1 text-xs text-slate-500">
             {tr('admin.aiModels.toolResultCharsHint', 'Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).')}
@@ -278,14 +278,14 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('admin.aiModels.contextTokens', 'Context window (tokens)')}</label>
+        <label className="field-label">{tr('admin.aiModels.contextTokens', 'Context window (tokens)')}</label>
         <input
           type="text"
           inputMode="numeric"
           value={formContextTokens}
           onChange={(e) => setFormContextTokens(e.target.value)}
           data-testid="context-tokens-input"
-          className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+          className="field w-full"
         />
         <p className="mt-1 text-xs text-slate-500">
           {tr('admin.aiModels.contextTokensHint', "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).")}
@@ -301,14 +301,14 @@ export default function ModelConfigForm({ form, inModal }: Props) {
       {(currentProviderDef.needsApiKey === false ||
         currentProviderDef.id === 'custom' ||
         currentProviderDef.needsBaseUrl) && (
-        <details className="border-t border-hairline pt-3" open={!!(formOptions || formCaCert)}>
-          <summary className="cursor-pointer text-xs font-semibold text-slate-400 select-none">
+        <details className="disclosure" open={!!(formOptions || formCaCert)}>
+          <summary className="select-none">
             {tr('admin.aiModels.advanced', 'Advanced (local / self-hosted)')}
           </summary>
           <div className="mt-3 space-y-3">
             {/* Generation options (JSON) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
+              <label className="field-label">
                 {tr('admin.aiModels.options', 'Generation options (JSON)')}
               </label>
               <textarea
@@ -317,7 +317,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
                 rows={4}
                 spellCheck={false}
                 placeholder={'{\n  "temperature": 0.7,\n  "top_p": 0.9,\n  "num_ctx": 8192\n}'}
-                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+                className="field w-full font-mono text-xs"
               />
               <p className="mt-1 text-xs text-slate-500">
                 {tr('admin.aiModels.optionsHint',
@@ -331,7 +331,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             </div>
             {/* CA certificate (PEM) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
+              <label className="field-label">
                 {tr('admin.aiModels.caCert', 'CA certificate (PEM)')}
               </label>
               <textarea
@@ -340,7 +340,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
                 rows={3}
                 spellCheck={false}
                 placeholder={'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'}
-                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+                className="field w-full font-mono text-xs"
               />
               <p className="mt-1 text-xs text-slate-500">
                 {tr('admin.aiModels.caCertHint',
@@ -368,7 +368,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             type="checkbox"
             checked={formEnabled}
             onChange={(e) => setFormEnabled(e.target.checked)}
-            className="rounded-sm border-slate-600"
+            className=""
           />
           {tr('admin.aiModels.enabled', 'Enabled')}
         </label>
@@ -377,7 +377,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             type="checkbox"
             checked={formIsDefault}
             onChange={(e) => setFormIsDefault(e.target.checked)}
-            className="rounded-sm border-slate-600"
+            className=""
           />
           <CircleDot className="h-3.5 w-3.5 text-emerald-400" />
           {tr('admin.aiModels.setActive', 'Set as active')}
@@ -406,7 +406,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         {!inModal && <div className="ml-auto flex gap-2">
           <button
             onClick={resetForm}
-            className="btn btn-secondary px-3 py-1.5 text-xs"
+            className="btn btn-secondary btn-small"
           >
             {tr('common.cancel', 'Cancel')}
           </button>
@@ -414,7 +414,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             onClick={handleSubmit}
             disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
             title={unavailableReason ?? undefined}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+            className="btn btn-primary btn-small inline-flex items-center justify-center gap-1.5"
           >
             {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {editingId ? tr('admin.aiModels.update', 'Update') : tr('admin.aiModels.create', 'Create')}
@@ -426,7 +426,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
 
       {/* A new key in the Secret reaches ai-service only after a restart — only for a new model */}
       {!editingId && testResult && !testResult.success && (
-        <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300/80 space-y-2">
+        <div className="callout callout-warning text-xs space-y-2 block">
           <p className="flex items-center gap-1.5">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             {tr('admin.aiModels.testFailedHint', "Connection test failed. If you've recently added a new API key to the Kubernetes Secret, the ai-service pod may need a restart to pick up the new environment variable.")}

@@ -238,7 +238,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
         <InfoSection title="Volume claim templates">
           <div className="space-y-2 text-xs text-slate-200">
             {volumeClaimTemplates.map((vct: any, idx: number) => (
-              <div key={`${vct.name || 'vct'}-${idx}`} data-detail-card="" className="border-b border-hairline py-2 space-y-1 break-words">
+              <div key={`${vct.name || 'vct'}-${idx}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 space-y-1 break-words">
                 <div className="font-medium text-ink">{vct.name || '-'}</div>
                 <div>StorageClass: {vct.storage_class_name || vct.spec?.storageClassName || '-'}</div>
                 <div>
@@ -310,7 +310,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
               data-testid="workload-logsearch-toggle"
               aria-expanded={logSearchOpen}
               onClick={() => setLogSearchOpen((o) => !o)}
-              className="text-xs text-primary-400 hover:text-primary-300 whitespace-nowrap"
+              className="link-button inline-flex min-h-6 items-center text-xs whitespace-nowrap"
             >
               {logSearchOpen ? tr('clusterView.logSearch.hide', 'Hide') : tr('clusterView.logSearch.open', 'Search logs')}
             </button>

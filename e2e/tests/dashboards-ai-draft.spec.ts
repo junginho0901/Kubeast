@@ -143,11 +143,11 @@ test.describe('new dashboard: Make it with the AI', () => {
       const b = await box(page).boundingBox()
       const t = await page.getByRole('tablist').boundingBox()
       expect(b!.y + b!.height).toBeLessThanOrEqual(t!.y + 0.5)
-      // an example is a chip that may wrap to a second line (at least 32 high); every other control is 32 high; none leaves the box
+      // an example is a chip that may wrap to a second line (at least 28.8 high, min-h-8); every other control is 28.8 high (h-8); none leaves the box
       for (const control of await box(page).locator('button').all()) {
         const c = (await control.boundingBox())!
-        if ((await control.getAttribute('data-testid'))?.startsWith('ai-draft-example-')) { expect(c.height).toBeGreaterThanOrEqual(31.5); expect(c.height).toBeLessThanOrEqual(45) }
-        else expect(c.height).toBeCloseTo(32, 0)
+        if ((await control.getAttribute('data-testid'))?.startsWith('ai-draft-example-')) { expect(c.height).toBeGreaterThanOrEqual(28.3); expect(c.height).toBeLessThanOrEqual(45) }
+        else expect(c.height).toBeCloseTo(28.8, 0)
         expect(c.x + c.width).toBeLessThanOrEqual(b!.x + b!.width + 0.5)
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

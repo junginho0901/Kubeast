@@ -123,10 +123,10 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
       role="menu"
       style={{ position: 'fixed', zIndex: layer, width: MENU_WIDTH, left: at?.left ?? 0, top: at?.top, bottom: at?.bottom, visibility: at ? 'visible' : 'hidden' }}
       onKeyDown={onKey}
-      className="max-h-[min(60vh,calc(100vh-1rem))] overflow-auto rounded-lg border border-control bg-slate-800 p-1 shadow-lg"
+      className="max-h-[min(60vh,calc(100vh-1rem))] overflow-auto menu"
       data-testid={listTestId}
     >
-      {header && <div className="px-2 py-1 text-xs text-slate-400" data-testid="value-menu-header">{header}</div>}
+      {header && <div className="menu-label" data-testid="value-menu-header">{header}</div>}
       {entries.map((e) => (e.href
         ? <a key={e.key} role="menuitem" href={e.href} {...(e.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={ITEM} title={e.title} aria-label={e.ariaLabel} onClick={done(e.onSelect)} data-testid={e.testId}>{e.label}</a>
         : <button key={e.key} type="button" role="menuitem" className={ITEM} title={e.title} aria-label={e.ariaLabel} onClick={done(e.onSelect)} data-testid={e.testId}>{e.label}</button>))}
@@ -137,21 +137,21 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
           <span className="min-w-0 truncate text-slate-400">{c.name}</span>
         </button>
       ))}
-      {hasLinks && (hasChips || entries.length > 0) && <div role="separator" className="my-1 border-t border-hairline" />}
+      {hasLinks && (hasChips || entries.length > 0) && <div role="separator" className="menu-divider" />}
       {hasLinks && <span className="sr-only">{t('dashboards.links.dataLinks')}</span>}
       {items.links.map((l, i) => (l.target.kind === 'external'
         ? externalItem(l.target.href, l.title, `l${i}`, linkTestId, () => onClose(false))
         : <a key={`l${i}`} role="menuitem" href={l.target.path} {...(l.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={ITEM} title={l.title} onClick={() => onClose(false)} data-testid={linkTestId}>
           <span className="min-w-0 truncate">{l.title}</span>
         </a>))}
-      {nav.length > 0 && (hasChips || hasLinks || entries.length > 0) && <div role="separator" className="my-1 border-t border-hairline" />}
+      {nav.length > 0 && (hasChips || hasLinks || entries.length > 0) && <div role="separator" className="menu-divider" />}
       {nav.map((n) => {
         const text = t(`dashboards.valueMenu.nav.${n.id}`, { field: n.field ?? '', interpolation: { escapeValue: false } })
         return n.href
           ? <a key={n.id} role="menuitem" href={n.href} className={ITEM} title={text} onClick={() => onClose(false)} data-testid="value-menu-nav" data-nav={n.id}><span className="min-w-0 truncate">{text}</span></a>
           : <button key={n.id} type="button" role="menuitem" className={ITEM} title={text} onClick={done(n.run)} data-testid="value-menu-nav" data-nav={n.id}><span className="min-w-0 truncate">{text}</span></button>
       })}
-      {(filters.length > 0 || variables.length > 0) && (hasChips || hasLinks || nav.length > 0 || entries.length > 0) && <div role="separator" className="my-1 border-t border-hairline" />}
+      {(filters.length > 0 || variables.length > 0) && (hasChips || hasLinks || nav.length > 0 || entries.length > 0) && <div role="separator" className="menu-divider" />}
       {filters.map((f) => {
         const out = f.operator === '!='
         const text = t(out ? 'dashboards.valueMenu.filterOut' : 'dashboards.valueMenu.filterFor', { key: f.key, value: f.value, interpolation: { escapeValue: false } })
@@ -159,9 +159,9 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
         return (
           <button key={`f${f.operator}${f.key}`} type="button" role="menuitemcheckbox" aria-checked={f.pressed} aria-disabled={why ? true : undefined} className={`${ITEM} ${why ? 'opacity-60' : ''}`}
             title={why ? `${text}: ${why}` : text} onClick={why ? undefined : done(f.run)} data-testid={out ? 'value-menu-filter-out' : 'value-menu-filter'} data-key={f.key}>
-            <span aria-hidden className="w-3 shrink-0 text-primary-400">{f.pressed ? '✓' : ''}</span>
             <span className="min-w-0 truncate">{text}</span>
             {why && <span className="text-xs text-slate-400" data-testid="value-menu-why">{why}</span>}
+            {f.pressed && <span aria-hidden className="ml-auto shrink-0 text-primary-400">✓</span>}
           </button>
         )
       })}
@@ -171,7 +171,7 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
           <span className="min-w-0 truncate">{t(v.unset ? 'dashboards.valueMenu.varUnset' : 'dashboards.valueMenu.varSet', { name: v.variable, value: v.value, interpolation: { escapeValue: false } })}</span>
         </button>
       ))}
-      {(after.length > 0 || askOn) && (hasChips || hasLinks || nav.length > 0 || filters.length > 0 || variables.length > 0 || entries.length > 0) && <div role="separator" className="my-1 border-t border-hairline" />}
+      {(after.length > 0 || askOn) && (hasChips || hasLinks || nav.length > 0 || filters.length > 0 || variables.length > 0 || entries.length > 0) && <div role="separator" className="menu-divider" />}
       {after.map((e) => (
         <button key={e.key} type="button" role="menuitem" className={ITEM} title={e.title} aria-label={e.ariaLabel} onClick={done(e.onSelect)} data-testid={e.testId}>{e.label}</button>
       ))}
@@ -232,7 +232,7 @@ export function ValueMenuButton({ name, items, entries, after, header, testId, c
         aria-haspopup="menu"
         aria-expanded={!!open}
         aria-controls={open ? menuId : undefined}
-        className={`-my-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-0 hover:bg-slate-700 hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-primary-400 group-hover/vrow:opacity-100 group-focus-within/vrow:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100 ${className}`}
+        className={`-my-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-0 hover:bg-slate-700 hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-(--ui-focus) group-hover/vrow:opacity-100 group-focus-within/vrow:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100 ${className}`}
         onClick={() => (open ? close(false) : show('first'))}
         onKeyDown={onKey}
         data-testid={testId}

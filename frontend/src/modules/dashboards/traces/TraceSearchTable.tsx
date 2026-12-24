@@ -77,14 +77,14 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
         </span>
         {canMore && (reading
           ? <span className="text-slate-400" data-testid="trace-more-reading">{t('dashboards.traces.readingMore')}</span>
-          : <button type="button" className="h-8 rounded-md border border-hairline px-2 text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" onClick={() => void loadMore()} data-testid="trace-more">{t('dashboards.traces.loadMore', { count: Math.min(TRACE_SEARCH_MAX, limit + TRACE_SEARCH_LIMIT) })}</button>)}
+          : <button type="button" className="btn-row h-8" onClick={() => void loadMore()} data-testid="trace-more">{t('dashboards.traces.loadMore', { count: Math.min(TRACE_SEARCH_MAX, limit + TRACE_SEARCH_LIMIT) })}</button>)}
         {failure && <span className="text-notice-text-failed" role="alert" data-testid="trace-more-failed">{t('dashboards.traces.moreFailed', { reason: failure })}</span>}
         {picks.length === 2 ? (
-          <Link to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1]) }} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="trace-compare-link">
+          <Link to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1]) }} className="link-button inline-flex items-center" data-testid="trace-compare-link">
             {t('dashboards.traces.compare.open')}
           </Link>
         ) : <span className="text-slate-400" data-testid="trace-compare-hint">{t('dashboards.traces.compare.pickTwoPaths', { count: picks.length })}</span>}
-        <button type="button" className="h-8 rounded-md border border-hairline px-2 text-slate-300 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400" aria-expanded={picking} onClick={() => setPicking((p) => !p)} data-testid="trace-columns">{t('dashboards.traces.columns')}</button>
+        <button type="button" className="btn-row h-8" aria-expanded={picking} onClick={() => setPicking((p) => !p)} data-testid="trace-columns">{t('dashboards.traces.columns')}</button>
         {picking && (
           <fieldset className="flex flex-wrap items-center gap-3 text-slate-300" data-testid="trace-columns-list">
             <legend className="sr-only">{t('dashboards.traces.columns')}</legend>
@@ -95,7 +95,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
             ))}
           </fieldset>
         )}
-        <Link to={{ pathname: location.pathname, search: withFiles(location.search) }} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="trace-files-link">
+        <Link to={{ pathname: location.pathname, search: withFiles(location.search) }} className="link-button inline-flex items-center" data-testid="trace-files-link">
           {t('dashboards.traces.files.link')}
         </Link>
       </div>
@@ -131,7 +131,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
               <td className="px-2 py-1 font-mono">
                 <Link
                   to={{ pathname: location.pathname, search: withTrace(location.search, r.traceId) }}
-                  className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+                  className="link-button"
                   aria-label={t('dashboards.traces.open', { id: r.traceId })}
                   data-testid="trace-search-link"
                 >

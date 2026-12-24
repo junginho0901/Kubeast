@@ -104,7 +104,7 @@ function RbacBindingCard({ binding: b, broad, matching, tr }: { binding: any; br
             {(b.subjects || []).map((s: any, idx: number) => (
               <span
                 key={idx}
-                className="px-2 py-1 rounded-lg bg-slate-700 text-slate-200 text-xs wrap-break-word"
+                className="badge badge-neutral whitespace-normal wrap-break-word"
                 title={`${s.kind || ''} ${s.namespace ? `${s.namespace}/` : ''}${s.name || ''}`}
               >
                 {s.kind}:{s.namespace ? `${s.namespace}/` : ''}{s.name}
@@ -114,7 +114,7 @@ function RbacBindingCard({ binding: b, broad, matching, tr }: { binding: any; br
         </div>
 
         {role?.error ? (
-          <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
+          <div className="callout callout-warning block p-3">
             <p className="text-yellow-200 text-sm wrap-break-word">{role.error}</p>
           </div>
         ) : (
@@ -153,7 +153,7 @@ function RbacBindingSection({ testId, keyPrefix, title, broadTitle, broadHint, l
     <div className="space-y-3" data-testid={testId}>
       <h4 className="text-lg text-ink font-semibold">{title}</h4>
       {!list.read && (
-        <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
+        <div className="callout callout-warning block p-3">
           <p className="text-yellow-200 text-sm wrap-break-word">
             {tr('clusterView.rbac.listUnreadable', 'Could not read this list. The cluster answered:')} {list.error}
           </p>
@@ -267,7 +267,7 @@ export function PodRbacTab({ pod, tr }: Props) {
             {tr('clusterView.rbac.title', 'RBAC')}
           </h3>
           <span
-            className="px-2 py-1 rounded-lg bg-slate-700 text-slate-200 text-xs border border-slate-600"
+            className="badge badge-neutral"
             title={tr(
               'clusterView.rbac.tooltip',
               'This view summarizes RBAC (Role/RoleBinding/ClusterRole/ClusterRoleBinding) only. Actual allow/deny can differ due to Admission (OPA/Gatekeeper), NetworkPolicy/CNI, and controller behavior.',
@@ -301,7 +301,7 @@ export function PodRbacTab({ pod, tr }: Props) {
       )}
 
       {rbacError && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
+        <div className="callout callout-critical block p-4">
           <p className="text-red-300 text-sm">
             {tr('clusterView.rbac.loadError', 'Failed to load RBAC data. (This may be due to permissions or API errors.)')}
           </p>
@@ -358,7 +358,7 @@ export function PodRbacTab({ pod, tr }: Props) {
             </div>
 
             {Array.isArray(rbacData.errors) && rbacData.errors.length > 0 && (
-              <div className="mt-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
+              <div className="callout callout-warning block mt-4 p-3">
                 <p className="text-yellow-300 text-sm font-medium mb-2">
                   {tr('clusterView.rbac.warningTitle', 'Warning')}
                 </p>

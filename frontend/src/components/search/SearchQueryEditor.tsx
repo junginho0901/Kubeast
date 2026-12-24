@@ -4,7 +4,7 @@ import { X, Loader2 } from 'lucide-react'
 import type * as MonacoApi from 'monaco-editor'
 import MonacoEditor, { type Monaco } from '@/components/monaco/CodeEditor'
 import { generateGlobalVarDeclarations } from './inferTypes'
-import { useColorMode } from '@/utils/colorMode'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { HC_RULES } from '@/components/monaco/highContrastTheme'
 
 // monaco-editor 0.55 moved the TypeScript defaults to the top-level `typescript`; `languages.typescript` is no longer
@@ -36,7 +36,7 @@ export default function SearchQueryEditor({
 }: Props) {
   const { t } = useTranslation()
   const [focused, setFocused] = useState(false)
-  const colorMode = useColorMode()
+  const colorMode = baseColorMode(useColorMode())
   // Set from onMount: monaco is loaded lazily with the editor, so there is no
   // instance to read before it mounts.
   const [monaco, setMonaco] = useState<Monaco | null>(null)
@@ -82,8 +82,8 @@ export default function SearchQueryEditor({
   return (
     <div className="space-y-2">
       <div
-        className={`relative flex items-center rounded-lg border transition-colors ${
-          focused ? 'border-primary-400 bg-slate-800 ring-1 ring-primary-400' : 'border-control bg-slate-800'
+        className={`field relative flex items-center px-0 transition-colors ${
+          focused ? 'border-(--ui-focus) ring-1 ring-(--ui-focus)' : ''
         }`}
       >
         {!focused && !value && (
@@ -91,7 +91,7 @@ export default function SearchQueryEditor({
             {t('advancedSearch.queryPlaceholder', 'Search resources by JavaScript expression...')}
           </div>
         )}
-        <div className="min-w-0 flex-1 py-1" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+        <div className="min-w-0 flex-1 py-1.5" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
           <MonacoEditor
             height="28px"
             language="javascript"
@@ -132,7 +132,7 @@ export default function SearchQueryEditor({
         {value && (
           <button
             onClick={onClear}
-            className="shrink-0 rounded-lg p-2 mr-1 text-slate-400 hover:text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400 transition-colors"
+            className="btn-icon shrink-0 mr-1"
             aria-label={t('common.clearSearch', 'Clear the search')}
           >
             <X className="w-4 h-4" />

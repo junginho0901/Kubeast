@@ -24,13 +24,13 @@ export default function DatagridPanel({ panel, result, title, timezone }: PanelP
         <table role="grid" aria-readonly="true" aria-rowcount={grid.rows.length + 1} aria-colcount={grid.columns.length + 2} className="w-full border-separate border-spacing-0 text-left text-xs">
           <thead className="sticky top-0 bg-slate-800 text-slate-400">
             <tr>
-              <th scope="col" className="border-b border-r border-hairline px-1 py-0.5 font-medium">&nbsp;</th>
-              <th scope="col" aria-sort={sortOf(-1)} className="border-b border-r border-hairline px-2 py-0.5 font-medium">
-                <button type="button" onClick={() => press(-1)} className="font-medium" data-testid="datagrid-sort-time">{t('dashboards.lists.grid.time')}{mark(-1)}</button>
+              <th scope="col" className="border-b border-hairline px-1 py-0.5 font-medium">&nbsp;</th>
+              <th scope="col" aria-sort={sortOf(-1)} className="border-b border-hairline px-2 py-0.5 font-medium">
+                <button type="button" onClick={() => press(-1)} className="-my-0.5 min-h-6 font-medium" data-testid="datagrid-sort-time">{t('dashboards.lists.grid.time')}{mark(-1)}</button>
               </th>
               {grid.columns.map((c, i) => (
-                <th key={c.letter} scope="col" aria-sort={sortOf(i)} className="border-b border-r border-hairline px-2 py-0.5 text-right font-medium" data-testid="datagrid-column">
-                  <button type="button" onClick={() => press(i)} className="font-medium" data-testid="datagrid-sort"><span className="text-slate-400">{c.letter}</span> <span className="text-ink">{c.name}</span>{mark(i)}</button>
+                <th key={c.letter} scope="col" aria-sort={sortOf(i)} className="border-b border-hairline px-2 py-0.5 text-right font-medium" data-testid="datagrid-column">
+                  <button type="button" onClick={() => press(i)} title={c.name} className="font-medium" data-testid="datagrid-sort"><span className="line-clamp-2 min-w-[14ch] [overflow-wrap:anywhere]"><span className="text-slate-400">{c.letter}</span> <span className="text-ink">{c.name}</span>{mark(i)}</span></button>
                 </th>
               ))}
             </tr>
@@ -38,9 +38,9 @@ export default function DatagridPanel({ panel, result, title, timezone }: PanelP
           <tbody className="text-slate-100">
             {rows.map((r, i) => (
               <tr key={r.at} data-testid="datagrid-row">
-                <th scope="row" className="border-b border-r border-hairline px-1 py-0.5 text-right font-normal text-slate-400">{grid.rowsLeft + i + 1}</th>
-                <td className="whitespace-nowrap border-b border-r border-hairline px-2 py-0.5 text-slate-400">{time(r.at)}</td>
-                {r.cells.map((cell, c) => <td key={c} className="border-b border-r border-hairline px-2 py-0.5 text-right font-mono tabular-nums" role="gridcell">{cell}</td>)}
+                <th scope="row" className="border-b border-hairline px-1 py-0.5 text-right font-normal text-slate-400">{grid.rowsLeft + i + 1}</th>
+                <td className="whitespace-nowrap border-b border-hairline px-2 py-0.5 text-slate-400">{time(r.at)}</td>
+                {r.cells.map((cell, c) => <td key={c} className="border-b border-hairline px-2 py-0.5 text-right font-mono tabular-nums" role="gridcell">{cell}</td>)}
               </tr>
             ))}
           </tbody>

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bug } from 'lucide-react'
 import CustomDropdown from '@/components/CustomDropdown'
+import { DialogClose } from '@/components/DialogClose'
+import { modalButton } from '@/components/modalStyles'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import PodDebugTerminal from '@/components/PodDebugTerminal'
 import { useCanI } from '@/hooks/useCanCreate'
@@ -97,8 +99,8 @@ function PodDebugOn({ name, namespace, describe, images }: Props & { images: str
       )}
       {asking && choice && (
         <ModalOverlay onClose={() => setAsking(false)} label={tr('podDebug.dialogLabel', 'Debug {{name}}', { name })}>
-          <div className="bg-slate-800 border border-hairline rounded-xl w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-sm font-semibold text-ink">Debug</h2>
+          <div className="dialog relative w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-semibold text-ink pr-10">Debug</h2>
             <div className="text-xs text-slate-300">
               {tr('podDebug.target', 'Target container')}
               <CustomDropdown
@@ -144,23 +146,24 @@ function PodDebugOn({ name, namespace, describe, images }: Props & { images: str
             <p className="text-xs text-slate-400">
               {tr('podDebug.pullNote', 'If the image cannot be pulled, the container stays in the pod and shows why.')}
             </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn-row" onClick={() => setAsking(false)}>{tr('common.cancel', 'Cancel')}</button>
+            <div className="mb-0 flex justify-end gap-2">
+              <button type="button" className={modalButton.cancel} onClick={() => setAsking(false)}>{tr('common.cancel', 'Cancel')}</button>
               <button
                 type="button"
-                className="btn-primary"
+                className={modalButton.primary}
                 data-testid="pod-debug-confirm"
                 onClick={() => { setOpen(choice); setAsking(false) }}
               >
                 Add and open
               </button>
             </div>
+            <DialogClose onClose={() => setAsking(false)} />
           </div>
         </ModalOverlay>
       )}
       {open && (
         <ModalOverlay onClose={() => setOpen(null)} label={tr('podDebug.windowLabel', 'Debug {{name}}', { name })}>
-          <div className="bg-slate-800 border border-hairline rounded-xl w-full max-w-4xl h-[70vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+          <div className="dialog w-full max-w-4xl h-[70vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <PodDebugTerminal podName={name} namespace={namespace} target={open.target} image={open.image} onClose={() => setOpen(null)} />
           </div>
         </ModalOverlay>

@@ -39,7 +39,7 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
                     <span className="min-w-0 text-slate-300 break-words">{model}</span>
                     <span className="text-xs text-slate-400 ml-2 whitespace-nowrap">{gpuCount} GPU ({pct}%)</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="progress w-full h-2">
                     <div className="h-full rounded-full bg-primary-bright" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
@@ -59,7 +59,7 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
             <h2 className="text-lg font-semibold text-ink">
               {tr('gpuDashboardPage.podStatus.title', 'Pod status')}
             </h2>
-            <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-300" data-testid="gpu-pod-status-total">
+            <span className="badge badge-neutral" data-testid="gpu-pod-status-total">
               {data.gpu_pods.length}
             </span>
           </div>
@@ -80,7 +80,7 @@ export function DistributionsSection({ data, modelDistribution, podStatusDist, t
               return (
                 <div key={status} className="flex items-center gap-3" data-testid="gpu-pod-status-row">
                   <span className={`badge ${getStatusColor(status)} w-24 justify-center`}>{status}</span>
-                  <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="progress flex-1 h-2">
                     <div
                       className={`h-full rounded-full ${gpuPodStatusBar(status, 'bg-primary-bright')}`}
                       style={{ width: `${pct}%` }}

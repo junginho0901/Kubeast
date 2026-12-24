@@ -19,7 +19,7 @@ export function RecentPodsSection({ recentPods, openDetail, tr }: Props) {
   if (recentPods.length === 0) return null
 
   return (
-    <div className="rounded-xl border border-slate-700/50 bg-slate-800/30" data-testid="gpu-recent-pods" data-list-bounded="the newest 5 GPU pods; View all opens the paged GPU Pods list">
+    <div className="card p-0!" data-testid="gpu-recent-pods" data-list-bounded="the newest 5 GPU pods; View all opens the paged GPU Pods list">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
         <div className="flex items-center gap-2">
           <Box className="h-4 w-4 text-slate-400" />
@@ -36,7 +36,7 @@ export function RecentPodsSection({ recentPods, openDetail, tr }: Props) {
         </Link>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm table-fixed">
+        <table className="w-full text-sm min-w-[560px] table-fixed">
           <thead>
             <tr className="border-b border-slate-700/50 text-left text-xs text-slate-500">
               <th className="w-[17%] px-5 py-3 font-medium">{tr('gpuDashboardPage.recentPods.namespace', 'Namespace')}</th>

@@ -78,7 +78,7 @@ function IntervalName({ name, state, storeNow }: { name: string; state?: Interva
     <span className="inline-block" onMouseEnter={(e) => open(e.currentTarget)} onMouseLeave={() => setAt(null)}>
       <button
         type="button"
-        className="underline decoration-dotted underline-offset-2 break-all text-left hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400"
+        className="link-button inline-flex min-h-6 items-center break-all text-left text-slate-200 underline decoration-dotted"
         aria-describedby={id}
         onFocus={(e) => open(e.currentTarget)}
         onBlur={() => setAt(null)}
@@ -87,7 +87,7 @@ function IntervalName({ name, state, storeNow }: { name: string; state?: Interva
       >
         {name}
       </button>
-      <span ref={box} id={id} role="tooltip" hidden={!at} style={at ?? undefined} className="fixed z-30 w-80 max-w-[90vw] max-h-[45vh] overflow-y-auto rounded-lg border border-hairline bg-slate-800 p-2 text-xs font-normal text-slate-200 shadow-xl break-words" data-testid="routing-interval-detail">
+      <span ref={box} id={id} role="tooltip" hidden={!at} style={at ?? undefined} className="hovercard fixed z-30 w-80 max-w-[90vw] max-h-[45vh] overflow-y-auto p-2 text-xs font-normal text-slate-200 break-words" data-testid="routing-interval-detail">
         <IntervalDetail name={name} state={state} storeNow={storeNow} />
       </span>
     </span>

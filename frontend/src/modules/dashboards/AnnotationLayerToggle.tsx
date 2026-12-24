@@ -21,7 +21,7 @@ export default function AnnotationLayerToggle({ marks, hide = [], off, toggle }:
             type="button"
             aria-pressed={!hidden}
             onClick={() => toggle(k)}
-            className={`rounded-lg border px-2 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ${hidden ? 'border-control text-slate-400' : 'border-primary-400 text-ink'}`}
+            className="chip h-7 px-2.5 text-xs"
           >
             {t(`dashboards.annotations.layers.${k}`)}
           </button>

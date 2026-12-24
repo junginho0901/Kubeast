@@ -11,7 +11,7 @@ export default function VariableDeps({ variables }: { variables: Variable[] }) {
   const deps = variableDependencies(variables).filter((d) => d.reads.length > 0)
   if (deps.length === 0) return null
   return (
-    <section className="rounded-xl border border-slate-700 bg-slate-800 p-3" aria-label={t('dashboards.edit.variables.deps')} data-testid="variable-deps">
+    <section className="card p-3!" aria-label={t('dashboards.edit.variables.deps')} data-testid="variable-deps">
       <h3 className="mb-2 text-sm font-medium text-ink">{t('dashboards.edit.variables.deps')}</h3>
       <ul className="flex flex-col gap-1 text-xs text-ink">
         {deps.map((d) => (

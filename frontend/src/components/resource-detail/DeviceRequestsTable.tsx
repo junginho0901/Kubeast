@@ -6,7 +6,7 @@ export function DeviceRequestsTable({ requests }: { requests: unknown }) {
   const rows = deviceRequestRows(requests)
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-xs table-fixed min-w-[500px]">
+      <table className="w-full text-xs table-fixed min-w-[500px] max-sm:min-w-[800px]">
         <thead className="text-slate-400">
           <tr>
             <Th className="text-left py-1 w-[20%]">Name</Th>

@@ -36,18 +36,18 @@ type Open = '' | 'history' | 'keys' | 'presets'
 
 // The premade queries: each is a link to the screen's address with that query, the one in the box marked with a check.
 export function PresetMenu({ presets, value, onPick, onUse }: { presets: Preset[]; value: string; onPick: () => void; onUse?: (expr: string) => void }) {
-  const row = 'flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400'
+  const row = 'list-row items-start gap-2 px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-(--ui-focus)'
   return (
     <ul id="explore-presets" className={`${POPOVER} flex flex-col gap-1`} data-testid="explore-presets">
       {presets.map((p) => {
         const here = value.trim() === p.expr
         const body = (
           <>
-            <Check aria-hidden className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${here ? 'text-primary-400' : 'invisible'}`} />
-            <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm text-ink">{p.label}</span>
               <span className="text-xs text-slate-400">{p.hint}</span>
             </span>
+            <Check aria-hidden className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${here ? 'text-primary-400' : 'invisible'}`} />
           </>
         )
         return (
@@ -103,8 +103,8 @@ export default function QueryTools({ store, source, value, onChange, keys, hint,
   const mine = scope ? forScope(entries, scope) : { starred: [], recent: [] }
   const row = (e: HistoryEntry) => (
     <li key={`${e.starred}-${e.query}`} className="flex items-center gap-2 text-xs" data-testid="explore-history-row">
-      <button type="button" className="shrink-0 text-slate-300 hover:text-ink" aria-pressed={e.starred} aria-label={t(e.starred ? 'dashboards.explore.tools.unstar' : 'dashboards.explore.tools.star')} onClick={() => star(e.query)}>{e.starred ? '★' : '☆'}</button>
-      <button type="button" className="min-w-0 flex-1 truncate text-left font-mono text-ink hover:underline" title={e.query} onClick={() => onChange(e.query)}>{e.query}</button>
+      <button type="button" className="btn-icon h-7 w-7" aria-pressed={e.starred} aria-label={t(e.starred ? 'dashboards.explore.tools.unstar' : 'dashboards.explore.tools.star')} onClick={() => star(e.query)}>{e.starred ? '★' : '☆'}</button>
+      <button type="button" className="list-row block min-w-0 flex-1 truncate px-2 py-1 font-mono text-xs text-ink" title={e.query} onClick={() => onChange(e.query)}>{e.query}</button>
     </li>
   )
 

@@ -61,7 +61,7 @@ export default function GPUNodes() {
   }
 
   return (
-    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-4rem-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-4rem-var(--app-bar-h,0px))]'}`}>
+    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]'}`}>
       {/* Header */}
       <div className="page-head items-center shrink-0">
         <div>
@@ -72,7 +72,7 @@ export default function GPUNodes() {
           <button
             onClick={() => setShowCharts((prev) => !prev)}
             aria-pressed={showCharts}
-            className="btn btn-primary flex items-center gap-2"
+            className="btn btn-secondary flex items-center gap-2"
           >
             <BarChart3 className="w-4 h-4" />
             {tr('gpuNodes.metrics', 'Metrics')}
@@ -81,7 +81,7 @@ export default function GPUNodes() {
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('gpuNodes.refresh', 'Refresh')}
@@ -93,13 +93,13 @@ export default function GPUNodes() {
 
       {/* Search */}
       <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <input
           type="text"
           placeholder={tr('gpuNodes.searchPlaceholder', 'Search by node name, vendor, GPU model, or driver version...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field w-full pl-10 pr-4"
         />
       </div>
 

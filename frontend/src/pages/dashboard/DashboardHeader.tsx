@@ -20,7 +20,7 @@ export function DashboardHeader({ clusterVersion, isRefreshing, onRefresh }: Pro
     <div className="page-head items-start">
       <div>
         <h1 className="text-3xl font-semibold text-ink">{tr('dashboard.title', 'Overview')}</h1>
-        <p className="mt-2 text-slate-400">
+        <p className="mt-1 text-sm text-slate-400">
           {tr('dashboard.subtitle', 'Get a quick overview of your Kubernetes cluster.')}
         </p>
         {clusterVersion && (
@@ -33,7 +33,7 @@ export function DashboardHeader({ clusterVersion, isRefreshing, onRefresh }: Pro
         onClick={onRefresh}
         disabled={isRefreshing}
         title={tr('dashboard.refreshTitle', 'Force refresh')}
-        className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+        className="btn btn-secondary flex items-center gap-2 disabled:opacity-50"
       >
         <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
         {tr('dashboard.refresh', 'Refresh')}

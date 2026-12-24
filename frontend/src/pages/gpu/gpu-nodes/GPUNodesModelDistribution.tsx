@@ -54,7 +54,7 @@ export default function GPUNodesModelDistribution({ modelDistribution }: Props) 
                   <span>{tr('gpuNodes.stats.used', 'Used')}</span>
                   <span className="font-medium text-slate-200">{info.totalUsed} ({usedPct}%)</span>
                 </div>
-                <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div className="progress w-full h-2.5">
                   <div
                     className={`h-full rounded-full ${usedPct >= 80 ? 'bg-red-500' : usedPct >= 60 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                     style={{ width: `${Math.min(usedPct, 100)}%` }}

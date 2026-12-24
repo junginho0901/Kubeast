@@ -99,7 +99,7 @@ export default function AdminAIUsage() {
   const num = (n: number | undefined) => (n === undefined ? '-' : fmtInt(n))
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminAIUsage.title', 'AI 사용량')}</h1>
@@ -110,20 +110,20 @@ export default function AdminAIUsage() {
         <button
           type="button"
           onClick={() => refetch()}
-          className="btn btn-primary flex items-center gap-2"
+          className="btn btn-primary seed-secondary flex items-center gap-2"
         >
           <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
           {tr('common.refresh', '새로고침')}
         </button>
       </div>
 
-      <div className="shrink-0 flex flex-wrap items-end gap-3 rounded-lg border border-slate-800 bg-slate-900/40 p-4">
-        <label className="block text-xs font-semibold text-slate-400">
-          {tr('adminAIUsage.since', '시작일')}
+      <div className="card shrink-0 flex flex-wrap items-end gap-3">
+        <label>
+          <span className="field-label">{tr('adminAIUsage.since', '시작일')}</span>
           <DateTextInput value={sinceDay} onChange={(v) => { setSinceDay(v); setFirstRow(0) }} className="h-8" testId="ai-usage-since" />
         </label>
-        <label className="block text-xs font-semibold text-slate-400">
-          {tr('adminAIUsage.until', '종료일')}
+        <label>
+          <span className="field-label">{tr('adminAIUsage.until', '종료일')}</span>
           <DateTextInput value={untilDay} onChange={(v) => { setUntilDay(v); setFirstRow(0) }} className="h-8" testId="ai-usage-until" />
         </label>
         <CustomDropdown
@@ -149,10 +149,10 @@ export default function AdminAIUsage() {
       </div>
 
       <RefreshFailure failure={rows.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-800">
+      <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col">
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
         <table className="min-w-full text-sm" data-testid="ai-usage-table">
-          <thead ref={theadRef} className="bg-slate-900/60 text-slate-400">
+          <thead ref={theadRef} className="text-slate-400">
             <tr>
               <th className="px-3 py-2 text-left">{groupLabel[shownGroup]}</th>
               <th className="px-3 py-2 text-right">{tr('adminAIUsage.requests', '요청')}</th>
@@ -181,7 +181,7 @@ export default function AdminAIUsage() {
                 const chars = avgPromptChars(r)
                 const cachedPct = cachedPercent(r)
                 return (
-                <tr key={usageRowKey(r)} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-800 hover:bg-slate-900/40">
+                <tr key={usageRowKey(r)} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline hover:bg-slate-900/40">
                   <td className="px-3 py-2 text-slate-100">
                     <div className="flex items-center gap-2">
                       <span className="block max-w-[240px] truncate" title={r.key || undefined}>{r.key || '-'}</span>

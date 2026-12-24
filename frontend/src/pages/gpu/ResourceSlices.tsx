@@ -192,7 +192,7 @@ export default function ResourceSlices() {
     refreshList(queryClient, ['gpu', 'resourceslices'], () => api.getResourceSlices(true)))
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('resourceSlicesPage.title', 'ResourceSlices')}</h1>
@@ -204,7 +204,7 @@ export default function ResourceSlices() {
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('resourceSlicesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('resourceSlicesPage.refresh', 'Refresh')}
@@ -215,22 +215,22 @@ export default function ResourceSlices() {
       <RefreshFailure failure={refreshFailure} />
 
       <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <input
           type="text"
           placeholder={tr('resourceSlicesPage.searchPlaceholder', 'Search resource slices by name, node, driver, or pool...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field w-full pl-10 pr-4"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
-        <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+        <div data-list-summary-card="" className="stat">
           <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceSlicesPage.stats.total', 'Total')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.total}</p>
         </div>
-        <div data-list-summary-card="" className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+        <div data-list-summary-card="" className="stat">
           <p className="text-xs leading-4 break-words text-slate-400">{tr('resourceSlicesPage.stats.totalDevices', 'Total devices')}</p>
           <p className="text-lg text-ink font-semibold mt-1">{summary.totalDevices}</p>
         </div>

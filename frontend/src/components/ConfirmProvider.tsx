@@ -75,7 +75,7 @@ export function ConfirmDialog({ options, onDone }: { options: ConfirmOptions; on
       }
     >
       {options.message && <p id={messageId} className="text-sm text-slate-300 whitespace-pre-line [overflow-wrap:anywhere]">{options.message}</p>}
-      {options.warning && <WarningBox>{options.warning}</WarningBox>}
+      {options.warning && <WarningBox tone={options.warningTone}>{options.warning}</WarningBox>}
       {options.typeToConfirm && <TypeToConfirm expected={options.typeToConfirm} value={typed} onChange={setTyped} />}
     </ModalFrame>
   )

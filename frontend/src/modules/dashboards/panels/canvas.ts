@@ -105,3 +105,6 @@ export function linkPreview(link: { target: { kind: 'console'; path: string; clu
     return ''
   }
 }
+
+/** An element's text size: half its height up to 28px, and no wider than the element (a character taken as 0.6em), never under 8px. */
+export const labelPx = (label: string, width: number, height: number): number => Math.max(8, Math.floor(Math.min(height * 0.5, 28, (width - 8) / (Math.max(1, label.length) * 0.6))))

@@ -70,7 +70,7 @@ export default function StoreFinder({ cluster, signal, registered, picked, onPic
       {found.state === 'list' && (
         <div className="mt-1">
           <p data-testid="cluster-store-find-note" className="text-[11px] text-slate-400">{tr('cluster.stores.findNote', 'Found by name and port only. Nothing was connected to yet: use Check connection after saving.')}</p>
-          <ul className="mt-1 divide-y divide-slate-700 rounded-lg border border-slate-700">
+          <ul className="editor-frame mt-1 divide-y divide-slate-700">
             {found.items.map((c) => (
               <li key={c.service} className="flex flex-wrap items-center gap-2 px-2 py-1.5" data-testid={`cluster-store-candidate-${c.service}`}>
                 <span className="min-w-0 flex-1 truncate text-xs text-ink">{c.kind} · {c.service}</span>

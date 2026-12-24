@@ -84,7 +84,7 @@ export function AnswerFeedback({ sessionId, messageId }: { sessionId: string; me
             aria-label={t('aiChat.feedback.noteLabel', 'What was wrong with the answer (optional)')}
             placeholder={t('aiChat.feedback.notePlaceholder', 'What was wrong? (optional)')}
             data-testid="answer-feedback-note"
-            className="min-w-0 flex-1 rounded-lg border border-hairline bg-slate-900 px-2 py-1 text-xs text-ink"
+            className="field min-w-0 flex-1 px-2 py-1 text-xs"
           />
           <button type="button" onClick={sendNote} disabled={save.isPending} className="btn-row px-2 py-1 text-xs" data-testid="answer-feedback-note-save">
             {t('aiChat.feedback.saveNote', 'Save note')}

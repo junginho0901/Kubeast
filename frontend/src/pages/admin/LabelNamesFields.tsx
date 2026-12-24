@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import CustomDropdown from '@/components/CustomDropdown'
@@ -13,8 +14,8 @@ import {
   type PodInMetadata,
 } from './labelNamesForm'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
-const labelClass = 'block text-xs font-semibold text-slate-400'
+const inputClass = 'field mt-1 w-full'
+const labelClass = 'field-label'
 
 // The screen names stay English in every language.
 const GROUP_TITLE: Record<LabelSignal, string> = { logs: 'Logs', traces: 'Traces', profiles: 'Profiles', metrics: 'Metrics' }
@@ -56,17 +57,18 @@ export default function LabelNamesFields({ form, setForm, shown, problems, defau
   const setField = (signal: LabelSignal, field: string, value: string) => setForm({ ...form, [signal]: { ...form[signal], [field]: value } })
 
   return (
-    <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-labelnames">
-      <button type="button" data-testid="edit-labelnames-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="text-sm font-semibold text-ink">
+    <div className="mt-5 disclosure" data-testid="edit-labelnames">
+      <button type="button" data-testid="edit-labelnames-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary-400">
+        <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
         {tr('cluster.edit.labelNames.title', 'Label names')}
       </button>
       {open && (
-        <div className="mt-2">
+        <div className="px-3 pb-3">
           <p className="text-[11px] text-slate-500">
             {tr('cluster.edit.labelNames.hint', "Leave empty to use the install's names. Set them only for a cluster whose collector names things differently.")}
           </p>
           {signals.map((signal) => (
-            <div key={signal} className="mt-3 rounded-lg border border-hairline p-3" data-testid={`edit-labelnames-${signal}`}>
+            <div key={signal} className="callout mt-3 p-3 block" data-testid={`edit-labelnames-${signal}`}>
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-ink">{GROUP_TITLE[signal]}</p>
                 <button

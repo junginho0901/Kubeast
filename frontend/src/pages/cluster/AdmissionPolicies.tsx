@@ -168,7 +168,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
   const columnCount = 6
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">
@@ -176,7 +176,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
               ? tr('admissionPolicies.validating.title', 'Validating Admission Policies')
               : tr('admissionPolicies.mutating.title', 'Mutating Admission Policies')}
           </h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {validating
               ? tr('admissionPolicies.validating.subtitle', 'CEL policies that validate API requests in the API server, with their bindings. Read-only here; create or change them through YAML.')
               : tr('admissionPolicies.mutating.subtitle', 'CEL policies that mutate API requests in the API server, with their bindings. Read-only here; create or change them through YAML.')}
@@ -188,7 +188,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
           onClick={handleRefresh}
           disabled={isRefreshing}
           title={tr('admissionPolicies.refreshTitle', 'Force refresh')}
-          className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {tr('admissionPolicies.refresh', 'Refresh')}
@@ -199,26 +199,26 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
       <div className="shrink-0">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
             placeholder={tr('admissionPolicies.searchPlaceholder', 'Search by policy or binding name...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             data-testid="admission-policies-search"
-            className="h-10 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            className="field w-full pl-10 pr-4"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('admissionPolicies.stats.total', 'Total policies')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1" data-testid="admission-policies-total">{cards.total}</p>
+      <div className="grid grid-cols-2 gap-3 shrink-0">
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('admissionPolicies.stats.total', 'Total policies')}</p>
+          <p className="stat-value" data-testid="admission-policies-total">{cards.total}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('admissionPolicies.stats.bindings', 'Total bindings')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.bindings}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('admissionPolicies.stats.bindings', 'Total bindings')}</p>
+          <p className="stat-value">{cards.bindings}</p>
         </div>
       </div>
 

@@ -54,7 +54,7 @@ export default function GuidedView({ playbook, steps, run, busy, failure, first,
   const { t } = useTranslation()
   const next = nextStep(steps, run)
   return (
-    <section className="space-y-2 rounded-lg border border-hairline p-3" data-testid="alert-guided">
+    <section className="box space-y-2 p-3" data-testid="alert-guided">
       <div>
         <h3 className="text-xs font-semibold text-slate-400">{t(`${P}.title`)}</h3>
         <p className="text-xs text-slate-500">{t(`${P}.note`)}</p>
@@ -62,7 +62,7 @@ export default function GuidedView({ playbook, steps, run, busy, failure, first,
       <div className="flex flex-wrap gap-2" role="group" aria-label={t(`${P}.symptoms`)}>
         {PLAYBOOKS.map((p) => (
           <button key={p} type="button" aria-pressed={playbook === p} data-testid={`guided-symptom-${p}`} onClick={() => onPlaybook(p)}
-            className={`rounded border px-2 py-1 text-xs ${playbook === p ? 'border-primary-400 text-primary-300' : 'border-hairline text-slate-300'}`}>
+            className="chip chip-small">
             {t(`${P}.symptom.${p}`)}
           </button>
         ))}
@@ -79,7 +79,7 @@ export default function GuidedView({ playbook, steps, run, busy, failure, first,
                   : run.answers[s.id] && <Numbers answer={run.answers[s.id]} />)}
                 {!done && next?.id === s.id && (
                   <button type="button" disabled={busy} data-testid="guided-press" onClick={() => onPress(s.id)}
-                    className="mt-1 rounded border border-hairline px-2 py-1 text-xs text-slate-200 disabled:opacity-50">
+                    className="btn-row mt-1">
                     {busy ? t(`${P}.running`) : t(`${P}.press`)}
                   </button>
                 )}

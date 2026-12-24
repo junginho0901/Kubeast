@@ -73,7 +73,7 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
             ref.current?.focus()
           }}
           disabled={isStreaming}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 hit-area-40"
+          className="btn-icon hit-area-40"
           aria-label={t('aiChat.newChat', { defaultValue: 'New chat' })}
           title={t('aiChat.newChat', { defaultValue: 'New chat' })}
         >
@@ -97,13 +97,14 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
         // read-only, not disabled, while the conversation is made: a disabled field drops the focus to the page (WCAG 2.4.3)
         readOnly={disabled}
         aria-disabled={disabled || undefined}
-        className="min-h-10 min-w-0 flex-1 resize-none rounded-lg border border-control bg-slate-800 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400 aria-disabled:opacity-50"
+        className="min-h-10 min-w-0 flex-1 resize-none field px-3 py-2 text-sm aria-disabled:opacity-50"
       />
       {isStreaming ? (
         <button
           type="button"
           onClick={onStop}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white hover:bg-red-700 hit-area-40"
+          className="btn btn-danger btn-icon rounded-full p-0 hit-area-40"
+          data-testid="floating-chat-stop"
           aria-label={t('floatingChat.stopAriaLabel', { defaultValue: 'Stop' })}
           title={t('floatingChat.stopAriaLabel', { defaultValue: 'Stop' })}
         >
@@ -113,7 +114,7 @@ export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabl
         <button
           type="submit"
           disabled={!maySend(value, !!disabled, reading)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40 hit-area-40"
+          className="btn btn-primary btn-icon rounded-full p-0 hit-area-40"
           aria-label={t('floatingChat.sendAriaLabel', { defaultValue: 'Send' })}
           title={t('floatingChat.sendAriaLabel', { defaultValue: 'Send' })}
         >

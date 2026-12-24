@@ -77,6 +77,15 @@ const COLUMNS: Record<string, Col[]> = {
 
 const STAGE_TEXT: Record<string, string> = { critical: 'text-red-400', warning: 'text-yellow-400', unknown: 'text-slate-400', ok: '' }
 
+// Argo CD's Sync and Health read as state badges, as on the application's own screen
+const STAGE_BADGE: Record<string, string> = { critical: 'badge-error', warning: 'badge-warning', unknown: 'badge-neutral', ok: 'badge-success' }
+
+function badgeOf(col: string, i: GitopsItem): string | null {
+  if (col === 'sync') return STAGE_BADGE[i.sync_stage ?? 'unknown']
+  if (col === 'health') return STAGE_BADGE[i.health_stage ?? 'unknown']
+  return null
+}
+
 function stageClass(col: string, i: GitopsItem): string {
   switch (col) {
     case 'sync': return STAGE_TEXT[i.sync_stage ?? 'unknown']
@@ -172,13 +181,13 @@ export default function GitopsPage() {
   const filtering = !!filters.search || Object.values(filters.chosen).some(Boolean)
 
   return (
-    <div className="flex h-[calc(100vh-4rem-var(--app-bar-h,0px))] flex-col gap-4 p-6" data-testid="gitops-page">
+    <div className="flex h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] flex-col gap-4" data-testid="gitops-page">
       <div className="page-head shrink-0 items-center">
-        <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
+        <h1 className="flex items-center gap-3 text-3xl font-semibold text-ink">
           <GitBranch aria-hidden className="h-7 w-7 text-slate-400" />
           {title}
         </h1>
-        <button type="button" onClick={refresh} disabled={refreshing} className="btn btn-primary flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={refresh} disabled={refreshing} className="btn btn-secondary flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50">
           <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           {tr('gitopsPage.refresh', 'Refresh')}
         </button>
@@ -187,13 +196,13 @@ export default function GitopsPage() {
       <RefreshFailure failure={refreshFailure ?? refetchFailure} />
 
       <div className="relative min-w-[min(100%,18rem)] shrink-0">
-        <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
           value={filters.search}
           onChange={(e) => { setFilters({ ...filters, search: e.target.value }); setPage(1) }}
           placeholder={tr('gitopsPage.search', 'Search by name, namespace or project...')}
-          className="h-12 w-full rounded-lg border border-control bg-slate-700 pl-10 pr-4 text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+          className="field w-full pl-10 pr-4"
         />
       </div>
 
@@ -213,7 +222,7 @@ export default function GitopsPage() {
       )}
 
       {noticeLines.length > 0 && (
-        <div role="status" data-testid="gitops-notice" className="shrink-0 space-y-1 rounded-lg border border-amber-700/50 bg-amber-900/20 px-4 py-3 text-sm text-amber-200">
+        <div role="status" data-testid="gitops-notice" className="callout callout-warning block shrink-0 space-y-1 px-4 py-3">
           {noticeLines.map((line) => (
             <p key={line.text} data-testid={line.testId} className="flex items-start gap-3">
               {line.icon === 'shield' ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />}
@@ -268,7 +277,7 @@ export default function GitopsPage() {
                           data-testid="gitops-argo-link"
                           aria-label={tr('gitopsPage.openInArgo', 'Open {{name}} in Argo CD', { name: i.name })}
                           onClick={(e) => e.stopPropagation()}
-                          className="shrink-0 text-slate-400 hover:text-ink"
+                          className="-m-[4px] inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-sm text-slate-400 hover:text-ink"
                         >
                           <ExternalLink aria-hidden className="h-4 w-4" />
                         </a>
@@ -277,7 +286,8 @@ export default function GitopsPage() {
                   </td>
                   {columns.map((c) => {
                     const text = c.cell(i, tr)
-                    return <td key={c.key} className={`px-4 py-3 font-mono text-xs ${stageClass(c.key, i)}`}><span className="block truncate" title={text}>{text}</span></td>
+                    const badge = text ? badgeOf(c.key, i) : null
+                    return <td key={c.key} className={`px-4 py-3 font-mono text-xs ${stageClass(c.key, i)}`}><span className={badge ? `badge ${badge}` : 'block truncate'} title={text}>{text}</span></td>
                   })}
                   <td className="col-low px-4 py-3 font-mono text-xs">{i.created_at ? formatAge(i.created_at) : ''}</td>
                 </tr>

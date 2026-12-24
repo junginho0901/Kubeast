@@ -62,8 +62,8 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
       <div className="flex flex-wrap gap-2">
-        <SummaryBadge label="Webhooks" value={webhooks.length} color={webhooks.length > 0 ? 'green' : 'default'} />
-        <SummaryBadge label="Type" value={dl(isMutating ? 'Mutating' : 'Validating')} color={isMutating ? 'amber' : 'green'} />
+        <SummaryBadge label="Webhooks" value={webhooks.length} />
+        <SummaryBadge label="Type" value={dl(isMutating ? 'Mutating' : 'Validating')} />
       </div>
 
       {/* Basic Info */}
@@ -105,7 +105,7 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
                 <p className="text-xs text-slate-400 mt-2 mb-1"><Tx>Match conditions</Tx></p>
                 <div className="space-y-1">
                   {wh.match_conditions.map((mc: any, mi: number) => (
-                    <div key={mi} data-detail-card="" className="border-b border-hairline py-2">
+                    <div key={mi} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
                       <p className="text-xs text-slate-300">{mc?.name || '-'}</p>
                       <p className="font-mono text-xs text-slate-200 break-all">{mc?.expression || '-'}</p>
                     </div>
@@ -130,7 +130,7 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
               <p className="text-xs text-slate-400 mb-1"><Tx>Resource types (apiGroup/resource)</Tx></p>
               <div className="flex flex-wrap gap-1.5">
                 {pagedAffected.map((s) => (
-                  <span key={s} data-detail-chip="" className="max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 font-mono text-xs text-slate-200">{s}</span>
+                  <span key={s} data-detail-chip="" className="value-chip break-all font-mono">{s}</span>
                 ))}
               </div>
               {affectedNav}
@@ -139,7 +139,7 @@ export default function WebhookConfigInfo({ name, kind }: Props) {
               <p className="text-xs text-slate-400 mb-1"><Tx>Operations</Tx></p>
               <div className="flex flex-wrap gap-1.5">
                 {operationsList.map((op) => (
-                  <span key={op} data-detail-chip="" className="max-w-full break-all rounded-lg border border-amber-700/60 bg-amber-900/20 px-2 py-0.5 text-xs text-amber-300">{op}</span>
+                  <span key={op} data-detail-chip="" className="value-chip break-all text-amber-300">{op}</span>
                 ))}
               </div>
             </div>

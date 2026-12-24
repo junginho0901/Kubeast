@@ -161,11 +161,11 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
     return { start: new Date(ok ? fromMs : Date.now() - 3_600_000).toISOString(), end: new Date(ok ? toMs : Date.now()).toISOString() }
   }
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1" data-testid="logs-panel">
+    <div className={`flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]${facetsOpen || drawerEl ? ' overflow-y-auto [&_[data-list-bounded]:is(ol)]:min-h-24' : ''}${facetsOpen && drawerEl ? ' [&_[data-testid=logs-facets]]:max-h-[3.9rem] [&_[data-testid=logs-facets]]:snap-y [&_[data-testid=logs-facets]]:snap-mandatory [&_[data-testid=logs-facets]>div]:flex [&_[data-testid=logs-facets]>div]:snap-start [&_[data-testid=logs-facets]>div]:gap-2 [&_[data-testid=logs-facets]>div>p]:shrink-0 [&_[data-testid=logs-facets]>div>p]:leading-6 [&_[data-testid=logs-drawer]]:max-h-[65%] [&_[data-list-bounded]:is(ol)]:!min-h-20' : ''}`} data-testid="logs-panel">
       {rows.length > 0 && screen.kind === 'lines' && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs" data-testid="logs-toolbar">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs [@container(max-height:7.5rem)]:hidden [@container(max-height:10rem)]:flex-nowrap [@container(max-height:10rem)]:overflow-x-auto [@container(max-height:10rem)]:[&>*]:shrink-0" data-testid="logs-toolbar">
           <DensityChips density={density} picks={picks} onPick={pick} />
-          <button type="button" className="rounded-sm border border-hairline px-1.5 py-0.5" aria-expanded={facetsOpen} data-testid="logs-facets-toggle" onClick={() => setFacetsOpen((v) => !v)}>
+          <button type="button" className="btn-row min-h-6 px-2 py-0.5" aria-expanded={facetsOpen} data-on={facetsOpen} data-testid="logs-facets-toggle" onClick={() => setFacetsOpen((v) => !v)}>
             {t('dashboards.logView.facets')}{picks.length > 0 ? ` (${picks.length})` : ''}
           </button>
           <input
@@ -175,7 +175,7 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
             onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) { e.preventDefault(); goFind(e.shiftKey ? -1 : 1) } }}
             placeholder={t('dashboards.logView.find')}
             aria-label={t('dashboards.logView.find')}
-            className="w-32 rounded-sm border border-hairline bg-slate-900 px-1.5 py-0.5 text-xs text-ink"
+            className="field h-auto min-h-6 w-32 px-2 py-0.5 text-xs"
             data-testid="logs-find"
           />
           {findQuery.trim() !== '' && (
@@ -183,15 +183,15 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
               <span role="status" className="text-slate-400" data-testid="logs-find-count">{t('dashboards.logView.findCount', { count: matches.length })}</span>
               {matches.length > 0 && (
                 <>
-                  <button type="button" className="rounded-sm border border-hairline px-1.5 py-0.5" data-testid="logs-find-prev" onClick={() => goFind(-1)}>{t('dashboards.logView.findPrev')}</button>
-                  <button type="button" className="rounded-sm border border-hairline px-1.5 py-0.5" data-testid="logs-find-next" onClick={() => goFind(1)}>{t('dashboards.logView.findNext')}</button>
+                  <button type="button" className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-find-prev" onClick={() => goFind(-1)}>{t('dashboards.logView.findPrev')}</button>
+                  <button type="button" className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-find-next" onClick={() => goFind(1)}>{t('dashboards.logView.findNext')}</button>
                 </>
               )}
             </>
           )}
           {cluster && patternsSelector && <PatternsOpen cluster={cluster} oneNamespace={patternsNamespace !== undefined} onOpen={() => setScreen({ kind: 'patterns' })} />}
           {only && (
-            <button type="button" className="rounded-sm border border-hairline px-1.5 py-0.5" data-testid="logs-tail-open" onClick={() => setScreen({ kind: 'tail', line: only })}>{t('dashboards.logView.follow')}</button>
+            <button type="button" className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-tail-open" onClick={() => setScreen({ kind: 'tail', line: only })}>{t('dashboards.logView.follow')}</button>
           )}
         </div>
       )}
@@ -200,7 +200,7 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
       {screen.kind === 'lines' && (
         <>
           {facetsOpen && <FacetsWithPins facets={facets} picks={picks} onPick={pick} onClear={() => setPicks([])} cluster={cluster} lines={rows.map((r) => r.line)} levels={levels} />}
-          {volume && volume.bars.some((b) => b.total > 0) && <VolumeBars volume={volume} readLines={held.length} onNarrow={onZoom} />}
+          {!(facetsOpen && drawerEl) && volume && volume.bars.some((b) => b.total > 0) && <div className="shrink-0 [@container(max-height:10rem)]:hidden"><VolumeBars volume={volume} readLines={held.length} onNarrow={onZoom} /></div>}
           {picks.length > 0 && view.length === 0 ? (
             <p className="text-xs text-slate-400" role="status" data-testid="logs-none-kept">{t('dashboards.logView.noneKept')}</p>
           ) : cluster && rows.length > 0 ? <LinkedLines {...list} cluster={cluster} /> : <Lines {...list} />}
@@ -210,12 +210,12 @@ export default function LogsPanel({ panel, result, cluster, lineLink, focusLine,
       {cut && <p className="text-xs text-slate-400">{t('dashboards.panel.logsTruncated', { count: held.length })}</p>}
       {cut && readOlder && screen.kind === 'lines' && status !== 'done' && status !== 'capped' && (
         <div className="flex shrink-0 items-center gap-2 text-xs text-slate-300">
-          <button type="button" disabled={status === 'loading'} onClick={loadOlder} data-testid="logs-older">{t(status === 'loading' ? 'dashboards.logView.olderLoading' : 'dashboards.logView.older')}</button>
+          <button type="button" disabled={status === 'loading'} onClick={loadOlder} className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-older">{t(status === 'loading' ? 'dashboards.logView.olderLoading' : 'dashboards.logView.older')}</button>
           {status === 'failed' && <span role="status" data-testid="logs-older-failed">{t('dashboards.logView.olderFailed')}</span>}
         </div>
       )}
       {status === 'capped' && <p className="text-xs text-slate-400" role="status" data-testid="logs-older-capped">{t('dashboards.logView.olderCapped', { count: held.length })}</p>}
-      {!cut && held.length > 0 && screen.kind === 'lines' && <p className="text-xs text-slate-400" data-testid="logs-end">{t('dashboards.panel.logsEnd', { count: held.length })}</p>}
+      {!cut && held.length > 0 && screen.kind === 'lines' && <p className="text-xs text-slate-400 [@container(max-height:10rem)]:hidden" data-testid="logs-end">{t('dashboards.panel.logsEnd', { count: held.length })}</p>}
     </div>
   )
 }
@@ -225,7 +225,7 @@ function PatternsOpen({ cluster, oneNamespace, onOpen }: { cluster: string; oneN
   const { t } = useTranslation()
   const grants = useQueryClient().getQueryData<Grants>(['me'])
   if (!oneNamespace && limitedOn(grants, cluster)) return null
-  return <button type="button" className="rounded-sm border border-hairline px-1.5 py-0.5" data-testid="logs-patterns-open" onClick={onOpen}>{t('dashboards.logView.patterns')}</button>
+  return <button type="button" className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-patterns-open" onClick={onOpen}>{t('dashboards.logView.patterns')}</button>
 }
 
 interface LinesProps {
@@ -398,7 +398,7 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
       )}
       <ol
         ref={host}
-        className={`min-h-0 flex-1 overflow-auto rounded-sm font-mono ${look.small ? 'text-[11px]' : 'text-xs'} leading-snug text-slate-100 focus-visible:outline-2 focus-visible:outline-primary-400`}
+        className={`min-h-0 flex-1 overflow-auto rounded-sm font-mono ${look.small ? 'text-[11px]' : 'text-xs'} leading-snug text-slate-100 focus-visible:outline-2 focus-visible:outline-(--ui-focus)`}
         data-list-bounded
         tabIndex={0}
         aria-label={t('dashboards.panel.logsKeys')}
@@ -418,7 +418,7 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
           return (
             <Fragment key={`${l.ts}-${i}`}>
             <li
-              className={`group/vrow flex gap-x-2 border-t border-l-2 border-hairline px-1 py-0.5 first:border-t-0 data-[marked=true]:bg-slate-700/60 data-[chosen=true]:bg-primary-900/50 data-[found=true]:border-l-primary-400${wrap ? ' flex-wrap' : ''}${windowed ? ' h-5 items-center overflow-hidden' : ''}`}
+              className={`group/vrow flex gap-x-2 border-t border-l-2 border-hairline px-1 py-0.5 first:border-t-0 data-[marked=true]:bg-slate-700/60 data-[chosen=true]:bg-primary-900/50 data-[found=true]:border-l-primary-400${wrap ? ' flex-wrap' : ''}${windowed ? ' h-[20px] items-center overflow-hidden' : ''}`}
               style={{ borderLeftColor: level === 'error' ? tokenColor('state-crit') : level === 'warn' ? tokenColor('state-warn') : 'transparent' }}
               data-testid="logs-panel-line"
               data-index={i}
@@ -453,7 +453,7 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
                 />
               </span>
               {onOpen && (
-                <button type="button" className="shrink-0 text-slate-400 hover:text-slate-100" aria-label={t('dashboards.logView.openLine')} aria-expanded={i === openAt} onClick={() => { setAt(i); onOpen(i === openAt ? null : i) }} data-testid="logs-panel-open">
+                <button type="button" className="-my-1 inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-sm text-slate-400 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-(--ui-focus)" aria-label={t('dashboards.logView.openLine')} aria-expanded={i === openAt} onClick={() => { setAt(i); onOpen(i === openAt ? null : i) }} data-testid="logs-panel-open">
                   <Info aria-hidden className="inline h-3 w-3" />
                 </button>
               )}
@@ -465,17 +465,17 @@ function Lines({ rows, levels, showTime, wrap, prettify, showLabels, lineLink, f
         {windowed && win.after > 0 && <li aria-hidden style={{ height: win.after }} />}
       </ol>
       {rows.length > 1 && (
-        <div className="flex shrink-0 items-center gap-2 text-xs text-slate-300" data-testid="logs-ends">
-          <button type="button" onClick={() => { setAt(0); host.current?.focus?.() }} data-testid="logs-first">{t('dashboards.logView.firstLine')}</button>
-          <button type="button" onClick={() => { setAt(rows.length - 1); host.current?.focus?.() }} data-testid="logs-last">{t('dashboards.logView.lastLine')}</button>
+        <div className="flex shrink-0 items-center gap-2 text-xs text-slate-300 [@container(max-height:7.5rem)]:hidden" data-testid="logs-ends">
+          <button type="button" onClick={() => { setAt(0); host.current?.focus?.() }} className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-first">{t('dashboards.logView.firstLine')}</button>
+          <button type="button" onClick={() => { setAt(rows.length - 1); host.current?.focus?.() }} className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-last">{t('dashboards.logView.lastLine')}</button>
           {chosen.size > 0 && <span role="status" data-testid="logs-chosen">{t('dashboards.logView.chosen', { count: chosen.size })}</span>}
         </div>
       )}
       {paged && (
         <nav className="flex shrink-0 items-center gap-2 text-xs text-slate-300" aria-label={t('dashboards.logView.pages')} data-testid="logs-pages">
-          <button type="button" disabled={pg.page === 0} onClick={() => setPage(pg.page - 1)} data-testid="logs-page-prev">{t('dashboards.logView.prev')}</button>
+          <button type="button" disabled={pg.page === 0} onClick={() => setPage(pg.page - 1)} className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-page-prev">{t('dashboards.logView.prev')}</button>
           <span>{t('dashboards.logView.pageOf', { page: pg.page + 1, pages: pg.pages })}</span>
-          <button type="button" disabled={pg.page >= pg.pages - 1} onClick={() => setPage(pg.page + 1)} data-testid="logs-page-next">{t('dashboards.logView.next')}</button>
+          <button type="button" disabled={pg.page >= pg.pages - 1} onClick={() => setPage(pg.page + 1)} className="btn-row min-h-6 px-2 py-0.5" data-testid="logs-page-next">{t('dashboards.logView.next')}</button>
         </nav>
       )}
     </>

@@ -53,7 +53,7 @@ export default function ResourcesTab({ namespace, name }: { namespace: string; n
   }
 
   return (
-    <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-xl border border-hairline">
+    <div ref={containerRef} className="card p-0! flex-1 min-h-0 flex flex-col overflow-hidden">
       <div ref={bodyRef} className="overflow-auto flex-1 min-h-0">
         <table className="w-full text-sm">
           <thead ref={theadRef} className="bg-slate-800 text-slate-300 text-left">

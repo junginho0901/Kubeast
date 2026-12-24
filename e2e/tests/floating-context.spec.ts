@@ -116,7 +116,7 @@ test.describe('floating chat screen data', () => {
   test('over a modal the floating chat is in front; Escape in it closes only the chat and Tab stays in it', async ({ page }) => {
     const sent = await captureFloating(page)
     await page.goto('/?cluster=self')
-    await page.locator('button.card').first().click()
+    await page.getByTestId('stat-namespaces').click()
     const modal = page.locator('div.fixed.inset-0.bg-black\\/50').first()
     await expect(modal).toBeVisible()
 
@@ -248,7 +248,7 @@ test.describe('floating chat — windows and admin screens', () => {
   test('a window that shows information sends what it shows as the top layer', async ({ page }) => {
     const sent = await captureFloating(page)
     await page.goto('/?cluster=self')
-    await page.locator('button.card').filter({ hasText: /^Namespaces\d+$/ }).click()
+    await page.getByTestId('stat-namespaces').filter({ hasText: /^Namespaces\d+$/ }).click()
     await expect.poll(async () => top(await ask(page, sent))?.source).toBe('ResourceModal')
     const list = top(sent[sent.length - 1])
     const names = (list.data?.visible_items as Array<{ kind: string; name: string }>).map((i) => `${i.kind}/${i.name}`)

@@ -5,7 +5,7 @@ import CustomDropdown from '@/components/CustomDropdown'
 import { failureText } from '@/utils/failureText'
 import { IMAGE_MAX_LENGTH, MAX_REPLICAS, imageProblem, isPaused, parseReplicas, specReplicas, templateContainers, type WorkloadAction } from './workloadActions'
 
-const inputClass = 'h-10 w-full rounded-lg border border-control bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-50'
+const inputClass = 'field h-9 w-full font-mono'
 
 export interface WorkloadActionBodyProps {
   action: WorkloadAction
@@ -58,11 +58,11 @@ export function WorkloadActionBody(p: WorkloadActionBodyProps) {
       <p className="text-sm text-slate-300 [overflow-wrap:anywhere]">{what}</p>
 
       {p.argoApp && (p.blocked ? (
-        <p className="text-sm text-amber-300 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg [overflow-wrap:anywhere]" data-testid="workload-action-argo-blocked">
+        <p className="callout callout-warning [overflow-wrap:anywhere]" data-testid="workload-action-argo-blocked">
           {tr('common.gitops.blocked', 'Managed by Argo CD — change it in Git. Writes from the console are refused.')}
         </p>
       ) : (
-        <p className="text-sm text-amber-300 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg [overflow-wrap:anywhere]" data-testid="workload-action-argo-warn">
+        <p className="callout callout-warning [overflow-wrap:anywhere]" data-testid="workload-action-argo-warn">
           {tr('common.gitops.confirm', 'Argo CD application "{{app}}" manages this object; a change made here is reverted on the next sync. Change it in Git instead. Continue anyway?', { app: p.argoApp })}
         </p>
       ))}
@@ -82,7 +82,7 @@ export function WorkloadActionBody(p: WorkloadActionBodyProps) {
       ) : p.action === 'scale' ? (
         <div className="space-y-1">
           {p.hpaName && (
-            <p className="mb-2 text-sm text-amber-300 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg [overflow-wrap:anywhere]" data-testid="workload-action-hpa">
+            <p className="callout callout-warning mb-2 [overflow-wrap:anywhere]" data-testid="workload-action-hpa">
               {tr('workloadActions.scale.hpa', 'HPA {{hpa}} scales this {{kind}} and may soon set its replicas back.', { hpa: p.hpaName, kind: p.kind })}
             </p>
           )}

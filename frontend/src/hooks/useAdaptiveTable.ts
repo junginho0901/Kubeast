@@ -72,6 +72,8 @@ function useScrollMoreHint(body: HTMLElement | null, recalculationKey?: string |
       const more = body.scrollWidth - body.clientWidth
       const left = body.scrollLeft > 1
       const right = more - body.scrollLeft > 1
+      // what a row that spans the table leaves out on its right, so its words sit in the box (index.css)
+      body.style.setProperty('--table-overflow', `${Math.max(0, more)}px`)
       const value = left && right ? 'both' : right ? 'right' : left ? 'left' : ''
       if (value) body.setAttribute('data-scroll-more', value)
       else body.removeAttribute('data-scroll-more')
@@ -106,6 +108,7 @@ function useScrollMoreHint(body: HTMLElement | null, recalculationKey?: string |
       hideObserver?.disconnect()
       body.removeAttribute('data-scroll-more')
       body.removeAttribute('data-fold')
+      body.style.removeProperty('--table-overflow')
     }
   }, [body, recalculationKey])
 }

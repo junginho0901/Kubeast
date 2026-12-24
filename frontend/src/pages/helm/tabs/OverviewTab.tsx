@@ -33,7 +33,7 @@ export default function OverviewTab({ detail }: { detail: HelmReleaseDetail }) {
   const countRow = (label: string, pending: boolean, value: number) => (
     <div className="flex min-w-0 flex-col gap-1 border-b border-slate-700/50 px-1 py-3">
       <span className="text-xs text-slate-400">{label}</span>
-      <span className="text-lg font-semibold tabular-nums text-ink">{pending ? '…' : value}</span>
+      <span className="text-sm font-semibold tabular-nums text-ink">{pending ? '…' : value}</span>
     </div>
   )
 

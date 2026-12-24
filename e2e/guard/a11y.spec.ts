@@ -28,7 +28,20 @@ import { BASE, CLUSTER, DRAWER, DRAWERS, ROLES, SIDEBAR, applyFixtures, drawerTa
 // exempt file does not name, baseline or not. E2E_A11Y_OUT=<dir> keeps the tables. Without a baseline file it reports.
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-const MODES = ['default', 'dark', 'light', 'hc'] as const
+const MODES = ['default', 'dark', 'light', 'hc', 'carrot', 'carrot-dark', 'green', 'green-dark'] as const
+// A mode with a point colour is light or dark on <html data-color-mode>. It has no baseline of its own: what the
+// baseline holds for its ground's screen is held for it, so only what the point colour adds is new.
+const GROUND: Record<string, string> = { carrot: 'light', 'carrot-dark': 'dark', green: 'light', 'green-dark': 'dark' }
+const groundId = (id: string) => id.replace(/^[a-z-]+(?= · )/, (m) => GROUND[m] ?? m)
+const isPointMode = (id: string) => GROUND[id.split(' · ')[0]] !== undefined
+// The one text under 4.5:1 that is let through (DESIGN.md "Point colours"): Carrot primary button, white words.
+const CARROT_FILLS = ['#ff6600', '#e14d00']
+const isCarrotPrimaryWhite = async (page: Page, mode: string, n: { target: unknown; any?: { data?: unknown }[] }) => {
+  const d = (n.any?.[0]?.data ?? {}) as { fgColor?: string; bgColor?: string; fontSize?: string }
+  if (!mode.startsWith('carrot') || d.fgColor !== '#ffffff' || !CARROT_FILLS.includes(d.bgColor ?? '')) return false
+  if (!(Number(/\(([\d.]+)px\)/.exec(d.fontSize ?? '')?.[1]) > 12)) return false
+  return page.evaluate((sel) => !!document.querySelector(sel)?.closest('.btn-primary'), String((n.target as string[]).at(-1)))
+}
 const CONTRAST_RULES = ['color-contrast', 'color-contrast-enhanced', 'link-in-text-block']
 const VIEWPORT = { width: 1440, height: 900 }
 const AT_ONCE = 2
@@ -102,7 +115,7 @@ async function open(page: Page, job: Job): Promise<void> {
   if (job.drawer) await page.locator(DRAWER).last().waitFor({ state: 'visible', timeout: 20_000 })
   await quiet(page, t, 500)
   const mode = await page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
-  if (mode !== job.mode) throw new Error(`the page is in ${mode}, not ${job.mode}`)
+  if (mode !== (GROUND[job.mode] ?? job.mode)) throw new Error(`the page is in ${mode}, not ${job.mode}`)
 }
 
 // In the page: every control on screen, how far a click from its centre still lands on it each way. Self-contained.
@@ -220,7 +233,7 @@ async function look(context: BrowserContext, job: Job): Promise<Screen> {
       throw new Error('color-contrast-enhanced did not run')
     }
     const nodes: { kind: 'violation' | 'incomplete'; rule: string; impact: string; target: string | null; extra: string }[] = []
-    for (const v of axe.violations) for (const n of v.nodes) nodes.push({ kind: 'violation', rule: v.id, impact: n.impact ?? '', target: lastSelector(n.target), extra: '' })
+    for (const v of axe.violations) for (const n of v.nodes) if (!(v.id === 'color-contrast' && await isCarrotPrimaryWhite(page, job.mode, n))) nodes.push({ kind: 'violation', rule: v.id, impact: n.impact ?? '', target: lastSelector(n.target), extra: '' })
     // High contrast is held to SC 1.4.6 (7:1, large text 4.5:1): axe's enhanced rule is outside the A and AA tags
     if (job.mode === 'hc') {
       const enhanced = await new AxeBuilder({ page }).withRules(['color-contrast-enhanced']).analyze()
@@ -342,12 +355,12 @@ test.describe('accessibility — WCAG 2.2 A and AA by axe-core, and the size of 
       const fresh: string[] = []
       const gone: string[] = []
       for (const s of rows) {
-        const held = new Set(baseline?.screens[s.id] ?? [])
+        const held = new Set(baseline?.screens[groundId(s.id)] ?? [])
         // high contrast has no baseline: it is held to an empty list
         const holds = (f: Finding) => (s.id.startsWith('contrast · ') ? false : held.has(line(f)))
         for (const f of s.found) if ((baseline || s.id.startsWith('contrast · ')) && !holds(f) && !named(s.id, f)) fresh.push(`${s.id}: ${line(f)} (${f.extra})`)
         const now = new Set(s.found.map(line))
-        for (const k of held) if (!now.has(k)) gone.push(`${s.id}: ${k}`)
+        for (const k of held) if (!isPointMode(s.id) && !now.has(k)) gone.push(`${s.id}: ${k}`)
       }
       const hitsLeft = rows.flatMap((s) => s.found.filter((f) => f.check.startsWith('hit-') && !named(s.id, f)).map((f) => `${s.id}: ${line(f)} (${f.extra})`))
       const text = report(rows, fresh, gone, failed)
@@ -361,7 +374,7 @@ test.describe('accessibility — WCAG 2.2 A and AA by axe-core, and the size of 
       console.log(text.split('\n')[0])
       if (WRITE) {
         const made = { at: new Date().toISOString(), build: process.env.E2E_A11Y_BUILD || '', axe: 'tags ' + TAGS.join(' '), playwright: test.info().config.version }
-        const screens = Object.fromEntries(rows.filter((s) => !s.id.startsWith('contrast · ')).map((s) => [s.id, s.found.map(line).sort()]))
+        const screens = Object.fromEntries(rows.filter((s) => !s.id.startsWith('contrast · ') && !isPointMode(s.id)).map((s) => [s.id, s.found.map(line).sort()]))
         fs.writeFileSync(BASELINE_FILE, JSON.stringify({ made, screens } satisfies Baseline, null, 1) + '\n')
         expect(fs.existsSync(BASELINE_FILE), 'the baseline was written').toBe(true)
       }

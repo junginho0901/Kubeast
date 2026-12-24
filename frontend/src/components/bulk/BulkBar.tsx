@@ -29,7 +29,7 @@ export function BulkBar({ count, buttons, onAction, onClear, offScreen = 0 }: Pr
   const { t } = useTranslation()
   const full = count >= BULK_MAX
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-2 shrink-0 text-sm" data-testid="bulk-bar">
+    <div className="-my-2 flex min-h-8 flex-wrap items-center gap-2 shrink-0 text-sm" data-testid="bulk-bar">
       {count > 0 && (
         <>
           <span className="font-medium text-ink tabular-nums" role="status">

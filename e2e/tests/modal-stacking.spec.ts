@@ -11,8 +11,8 @@ test.describe('modal stacking — detail drawer over list modal', () => {
     await page.waitForLoadState('domcontentloaded')
 
     // Open a resource list modal from a dashboard stat card.
-    await page.locator('button.card').first().waitFor({ timeout: 20000 })
-    await page.locator('button.card').first().click()
+    await page.getByTestId('stat-namespaces').waitFor({ timeout: 20000 })
+    await page.getByTestId('stat-namespaces').click()
 
     // Scope to the open list modal (the ModalOverlay) and click its first
     // resource row → openDetail() mounts the ResourceDetailDrawer.

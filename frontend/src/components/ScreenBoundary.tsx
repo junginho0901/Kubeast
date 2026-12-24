@@ -34,14 +34,14 @@ function Failure({ place, error, onRetry, onDismiss }: { place: Place; error: un
   )
   if (place === 'drawer') {
     return (
-      <div role="alert" data-testid="screen-boundary-drawer" className="fixed inset-y-0 right-0 z-50 w-full max-w-[740px] bg-slate-900 border-l border-hairline p-6 shadow-2xl">
+      <div role="alert" data-testid="screen-boundary-drawer" className="fixed inset-y-0 right-0 z-50 w-full max-w-[740px] side-panel rounded-l-2xl p-6">
         {body}
       </div>
     )
   }
   if (place === 'chat') {
     return (
-      <div role="alert" data-testid="screen-boundary-chat" className="fixed bottom-6 right-6 z-1300 w-[min(92vw,440px)] rounded-xl bg-slate-900 border border-hairline p-4 shadow-xl">
+      <div role="alert" data-testid="screen-boundary-chat" className="fixed bottom-6 right-6 z-1300 w-[min(92vw,440px)] dialog p-4">
         {body}
       </div>
     )

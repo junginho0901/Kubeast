@@ -199,7 +199,7 @@ subjects:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('roleBindingsPage.title', 'RoleBindings')}</h1>
@@ -212,7 +212,7 @@ subjects:
               {tr('roleBindingsPage.create', 'Create RoleBinding')}
             </button>
           )}
-          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('roleBindingsPage.refreshTitle', 'Force refresh')} className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('roleBindingsPage.refreshTitle', 'Force refresh')} className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('roleBindingsPage.refresh', 'Refresh')}
           </button>
@@ -224,8 +224,8 @@ subjects:
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 shrink-0">
         <div className="xl:col-span-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-            <input type="text" placeholder={tr('roleBindingsPage.searchPlaceholder', 'Search by name, namespace, or role ref...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input type="text" placeholder={tr('roleBindingsPage.searchPlaceholder', 'Search by name, namespace, or role ref...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field w-full pl-10 pr-4" />
           </div>
         </div>
         <NamespacePicker
@@ -233,15 +233,15 @@ subjects:
           selected={selectedNamespaces}
           onChange={setSelectedNamespace}
           allLabel={tr('roleBindingsPage.allNamespaces', 'All namespaces')}
-          heightClass="h-12"
+          heightClass="h-9"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelClass]) => (
-          <div key={label} className={`rounded-lg border px-4 py-3 ${boxClass}`}>
-            <p className={`text-xs leading-4 break-words ${labelClass}`}>{label}</p>
-            <p className="text-lg text-ink font-semibold mt-1">{value}</p>
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <div key={label} className="stat">
+            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
+            <p className="stat-value">{value}</p>
           </div>
         ))}
       </div>

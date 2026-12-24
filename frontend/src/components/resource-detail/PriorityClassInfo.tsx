@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { AlertTriangle } from 'lucide-react'
 import { api, type PriorityClassInfo as PriorityClassRow } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
 import { useKubeWatchList } from '@/services/useKubeWatchList'
@@ -84,9 +85,9 @@ export default function PriorityClassInfo({ name }: Props) {
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
       {/* Summary Badges */}
       <div className="flex flex-wrap gap-2">
-        <SummaryBadge label="Value" value={value} color={value > 0 ? 'green' : 'default'} />
+        <SummaryBadge label="Value" value={value} />
         <SummaryText label="Global default" value={globalDefault ? 'Yes' : 'No'} />
-        <SummaryBadge label="Preemption" value={preemption} color={preemption === 'PreemptLowerPriority' ? 'green' : 'default'} />
+        <SummaryBadge label="Preemption" value={preemption} />
       </div>
 
       {/* Basic Info */}
@@ -109,13 +110,14 @@ export default function PriorityClassInfo({ name }: Props) {
 
       {collidingGlobalDefaults.length > 0 && (
         <InfoSection title="Global default conflict">
-          <div data-detail-card="" className="rounded-lg border border-amber-700/50 bg-amber-900/20 p-2 space-y-1.5">
+          <div data-detail-card="" className="callout callout-warning flex-col gap-1.5 p-2 text-xs">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200">
-              <span>⚠ <Tx text="Multiple globalDefault PriorityClasses ({{n}}) — only one is honored" values={{ n: collidingGlobalDefaults.length + 1 }} /></span>
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span><Tx text="Multiple globalDefault PriorityClasses ({{n}}) — only one is honored" values={{ n: collidingGlobalDefaults.length + 1 }} /></span>
             </div>
             <div className="flex flex-wrap gap-1">
               {[{ name } as { name: string }, ...collidingGlobalDefaults].map((pc) => (
-                <span key={pc.name} data-detail-chip="" className={`inline-flex max-w-full break-all rounded-lg border px-1.5 py-0.5 text-xs font-mono ${pc.name === name ? 'border-amber-500/60 bg-amber-800/30 text-amber-200' : 'border-slate-700 bg-slate-800 text-slate-200'}`}>
+                <span key={pc.name} data-detail-chip="" className={`value-chip break-all font-mono ${pc.name === name ? 'font-bold text-amber-300' : ''}`}>
                   {pc.name}
                 </span>
               ))}

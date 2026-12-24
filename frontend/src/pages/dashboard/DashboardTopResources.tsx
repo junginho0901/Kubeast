@@ -31,7 +31,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
       {/* Top 파드 */}
       <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-baseline gap-2 mb-4">
           <h2 className="text-lg font-semibold text-ink">
             {tr('dashboard.topPods.title', 'Top 5 pods by resource usage')}
           </h2>
@@ -75,7 +75,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                 type="button"
                 key={`${pod.namespace}-${pod.name}`}
                 onClick={() => openDetail({ kind: 'Pod', name: pod.name, namespace: pod.namespace })}
-                className="w-full text-left px-2 py-3 rounded-md hover:bg-slate-700/50 transition-colors cursor-pointer"
+                className="list-row block px-2 py-3 cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   <span className="w-5 shrink-0 text-sm text-slate-500 tabular-nums">#{index + 1}</span>
@@ -121,7 +121,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
 
       {/* Top Node */}
       <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-baseline gap-2 mb-4">
           <h2 className="text-lg font-semibold text-ink">
             {tr('dashboard.topNodes.title', 'Top 3 nodes by resource usage')}
           </h2>
@@ -140,8 +140,8 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                   </div>
                 </div>
                 <div className="space-y-2 pl-8">
-                  <div className="w-full h-2 bg-slate-700 rounded-full" />
-                  <div className="w-full h-2 bg-slate-700 rounded-full" />
+                  <div className="progress w-full h-2" />
+                  <div className="progress w-full h-2" />
                 </div>
               </div>
             ))}
@@ -173,7 +173,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                   type="button"
                   key={node.name}
                   onClick={() => openDetail({ kind: 'Node', name: node.name })}
-                  className="w-full text-left space-y-3 p-2 -m-2 rounded-lg hover:bg-slate-700/50 transition-colors cursor-pointer"
+                  className="list-row block space-y-3 p-2 -m-2 cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <span className="w-5 shrink-0 text-sm text-slate-500 tabular-nums">#{index + 1}</span>
@@ -197,7 +197,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                         {node.cpu_percent}
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+                    <div className="progress w-full h-2">
                       <div
                         className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${cpuPercent >= 80
                             ? 'bg-red-500'
@@ -221,7 +221,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
                         {node.memory_percent}
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+                    <div className="progress w-full h-2">
                       <div
                         className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${memoryPercent >= 80
                             ? 'bg-red-500'

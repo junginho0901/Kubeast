@@ -120,7 +120,7 @@ function Plot({ children, yTop, yBottom, xLeft, xRight, label, testId, onPlotCli
         <span>{xRight}</span>
       </div>
       {hover && !probe?.hideTip && (
-        <div className="pointer-events-none fixed z-50 max-w-xs whitespace-pre-line rounded-md border border-solid border-hairline bg-slate-800 px-2 py-1 text-xs text-ink shadow-sm" style={{ left: hover.x + 12, top: hover.y + 12 }} role="tooltip" data-testid="xy-probe-tip">
+        <div className="pointer-events-none fixed z-50 max-w-xs whitespace-pre-line hovercard" style={{ left: hover.x + 12, top: hover.y + 12 }} role="tooltip" data-testid="xy-probe-tip">
           {(() => { const d = probe?.describe(hover.p); return d?.tip ?? d?.label })()}
         </div>
       )}

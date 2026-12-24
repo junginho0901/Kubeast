@@ -214,7 +214,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('referenceGrantsPage.title', 'ReferenceGrants')}</h1>
@@ -236,7 +236,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('referenceGrantsPage.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('referenceGrantsPage.refresh', 'Refresh')}
@@ -258,21 +258,21 @@ spec:
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('referenceGrantsPage.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.total}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{tr('referenceGrantsPage.stats.total', 'Total')}</p>
+          <p className="stat-value">{cards.total}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('referenceGrantsPage.stats.withFrom', 'With from')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.withFrom}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{tr('referenceGrantsPage.stats.withFrom', 'With from')}</p>
+          <p className="stat-value">{cards.withFrom}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('referenceGrantsPage.stats.withTo', 'With to')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.withTo}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{tr('referenceGrantsPage.stats.withTo', 'With to')}</p>
+          <p className="stat-value">{cards.withTo}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-300">{tr('referenceGrantsPage.stats.withLabels', 'With labels')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.withLabels}</p>
+        <div className="stat">
+          <p className="stat-label break-words text-slate-300!">{tr('referenceGrantsPage.stats.withLabels', 'With labels')}</p>
+          <p className="stat-value">{cards.withLabels}</p>
         </div>
       </div>
 

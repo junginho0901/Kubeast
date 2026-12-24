@@ -131,7 +131,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
     <div className="mx-auto w-full max-w-3xl space-y-8">
       {/* header */}
       <div className="space-y-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/40 px-3 py-1 text-xs text-slate-300">
+        <div className="badge badge-neutral gap-2">
           <Bot className="h-3.5 w-3.5 text-primary-400" />
           {tr('setup.ai.badge', 'AI configuration')}
         </div>
@@ -151,30 +151,27 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
             type="button"
             onClick={() => handleProviderChange(p.id)}
             data-testid={`setup-provider-${p.id}`}
-            className={`rounded-2xl border px-4 py-4 text-left transition ${
-              selectedProvider === p.id
-                ? 'border-primary-500/60 bg-primary-500/10'
-                : 'border-slate-800 bg-slate-900/40 hover:border-slate-700'
-            } ${unavailable[p.id] ? 'opacity-50' : ''}`}
+            data-chosen={selectedProvider === p.id}
+            className="choice-card p-4 text-left"
           >
-            <div className="flex items-center gap-2 text-sm font-semibold">
+            <div className={`flex items-center gap-2 text-sm font-semibold ${unavailable[p.id] ? (selectedProvider === p.id ? 'text-slate-200' : 'text-slate-400') : ''}`}>
               <span className="text-lg">{p.icon}</span>
               {providerLabel(p, tr)}
             </div>
             {unavailable[p.id] && (
-              <div className="mt-1 text-[10px] text-slate-400">{tr('admin.aiModels.providerNotSetUp', 'Not set up')}</div>
+              <div className={`mt-1 text-[10px] ${selectedProvider === p.id ? 'text-slate-200' : 'text-slate-400'}`}>{tr('admin.aiModels.providerNotSetUp', 'Not set up')}</div>
             )}
           </button>
         ))}
       </div>
 
       {/* model config fields */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
+      <div className="card space-y-4">
         {currentProviderDef.id === 'claude-code' && <ClaudeSubscriptionNotice unavailableReason={unavailableReason} />}
         {/* model selector — 2-tier dropdown */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-semibold text-slate-400">
+          <div className="flex items-center justify-between">
+            <label className="field-label">
               {tr('setup.ai.model', 'Model')}
             </label>
             {currentProviderDef.models.length > 0 && (
@@ -186,7 +183,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
                     setAiModel(getDefaultModel(currentProviderDef.id))
                   }
                 }}
-                className="text-[10px] text-slate-500 hover:text-primary-400 transition"
+                className="min-h-6 text-xs link-button text-slate-500"
               >
                 {aiCustomModel ? tr('admin.aiModels.selectFromList', '← Select from list') : tr('admin.aiModels.customModel', 'Custom model name →')}
               </button>
@@ -205,7 +202,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
               value={aiModel}
               onChange={(e) => setAiModel(e.target.value)}
               placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+              className="field login-field w-full"
             />
           )}
           {currentProviderDef.modelHintKey && (
@@ -218,7 +215,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
           const md = currentProviderDef.models.find((m) => m.name === aiModel)
           if (md && !md.functionCalling) {
             return (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex items-center gap-2">
+              <div className="callout callout-warning text-xs flex items-center gap-2">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                 {tr('setup.ai.noToolCalling', 'This model does not support tool/function calling. AI assistant features may be limited.')}
               </div>
@@ -230,7 +227,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
         {/* API Key */}
         {currentProviderDef.needsApiKey && (
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">
+            <label className="field-label">
               {tr('setup.ai.apiKey', 'API key env var')}
             </label>
             <input
@@ -240,7 +237,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
               placeholder={keyVariablePlaceholder(currentProviderDef)}
               spellCheck={false}
               data-testid="setup-key-env"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 font-mono text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+              className="field login-field w-full font-mono"
             />
             {keyEnvMissing && (
               <p role="alert" data-testid="setup-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
@@ -261,7 +258,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
         {/* Base URL */}
         {currentProviderDef.needsBaseUrl && (
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">
+            <label className="field-label">
               {tr('setup.ai.baseUrl', 'Base URL')}
             </label>
             <input
@@ -270,7 +267,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
               onChange={(e) => setAiBaseUrl(e.target.value)}
               placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
               data-testid="setup-base-url"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+              className="field login-field w-full"
             />
             <UrlFieldProblem problem={baseUrlProblem} testId="setup-base-url-problem" />
             {currentProviderDef.baseUrlHintKey && (
@@ -286,7 +283,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
             onClick={handleTestConnection}
             disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
             title={unavailableReason ?? undefined}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-600 disabled:opacity-50"
+            className="btn-row inline-flex items-center gap-1.5"
           >
             {aiTesting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -320,7 +317,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
 
       {/* error */}
       {aiError && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <div className="callout callout-critical text-xs block">
           {aiError}
         </div>
       )}
@@ -330,7 +327,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
         <button
           type="button"
           onClick={handleSkipAi}
-          className="text-xs text-slate-500 hover:text-slate-300 transition"
+          className="min-h-6 link-button text-xs text-slate-500"
         >
           {tr('setup.ai.skip', 'Skip — use defaults')}
         </button>
@@ -340,7 +337,7 @@ export default function SetupAIModelPage({ navigatingRef, tr }: SetupAIModelPage
           onClick={handleSaveModel}
           disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
           title={unavailableReason ?? undefined}
-          className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover-shade disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn btn-primary"
         >
           {aiSaving ? (
             <span className="flex items-center gap-1.5">

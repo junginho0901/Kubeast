@@ -274,7 +274,7 @@ function SectionGrid(p: SectionGridProps) {
             return (
               <div
                 key={item.panel}
-                className={`group/box @container relative min-w-0 rounded-xl ${active ? 'dash-edit-held outline-2 outline-offset-2 outline-dashed outline-primary-400' : ''}`}
+                className={`group/box @container dash-edit-box relative min-w-0 ${active ? 'dash-edit-held' : ''}`}
                 style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` } as CSSProperties}
                 data-testid="layout-box"
                 data-panel={item.panel}
@@ -282,14 +282,14 @@ function SectionGrid(p: SectionGridProps) {
               >
                 {p.renderBody(item.panel)}
                 {/* the tools sit over the panel's own header, whole (its title line is 38px: 6px above, 32px of line), so the title shows once, on the bar; the panel under them is read as it is, while it is held, dragged or resized only an outline moves */}
-                <div className="absolute inset-x-0 top-0 z-10 flex h-[38px] items-center gap-1 rounded-t-xl border-b border-control bg-slate-800 px-1.5 shadow-md">
+                <div className="dash-edit-bar absolute inset-x-0 top-0 z-10 flex h-[38px] items-center gap-1 px-1.5">
                   <button
                     ref={(el) => p.handleRef(item.panel, el)}
                     type="button"
                     aria-label={t('dashboards.edit.move.button', { title: name })}
                     aria-pressed={held}
                     aria-describedby={p.hintId}
-                    className={`${iconButtonClass} cursor-grab touch-none active:cursor-grabbing aria-pressed:bg-slate-700 aria-pressed:text-ink`}
+                    className={`${iconButtonClass} cursor-grab touch-none active:cursor-grabbing`}
                     onKeyDown={(e) => p.onKey(item.panel, e)}
                     onClick={(e) => p.onClick(item.panel, e)}
                     onBlur={() => p.onBlur(item.panel)}
@@ -306,7 +306,7 @@ function SectionGrid(p: SectionGridProps) {
                     <Pencil aria-hidden className="h-3.5 w-3.5" />
                   </button>
                   {/* in a narrow panel the other tools drop to a strip under the bar, shown while the panel is hovered or holds focus, so the title keeps its room */}
-                  <div className="contents @max-[16rem]:absolute @max-[16rem]:inset-x-0 @max-[16rem]:top-[38px] @max-[16rem]:flex @max-[16rem]:items-center @max-[16rem]:justify-end @max-[16rem]:gap-1 @max-[16rem]:rounded-b-lg @max-[16rem]:border-b @max-[16rem]:border-control @max-[16rem]:bg-slate-800 @max-[16rem]:px-1.5 @max-[16rem]:py-0.5 @max-[16rem]:opacity-0 @max-[16rem]:shadow-md @max-[16rem]:group-hover/box:opacity-100 @max-[16rem]:group-focus-within/box:opacity-100 @max-[16rem]:[@media(hover:none)]:opacity-100" data-testid="layout-more-tools">
+                  <div className="contents @max-[16rem]:absolute @max-[16rem]:inset-x-0 @max-[16rem]:top-[38px] @max-[16rem]:flex @max-[16rem]:items-center @max-[16rem]:justify-end @max-[16rem]:gap-1 dash-edit-tools @max-[16rem]:px-1.5 @max-[16rem]:py-0.5 @max-[16rem]:opacity-0 @max-[16rem]:group-hover/box:opacity-100 @max-[16rem]:group-focus-within/box:opacity-100 @max-[16rem]:[@media(hover:none)]:opacity-100" data-testid="layout-more-tools">
                     <button type="button" className={iconButtonClass} aria-label={t('dashboards.edit.live.fillRow', { title: name })} title={t('dashboards.edit.live.fillRowTip')} onClick={() => p.onFill(item.panel)} data-testid="layout-fill-row">
                       <Columns3 aria-hidden className="h-3.5 w-3.5" />
                     </button>
@@ -323,7 +323,7 @@ function SectionGrid(p: SectionGridProps) {
                 </div>
                 <div
                   aria-hidden
-                  className="dash-edit-resize absolute bottom-0 right-0 z-10 h-4 w-4 cursor-se-resize touch-none border-b-2 border-r-2 border-slate-400"
+                  className="dash-edit-resize absolute bottom-1 right-1 z-10 h-4 w-4 cursor-se-resize touch-none border-b-2 border-r-2"
                   onPointerDown={(e) => p.onPointerDown(item.panel, 'resize', e)}
                   onPointerMove={p.onPointerMove}
                   onPointerUp={p.onPointerUp}
@@ -336,7 +336,7 @@ function SectionGrid(p: SectionGridProps) {
           return (
             <div
               key={item.panel}
-              className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-slate-800 ${active ? 'dash-edit-held border-primary-400 outline-2 outline-offset-2 outline-dashed outline-primary-400' : 'border-hairline'}`}
+              className={`card relative flex min-w-0 flex-col overflow-hidden p-0! ${active ? 'dash-edit-held' : ''}`}
               style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` } as CSSProperties}
               data-testid="layout-box"
               data-panel={item.panel}
@@ -349,7 +349,7 @@ function SectionGrid(p: SectionGridProps) {
                   aria-label={t('dashboards.edit.move.button', { title: name })}
                   aria-pressed={held}
                   aria-describedby={p.hintId}
-                  className={`${iconButtonClass} cursor-grab touch-none active:cursor-grabbing aria-pressed:bg-slate-700 aria-pressed:text-ink`}
+                  className={`${iconButtonClass} cursor-grab touch-none active:cursor-grabbing`}
                   onKeyDown={(e) => p.onKey(item.panel, e)}
                   onClick={(e) => p.onClick(item.panel, e)}
                   onBlur={() => p.onBlur(item.panel)}
@@ -375,11 +375,11 @@ function SectionGrid(p: SectionGridProps) {
               <p className="truncate px-2.5 text-xs text-slate-400">
                 {panel?.kind ?? '-'} · {t('dashboards.edit.layout.size', { col: item.x + 1, line: item.y + 1, w: item.w, h: item.h })}
               </p>
-              {held && <p className="px-2.5 text-xs font-medium text-primary-400">{t('dashboards.edit.move.holding')}</p>}
+              {held && <p className="px-2.5 text-xs font-medium text-ink">{t('dashboards.edit.move.holding')}</p>}
               {/* the pointer's resize corner; the keyboard resizes with Shift and the arrows on the move button */}
               <div
                 aria-hidden
-                className="dash-edit-resize absolute bottom-0 right-0 h-4 w-4 cursor-se-resize touch-none border-b-2 border-r-2 border-slate-500"
+                className="dash-edit-resize absolute bottom-1 right-1 h-4 w-4 cursor-se-resize touch-none border-b-2 border-r-2 before:absolute before:-inset-[6px] before:content-['']"
                 onPointerDown={(e) => p.onPointerDown(item.panel, 'resize', e)}
                 onPointerMove={p.onPointerMove}
                 onPointerUp={p.onPointerUp}
@@ -393,7 +393,7 @@ function SectionGrid(p: SectionGridProps) {
           <div
             key={`ghost-${g.panel}`}
             aria-hidden
-            className={`dash-edit-ghost pointer-events-none z-20 rounded-xl border-2 border-dashed ${g.panel === p.dragging || g.panel === p.held ? 'border-primary-400 bg-primary-400/15' : 'border-slate-400'}`}
+            className={`dash-edit-ghost pointer-events-none z-20 ${g.panel === p.dragging || g.panel === p.held ? 'dash-edit-ghost-own' : ''}`}
             style={{ gridColumn: `${g.x + 1} / span ${g.w}`, gridRow: `${g.y + 1} / span ${g.h}` } as CSSProperties}
             data-testid="layout-ghost"
             data-panel={g.panel}

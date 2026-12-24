@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type FocusEvent as ReactFocusEvent } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { ChevronDown, CheckCircle } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { useDismiss } from '@/hooks/useDismiss'
 import { clipOf, nextOptionIndex, pickOption, placeList, scrollTopToShow, showOption } from './dropdownPick'
 
@@ -35,7 +35,7 @@ interface CustomDropdownProps {
   disabled?: boolean
   /** Optional test id, applied to the trigger button */
   testId?: string
-  /** Trigger height: sm = h-8 text-xs (inline toolbars), md = h-10 (default), lg = h-12 (next to h-12 search fields) */
+  /** Trigger height: sm = h-8 text-xs (inline toolbars), md = h-9 (default, the height of a .field), lg = h-12 (next to h-12 search fields) */
   size?: 'sm' | 'md' | 'lg'
   /** 'up' opens the panel above the trigger (a control at the bottom of the screen); 'auto' opens it below and turns it
    *  up when the room below (to the screen or the window's scroll box) cannot hold it and the room above can */
@@ -52,12 +52,12 @@ interface CustomDropdownProps {
 
 const TRIGGER_SIZE: Record<NonNullable<CustomDropdownProps['size']>, string> = {
   sm: 'h-8 px-3 text-xs',
-  md: 'h-10 px-4 text-sm',
+  md: 'h-9 px-3 text-sm',
   lg: 'h-12 px-4 text-sm',
 }
 const TRIGGER_WRAP: Record<NonNullable<CustomDropdownProps['size']>, string> = {
   sm: 'min-h-8 py-1 px-3 text-xs',
-  md: 'min-h-10 py-2 px-4 text-sm',
+  md: 'min-h-9 py-1.5 px-3 text-sm',
   lg: 'min-h-12 py-2 px-4 text-sm',
 }
 
@@ -66,7 +66,7 @@ const pickableOptions = (box: HTMLElement | null) =>
 
 /**
  * CustomDropdown — matches the style used in ClusterView / Monitoring / Pods
- * (bg-slate-700 trigger, sky CheckCircle on selected item)
+ * (a check at the right of the selected item)
  */
 export default function CustomDropdown({
   options,
@@ -159,7 +159,7 @@ export default function CustomDropdown({
   return (
     <div className={`relative ${className}`} ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       {label && (
-        <label id={labelId} htmlFor={triggerId} className="block text-xs font-semibold text-slate-400 mb-1">{label}</label>
+        <label id={labelId} htmlFor={triggerId} className="field-label">{label}</label>
       )}
 
       {/* trigger — same style as ClusterView namespace selector */}
@@ -177,7 +177,7 @@ export default function CustomDropdown({
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid || undefined}
         disabled={disabled}
-        className={`w-full ${wrap ? TRIGGER_WRAP[size] : TRIGGER_SIZE[size]} bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 justify-between disabled:opacity-50 disabled:cursor-not-allowed`}
+        className={`w-full ${wrap ? TRIGGER_WRAP[size] : TRIGGER_SIZE[size]} field transition-colors flex items-center gap-2 justify-between disabled:opacity-50 disabled:cursor-not-allowed`}
       >
         <span className={`flex items-center gap-2 font-medium ${wrap ? 'min-w-0 text-left' : 'truncate'}`}>
           {selected?.swatch && <span aria-hidden className="h-3 w-3 shrink-0 rounded-full forced-color-adjust-none" data-testid="dropdown-swatch" style={{ background: selected.swatch }} />}
@@ -196,7 +196,7 @@ export default function CustomDropdown({
 
       {/* dropdown panel: the field's width; a list with notes may grow to fit them on one line (up to 24rem) */}
       {isOpen && (
-        <div id={listId} ref={listRef} role="listbox" aria-labelledby={label ? labelId : triggerId} style={placement === 'auto' && placed.maxHeight ? { maxHeight: placed.maxHeight } : undefined} className={`absolute ${side === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 ${hasListHints ? 'min-w-full w-max max-w-[min(24rem,90vw)]' : 'w-full'} bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-200 max-h-[260px] overflow-y-auto`}>
+        <div id={listId} ref={listRef} role="listbox" aria-labelledby={label ? labelId : triggerId} style={placement === 'auto' && placed.maxHeight ? { maxHeight: placed.maxHeight } : undefined} className={`absolute ${side === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 ${hasListHints ? 'min-w-full w-max max-w-[min(24rem,90vw)]' : 'w-full'} menu z-200 max-h-[260px] overflow-y-auto`}>
           {options.map((opt) => {
             const isSelected = opt.value === value
             return (
@@ -213,23 +213,21 @@ export default function CustomDropdown({
                     setIsOpen(false)
                   }
                 }}
-                className={`w-full px-4 py-2.5 text-left text-sm text-ink ${hasListHints ? 'whitespace-nowrap' : ''} hover:bg-slate-600 focus-visible:bg-slate-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 transition-colors flex items-center gap-2 first:rounded-t-lg last:rounded-b-lg ${
+                className={`menu-item ${hasListHints ? 'whitespace-nowrap' : ''} focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 transition-colors ${
                   opt.disabled ? 'opacity-40 cursor-not-allowed' : opt.muted ? 'opacity-50' : ''
                 }`}
               >
-                {isSelected && (
-                  <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-                )}
                 {opt.swatch && <span aria-hidden className="h-3 w-3 shrink-0 rounded-full forced-color-adjust-none" style={{ background: opt.swatch }} />}
-                {opt.icon && !isSelected && (
+                {opt.icon && (
                   <span className="text-base shrink-0">{opt.icon}</span>
                 )}
-                <span className={`${hasListHints ? 'min-w-0 truncate' : ''} ${isSelected ? 'font-medium' : ''}`} title={hasListHints ? opt.label : undefined}>{opt.label}</span>
+                <span className={`${hasListHints ? 'min-w-0 truncate' : ''} ${isSelected ? '' : 'font-normal'}`} title={hasListHints ? opt.label : undefined}>{opt.label}</span>
                 {(opt.listHint || opt.hint) && (
                   <span className="ml-auto pl-4 text-[10px] text-slate-400 shrink-0">
                     {[opt.listHint, opt.hint].filter(Boolean).join(' · ')}
                   </span>
                 )}
+                {isSelected && <Check className={`h-4 w-4 shrink-0 text-primary-400 ${opt.listHint || opt.hint ? '' : 'ml-auto'}`} />}
               </button>
             )
           })}

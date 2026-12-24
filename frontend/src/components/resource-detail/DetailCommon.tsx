@@ -40,7 +40,7 @@ export function ObjectUnreadable({ kind, name, namespace, notFound = false }: { 
     data: { kind, name, namespace, unreadable: notFound ? 'not_found' : 'forbidden' },
   }, [kind, name, namespace, notFound])
   return (
-    <p data-testid="detail-unreadable" className="rounded-lg border border-amber-700/40 bg-amber-950/20 px-4 py-3 text-amber-200">
+    <p data-testid="detail-unreadable" className="callout callout-warning">
       {notFound
         ? t('common.objectNotFound', { defaultValue: 'This object does not exist; it may have been deleted.' })
         : t('common.objectForbidden', { defaultValue: 'You are not allowed to see this object.' })}
@@ -71,7 +71,7 @@ const isYesNo = (v: unknown): v is 'Yes' | 'No' => v === 'Yes' || v === 'No'
 export function InfoRow({ label, value, asIs, field }: { label: string; value: ReactNode; asIs?: boolean; field?: { apiVersion: string; kind: string; path: string; crd?: string } }) {
   const dl = useDetailLabel()
   return (
-    <div data-detail-row="" className="grid grid-cols-1 md:grid-cols-[140px_minmax(0,1fr)] gap-1 text-sm text-slate-200">
+    <div data-detail-row="" className="grid grid-cols-1 md:grid-cols-[140px_minmax(0,1fr)] md:items-baseline gap-1 text-sm text-slate-200">
       <span className="text-xs text-slate-400 shrink-0 break-words">{asIs ? label : dl(label)}{field && <FieldDocHint {...field} />}</span>
       <span className="min-w-0 text-ink font-medium break-all">{isYesNo(value) ? dl(value) : typeof value === 'string' ? value.trim() || '-' : typeof value === 'number' ? value : value ?? '-'}</span>
     </div>
@@ -137,13 +137,13 @@ export function KeyValueTags({ data, emptyText = 'None' }: { data?: Record<strin
           onMouseLeave={tip.leave}
           onFocus={() => tip.focus(key)}
           onBlur={tip.blur}
-          className="relative inline-flex items-center rounded-md bg-slate-700/50 px-2 py-1 max-w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+          className="value-chip value-chip relative items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
         >
           <span className="font-mono text-slate-300 max-w-[160px] truncate">{key}</span>
           <span className="mx-1 text-slate-400" aria-hidden="true">:</span>
           <span className="max-w-[260px] truncate">{value}</span>
           <span aria-hidden="true" data-detail-tag-tip="" className={`absolute left-0 top-full z-20 w-max max-w-[min(520px,calc(100vw-4rem))] pt-1 ${tip.shown === key ? 'block' : 'hidden'}`}>
-            <span className="block rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 shadow-lg wrap-break-word">{`${key}: ${value}`}</span>
+            <span className="tooltip block wrap-break-word">{`${key}: ${value}`}</span>
           </span>
         </span>
       ))}

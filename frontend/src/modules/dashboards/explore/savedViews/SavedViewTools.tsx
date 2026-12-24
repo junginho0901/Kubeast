@@ -135,7 +135,7 @@ export default function SavedViewTools({ store, source, value }: Props) {
             <ul className="flex flex-col gap-1">
               {list.items.map((v) => (
                 <li key={v.id} className="flex items-center gap-2 text-xs" data-testid="explore-saved-row">
-                  <button type="button" className="min-w-0 flex-1 truncate text-left text-ink hover:underline" title={v.title} onClick={() => void openView(v.id, v.cluster)}>{v.title}</button>
+                  <button type="button" className="list-row block min-w-0 flex-1 truncate px-2 py-1 text-xs text-ink" title={v.title} onClick={() => void openView(v.id, v.cluster)}>{v.title}</button>
                   <span className="shrink-0 text-slate-400">{t(`dashboards.explore.tools.views.${v.visibility}`)}</span>
                   {me?.id === v.owner_user_id && gate.save && (
                     confirming === v.id

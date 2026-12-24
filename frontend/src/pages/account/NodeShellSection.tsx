@@ -36,8 +36,8 @@ function NodeShellCard({ ready }: { ready: boolean }) {
   return (
     <div className="card" id="node-shell" ref={card} data-testid="account-node-shell">
       <div className="flex items-center gap-3 mb-4">
-        <div className="p-2 rounded-lg bg-slate-700/60">
-          <SquareTerminal className="w-6 h-6 text-slate-300" />
+        <div className="callout p-2 block">
+          <SquareTerminal className="w-5 h-5 text-slate-400" />
         </div>
         <div>
           <h2 className="text-lg font-semibold text-ink">{tr('account.nodeShell.title', 'Node Shell')}</h2>
@@ -63,23 +63,17 @@ function NodeShellCard({ ready }: { ready: boolean }) {
               setEnabled(!enabled)
               save({ isEnabled: !enabled })
             }}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
-              enabled ? 'bg-primary-600' : 'bg-slate-700'
-            }`}
+            className="btn-icon w-auto rounded-full px-0.5"
             aria-pressed={enabled}
             aria-label={tr('account.nodeShell.enable', 'Enable Node Shell')}
             data-testid="node-shell-enabled"
           >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                enabled ? 'translate-x-5' : 'translate-x-1'
-              }`}
-            />
+            <span className="switch" aria-hidden="true" aria-checked={enabled}><span /></span>
           </button>
         </div>
 
         <div>
-          <label htmlFor="node-shell-image" className="block text-xs font-semibold text-slate-400 mb-1">
+          <label htmlFor="node-shell-image" className="field-label">
             {tr('account.nodeShell.image', 'Linux image')}
           </label>
           <input
@@ -91,7 +85,7 @@ function NodeShellCard({ ready }: { ready: boolean }) {
               save({ linuxImage: e.target.value.trim() })
             }}
             placeholder={tr('account.nodeShell.imagePlaceholder', 'Server default (first image on the allow list)')}
-            className="w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+            className="field w-full h-9"
           />
           <p className="mt-1 text-[11px] text-slate-500">
             {tr(

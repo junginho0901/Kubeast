@@ -151,7 +151,7 @@ describe('the layout tab', () => {
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0])
     expect(buttons).toHaveLength(12)
     for (const b of buttons) {
-      expect(b).toMatch(/\bh-6 w-6\b/)
+      expect(b).toContain('h-[24px] w-[24px]')
       expect(b).toMatch(/aria-label="[^"]+"/)
     }
     expect(html).not.toMatch(/\btransition\b|\banimate-/)

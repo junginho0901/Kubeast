@@ -36,8 +36,8 @@ export default function PatternsView({ range, namespace, cluster, selector, stor
   return (
     <section className="min-h-0 flex-1 overflow-auto text-xs" data-testid="logs-patterns" aria-label={t('dashboards.logView.patterns')}>
       <div className="mb-1 flex items-center justify-between">
-        <h4 className="font-medium">{t('dashboards.logView.patterns')}</h4>
-        <button type="button" className="text-primary-400 hover:underline" onClick={onClose}>{t('dashboards.logView.backToLines')}</button>
+        <h4 className="font-bold">{t('dashboards.logView.patterns')}</h4>
+        <button type="button" className="link-button min-h-6" onClick={onClose}>{t('dashboards.logView.backToLines')}</button>
       </div>
       {state.status === 'loading' && <p className="text-slate-400" data-fit-wait="">{t('dashboards.logView.loading')}</p>}
       {state.status === 'failed' && (
@@ -117,12 +117,12 @@ function PatternRow({ p, range, namespace, cluster, selector, store }: { p: LogP
       <span className="[overflow-wrap:anywhere]">{p.pattern}</span>
       <span className="ml-2 text-slate-500">{formatTime(p.first)} – {formatTime(p.last)}</span>
       {namespace && cluster && (
-        <button type="button" className="ml-2 text-primary-400 hover:underline" aria-expanded={open} data-testid="logs-pattern-lines-toggle" onClick={toggle}>
+        <button type="button" className="link-button min-h-6 ml-2" aria-expanded={open} data-testid="logs-pattern-lines-toggle" onClick={toggle}>
           {open ? t('dashboards.logView.hidePatternLines') : t('dashboards.logView.showPatternLines')}
         </button>
       )}
       {namespace && cluster && exploreTo && (
-        <Link to={exploreTo} className="ml-2 text-primary-400 hover:underline" data-testid="logs-pattern-explore">{t('dashboards.logView.patternInExplore')}</Link>
+        <Link to={exploreTo} className="link-button ml-2" data-testid="logs-pattern-explore">{t('dashboards.logView.patternInExplore')}</Link>
       )}
       {open && lines?.status === 'loading' && <p className="mt-1 text-slate-400">{t('dashboards.logView.loading')}</p>}
       {open && lines?.status === 'tooLong' && <p className="mt-1 text-slate-300" role="status" data-testid="logs-pattern-lines-toolong">{t('dashboards.logView.patternLinesTooLong')}</p>}

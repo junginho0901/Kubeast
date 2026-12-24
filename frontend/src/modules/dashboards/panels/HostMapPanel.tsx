@@ -27,7 +27,7 @@ export default function HostMapPanel({ panel, result }: PanelProps) {
             const y = Math.floor(i / layout.cols) * (layout.cell + GAP)
             return (
               <g key={`${c.name}-${i}`} transform={`translate(${x},${y})`} data-testid="hostmap-cell" data-state={c.state} data-token={c.token}>
-                <rect width={layout.cell} height={layout.cell} rx={3} fill={tokenColor(c.token)} fillOpacity={c.value === null ? 0.25 : 0.85} />
+                <rect width={layout.cell} height={layout.cell} rx={4} fill={tokenColor(c.token)} fillOpacity={c.value === null ? 0.25 : 0.85} />
                 {c.state !== 'ok' && <text x={layout.cell / 2} y={layout.cell / 2 + 4} fontSize={12} textAnchor="middle" {...FRAME_WORDS}>{c.state === 'crit' ? '×' : '!'}</text>}
                 <title>{`${c.name}: ${text(i)}`}</title>
               </g>

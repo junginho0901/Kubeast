@@ -142,7 +142,7 @@ function PieBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelP
                 ...(legendValues.percent ? [shownAt.indexOf(k) < 0 ? { text: '', num: null } : { text: `${slices[shownAt.indexOf(k)].percent.toFixed(1)}%`, num: slices[shownAt.indexOf(k)].percent }] : []),
               ],
               nameNode: rowEnv?.choose && select && valueOf(s) ? (
-                <button type="button" className="min-w-0 truncate text-left text-slate-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" title={s.name} data-testid="piechart-select"
+                <button type="button" className="-my-0.5 min-h-6 min-w-0 truncate text-left text-slate-400 hover:underline focus-visible:outline-2 focus-visible:outline-(--ui-focus)" title={s.name} data-testid="piechart-select"
                   aria-pressed={selected.length === 1 && selected[0] === valueOf(s)} aria-label={t('dashboards.links.rowSelect', { variable: select.variable, value: valueOf(s) as string })}
                   onClick={() => rowEnv.choose?.(select.variable, [valueOf(s) as string])}>{s.name}</button>
               ) : undefined,

@@ -68,8 +68,8 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
     }
   }
 
-  const field = 'h-8 rounded-lg border border-control bg-slate-800 px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
-  const choice = 'min-h-8 rounded-lg border border-hairline bg-slate-800 px-2.5 text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-primary-400'
+  const field = 'field h-8 px-2'
+  const choice = 'chip chip-small'
   const why = (f: Problem['field']) => list.filter((p) => p.field === f).map((p) => <p key={p.code} role="alert" className="text-xs text-notice-text-failed">{problemText(t, p)}</p>)
 
   return (
@@ -91,13 +91,13 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
       <div className="flex flex-col gap-3 pb-2 text-sm">
         <p className="text-xs text-slate-400">{t('dashboards.alerts.hint')}</p>
         <label className="flex flex-col gap-1">
-          <span className="font-medium text-ink">{t('dashboards.alerts.expr')}</span>
+          <span className="field-label mb-0">{t('dashboards.alerts.expr')}</span>
           <textarea className={`${field} h-auto min-h-16 py-1 font-mono text-xs`} value={form.expr} onChange={(e) => set({ expr: e.target.value })} data-testid="rule-expr" />
           {why('expr')}
         </label>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 font-medium text-ink">{t('dashboards.alerts.condition')}</legend>
+            <legend className="field-label mb-1">{t('dashboards.alerts.condition')}</legend>
             <div className="flex items-center gap-1.5">
               {OPS.map((o) => <button key={o} type="button" aria-pressed={form.op === o} className={choice} onClick={() => set({ op: o })} data-testid={`rule-op-${o}`}>{o}</button>)}
               <input
@@ -113,14 +113,14 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
             {why('threshold')}
           </fieldset>
           <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 font-medium text-ink">{t('dashboards.alerts.for')}</legend>
+            <legend className="field-label mb-1">{t('dashboards.alerts.for')}</legend>
             <div className="flex flex-wrap items-center gap-1.5">
               {FOR_CHOICES.map((s) => <button key={s} type="button" aria-pressed={form.forSeconds === s} className={choice} onClick={() => set({ forSeconds: s })} data-testid={`rule-for-${s}`}>{s === 0 ? t('dashboards.alerts.atOnce') : durationText(s)}</button>)}
             </div>
             {form.forSeconds > FOR_MAX_SECONDS && why('for')}
           </fieldset>
           <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 font-medium text-ink">{t('dashboards.alerts.severity')}</legend>
+            <legend className="field-label mb-1">{t('dashboards.alerts.severity')}</legend>
             <div className="flex items-center gap-1.5">
               {SEVERITIES.map((s) => <button key={s} type="button" aria-pressed={form.severity === s} className={choice} onClick={() => set({ severity: s })} data-testid={`rule-severity-${s}`}>{s}</button>)}
             </div>
@@ -143,12 +143,12 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
         </div>
         <div className="flex flex-wrap items-start gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-ink">{t('dashboards.alerts.namespace')}</span>
+            <span className="field-label mb-0">{t('dashboards.alerts.namespace')}</span>
             <input className={`${field} w-48`} value={form.namespace} onChange={(e) => set({ namespace: e.target.value.trim() })} data-testid="rule-namespace" />
             {why('namespace')}
           </label>
           <div className="flex flex-col gap-1">
-            <span className="font-medium text-ink">{t('dashboards.alerts.selector')}</span>
+            <span className="field-label mb-0">{t('dashboards.alerts.selector')}</span>
             <div className="flex items-center gap-1.5">
               <input className={`${field} w-32`} aria-label={t('dashboards.alerts.selectorKey')} value={form.selectorKey} onChange={(e) => set({ selectorKey: e.target.value })} data-testid="rule-selector-key" />
               <span aria-hidden="true">=</span>
@@ -158,9 +158,9 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
             {why('selector')}
           </div>
         </div>
-        <section aria-label={t('dashboards.alerts.past')} className="flex flex-col gap-2 rounded-lg border border-hairline p-2">
+        <section aria-label={t('dashboards.alerts.past')} className="box flex flex-col gap-2 p-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-medium text-ink">{t('dashboards.alerts.past')}</span>
+            <span className="field-label mb-0">{t('dashboards.alerts.past')}</span>
             {BACKTEST_RANGES.map((s) => <button key={s} type="button" aria-pressed={range === s} className={choice} onClick={() => setRange(s)} data-testid={`rule-range-${s}`}>{rangeText(t, s)}</button>)}
             <button type="button" className={modalButton.cancel} onClick={() => void tryPast()} disabled={!ok || busy} data-testid="rule-backtest">{busy ? t('dashboards.alerts.reading') : t('dashboards.alerts.tryPast')}</button>
           </div>
@@ -181,7 +181,7 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
         </section>
         <div>
           <p className="mb-1 font-medium text-ink">{t('dashboards.alerts.yaml')}</p>
-          <pre className="max-h-64 overflow-auto rounded-lg bg-slate-950/60 p-2 font-mono text-xs text-slate-200" data-testid="rule-yaml">{ok ? yaml : t('dashboards.alerts.yamlWaiting')}</pre>
+          <pre className="box max-h-64 overflow-auto p-2 font-mono text-xs text-slate-200" data-testid="rule-yaml">{ok ? yaml : t('dashboards.alerts.yamlWaiting')}</pre>
         </div>
       </div>
     </ModalFrame>

@@ -206,14 +206,14 @@ export default function Policies() {
   const columnCount = 6
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('policiesPage.title', 'Policies')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('policiesPage.subtitle', 'Policies attached to Gateway API objects, from every implementation installed on the cluster.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('policiesPage.refreshTitle', 'Force refresh')} className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <button type="button" onClick={handleRefresh} disabled={isRefreshing} title={tr('policiesPage.refreshTitle', 'Force refresh')} className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('policiesPage.refresh', 'Refresh')}
           </button>
@@ -224,11 +224,10 @@ export default function Policies() {
 
       <div className="flex flex-wrap gap-3 shrink-0">
         <div className="relative flex-1 min-w-[min(100%,18rem)]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-          <input type="text" placeholder={tr('policiesPage.searchPlaceholder', 'Search by name, namespace, kind, group, or target...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input type="text" placeholder={tr('policiesPage.searchPlaceholder', 'Search by name, namespace, kind, group, or target...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="field w-full pl-10 pr-4" />
         </div>
         <CustomDropdown
-          size="lg"
           className="min-w-[180px] flex-1 xl:flex-none"
           testId="policies-kind"
           value={kindFilter}
@@ -236,7 +235,6 @@ export default function Policies() {
           options={[{ value: '', label: tr('policiesPage.allKinds', 'All kinds') }, ...kindOptions]}
         />
         <CustomDropdown
-          size="lg"
           className="min-w-[180px] flex-1 xl:flex-none"
           testId="policies-namespace"
           value={namespaceFilter}
@@ -246,10 +244,10 @@ export default function Policies() {
       </div>
 
       <div className="grid grid-cols-3 gap-3 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelClass]) => (
-          <div key={label} className={`rounded-lg border px-4 py-3 ${boxClass}`}>
-            <p className={`text-xs leading-4 break-words ${labelClass}`}>{label}</p>
-            <p className="text-lg text-ink font-semibold mt-1">{value}</p>
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <div key={label} className="stat">
+            <p className={`stat-label break-words ${labelClass}`}>{label}</p>
+            <p className="stat-value">{value}</p>
           </div>
         ))}
       </div>

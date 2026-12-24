@@ -13,7 +13,7 @@ import { handAnnotationsApi, isoOfLocalInput, localInputValue, noteProblem, note
 import { errorText } from './variableState'
 import { failedNotice, useScreenNotice } from './screenNotices'
 
-const field = 'h-8 rounded-lg border border-control bg-slate-700 px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const field = 'field h-8 px-2 text-xs'
 
 /** The status of a failed read: dashboards-service answers 404 for a build or a dashboard without notes and 403 for a refused read. */
 const statusOf = (err: unknown): number | undefined => (err as { response?: { status?: number } } | null)?.response?.status
@@ -109,7 +109,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
       <span role="group" aria-label={t('dashboards.notes.region')} className="flex items-center" data-testid="dashboard-notes">
         <button
           type="button"
-          className="btn-row flex items-center gap-1"
+          className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs"
           aria-expanded={open}
           title={open ? t('dashboards.notes.close') : t('dashboards.notes.open')}
           onClick={() => setOpen((v) => !v)}
@@ -123,7 +123,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
       {(open || read.isError) && <div className="order-last flex w-full flex-col gap-2">
       {read.isError && <p className="text-xs text-notice-text-failed" data-testid="dashboard-notes-failed">{t('dashboards.notes.readFailed', { reason: errorText(read.error) })}</p>}
       {open && (
-        <div className="flex flex-col gap-2 rounded-xl border border-control p-3" data-testid="dashboard-notes-panel">
+        <div className="card flex flex-col gap-2 p-3!" data-testid="dashboard-notes-panel">
           {read.data?.more && <p className="text-xs text-notice-text-warning" data-testid="dashboard-notes-more">{t('dashboards.notes.more')}</p>}
           {notes.length > 0 && (
             <ul className="flex flex-col gap-1" data-testid="dashboard-notes-list">
@@ -177,7 +177,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
                 <DateTextInput withTime value={end} onChange={setEnd} className="h-8 mt-0!" ariaLabel={t('dashboards.notes.timeEnd')} ariaDescribedBy="dashboard-note-zone" check={wellFormed} ariaInvalid={endSkipped} testId="dashboard-note-end" />
               </label>
               <span id="dashboard-note-zone" className="flex h-8 items-center text-xs text-slate-400" data-testid="dashboard-note-zone">{zoneText}</span>
-              <button type="submit" className="btn btn-primary h-8 px-3 py-0 text-xs" disabled={problem !== null || add.isPending} data-testid="dashboard-note-add">
+              <button type="submit" className="btn btn-primary btn-small" disabled={problem !== null || add.isPending} data-testid="dashboard-note-add">
                 {add.isPending ? t('dashboards.notes.adding') : t('dashboards.notes.add')}
               </button>
               <AskNote

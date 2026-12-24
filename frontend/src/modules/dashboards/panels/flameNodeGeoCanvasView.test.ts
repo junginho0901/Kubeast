@@ -16,7 +16,7 @@ import { endLabels, gridOf, layoutOf, nodeStats, straightPath, NODE_H, NODE_W, L
 import { buildTree, callRows, collapseTree, layoutFlame, FLAME_MIN_WIDTH } from './flame/model'
 import { FlameMenu } from './flame/FlameParts'
 import { geoLegend, geoPoints, panView, scaleBar, zoomView, GEO_SPAN_MIN, WIDTH } from './geomap/geomap'
-import { linkPreview } from './canvas'
+import { labelPx, linkPreview } from './canvas'
 import { groupOf } from '../profiles/model'
 
 // Wave H: the flame graph's views, fold, grey block and sandwich; the node graph's menu, grid, loose boxes and hidden
@@ -234,5 +234,13 @@ describe('canvas: where a link in the tooltip leads', () => {
   it('shows an outside address by its host and a console address by its path without the query', () => {
     expect(linkPreview({ target: { kind: 'external', href: 'https://example.com/a?token=1' } })).toBe('example.com')
     expect(linkPreview({ target: { kind: 'console', path: '/explore?x=1', cluster: 'c' } })).toBe('/explore')
+  })
+})
+
+describe('labelPx', () => {
+  it('keeps a label inside its element', () => {
+    expect(labelPx('API', 130, 90)).toBe(28)
+    expect(labelPx('Load balancer', 150, 70) * 0.6 * 13).toBeLessThanOrEqual(142)
+    expect(labelPx('a very long label that cannot fit', 40, 20)).toBe(8)
   })
 })

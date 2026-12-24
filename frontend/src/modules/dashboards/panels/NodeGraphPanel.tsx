@@ -252,7 +252,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
   return (
     <div ref={frame} className="relative flex h-full min-h-0 flex-col gap-1" data-testid="nodegraph-panel" data-nodes={layout.nodes.length} data-edges={layout.edges.length}>
       {tip && !menu && (
-        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[18rem] rounded border border-line bg-slate-800 px-2 py-1 text-xs text-ink shadow" style={{ left: tip.left, top: tip.top }} data-testid="nodegraph-tip">
+        <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[18rem] hovercard" style={{ left: tip.left, top: tip.top }} data-testid="nodegraph-tip">
           {tipLines(tip.what).map((line, i) => <div key={i} className={i === 0 ? 'font-medium' : 'text-slate-400'}>{line}</div>)}
         </div>
       )}
@@ -278,7 +278,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
           <Toggle on={numbers} onChange={setNumbers} testId="nodegraph-numbers-toggle">{t('dashboards.lists.graph.numbers')}</Toggle>
         </div>
         {searchable && (
-          <input type="search" className="input-sm ml-2 w-36" value={findText} onChange={(e) => { setFindText(e.target.value); setFindAt(-1) }} onKeyDown={onFindKey} placeholder={t('dashboards.lists.graph.find')} aria-label={t('dashboards.lists.graph.find')} data-testid="nodegraph-find" />
+          <input type="search" className="field ml-2 h-7.5 w-36 px-2 py-0 text-xs" value={findText} onChange={(e) => { setFindText(e.target.value); setFindAt(-1) }} onKeyDown={onFindKey} placeholder={t('dashboards.lists.graph.find')} aria-label={t('dashboards.lists.graph.find')} data-testid="nodegraph-find" />
         )}
         {searchable && finding && (
           <span className="text-xs text-slate-400" role="status" data-testid="nodegraph-find-status">
@@ -290,10 +290,10 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
         {picked && <button type="button" className="btn-row" onClick={() => setPicked(null)} data-testid="nodegraph-unpick">{t('dashboards.lists.graph.menu.unpick')}</button>}
       </div>
       {ranking && rankOffered(layout.nodes.length) && (
-        <ol className="max-h-40 shrink-0 list-none overflow-auto rounded-lg border border-hairline text-xs" aria-label={t('dashboards.lists.graph.rank.title')} data-testid="nodegraph-rank">
+        <ol className="max-h-40 shrink-0 list-none overflow-auto box text-xs" aria-label={t('dashboards.lists.graph.rank.title')} data-testid="nodegraph-rank">
           {ranked.map((r) => (
             <li key={r.id}>
-              <button type="button" className="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400" onClick={() => goTo(r.id)} data-testid="nodegraph-rank-row" data-rank={r.rank}>
+              <button type="button" className="flex w-full items-center gap-2 px-2 py-1 text-left hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-(--ui-focus)" onClick={() => goTo(r.id)} data-testid="nodegraph-rank-row" data-rank={r.rank}>
                 <span className="w-8 shrink-0 text-right tabular-nums text-slate-400">{r.rank}</span>
                 <span className="min-w-0 flex-1 truncate text-ink" title={r.label}>{r.label}</span>
                 <span className="shrink-0 tabular-nums text-slate-400">{t('dashboards.lists.graph.rank.numbers', { requests: r.requests, failing: r.failing })}</span>
@@ -329,7 +329,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
         {looseTop !== null && <text x={0} y={looseTop - LOOSE_GAP / 2 + 4} fontSize={10} className="fill-slate-400" data-testid="nodegraph-loose-title">{t('dashboards.lists.graph.loose', { count: loose.length })}</text>}
         {layout.nodes.filter((n) => !shownNow || shownNow.nodes.has(n.id)).map((n) => (
           <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={finding ? (matched.has(n.id) ? 1 : 0.2) : related('node', n.id) ? 1 : 0.35} role="button" tabIndex={roving.tabIndex(boxAt.get(n.id) ?? 0)} ref={roving.ref(boxAt.get(n.id) ?? 0)} aria-haspopup="menu" aria-label={t('dashboards.links.menuFor', { name: n.label })} style={{ cursor: 'pointer' }} onPointerEnter={(e) => { setHover({ kind: 'node', id: n.id }); tipAt({ kind: 'node', id: n.id })(e) }} onPointerMove={tipAt({ kind: 'node', id: n.id })} onPointerLeave={() => { setHover(null); setTip(null) }} onFocus={() => { roving.onFocus(boxAt.get(n.id) ?? 0)(); setHover({ kind: 'node', id: n.id }) }} onBlur={() => setHover(null)} onClick={(e) => openNode(n, e)} onKeyDown={roving.onKey(boxAt.get(n.id) ?? 0, byKey((at) => openNode(n, at)))} data-testid="nodegraph-node" data-health={n.health} data-found={finding && matched.has(n.id) ? 'true' : undefined} data-loose={n.loose ? 'true' : undefined}>
-            <rect width={NODE_W} height={NODE_H} rx={6} className="fill-slate-700" stroke={tokenColor(n.health === 'error' ? 'state-crit' : n.health === 'warn' ? 'state-warn' : 'neutral')} strokeWidth={finding && matched.has(n.id) ? 3 : n.health === 'ok' ? 1 : 2.5} strokeDasharray={n.health === 'warn' ? '4 2' : undefined} />
+            <rect width={NODE_W} height={NODE_H} rx={8} className="fill-slate-700" stroke={tokenColor(n.health === 'error' ? 'state-crit' : n.health === 'warn' ? 'state-warn' : 'neutral')} strokeWidth={finding && matched.has(n.id) ? 3 : n.health === 'ok' ? 1 : 2.5} strokeDasharray={n.health === 'warn' ? '4 2' : undefined} />
             <text x={8} y={15} fontSize={11} className="fill-ink">{`${finding && matched.has(n.id) ? '✓ ' : ''}${n.health === 'ok' ? '' : '! '}${cut(n.label, 20)}`}</text>
             <text x={8} y={28} fontSize={9} className="fill-slate-400">{cut(n.sub, 24)}</text>
           </g>

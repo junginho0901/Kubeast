@@ -32,6 +32,7 @@ import { attachmentBody, keepFilesOf } from '@/services/chatAttachments'
 import { useAttachmentState } from '@/components/ChatAttachments/state'
 import { SuggestedQuestions } from './SuggestedQuestions'
 import { chatStatusText } from './chatStatus'
+import BrandIcon from '@/components/BrandIcon'
 
 interface ChatPanelProps {
   onClose: () => void
@@ -325,7 +326,7 @@ export function ChatPanel({
       data-testid="floating-chat-panel"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`fixed bottom-6 right-6 z-1300 flex h-[min(70vh,640px)] w-[min(92vw,440px)] flex-col overflow-hidden rounded-xl border border-hairline bg-slate-900 shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none origin-bottom-right focus:outline-hidden ${
+      className={`fixed bottom-6 right-6 z-1300 flex h-[min(70vh,640px)] w-[min(92vw,440px)] flex-col overflow-hidden dialog shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none origin-bottom-right focus:outline-hidden ${
         docked ? 'min-[1348px]:right-[756px] min-[1348px]:w-[min(440px,calc(100vw-1028px))]' : ''
       } ${
         visible
@@ -336,7 +337,7 @@ export function ChatPanel({
       <header className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-            <img src="/icon.svg" alt="" className="h-4 w-4 shrink-0" data-testid="floating-title-icon" />
+            <BrandIcon className="h-4 w-4 shrink-0" data-testid="floating-title-icon" />
             {t('floatingChat.title', { defaultValue: 'AI Chat' })}
           </div>
           <div className="truncate text-xs text-slate-400">
@@ -348,7 +349,7 @@ export function ChatPanel({
         <button
           type="button"
           onClick={onClose}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-ink hit-area-40"
+          className="btn-icon btn-small hit-area-40"
           aria-label={t('floatingChat.closeAriaLabel', { defaultValue: 'Close' })}
         >
           <X className="h-4 w-4" />

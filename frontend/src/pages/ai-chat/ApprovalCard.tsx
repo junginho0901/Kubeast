@@ -31,12 +31,12 @@ interface Props {
 const REASON_MAX = 500
 
 const statusStyles: Record<ToolApproval['status'], string> = {
-  pending: 'border-amber-500/40 bg-amber-500/10',
-  approved: 'border-primary-500/40 bg-primary-500/10',
-  executed: 'border-emerald-500/40 bg-emerald-500/10',
-  failed: 'border-red-500/40 bg-red-500/10',
-  rejected: 'border-slate-600 bg-slate-800/60',
-  expired: 'border-slate-600 bg-slate-800/60',
+  pending: 'callout-warning',
+  approved: 'callout-info',
+  executed: 'callout-positive',
+  failed: 'callout-critical',
+  rejected: '',
+  expired: '',
 }
 
 export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, plan }: Props) {
@@ -98,12 +98,12 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
     <div
       data-testid="tool-approval-card"
       data-approval-status={status}
-      className={`not-prose mt-3 rounded-lg border px-3 py-2 text-sm ${statusStyles[status]}`}
+      className={`callout block not-prose mt-3 ${statusStyles[status]}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
         <span className="font-semibold">{t('aiChat.approval.title', 'This action changes the cluster')}</span>
-        <span className="ml-auto rounded-full border border-slate-600 px-2 py-0.5 text-[11px] text-slate-300">
+        <span className="badge badge-neutral ml-auto">
           {t(`aiChat.approval.status.${status}`, status)}
         </span>
       </div>
@@ -119,17 +119,17 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
       {shownPlan && <DashboardPlanTable plan={shownPlan} />}
       {Object.keys(shownArgs).length > 0 && (shownPlan
         ? (
-          <details className="mt-2" data-testid="tool-approval-document">
-            <summary className="min-h-6 w-fit cursor-pointer rounded-sm text-xs text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">
+          <details className="disclosure mt-2" data-testid="tool-approval-document">
+            <summary>
               {t('aiChat.plan.document', 'The document as it will be sent')}
             </summary>
-            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">
+            <pre className="callout mt-2 max-h-48 overflow-auto p-2 text-xs text-slate-200 block">
               {JSON.stringify(shownArgs, null, 2)}
             </pre>
           </details>
         )
         : (
-          <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">
+          <pre className="callout mt-2 max-h-48 overflow-auto p-2 text-xs text-slate-200 block">
             {JSON.stringify(shownArgs, null, 2)}
           </pre>
         ))}
@@ -139,7 +139,7 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
             type="button"
             onClick={() => decide('approve')}
             disabled={busy !== null}
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 hover-shade px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+            className="btn btn-primary h-8 px-3 text-sm inline-flex items-center justify-center gap-1"
           >
             {busy === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             {t('aiChat.approval.approve', 'Approve and run')}
@@ -149,13 +149,13 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
             onClick={() => (reason === null ? setReason('') : decide('reject'))}
             disabled={busy !== null}
             data-testid="approval-reject"
-            className="btn-row inline-flex items-center gap-1 px-3 py-1.5 text-xs disabled:opacity-50"
+            className="btn btn-secondary h-8 px-3 text-sm inline-flex items-center justify-center gap-1"
           >
             {busy === 'reject' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
             {reason === null ? t('aiChat.approval.reject', 'Reject') : t('aiChat.approval.rejectConfirm', 'Reject')}
           </button>
           {reason !== null && (
-            <button type="button" onClick={() => setReason(null)} disabled={busy !== null} className="btn-row px-3 py-1.5 text-xs disabled:opacity-50">
+            <button type="button" onClick={() => setReason(null)} disabled={busy !== null} className="btn btn-secondary h-8 px-3 text-sm">
               {t('aiChat.approval.rejectBack', 'Back')}
             </button>
           )}
@@ -173,14 +173,14 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !isImeKey(e) && busy === null) decide('reject')
               }}
-              className="basis-full rounded-lg border border-hairline bg-slate-900 px-2 py-1 text-xs text-ink"
+              className="field basis-full text-xs"
             />
           )}
         </div>
       )}
       {result?.sentence && <p className="mt-2 text-xs text-slate-200">{result.text}</p>}
       {result && (!result.sentence || result.output) && (
-        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">{result.output ?? result.text}</pre>
+        <pre className="callout mt-2 max-h-64 overflow-auto p-2 text-xs text-slate-200 block">{result.output ?? result.text}</pre>
       )}
       {error && <div className="mt-2 text-xs text-red-300">{error}</div>}
     </div>

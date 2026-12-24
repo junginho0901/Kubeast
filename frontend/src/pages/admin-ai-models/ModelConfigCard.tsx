@@ -36,21 +36,13 @@ export default function ModelConfigCard({
 
   return (
     <div
-      className={`group relative rounded-xl border px-4 py-3 transition ${
-        isEditing
-          ? 'border-primary-500/50 bg-slate-800'
-          : isActive
-            ? 'border-slate-700 bg-slate-800'
-            : cfg.enabled
-              ? 'border-slate-700 bg-slate-800 hover:border-slate-500'
-              : 'border-slate-700/50 bg-slate-800/50'
-      }`}
+      className="card group relative overflow-hidden"
     >
       {isActive && !isEditing && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl bg-emerald-500" />
+        <div className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500" />
       )}
       {isEditing && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl bg-primary-500" />
+        <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary-500" />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -61,20 +53,20 @@ export default function ModelConfigCard({
               <span className="break-all text-sm font-semibold text-slate-200">{cfg.name}</span>
 
               {isActive && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                <span className="badge badge-success gap-1">
                   <Check className="h-2.5 w-2.5" />
                   {tr('admin.aiModels.active', 'Active')}
                 </span>
               )}
 
               {cfg.tier === 'economy' && (
-                <span className="inline-flex rounded-full border border-slate-600 bg-slate-700/50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300" data-testid="tier-economy">
+                <span className="badge badge-neutral" data-testid="tier-economy">
                   {tr('admin.aiModels.tierEconomy', 'Economy')}
                 </span>
               )}
 
               {!cfg.enabled && (
-                <span className="inline-flex rounded-full border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500">
+                <span className="badge badge-neutral">
                   {tr('admin.aiModels.disabled', 'Disabled')}
                 </span>
               )}
@@ -119,7 +111,7 @@ export default function ModelConfigCard({
           )}
           <button
             onClick={() => isEditing ? onCancelEdit() : onEdit(cfg)}
-            className={isEditing ? 'btn-row p-[5px] bg-primary-500/20 text-primary-400' : 'btn-row p-[5px]'}
+            className={isEditing ? 'btn-row p-[5px] bg-primary-500/10 text-primary-300' : 'btn-row p-[5px]'}
             title={isEditing ? tr('admin.aiModels.closeEdit', 'Close edit') : tr('admin.aiModels.editTitle', 'Edit')}
           >
             {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}

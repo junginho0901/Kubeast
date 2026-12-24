@@ -123,7 +123,7 @@ export function NetworkPolicyTable({
               <th className="text-left py-3 px-4 w-[150px] cursor-pointer" {...sortHead('defaultDeny')}>
                 <SortButton>{tr('networkPoliciesPage.table.defaultDeny', 'Default deny')}{renderSortIcon('defaultDeny')}</SortButton>
               </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
+              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer whitespace-nowrap" {...sortHead('age')}>
                 <SortButton>{tr('networkPoliciesPage.table.age', 'Age')}{renderSortIcon('age')}</SortButton>
               </th>
             </tr>

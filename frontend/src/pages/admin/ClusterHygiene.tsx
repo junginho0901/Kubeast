@@ -41,9 +41,9 @@ type Tab = 'findings' | 'checks' | 'history'
 type SeverityFilter = 'all' | HygieneSeverity | 'exempt'
 
 const SEVERITY_TONE: Record<HygieneSeverity, string> = {
-  critical: 'bg-red-500/20 text-red-300',
-  warning: 'bg-yellow-500/20 text-yellow-300',
-  info: 'bg-primary-500/20 text-primary-300',
+  critical: 'badge-error',
+  warning: 'badge-warning',
+  info: 'badge-info',
 }
 
 type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => string
@@ -239,10 +239,8 @@ export default function ClusterHygiene() {
     data: { action: 'sign off', cluster, error: error ?? undefined },
   } : null, [signWindow, cluster, error])
 
-  const tabClass = (active: boolean) =>
-    `rounded-lg px-3 py-1.5 text-sm flex items-center gap-1 ${active ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`
   const badge = (f: { severity: HygieneSeverity; exempt?: boolean }, count?: number) => (
-    <span className={`inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${f.exempt ? 'bg-slate-700 text-slate-300' : SEVERITY_TONE[f.severity]}`}>
+    <span className={`badge ${f.exempt ? 'badge-neutral' : SEVERITY_TONE[f.severity]}`}>
       {f.exempt ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(f.severity)}{count !== undefined ? ` ${count}` : ''}
     </span>
   )
@@ -255,7 +253,7 @@ export default function ClusterHygiene() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-4 shrink-0">
         <div>
           <div className="flex items-center gap-2">
@@ -268,7 +266,7 @@ export default function ClusterHygiene() {
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-56">
-            <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('clusterHygiene.cluster', 'Cluster')}</label>
+            <label className="field-label">{tr('clusterHygiene.cluster', 'Cluster')}</label>
             <CustomDropdown
               options={clusterOptions}
               value={cluster}
@@ -279,7 +277,7 @@ export default function ClusterHygiene() {
           <button
             onClick={() => refetch()}
             disabled={isFetching || !!viewId || !cluster}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
             {tr('clusterHygiene.refresh', 'Scan again')}
@@ -288,23 +286,23 @@ export default function ClusterHygiene() {
       </div>
 
       {viewId && viewed && (
-        <div className="shrink-0 rounded-lg border border-primary-500/40 bg-primary-500/10 p-3 text-sm text-primary-200 flex items-center justify-between gap-3" data-testid="hygiene-snapshot-banner">
+        <div className="callout callout-info shrink-0 flex items-center justify-between gap-3" data-testid="hygiene-snapshot-banner">
           <span>
             <History className="inline w-4 h-4 mr-1" />
             {tr('clusterHygiene.snapshot.viewing', 'Viewing the report as signed off on {{when}} by {{who}}.', { when: formatWhen(viewed.reviewed_at), who: viewed.reviewed_by_email })}
             {viewed.note && <span className="text-primary-300"> · {viewed.note}</span>}
           </span>
-          <button onClick={() => setViewId(null)} className="rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink flex items-center gap-1 hit-area-40">
+          <button onClick={() => setViewId(null)} className="btn-row flex items-center gap-1 hit-area-40">
             <X className="w-3 h-3" /> {tr('clusterHygiene.snapshot.back', 'Back to now')}
           </button>
         </div>
       )}
 
       {(viewId ? viewedError : reportError) && !report && (
-        <div className="shrink-0 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200" data-testid="hygiene-error">
+        <div className="callout callout-critical shrink-0 block" data-testid="hygiene-error">
           {failureText(viewId ? viewedError : reportError)}
           {viewId && (
-            <button onClick={() => setViewId(null)} className="ml-3 rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink hit-area-40" data-testid="hygiene-snapshot-back">
+            <button onClick={() => setViewId(null)} className="btn-row ml-3 hit-area-40" data-testid="hygiene-snapshot-back">
               {tr('clusterHygiene.snapshot.back', 'Back to now')}
             </button>
           )}
@@ -319,7 +317,7 @@ export default function ClusterHygiene() {
             <button
               key={key}
               onClick={() => { setTab('findings'); setSeverity(key) }}
-              className="text-left rounded-lg bg-slate-800/50 border border-slate-700 p-3 hover:border-slate-500"
+              className="tile p-3 text-left"
               data-testid={`hygiene-card-${key}`}
             >
               <div className="text-xs text-slate-400">{key === 'exempt' ? tr('clusterHygiene.exempt', 'Exempt') : severityLabel(key)}</div>
@@ -330,7 +328,7 @@ export default function ClusterHygiene() {
       )}
 
       {report && (
-        <div className="shrink-0 rounded-lg bg-slate-800/50 border border-slate-700 p-3 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="hygiene-last-review">
+        <div className="tile shrink-0 p-3 text-sm flex flex-wrap items-center gap-x-6 gap-y-1" data-testid="hygiene-last-review">
           {!viewId && live && (
             <>
               <span className="text-slate-300">
@@ -361,7 +359,7 @@ export default function ClusterHygiene() {
       )}
 
       {report && report.collectors.length > 0 && (
-        <div className="shrink-0 rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-sm text-yellow-200" data-testid="hygiene-collectors">
+        <div className="callout callout-warning shrink-0 block" data-testid="hygiene-collectors">
           <div className="font-medium mb-1">{tr('clusterHygiene.collectors', 'Could not read these lists, so their checks were skipped:')}</div>
           <ul className="list-disc pl-5 space-y-0.5">
             {report.collectors.map((c) => <li key={c.what}><span className="font-mono">{c.what}</span> — {c.error}</li>)}
@@ -370,13 +368,13 @@ export default function ClusterHygiene() {
       )}
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
-        <button onClick={() => setTab('findings')} className={tabClass(tab === 'findings')} data-testid="hygiene-tab-findings">
+        <button onClick={() => setTab('findings')} className="chip" data-on={tab === 'findings'} data-testid="hygiene-tab-findings">
           {tr('clusterHygiene.tab.findings', 'Findings')} {report ? <span className="text-xs">({total})</span> : null}
         </button>
-        <button onClick={() => setTab('checks')} className={tabClass(tab === 'checks')} data-testid="hygiene-tab-checks">
+        <button onClick={() => setTab('checks')} className="chip" data-on={tab === 'checks'} data-testid="hygiene-tab-checks">
           {tr('clusterHygiene.tab.checks', 'Checks')}
         </button>
-        <button onClick={() => setTab('history')} className={tabClass(tab === 'history')} data-testid="hygiene-tab-history">
+        <button onClick={() => setTab('history')} className="chip" data-on={tab === 'history'} data-testid="hygiene-tab-history">
           <History className="w-4 h-4" /> {tr('clusterHygiene.tab.history', 'Past sign-offs')}
         </button>
         {(message || (!viewId && (canExport || canSignoff))) && (
@@ -386,7 +384,7 @@ export default function ClusterHygiene() {
               <>
                 {(['csv', 'json'] as const).map((format) => (
                   <button key={format} onClick={() => download(format)} disabled={!live || !!downloading} data-testid={`hygiene-export-${format}`}
-                    className="btn btn-primary flex items-center gap-2 disabled:opacity-50">
+                    className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50">
                     {downloading === format ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                     {downloading === format ? tr('common.downloading', 'Downloading...') : format.toUpperCase()}
                   </button>
@@ -409,10 +407,10 @@ export default function ClusterHygiene() {
       {tab === 'findings' && (
         <>
           <div className="shrink-0 flex flex-wrap items-end gap-2">
-            <div className="min-w-44">
+            <div className="min-w-[11rem]">
               <CustomDropdown options={severityOptions} value={severity} onChange={(v) => setSeverity(v as SeverityFilter)} testId="hygiene-filter-severity" />
             </div>
-            <div className="w-72">
+            <div className="w-[18rem]">
               <CustomDropdown options={checkOptions} value={check} onChange={setCheck} testId="hygiene-filter-check" />
             </div>
             <input
@@ -420,15 +418,15 @@ export default function ClusterHygiene() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tr('clusterHygiene.search', 'Search Namespace, name, message, kind, container, exemption reason...')}
-              className="h-10 px-3 bg-slate-900 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 text-sm flex-1 min-w-48"
+              className="field h-9 flex-1 min-w-48"
             />
           </div>
           {report?.truncated && (
-            <div className="shrink-0 rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-3 text-sm text-yellow-200" data-testid="hygiene-truncated">
+            <div className="callout callout-warning shrink-0 block" data-testid="hygiene-truncated">
               {tr('clusterHygiene.truncated', 'Only the {{shown}} most severe of the {{total}} findings are listed; the cards and the Checks tab count all of them.', { shown: report.findings.length, total })}
             </div>
           )}
-          <div ref={findingsTable.containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg bg-slate-800/50 border border-slate-700">
+          <div ref={findingsTable.containerRef} className="card flex-1 min-h-0 flex flex-col">
             <div ref={findingsTable.bodyRef} className="overflow-x-auto flex-1 min-h-0">
               <table className="min-w-full text-sm" data-testid="hygiene-findings-table">
                 <thead ref={findingsTable.theadRef} className="text-slate-400">
@@ -443,12 +441,12 @@ export default function ClusterHygiene() {
                 <tbody>
                   {isLoading || (viewId && !viewed && !viewedError) ? (
                     <tr>
-                      <td colSpan={FINDING_COLUMNS} className="p-6 text-slate-400">
+                      <td colSpan={FINDING_COLUMNS} className="p-6 text-center text-slate-400">
                         <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('clusterHygiene.scanning', 'Scanning...')}</span>
                       </td>
                     </tr>
                   ) : findings.length === 0 && scanFailed ? null : findings.length === 0 ? (
-                    <tr><td colSpan={FINDING_COLUMNS} className="p-6 text-slate-400" data-testid="hygiene-empty">
+                    <tr><td colSpan={FINDING_COLUMNS} className="p-6 text-center text-slate-400" data-testid="hygiene-empty">
                       {/* a report with findings that the filters or the search leave none of is not a clean report */}
                       {(report?.findings.length ?? 0) > 0
                         ? t('common.noSearchResults', { defaultValue: 'No results found.' })
@@ -498,7 +496,7 @@ export default function ClusterHygiene() {
       )}
 
       {tab === 'checks' && report && (
-        <div className="flex-1 min-h-0 overflow-auto rounded-lg bg-slate-800/50 border border-slate-700">
+        <div className="card flex-1 min-h-0 overflow-auto">
           <table className="min-w-full text-sm" data-testid="hygiene-checks-table" data-list-bounded="check catalog">
             <thead className="text-slate-400">
               <tr className="whitespace-nowrap">
@@ -513,7 +511,7 @@ export default function ClusterHygiene() {
               {report.checks.map((c) => (
                 <tr key={c.id} className={`border-t border-slate-700/60 ${c.applies === false ? 'text-slate-500' : 'text-slate-300'}`} data-testid="hygiene-check-row" data-applies={c.applies === false ? 'false' : 'true'}>
                   <td className="px-3 py-2">
-                    <button onClick={() => { setCheck(c.id); setSeverity('all'); setTab('findings') }} className={`${c.applies === false ? 'text-slate-400' : 'text-ink'} hover:text-primary-300 text-left`}>{checkTitle(c.id)}</button>
+                    <button onClick={() => { setCheck(c.id); setSeverity('all'); setTab('findings') }} className={`link-button text-left ${c.applies === false ? 'text-slate-400' : 'text-ink'}`}>{checkTitle(c.id)}</button>
                     <div className="text-[11px] font-mono text-slate-500">
                       {c.id}
                       {c.applies === false && c.since ? <span className="ml-2 font-sans">{tr('clusterHygiene.fromTarget', 'from target v1.{{since}}', { since: c.since })}</span> : null}
@@ -531,7 +529,7 @@ export default function ClusterHygiene() {
       )}
 
       {tab === 'history' && (
-        <div ref={historyTable.containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg bg-slate-800/50 border border-slate-700">
+        <div ref={historyTable.containerRef} className="card flex-1 min-h-0 flex flex-col">
           {historyError && historyHasRows && <RefreshFailure failure={failureOf(historyError, historyErrorAt)} className="px-3 pt-2" />}
           <div ref={historyTable.bodyRef} className="overflow-x-auto flex-1 min-h-0">
             <table className="min-w-full text-sm" data-testid="hygiene-history-table">
@@ -547,22 +545,22 @@ export default function ClusterHygiene() {
               <tbody>
                 {historyLoading ? (
                   <tr>
-                    <td colSpan={HISTORY_COLUMNS} className="p-6 text-slate-400">
+                    <td colSpan={HISTORY_COLUMNS} className="p-6 text-center text-slate-400">
                       <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> {tr('clusterHygiene.loading', 'Loading...')}</span>
                     </td>
                   </tr>
                 ) : history.length === 0 ? (
-                  <tr><td colSpan={HISTORY_COLUMNS} className="p-6 text-slate-400" data-testid={historyError ? 'hygiene-history-error' : undefined}>
+                  <tr><td colSpan={HISTORY_COLUMNS} className="p-6 text-center text-slate-400" data-testid={historyError ? 'hygiene-history-error' : undefined}>
                     {historyError ? failureText(historyError) : tr('clusterHygiene.noHistory', 'This cluster has not been signed off yet.')}
                   </td></tr>
                 ) : history.map((h, i) => (
-                  <tr key={h.id} ref={i === 0 ? historyTable.firstRowRef : undefined} className="border-t border-slate-700/60 text-slate-300" data-testid="hygiene-history-row">
+                  <tr key={h.id} ref={i === 0 ? historyTable.firstRowRef : undefined} className="border-t border-hairline text-slate-300" data-testid="hygiene-history-row">
                     <td className="px-3 py-2 whitespace-nowrap text-ink" title={utcTitle(h.reviewed_at)}>{formatWhen(h.reviewed_at)}</td>
                     <td className="px-3 py-2">{h.reviewed_by_email}</td>
                     <td className="px-3 py-2">{h.note || '-'}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{h.counts?.critical ?? '-'} / {h.counts?.warning ?? '-'} / {h.counts?.info ?? '-'} / {h.counts?.exempt ?? '-'}</td>
                     <td className="px-3 py-2 text-right">
-                      <button onClick={() => { setViewId(h.id); setTab('findings') }} className="rounded-sm bg-slate-700 hover:bg-slate-600 px-2 py-1 text-xs text-ink">
+                      <button onClick={() => { setViewId(h.id); setTab('findings') }} className="btn-row">
                         {tr('clusterHygiene.open', 'Open')}
                       </button>
                     </td>
@@ -612,7 +610,7 @@ export default function ClusterHygiene() {
             rows={4}
             placeholder={tr('clusterHygiene.signoff.notePlaceholder', 'Findings and actions taken (optional)')}
             data-testid="hygiene-signoff-note"
-            className="w-full px-3 py-2 bg-slate-900 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 text-sm"
+            className="field w-full"
           />
         </ModalFrame>
       )}

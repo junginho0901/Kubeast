@@ -36,7 +36,7 @@ function CopyButton({ text, testId }: { text: string; testId: string }) {
 
 export function CommandBox({ text, testId }: { text: string; testId: string }) {
   return (
-    <div className="mt-1 flex items-start gap-2 rounded-lg border border-hairline bg-slate-900 px-3 py-2">
+    <div className="callout mt-1 flex items-start gap-2 px-3 py-2">
       <pre data-testid={testId} className="min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-xs text-slate-200">{text}</pre>
       <CopyButton text={text} testId={`${testId}-copy`} />
     </div>
@@ -71,26 +71,24 @@ export default function PrepareClusterPanel({ eks, idPrefix }: Props) {
   }
   const shown = tabView(view, tab, context)
   const entry = eksAccessEntryCommand(eks)
-  const tabClass = (active: boolean) =>
-    `px-3 py-1.5 text-xs font-medium border-b-2 ${active ? 'border-primary-500 text-ink' : 'border-transparent text-slate-400 hover:text-slate-200'}`
 
   return (
     <div data-testid={`${idPrefix}-panel`}>
-      <div className="flex gap-2 border-b border-slate-700">
-        <button type="button" data-testid={`${idPrefix}-tab-rbac`} className={tabClass(tab === 'rbac')} onClick={() => setTab('rbac')}>
+      <div className="tabs">
+        <button type="button" data-testid={`${idPrefix}-tab-rbac`} data-on={tab === 'rbac'} onClick={() => setTab('rbac')}>
           {tr('cluster.register.prepare.rbac', 'RBAC')}
         </button>
-        <button type="button" data-testid={`${idPrefix}-tab-credential`} className={tabClass(tab === 'credential')} onClick={() => setTab('credential')}>
+        <button type="button" data-testid={`${idPrefix}-tab-credential`} data-on={tab === 'credential'} onClick={() => setTab('credential')}>
           {tr('cluster.register.prepare.credential', 'Credential')}
         </button>
       </div>
-      <label className="mt-3 block text-xs font-semibold text-slate-400">{tr('cluster.register.prepare.context', 'kubeconfig context of the cluster')}</label>
+      <label className="field-label mt-3">{tr('cluster.register.prepare.context', 'kubeconfig context of the cluster')}</label>
       <input
         data-testid={`${idPrefix}-context`}
         value={context}
         onChange={(e) => setContext(e.target.value)}
         placeholder="my-cluster"
-        className="mt-1 w-full rounded-lg bg-slate-900 border border-control px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+        className="field mt-1 w-full"
       />
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-slate-400">{shown.file}</p>
@@ -102,7 +100,7 @@ export default function PrepareClusterPanel({ eks, idPrefix }: Props) {
           </button>
         </div>
       </div>
-      <pre data-testid={`${idPrefix}-text`} className="mt-1 max-h-48 overflow-auto rounded-lg border border-hairline bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 whitespace-pre">{shown.text}</pre>
+      <pre data-testid={`${idPrefix}-text`} className="callout mt-1 max-h-48 overflow-auto px-3 py-2 font-mono text-xs text-slate-200 whitespace-pre block">{shown.text}</pre>
       <p className="mt-3 text-xs font-semibold text-slate-400">{tr('cluster.register.prepare.apply', 'Then run')}</p>
       {shown.commands.map((c, i) => <CommandBox key={i} text={c} testId={`${idPrefix}-command-${tab}-${i}`} />)}
       {tab === 'credential' && (

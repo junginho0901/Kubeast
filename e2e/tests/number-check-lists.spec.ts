@@ -870,8 +870,8 @@ async function readScreen(page: Page): Promise<ScreenRead> {
     const heads = [...document.querySelectorAll('main thead th')].map((th) => (th as HTMLElement).innerText.trim())
     const rows = [...document.querySelectorAll('main tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => (td as HTMLElement).innerText.trim()))
     const cards: Record<string, number> = {}
-    // Summary grid cells, or the buttons they are on the workload lists, have a small label followed by a large number.
-    for (const box of document.querySelectorAll('main .grid.shrink-0 > :is(div, button):has(> .text-xs:first-child):has(> .text-lg:last-child)')) {
+    // Summary grid cells, or the buttons they are on the workload lists, hold two lines: a label, then its number.
+    for (const box of document.querySelectorAll('main .grid.shrink-0 > :is([data-testid^="stat-card-"], .stat)')) {
       const lines = [...box.children] as HTMLElement[]
       if (lines.length === 2 && /^\d+$/.test(lines[1].innerText.trim())) cards[lines[0].innerText.trim()] = Number(lines[1].innerText.trim())
     }

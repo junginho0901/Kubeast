@@ -62,6 +62,18 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [any, base])
+  // drawing units to a screen pixel where the box is smaller than the drawing: the scale's words are drawn that much larger
+  const [unit, setUnit] = useState(1)
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setUnit(Math.max(1, WIDTH / width, HEIGHT / height))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [any])
   const legend = useMemo(() => geoLegend(panel, points), [panel, points])
   const bar = scaleBar(view)
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -90,8 +102,8 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
   if (stopped) return <SelfNote tone="quiet" text={stopped.why === 'tableFailed' ? t('dashboards.panel.tableFailed') : t(`dashboards.edit.xform.why.${stopped.why}`, { detail: stopped.detail, interpolation: { escapeValue: false } })} testId={stopped.why === 'tableFailed' ? 'geomap-table-failed' : 'geomap-not-read'} />
   if (!any) return <SelfNote tone="quiet" text={panel.fieldDefaults?.noValue || t('dashboards.geomap.none')} testId="geomap-none" />
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1" data-testid="geomap-panel" data-points={points.length}>
-      <div className="flex shrink-0 items-center gap-1" data-testid="geomap-controls">
+    <div className="flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]" data-testid="geomap-panel" data-points={points.length}>
+      <div className="flex shrink-0 items-center gap-1 [@container(max-height:7.5rem)]:hidden" data-testid="geomap-controls">
         <button type="button" className="btn-row" onClick={() => setMoved(zoomView(view, 'out'))} disabled={view.span >= 360} aria-label={t('dashboards.geomap.zoomOut')} data-testid="geomap-zoom-out">-</button>
         <button type="button" className="btn-row" onClick={() => setMoved(zoomView(view, 'in'))} disabled={view.span <= GEO_SPAN_MIN} aria-label={t('dashboards.geomap.zoomIn')} data-testid="geomap-zoom-in">+</button>
         <button type="button" className="btn-row" onClick={() => setMoved(null)} disabled={moved === null} data-testid="geomap-reset">{t('dashboards.geomap.reset')}</button>
@@ -114,12 +126,12 @@ function GeomapBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
             )
           })}
           <g transform={`translate(20,${HEIGHT - 16})`} data-testid="geomap-scale" data-km={bar.km} pointerEvents="none">
-            <path d={`M0,-4 V0 H${bar.width} V-4`} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-slate-400" />
-            <text x={bar.width + 6} y={0} fontSize={12} className="fill-slate-400">{t('dashboards.geomap.scale', { km: bar.km })}</text>
+            <path d={`M0,${-4 * unit} V0 H${bar.width} V${-4 * unit}`} fill="none" stroke="currentColor" strokeWidth={1.5 * unit} className="text-slate-400" />
+            <text x={bar.width + 6 * unit} y={0} fontSize={12 * unit} strokeWidth={3 * unit} strokeLinejoin="round" style={{ stroke: 'var(--color-slate-800)', paintOrder: 'stroke' }} className="fill-slate-300">{t('dashboards.geomap.scale', { km: bar.km })}</text>
           </g>
         </svg>
       </div>
-      <ul className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400" aria-label={t('dashboards.geomap.legend')} data-testid="geomap-legend">
+      <ul className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 [@container(max-height:7.5rem)]:hidden" aria-label={t('dashboards.geomap.legend')} data-testid="geomap-legend">
         {legend.map((l) => (
           <li key={l.token} className="flex items-center gap-1" data-testid="geomap-legend-item" data-token={l.token}>
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tokenColor(l.token) }} />

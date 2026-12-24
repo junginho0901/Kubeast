@@ -309,11 +309,11 @@ export function BulkActionDialog({ helpers, action, kind, targets, onClose }: Pr
               onChange={(e) => setReplicasText(e.target.value)}
               inputMode="numeric"
               data-testid="bulk-replicas"
-              className="w-32 h-10 rounded-lg bg-slate-900 border border-control px-3 text-sm text-ink focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+              className="field w-32 h-9"
             />
           </label>
         )}
-        <ul className="max-h-72 overflow-y-auto rounded-lg border border-hairline divide-y divide-slate-700/60" data-testid="bulk-list">
+        <ul className="max-h-72 overflow-y-auto rounded-xl border border-hairline divide-y divide-slate-700/60" data-testid="bulk-list">
           {order.map((i) => {
             const p = plan[i]
             const r = shownRows[i]
@@ -347,7 +347,7 @@ export function BulkActionDialog({ helpers, action, kind, targets, onClose }: Pr
               inputMode="numeric"
               placeholder={String(count)}
               data-testid="bulk-type-count"
-              className="w-32 h-10 rounded-lg bg-slate-900 border border-control px-3 text-sm text-ink font-mono focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+              className="field w-32 h-9 font-mono"
             />
           </label>
         )}

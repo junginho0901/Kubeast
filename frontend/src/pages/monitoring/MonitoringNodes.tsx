@@ -43,7 +43,7 @@ function UsageCell({ text, testId }: { text: string; testId: string }) {
   const tone = percent >= 80 ? 'text-red-400' : percent >= 60 ? 'text-yellow-400' : 'text-slate-200'
   return (
     <div className="flex items-center gap-3">
-      <div className="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+      <div className="progress flex-1 h-2.5">
         <div className={`h-full transition-all motion-reduce:transition-none duration-500 ${bar}`} style={{ width: `${Math.min(percent, 100)}%` }} />
       </div>
       <span className={`w-12 text-right font-medium tabular-nums ${tone}`} data-testid={testId}>{text}</span>
@@ -300,7 +300,7 @@ export default function MonitoringNodes({
       ) : view === 'refused' && refusal ? (
         <RefusedMetrics path="/cluster/metrics/nodes" reason={refusal.reason} testId="node-metrics-forbidden" />
       ) : view === 'failed' && error ? (
-        <div className="text-center py-12">
+        <div className="state py-12">
           <div className="flex flex-col items-center gap-4">
             <Activity className="w-12 h-12 text-red-400 animate-pulse motion-reduce:animate-none" />
             <div>
@@ -311,7 +311,7 @@ export default function MonitoringNodes({
           </div>
         </div>
       ) : (
-        <div className="text-center py-12">
+        <div className="state py-12">
           <p className="text-slate-400" data-testid="node-metrics-not-available">{t('monitoring.nodes.unavailable')}</p>
           <p className="text-sm text-slate-500 mt-2">{t('monitoring.metricsServerHint')}</p>
         </div>

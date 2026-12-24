@@ -65,7 +65,7 @@ export function ReduceForm({ row, onChange }: FormProps) {
       <Label>{t('dashboards.edit.xform.calculations')}</Label>
       <Line>
         {[...COMMON_REDUCERS, ...reducers.filter((r) => !COMMON_REDUCERS.includes(r))].map((id) => (
-          <button key={id} type="button" aria-pressed={reducers.includes(id)} onClick={() => toggle(id)} className="h-8 rounded-lg border border-control bg-slate-700 px-2.5 text-xs text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 aria-pressed:bg-slate-600 aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-400" data-testid={`xform-reducer-${id}`}>{id}</button>
+          <button key={id} type="button" aria-pressed={reducers.includes(id)} onClick={() => toggle(id)} className="chip px-2.5 text-xs" data-testid={`xform-reducer-${id}`}>{id}</button>
         ))}
         <FieldSelect value="" onChange={(v) => v && toggle(v)} ariaLabel={t('dashboards.edit.xform.moreCalculations')} placeholder={t('dashboards.edit.xform.moreCalculations')} options={more.map((r) => ({ value: r, label: r }))} />
       </Line>

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { terminalTheme } from '@/components/terminalTheme'
+import { getColorMode } from '@/utils/colorMode'
 import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Download, FileText, Loader2, X } from 'lucide-react'
@@ -24,6 +26,7 @@ export default function RecordingPlayerModal({ recordingId, title, onClose }: Pr
   const { t } = useTranslation()
   const tr = (key: string, fallback: string) => t(key, { defaultValue: fallback })
   const holder = useRef<HTMLDivElement>(null)
+  const ground = terminalTheme(getColorMode() === 'hc').background
   const [error, setError] = useState<string | null>(null)
   // the .cast and the text are taken as files with one fetch each: a refusal says why in the window, not in a tab
   // that the error's JSON would open
@@ -56,7 +59,7 @@ export default function RecordingPlayerModal({ recordingId, title, onClose }: Pr
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="w-full max-w-5xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl"
+        className="w-full max-w-5xl max-h-[calc(100vh-2rem)] overflow-y-auto dialog p-6"
         role="dialog"
         aria-modal="true"
         aria-label={tr('recordings.player.title', 'Session recording')}
@@ -65,8 +68,8 @@ export default function RecordingPlayerModal({ recordingId, title, onClose }: Pr
       >
         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
-            <h3 className="text-lg font-semibold text-ink">{tr('recordings.player.title', 'Session recording')}</h3>
-            {title && <p className="text-xs text-slate-400 truncate">{title}</p>}
+            <h3 className="dialog-title">{tr('recordings.player.title', 'Session recording')}</h3>
+            {title && <p className="dialog-description truncate">{title}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
@@ -89,7 +92,7 @@ export default function RecordingPlayerModal({ recordingId, title, onClose }: Pr
               {downloading === 'text' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
               {downloading === 'text' ? tr('common.downloading', 'Downloading...') : tr('recordings.player.text', 'Text')}
             </button>
-            <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 hit-area-40" aria-label={tr('recordings.player.close', 'Close')}>
+            <button type="button" onClick={onClose} className="btn-icon hit-area-40" aria-label={tr('recordings.player.close', 'Close')}>
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -98,7 +101,7 @@ export default function RecordingPlayerModal({ recordingId, title, onClose }: Pr
         {error ? (
           <p className="text-sm text-red-300">{error}</p>
         ) : (
-          <div ref={holder} className="rounded-lg overflow-hidden bg-black min-h-[200px]" data-testid="recording-player" />
+          <div ref={holder} className="rounded-lg border border-(--ui-edge) overflow-hidden min-h-[200px] p-2 [&_.ap-player]:[--term-color-background:var(--term-ground)]!" style={{ backgroundColor: ground, '--term-ground': ground } as CSSProperties} data-testid="recording-player" />
         )}
       </div>
     </ModalOverlay>

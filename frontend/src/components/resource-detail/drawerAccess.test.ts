@@ -150,8 +150,8 @@ describe('the drawer\'s Delete button', () => {
   it('the row under the title is as tall as the button with or without it, so nothing moves when it appears', () => {
     WRITE.forEach((p) => granted.add(p))
     const rowOf = (html: string) => /<div class="([^"]*)"><button[^>]*>(?:(?!<\/div>).)*?Info<\/button>/.exec(html)?.[1] ?? 'no tab row'
-    expect(rowOf(drawer(role))).toContain('min-h-7.5')
-    expect(rowOf(drawer(role, [[['can-i', '', 'delete', RBAC, 'clusterroles', '', 'cr'], true]]))).toContain('min-h-7.5')
+    expect(rowOf(drawer(role))).toContain('min-h-12 -my-2')
+    expect(rowOf(drawer(role, [[['can-i', '', 'delete', RBAC, 'clusterroles', '', 'cr'], true]]))).toContain('min-h-12 -my-2')
   })
 
   it('an object opened by link: no Delete until its read has answered, so a gone or refused one never flashes it', () => {

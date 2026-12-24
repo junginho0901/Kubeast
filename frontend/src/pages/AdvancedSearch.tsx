@@ -262,7 +262,7 @@ export default function AdvancedSearch() {
   const showExamples = !deferredQuery.trim()
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4 p-6 max-w-[1200px] mx-auto">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4 max-w-[1200px] mx-auto">
       {/* Header */}
       <div className="page-head items-center">
         <div>
@@ -278,7 +278,7 @@ export default function AdvancedSearch() {
         <button
           onClick={() => refetch()}
           disabled={isFetching}
-          className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
           {t('advancedSearch.refresh', 'Refresh')}

@@ -169,7 +169,7 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
               value={(
                 <button
                   type="button"
-                  className="text-primary-400 hover:text-primary-300 underline underline-offset-2 break-all text-left"
+                  className="link-button break-all text-left"
                   onClick={() => openDetail({ kind: 'PersistentVolume', name: String(boundPv.name) })}
                 >
                   {String(boundPv.name)}
@@ -188,7 +188,7 @@ export default function PVCDetail({ name, namespace, rawJson }: { name: string; 
       {usedByPods.length > 0 && (
         <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: usedByPods.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[640px]">
+            <table className="w-full text-xs table-fixed min-w-[640px] max-sm:min-w-[667px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-2 w-[24%]">Pod</Th>

@@ -70,12 +70,12 @@ export default function KindGallery({ kinds, kind, onPick }: Props) {
         data-kind-card={k}
         onClick={() => { setActive(k); onPick(k) }}
         onFocus={() => setActive(k)}
-        className={`flex h-full w-full flex-col gap-1 rounded-xl border border-hairline bg-slate-800 p-2 text-left hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ${kind === k ? 'ring-2 ring-inset ring-primary-400' : ''}`}
+        className="choice-card flex h-full w-full flex-col gap-1 p-2 text-left"
         data-testid={`gallery-${where}-${k}`}
       >
         <KindSketch kind={k} />
         <span className="text-xs font-medium text-ink">{name(k)}</span>
-        {where === 'all' && line(k) && <span className="text-xs text-slate-400">{line(k)}</span>}
+        {where === 'all' && line(k) && <span className={`text-xs ${kind === k ? 'text-slate-200' : 'text-slate-400'}`}>{line(k)}</span>}
       </button>
     </li>
   )
@@ -88,19 +88,19 @@ export default function KindGallery({ kinds, kind, onPick }: Props) {
         <ul className={grid} data-testid="gallery-common">{common.map((k) => card(k, 'common'))}</ul>
       </section>
       <div className="flex items-center gap-2">
-        <label className="relative min-w-0 flex-1">
+        <label className="search-field min-w-0 flex-1">
           <span className="sr-only">{t('dashboards.edit.gallery.search')}</span>
-          <Search aria-hidden className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search aria-hidden />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('dashboards.edit.gallery.search')}
-            className="h-8 w-full rounded-lg border border-control bg-slate-700 pl-7 pr-2 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+            className="field h-8 text-xs"
             data-testid="gallery-search"
           />
         </label>
-        <button type="button" aria-expanded={showAll} onClick={() => setOpen(!showAll)} className="btn btn-secondary h-8 shrink-0 px-3 py-0 text-xs" data-testid="gallery-toggle">
+        <button type="button" aria-expanded={showAll} onClick={() => setOpen(!showAll)} className="btn btn-secondary btn-small shrink-0" data-testid="gallery-toggle">
           {showAll ? t('dashboards.edit.gallery.hide') : t('dashboards.edit.gallery.all', { count: kinds.length })}
         </button>
       </div>

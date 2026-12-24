@@ -72,7 +72,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 
 - Account → Color mode에 네 번째 모드 **High contrast**가 생깁니다. 검은 바탕에 글자 7:1(큰 글자 4.5:1, 컨트롤과 그래픽 3:1)입니다. values도 모듈도 필요 없고 서버로 보내는 것도 없습니다. 고른 값은 다른 모드처럼 브라우저에 남습니다.
 - 아무것도 고르지 않은 브라우저는 시스템이 더 높은 대비를 요청하면(`prefers-contrast: more`) High contrast로 시작하고, 콘솔을 열어 둔 동안 시스템 설정이 바뀌면 따라갑니다. 고른 값이 있으면 항상 그 값이 이깁니다.
-- **Default도 이제 선택으로 저장됩니다**(`kubeast.colorMode` = `default`, 전에는 키를 지웠습니다). 이전 릴리스에서 Default를 고른 브라우저는 키가 없어 "고르지 않음"으로 읽히므로, 높은 대비를 요청하는 시스템에서는 Account 화면에서 Default를 다시 고를 때까지 High contrast로 보입니다. 그 밖의 경우에는 달라지는 것이 없습니다.
+- **Default도 이제 선택으로 저장됩니다**(`kubeast.colorMode` = `default`, 전에는 키를 지웠습니다). 이전 릴리스에서 Default를 고른 브라우저는 키가 없어 "고르지 않음"으로 읽히므로, 높은 대비를 요청하는 시스템에서는 Account 화면에서 Default를 다시 고를 때까지 High contrast로 보입니다. 색 선택 자체로는 그 밖에 달라지는 것이 없지만, 0.9.0에서는 모든 화면의 모양과 간격이 바뀌고 Light와 Dark에서 Carrot이나 Green 포인트 색을 고를 수 있으며(Default와 High contrast는 파랑 그대로) 로그인 화면은 고른 모드를 따릅니다.
 - 정적 서버는 `color-mode.js`를 `Cache-Control: no-cache`로 답해서, 브라우저가 앞 릴리스의 스크립트를 붙들지 않습니다.
 
 ### 1.7 대시보드: 잠금, 값을 채운 가져오기, 이주 더 없음

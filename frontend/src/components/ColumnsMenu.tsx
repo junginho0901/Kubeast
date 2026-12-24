@@ -68,20 +68,20 @@ export function ColumnsMenu({ columnsId, anchorRef }: { columnsId: string; ancho
         aria-haspopup="true"
         aria-expanded={open}
         data-testid="columns-button"
-        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-control text-xs text-slate-300 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        className="btn-row btn-field px-3"
       >
         <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
         {label}
       </button>
       {open && (
-        <div role="group" aria-label={t('common.columns.button', 'Columns')} className="absolute bottom-full left-0 z-30 mb-1 max-h-72 min-w-48 overflow-auto rounded-lg border border-control bg-slate-800 py-1 shadow-xl">
+        <div role="group" aria-label={t('common.columns.button', 'Columns')} className="absolute bottom-full left-0 z-30 mb-1 max-h-72 w-max min-w-[12rem] overflow-auto menu">
           {columns.map((c) => {
             const why = c.locked === 'name' ? t('common.columns.name', 'This column always shows') : c.locked === 'sorted' ? t('common.columns.sorted', 'The list is sorted by this column') : undefined
             return (
               <label
                 key={c.key}
                 title={why}
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs ${c.locked ? 'opacity-50 cursor-default' : 'cursor-pointer hover:bg-slate-700/50'}`}
+                className={`menu-item py-1.5 text-xs ${c.locked ? 'opacity-50 cursor-default' : 'cursor-pointer'}`}
               >
                 <input type="checkbox" data-testid={`column-${c.key}`} checked={c.locked ? true : !hiddenNow.has(c.key)} disabled={!!c.locked} onChange={() => flip(c.key)} />
                 <span className="text-ink">{c.label}</span>
@@ -93,7 +93,7 @@ export function ColumnsMenu({ columnsId, anchorRef }: { columnsId: string; ancho
             data-testid="columns-show-all"
             disabled={stored.length === 0}
             onClick={() => setHidden(columnsId, [])}
-            className="w-full px-3 py-1.5 mt-1 border-t border-hairline text-left text-xs text-slate-300 hover:bg-slate-700/50 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="menu-item mt-1 border-t border-hairline py-1.5 text-xs disabled:cursor-not-allowed"
           >
             {t('common.columns.showAll', 'Show all')}
           </button>

@@ -61,16 +61,16 @@ export function AnnoRows({ rows, cut, onPick }: { rows: AnnoRow[]; cut?: { shown
       {rows.map((r) => {
         const cells = (
           <>
-            <span className={`font-medium ${r.tone === 'warning' ? 'text-notice-text-warning' : 'text-slate-400'}`}>{r.kind === 'rollout' ? t('dashboards.lists.annotations.rollout') : r.tone === 'warning' ? t('dashboards.lists.annotations.warning') : t('dashboards.lists.annotations.normal')}</span>
+            <span className={`badge justify-self-start ${r.tone === 'warning' ? 'badge-warning' : 'badge-neutral'}`}>{r.kind === 'rollout' ? t('dashboards.lists.annotations.rollout') : r.tone === 'warning' ? t('dashboards.lists.annotations.warning') : t('dashboards.lists.annotations.normal')}</span>
             <span className="min-w-0 truncate text-ink" title={r.message}>{r.title}<span className="text-slate-400"> · {r.about}</span></span>
             <span className="text-slate-400">{formatAge(r.atMs)}</span>
           </>
         )
-        const grid = 'grid min-h-8 w-full grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1 text-left'
+        const grid = 'list-row grid min-h-8 grid-cols-[5rem_minmax(0,1fr)_auto] gap-2 px-2 py-1 text-xs'
         return (
           <li key={r.key} data-testid="annolist-row" data-kind={r.kind} data-tone={r.tone}>
             {onPick
-              ? <button type="button" className={`${grid} hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400`} onClick={() => onPick(r)} data-testid="annolist-pick">{cells}</button>
+              ? <button type="button" className={`${grid} focus-visible:outline-2 focus-visible:outline-(--ui-focus)`} onClick={() => onPick(r)} data-testid="annolist-pick">{cells}</button>
               : <div className={grid}>{cells}</div>}
           </li>
         )

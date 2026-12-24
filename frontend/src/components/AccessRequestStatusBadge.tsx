@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next'
 import type { AccessRequest } from '@/services/api/access_requests'
 
 const STATUS_CLASS: Record<AccessRequest['status'], string> = {
-  pending: 'bg-amber-500/15 text-amber-300 border-amber-700/50',
-  approved: 'bg-emerald-500/15 text-emerald-300 border-emerald-700/50',
-  rejected: 'bg-red-500/15 text-red-300 border-red-800/50',
-  cancelled: 'bg-slate-500/15 text-slate-300 border-slate-600/50',
-  expired: 'bg-slate-500/15 text-slate-400 border-slate-600/50',
+  pending: 'badge-warning',
+  approved: 'badge-success',
+  rejected: 'badge-error',
+  cancelled: 'badge-neutral',
+  expired: 'badge-neutral',
 }
 
 // Status pill for an access request; an ended request also says why.
@@ -18,7 +18,7 @@ export default function AccessRequestStatusBadge({ request }: { request: AccessR
   const reason = request.end_reason ? tr(`accessRequests.endReason.${request.end_reason}`, request.end_reason) : ''
   return (
     <span
-      className={`inline-flex flex-wrap items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[request.status] ?? STATUS_CLASS.expired}`}
+      className={`badge flex-wrap gap-1 whitespace-normal py-0.5 ${STATUS_CLASS[request.status] ?? STATUS_CLASS.expired}`}
       data-testid={`access-request-status-${request.id}`}
       title={reason}
     >

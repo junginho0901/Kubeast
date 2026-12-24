@@ -36,7 +36,7 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Ports">
                   <div className="flex flex-wrap gap-1.5">
                     {toPorts(container.ports).map((port, portIdx) => (
-                      <span key={`${port}-${portIdx}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                      <span key={`${port}-${portIdx}`} data-detail-chip="" className="value-chip break-all font-mono">
                         {port}
                       </span>
                     ))}
@@ -47,7 +47,7 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Requests">
                   <div className="flex flex-wrap gap-1.5">
                     {toEntryPairs(container.requests).map(([k, v]) => (
-                      <span key={`req-${k}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                      <span key={`req-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
                         {k}={v}
                       </span>
                     ))}
@@ -58,7 +58,7 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Limits">
                   <div className="flex flex-wrap gap-1.5">
                     {toEntryPairs(container.limits).map(([k, v]) => (
-                      <span key={`lim-${k}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                      <span key={`lim-${k}`} data-detail-chip="" className="value-chip break-all font-mono">
                         {k}={v}
                       </span>
                     ))}
@@ -74,7 +74,7 @@ export default function WorkloadContainers({ containers }: Props) {
                 <ContainerKvRow label="Mounts">
                   <div className="flex flex-wrap gap-1.5">
                     {toMounts(container.volume_mounts).map((mount, mountIdx) => (
-                      <span key={`${mount}-${mountIdx}`} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                      <span key={`${mount}-${mountIdx}`} data-detail-chip="" className="value-chip break-all font-mono">
                         {mount}
                       </span>
                     ))}

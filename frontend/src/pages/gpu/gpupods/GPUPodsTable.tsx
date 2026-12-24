@@ -177,7 +177,7 @@ export function GPUPodsTable({
                     <td className="py-3 px-4">
                       {podMetric && podMetric.gpu_util !== null ? (
                         <div className="flex items-center gap-2">
-                          <div className="w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                          <div className="progress w-16 h-2">
                             <div
                               className={`h-full rounded-full ${podMetric.gpu_util >= 80 ? 'bg-red-500' : podMetric.gpu_util >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                               style={{ width: `${Math.min(podMetric.gpu_util, 100)}%` }}
@@ -192,7 +192,7 @@ export function GPUPodsTable({
                     <td className="py-3 px-4">
                       {podMetric && podMetric.memory_util_percent !== null ? (
                         <div className="flex items-center gap-2">
-                          <div className="w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+                          <div className="progress w-16 h-2">
                             <div
                               className={`h-full rounded-full ${podMetric.memory_util_percent >= 80 ? 'bg-red-500' : podMetric.memory_util_percent >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                               style={{ width: `${Math.min(podMetric.memory_util_percent, 100)}%` }}

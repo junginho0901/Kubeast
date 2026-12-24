@@ -63,7 +63,7 @@ export default function TempoBuilderPanel({ source, value, onChange, onRun, atte
 
   return (
     <form className="col-span-2 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onRun() }} data-testid="explore-tempo-builder">
-      <div className={TEMPO_GRID} data-testid="explore-builder-grid">
+      <div className={`${TEMPO_GRID} justify-start`} data-testid="explore-builder-grid">
         {cell('', t('dashboards.explore.tools.service'), <SuggestInput className={FIELD_MONO} suggestions={listOf('service')} value={state.service} aria-label={t('dashboards.explore.tools.service')} onFocus={() => load('service', () => names!.tagValues('resource.service.name'))} onChange={(v) => change({ ...state, service: v })} />)}
         {cell('', t('dashboards.explore.tools.spanName'), <SuggestInput className={FIELD_MONO} suggestions={listOf('name')} value={state.spanName} aria-label={t('dashboards.explore.tools.spanName')} onFocus={() => load('name', () => names!.tagValues('name'))} onChange={(v) => change({ ...state, spanName: v })} />)}
         {cell('', t('dashboards.explore.tools.minDuration'), <input className={FIELD_MONO} value={state.minDuration} aria-label={t('dashboards.explore.tools.minDuration')} onChange={(e) => change({ ...state, minDuration: e.target.value })} />)}

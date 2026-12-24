@@ -248,12 +248,12 @@ export default function NamespaceInfo({ name }: Props) {
           <div className="flex flex-wrap gap-1.5 mb-2">
             {Object.entries(resourceSummary.phaseCounts).map(([phase, count]) => {
               const color = phase === 'Running' || phase === 'Succeeded'
-                ? 'border-emerald-700 bg-emerald-900/20 text-emerald-300'
+                ? 'badge-success'
                 : phase === 'Pending'
-                ? 'border-amber-700 bg-amber-900/20 text-amber-300'
-                : 'border-red-700 bg-red-900/20 text-red-300'
+                ? 'badge-warning'
+                : 'badge-error'
               return (
-                <span key={phase} data-detail-chip="" className={`rounded-sm border px-2 py-0.5 text-xs ${color}`}>
+                <span key={phase} data-detail-chip="" data-testid="namespace-phase" className={`badge ${color}`}>
                   {phase}: <span className="font-mono">{String(count)}</span>
                 </span>
               )
@@ -373,7 +373,7 @@ export default function NamespaceInfo({ name }: Props) {
               value={podFilter}
               onChange={e => setPodFilter(e.target.value)}
               placeholder={dl('Filter...')}
-              className="h-8 pl-6 pr-2 text-xs bg-slate-800 border border-control rounded-lg text-ink placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 w-36"
+              className="field h-8 pl-6 pr-2 text-xs w-36"
             />
           </div>
         }
@@ -415,13 +415,13 @@ export default function NamespaceInfo({ name }: Props) {
                 <button
                   onClick={() => setPodPage((p) => Math.max(1, p - 1))}
                   disabled={podPage <= 1}
-                  className="px-2 py-1 rounded-lg border border-control disabled:opacity-40"
+                  className="btn-row px-2 py-1"
                 >
                   <Tx>Prev</Tx></button>
                 <button
                   onClick={() => setPodPage((p) => Math.min(podTotalPages, p + 1))}
                   disabled={podPage >= podTotalPages}
-                  className="px-2 py-1 rounded-lg border border-control disabled:opacity-40"
+                  className="btn-row px-2 py-1"
                 >
                   <Tx>Next</Tx></button>
               </div>

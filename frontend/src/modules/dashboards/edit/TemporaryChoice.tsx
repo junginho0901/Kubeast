@@ -14,7 +14,7 @@ export default function TemporaryChoice({ hours, maxHours, onChange }: { hours: 
   const choices = hourChoices(maxHours)
   if (choices.length === 0) return null
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-slate-800 p-3" data-testid="settings-temporary">
+    <div className="box flex flex-col gap-2 p-3" data-testid="settings-temporary">
       <Toggle on={hours !== null} onChange={(on) => onChange(on ? choices[Math.min(2, choices.length - 1)] : null)} testId="settings-temporary-on">
         {t('dashboards.temporary.make')}
       </Toggle>

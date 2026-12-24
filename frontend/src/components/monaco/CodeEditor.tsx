@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { flushSync } from 'react-dom'
 import { Trans } from 'react-i18next'
 import type { EditorProps, OnChange } from '@monaco-editor/react'
-import { useColorMode } from '@/utils/colorMode'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { codeEditorTheme } from './highContrastTheme'
 
 export type { EditorProps, Monaco, OnMount, BeforeMount } from '@monaco-editor/react'
@@ -20,7 +20,7 @@ const renderedAtOnce = (onChange: OnChange): OnChange => (text, event) => {
 // Drop-in for `@monaco-editor/react`'s Editor that loads monaco on first use. In the light colour mode the dark
 // theme becomes Monaco's light one, in High contrast the theme of highContrastTheme.ts.
 export default function CodeEditor(props: EditorProps) {
-  const colorMode = useColorMode()
+  const colorMode = baseColorMode(useColorMode())
   const theme = codeEditorTheme(colorMode, props.theme)
   const { value, onChange } = props
   // A field help, a suggestion list: drawn from the page, not inside the editor's box, so a drawer's scroll area or its

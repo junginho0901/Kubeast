@@ -355,7 +355,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     await test.step('All → Resolved: no firing row while the Resolved answer is held', async () => {
       const { problems: found } = await watchSwitch(page, {
         hold: holdAnswers(page, (u) => u.pathname === '/api/v1/alerts/inbox' && u.searchParams.get('status') === 'resolved'),
-        arming: { rows: ROWS, probes: { tab: { sel: '[data-testid^="alert-tab-"].bg-primary-600', attr: 'data-testid' } } },
+        arming: { rows: ROWS, probes: { tab: { sel: '[data-testid^="alert-tab-"][data-on="true"]', attr: 'data-testid' } } },
         act: () => page.getByTestId('alert-tab-resolved').click(),
         shown: () => expect.poll(inboxRows, { timeout: 10_000 }).toEqual([r1.id, r2.id]).then(() => true, () => false),
         watch: () => ({ what: 'Alerts All → Resolved', switched: (f) => f.probes.tab === 'alert-tab-resolved', oldRows: firing.map((a) => a.alertname) }),
@@ -730,7 +730,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     const chat = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/chat$/.test(u.pathname))
     const floating = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/floating-chat$/.test(u.pathname))
     const AI_STOP = '[data-testid="chat-input"] ~ button.bg-red-600'
-    const FLOATING_STOP = '[data-testid="floating-chat-panel"] button.bg-red-600'
+    const FLOATING_STOP = '[data-testid="floating-chat-stop"]'
     const openFloating = async () => {
       await page.getByRole('button', { name: /Open AI Chat|AI Chat 열기/i }).click({ timeout: 20_000 })
       await expect(page.getByTestId('floating-chat-panel')).toHaveCSS('pointer-events', 'auto')

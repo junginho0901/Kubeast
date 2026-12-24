@@ -22,8 +22,8 @@ export default function DashboardPreviewPage() {
   const envelope = approval.data ? draftEnvelope(approval.data) : null
   // a draft that is not drawn says why; a drawn one is the dashboard view's to tell
   useAIContext(failedRead ? previewLayer(approvalId, unreadableState(status) === 'refused' ? 'refused' : 'failed', errorText(approval.error)) : !approval.isPending && !envelope ? previewLayer(approvalId, 'missing', '') : null, [approvalId, failedRead, approval.isPending, approval.error, status, !!envelope])
-  if (approval.isPending) return <p className="p-6 text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
-  if (failedRead) return <p className="p-6 text-sm text-notice-text-failed" data-testid="dashboard-preview-failed">{t('dashboards.temporary.previewFailed', { reason: errorText(approval.error) })}</p>
-  if (!envelope) return <p className="p-6 text-sm text-notice-text-failed" data-testid="dashboard-preview-missing">{t('dashboards.temporary.previewMissing')}</p>
+  if (approval.isPending) return <p className="text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
+  if (failedRead) return <p className="text-sm text-notice-text-failed" data-testid="dashboard-preview-failed">{t('dashboards.temporary.previewFailed', { reason: errorText(approval.error) })}</p>
+  if (!envelope) return <p className="text-sm text-notice-text-failed" data-testid="dashboard-preview-missing">{t('dashboards.temporary.previewMissing')}</p>
   return <DashboardView envelope={envelope} preview />
 }

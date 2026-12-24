@@ -18,8 +18,8 @@ import StoreFinder from './StoreFinder'
 import { FINDER_SIGNALS } from './storeCandidates'
 import { createBody, emptyStoreForm, formOfStore, kindsOf, signalsOf, storeProblem, storesOf, updateBody, type StoreAuthType, type StoreFormValue, type StoreProblem, canEditStores, installStoreOf, noStoreText } from './clusterStoresService'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
-const labelClass = 'block text-xs font-semibold text-slate-400'
+const inputClass = 'field mt-1 w-full'
+const labelClass = 'field-label'
 
 // Admin → Clusters → Stores: the stores one cluster reads its metrics, logs, traces and profiles from — add, change,
 // delete, make one the default, and (for a log store) check that it answers. The signals and what each may hold come
@@ -101,7 +101,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
               {rows.length === 0 ? (
                 <p data-testid={`cluster-stores-none-${signal}`} className="mt-2 text-xs text-slate-500">{noStoreText(tr, installStoreOf(signal, obs, features.data))}</p>
               ) : (
-                <ul className="mt-2 divide-y divide-slate-700 rounded-lg border border-slate-700">
+                <ul className="editor-frame mt-2 divide-y divide-slate-700">
                   {rows.map((s) => {
                     const id = `${s.signal}/${s.name}`
                     const result = checks[id]
@@ -110,7 +110,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm text-ink">
                             {s.display_name || s.name}
-                            {s.is_default && <span className="ml-2 rounded bg-primary-500/20 px-1.5 py-0.5 text-[10px] text-primary-300">{tr('cluster.stores.default', 'Default')}</span>}
+                            {s.is_default && <span className="badge badge-info ml-2">{tr('cluster.stores.default', 'Default')}</span>}
                           </p>
                           <p className="truncate text-[11px] text-slate-500">{[s.name, s.kind, address(s), s.auth ? tr('cluster.stores.hasAuth', 'credentials set') : ''].filter(Boolean).join(' · ')}</p>
                           {result && result !== 'busy' && (

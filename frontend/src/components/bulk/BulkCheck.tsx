@@ -24,7 +24,7 @@ export function BulkHeadCell<R>({ column }: { column: BulkColumn<R> }) {
     if (ref.current) ref.current.indeterminate = column.page.some && !column.page.all
   }, [column.page.some, column.page.all])
   return (
-    <th className="w-[44px] py-3 pl-4 pr-0">
+    <th className="w-[44px] py-3 pl-4 pr-0 text-left">
       <input
         ref={ref}
         type="checkbox"
@@ -33,7 +33,7 @@ export function BulkHeadCell<R>({ column }: { column: BulkColumn<R> }) {
         onChange={column.page.toggle}
         aria-label={t('bulk.choosePage', { defaultValue: 'Choose the rows of this page' })}
         data-testid="bulk-check-page"
-        className="h-4 w-4 cursor-pointer accent-primary-500 disabled:cursor-not-allowed"
+        className="h-4 w-4 cursor-pointer align-middle accent-primary-500 disabled:cursor-not-allowed"
       />
     </th>
   )
@@ -55,7 +55,7 @@ export function BulkCell<R>({ column, row }: { column: BulkColumn<R>; row: R }) 
         onChange={() => column.toggle(row)}
         aria-label={column.label(row)}
         data-testid="bulk-check"
-        className="h-4 w-4 cursor-pointer accent-primary-500 disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-4 w-4 cursor-pointer align-middle accent-primary-500 disabled:cursor-not-allowed disabled:opacity-40"
       />
     </td>
   )

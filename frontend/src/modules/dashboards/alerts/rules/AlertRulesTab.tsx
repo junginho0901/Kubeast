@@ -61,7 +61,7 @@ export default function AlertRulesTab() {
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-slate-400">{t('dashboards.alertRules.about')}</p>
         {!limited && (
-          <button type="button" className="btn-row ml-auto" onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="alert-rules-refresh">
+          <button type="button" className="btn btn-primary seed-secondary ml-auto flex items-center gap-2 disabled:opacity-50" onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="alert-rules-refresh">
             <RefreshCw size={14} aria-hidden /> {t('dashboards.alertRules.refresh')}
           </button>
         )}
@@ -81,7 +81,7 @@ export default function AlertRulesTab() {
             placeholder={t('dashboards.alertRules.filter')}
             aria-label={t('dashboards.alertRules.filter')}
             data-testid="alert-rules-filter"
-            className="h-10 w-full max-w-md rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink placeholder-slate-400"
+            className="field h-9 w-full max-w-md"
           />
           {view.rows.length === 0 ? (
             <p className="text-sm text-slate-400" data-testid="alert-rules-empty">{t('dashboards.alertRules.empty')}</p>
@@ -105,7 +105,7 @@ export default function AlertRulesTab() {
                       <td className="px-3 py-2 text-ink">{r.name}</td>
                       <td className="px-3 py-2 text-slate-300">{r.group}</td>
                       <td className="px-3 py-2 text-slate-300">
-                        {r.state}{r.firing > 0 ? ` (${r.firing})` : r.pending > 0 ? ` (${r.pending})` : ''}
+                        <span className={`badge ${r.state === 'firing' ? 'badge-error' : r.state === 'pending' ? 'badge-warning' : 'badge-neutral'}`}>{r.state}{r.firing > 0 ? ` (${r.firing})` : r.pending > 0 ? ` (${r.pending})` : ''}</span>
                       </td>
                       <td className={`px-3 py-2 ${unhealthy(r) ? 'text-red-300' : 'text-slate-300'}`}>
                         {r.health}
@@ -116,7 +116,7 @@ export default function AlertRulesTab() {
                       </td>
                       <td className="px-3 py-2 text-slate-300">{r.forSeconds > 0 ? `${r.forSeconds}s` : '-'}</td>
                       <td className="px-3 py-2"><code className="break-all text-xs text-slate-300">{r.query}</code></td>
-                      <td className="px-3 py-2"><Link className="underline" to={`/coverage?rule=${encodeURIComponent(r.name)}`} data-testid="alert-rules-coverage">{t('dashboards.alertRules.col.coverage')}</Link></td>
+                      <td className="px-3 py-2"><Link className="link-button underline" to={`/coverage?rule=${encodeURIComponent(r.name)}`} data-testid="alert-rules-coverage">{t('dashboards.alertRules.col.coverage')}</Link></td>
                     </tr>
                   ))}
                 </tbody>

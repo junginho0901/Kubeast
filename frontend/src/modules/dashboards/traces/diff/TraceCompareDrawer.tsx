@@ -43,7 +43,7 @@ export default function TraceCompareDrawer() {
       size="lg"
       body="scroll"
       onClose={close}
-      footer={<button type="button" className={modalButton.primary} onClick={close} data-testid="trace-compare-close">{t('dashboards.traces.close')}</button>}
+      footer={<button type="button" className={modalButton.cancel} onClick={close} data-testid="trace-compare-close">{t('dashboards.traces.close')}</button>}
       testId="trace-compare"
     >
       {!cluster ? <p className="text-sm text-slate-400">{t('dashboards.traces.noCluster')}</p>

@@ -59,7 +59,7 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
             </button>
           </div>
         )}
-        <div className="rounded-lg bg-slate-900 border border-hairline overflow-hidden">
+        <div className="editor-frame bg-slate-900">
           <Editor
             height="60vh"
             defaultLanguage="yaml"
@@ -122,7 +122,7 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
             {t('helmReleaseDetail.upgrade.preview')}
           </button>
         </div>
-        <div className="rounded-lg bg-slate-900 border border-hairline overflow-hidden">
+        <div className="editor-frame bg-slate-900">
           {/* keyed so the read-only editor above is not reused for editing: Monaco keeps
               readOnly from the previous options unless it is set here explicitly. The text
               starts from the draft and the editor keeps it: a value passed back on each render

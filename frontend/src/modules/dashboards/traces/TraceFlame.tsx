@@ -5,6 +5,7 @@ import { formattedText, formatValue, tokenColor } from '../format'
 import { FlameBasisButton, FlameMenu, FlameMinimap } from '../panels/flame/FlameParts'
 import { FRAME_WORDS } from '../panels/flame/frameWords'
 import { basisTotal, FLAME_MAX_RECTS, layoutFlame, nameToken, nodeAt, shareOf, type FlameBasis, type FlameRect } from '../panels/flame/model'
+import { useDrawWidth } from '../panels/flame/useDrawWidth'
 import { useRoving } from '../panels/roving'
 import type { TraceSpan } from './traceModel'
 import { spanFlameTree } from './spanFlame'
@@ -23,8 +24,9 @@ export default function TraceFlame({ spans }: { spans: readonly TraceSpan[] }) {
   const [basis, setBasis] = useState<FlameBasis>('root')
   const [menu, setMenu] = useState<string[] | null>(null)
   const tree = useMemo(() => spanFlameTree(spans), [spans])
+  const [box, width] = useDrawWidth(W)
   const found = nodeAt(tree, focus) !== null
-  const layout = useMemo(() => layoutFlame(tree, found ? focus : [], W), [tree, focus, found])
+  const layout = useMemo(() => layoutFlame(tree, found ? focus : [], width), [tree, focus, found, width])
   const top = (found ? nodeAt(tree, focus) : null) ?? tree
   // one Tab stop for the drawing, the arrows move among its frames
   const roving = useRoving(layout.rects.map(() => true))
@@ -34,10 +36,10 @@ export default function TraceFlame({ spans }: { spans: readonly TraceSpan[] }) {
   const menuNode = menu ? nodeAt(tree, menu) : null
   const zoomed = top !== tree
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1" data-testid="trace-flame" data-rects={layout.rects.length} data-max={FLAME_MAX_RECTS}>
+    <div ref={box} className="flex min-h-0 flex-1 flex-col gap-1" data-testid="trace-flame" data-rects={layout.rects.length} data-max={FLAME_MAX_RECTS}>
       <div className="flex items-center gap-2">
-        <button type="button" aria-pressed={list} onClick={() => setList((v) => !v)} className="rounded-md border border-hairline px-2 py-0.5 text-slate-400 hover:bg-slate-700" data-testid="trace-flame-list">{t('dashboards.traces.flame.list')}</button>
-        {focus.length > 0 && <button type="button" onClick={() => setFocus([])} className="rounded-md border border-hairline px-2 py-0.5 text-slate-400 hover:bg-slate-700" data-testid="trace-flame-reset">{t('dashboards.flame.reset')}</button>}
+        <button type="button" aria-pressed={list} onClick={() => setList((v) => !v)} className="chip chip-small" data-testid="trace-flame-list">{t('dashboards.traces.flame.list')}</button>
+        {focus.length > 0 && <button type="button" onClick={() => setFocus([])} className="btn-row" data-testid="trace-flame-reset">{t('dashboards.flame.reset')}</button>}
         {zoomed && <FlameBasisButton basis={basis} onChange={setBasis} testId="trace-flame-basis" />}
         <span className="truncate text-slate-400">{t('dashboards.flame.top', { name: top.name, total: duration(top.total) })}</span>
       </div>
@@ -49,12 +51,12 @@ export default function TraceFlame({ spans }: { spans: readonly TraceSpan[] }) {
         </ul>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
-          <svg role="group" aria-label={t('dashboards.flame.summary', { count: layout.rects.length, total: duration(top.total) })} viewBox={`0 0 ${W} ${(layout.depth + 1) * ROW}`} preserveAspectRatio="xMinYMin meet" className="w-full" data-testid="trace-flame-svg">
+          <svg role="group" aria-label={t('dashboards.flame.summary', { count: layout.rects.length, total: duration(top.total) })} viewBox={`0 0 ${width} ${(layout.depth + 1) * ROW}`} preserveAspectRatio="xMinYMin meet" className="w-full" data-testid="trace-flame-svg">
             {layout.rects.map((r, i) => (
               <g key={r.path.join(SEP)} transform={`translate(${r.x},${r.depth * ROW})`} role="button" tabIndex={roving.tabIndex(i)} ref={roving.ref(i)} onFocus={roving.onFocus(i)} aria-label={label(r)} className="cursor-pointer" data-testid="trace-flame-rect"
                 onClick={(e) => pick(e, r.path)} onKeyDown={roving.onKey(i, (e) => pick(e, r.path))}>
                 <rect width={Math.max(0, r.w - 0.5)} height={ROW - 1} fill={tokenColor(nameToken(r.node.name))} fillOpacity={0.85} />
-                {r.w > 40 && <text x={3} y={ROW - 5} fontSize={10} {...FRAME_WORDS} className="pointer-events-none">{clip(r.node.name, Math.floor(r.w / 6))}</text>}
+                {r.w > 40 && <text x={3} y={ROW - 5} fontSize={12} {...FRAME_WORDS} className="pointer-events-none">{clip(r.node.name, Math.floor(r.w / 7))}</text>}
                 <title>{label(r)}</title>
               </g>
             ))}

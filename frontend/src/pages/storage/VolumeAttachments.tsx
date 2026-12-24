@@ -215,11 +215,11 @@ spec:
   }, [])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('volumeattachments.title', 'VolumeAttachments')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('volumeattachments.subtitle', 'Inspect cluster-wide volume attachment state and troubleshooting signals.')}
           </p>
           <p className="mt-1 text-xs text-slate-400">
@@ -243,7 +243,7 @@ spec:
             type="button"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             title={tr('volumeattachments.refreshTitle', 'Force refresh')}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -260,11 +260,11 @@ spec:
         searchPlaceholder={tr('volumeattachments.searchPlaceholder', 'Search VolumeAttachments by name, PV, node, attacher, status or error...')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelClass]) => (
-          <div key={label} className={`border-l first:border-l-0 px-4 py-2.5 ${boxClass}`}>
-            <p className={`text-xs leading-4 whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelClass : 'text-slate-400'}`}>{label}</p>
-            <p className="mt-1 text-lg font-medium tabular-nums text-ink">{value}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <div key={label} className="stat">
+            <p className={`stat-label whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelClass : 'text-slate-400'}`}>{label}</p>
+            <p className="stat-value">{value}</p>
           </div>
         ))}
       </div>

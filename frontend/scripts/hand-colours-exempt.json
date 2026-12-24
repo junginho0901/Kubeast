@@ -2,6 +2,26 @@
   "about": "Colours written by hand that hand-colours.mjs lets through, each with why. file = path from the repository root; kinds = which kinds (all when left out); match = a piece of the found text, to let one line through and not the whole file. A rule that lets nothing through fails --strict.",
   "rules": [
     {
+      "file": "frontend/src/components/terminalTheme.ts",
+      "kinds": ["hex"],
+      "why": "The xterm terminal theme takes colour values, not classes; terminals stay dark in every mode (DESIGN.md Literals, Colour modes)."
+    },
+    {
+      "file": "frontend/src/ui-theme.css",
+      "kinds": ["hex"],
+      "why": "The theme's own token definitions: the mode and accent ladders (DESIGN.md Colour modes)."
+    },
+    {
+      "file": "frontend/src/ui-components.css",
+      "kinds": ["hex"],
+      "why": "The component classes' own values: the editor's colour overrides and the mask of the progress circle (DESIGN.md Literals)."
+    },
+    {
+      "file": "frontend/src/utils/colorMode.ts",
+      "kinds": ["hex"],
+      "why": "The browser tab's icon is drawn as an SVG outside the page, where no class reaches: the ink on the accent ground (DESIGN.md Literals)."
+    },
+    {
       "file": "frontend/src/pages/resource-graph/constants.ts",
       "kinds": ["hex"],
       "why": "The Resource Graph's relation lines and kinds: a categorical palette that is data (DESIGN.md Colors)."
@@ -10,21 +30,6 @@
       "file": "frontend/src/pages/resource-graph/traffic.ts",
       "kinds": ["hex"],
       "why": "The Resource Graph's traffic lines (allowed, dropped, mixed): the graph library takes a colour value (DESIGN.md Colors, Literals)."
-    },
-    {
-      "file": "frontend/src/components/PodExecTerminal.tsx",
-      "kinds": ["hex"],
-      "why": "The xterm terminal theme takes colour values, not classes; terminals stay dark in every mode (DESIGN.md Literals, Colour modes)."
-    },
-    {
-      "file": "frontend/src/components/NodeShellTerminal.tsx",
-      "kinds": ["hex"],
-      "why": "The xterm terminal theme takes colour values (DESIGN.md Literals)."
-    },
-    {
-      "file": "frontend/src/components/PodDebugTerminal.tsx",
-      "kinds": ["hex"],
-      "why": "The xterm terminal theme takes colour values, as the exec and node shell terminals' (DESIGN.md Literals)."
     },
     {
       "file": "frontend/src/components/search/SearchQueryEditor.tsx",

@@ -26,7 +26,7 @@ export function AttachButton({ limits, state, disabled, inputRef, variant = 'flo
   const hint = t('aiChat.attachments.attachHint', {
     defaultValue: 'Images (PNG, JPEG, WebP, GIF) and text files (.log .txt .yaml .yml .json .csv .md)',
   })
-  const size = variant === 'page' ? 'h-[50px] w-[50px] border border-control' : 'h-9 w-9 hit-area-40'
+  const size = variant === 'page' ? 'h-[50px] w-[50px]' : 'h-9 w-9 hit-area-40'
   return (
     <>
       <button
@@ -34,7 +34,7 @@ export function AttachButton({ limits, state, disabled, inputRef, variant = 'flo
         data-testid="chat-attach"
         onClick={() => picker.current?.click()}
         disabled={disabled}
-        className={`flex shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${size}`}
+        className={`btn-icon disabled:cursor-not-allowed ${size}`}
         aria-label={label}
         title={`${label} — ${hint}`}
       >
@@ -108,7 +108,7 @@ export function AttachmentTray({ limits, state, disabled, inputRef, target }: Co
               <li
                 key={a.id}
                 data-testid="chat-attachment-chip"
-                className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-600 bg-slate-800 py-0.5 pl-2 pr-0.5 text-xs text-ink"
+                className="chip max-w-full gap-1 pl-2.5 pr-1 text-xs"
               >
                 {a.kind === 'image' ? <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                 <FileName name={a.name} />
@@ -121,7 +121,7 @@ export function AttachmentTray({ limits, state, disabled, inputRef, target }: Co
                     state.setItems(state.latest().filter((x) => x.id !== a.id))
                     inputRef?.current?.focus()
                   }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-700 hover:text-ink disabled:opacity-40"
+                  className="btn-icon btn-small"
                   aria-label={t('aiChat.attachments.remove', { name: a.name, defaultValue: 'Remove {{name}}' })}
                   title={t('aiChat.attachments.remove', { name: a.name, defaultValue: 'Remove {{name}}' })}
                 >

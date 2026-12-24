@@ -5,7 +5,7 @@ import type { ClusterMarkColor } from '@/services/api/clusters'
 import ClusterMark from './ClusterMark'
 import { MARK_COLORS, MARK_LABEL_MAX, MARK_STYLE, markProblem, type MarkProblem } from './clusterMarkStyle'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500 disabled:opacity-60'
+const inputClass = 'field mt-1 w-full py-2'
 
 /** The words of a refused label, in the server's meaning (the label is required with a colour, at most 16 characters, no control characters). */
 function markProblemText(t: ReturnType<typeof useTranslation>['t'], problem: MarkProblem): string {
@@ -37,8 +37,8 @@ export default function ClusterMarkFields({ color, label, onColor, onLabel }: {
   const heading = t('clusterMark.title', { defaultValue: 'Color and label' })
   return (
     <fieldset className="mt-4" data-testid="edit-cluster-mark">
-      <legend className="block text-xs font-semibold text-slate-400">{heading}</legend>
-      <p className="mt-1 text-xs text-slate-400">{t('clusterMark.about', { defaultValue: 'Screens show the label beside the cluster name, with the color as a band along the top. The label is required with a color.' })}</p>
+      <legend className="field-label">{heading}</legend>
+      <p className="text-xs text-slate-400">{t('clusterMark.about', { defaultValue: 'Screens show the label beside the cluster name, with the color as a band along the top. The label is required with a color.' })}</p>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2" role="radiogroup" aria-label={heading}>
         {(['', ...MARK_COLORS] as const).map((c) => (
           <label key={c || 'none'} className="inline-flex items-center gap-2 text-sm text-ink">
@@ -48,7 +48,7 @@ export default function ClusterMarkFields({ color, label, onColor, onLabel }: {
           </label>
         ))}
       </div>
-      <label className="mt-3 block text-xs font-semibold text-slate-400" htmlFor={`${group}-label`}>{t('clusterMark.label', { defaultValue: 'Label' })}</label>
+      <label className="field-label mt-3" htmlFor={`${group}-label`}>{t('clusterMark.label', { defaultValue: 'Label' })}</label>
       <input
         id={`${group}-label`}
         data-testid="edit-mark-label"

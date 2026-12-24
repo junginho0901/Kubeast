@@ -155,7 +155,7 @@ export default function GoToWindow({ screens, moduleSources, onClose }: {
   let index = -1
   return (
     <ModalOverlay onClose={onClose} label="Go to">
-      <div role="dialog" aria-modal="true" aria-label="Go to" data-testid="goto-window" className="flex max-h-[min(34rem,calc(100vh-2rem))] w-full max-w-xl flex-col rounded-xl border border-hairline bg-slate-800 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Go to" data-testid="goto-window" className="flex max-h-[min(34rem,calc(100vh-2rem))] w-full max-w-xl flex-col dialog" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
           <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
           <input

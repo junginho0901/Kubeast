@@ -119,8 +119,8 @@ test.describe('AI chat — tool disclosure and the action row', () => {
       expect(await actions.evaluate((el) => (el as HTMLElement).inert)).toBe(true)
 
       await expect(input).toBeEnabled({ timeout: 120_000 })
-      // the space opens (mt-3 + the 28 px row) and then the row fades in where it stands
-      await expect.poll(() => row.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(40)
+      // the space opens (mt-3 + the min-h-7 row: 10.8 + 25.2 px) and then the row fades in where it stands
+      await expect.poll(() => row.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(36)
       await expect.poll(() => actions.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
       await expect(actions.getByRole('button', { name: /^copy$|^복사$/i })).toBeVisible()
       await expect(actions.getByTestId('turn-usage')).toHaveText(/tokens|토큰/)
