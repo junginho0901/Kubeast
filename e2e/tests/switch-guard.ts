@@ -46,7 +46,8 @@ function samplerScript() {
     const rows: string[] = []
     for (const el of document.querySelectorAll(c.rows)) {
       if (rows.length >= c.rowsMax) break
-      // a table row of one cell is its loading or empty line, not a row of the list
+      // loading rows, and a table row of one cell (its empty or loading line), are not rows of the list
+      if (el.classList.contains('skeleton-row')) continue
       if (el.tagName === 'TR' && el.querySelectorAll(':scope > td').length < 2) continue
       const t = text(el)
       if (t) rows.push(t.slice(0, 300))
@@ -317,7 +318,7 @@ export async function rowNames(page: Page, rows = 'main tbody tr', max = 8): Pro
     for (const tr of document.querySelectorAll(rows)) {
       if (out.length >= max) break
       const cells = [...tr.querySelectorAll(':scope > td')] as HTMLElement[]
-      if (cells.length < 2) continue
+      if (cells.length < 2 || tr.classList.contains('skeleton-row')) continue
       const heads = [...(tr.closest('table')?.querySelectorAll('thead th') ?? [])].map((th) => (th as HTMLElement).innerText.trim().toLowerCase())
       let i = heads.findIndex((h) => h === 'name' || h === '이름')
       if (i < 0 || i >= cells.length) i = cells.findIndex((td) => td.innerText.trim())

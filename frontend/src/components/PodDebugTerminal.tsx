@@ -14,7 +14,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
 import { IconButton } from '@/components/ui/IconButton'
 import { terminalEnd, terminalEndText } from '@/utils/serverShutdown'
-import { terminalTheme } from '@/components/terminalTheme'
+import { recolourTerminal, terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 
 interface Props {
@@ -49,7 +49,7 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
   }, [t])
   // a terminal left open follows a change of the colour mode
   useEffect(() => {
-    if (termRef.current) termRef.current.options.minimumContrastRatio = terminalContrast(colorMode)
+    recolourTerminal(termRef.current, colorMode)
   }, [colorMode])
   const [status, setStatus] = useState<'connecting' | 'starting' | 'connected' | 'error' | 'closed'>('connecting')
   const { tabMovesFocus, attach, hintId } = useTerminalTabFocus()

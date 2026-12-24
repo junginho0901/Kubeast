@@ -4,7 +4,7 @@ import { ArrowUpDown, Columns3, Copy, GripVertical, Pencil, Trash2 } from '@/com
 
 import { Card } from '@/components/ui/Card'
 import { IconButton } from '@/components/ui/IconButton'
-import type { Spec } from '../model'
+import { GRID_GAP_PIXELS, type Spec } from '../model'
 import { editSections, fillRow, findPanel, ghostsOf, matchHeight, place, withItems, writeLayout, type EditItem, type EditSection } from './layoutEdit'
 import { letGo, moveKey, sayStep, type Held, type MoveStep } from './moveKeys'
 import { cellDelta, dragTarget, gridMetrics, type GridMetrics } from './pointer'
@@ -265,7 +265,7 @@ function SectionGrid(p: SectionGridProps) {
         </h3>
       )}
       {sorted.length === 0 && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.layout.emptyRow')}</p>}
-      <div ref={p.gridRef} className="grid grid-cols-24 gap-2 [grid-auto-rows:30px]" data-testid="layout-grid">
+      <div ref={p.gridRef} className="grid grid-cols-24 [grid-auto-rows:30px]" style={{ gap: GRID_GAP_PIXELS }} data-testid="layout-grid">
         {sorted.map((item) => {
           const panel = p.panels[item.panel]
           const name = panel?.title || item.panel

@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { coveredByChatButton, pageScrolls, underChatButton } from './list-pages'
 import { sessionToken } from './session-token'
+import { settled } from './contrast'
 
 // The admin lists and the Settings page's lists that grow with the data are paged. A list page is as high as the
 // screen at 1440×900: its table, its footer (with the rows-per-page choice) and nothing below them, so the page
@@ -136,16 +137,21 @@ test.describe('admin lists page and fit the screen', () => {
     await expect(page.getByTestId('admin-users-pager')).toContainText(/Showing \d+-\d+ of \d+/, { timeout: 20_000 })
     const last = page.locator('main tbody tr button[aria-haspopup="menu"]').last()
     await last.click()
-    const menu = page.locator('main tbody [role="menu"]')
+    // the menu is drawn on the page, outside the table's box: whole in the window, scrolling nothing, nothing over it
+    const menu = page.getByRole('menu')
     await expect(menu).toHaveCount(1)
-    const box = await menu.boundingBox()
-    const table = await page.locator('main tbody').first().evaluate((el) => {
-      const b = (el.closest('.overflow-x-auto') as HTMLElement).getBoundingClientRect()
-      return { top: b.top, bottom: b.bottom }
-    })
-    expect(box, 'the menu has a box').not.toBeNull()
-    expect(box!.y, 'menu top inside the table').toBeGreaterThanOrEqual(table.top - 1)
-    expect(box!.y + box!.height, 'menu bottom inside the table').toBeLessThanOrEqual(table.bottom + 1)
+    await settled(page)
+    for (const item of await menu.getByRole('menuitem').or(menu.getByRole('menuitemradio')).all()) await expect(item).toBeInViewport({ ratio: 1 })
+    expect(await menu.evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      const at = [[b.left + b.width / 2, b.top + 3], [b.left + b.width / 2, b.bottom - 3], [b.left + 3, b.top + b.height / 2], [b.right - 3, b.top + b.height / 2], [b.left + b.width / 2, b.top + b.height / 2]]
+      return {
+        items: el.querySelectorAll('[role^="menuitem"]').length > 0,
+        inWindow: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight,
+        scrolls: el.scrollHeight - el.clientHeight > 1,
+        covered: at.filter(([x, y]) => !el.contains(document.elementFromPoint(x, y))).length,
+      }
+    })).toEqual({ items: true, inWindow: true, scrolls: false, covered: 0 })
     // closed again, nothing chosen
     await last.click()
     await expect(menu).toHaveCount(0)

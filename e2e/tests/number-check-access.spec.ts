@@ -142,7 +142,7 @@ test.describe('number check: access requests and access review', () => {
           const rows = body ? body.querySelectorAll('tr[data-testid^="access-request-row-"]').length : 0
           const text = body ? (body as HTMLElement).innerText : ''
           const line = empty.find((e: string) => text.includes(e))
-          if (rows === 0 || body!.querySelector('.animate-spin') || line) w.__arFlash.push(line ?? (rows === 0 ? '(no rows)' : '(spinner)'))
+          if (rows === 0 || body!.querySelector('tr.skeleton-row') || line) w.__arFlash.push(line ?? (rows === 0 ? '(no rows)' : '(loading)'))
         }).observe(box, { subtree: true, childList: true, characterData: true, attributes: true })
       }, { empty: [EN.common.listEmpty, EN.common.noSearchResults] })
 
@@ -188,7 +188,7 @@ test.describe('number check: access requests and access review', () => {
         try {
           await page.getByTestId('access-requests-search').fill(q)
           await expect.poll(() => held, { timeout: 15_000, message: 'the search answer is held' }).toBeGreaterThan(0)
-          await expect(history.locator('.animate-spin')).toHaveCount(1)
+          await expect(history.locator('tr.skeleton-row [role="status"]')).toHaveCount(1)
           const shown = await shownIds()
           soft(shown.filter((id) => before.includes(id)), 'History search: rows of the page before while its answer is held').toEqual([])
           soft(shown, 'History search: rows while its answer is held').toEqual([])
@@ -285,7 +285,8 @@ test.describe('number check: access requests and access review', () => {
         const tabCount = expired > 0
           ? EN.accessReview.tabCountExpired.replace('{{count}}', String(rep.api_keys.length)).replace('{{expired}}', String(expired))
           : `(${rep.api_keys.length})`
-        soft(await page.getByTestId('access-review-tab-api_keys').innerText(), 'API keys tab: every key, the expired named').toBe(`${EN.accessReview.section.api_keys} ${tabCount}`)
+        // the chip draws its count in a box of its own, so innerText puts a line break between the two
+        soft((await page.getByTestId('access-review-tab-api_keys').innerText()).replace(/\s+/g, ' '), 'API keys tab: every key, the expired named').toBe(`${EN.accessReview.section.api_keys} ${tabCount}`)
         const since = String(rep.since).replace(/Z$/, '')
         soft(rep.access_requests_total, 'access_requests_total = database count of requests since the window start').toBe(dbCount(`SELECT count(*) FROM access_requests WHERE created_at >= '${since}'`))
       })

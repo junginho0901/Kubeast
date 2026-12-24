@@ -284,6 +284,29 @@ describe('the node graph with the call graph off', () => {
     expect(graphShown({ askable: true, namespace: 'web', calls: { available: false, reason: 'off', sources: [], paths: [], suspects: [], edges: [], edges_total: 0 }, layout: undefined, active: true, loading: false, error: null })).toEqual({ state: 'no_data', graph_off: 'off' })
     expect(graphShown({ askable: false, namespace: '', calls: undefined, layout: undefined, active: true, loading: false, error: null })).toEqual({ state: 'no_data', reason: 'no_namespace' })
   })
+
+  it('says "no calls" only when every source was read, and else names the ones that were not', () => {
+    vi.useFakeTimers({ now })
+    const answer = (...sources: CallsAnswer['sources']): CallsAnswer => ({ available: true, sources, paths: [], suspects: [], edges: [], edges_total: 0 })
+    const drawn = (calls: CallsAnswer) => {
+      const client = new QueryClient()
+      client.setQueryData(key(graphWindow(from, now, now)), calls)
+      return draw(createElement(QueryClientProvider, { client }, createElement(NodeGraphPanel, { panel: { kind: 'nodeGraph', options: { namespace: 'web' } } as Panel, title: 't', result: { frames: [], moreSeries: 0, logs: [], logsTruncated: false }, fromMs: from, toMs: now, cluster: 'c', active: true })))
+    }
+    const tellOf = (calls: CallsAnswer) => graphShown({ askable: true, namespace: 'web', calls, layout: layoutOf(calls, { errorsOnly: false }), active: true, loading: false, error: null })
+    const read = answer({ source: 'traces', read: true }, { source: 'network', read: true })
+    expect(drawn(read)).toContain('No calls between services in this window.')
+    expect(drawn(read)).not.toContain('nodegraph-source-note')
+    expect(tellOf(read)).toEqual({ state: 'no_data', items: 0, edges: 0 })
+    const half = answer({ source: 'traces', read: true }, { source: 'network', read: false, reason: 'no_metrics' })
+    expect(drawn(half)).toContain('No calls between services in what was read.')
+    expect(drawn(half).match(/nodegraph-source-note/g)).toHaveLength(1)
+    expect(tellOf(half)).toMatchObject({ graph_unread: ['network: no_metrics'] })
+    const none = answer({ source: 'traces', read: false, reason: 'no_prometheus' }, { source: 'network', read: false, reason: 'no_prometheus' })
+    expect(drawn(none)).toContain('The calls between services were not read')
+    expect(drawn(none)).toContain('traces: the cluster has no Prometheus.')
+    expect(tellOf(none)).toMatchObject({ graph_unread: ['traces: no_prometheus', 'network: no_prometheus'] })
+  })
 })
 
 describe('the datagrid selects a series and sorts what it draws', () => {

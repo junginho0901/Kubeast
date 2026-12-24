@@ -229,4 +229,6 @@ export interface SelfShown {
   edges?: number
   // a node graph that read nothing because features.callGraph is off, or why else no call is drawn
   graph_off?: string
+  // the sources of a node graph's calls that were not read, with why, so that 0 calls is not told as "none"
+  graph_unread?: string[]
 }

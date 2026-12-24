@@ -2,9 +2,18 @@
 
 # 0.8.5에서 0.9.0으로 업그레이드
 
-**해야 할 일:** 클러스터 둘 이상이 지표·로그 저장소 하나를 읽으면 각자의 클러스터 라벨 값을 Admin → Clusters 화면에서, 설치의 로그 저장소라면 `features.logSearch.clusters`에서 넣으세요. 넣지 않으면 그 읽기는 409입니다([1.10](#110-여러-클러스터가-읽는-지표로그-저장소)). 값에서 `modules.dashboards.enabled`를 켜 두었거나, `nodeShell.enabled`를 켜면서 `nodeShell.images`를 비워 두었을 때도 확인하세요([1.9](#19-이미지-목록이-빈-노드-셸)). 그 밖에는 바꿔야 하는 차트 값이 없습니다. 대시보드 모듈은 새로 생겼고 기본값에서 꺼져 있어서, 기본값이면 차트는 모듈에 속한 것을 아무것도 렌더링하지 않습니다. 0.8.5에서 이 스위치는 화면에 모듈 이름만 알렸지만, 이번 릴리스부터는 모듈을 실제로 돌립니다. 먼저 값을 확인하세요([1.1](#11-모듈을-켜-둔-값-파일)). 데이터베이스는 모든 설치에서 스키마 43에서 61로 올라가며, 이 모듈만 읽고 쓰는 새 표들, `messages` 색인, 표 `cluster_stores`, 그리고 팀 동기화를 위한 `organizations`의 칸 하나와 표 `auth_user_teams`가 생깁니다.
+**해야 할 일:**
 
-이 쪽은 0.8.5 설치와 0.8.4 설치를 위한 것입니다. [0.8.5](upgrade-0.8.5.md)는 차트 값과 데이터베이스 표를 바꾸지 않으므로, 여기서 0.8.5에 대해 말하는 내용은 그 쪽이 적은 변경(모델 목록, 키 변수 칸 등)을 빼면 0.8.4에도 맞습니다. 저절로 바뀌는 것, 모듈을 켜는 법과 켜면 더해지는 것, 업그레이드가 한 번 하는 일, 되돌리는 법을 적습니다. 모듈이 하는 일은 [대시보드](dashboards.md)에 있습니다.
+- **클러스터 둘 이상이 지표·로그 저장소 하나를 읽으면**: 각 클러스터에 클러스터 라벨 값을 Admin → Clusters 화면에서, 설치의 로그 저장소라면 `features.logSearch.clusters`에서 넣으세요. 넣지 않으면 그 읽기는 409입니다([1.9](#19-여러-클러스터가-읽는-지표로그-저장소)).
+- **클러스터 값이나 테넌트를 함께 적은 메트릭 Service 등록**: 저장소를 URL로 적거나, Service가 그 클러스터의 계열만 담고 있으면 두 값을 지우세요([1.10](#110-클러스터-값이나-테넌트를-함께-적은-메트릭-service-등록)).
+- **값에 `modules.dashboards.enabled: true`가 있으면**: 이번 릴리스부터는 모듈을 실제로 돌립니다. 끈 채로 업그레이드하려면 값을 빼거나 `false`로 두세요([1.1](#11-모듈을-켜-둔-값-파일)).
+- **`resource.pod.exec`를 가진 사용자 정의 역할**은 이제 떠 있는 프로그램의 터미널에 붙을 수도 있습니다. 붙으면 안 되는 역할에서는 이 권한을 빼세요([1.2](#12-역할)).
+- **이미지 미러나 허용 목록을 쓰면**: `postgres:18.7-alpine3.25`를 더하세요([1.4](#14-차트에-든-postgresql-이미지)).
+- **파드를 강제 삭제하는 스크립트가 있으면**: Terminating이 아닌 파드는 이제 409입니다([1.8](#18-값이-필요-없는-콘솔-변경)).
+
+그 밖에는 바꿔야 하는 차트 값이 없습니다. 대시보드 모듈은 새로 생겼고 기본값에서 꺼져 있어서, 기본값이면 차트는 모듈에 속한 것을 아무것도 렌더링하지 않습니다. 0.8.5에서 이 스위치는 화면에 모듈 이름만 알렸지만, 이번 릴리스부터는 모듈을 실제로 돌립니다. 먼저 값을 확인하세요([1.1](#11-모듈을-켜-둔-값-파일)). 데이터베이스는 모든 설치에서 스키마 43에서 61로 올라가며, 이 모듈만 읽고 쓰는 새 표들, `messages` 색인, 표 `cluster_stores`, 그리고 팀 동기화를 위한 `organizations`의 칸 하나와 표 `auth_user_teams`가 생깁니다.
+
+이 쪽은 0.8.5 설치와 0.8.4 설치를 위한 것입니다. [0.8.5](upgrade-0.8.5.md)는 차트 값과 데이터베이스 표를 바꾸지 않으므로, 여기서 0.8.5에 대해 말하는 내용은 그 쪽이 적은 변경(모델 목록, 키 변수 칸 등)을 빼면 0.8.4에도 맞습니다. 저절로 바뀌는 것, 모듈을 켜는 법과 켜면 더해지는 것, 업그레이드가 한 번 하는 일, 되돌리는 법을 적습니다. 모듈이 하는 일은 [대시보드](dashboards.md)에 있습니다. 0.8.3 이하에서 올리면 [0.8.3에서 0.8.4로 업그레이드](upgrade-0.8.4.md)도 읽으세요. 빈 `nodeShell.images` 목록에 대한 내용이 거기에 있습니다.
 업그레이드 명령은 [설치와 첫 설정](getting-started.md#업그레이드)의 명령에 이번 릴리스의 `--version`을 쓴 것입니다.
 
 아래 명령은 네임스페이스 `kubeast`의 릴리스 이름 `kubeast`를 씁니다. 자기 이름으로 바꿔 쓰세요.
@@ -18,7 +27,6 @@
 - 모듈을 켜는 법은 [2](#2-모듈-켜기)에 있습니다. 서비스 두 개, 게이트웨이 경로, NetworkPolicy, 데이터베이스 연결, 살펴볼 값입니다.
 - Docker Compose는 이주들을 적용하고, 이 모듈은 돌리지 않습니다.
 - 차트에 든 PostgreSQL 파드는 새 이미지 `postgres:18.7-alpine3.25` 때문에 한 번 다시 뜹니다. 미러나 허용 목록에는 그 이미지를 먼저 더하세요([1.4](#14-차트에-든-postgresql-이미지)).
-- `nodeShell.enabled: true`에서 `nodeShell.images`를 비워 두면 이제 허용하는 이미지가 없어서 모든 노드 셸이 거절됩니다. 0.8.5는 busybox를 허용했습니다. 업그레이드 전에 쓰는 이미지를 적거나 기능을 끄세요([1.9](#19-이미지-목록이-빈-노드-셸)).
 - 세션 상세 답(`GET /sessions/{id}`)에 `cluster_id` 칸이 더해집니다. 대화를 시작한 클러스터이며 모듈이 켜져 있든 꺼져 있든 생깁니다. 패널로 저장이 이 칸을 읽고, 모르는 칸을 무시하는 클라이언트에는 달라지는 것이 없습니다(`session-service-go/internal/handler/session.go:231`).
 - 0.8.5로 되돌려도 스키마 61 데이터베이스가 남으며, 0.8.5는 그 위에서 돕니다([5](#5-085로-되돌리기)).
 - 기본 설치에서는 업그레이드할 때 auth-service가 한 번 다시 뜹니다. 차트가 ConfigMap `kubeast-target-rbac`(Register cluster가 보여 주는 RBAC와 credential 글)을 더하고 auth-service가 이를 마운트하기 때문입니다. 이미 등록한 클러스터에 다시 적용할 것은 없으며, 명령줄 등록은 `auth.clusterRegisterCodes.enabled`를 켜기 전까지 꺼져 있습니다. 새 등록 방법은 [Connect your cluster](getting-started.md#connect-your-cluster-세-가지-방법)에 있습니다.
@@ -44,6 +52,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 - 와일드카드를 가진 사용자 지정 역할은 그에 해당하는 새 키를 함께 얻습니다. `*`는 전부와 `resource.pod.debug`, `resource.*.*`는 `resource.dashboard.read`, `resource.dashboard.write`, `resource.pod.debug`, `resource.*.read`는 `resource.dashboard.read`, `ai.tool.*`는 `ai.tool.dashboards_*` 열다섯 개입니다. 모듈이나 `podDebug.enabled`를 켜기 전에 이 와일드카드를 가진 역할을 확인하세요. 이것이 없는 사용자 지정 역할은 새 키를 저절로 받지 않습니다.
 - 모듈을 끄면 이 키를 읽는 경로도, 묻는 도구도 없습니다.
 - `ai.causeMode`가 켜져 있으면(0.8.4부터 기본) AI Chat이 원인 질문으로 받은 질문에는 원인 모드의 읽기 도구만 나가므로 `dashboards_search` · `dashboards_get` · `dashboards_signal_links`는 나가지 않습니다. 이 도구가 필요하면 "왜"를 묻지 말고 대시보드를 물어보거나 `ai.causeMode`를 끄세요.
+- **Attach**: 0.9.0부터 `resource.pod.exec`를 가진 사용자 정의 역할은 입력과 터미널을 둘 다 연 컨테이너에서 떠 있는 프로그램의 터미널에 붙을 수 있습니다(역할 화면에는 여전히 "Pod exec"로 보입니다). 클러스터 쪽에는 `pods/attach` create가 필요하며 기본 `edit` 역할에 있습니다. 붙으면 안 되는 역할에서는 이 권한을 빼세요.
 
 ### 1.3 k8s-service의 instant 질의
 
@@ -64,13 +73,12 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 
 - 이주 00059가 `clusters`에 칸 하나 `label_names`를 더합니다. 모든 클러스터에서 비어 있고, 비어 있으면 모든 읽기는 0.8.5가 하던 그대로입니다.
 - 이주 00061이 `clusters`에 칸 하나 `display_mark`를 더합니다. 모든 클러스터에서 비어 있고, 클러스터를 고칠 수 있는 관리자가 클러스터에 색(red, amber, green, gray)과 이름표(1~16자)를 주면 채워집니다. 사람이 클러스터를 한눈에 구별하게 하려는 것이며, 비어 있으면 화면은 바뀌지 않습니다. 0.8.5로 되돌려도 칸은 남고 0.8.5는 그 칸을 읽지 않습니다. 이 릴리스의 역할 목록에는 새 권한 `resource.pod.debug`도 있으며 이주는 필요 없습니다. 기본 역할 중에서는 Admin만 가집니다. `*`나 `resource.*.*`를 가진 사용자 지정 역할도 가집니다.
-- **Attach**: 0.9.0부터 `resource.pod.exec`를 가진 사용자 정의 역할은 입력과 터미널을 둘 다 연 컨테이너에서 떠 있는 프로그램의 터미널에 붙을 수 있습니다(역할 화면에는 여전히 "Pod exec"로 보입니다). 클러스터 쪽에는 `pods/attach` create가 필요하며 기본 `edit` 역할에 있습니다. 붙으면 안 되는 역할에서는 이 권한을 빼세요.
 - Admin → Clusters → Edit → Label names에서 클러스터 하나에 대해 그 수집기가 로그·트레이스·프로파일에 쓰는 이름과 지표의 클러스터 레이블을 정합니다. Admin → Clusters → Check는 찾은 이름을 **Use for this cluster**로 제안합니다. 둘 다 `admin.clusters.update`가 필요합니다.
 - values는 바뀌지 않습니다. `features.logSearch.labels`, `features.traceStore.attributes`, `features.profileStore.labels`, `features.prometheus.clusterLabel`은 계속 설치의 이름이고, 클러스터 자신의 이름은 그 클러스터에서만 이를 대신합니다.
 
-### 1.6 네 번째 색 모드와 선택으로 저장되는 Default
+### 1.6 바뀐 High contrast와 선택으로 저장되는 Default
 
-- Account → Color mode에 네 번째 모드 **High contrast**가 생깁니다. 검은 바탕에 글자 7:1(큰 글자 4.5:1, 컨트롤과 그래픽 3:1)입니다. values도 모듈도 필요 없고 서버로 보내는 것도 없습니다. 고른 값은 다른 모드처럼 브라우저에 남습니다.
+- 0.8.5에서 흰 바탕에 거의 검은 글자였던 **High contrast**(Account → Color mode)는 이제 검은 바탕에 글자 7:1(큰 글자 4.5:1, 컨트롤과 그래픽 3:1)입니다. 이 모드를 고른 브라우저에는 새 모습이 나옵니다. values도 모듈도 필요 없고 서버로 보내는 것도 없습니다. 고른 값은 다른 모드처럼 브라우저에 남습니다.
 - 아무것도 고르지 않은 브라우저는 시스템이 더 높은 대비를 요청하면(`prefers-contrast: more`) High contrast로 시작하고, 콘솔을 열어 둔 동안 시스템 설정이 바뀌면 따라갑니다. 고른 값이 있으면 항상 그 값이 이깁니다.
 - **Default도 이제 선택으로 저장됩니다**(`kubeast.colorMode` = `default`, 전에는 키를 지웠습니다). 이전 릴리스에서 Default를 고른 브라우저는 키가 없어 "고르지 않음"으로 읽히므로, 높은 대비를 요청하는 시스템에서는 Account 화면에서 Default를 다시 고를 때까지 High contrast로 보입니다. 색 선택 자체로는 그 밖에 달라지는 것이 없지만, 0.9.0에서는 모든 화면의 모양과 간격이 바뀌고 Light와 Dark에서 Carrot이나 Broccoli 포인트 색을 고를 수 있으며(Default와 High contrast는 파랑(Blueberry) 그대로) 로그인 화면은 고른 모드를 따릅니다.
 - 정적 서버는 `color-mode.js`를 `Cache-Control: no-cache`로 답해서, 브라우저가 앞 릴리스의 스크립트를 붙들지 않습니다.
@@ -95,12 +103,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 - 로그: Pod 로그 경로가 `since_seconds`와 `timestamps`를 받고, 워크로드 경로 `GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream`이 새로 생겼습니다. `streams.enabled`이면 게이트웨이가 다른 로그 스트림과 함께 스트림 서버로 보냅니다. 앞에 직접 둔 게이트웨이는 Pod의 `logs/stream`을 통과시키는 방식대로 이 경로도 통과시켜야 합니다.
 - 게이트웨이가 콘솔의 파일과 대시보드 모듈의 `/api/v1/obs/` 읽기 답을 gzip으로 압축합니다. 1 KiB 이상의 HTML · JSON · JavaScript · CSS · SVG만 압축하며, 인증 · 세션 · AI의 답은 압축하지 않습니다. 0.8.5는 아무것도 압축하지 않았습니다. 켜고 끄는 값은 없습니다.
 
-### 1.9 이미지 목록이 빈 노드 셸
-
-- `nodeShell.enabled: true`에서 `nodeShell.images`가 `[]`, null, 빈 문자열이면 이제 허용하는 이미지가 없어서, 모든 노드 셸이 목록이 비었다는 말과 함께 거절됩니다. 0.8.5는 이 경우 `docker.io/library/busybox:1.38.0`을 허용했습니다.
-- `nodeShell.enabled: true`를 두고 `images`를 비워 둔 값 파일은 업그레이드 전에 쓰는 이미지를 적거나 `nodeShell.enabled: false`로 해야 합니다. `images`를 아예 적지 않은 파일은 busybox 기본값을 그대로 씁니다.
-
-### 1.10 여러 클러스터가 읽는 지표·로그 저장소
+### 1.9 여러 클러스터가 읽는 지표·로그 저장소
 
 0.9.0부터는 한 주소(와 tenant)의 지표·로그 저장소를 등록된 클러스터 둘 이상이 읽으면, 거기에 자기 클러스터 라벨 값이 있는 클러스터만 읽습니다. 0.8.5는 값 없이 읽었으므로 클러스터마다 모든 클러스터의 시리즈가 보였습니다. 이제 값이 없는 클러스터는 그 저장소의 모든 읽기에 409를 받고 Check의 Prometheus 또는 로그 저장소 줄이 빨갛게 됩니다. 대시보드 모듈이 켜져 있든 꺼져 있든 같습니다. 두 창은 예외로 200을 받습니다. Optimization은 사용량을 metrics-server에서 가져오고, Storage는 목록을 그대로 보이고 사용량만 비웁니다. 둘 다 메트릭 저장소를 읽지 않는다고 적습니다.
 
@@ -109,7 +112,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 - **로그.** 설치의 저장소는 `features.logSearch.clusters`에 모든 클러스터의 값을 적고 `features.logSearch.labels.cluster`에 라벨 이름을 둡니다. 클러스터 자체 저장소는 Admin → Clusters → Edit에서 로그 저장소의 클러스터 라벨 값을 넣습니다.
 - 자격 증명으로 클러스터를 나누고 시리즈에 클러스터 라벨이 없는 저장소는 클러스터마다 따로 주소가 필요합니다([여러 클러스터가 읽는 지표·로그 저장소](operations.md#여러-클러스터가-읽는-지표로그-저장소)).
 
-### 1.11 클러스터 값이나 테넌트를 함께 적은 메트릭 Service 등록
+### 1.10 클러스터 값이나 테넌트를 함께 적은 메트릭 Service 등록
 
 - 클러스터의 API 서버를 거치는 질의에는 둘 다 실리지 않습니다. 0.8.5는 말없이 뺐습니다. 이 판부터 Service를 직접 적고 클러스터 값이나 테넌트를 함께 저장하면 400입니다.
 - 이미 저장된 등록은 전처럼 읽고, 두 값은 여전히 쓰이지 않습니다. 대시보드와 AI의 질의 답에는 그렇다는 경고가 붙고, Admin → Clusters → Check의 Prometheus 줄은 노란색입니다.
@@ -118,7 +121,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 - 자기 저장소를 적지 않았고 클러스터 값이나 테넌트가 있으며 설치의 `features.prometheus.service`나 발견한 Service로 읽는 클러스터(`features.prometheus.url`이 없을 때)도 같습니다. 이런 등록은 저장이 거절되지 않습니다. 위 질의에는 나오지 않습니다. `prometheus_url`과 `prometheus_service`가 모두 비어 있고 두 값 가운데 하나가 있는 행입니다.
 - 고치려면 값이 적용되는 URL로 저장소를 적거나, Service가 그 클러스터의 계열만 담고 있으면 클러스터 값과 테넌트를 지웁니다.
 
-### 1.12 AI 모델 감사 행이 남기는 값
+### 1.11 AI 모델 감사 행이 남기는 값
 
 - 0.8.5부터 모델 설정의 행(만들기, 고치기, 지우기, 연결 시험, 모델 목록)은 `api_key_env`와 `api_key_secret_key`를 ai-service가 키 변수로 받는 이름일 때만 남기고, `api_key_secret_name`은 값이 있다는 것만 남깁니다. 0.9.0부터는 `base_url`도 사용자 부분·질의·조각 없이 남기고, 공개된 꼴의 키가 든 이름·모델·provider·헤더 이름은 남기지 않습니다. 컨트롤러의 `ai.model_config.sync` 행과 `ai.model.fallback` 행의 설정 이름도 같습니다([감사 로그 계획](audit-log-plan.md)).
 - 업그레이드 전에 쓴 행과 그 행이 옮겨 간 곳(서비스 로그, 내보낸 파일)은 바뀌지 않습니다. 변수 이름이나 Secret 이름을 적는 칸, 또는 주소에 키 자체를 적은 적이 있으면 그 키를 새 것으로 바꾸세요.

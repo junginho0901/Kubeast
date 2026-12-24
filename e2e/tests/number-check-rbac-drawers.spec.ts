@@ -162,7 +162,8 @@ const eventsSection = (events: Obj[]) => (events.length
     tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: events.slice(0, 10).map((e) => [dash(e.type), dash(e.reason), dash(e.message), at(e.lastTimestamp ?? e.firstTimestamp), String(e.count ?? 1)]) }],
     marks: pagerMarks(events.length, 10),
   })
-  : section({ marks: ['None'] }))
+  // a section with nothing to list says so in a paragraph (SectionEmpty), which the reader takes as a note
+  : section({ notes: ['None'] }))
 // a binding's Subjects cell
 const subjectsText = (b: Obj) => ((b.subjects ?? []).length ? b.subjects.map((s: Obj) => `${s.kind || '?'}/${s.name || '-'}`).join(', ') : '-')
 // namespace/name in byte order, as the API lists objects of every namespace

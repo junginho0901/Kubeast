@@ -362,7 +362,6 @@ export default function AccessReview() {
         {tab !== 'history' && (
           <div className="ml-auto flex items-center gap-2">
             <TextField
-              size="small"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tr('accessReview.search', 'Search…')}
@@ -371,7 +370,6 @@ export default function AccessReview() {
             <ActionButton
               variant="brandSolid"
               hcPrimary
-              size="small"
               onClick={() => download(tab)}
               disabled={!report || !!downloading}
               loading={!!downloading}

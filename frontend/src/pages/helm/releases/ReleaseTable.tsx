@@ -145,7 +145,7 @@ function EmptyState() {
     </LinkActionButton>
   )
   return (
-    <ResultSection size="small"
+    <ResultSection
       className="w-full"
       icon={<Package />}
       title={t('helmReleases.empty.title')}

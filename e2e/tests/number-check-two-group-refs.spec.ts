@@ -237,7 +237,7 @@ test.describe('number check — one Kind of two groups where a screen picked by 
           await page.goto('/?cluster=default')
           await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
           await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-          await page.getByRole('button', { name: NS, exact: true }).click()
+          await page.getByRole('menuitemcheckbox', { name: NS, exact: true }).click()
           await page.getByTestId('optimization-table').waitFor({ timeout: 30_000 })
           return page.getByTestId('optimization-row').filter({ hasText: `StatefulSet/${STS}` })
         }

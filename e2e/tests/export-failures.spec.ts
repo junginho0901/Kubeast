@@ -49,12 +49,15 @@ for (const e of EXPORTS) {
     await page.route(e.address, async (r) => { await new Promise((ok) => setTimeout(ok, 1_500)); await r.continue() })
     const downloaded = page.waitForEvent('download', { timeout: 60_000 })
     await page.getByTestId(e.button).click()
-    await expect(page.getByTestId(e.button)).toContainText('Downloading…')
+    // the button's busy look (a circle over its words) and what a screen reader is told
+    await expect(page.getByTestId(e.button)).toHaveAttribute('aria-busy', 'true')
+    await expect(page.getByTestId(e.button).locator('svg.animate-spin')).toBeVisible()
+    await expect(page.locator('body > div[aria-live="polite"]').filter({ hasText: 'In progress' })).toHaveCount(1)
     const file = await downloaded
     expect(file.suggestedFilename()).toMatch(e.file)
     expect(fs.readFileSync((await file.path()) as string, 'utf8').length).toBeGreaterThan(0)
     await expect(page.getByTestId(e.failed), 'a download that worked clears the reason').toHaveCount(0)
-    await expect(page.getByTestId(e.button)).not.toContainText('Downloading…')
+    await expect(page.getByTestId(e.button)).not.toHaveAttribute('aria-busy', 'true')
     await page.unroute(e.address)
   })
 }

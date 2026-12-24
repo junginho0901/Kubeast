@@ -17,7 +17,15 @@ async function checkGrowth(input: Locator, cap: number) {
   await input.pressSequentially('line three')
   await expect(input).toHaveValue('line one\nline two\nline three') // not sent
   const threeLines = await height(input)
-  expect(threeLines).toBeGreaterThan(oneLine + 30)
+  // three whole lines of its own line height, with its padding and border, and no taller
+  const box = await input.evaluate((e) => {
+    const s = getComputedStyle(e)
+    const around = [s.paddingTop, s.paddingBottom, s.borderTopWidth, s.borderBottomWidth].reduce((sum, v) => sum + parseFloat(v), 0)
+    return { three: 3 * parseFloat(s.lineHeight) + around, cut: e.scrollHeight - e.clientHeight }
+  })
+  expect(threeLines).toBeGreaterThan(oneLine)
+  expect(Math.abs(threeLines - Math.max(box.three, oneLine))).toBeLessThanOrEqual(1)
+  expect(box.cut).toBeLessThanOrEqual(1)
   expect(await input.evaluate((e) => getComputedStyle(e).overflowY)).toBe('hidden')
 
   await input.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'))

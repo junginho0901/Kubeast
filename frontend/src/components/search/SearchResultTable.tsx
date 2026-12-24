@@ -27,10 +27,24 @@ interface Props {
 type SortKey = SearchSortKey
 type SortDir = 'asc' | 'desc'
 
+// for a row that is not drawn yet; everything else is read from what is drawn
 const ROW_HEIGHT = 40
-const HEADER_HEIGHT = 41
-const PAGINATION_HEIGHT = 43
-const WARNING_HEIGHT = 42
+
+/** How many rows fit: the height of `root` less what is drawn around the rows (the notice, the pager, their margins, the
+ *  table's head and its box's border), by the drawn row height. Fractions count: a row is not a whole number of pixels. */
+function rowsThatFit(root: HTMLElement): number {
+  const height = (el: Element | null | undefined) => el?.getBoundingClientRect().height ?? 0
+  const box = root.querySelector<HTMLElement>('[data-search-box]')
+  let around = height(box?.querySelector('thead')) + (box ? box.offsetHeight - box.clientHeight : 0)
+  for (const el of Array.from(root.children)) {
+    if (el === box) continue
+    const style = getComputedStyle(el)
+    around += height(el) + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0)
+  }
+  // the tallest: the first row is half a line's border shorter than the ones under it
+  const row = Math.max(0, ...Array.from(box?.querySelectorAll('tbody tr') ?? [], height)) || ROW_HEIGHT
+  return Math.max(1, Math.floor((root.clientHeight - around) / row))
+}
 
 export default function SearchResultTable({ results, maxDisplay = 500, cut = [], failed = [] }: Props) {
   const { t } = useTranslation()
@@ -48,13 +62,9 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
   const [pageSize, setPageSize] = useState(15)
 
   const calcPageSize = useCallback(() => {
-    if (!containerRef.current) return
-    const containerH = containerRef.current.clientHeight
-    const overhead = HEADER_HEIGHT + PAGINATION_HEIGHT + (results.length > maxDisplay ? WARNING_HEIGHT : 0)
-    const available = containerH - overhead
-    const rows = Math.max(1, Math.floor(available / ROW_HEIGHT))
-    setPageSize(rows)
-  }, [results.length, maxDisplay])
+    if (containerRef.current) setPageSize(rowsThatFit(containerRef.current))
+    // the notice above the rows and the ones beside the pager come and go with these
+  }, [results.length, maxDisplay, cut.length, failed.length])
 
   useEffect(() => {
     calcPageSize()
@@ -93,7 +103,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
     { key: 'kind', label: t('advancedSearch.colKind', 'Kind'), className: 'w-[8rem]' },
     { key: 'name', label: t('advancedSearch.colName', 'Name'), className: 'flex-1 min-w-0' },
     { key: 'namespace', label: t('advancedSearch.colNamespace', 'Namespace'), className: 'w-[10rem]' },
-    { key: 'status', label: t('advancedSearch.colStatus', 'Status'), className: 'w-[7rem]' },
+    { key: 'status', label: t('advancedSearch.colStatus', 'Status'), className: 'w-[10rem]' },
     { key: 'age', label: t('advancedSearch.colAge', 'Age'), className: 'w-[6rem] whitespace-nowrap' },
   ]
 
@@ -121,8 +131,8 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
         </Callout>
       )}
 
-      <div className="flex-[0_1_auto] min-h-0 rounded-xl border border-stroke-neutral-muted bg-bg-layer-default overflow-auto">
-        <Table minWidth="48rem" fixed>
+      <div data-search-box="" className="flex-[0_1_auto] min-h-0 rounded-xl border border-stroke-neutral-muted bg-bg-layer-default overflow-auto">
+        <Table minWidth="51rem" fixed>
           <TableHead>
             <tr className="bg-bg-layer-default/95">
               {columns.map(col => (
@@ -184,7 +194,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
                       </LinkButton>
                     ) : '-'}
                   </td>
-                  <td className={`px-4 py-2 font-medium ${statusColor(item.status ?? '-')}`}>
+                  <td className={`px-4 py-2 font-medium truncate ${statusColor(item.status ?? '-')}`} title={item.status}>
                     {item.status}
                   </td>
                   <td className="px-4 py-2 text-fg-neutral-subtle">{item.age}</td>

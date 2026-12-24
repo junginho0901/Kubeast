@@ -66,4 +66,18 @@ describe('/service-map layer', () => {
       expect(layer.data).toMatchObject({ state, reason: 'reason here' })
     }
   })
+  it('does not tell 0 calls when no source of them was read, on the screen or to the chat', () => {
+    const qc = client()
+    draw(qc, '/service-map?namespace=shop')
+    const key = qc.getQueryCache().getAll().find((x) => x.queryKey.length > 4)!.queryKey
+    const sources = [{ source: 'traces', read: false, reason: 'no_prometheus' }, { source: 'network', read: false, reason: 'no_prometheus' }]
+    qc.setQueryData(key, { available: true, sources, paths: [], suspects: [], edges: [], edges_total: 0 })
+    const { html, layer } = draw(qc, '/service-map?namespace=shop')
+    expect(html).toContain('The calls between services were not read')
+    expect(html).toContain('traces: the cluster has no Prometheus.')
+    expect(html).not.toContain('No calls between services')
+    expect(layer.data).toMatchObject({ state: 'calls not read', unread: ['traces: no_prometheus', 'network: no_prometheus'] })
+    expect(layer.summary).toContain('not read: traces: no_prometheus')
+    expect(layer.summary).not.toContain('0 calls')
+  })
 })

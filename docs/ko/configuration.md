@@ -645,7 +645,7 @@ features:
                              # 쿠버네티스가 남기는 ReplicaSet과 ControllerRevision입니다(revisionHistoryLimit). 환경 변수 값, 자격 증명처럼
                              # 보이는 명령 낱말, last-applied 주석은 비교 전에 가립니다. 끄면 그 경로는 404이고 화면에 새것이 없습니다
   networkPath:
-    enabled: false           # (alpha) true면 사이드바의 Cluster → Network Path와 GET /api/v1/networkpath가 열립니다 — Ingress, Gateway,
+    enabled: false           # (alpha) true면 사이드바의 Cluster → Network Path와 GET /api/v1/cluster/networkpath가 열립니다 — Ingress, Gateway,
                              # 라우트, Service에서 시작해 Service, EndpointSlice, 파드, NetworkPolicy까지 그 사람이 읽을 수 있는 객체로
                              # 따라갑니다(resource.networkpolicy.read와 resource.objects.read). 아무것도 보내거나 저장하지 않습니다.
                              # 끄면 그 경로는 404이고 /cluster/features에 이름이 없으며 사이드바에도 없습니다

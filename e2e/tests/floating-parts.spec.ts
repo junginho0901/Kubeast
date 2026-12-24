@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { GROUND, lowContrast, MODES } from './contrast'
+import { GROUND, lowContrast, MODES, settled } from './contrast'
 import { bearer, login, stamp } from './dashboards-ui-support'
 import { turnToRow } from './list-pages'
 
@@ -179,6 +179,8 @@ test.describe('a list opened in a window', () => {
     const height = async () => (await body.boundingBox())!.height
     const namespaces = page.getByTitle(EN.dashboard.storage.namespaceFilter, { exact: true })
     await expect(namespaces).toBeVisible({ timeout: 30_000 })
+    // the window opens growing into place: its height is read once it has arrived
+    await settled(page)
     const closed = await height()
     await namespaces.click()
     await expect(page.getByRole('menu')).toBeVisible()

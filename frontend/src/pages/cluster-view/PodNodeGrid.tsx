@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
-import { Box, Search, Server } from '@/components/ui/icons'
+import { Box, Server } from '@/components/ui/icons'
 import { api, type NodeBoxRow } from '@/services/api'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
@@ -191,7 +191,7 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
         <>
           {searchQuery && matched === 0 && !isLoading && (
             <Card padding="none">
-              <ResultSection size="small" icon={<Search />} title={tr('clusterView.noSearchResults', 'No pods found for "{{query}}".', { query: searchQuery })} />
+              <ResultSection size="small" title={tr('clusterView.noSearchResults', 'No pods found for "{{query}}".', { query: searchQuery })} />
             </Card>
           )}
 
@@ -217,7 +217,7 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
           ) : (
             !searchQuery && !isLoading && (
               <Card padding="none">
-                <ResultSection size="small" icon={<Box />} title={tr('clusterView.noPods', 'No pods found.')} />
+                <ResultSection size="small" title={tr('clusterView.noPods', 'No pods found.')} />
               </Card>
             )
           )}

@@ -2142,7 +2142,7 @@ features:
     enabled: false
   # Network Path (alpha): Cluster → Network Path traces an Ingress, Gateway, HTTPRoute, GRPCRoute or Service through its
   # Service, EndpointSlices, pods and NetworkPolicy from the objects the signed-in user can read, with no packet sent
-  # (GET /api/v1/networkpath, permissions resource.networkpolicy.read and resource.objects.read). Off: the route
+  # (GET /api/v1/cluster/networkpath, permissions resource.networkpolicy.read and resource.objects.read). Off: the route
   # answers 404, /cluster/features does not name it and the sidebar has no entry.
   networkPath:
     enabled: false

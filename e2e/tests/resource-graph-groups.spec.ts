@@ -274,7 +274,7 @@ test.describe('Resource Graph — pod groups', () => {
     await page.getByTestId('timings-button').click()
     const panel = page.getByTestId('graph-timings')
     await expect(panel).toBeVisible()
-    for (const kind of ['read', 'layout', 'draw']) await expect(panel.getByTestId(`timings-${kind}`)).toContainText('runs')
+    for (const kind of ['read', 'layout', 'draw']) await expect(panel.getByTestId(`timings-${kind}`)).toContainText(/Runs: [1-9]/)
     await expect(page.getByTestId('timings-button')).toHaveAttribute('aria-pressed', 'true')
     await page.getByTestId('timings-button').click()
     await expect(panel).toHaveCount(0)

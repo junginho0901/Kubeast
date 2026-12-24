@@ -84,6 +84,9 @@ test.describe('dashboard screens by keyboard and at 390 px', () => {
       await expect(readout).toBeVisible()
       await insideViewport(page, readout, `readout ${width}`)
     }
+    // a scroll that moves the button closes its menu: the click comes once the button is in sight and the scroll was told
+    await page.getByTestId('panel-menu').last().scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     await page.getByTestId('panel-menu').last().click()
     const first = page.getByTestId('panel-menu-list').locator('button, a').first()
     await expect(first).toBeVisible()
@@ -257,15 +260,15 @@ test.describe('dashboard screens by keyboard and at 390 px', () => {
     // the second panel is in the right column, under the chat; opened by keyboard, as a pointer would hit the chat
     await page.locator('[data-testid="dashboard-panel"][data-panel="bars"]').getByTestId('panel-menu').focus()
     await page.keyboard.press('Enter')
-    const item = page.getByTestId('panel-menu-list').locator('button, a').first()
-    await expect(item).toBeVisible()
-    const at = (await item.boundingBox())!
+    const items = page.getByTestId('panel-menu-list').getByRole('menuitem')
+    await expect(items.first()).toBeVisible()
     const over = (await chat.boundingBox())!
-    const x = at.x + at.width / 2
-    const y = at.y + at.height / 2
-    expect(x > over.x && x < over.x + over.width && y > over.y && y < over.y + over.height, 'the menu does not open where the chat is').toBe(true)
-    // the menu layer is under the chat's: what is drawn at the item is the chat
-    expect(await page.evaluate(([px, py]) => !!document.elementFromPoint(px, py)?.closest('[data-testid="floating-chat-panel"]'), [x, y])).toBe(true)
+    // the menu starts above the chat and runs into it: take the rows that lie inside the chat's box
+    const under = await items.evaluateAll((els, c) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
+      .filter(([x, y]) => x > c.x && x < c.x + c.width && y > c.y && y < c.y + c.height), over)
+    expect(under.length, 'the menu does not reach where the chat is').toBeGreaterThan(0)
+    // the menu layer is under the chat's: what is drawn at those rows is the chat
+    expect(await page.evaluate((points) => points.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="floating-chat-panel"]')), under)).toEqual(under.map(() => true))
   })
 
   test('step 8: in a resource drawer the related panel menus are over the drawer', async ({ page, request }) => {

@@ -65,6 +65,27 @@ test.describe('Lists sized to the screen', () => {
     expect(shownResources.sort()).toEqual(resources)
   })
 
+  // the pods are stood in: more than the 500 shown, so the notice is above the rows
+  test('Advanced Search: over 500 results, the rows of a page end inside their box', async ({ page }) => {
+    const items = Array.from({ length: 600 }, (_, i) => ({ metadata: { name: `e2e-fit-${i}`, namespace: 'default', creationTimestamp: '2026-01-01T00:00:00Z' } }))
+    await page.route((u) => u.pathname === '/api/v1/cluster/resources', (route) => route.fulfill({ json: { apiVersion: 'v1', kind: 'PodList', items } }))
+    await page.addInitScript(() => localStorage.setItem('advanced-search-resources', '["pods"]'))
+    await page.goto('/cluster/search?cluster=self')
+    await page.locator('.monaco-editor').first().click()
+    await page.keyboard.type('true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('search-page-info')).toContainText('of 500', { timeout: 30_000 })
+    // a few heights, so the room left over under the last row differs
+    for (const height of [900, 913, 926, 939]) {
+      await page.setViewportSize({ width: 1440, height })
+      await expect.poll(() => page.locator('[data-search-box]').evaluate((box) => ({
+        over: box.scrollHeight - box.clientHeight,
+        more: box.querySelectorAll('tbody tr').length > 1,
+        pager: document.querySelector('[data-testid="search-pager"]')!.getBoundingClientRect().bottom <= window.innerHeight,
+      })), { message: `rows inside their box at ${height}` }).toEqual({ over: 0, more: true, pager: true })
+    }
+  })
+
   test('Monitoring: the Nodes and Pods tabs fit their rows and footer to the screen', async ({ page, request }) => {
     const h = await headers(request)
     const nodes = await request.get('/api/v1/cluster/metrics/nodes?cluster=default', { headers: h })
@@ -77,7 +98,7 @@ test.describe('Lists sized to the screen', () => {
     await page.getByTestId('monitoring-namespace').click()
     await page.getByTestId('monitoring-namespace-opt-kube-system').click()
     await fits(page, 'monitoring-pod-pager', '[data-testid="monitoring-pod-row"]')
-    const [picker, search] = await Promise.all([page.getByTestId('monitoring-namespace').boundingBox(), page.getByTestId('monitoring-pod-search').boundingBox()])
+    const [picker, search] = await Promise.all([page.getByTestId('monitoring-namespace').boundingBox(), page.locator('.field-box').filter({ has: page.getByTestId('monitoring-pod-search') }).boundingBox()])
     expect({ top: picker?.y, height: picker?.height }, 'one row, one height').toEqual({ top: search?.y, height: search?.height })
     // Fit measures each row (useAdaptiveRowsPerPage rowsThatFit: a long pod name wraps to two lines), so with a next page
     // the rows end inside the box and the room left under the last one would not hold one more at the height of the

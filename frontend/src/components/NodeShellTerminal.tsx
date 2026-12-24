@@ -8,7 +8,7 @@ import { handleUnauthorized } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { nodeShellStatusLines, parseNodeShellStatus } from '@/utils/nodeShellStatus'
 import { uiLang } from '@/utils/uiLang'
-import { terminalTheme } from '@/components/terminalTheme'
+import { recolourTerminal, terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
@@ -54,7 +54,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
   }, [t])
   // a terminal left open follows a change of the colour mode
   useEffect(() => {
-    if (termRef.current) termRef.current.options.minimumContrastRatio = terminalContrast(colorMode)
+    recolourTerminal(termRef.current, colorMode)
   }, [colorMode])
   // connecting: socket opening · starting: the debug pod is coming up ·
   // connected: the shell is attached · error / closed: it ended.

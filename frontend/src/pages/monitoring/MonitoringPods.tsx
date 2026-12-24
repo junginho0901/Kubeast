@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { formatTime } from '@/utils/time'
 import {
   Box,
-  Activity,
   HardDrive,
   Cpu,
   Clock,
@@ -233,7 +232,6 @@ export default function MonitoringPods({
       {!selectedNamespace && (
         <ResultSection size="small"
           className="py-8 border-t border-stroke-neutral-muted"
-          icon={<Box />}
           title={t('monitoring.namespace.promptTitle')}
           description={t('monitoring.namespace.promptSubtitle')}
         />
@@ -334,7 +332,6 @@ export default function MonitoringPods({
       ) : view === 'failed' && error ? (
         <ResultSection size="small"
           className="py-12"
-          icon={<Activity />}
           title={<span className="text-fg-critical" data-testid="pod-metrics-error">{t('monitoring.pods.errorTitle')}</span>}
           description={
             <>

@@ -451,8 +451,8 @@ test.describe.serial('the guarded namespaces', () => {
       await expect(writerPage.getByRole('menu')).toHaveCount(0)
       await card(writerPage, dns).click()
       const win = podWindow(writerPage, dns)
-      await expect(win.getByRole('button', { name: manifestTab, exact: true }), 'the window opens').toHaveCount(1, { timeout: 20_000 })
-      await expect(win.getByRole('button', { name: execTab, exact: true })).toHaveCount(0)
+      await expect(win.getByRole('tab', { name: manifestTab, exact: true }), 'the window opens').toHaveCount(1, { timeout: 20_000 })
+      await expect(win.getByRole('tab', { name: execTab, exact: true })).toHaveCount(0)
 
       await writerPage.goto(`/workloads/pods?cluster=self&namespace=kube-system&detail=${encodeURIComponent(`Pod/kube-system/${dns}`)}`)
       const drawer = writerPage.locator(DRAWER).last()
@@ -472,15 +472,15 @@ test.describe.serial('the guarded namespaces', () => {
       await adminPage.keyboard.press('Escape')
       await expect(adminPage.getByRole('menu')).toHaveCount(0)
       await card(adminPage, dns).click()
-      await expect(podWindow(adminPage, dns).getByRole('button', { name: execTab, exact: true }), 'elsewhere it shows').toHaveCount(1, { timeout: 20_000 })
+      await expect(podWindow(adminPage, dns).getByRole('tab', { name: execTab, exact: true }), 'elsewhere it shows').toHaveCount(1, { timeout: 20_000 })
 
       await open(adminPage, ownNode, NS, aPod)
       const answered = adminPage.waitForResponse((r) => r.url().includes('/can-i') && r.url().includes('subresource=exec') && r.url().includes(`name=${aPod}`), { timeout: 20_000 })
       await card(adminPage, aPod).click()
       expect(await (await answered).json(), 'the server says no for its own namespace').toEqual({ allowed: false })
       const win = podWindow(adminPage, aPod)
-      await expect(win.getByRole('button', { name: manifestTab, exact: true })).toHaveCount(1, { timeout: 20_000 })
-      await expect(win.getByRole('button', { name: execTab, exact: true })).toHaveCount(0)
+      await expect(win.getByRole('tab', { name: manifestTab, exact: true })).toHaveCount(1, { timeout: 20_000 })
+      await expect(win.getByRole('tab', { name: execTab, exact: true })).toHaveCount(0)
     } finally {
       await adminPage.context().close()
     }

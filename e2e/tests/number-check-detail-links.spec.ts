@@ -174,6 +174,8 @@ async function compareRows(page: Page, what: string, open: (p: Page) => Promise<
 test.describe('number check — the drawer a screen opens for one Kind of two groups', () => {
   test('each screen opens the right group\'s object, with its apiVersion in the address', async ({ page }) => {
     test.setTimeout(900_000)
+    // the steps share one long limit: a click that finds nothing fails after a minute instead of taking the rest of it
+    page.context().setDefaultTimeout(60_000)
     const k = kubectlFor('kubeast-b')
     const clusters = await (await page.request.get('/api/v1/clusters')).json()
     const registered = (Array.isArray(clusters) ? clusters : clusters.items ?? []).some((x: Obj) => x.id === 'default')
@@ -276,7 +278,7 @@ test.describe('number check — the drawer a screen opens for one Kind of two gr
         await p.goto('/?cluster=default')
         await p.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
         await p.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-        await p.getByRole('button', { name: NS, exact: true }).click()
+        await p.getByRole('menuitemcheckbox', { name: NS, exact: true }).click()
         await p.getByTestId('optimization-table').waitFor({ timeout: 30_000 })
         return p.getByTestId('optimization-row').filter({ hasText: `Widget/${WIDGET}` }).getByTestId('optimization-open')
       }, bothWidgets)

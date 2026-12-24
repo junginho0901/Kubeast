@@ -298,7 +298,9 @@ test.describe('attach leaves the program as it was', () => {
     await page.waitForTimeout(20_000)
     const closed = new Promise<boolean>((resolve) => { socket.once('close', () => resolve(true)); setTimeout(() => resolve(false), 10_000) })
     socket.resume()
-    expect(await closed, 'the server still held a window that reads nothing 20 s on').toBe(true)
+    const letGo = await closed
+    // how much was on its way tells a program that wrote little from buffers that took it all
+    expect(letGo, `the server still held a window that reads nothing 20 s on; ${socket.bytesRead} bytes read`).toBe(true)
     socket.destroy()
     // and it says so itself, which only the queue's path does
     expect(serverLog(Math.ceil((Date.now() - started) / 1000) + 30), 'no "could not keep up" line in the k8s-service log').toContain('terminal closed: the browser could not keep up')
