@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { leaveOutUnlessKit } from './kit-flag'
 
 import { everyPage, pagesOf as listPages } from './drawer-pages'
 
@@ -675,10 +676,8 @@ test.describe('number check — no drawer row out of reach', () => {
 
       await test.step('Deployment hrp-web: every pod\'s CPU, busiest first (the Prometheus answer stood in)', async () => {
         const features = await (await page.request.get(`/api/v1/cluster/features?cluster=${CLUSTER}`)).json()
-        if (features?.prometheus?.enabled === false || features?.prometheus?.namespaceLimited === true) {
-          test.info().annotations.push({ type: 'skipped step', description: 'the cluster\'s Prometheus is off for self' })
-          return
-        }
+        // E2E_PROMETHEUS=1: deploy/kind/values.yaml turns features.prometheus on for self; then an answer with it off or limited fails
+        if (leaveOutUnlessKit('E2E_PROMETHEUS', features?.prometheus?.enabled === false || features?.prometheus?.namespaceLimited === true ? 'the cluster\'s Prometheus is off for self' : '')) return
         // a value per pod, none the same
         const samples = range(M).map((i) => ({ metric: { pod: `hrp-web-${pad(i)}` }, value: ((i * 7) % M) * 10 + 5 }))
         const perPod = /sum by\s*\(pod\)\s*\(rate\(container_cpu_usage_seconds_total/

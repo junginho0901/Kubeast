@@ -17,7 +17,7 @@ import { parseAgeSeconds, type SortKey } from './hpas/hpaHelpers'
 import { applyHPAWatchEvent } from './hpas/hpaWatchNormalize'
 import { HPAFilters } from './hpas/HPAFilters'
 import { HPATable } from './hpas/HPATable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -30,7 +30,7 @@ export default function HPAs() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -43,6 +43,7 @@ export default function HPAs() {
   })
 
   const { data: hpas, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['workloads', 'hpas', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -128,7 +129,7 @@ export default function HPAs() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -144,13 +145,13 @@ export default function HPAs() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(hpas)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = hpas.length
     return {
       source: 'base' as const,
       summary: `${nsLabel} HPA: ${total}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total },
         ...summarizeList(pagedHPAs as unknown as Record<string, unknown>[], {
           total: sortedHPAs.length,
@@ -165,7 +166,7 @@ export default function HPAs() {
         }),
       },
     }
-  }, [hpas, pagedHPAs, sortedHPAs.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [hpas, pagedHPAs, sortedHPAs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -201,7 +202,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('hpas.title', 'HorizontalPodAutoscalers')}</h1>
@@ -240,6 +241,7 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('hpas.searchPlaceholder', 'Search HPAs by name, namespace or target...')}
         allNamespacesLabel={tr('hpas.allNamespaces', 'All namespaces')}

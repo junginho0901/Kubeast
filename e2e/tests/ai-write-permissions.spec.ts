@@ -5,6 +5,8 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
+import * as dashboards from './dashboards-ui-support'
 
 // Pod exec and a rollout undo ask for the screens' permissions through the AI too (resource.pod.exec,
 // resource.workload.rollback, next to ai.tool.*): over MCP and in the chat, Write is not offered exec and is told what
@@ -413,6 +415,7 @@ test.describe('AI write tools ask for the screens permissions', () => {
   })
 
   test('in the chat a Write user gets a card for a scale whatever words the sentence holds, and no card for exec', async ({ browser, request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(600_000)
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
     const s = stamp()
@@ -477,6 +480,86 @@ test.describe('AI write tools ask for the screens permissions', () => {
   })
 })
 
+test.describe('AI dashboard write tools are offered only to a role that holds their keys', () => {
+  test.skip(!ADMIN_PASSWORD, 'E2E_USER_PASSWORD not set')
+
+  test('in the chat a Read user, who is not offered the dashboard write tools, gets no card for a patch or a Grafana import, and the dashboard stays', async ({ browser, request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
+    test.setTimeout(1_000_000)
+    const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
+    const off = await dashboards.moduleOff(request, admin)
+    test.skip(!!off, off)
+    const s = stamp()
+    const email = `e2e-aiw-dash-${s}@kubeast.local`
+    const title = `E2E dash read ${s}`
+    const dashboardsCluster = dashboards.CLUSTER
+    let userId = ''
+    let dashboardId = ''
+    let owner: Record<string, string> = {}
+    let conversation = ''
+    const ctx = await (browser as Browser).newContext({ baseURL: process.env.E2E_BASE_URL || 'http://localhost:30080' })
+    try {
+      userId = await createUser(request, admin, email, 'Read')
+      const grant = await request.put(`/api/v1/auth/admin/users/${userId}/cluster-roles/${dashboardsCluster}`, { headers: bearer(admin), data: { role: 'Read' } })
+      expect(grant.ok(), `grant Read: ${await grant.text()}`).toBeTruthy()
+      const dashboard = dashboards.dashboardOf(`e2e-dash-read-${s}`, title, {
+        time: { from: 'now-1h', to: 'now' },
+        panels: { note: { kind: 'text', title: 'Note', options: { mode: 'markdown', content: 'made by the e2e spec' } } },
+        layout: { items: [{ panel: 'note', x: 0, y: 0, w: 12, h: 3 }] },
+      })
+      const saved = await request.post('/api/v1/dashboards/', { headers: bearer(admin), data: { dashboard, visibility: 'shared', message: 'e2e' } })
+      expect(saved.ok(), await saved.text()).toBeTruthy()
+      const made = { id: madeDashboard((await saved.json()).dashboard.metadata.id as string, admin), version: 1 }
+      dashboardId = made.id
+
+      owner = bearer(await login(request, email, PW))
+      const page = await ctx.newPage()
+      await page.goto('/login')
+      await page.locator('input[autocomplete="email"]').first().fill(email)
+      await page.locator('input[type="password"]').first().fill(PW)
+      await page.locator('button[type="submit"]').first().click()
+      await page.waitForFunction(() => !document.querySelector('input[autocomplete="email"]'), { timeout: 20_000 })
+      await page.goto(`/ai-chat?cluster=${dashboardsCluster}`)
+      await page.waitForLoadState('networkidle')
+      const input = page.getByTestId('chat-input')
+      const ask = async (question: string) => {
+        await input.fill(question)
+        const created = conversation ? null : page.waitForResponse((r) => /\/api\/v1\/sessions(\?|$)/.test(r.url()) && r.request().method() === 'POST', { timeout: 15_000 })
+        await page.getByRole('button', { name: /^전송$|^send$/i }).click()
+        if (created) conversation = madeConversation((await (await created).json()).id as string, owner)
+        await expect(input).toBeDisabled({ timeout: 15_000 })
+        await expect(input).toBeEnabled({ timeout: 180_000 })
+      }
+
+      const read = `Read the dashboard ${dashboardId} with the dashboards_get tool.`
+      const ranTools = async () => (await auditRows(request, admin, 'ai.tool.call', email)).map((r) => r.after.tool)
+      for (let attempt = 1; attempt <= 3 && !(await ranTools()).includes('dashboards_get'); attempt++) await ask(read)
+      expect(await ranTools(), 'the chat ran for this user and read the dashboard').toContain('dashboards_get')
+
+      await ask(`Change the dashboard ${dashboardId}, now at version ${made.version}, so its title is "${title} changed". Use the dashboards_patch tool with one replace operation on /metadata/title.`)
+      await ask(`Import this Grafana dashboard with the dashboards_import_grafana tool: ${JSON.stringify({ title: `${title} import`, schemaVersion: 39, panels: [] })}`)
+      await expect(page.locator(CARD), 'no card for a write this role may not make').toHaveCount(0)
+
+      expect((await dashboards.readDashboard(request, admin, dashboardId)).dashboard.metadata.title, 'the dashboard stays').toBe(title)
+      expect(await dashboards.listByTitle(request, admin, `${title} import`), 'nothing was imported').toHaveLength(0)
+      const asked = await auditRows(request, admin, 'ai.tool.approval_requested', email)
+      expect(asked.map((r) => r.after.tool)).not.toContain('dashboards_patch')
+      expect(asked.map((r) => r.after.tool)).not.toContain('dashboards_import_grafana')
+      expect(await ranTools()).not.toContain('dashboards_patch')
+      expect(await ranTools()).not.toContain('dashboards_import_grafana')
+
+      const deleted = await request.delete(`/api/v1/sessions/${conversation}`, { headers: owner, failOnStatusCode: false })
+      expect(deleted.status(), await deleted.text()).toBe(200)
+    } finally {
+      await ctx.close()
+      if (conversation) await request.delete(`/api/v1/sessions/${conversation}`, { headers: owner, failOnStatusCode: false })
+      if (dashboardId) await dashboards.removeDashboard(request, admin, dashboardId)
+      for (const d of await dashboards.listByTitle(request, admin, title).catch(() => [])) await dashboards.removeDashboard(request, admin, d.id)
+      if (userId) await request.delete(`/api/v1/auth/admin/users/${userId}`, { headers: bearer(admin), failOnStatusCode: false })
+    }
+  })
+})
+
 // The chat test's conversation is deleted after each test as well, before the accounts below: only its owner can delete
 // one, and the owner's token stops working once the account is gone. A second delete answers 404.
 const madeConversations: { id: string; headers: Record<string, string> }[] = []
@@ -486,6 +569,15 @@ function madeConversation(id: string, headers: Record<string, string>): string {
 }
 test.afterEach(async ({ request }) => {
   for (const { id, headers } of madeConversations.splice(0)) await request.delete(`/api/v1/sessions/${id}`, { headers, failOnStatusCode: false })
+})
+
+const madeDashboards: { id: string; admin: string }[] = []
+function madeDashboard(id: string, admin: string): string {
+  madeDashboards.push({ id, admin })
+  return id
+}
+test.afterEach(async ({ request }) => {
+  for (const { id, admin } of madeDashboards.splice(0)) await dashboards.removeDashboard(request, admin, id).catch(() => undefined)
 })
 
 // Accounts made by the tests above are deleted after each test as well: a test that times out has its request context

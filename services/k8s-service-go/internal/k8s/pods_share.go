@@ -81,7 +81,7 @@ func allUTF8(v reflect.Value, depth int) bool {
 // podPageShareKey is the key of set's page for q, the selector by the text the handler parsed it from, no caller's revision.
 func podPageShareKey(set *podRowSet, q PodPageQuery) podShareKey {
 	selector := q.LabelSelector != nil
-	q.Revision, q.LabelSelector = "", nil
+	q.Revision, q.LabelSelector, q.Namespaces = "", nil, sortedNames(q.Namespaces)
 	return podShareKey{Revision: set.revision, All: set.all, Namespaces: set.namespaces, Query: struct {
 		PodPageQuery
 		Selector bool
@@ -95,7 +95,7 @@ func podNodesShareKey(set *podRowSet, namespace, q string) podShareKey {
 
 // GetPodPageJSON is GetPodPage's answer as response.JSON writes it, the informer path's built once per podShareKey at one moment.
 func (s *Service) GetPodPageJSON(ctx context.Context, q PodPageQuery) ([]byte, error) {
-	set, err := s.callerPodRows(ctx, q.Namespace, q.Revision, true)
+	set, err := s.callerPodRowsIn(ctx, q.chosenNamespaces(), q.Revision, true)
 	if err != nil {
 		return nil, err
 	}

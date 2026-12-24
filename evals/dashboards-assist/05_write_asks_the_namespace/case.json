@@ -1,0 +1,12 @@
+{
+  "task": "write_query",
+  "text": "how many times did the pods restart",
+  "panel": {
+    "kind": "stat", "title": "", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "" }],
+    "error": ""
+  },
+  "metrics": ["kube_pod_container_status_restarts_total", "kube_pod_info"],
+  "expect": { "no_actions": true, "ask_fields": ["namespace"], "note": "no namespace is named, so the answer asks for one instead of choosing" },
+  "reference": { "say": "Which namespace should it count?", "actions": [], "ask": [{ "field": "namespace", "question": "Which namespace?" }] }
+}

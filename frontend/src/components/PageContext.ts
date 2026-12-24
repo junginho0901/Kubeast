@@ -12,6 +12,8 @@ export interface VisibleDataLayer {
   source: string // "base" | "ResourceDetailDrawer" | ...
   summary: string // one-line summary, read first by the model
   data?: Record<string, unknown> // 집계/top N/차트 통계 등
+  // Set when the snapshot is taken, never by a screen: a window (modal, drawer), a part of the page (a tab, a table under it) or a notice.
+  kind?: 'window' | 'part' | 'notice'
 }
 
 export interface PageContextSnapshot {
@@ -29,7 +31,7 @@ export interface PageContextSnapshot {
 }
 
 export interface PageContextValue extends RouteContextMeta {
-  registerLayer: (id: string, layer: VisibleDataLayer) => void
+  registerLayer: (id: string, layer: VisibleDataLayer, part?: boolean) => void
   unregisterLayer: (id: string) => void
   getSnapshot: () => PageContextSnapshot
   consumeContextChanged: () => boolean
@@ -42,10 +44,22 @@ export const NOTICE_SOURCES: ReadonlySet<string> = new Set([
   'MetricsNotRead',
 ])
 
-// The chat reads the last overlay as the window on top. A notice is no window, whenever it came.
-export function overlaysInOrder(overlays: VisibleDataLayer[]): VisibleDataLayer[] {
+// The chat reads the last overlay as the window on top. A notice is no window, whenever it came, and neither is a part of the
+// page (a layer registered with `part`, and a second base layer, which is kept as a part): both go before the windows.
+export function overlaysInOrder(overlays: VisibleDataLayer[], isPart: (layer: VisibleDataLayer) => boolean = () => false): VisibleDataLayer[] {
   const isNotice = (layer: VisibleDataLayer) => NOTICE_SOURCES.has(layer.source)
-  return [...overlays.filter(isNotice), ...overlays.filter((layer) => !isNotice(layer))]
+  const before = (layer: VisibleDataLayer) => isNotice(layer) || isPart(layer)
+  return [...overlays.filter(isNotice), ...overlays.filter((layer) => !isNotice(layer) && isPart(layer)), ...overlays.filter((layer) => !before(layer))]
+}
+
+// The source a second base layer goes under: the server reads one base, so the others are told as parts of the page.
+export const EXTRA_BASE_SOURCE = 'PageBase'
+
+// A screen has one base layer; the server reads one. Each part of a screen other than the page itself
+// (a tab, a table under it, a notice) registers with `part` under a source of its own. A second base is a mistake that is told in development
+// and is not lost: it goes as a part of the page (EXTRA_BASE_SOURCE), before the windows.
+export function baseLayersOf(layers: VisibleDataLayer[]): VisibleDataLayer[] {
+  return layers.filter((l) => l.source === 'base')
 }
 
 export const PageContextCtx = createContext<PageContextValue | null>(null)

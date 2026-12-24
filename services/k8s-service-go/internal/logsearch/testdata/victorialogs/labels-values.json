@@ -44,6 +44,11 @@
       "web-1"
     ],
     "truncated": false,
-    "selector": "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=~\".+\",\"k8s.namespace.name\"!=\"kubeast-node-shell\"}"
+    "selector": "{\"k8s.cluster.name\"=\"kubeast\",\"k8s.namespace.name\"=~\".+\",\"k8s.namespace.name\"!=\"kubeast-node-shell\"}",
+    "counts": [
+      3,
+      10,
+      5
+    ]
   }
 }

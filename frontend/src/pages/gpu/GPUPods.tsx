@@ -186,7 +186,7 @@ export default function GPUPods() {
   })
 
   return (
-    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-4rem)] overflow-y-auto' : 'h-[calc(100vh-4rem)]'}`}>
+    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-4rem-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-4rem-var(--app-bar-h,0px))]'}`}>
       {/* Header */}
       <div className="page-head items-center shrink-0">
         <div>

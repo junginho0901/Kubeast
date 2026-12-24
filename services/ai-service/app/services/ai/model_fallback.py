@@ -75,12 +75,13 @@ def _answered(label: str) -> None:
 async def _audit(frm: Target, to: Target, kind: str) -> None:
     try:
         from app.services.audit_writer import write_audit
+        from app.services.model_config_audit import safe_text
 
         await write_audit(
             action="ai.model.fallback",
             target_type="model_config",
-            target_id=frm.label,
-            after={"from": frm.label, "to": to.label, "kind": kind},
+            target_id=safe_text(frm.label),
+            after={"from": safe_text(frm.label), "to": safe_text(to.label), "kind": kind},
         )
     except Exception as err:  # a row that cannot be written does not take the answer with it
         logger.warning("could not write the ai.model.fallback row: %s", type(err).__name__)

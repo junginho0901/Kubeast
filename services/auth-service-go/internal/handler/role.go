@@ -563,7 +563,7 @@ type permissionCategory struct {
 
 // permissionDeclarations are the functions that declare the catalog's categories: the core's and each module's. A
 // module adds its own, with places of its own among the categories.
-var permissionDeclarations = []func() []permissionCategory{corePermissions, consolePermissions, coreAdminPermissions}
+var permissionDeclarations = []func() []permissionCategory{corePermissions, consolePermissions, dashboardsPermissions, coreAdminPermissions}
 
 // corePermissions: every key at once and the menus.
 func corePermissions() []permissionCategory {
@@ -609,6 +609,7 @@ func consolePermissions() []permissionCategory {
 		}},
 		{60, "Pod", []perm{
 			{"resource.pod.exec", "Pod exec"},
+			{"resource.pod.debug", "Debug containers (adds a container to a pod that runs as the target program's user, so it can read that program's environment and files, Secrets included, and stop it; not in Read or Write; Admin holds it)"},
 			{"resource.pod.logfile", "Read log files inside containers"},
 		}},
 		{70, "Workload", []perm{
@@ -709,6 +710,32 @@ func consolePermissions() []permissionCategory {
 			{"ai.tool.k8s_cronjob_suspend", "Suspend a CronJob or let it run again (also needs Suspend CronJob)"},
 			{"ai.tool.k8s_cronjob_trigger", "Run a CronJob now (also needs Run CronJob now)"},
 			{"ai.mcp.use", "Connect an external AI agent (MCP) to this cluster"},
+		}},
+	}
+}
+
+// dashboardsPermissions: the dashboards module's keys, which dashboards-service asks on a dashboard's cluster, and its
+// AI tools' (the aiTools of helm/kubeast/files/modules/dashboards.yaml), which ai-service asks in the chat's cluster.
+func dashboardsPermissions() []permissionCategory {
+	return []permissionCategory{
+		{115, "Dashboards", []perm{
+			{"resource.dashboard.read", "View the dashboards of the cluster (the dashboards module)"},
+			{"resource.dashboard.write", "Create, change, delete and restore the dashboards of the cluster (the dashboards module)"},
+			{"ai.tool.dashboards_search", "Read tool: find dashboards (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_get", "Read tool: one dashboard's panels, queries and variables (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_signal_links", "Read tool: a span's logs, metrics and pod, and a pod's traces, as the trace view links them (also needs viewing pods)"},
+			{"ai.tool.dashboards_versions", "Read tool: a dashboard's kept versions and one version's document (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_version_get", "Read tool: one kept version of a dashboard as it was saved (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_panel_query", "Read tool: run one panel's Prometheus queries as you and read a summary of the series (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_profiles", "Read tool: a profile's top functions over a range for a service or pod, worked out by code (also needs viewing pods)"},
+			{"ai.tool.dashboards_panel_state", "Read tool: each panel's state on a dashboard (over a threshold, no data, or why it is not drawn), worked out by code (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_create", "Save a new dashboard from the chat once approved (also needs changing the dashboards)"},
+			{"ai.tool.dashboards_patch", "Change a dashboard from the chat once approved (also needs changing the dashboards)"},
+			{"ai.tool.dashboards_import_grafana", "Import a Grafana dashboard from the chat once approved (also needs changing the dashboards)"},
+			{"ai.tool.dashboards_restore", "Bring back a kept version of a dashboard from the chat once approved (also needs changing the dashboards)"},
+			{"ai.tool.dashboards_assist", "The panel editor's AI help: fix or write a query, change a unit or threshold, explain a panel; it fills the draft and saves nothing (also needs viewing the dashboards, and changing them for the actions)"},
+			{"ai.tool.dashboards_analysis", "Read tool: a panel's chosen range against the range before it, worked out by code with no model call (also needs viewing the dashboards)"},
+			{"ai.tool.dashboards_guided", "Guided checks: a symptom's steps pressed one at a time from the alert window, each reading at most four queries and asking the model once (also needs viewing the dashboards)"},
 		}},
 	}
 }

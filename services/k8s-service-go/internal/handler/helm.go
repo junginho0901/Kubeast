@@ -236,6 +236,7 @@ func (h *Handler) GetHelmReleaseImages(w http.ResponseWriter, r *http.Request) {
 // handleHelmError maps helm-specific sentinels to HTTP status codes
 // before falling back to the generic handleError.
 func (h *Handler) handleHelmError(w http.ResponseWriter, err error) {
+	err = helm.Refusal(err)
 	switch {
 	case errors.Is(err, helm.ErrNotFound):
 		response.Error(w, http.StatusNotFound, err.Error())

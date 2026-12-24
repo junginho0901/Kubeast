@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // White text on a filled colour hovers with hover-shade (index.css), a shade laid over the fill. A hover to a step
 // that one colour mode draws pale leaves the white text unreadable there: light turns 800-950 into tints (white on
@@ -16,15 +17,6 @@ const WHITE_TEXT = /(?<![\w:/-])text-white(?:\/\d{1,3})?(?![\w/-])/
 const PALE_HOVER = new RegExp(
   String.raw`(?<![\w:/-])(?:[\w-]+:)*hover:(?:[\w-]+:)*bg-(?:white|(?:slate|gray)-\d{2,3}|(?:${HUES})-(?:50|100|200|300|400|800|900|950))(?:/\d{1,3})?(?![\w/-])`,
 )
-
-function sources(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name)
-    if (statSync(p).isDirectory()) sources(p, out)
-    else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p)
-  }
-  return out
-}
 
 // The class strings of a file: each quoted literal on one line; a template's ${...} literals count on their own and the
 // rest of the template as one more, so the two branches of a choice are never read as one string.
@@ -52,10 +44,9 @@ describe('the hover of a filled colour under white text', () => {
   it('no white text hovers to a step a colour mode draws pale', () => {
     const found: string[] = []
     const shaded: string[] = []
-    for (const file of sources(SRC)) {
-      const at = relative(SRC, file)
+    for (const { rel: at, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
       if (SIGN_IN.some((p) => at.startsWith(p))) continue
-      for (const { s, line } of classStrings(readFileSync(file, 'utf8'))) {
+      for (const { s, line } of classStrings(text)) {
         if (!WHITE_TEXT.test(s)) continue
         const hover = s.match(PALE_HOVER)
         if (hover) found.push(`${at}:${line} ${hover[0]}`)
@@ -65,7 +56,7 @@ describe('the hover of a filled colour under white text', () => {
     expect(found).toEqual([])
     // the scan read the buttons that take the shade (Approve, Approve as Member, Rollback)
     expect(shaded.length).toBeGreaterThanOrEqual(5)
-  })
+  }, 30_000)
 
   it('reads the hover a white-text button had before as pale, and the two branches of a choice apart', () => {
     const before = 'rounded-lg bg-emerald-600 px-3 text-white hover:bg-emerald-800 disabled:opacity-50'

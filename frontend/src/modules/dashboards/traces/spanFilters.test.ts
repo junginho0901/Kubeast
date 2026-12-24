@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+
+import type { Panel } from '../model'
+import { waterfallStart } from './spanFilters'
+
+const panel = (spanFilters: unknown) => ({ kind: "traces", options: { spanFilters } }) as Panel
+
+describe('where a traces panel starts', () => {
+  it('reads equal conditions as search words and the two switches', () => {
+    expect(waterfallStart(panel({ serviceName: ['api'], serviceNameOperator: '=', spanName: ['GET /x'], tags: [{ key: 'http.status_code', operator: '=', value: '500' }], matchesOnly: true, criticalPathOnly: true }))).toEqual({
+      query: 'service=api "GET /x" http.status_code=500',
+      matchesOnly: true,
+      criticalPath: true,
+    })
+  })
+
+  it('leaves out a condition that is not equals and a list of several values', () => {
+    expect(waterfallStart(panel({ serviceName: ['a', 'b'], spanName: ['x'], spanNameOperator: '!=', tags: [{ key: 'k', operator: '=~', value: 'v' }] }))).toBeUndefined()
+  })
+
+  it('starts as before with no span filters', () => {
+    expect(waterfallStart(panel(undefined))).toBeUndefined()
+    expect(waterfallStart(panel({}))).toBeUndefined()
+  })
+
+  it('takes a value written as text as well as a list of one', () => {
+    expect(waterfallStart(panel({ serviceName: 'api', spanName: 'GET /x', tags: [{ key: 'k', value: 'v' }] }))?.query).toBe('service=api "GET /x" k=v')
+  })
+
+  it('writes the dashboard\'s variables into the values, so a saved $service with "matches only" finds that service', () => {
+    const write = (s: string) => s.replace('$service', 'api').replace('${tag}', 'prod')
+    expect(waterfallStart(panel({ serviceName: '$service', matchesOnly: true, tags: [{ key: 'env', value: '${tag}' }] }), write)).toEqual({ query: 'service=api env=prod', matchesOnly: true })
+    // a value that writes to nothing leaves no word
+    expect(waterfallStart(panel({ serviceName: '$service' }), () => '')).toBeUndefined()
+    // with no way to write them, the text stays as saved
+    expect(waterfallStart(panel({ serviceName: '$service' }))?.query).toBe('service=$service')
+  })
+})

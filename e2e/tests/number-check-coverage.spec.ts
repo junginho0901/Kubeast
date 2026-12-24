@@ -43,6 +43,8 @@ const WHERE: Record<string, string> = {
   // the DRA lists, on test2 with the DRA example driver
   '/gpu/deviceclasses': 'number-check-dra', '/gpu/resourceclaims': 'number-check-dra', '/gpu/resourceclaimtemplates': 'number-check-dra',
   '/gpu/resourceslices': 'number-check-dra',
+  // the GitOps lists, on test2 with hand-made CRDs and statuses (no controller)
+  '/gitops/argocd': 'number-check-gitops', '/gitops/flux': 'number-check-gitops', '/gitops/rollouts': 'number-check-gitops',
   // Kubeast's own data: screen = API and database
   '/admin/users': 'number-check-admin-user-counts', '/admin/roles': 'number-check-admin-user-counts',
   '/admin/organizations': 'number-check-admin-user-counts', '/admin/clusters': 'number-check-admin-misc',

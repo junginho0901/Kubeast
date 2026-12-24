@@ -209,7 +209,8 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     test.setTimeout(600_000)
     await installSampler(page)
     const net = network(page)
-    const screens = await sidebarScreens(page)
+    // a sidebar href with a hash (Data sources, /admin/clusters#stores) opens a window by design, so the screen is its path, once
+    const screens = [...new Set((await sidebarScreens(page)).map((s) => s.split('#')[0]))]
     const clusters = ((await (await page.request.get('/api/v1/clusters', { headers: XRW })).json()).items ?? []) as { id: string; display_name?: string }[]
     const named = Object.fromEntries(clusters.map((c) => [c.id, c.display_name || c.id]))
     expect(Object.keys(named), 'the dev registry holds self and default').toEqual(expect.arrayContaining(['self', 'default']))
@@ -434,7 +435,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
       arming: { rows: '[data-testid="ai-usage-table"] tbody tr', probes: { group: '[data-testid="ai-usage-group"]', totals: 'main .ml-auto.text-xs' } },
       act: async () => {
         await group.click()
-        await group.locator('xpath=..').getByRole('button', { name: EN.adminAIUsage.group.model, exact: true }).click()
+        await group.locator('xpath=..').getByRole('option', { name: EN.adminAIUsage.group.model, exact: true }).click()
       },
       shown: () => expect(body).toContainText(byGroup.model[0].key, { timeout: 10_000 }).then(() => true, () => false),
       watch: () => ({ what: 'AI Usage user → model', switched: (f) => f.probes.group.includes(EN.adminAIUsage.group.model), oldRows: byGroup.user.map((r) => r.key), oldProbes: { totals } }),

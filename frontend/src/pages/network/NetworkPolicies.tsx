@@ -24,7 +24,7 @@ import {
 import { applyNetworkPolicyWatchEvent } from './networkpolicies/networkPolicyWatchNormalize'
 import { NetworkPolicyFilters } from './networkpolicies/NetworkPolicyFilters'
 import { NetworkPolicyTable } from './networkpolicies/NetworkPolicyTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -39,7 +39,7 @@ export default function NetworkPolicies() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -52,6 +52,7 @@ export default function NetworkPolicies() {
   })
 
   const { data: policies, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'networkpolicies', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -171,7 +172,7 @@ export default function NetworkPolicies() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -185,14 +186,14 @@ export default function NetworkPolicies() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(policies)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = policies.length
     const denyAll = policies.filter((p) => p.default_deny_ingress || p.default_deny_egress).length
     return {
       source: 'base' as const,
       summary: `${nsLabel} NetworkPolicy: ${total}${denyAll ? ` (default-deny ${denyAll})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total, default_deny: denyAll },
         ...summarizeList(pagedPolicies as unknown as Record<string, unknown>[], {
           total: sortedPolicies.length,
@@ -207,7 +208,7 @@ export default function NetworkPolicies() {
         }),
       },
     }
-  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [policies, pagedPolicies, sortedPolicies.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -238,7 +239,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('networkPoliciesPage.title', 'NetworkPolicies')}</h1>
@@ -275,6 +276,7 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('networkPoliciesPage.searchPlaceholder', 'Search network policies by name, namespace, pod selector, policy type, rule count or default deny...')}
         allNamespacesLabel={tr('networkPoliciesPage.allNamespaces', 'All namespaces')}

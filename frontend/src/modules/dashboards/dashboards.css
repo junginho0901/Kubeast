@@ -1,0 +1,21 @@
+/* uPlot's own marks in the theme's colours: its stylesheet draws the cursor lines and the selection in fixed ones.
+   Loaded with the time series panel, in the dashboards module's chunk. */
+.dash-plot .u-cursor-x,
+.dash-plot .u-cursor-y {
+  border-color: var(--color-slate-400);
+}
+
+.dash-plot .u-select {
+  background: color-mix(in srgb, var(--color-primary-bright) 15%, transparent);
+}
+
+.dash-plot .uplot {
+  font-family: inherit;
+}
+
+@media (forced-colors: active) {
+  .dash-plot .u-cursor-x,
+  .dash-plot .u-cursor-y {
+    border-color: CanvasText;
+  }
+}

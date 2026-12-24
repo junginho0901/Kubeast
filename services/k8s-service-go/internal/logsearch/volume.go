@@ -51,14 +51,14 @@ func (l *loki) indexStats(ctx context.Context, store Store, selector string, sta
 // Estimate adds the cluster and namespace matchers to req.Query as Query does and asks the store's index for the volume
 // of each of its stream selectors over [req.Start, req.End], summed. The query as it would be sent comes back with it.
 func (s *Searcher) Estimate(ctx context.Context, req QueryRequest) (Volume, string, error) {
-	store, value, ok := s.resolve(ctx, req.Cluster)
-	if !ok {
-		return Volume{}, "", ErrNotConfigured
+	store, value, err := s.readStore(ctx, req.Cluster)
+	if err != nil {
+		return Volume{}, "", err
 	}
 	if store.Kind == cluster.LogStoreKindVictoriaLogs {
 		return Volume{}, "", ErrNotServed
 	}
-	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
+	effective, err := InjectMatchers(req.Query, s.cfgOf(store).scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace))
 	if err != nil {
 		return Volume{}, "", err
 	}
@@ -71,7 +71,7 @@ func (s *Searcher) Estimate(ctx context.Context, req QueryRequest) (Volume, stri
 	}
 	var total Volume
 	for _, sel := range selectors {
-		v, err := s.store.indexStats(ctx, store, sel, req.Start, req.End)
+		v, err := s.lokiOf(store).indexStats(ctx, store, sel, req.Start, req.End)
 		if err != nil {
 			return total, effective, err
 		}
@@ -108,18 +108,18 @@ type PatternSeries struct {
 // matchers added, keeping each pattern's samples so the caller can split them by time. The query actually sent comes
 // back with them.
 func (s *Searcher) PatternSamples(ctx context.Context, req QueryRequest) ([]PatternSeries, string, error) {
-	store, value, ok := s.resolve(ctx, req.Cluster)
-	if !ok {
-		return nil, "", ErrNotConfigured
+	store, value, err := s.readStore(ctx, req.Cluster)
+	if err != nil {
+		return nil, "", err
 	}
 	if store.Kind == cluster.LogStoreKindVictoriaLogs {
 		return nil, "", ErrNotServed
 	}
-	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
+	effective, err := InjectMatchers(req.Query, s.cfgOf(store).scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace))
 	if err != nil {
 		return nil, "", err
 	}
-	data, err := s.store.patternData(ctx, store, effective, req.Start, req.End)
+	data, err := s.lokiOf(store).patternData(ctx, store, effective, req.Start, req.End)
 	if err != nil {
 		return nil, effective, err
 	}

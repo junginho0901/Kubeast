@@ -1,0 +1,554 @@
+suite: dashboards query pool — the namespace scope, the log minute, the audit row window and the signal links
+# deployment-k8s-service.yaml renders the pool's Deployment (role query, document 1 after k8s-service);
+# modules/dashboards-query.yaml is where a value the helper refuses stops the render first; configmap.yaml and
+# secret.yaml for the pods' checksum, networkpolicy.yaml for its egress helpers.
+templates:
+  - modules/dashboards-query.yaml
+  - deployment-k8s-service.yaml
+  - configmap.yaml
+  - secret.yaml
+  - networkpolicy.yaml
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: with the module on, gives the pool its log minute and its audit row window, and no namespace scope or links
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_LOG_READS_PER_MINUTE, value: "60"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_LOG_AUDIT_WINDOW_MINUTES, value: "5"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_NAMESPACE_SCOPE, value: "true"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROMETHEUS_NAMESPACE_LABEL, value: namespace}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      # k8s-service has none of them
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "QUERY_POOL_LOG_READS_PER_MINUTE")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "QUERY_POOL_LOG_AUDIT_WINDOW_MINUTES")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: gives the pool dashboards-service's address, where a log read's dashboard is asked, and k8s-service none
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARDS_SERVICE_URL, value: "http://dashboards-service:8010"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "DASHBOARDS_SERVICE_URL")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: gives the pool no service token, which only the /internal routes it does not serve read, and k8s-service its token
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "INTERNAL_API_TOKEN")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: kubeast-secrets, key: DATABASE_URL}}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - exists:
+          path: spec.template.spec.containers[0].env[?(@.name == "INTERNAL_API_TOKEN")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: leaves the log minute and the row window out at 0, which is the pool as it was, with no dashboards-service to ask
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.logReadsPerMinute: 0
+      modules.dashboards.queryPool.logAuditWindowMinutes: 0
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "QUERY_POOL_LOG_READS_PER_MINUTE")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "QUERY_POOL_LOG_AUDIT_WINDOW_MINUTES")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "DASHBOARDS_SERVICE_URL")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - hasDocuments:
+          count: 6
+        template: modules/dashboards-query.yaml
+      - notContains:
+          path: spec.egress
+          content: {to: [{podSelector: {matchLabels: {app: dashboards-service}}}], ports: [{protocol: TCP, port: 8010}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+
+  - it: with the namespace scope on and an exported namespace label, gives the pool that label too
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.namespaceScope: true
+      features.prometheus.exportedNamespaceLabel: exported_namespace
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROMETHEUS_EXPORTED_NAMESPACE_LABEL, value: exported_namespace}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "PROMETHEUS_EXPORTED_NAMESPACE_LABEL")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: gives no exported namespace label by default, nor with the namespace scope off
+    set:
+      modules.dashboards.enabled: true
+      features.prometheus.exportedNamespaceLabel: exported_namespace
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "PROMETHEUS_EXPORTED_NAMESPACE_LABEL")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses an exported namespace label that is not a label name
+    set:
+      modules.dashboards.enabled: true
+      features.prometheus.exportedNamespaceLabel: exported-namespace
+    asserts:
+      - failedTemplate:
+          errorPattern: features.prometheus.exportedNamespaceLabel must be a label name or empty \(got exported-namespace\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses an exported namespace label that is the namespace label itself
+    set:
+      modules.dashboards.enabled: true
+      features.prometheus.exportedNamespaceLabel: namespace
+    asserts:
+      - failedTemplate:
+          errorPattern: features.prometheus.exportedNamespaceLabel names the namespace label itself
+        template: modules/dashboards-query.yaml
+
+  - it: with the namespace scope on, gives the pool the switch and the store's namespace label
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.namespaceScope: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_NAMESPACE_SCOPE, value: "true"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROMETHEUS_NAMESPACE_LABEL, value: namespace}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "QUERY_POOL_NAMESPACE_SCOPE")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: takes the store's namespace label from features.prometheus.namespaceLabel
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.namespaceScope: true
+      features.prometheus.namespaceLabel: k8s_namespace_name
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROMETHEUS_NAMESPACE_LABEL, value: k8s_namespace_name}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: on the values of a release before these keys, the scope is off and the minute and window their defaults
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.logReadsPerMinute: null
+      modules.dashboards.queryPool.logAuditWindowMinutes: null
+      modules.dashboards.queryPool.namespaceScope: null
+      modules.dashboards.signalLinks: null
+      features.prometheus.namespaceLabel: null
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_LOG_READS_PER_MINUTE, value: "60"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_LOG_AUDIT_WINDOW_MINUTES, value: "5"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "QUERY_POOL_NAMESPACE_SCOPE")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: gives the pool the signal links as JSON when a mode is other than off
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: auto
+      modules.dashboards.signalLinks.kinds.logToTrace: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SIGNAL_LINKS
+            value: '{"clusters":{},"kinds":{"logToTrace":false},"manual":{"logs":{"query":"","spanEndTimeShift":"","spanIdLabel":"","spanStartTimeShift":"","tags":[],"title":""},"metrics":{"queries":[],"spanEndTimeShift":"","spanStartTimeShift":"","tags":[],"title":""},"namespaceLabel":"","podLabel":"","traceIdLabels":[],"traceIdPattern":"","traceUrl":"","valueLinks":[]},"mode":"auto"}'
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: gives them for one cluster's mode alone, and none when every mode is off
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.clusters.self: manual
+      modules.dashboards.signalLinks.clusters.other: "off"
+    asserts:
+      - exists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: gives none when every cluster's mode is off
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.clusters.self: "off"
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses a mode that is not off, manual or auto
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: always
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.mode must be "off", "manual" or "auto", written quoted \(got always\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses off written unquoted, which YAML reads as false
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: false
+    asserts:
+      - failedTemplate: {}
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a cluster's mode that is not off, manual or auto
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.clusters.self: on
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.clusters.self must be
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a kind of link there is not
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.kinds.spanToLog: false
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.kinds takes logToTrace, logToPod, spanToLogs, spanToMetrics, spanToPod, podToTraces, exemplarToTrace, spanToAddress, true or false \(got spanToLog
+        template: modules/dashboards-query.yaml
+
+  - it: takes every kind of a span and a pod, and the manual rules of a span's logs and metrics
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.kinds: {spanToLogs: true, spanToMetrics: false, spanToPod: true, podToTraces: false, exemplarToTrace: false}
+      modules.dashboards.signalLinks.manual.logs:
+        tags: [{key: k8s.namespace.name, value: k8s_namespace_name}, {key: service.name}]
+        spanStartTimeShift: -5s
+        spanEndTimeShift: 1m30s
+        filterBySpanId: true
+        spanIdLabel: span_id
+        query: '{${__tags}} | span_id="${__span.spanId}" | route="${__span.tags["http.route"]}"'
+        title: Lines
+      modules.dashboards.signalLinks.manual.metrics:
+        tags: [{key: service.name, value: job}]
+        queries: [{name: Calls, query: 'sum(rate(calls{$__tags}[1m]))'}]
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")].value
+          pattern: '"kinds":\{"exemplarToTrace":false,"podToTraces":false,"spanToLogs":true,"spanToMetrics":false,"spanToPod":true\}.*"filterBySpanId":true.*"query":"\{\$\{__tags\}\} \| span_id=\\"\$\{__span.spanId\}\\".*"queries":\[\{"name":"Calls","query":"sum\(rate\(calls\{\$__tags\}\[1m\]\)\)"\}\]'
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses a manual tag that is not an attribute and a label
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.logs.tags: [{key: k8s.pod.name, value: k8s.pod}]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'modules.dashboards.signalLinks.manual.logs.tags: k8s.pod is not a label name'
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a shift that is no Go duration
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.metrics.spanStartTimeShift: 2 minutes
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.metrics.spanStartTimeShift must be a Go duration such as -2s \(got 2 minutes\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a written logs query that reads no one span
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.logs.query: '{job="web"}'
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.logs.query must hold
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a placeholder that is not one of a span
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.logs.query: '{${__tags}} |= "${namespace}"'
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.logs.query holds a
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a metrics query that reads no one span
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.metrics.queries: [{name: Up, query: up}]
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.metrics.queries Up must hold
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a span filter that is not true or false
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.logs.filterByTraceId: "yes"
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.logs.filterByTraceId is true or false
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a manual label that is not a label name
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.podLabel: k8s-pod
+    asserts:
+      - failedTemplate:
+          errorPattern: 'modules.dashboards.signalLinks.manual: k8s-pod is not a label name'
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a trace address that is not http(s)
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceUrl: javascript:x
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.traceUrl must be an http\(s\) URL \(got javascript:x\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a trace address without the console's {{traceId}} after its host
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceUrl: https://tempo.example.com/trace/{traceId}
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.traceUrl must hold \{\{traceId\}\} after its host
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a trace address with the trace ID in its host
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceUrl: https://{{traceId}}.example.com/x
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.traceUrl must hold \{\{traceId\}\} after its host
+        template: modules/dashboards-query.yaml
+
+  - it: takes a trace address with {{traceId}} in its path or query
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceUrl: https://tempo.example.com/explore?trace={{traceId}}
+    asserts:
+      - exists:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")]
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses a row window past an hour
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.logAuditWindowMinutes: 61
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.queryPool.logAuditWindowMinutes must be a whole number from 0 to 60 \(got 61\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a log minute below 0
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.logReadsPerMinute: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.queryPool.logReadsPerMinute must be a whole number, 0 or more \(got -1\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a namespace scope that is not true or false
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.namespaceScope: "yes"
+    asserts:
+      - failedTemplate: {}
+        template: modules/dashboards-query.yaml
+
+  - it: leaves the pool's new values unread while the module is off
+    set:
+      modules.dashboards.queryPool.logAuditWindowMinutes: 99
+      modules.dashboards.signalLinks.mode: always
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards-query.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-k8s-service.yaml
+
+  - it: takes value links and hands them to the pool
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.valueLinks:
+        - {attribute: order.id, title: Order, url: "https://admin.example.com/orders/{{value}}"}
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[?(@.name == "SIGNAL_LINKS")].value
+          pattern: '"valueLinks":\[\{"attribute":"order.id","title":"Order","url":"https://admin.example.com/orders/\{\{value\}\}"\}\]'
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses a value link whose address is not one the screen may make
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.valueLinks:
+        - {attribute: order.id, title: Order, url: "https://{{value}}.example.com/x"}
+    asserts:
+      - failedTemplate:
+          errorPattern: url must be an http\(s\) address with
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a value link whose address carries user information
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.valueLinks:
+        - {attribute: order.id, title: Order, url: "https://user:pw@admin.example.com/{{value}}"}
+    asserts:
+      - failedTemplate:
+          errorPattern: url must be an http\(s\) address with
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a shift that moves the window more than an hour, which the server would read as every link off
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.logs.spanStartTimeShift: -2h
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.logs.spanStartTimeShift moves the window more than 1h \(got -2h\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a trace ID pattern that is no regular expression
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceIdPattern: "("
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.traceIdPattern
+        template: modules/dashboards-query.yaml
+
+  - it: takes a pattern whose group follows a class or an escape
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceIdPattern: 'trace_id=(\w?[0-9a-f]{15,32})'
+    asserts:
+      - notFailedTemplate: {}
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a pattern whose only bracket pair is in a class
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceIdPattern: '[](]x'
+    asserts:
+      - failedTemplate:
+          errorPattern: needs a capture group for the trace ID
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a shift a fraction of a second over an hour
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.logs.spanStartTimeShift: 1h0m0.5s
+    asserts:
+      - failedTemplate:
+          errorPattern: spanStartTimeShift moves the window more than 1h
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a trace ID pattern with no capture group
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.signalLinks.mode: manual
+      modules.dashboards.signalLinks.manual.traceIdPattern: 'trace_id=[0-9a-f]+'
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.signalLinks.manual.traceIdPattern needs a capture group for the trace ID
+        template: modules/dashboards-query.yaml

@@ -237,16 +237,29 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
-  - it: keeps a quiet pod terminal and followed log open in a location of their own, ahead of the general one
+  - it: keeps a quiet merged workload log open in locations of their own, ahead of the general one
     asserts:
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'location ~ \^/api/v1/cluster/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|logs/stream\|logfiles/stream\)\$ \{\s+rewrite \^/api/v1/cluster/namespaces/\(\.\*\)\$ /api/v1/namespaces/\$1 break;\s+proxy_pass http://k8s-service;\s+proxy_http_version 1\.1;\s+proxy_set_header Upgrade \$http_upgrade;\s+proxy_set_header Connection ''upgrade'';\s+proxy_set_header Host \$host;\s+proxy_set_header X-Real-IP \$remote_addr;\s+proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;\s+proxy_set_header X-Forwarded-Proto \$forwarded_proto;\s+proxy_cache_bypass \$http_upgrade;\s+proxy_read_timeout 3600s;\s+proxy_send_timeout 3600s;\s+\}[\s\S]*location ~ \^/api/v1/cluster/namespaces/\(\.\*\)\$ \{'
+          pattern: 'location ~ \^/api/v1/cluster/namespaces/\[\^/\]\+/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream\$ \{\s+rewrite [^\n]+\n\s+proxy_pass http://k8s-service;[^}]+proxy_read_timeout 3600s;[\s\S]*location ~ \^/api/v1/cluster/namespaces/\(\.\*\)\$ \{'
         template: gateway.yaml
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'location ~ \^/api/v1/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|logs/stream\|logfiles/stream\)\$ \{\s+proxy_pass http://k8s-service;\s+proxy_http_version 1\.1;\s+proxy_set_header Upgrade \$http_upgrade;\s+proxy_set_header Connection ''upgrade'';\s+proxy_set_header Host \$host;\s+proxy_set_header X-Real-IP \$remote_addr;\s+proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;\s+proxy_set_header X-Forwarded-Proto \$forwarded_proto;\s+proxy_cache_bypass \$http_upgrade;\s+proxy_read_timeout 3600s;\s+proxy_send_timeout 3600s;\s+\}'
+          pattern: 'location ~ \^/api/v1/namespaces/\[\^/\]\+/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream\$ \{\s+proxy_pass http://k8s-service;[^}]+proxy_read_timeout 3600s;'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: keeps a quiet pod terminal and followed log open in a location of their own, ahead of the general one
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location ~ \^/api/v1/cluster/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)\$ \{\s+rewrite \^/api/v1/cluster/namespaces/\(\.\*\)\$ /api/v1/namespaces/\$1 break;\s+proxy_pass http://k8s-service;\s+proxy_http_version 1\.1;\s+proxy_set_header Upgrade \$http_upgrade;\s+proxy_set_header Connection ''upgrade'';\s+proxy_set_header Host \$host;\s+proxy_set_header X-Real-IP \$remote_addr;\s+proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;\s+proxy_set_header X-Forwarded-Proto \$forwarded_proto;\s+proxy_cache_bypass \$http_upgrade;\s+proxy_read_timeout 3600s;\s+proxy_send_timeout 3600s;\s+\}[\s\S]*location ~ \^/api/v1/cluster/namespaces/\(\.\*\)\$ \{'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location ~ \^/api/v1/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)\$ \{\s+proxy_pass http://k8s-service;\s+proxy_http_version 1\.1;\s+proxy_set_header Upgrade \$http_upgrade;\s+proxy_set_header Connection ''upgrade'';\s+proxy_set_header Host \$host;\s+proxy_set_header X-Real-IP \$remote_addr;\s+proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;\s+proxy_set_header X-Forwarded-Proto \$forwarded_proto;\s+proxy_cache_bypass \$http_upgrade;\s+proxy_read_timeout 3600s;\s+proxy_send_timeout 3600s;\s+\}'
         template: gateway.yaml
         documentIndex: 0
 
@@ -429,9 +442,8 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
-  - it: with every module turned on, no module has gateway locations yet, so the server block includes none
+  - it: with deploy and ci turned on, whose contracts have no gateway locations yet, the server block includes none
     set:
-      modules.dashboards.enabled: true
       modules.deploy.enabled: true
       modules.ci.enabled: true
     asserts:
@@ -452,3 +464,220 @@ tests:
             subPath: module-locations.conf
         template: gateway.yaml
         documentIndex: 1
+
+  - it: with the dashboards module turned on, sends /api/v1/dashboards to dashboards-service from the server block
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location \^~ /api/v1/dashboards \{\n    proxy_pass http://dashboards-service:8010;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        include /etc/nginx/conf\.d/kubeast/server/\*\.conf;\n    \}\n\}\n$'
+        template: gateway.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: nginx-config
+            mountPath: /etc/nginx/conf.d/kubeast/server/module-locations.conf
+            subPath: module-locations.conf
+        template: gateway.yaml
+        documentIndex: 1
+
+  - it: with the dashboards module turned on, takes a body of 1 MiB at most at /api/v1/dashboards, the service's own cap, and none is set on a pool path
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location \^~ /api/v1/dashboards \{\n(    .*\n)*    client_max_body_size 1m;\n\}$'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/prometheus/query \{\n(    [^c].*\n)*\}$'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: compresses the dashboards' reads and the SPA's files only, and leaves every location that carries a token or echoes input uncompressed
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n    gzip_types application/json application/javascript text/css image/svg\+xml;\n'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n    gzip on;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '\n        location / \{\n            proxy_pass http://frontend;[^}]*gzip on;\n        \}'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /api/v1/ai \{[^}]*gzip off;'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location (~ \^)?/api/v1/(auth|sessions)[^{]*\{[^}]*gzip on;'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/prometheus/query_range \{\n    proxy_pass [^\n]+\n    gzip on;\n    proxy_http_version 1\.1;\n'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'location \^~ /api/v1/dashboards \{[^}]*gzip'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: leaves the read time of the dashboards' obs reads and of the namespace read route at nginx's 60 s, over the screen's 55 s wait
+    # frontend api.ts GATEWAY_READ_TIMEOUT_MS is 60 s and STORE_QUERY_TIMEOUT_MS 55 s: a proxy_read_timeout below 60 s on either
+    # location would end a read before the screen gives up and before the store's own limit says why
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'proxy_read_timeout'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location ~ \^/api/v1/cluster/namespaces/\(\.\*\)\$ \{[^}]*proxy_read_timeout'
+        template: gateway.yaml
+        documentIndex: 0
+      # no read time at server level either, which every location without its own would inherit: none before the first
+      # location of the server block, none straight after a closing brace (a directive after a location)
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'server_name localhost;[^{]*proxy_read_timeout'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '\}\s+proxy_read_timeout'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: reuses its connections to the query pool through an upstream with keepalive, mounted in the http block
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["module-upstreams.conf"]
+          pattern: '(?m)^upstream mod-k8s-service-query-8002 \{\n    server k8s-service-query:8002;\n    keepalive 32;\n\}$'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-upstreams.conf"]
+          pattern: 'keepalive_(timeout|requests|time)'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-upstreams.conf"]
+          pattern: 'dashboards-service'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/prometheus/query \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/prometheus/query;\n    gzip on;\n    proxy_http_version 1\.1;\n    proxy_set_header Connection "";\n'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'proxy_pass http://k8s-service-query'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: spec.template.spec.containers[0].volumeMounts[?(@.subPath=="module-upstreams.conf")].mountPath
+          pattern: '^/etc/nginx/conf\.d/kubeast/module-upstreams\.conf$'
+        template: gateway.yaml
+        documentIndex: 1
+
+  - it: with the dashboards module off, has no upstream file of the modules
+    asserts:
+      - notExists:
+          path: data["module-upstreams.conf"]
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: with the dashboards module turned on, sends the query pool's twenty paths under /api/v1/obs/ to it without that part of the path, and no other
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/prometheus/query \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/prometheus/query;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/prometheus/query_exemplars \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/prometheus/query_exemplars;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/logsearch/labels \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/logsearch/labels;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/traces/trace \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/traces/trace;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/profiles/top \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/profiles/top;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: '/api/v1/obs/traces/(compare|tags)'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'location \^~ /api/v1/obs/|location /api/v1/obs'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: with the query pool off sends the same twenty paths only, its Service then selecting k8s-service's pods, so no other route of k8s-service is reached under /api/v1/obs/
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+    asserts:
+      - matchRegex:
+          path: data["module-locations.conf"]
+          pattern: '(?m)^location = /api/v1/obs/prometheus/query \{\n    proxy_pass http://mod-k8s-service-query-8002/api/v1/prometheus/query;$'
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["module-locations.conf"]
+          pattern: 'location \^~ /api/v1/obs/|location /api/v1/obs|/api/v1/obs/(pods|secrets|namespaces|cluster)'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: with the dashboards module off, as by default, has no location of it
+    asserts:
+      - notExists:
+          path: data["module-locations.conf"]
+        template: gateway.yaml
+        documentIndex: 0
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: 'dashboards|/api/v1/obs'
+        template: gateway.yaml
+        documentIndex: 0

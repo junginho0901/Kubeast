@@ -62,26 +62,46 @@ export function useResourceYaml({ target, tab, canEditYaml }: Args) {
     retry: retryUnlessRefused(1),
   })
 
+  // The resource a YAML window's save goes to, as the one place that says it for the save and its preview.
+  const savedTo = (): { resourceType: string; namespace?: string } => {
+    if (kind === 'Node') return { resourceType: 'nodes' }
+    if (kind === 'Namespace') return { resourceType: 'namespaces' }
+    if (kind === 'CustomResourceDefinition') return { resourceType: 'customresourcedefinitions' }
+    if (kind === 'CustomResourceInstance') {
+      const rj = target?.rawJson as Record<string, unknown> | undefined
+      const crdN = (rj?.crd_name as string) || ''
+      // with no CRD to name it by nothing would be sent, which must not read as applied
+      if (!crdN) throw new Error(i18next.t('common.yamlNoCrd', { defaultValue: 'This custom resource does not name its CustomResourceDefinition, so it cannot be saved here.' }))
+      return { resourceType: crdN, namespace: ns || undefined }
+    }
+    return { resourceType: type, namespace: ns || undefined }
+  }
+  const asSavedText = (text: string) => (kind === 'Secret' && canEditYaml ? encodeSecretYaml(text) : text)
+
   // Answers how many of a Secret's masked values the server left as they were, and whether the object was already
   // as the text says (kubectl apply's "unchanged": the server wrote nothing).
   const handleApplyYaml = async (rawYaml: string, opened?: string): Promise<{ kept: number; unchanged: boolean }> => {
-    const asSaved = (text: string) => (kind === 'Secret' && canEditYaml ? encodeSecretYaml(text) : text)
-    const yaml = asSaved(rawYaml)
+    const yaml = asSavedText(rawYaml)
     // what left this text leaves the object: a merge patch alone would leave what it does not name
-    const began = opened === undefined ? undefined : yamlOpenedOf(asSaved(opened), yaml)
+    const began = opened === undefined ? undefined : yamlOpenedOf(asSavedText(opened), yaml)
     let answer: { unchanged?: boolean; kept_masked?: string[] } | undefined
     if (kind === 'Node') answer = await api.applyNodeYaml(name, yaml, began)
     else if (kind === 'Namespace') answer = await api.applyNamespaceYaml(name, yaml, began)
     else if (kind === 'CustomResourceDefinition') answer = await api.applyResourceYaml('customresourcedefinitions', name, yaml, undefined, began)
     else if (kind === 'CustomResourceInstance') {
-      const rj = target?.rawJson as Record<string, unknown> | undefined
-      const crdN = (rj?.crd_name as string) || ''
-      // with no CRD to name it by nothing would be sent, which must not read as applied
-      if (!crdN) throw new Error(i18next.t('common.yamlNoCrd', { defaultValue: 'This custom resource does not name its CustomResourceDefinition, so it cannot be saved here.' }))
-      answer = await api.applyResourceYaml(crdN, name, yaml, ns || undefined, began)
+      const { resourceType } = savedTo()
+      answer = await api.applyResourceYaml(resourceType, name, yaml, ns || undefined, began)
     }
     else answer = await api.applyResourceYaml(type, name, yaml, ns || undefined, began)
     return { kept: answer?.kept_masked?.length ?? 0, unchanged: answer?.unchanged === true }
+  }
+
+  // What saving this text would change, worked out by the cluster without saving: the same text and the same start the
+  // save sends, to the one route that writes nothing.
+  const handlePreviewYaml = (rawYaml: string, opened: string) => {
+    const yaml = asSavedText(rawYaml)
+    const { resourceType, namespace } = savedTo()
+    return api.previewResourceYaml(resourceType, name, yaml, namespace, yamlOpenedOf(asSavedText(opened), yaml))
   }
 
   const invalidateAfterApply = useCallback(() => {
@@ -245,6 +265,7 @@ export function useResourceYaml({ target, tab, canEditYaml }: Args) {
     isYamlDirty,
     setIsYamlDirty,
     handleApplyYaml,
+    handlePreviewYaml,
     invalidateAfterApply,
   }
 }

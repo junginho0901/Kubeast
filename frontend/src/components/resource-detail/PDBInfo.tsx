@@ -10,6 +10,8 @@ import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { selectorText } from './netpolText'
 import { useNamespacePodTable } from './useNamespacePodTable'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { SET_POD_TABLE_WATCH_MAX } from './namespacePodTable'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
@@ -171,12 +173,11 @@ export default function PDBInfo({ name, namespace }: Props) {
         </InfoSection>
       )}
       {protectedEnabled && (
-        <InfoSection title="Protected Pods ({{n}})" titleValues={{ n: protectedPods.total }}>
+        <InfoSection title="Protected Pods ({{n}})" titleValues={{ n: podsCount(protectedPods) }}>
           {!selectorStr && <p className="mb-2 text-xs text-slate-400"><Tx>The selector is empty, so this PodDisruptionBudget protects every pod of its namespace.</Tx></p>}
           {protectedPods.note}
-          {protectedPods.loading ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : protectedPods.total === 0 ? (
+          <PodsReadNote pods={protectedPods} list="Protected Pods" />
+          {protectedPods.unread ? null : protectedPods.total === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pod matches this selector.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

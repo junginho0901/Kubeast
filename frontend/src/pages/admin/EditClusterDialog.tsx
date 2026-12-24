@@ -4,11 +4,15 @@ import { Upload, Loader2, Activity } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useCluster } from '@/contexts/ClusterContext'
 
+import CustomDropdown from '@/components/CustomDropdown'
 import { ModalFrame } from '@/components/ModalFrame'
 import { UrlFieldProblem } from '@/components/UrlFieldProblem'
 import { modalButton } from '@/components/modalStyles'
-import { clustersApi, type ClusterMeta, type ClusterPatch } from '@/services/api/clusters'
+import { clustersApi, type ClusterMarkColor, type ClusterMeta, type ClusterPatch } from '@/services/api/clusters'
+import ClusterMarkFields from '@/components/ClusterMarkFields'
+import { markOf, markPatch, markProblem } from '@/components/clusterMarkStyle'
 import { api } from '@/services/api'
+import { useConnectionCheck } from './useConnectionCheck'
 import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/services/api/types'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
@@ -17,6 +21,9 @@ import { clearCreated } from '@/services/createdNoticeStore'
 import { SaveFailure } from '@/components/SaveFailure'
 import { savedGroups, type SavedGroup } from './savedGroups'
 import TraceStoreFields from './TraceStoreFields'
+import LabelNamesFields from './LabelNamesFields'
+import { formOf, labelNamesPatch, labelProblems, type LabelNamesForm, type LabelSignal } from './labelNamesForm'
+import PrepareClusterPanel from './PrepareClusterPanel'
 import { useTraceStoreForm } from './traceStoreService'
 import { editBlock, EDIT_BLOCK_TEXT } from './editBlocked'
 import { effectiveLogStoreKind,initialLogStore, logStorePatch, logStoreServiceProblem, type LogStoreKind } from './logStoreService'
@@ -55,7 +62,22 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const defaultKind = features?.logSearch?.defaultBackend ?? 'loki'
   const vl = effectiveLogStoreKind(lsKind, features?.logSearch?.defaultBackend) === 'victorialogs'
 
+  const [names, setNames] = useState<LabelNamesForm>(() => formOf(cluster.label_names))
+  // the log names are those of the kind of store this cluster's logs are read from: the one picked in Log search, else the deployment's
+  const namesKind = effectiveLogStoreKind(lsKind, features?.logSearch?.defaultBackend)
+  const nameProblems = labelProblems(names, namesKind)
+  const namesPatch = labelNamesPatch(cluster.label_names, names, namesKind)
+  const namesShown: Record<LabelSignal, boolean> = {
+    logs: !!features?.logSearch?.enabled || !!cluster.label_names?.logs || initialLs.url !== '' || initialLs.service !== '',
+    traces: !!features?.traceStore?.enabled || !!cluster.label_names?.traces,
+    profiles: !!features?.profileStore?.enabled || !!cluster.label_names?.profiles,
+    metrics: !!features?.prometheus?.enabled || !!cluster.label_names?.metrics,
+  }
+
+  const [showRbac, setShowRbac] = useState(false)
   const [displayName, setDisplayName] = useState(cluster.display_name)
+  const [markColor, setMarkColor] = useState<ClusterMarkColor | ''>(markOf(cluster.display_mark)?.color ?? '')
+  const [markLabel, setMarkLabel] = useState(markOf(cluster.display_mark)?.label ?? '')
   const [kubeconfig, setKubeconfig] = useState('')
   const [promService, setPromService] = useState(cluster.prometheus_service ?? '')
   const [promUrl, setPromUrl] = useState(cluster.prometheus_url ?? '')
@@ -66,8 +88,9 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
-  const [checking, setChecking] = useState(false)
-  const [status, setStatus] = useState<PrometheusStatus | null>(null)
+  // the label name the store's last check named, for the hints
+  const [promLabelName, setPromLabelName] = useState<string>()
+  const [lsLabelName, setLsLabelName] = useState<string>()
   const [lsUrl, setLsUrl] = useState(initialLs.url)
   const [lsService, setLsService] = useState(initialLs.service)
   const [lsTenant, setLsTenant] = useState(cluster.log_search_tenant ?? '')
@@ -76,8 +99,6 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
   const [lsToken, setLsToken] = useState('')
   const [lsUsername, setLsUsername] = useState('')
   const [lsPassword, setLsPassword] = useState('')
-  const [lsChecking, setLsChecking] = useState(false)
-  const [lsStatus, setLsStatus] = useState<LogSearchStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -86,6 +107,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     if (f) setKubeconfig(await f.text())
   }
 
+  const markChange = markPatch(cluster.display_mark, markColor, markLabel)
   const authChanged = authType !== (cluster.prometheus_auth ? 'keep' : 'none')
   const authComplete = authType === 'bearer' ? token.trim() !== '' : authType === 'basic' ? username !== '' && password !== '' : true
   const serviceValid = promService.trim() === '' || PROM_SERVICE_RE.test(promService.trim())
@@ -110,11 +132,13 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     lsTenant.trim() !== (cluster.log_search_tenant ?? '') ||
     lsLabel.trim() !== (cluster.log_search_cluster_label ?? '') ||
     lsAuthChanged ||
-    trace.dirty
+    trace.dirty ||
+    namesPatch !== undefined ||
+    markChange.display_mark !== undefined
   const canSave =
-    displayName.trim() !== '' && dirty && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && trace.valid && !saving
+    displayName.trim() !== '' && dirty && !markProblem(markColor, markLabel) && authComplete && lsAuthComplete && serviceValid && !promUrlProblem && !lsUrlProblem && !lsServiceProblem && trace.valid && nameProblems.length === 0 && !saving
 
-  const block = editBlock({ nameFilled: displayName.trim() !== '', authComplete, serviceValid, promUrlProblem, lsAuthComplete, lsUrlProblem, lsServiceProblem, traceValid: trace.valid })
+  const block = editBlock({ nameFilled: displayName.trim() !== '', authComplete, serviceValid, promUrlProblem, lsAuthComplete, lsUrlProblem, lsServiceProblem, traceValid: trace.valid, labelNamesValid: nameProblems.length === 0 })
 
   const save = async () => {
     setSaving(true)
@@ -132,6 +156,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       if (authType === 'bearer') patch.prometheus_auth = { type: 'bearer', token: token.trim() }
       if (authType === 'basic') patch.prometheus_auth = { type: 'basic', username, password }
       Object.assign(patch, lsStorePatch, trace.patch)
+      if (namesPatch) patch.label_names = namesPatch
+      Object.assign(patch, markChange)
       if (lsTenant.trim() !== (cluster.log_search_tenant ?? '')) patch.log_search_tenant = lsTenant.trim()
       if (lsLabel.trim() !== (cluster.log_search_cluster_label ?? '')) patch.log_search_cluster_label = lsLabel.trim()
       if (lsAuthType === 'none' && cluster.log_search_auth) patch.log_search_auth = { type: 'none' }
@@ -146,29 +172,34 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
     }
   }
 
-  const check = async () => {
-    setChecking(true)
-    setStatus(null)
-    try {
-      setStatus(await api.getPrometheusStatus(cluster.id))
-    } catch (e: unknown) {
-      setStatus({ available: false, source: 'none', message: failureText(e) })
-    } finally {
-      setChecking(false)
-    }
-  }
-
-  const checkLogSearch = async () => {
-    setLsChecking(true)
-    setLsStatus(null)
-    try {
-      setLsStatus(await api.getLogSearchStatus(cluster.id))
-    } catch (e: unknown) {
-      setLsStatus({ available: false, source: 'none', message: failureText(e) })
-    } finally {
-      setLsChecking(false)
-    }
-  }
+  const promCheck = useConnectionCheck<PrometheusStatus>(
+    JSON.stringify([promService, promUrl, promLabel, promTenant, authType, token, username, password]),
+    promService.trim() !== (cluster.prometheus_service ?? '') ||
+      promUrl.trim() !== (cluster.prometheus_url ?? '') ||
+      promLabel.trim() !== (cluster.prometheus_cluster_label ?? '') ||
+      promTenant.trim() !== (cluster.prometheus_tenant ?? '') ||
+      authChanged,
+    async () => {
+      const s = await api.getPrometheusStatus(cluster.id)
+      setPromLabelName(s.label_name)
+      return s
+    },
+    (e) => ({ available: false, source: 'none', message: failureText(e) }),
+  )
+  const lsCheck = useConnectionCheck<LogSearchStatus>(
+    JSON.stringify([lsKind, lsUrl, lsService, lsTenant, lsLabel, lsAuthType, lsToken, lsUsername, lsPassword]),
+    Object.keys(lsStorePatch).length > 0 ||
+      lsTenant.trim() !== (cluster.log_search_tenant ?? '') ||
+      lsLabel.trim() !== (cluster.log_search_cluster_label ?? '') ||
+      lsAuthChanged,
+    async () => {
+      const s = await api.getLogSearchStatus(cluster.id)
+      setLsLabelName(s.label_name)
+      return s
+    },
+    (e) => ({ available: false, source: 'none', message: failureText(e) }),
+  )
+  const unsavedText = tr('cluster.edit.prometheus.checkUnsaved', 'These fields have values that are not saved. Save first, then check.')
 
   const lsStatusText = (s: LogSearchStatus) => {
     const state = s.available ? tr('cluster.edit.prometheus.ok', 'OK') : tr('cluster.edit.prometheus.fail', 'failed: {{message}}', { message: s.message ?? '' })
@@ -232,6 +263,8 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
           className={inputClass}
         />
 
+        <ClusterMarkFields color={markColor} label={markLabel} onColor={setMarkColor} onLabel={setMarkLabel} />
+
         {!isSelf && (
           <>
             <div className="mt-4 flex items-center justify-between">
@@ -253,13 +286,28 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               onChange={(e) => setKubeconfig(e.target.value)}
               placeholder={tr('cluster.edit.kubeconfigHint', 'Leave blank to keep the current kubeconfig. Paste a new one to rotate credentials.')}
               rows={7}
-              className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900/60 px-3 py-2 font-mono text-xs text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="mt-1 w-full rounded-lg border border-control bg-slate-900/60 px-3 py-2 font-mono text-xs text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
             />
             <p className="mt-1 text-[11px] text-slate-500">
               {tr('cluster.edit.sameClusterNote', 'A new kubeconfig must point to the same cluster — RBAC grants and chat history are preserved.')}
             </p>
           </>
         )}
+
+        <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-rbac">
+          <button type="button" data-testid="edit-rbac-toggle" aria-expanded={showRbac} onClick={() => setShowRbac((v) => !v)} className="text-sm font-semibold text-ink">
+            {tr('cluster.edit.rbac.title', 'RBAC for this cluster')}
+          </button>
+          {isSelf ? (
+            <p className="mt-1 text-[11px] text-slate-500" data-testid="edit-rbac-self">
+              {tr('cluster.register.prepare.selfNote', 'The chart applies the RBAC to the cluster Kubeast runs in; there is nothing to prepare here.')}
+            </p>
+          ) : showRbac && (
+            <div className="mt-2">
+              <PrepareClusterPanel idPrefix="edit-rbac-panel" />
+            </div>
+          )}
+        </div>
 
         <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-prometheus">
           <p className="text-sm font-semibold text-ink">{tr('cluster.edit.prometheus.title', 'Prometheus')}</p>
@@ -279,6 +327,11 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               ? tr('cluster.edit.prometheus.serviceHint', 'namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus), read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.')
               : tr('cluster.edit.prometheus.serviceInvalid', 'Use namespace/service:port[/path], for example monitoring/prometheus:9090.')}
           </p>
+          {promService.trim() !== '' && promUrl.trim() === '' && (promLabel.trim() !== '' || promTenant.trim() !== '') && (
+            <p className="mt-1 text-[11px] text-amber-300" data-testid="edit-prometheus-service-value">
+              {tr('cluster.edit.prometheus.serviceValue', 'A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.')}
+            </p>
+          )}
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.url', 'URL')}</label>
           <input
             data-testid="edit-prometheus-url"
@@ -296,23 +349,27 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             className={inputClass}
           />
           <p className="mt-1 text-[11px] text-slate-500">
-            {tr('cluster.edit.prometheus.labelHint', 'The {{name}} label the store puts on this cluster\'s series — with a URL, here or chart-wide, every query gets {{name}}="value"; a Service is read as it is, without the label. Leave empty when the store holds only this cluster.', { name: status?.label_name ?? 'cluster' })}
+            {tr('cluster.edit.prometheus.labelHint', 'The {{name}} label the store puts on this cluster\'s series — with a URL, here or chart-wide, every query gets {{name}}="value"; a Service is read as it is, without the label. Leave empty when the store holds only this cluster.', { name: promLabelName ?? 'cluster' })}
           </p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.tenant', 'Tenant (X-Scope-OrgID)')}</label>
           <input data-testid="edit-prometheus-tenant" value={promTenant} onChange={(e) => setPromTenant(e.target.value)} className={inputClass} />
           <p className="mt-1 text-[11px] text-slate-500">{tr('cluster.edit.prometheus.tenantHint', 'For a Grafana Mimir with multi-tenancy on, sent with the URL above; tenants joined by | are read together when its tenant federation is on. Leave empty otherwise.')}</p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.auth', 'Authentication')}</label>
-          <select
-            data-testid="edit-prometheus-auth"
+          <CustomDropdown
+            className="mt-1"
+            wrap
+            placement="auto"
+            testId="edit-prometheus-auth"
+            ariaLabel={tr('cluster.edit.prometheus.auth', 'Authentication')}
             value={authType}
-            onChange={(e) => setAuthType(e.target.value as AuthType)}
-            className={inputClass}
-          >
-            {cluster.prometheus_auth && <option value="keep">{tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed')}</option>}
-            <option value="none">{cluster.prometheus_auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None')}</option>
-            <option value="bearer">{tr('cluster.edit.prometheus.authBearer', 'Bearer token')}</option>
-            <option value="basic">{tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)')}</option>
-          </select>
+            onChange={(v) => setAuthType(v as AuthType)}
+            options={[
+              ...(cluster.prometheus_auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed') }] : []),
+              { value: 'none', label: cluster.prometheus_auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
+              { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
+              { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
+            ]}
+          />
           {authType === 'bearer' && (
             <>
               <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.token', 'Token')}</label>
@@ -335,18 +392,18 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             <button
               type="button"
               data-testid="edit-prometheus-check"
-              onClick={check}
-              disabled={checking}
+              onClick={promCheck.check}
+              disabled={promCheck.checking}
               className="btn-row inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-50"
             >
-              {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
-              {checking ? tr('cluster.edit.prometheus.checking', 'Checking...') : tr('cluster.edit.prometheus.check', 'Check connection')}
+              {promCheck.checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
+              {promCheck.checking ? tr('cluster.edit.prometheus.checking', 'Checking...') : tr('cluster.edit.prometheus.check', 'Check connection')}
             </button>
             <span className="text-[11px] text-slate-500">{tr('cluster.edit.prometheus.checkNote', 'The check uses the saved settings. Save first, then check changed values.')}</span>
           </div>
-          {status && (
-            <p data-testid="edit-prometheus-status" className={`mt-2 text-xs break-all ${status.available ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {statusText(status)}
+          {promCheck.answer && (
+            <p role="status" data-testid="edit-prometheus-status" className={`mt-2 text-xs break-all ${promCheck.answer !== 'unsaved' && promCheck.answer.available ? 'text-emerald-300' : 'text-amber-300'}`}>
+              {promCheck.answer === 'unsaved' ? unsavedText : statusText(promCheck.answer)}
             </p>
           )}
         </div>
@@ -360,17 +417,21 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               : tr('cluster.edit.logSearch.hint', "Leave everything empty to search the deployment's log store (features.logSearch). Enter a URL when this cluster's logs live in another Loki — it is used for this cluster only.")}
           </p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.kind', 'Log store kind')}</label>
-          <select
-            data-testid="edit-logsearch-kind"
+          <CustomDropdown
+            className="mt-1"
+            wrap
+            placement="auto"
+            testId="edit-logsearch-kind"
+            ariaLabel={tr('cluster.edit.logSearch.kind', 'Log store kind')}
             value={lsKind}
-            onChange={(e) => setLsKind(e.target.value as LogStoreKind)}
+            onChange={(v) => setLsKind(v as LogStoreKind)}
             disabled={lsUrl.trim() === '' && lsService.trim() === ''}
-            className={inputClass}
-          >
-            <option value="">{tr('cluster.edit.logSearch.kindDefault', 'Deployment default ({{kind}})', { kind: defaultKind === 'victorialogs' ? 'VictoriaLogs' : 'Loki' })}</option>
-            <option value="loki">{tr('cluster.edit.logSearch.kindLoki', 'Loki')}</option>
-            <option value="victorialogs">{tr('cluster.edit.logSearch.kindVl', 'VictoriaLogs')}</option>
-          </select>
+            options={[
+              { value: '', label: tr('cluster.edit.logSearch.kindDefault', 'Deployment default ({{kind}})', { kind: defaultKind === 'victorialogs' ? 'VictoriaLogs' : 'Loki' }) },
+              { value: 'loki', label: tr('cluster.edit.logSearch.kindLoki', 'Loki') },
+              { value: 'victorialogs', label: tr('cluster.edit.logSearch.kindVl', 'VictoriaLogs') },
+            ]}
+          />
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.url', 'URL')}</label>
           <input
             data-testid="edit-logsearch-url"
@@ -407,15 +468,24 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.label', 'Cluster label value')}</label>
           <input data-testid="edit-logsearch-label" value={lsLabel} onChange={(e) => setLsLabel(e.target.value)} className={inputClass} />
           <p className="mt-1 text-[11px] text-slate-500">
-            {tr('cluster.edit.logSearch.labelHint', 'The {{name}} label this cluster\'s streams carry in that store — every query gets {{name}}="value". Leave empty when the store holds only this cluster.', { name: lsStatus?.label_name || 'k8s_cluster_name' })}
+            {tr('cluster.edit.logSearch.labelHint', 'The {{name}} label this cluster\'s streams carry in that store — every query gets {{name}}="value". Leave empty when the store holds only this cluster.', { name: lsLabelName || 'k8s_cluster_name' })}
           </p>
           <label className={`${labelClass} mt-3`}>{tr('cluster.edit.logSearch.auth', 'Authentication')}</label>
-          <select data-testid="edit-logsearch-auth" value={lsAuthType} onChange={(e) => setLsAuthType(e.target.value as AuthType)} className={inputClass}>
-            {cluster.log_search_auth && <option value="keep">{tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed')}</option>}
-            <option value="none">{cluster.log_search_auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None')}</option>
-            <option value="bearer">{tr('cluster.edit.prometheus.authBearer', 'Bearer token')}</option>
-            <option value="basic">{tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)')}</option>
-          </select>
+          <CustomDropdown
+            className="mt-1"
+            wrap
+            placement="auto"
+            testId="edit-logsearch-auth"
+            ariaLabel={tr('cluster.edit.logSearch.auth', 'Authentication')}
+            value={lsAuthType}
+            onChange={(v) => setLsAuthType(v as AuthType)}
+            options={[
+              ...(cluster.log_search_auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set — kept unless changed') }] : []),
+              { value: 'none', label: cluster.log_search_auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
+              { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
+              { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
+            ]}
+          />
           {lsAuthType === 'bearer' && (
             <>
               <label className={`${labelClass} mt-3`}>{tr('cluster.edit.prometheus.token', 'Token')}</label>
@@ -438,23 +508,25 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             <button
               type="button"
               data-testid="edit-logsearch-check"
-              onClick={checkLogSearch}
-              disabled={lsChecking}
+              onClick={lsCheck.check}
+              disabled={lsCheck.checking}
               className="btn-row inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs disabled:opacity-50"
             >
-              {lsChecking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
-              {lsChecking ? tr('cluster.edit.prometheus.checking', 'Checking...') : tr('cluster.edit.logSearch.check', 'Check connection')}
+              {lsCheck.checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
+              {lsCheck.checking ? tr('cluster.edit.prometheus.checking', 'Checking...') : tr('cluster.edit.logSearch.check', 'Check connection')}
             </button>
             <span className="text-[11px] text-slate-500">{tr('cluster.edit.prometheus.checkNote', 'The check uses the saved settings. Save first, then check changed values.')}</span>
           </div>
-          {lsStatus && (
-            <p data-testid="edit-logsearch-status" className={`mt-2 text-xs break-all ${lsStatus.available ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {lsStatusText(lsStatus)}
+          {lsCheck.answer && (
+            <p role="status" data-testid="edit-logsearch-status" className={`mt-2 text-xs break-all ${lsCheck.answer !== 'unsaved' && lsCheck.answer.available ? 'text-emerald-300' : 'text-amber-300'}`}>
+              {lsCheck.answer === 'unsaved' ? unsavedText : lsStatusText(lsCheck.answer)}
             </p>
           )}
         </div>
 
         {features?.traceStore?.enabled && <TraceStoreFields form={trace} />}
+
+        <LabelNamesFields form={names} setForm={setNames} shown={namesShown} problems={nameProblems} defaultKind={namesKind} startOpen={!!cluster.label_names} />
     </ModalFrame>
   )
 }

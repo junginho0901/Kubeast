@@ -160,7 +160,7 @@ export function ReferenceGrantTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedReferenceGrantsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gateway/referencegrants" currentPage={currentPage} totalPages={totalPages} total={sortedReferenceGrantsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

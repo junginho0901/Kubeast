@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Editor from '@/components/monaco/CodeEditor'
 import { useQuery } from '@tanstack/react-query'
+import HelmSectionFailure from './HelmSectionFailure'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { api, type HelmUpgradeResponse } from '@/services/api'
@@ -41,6 +42,8 @@ export default function ValuesTab({ namespace, name }: { namespace: string; name
       </div>
     )
   }
+
+  if (valuesQuery.isError && !valuesQuery.data) return <HelmSectionFailure section="values" error={valuesQuery.error} />
 
   if (!editing) {
     return (

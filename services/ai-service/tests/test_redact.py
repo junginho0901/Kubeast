@@ -206,6 +206,21 @@ def test_pii_off_by_default_on_when_asked():
     assert st.kinds == {"email": 3, "phone": 1, "rrn": 1, "card": 1}, st
 
 
+def test_unnumbered_emails_start_past_those_held():
+    """A number an earlier answer's text already holds is not given to another address."""
+    out, _ = redact_text("earlier <EMAIL_1> wrote; now carol@example.com", Options(enabled=True, pii=True))
+    assert out == "earlier <EMAIL_1> wrote; now <EMAIL_2>", out
+
+
+def test_a_secrets_namespace_and_name_stay():
+    """The name of a Secret and of its namespace, as a StorageClass gives them, stay."""
+    value = {"parameters": {"csi.storage.k8s.io/provisioner-secret-name": "csi-creds",
+                            "csi.storage.k8s.io/provisioner-secret-namespace": "kube-system"}}
+    out, _ = redact_object(value, on())
+    assert out == {"parameters": {"csi.storage.k8s.io/provisioner-secret-name": "csi-creds",
+                                  "csi.storage.k8s.io/provisioner-secret-namespace": "kube-system"}}, out
+
+
 def test_disabled_rules_and_off():
     text = "password: p\nredis://u:pw@h/0"
     out, _ = redact_text(text, Options(enabled=True, disabled={"url_credentials"}))

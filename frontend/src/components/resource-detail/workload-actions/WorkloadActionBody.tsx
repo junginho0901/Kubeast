@@ -1,10 +1,11 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionFailure } from '@/components/ActionFailure'
+import CustomDropdown from '@/components/CustomDropdown'
 import { failureText } from '@/utils/failureText'
 import { IMAGE_MAX_LENGTH, MAX_REPLICAS, imageProblem, isPaused, parseReplicas, specReplicas, templateContainers, type WorkloadAction } from './workloadActions'
 
-const inputClass = 'h-10 w-full rounded-lg border border-slate-600 bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-50'
+const inputClass = 'h-10 w-full rounded-lg border border-control bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-50'
 
 export interface WorkloadActionBodyProps {
   action: WorkloadAction
@@ -110,20 +111,17 @@ export function WorkloadActionBody(p: WorkloadActionBodyProps) {
         <div className="space-y-2">
           <div>
             <label htmlFor={containerId} className="block text-xs font-semibold text-slate-400 mb-1">{tr('workloadActions.image.container', 'Container')}</label>
-            <select
+            <CustomDropdown
               id={containerId}
-              className={inputClass}
+              placement="auto"
+              wrap
+              testId="workload-action-container"
+              ariaLabel={tr('workloadActions.image.container', 'Container')}
               value={p.container}
-              onChange={(e) => p.onContainer(e.target.value)}
+              onChange={p.onContainer}
               disabled={p.busy}
-              data-testid="workload-action-container"
-            >
-              {containers.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.init ? tr('workloadActions.image.initContainer', '{{name}} (init container)', { name: c.name }) : c.name}
-                </option>
-              ))}
-            </select>
+              options={containers.map((c) => ({ value: c.name, label: c.init ? tr('workloadActions.image.initContainer', '{{name}} (init container)', { name: c.name }) : c.name }))}
+            />
           </div>
           <p className="text-xs text-slate-400 [overflow-wrap:anywhere]" data-testid="workload-action-image-now">
             {tr('workloadActions.image.now', 'Image now: {{image}}', { image: current?.image || '-' })}

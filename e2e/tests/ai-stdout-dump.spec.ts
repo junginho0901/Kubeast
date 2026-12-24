@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { kitOn } from './kit-flag'
 
 // The assistant's stdout is the cluster's log pipeline. Model responses, tool
 // arguments and tool results used to be printed there in full; now they are
@@ -30,6 +31,7 @@ function aiServiceLog(since: string): string {
 }
 
 test('a chat turn leaves no model response dump or credential in the ai-service log', async ({ page }) => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   await page.goto(`/ai-chat?cluster=${CLUSTER}`)
   await page.waitForLoadState('networkidle')
   const input = page.getByPlaceholder(PLACEHOLDER_RE)

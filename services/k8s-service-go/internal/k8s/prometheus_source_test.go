@@ -70,17 +70,18 @@ func TestExternalFromInfo(t *testing.T) {
 		t.Fatalf("own URL must not borrow the global header: %+v", own2)
 	}
 	src := &promSource{ext: global}
-	if q, _ := src.scoped("up"); q != `up{cluster="beta"}` {
+	ctx := context.Background()
+	if q, _ := src.scoped(ctx, "up"); q != `up{cluster="beta"}` {
 		t.Fatalf("scoped = %s", q)
 	}
-	if q, _ := (&promSource{ext: &promExternal{baseURL: "x"}}).scoped("up"); q != "up" {
+	if q, _ := (&promSource{ext: &promExternal{baseURL: "x"}}).scoped(ctx, "up"); q != "up" {
 		t.Fatalf("no label value must leave the query alone: %s", q)
 	}
-	if q, _ := (&promSource{proxy: &promServiceInfo{}}).scoped("up"); q != "up" {
+	if q, _ := (&promSource{proxy: &promServiceInfo{}}).scoped(ctx, "up"); q != "up" {
 		t.Fatalf("proxy source must leave the query alone: %s", q)
 	}
 	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "k8s_cluster")
-	if q, _ := src.scoped("up"); q != `up{k8s_cluster="beta"}` {
+	if q, _ := src.scoped(ctx, "up"); q != `up{k8s_cluster="beta"}` {
 		t.Fatalf("label name from env: %s", q)
 	}
 	t.Setenv("PROMETHEUS_DISCOVER", "false")

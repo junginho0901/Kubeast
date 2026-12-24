@@ -90,3 +90,81 @@ async def test_dispatch_sends_routing_only_with_the_switch(monkeypatch, on):
     name, sent = service._call_tool_server.await_args.args
     assert name == "alerts_list" and sent["alertname"] == "X" and sent["alert_labels"] == {"team": "db"}
     assert ("routing" in sent) is on
+
+
+STORE = {"alertStore": {"enabled": True, "clusters": ["c1"], "routing": True}}
+
+
+def test_off_the_prompt_is_the_bytes_it_was(monkeypatch):
+    from app.services.ai import prompts
+
+    base = prompts.system_message()
+    for value in (None, "false"):
+        if value:
+            monkeypatch.setenv(SWITCH, value)
+        offered = features.filter_tools(tools.offer_alert_routing(CATALOGUE), STORE, "c1")
+        assert prompts.with_alert_routing(base, offered) == base
+
+
+def test_on_without_a_store_that_serves_its_status_the_prompt_is_the_bytes_it_was(monkeypatch):
+    from app.services.ai import prompts
+
+    monkeypatch.setenv(SWITCH, "true")
+    base = prompts.system_message()
+    offered = features.filter_tools(tools.offer_alert_routing(CATALOGUE), {"alertStore": {"enabled": True, "clusters": ["c1"]}}, "c1")
+    assert prompts.with_alert_routing(base, offered) == base
+
+
+def test_on_with_a_store_the_why_question_is_read_in_a_fixed_order(monkeypatch):
+    from app.services.ai import prompts
+
+    monkeypatch.setenv(SWITCH, "true")
+    base = prompts.system_message()
+    offered = features.filter_tools(tools.offer_alert_routing(CATALOGUE), STORE, "c1")
+    text = prompts.with_alert_routing(base, offered)
+    assert text != base
+    assert text.index("prometheus_rules") < text.index("`state=all`", text.index("①")) < text.index("routing=true", text.index("③"))
+    assert "`store`가 맞고" in text
+    # general words: no alert name, receiver name or scenario of a test is in the lines
+    added = "\n".join(line for line in text.split("\n") if line not in base.split("\n"))
+    for word in ("Slack", "slack", "Watchdog", "PagerDuty"):
+        assert word not in added
+
+
+def test_the_why_order_line_asks_routing_first_only_where_it_is_offered(monkeypatch):
+    from app.services.ai import prompts
+
+    monkeypatch.setenv(SWITCH, "true")
+    monkeypatch.setenv("AI_ALERT_WHY_ORDER", "true")
+    base = prompts.system_message()
+    assert base.count(prompts._ORDER_CONFIG_WORDS) == 1 and prompts.ALERT_WHY_ORDER_LINE in base
+    text = prompts.with_alert_routing(base, features.filter_tools(tools.offer_alert_routing(CATALOGUE), STORE, "c1"))
+    assert prompts.ALERT_WHY_ORDER_LINE.replace(prompts._ORDER_CONFIG_WORDS, prompts._ORDER_ROUTING_WORDS) in text
+    assert prompts.ALERT_WHY_ORDER_LINE not in text
+    without = features.filter_tools(tools.offer_alert_routing(CATALOGUE), {"alertStore": {"enabled": True, "clusters": ["c1"]}}, "c1")
+    assert prompts.with_alert_routing(base, without) == base
+
+
+def test_the_description_names_what_explain_answers(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    now = _alerts(tools.offer_alert_routing(CATALOGUE))["description"]
+    for words in ("group_wait", "timing_defaults", "inhibit", "silences", "store", "config_hash", "read_at", "namespace condition"):
+        assert words in now
+
+
+def test_the_description_says_the_time_intervals_are_read(monkeypatch):
+    """The tool gives each interval's definition and state: the model is told where to find them, not that only names are."""
+    monkeypatch.setenv(SWITCH, "true")
+    now = _alerts(tools.offer_alert_routing(CATALOGUE))["description"]
+    for words in (
+        "time_hold",
+        "not_held or unknown",
+        "only where it gives no answer, as Alertmanager marked the group (source store",
+        "not that it was sent",
+        "says nothing of time intervals",
+        "evaluated_at",
+        "next_change",
+        "never_again",
+    ):
+        assert words in now
+    assert "time interval names" not in now

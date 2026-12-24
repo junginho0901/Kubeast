@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // WriteKubeconfigAtomic writes kubeconfig contents to path atomically.
@@ -75,12 +77,12 @@ func GetStatus(ctx context.Context, path, healthURL string) Status {
 	client := &http.Client{Timeout: 2 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, healthURL, nil)
 	if err != nil {
-		st.Message = err.Error()
+		st.Message = response.Public(err)
 		return st
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		st.Message = err.Error()
+		st.Message = response.Public(err)
 		return st
 	}
 	defer resp.Body.Close()

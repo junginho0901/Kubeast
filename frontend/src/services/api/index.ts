@@ -21,6 +21,7 @@ import { configurationApi } from './configuration'
 import { costApi } from './cost'
 import { customResourcesApi } from './custom_resources'
 import { gatewayApi } from './gateway'
+import { gitopsApi } from './gitops'
 import { gpuApi } from './gpu'
 import { helmApi } from './helm'
 import { hygieneApi } from './hygiene'
@@ -54,6 +55,7 @@ export const api = {
   ...policyReportsApi,
   ...networkApi,
   ...gatewayApi,
+  ...gitopsApi,
   ...storageApi,
   ...securityApi,
   ...configurationApi,
@@ -82,6 +84,7 @@ export type {
 // Re-export shared types — call sites do
 // `import { PodInfo } from '@/services/api'`.
 export * from './types'
+export type { GitopsItem, GitopsKind, GitopsList, GitopsStage, GitopsToolId } from './gitops'
 
 // Re-export Helm-specific types that lived in api.ts originally.
 export type {

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
 )
@@ -469,7 +470,7 @@ func TestExport_PositionsOfKeptWholes(t *testing.T) {
 		"panels": [{"id": 1, "type": "timeseries", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
 		"fieldConfig": {"defaults": {}, "overrides": [
 			{"matcher": {"id": "byName", "options": "x"}, "properties": [{"id": "unit", "value": "s"}]},
-			{"matcher": {"id": "byNames", "options": ["a"]}, "properties": []},
+			{"matcher": {"id": "byFooBar", "options": ["a"]}, "properties": []},
 			{"matcher": {"id": "byRegexp", "options": "y.*"}, "properties": [{"id": "min", "value": 0}, {"id": "color", "value": {"mode": "fixed"}}]}]}}]}`)
 	first, again, out := importExport(t, "positions", raw)
 	if diff := diffPaths("", withoutSource(t, first), withoutSource(t, again), 5); len(diff) > 0 {
@@ -493,7 +494,7 @@ func TestExport_PositionsOfKeptWholes(t *testing.T) {
 	for _, o := range got.Panels[0].FieldConfig.Overrides {
 		ids = append(ids, fmt.Sprint(o.Matcher["id"]))
 	}
-	if strings.Join(ids, ",") != "byName,byNames,byRegexp" {
+	if strings.Join(ids, ",") != "byName,byFooBar,byRegexp" {
 		t.Errorf("overrides %v", ids)
 	}
 }
@@ -713,11 +714,11 @@ func TestExport_V2OnlyValuesStayOffThePanel(t *testing.T) {
 		t.Errorf("the export report should say the v2-only values have no classic place: %+v", exrep)
 	}
 	reported := false
-	for _, f := range rep.Unsupported {
+	for _, f := range append(append([]Finding{}, rep.Unsupported...), rep.Adjusted...) {
 		reported = reported || (strings.HasSuffix(f.Path, ".spec.conditionalRendering") && strings.Contains(f.Path, ".items["))
 	}
 	if !reported {
-		t.Error("an item's conditional rendering should be reported as kept but not applied")
+		t.Error("an item's conditional rendering should be reported (applied, as the console reads it)")
 	}
 }
 
@@ -748,5 +749,69 @@ func TestExport_GridItemConditionalRendering(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("not reported: %+v", rep.Unsupported)
+	}
+}
+
+func TestExport_DateVariableGoesOutAsATextbox(t *testing.T) {
+	d, _, err := Import([]byte(`{"title": "d", "schemaVersion": 42, "panels": [{"type": "text", "id": 1, "title": "t", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 4}, "options": {"content": "x"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Spec.Variables = []model.Variable{{
+		Name: "day", Kind: model.VarDate, Current: json.RawMessage(`{"text":"2026-12-10","value":"2026-12-10"}`),
+		Ext: map[string]json.RawMessage{"format": json.RawMessage(`"DD.MM.YYYY"`), "timezone": json.RawMessage(`"Asia/Seoul"`)},
+	}}
+	if err := model.Validate(d); len(err) > 0 {
+		t.Fatalf("a date variable must validate: %v", err)
+	}
+	out, rep, err := Export(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Templating struct{ List []map[string]any }
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	v := got.Templating.List[0]
+	if v["type"] != "textbox" || v["query"] != "10.12.2026" {
+		t.Fatalf("textbox with the day: %v", v)
+	}
+	if _, has := v["format"]; has {
+		t.Fatalf("the date's own keys stay out: %v", v)
+	}
+	if len(rep.Adjusted) != 1 || !strings.Contains(rep.Adjusted[0].Reason, "textbox") {
+		t.Fatalf("the report says so: %+v", rep.Adjusted)
+	}
+}
+
+func TestExport_DateVariableTextIsWhatTheQueriesGot(t *testing.T) {
+	now := time.Date(2026, 12, 9, 20, 0, 0, 0, time.UTC) // the 10th in Seoul
+	ext := func(format, zone string) map[string]json.RawMessage {
+		return map[string]json.RawMessage{"format": mustJSON(format), "timezone": mustJSON(zone)}
+	}
+	cur := json.RawMessage(`{"text":"2026-12-10","value":"2026-12-10"}`)
+	cases := []struct {
+		name    string
+		ext     map[string]json.RawMessage
+		current json.RawMessage
+		want    string
+	}{
+		{"default format", nil, cur, "2026-12-10"},
+		{"unix seconds in Seoul", ext("X", "Asia/Seoul"), cur, "1796828400"},
+		{"milliseconds", ext("x", "Asia/Seoul"), cur, "1796828400000"},
+		{"short parts", ext("YY/M/D", ""), cur, "26/12/10"},
+		{"names", ext("MMM D, ddd", ""), cur, "Dec 10, Thu"},
+		{"no day picked is today in the zone", ext("YYYY-MM-DD", "Asia/Seoul"), nil, "2026-12-10"},
+		{"today in another zone", ext("YYYY-MM-DD", "America/Los_Angeles"), nil, "2026-12-09"},
+		{"a day with no midnight keeps its date", ext("YYYY-MM-DD", "America/Santiago"), json.RawMessage(`{"value":"2026-09-06"}`), "2026-09-06"},
+		{"and starts at its first hour", ext("X", "America/Santiago"), json.RawMessage(`{"value":"2026-09-06"}`), "1788667200"},
+		{"a year before 100 does not panic", ext("YYYY/YY", ""), json.RawMessage(`{"value":"0005-01-01"}`), "0005/05"},
+	}
+	for _, c := range cases {
+		if got := dateVariableText(c.ext, c.current, now); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }

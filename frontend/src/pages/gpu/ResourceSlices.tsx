@@ -192,7 +192,7 @@ export default function ResourceSlices() {
     refreshList(queryClient, ['gpu', 'resourceslices'], () => api.getResourceSlices(true)))
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('resourceSlicesPage.title', 'ResourceSlices')}</h1>
@@ -221,7 +221,7 @@ export default function ResourceSlices() {
           placeholder={tr('resourceSlicesPage.searchPlaceholder', 'Search resource slices by name, node, driver, or pool...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
         />
       </div>
 
@@ -309,7 +309,7 @@ export default function ResourceSlices() {
           </table>
         </div>
 
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedResourceSlices.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="gpu/resource-slices" currentPage={currentPage} totalPages={totalPages} total={sortedResourceSlices.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
     </div>
   )

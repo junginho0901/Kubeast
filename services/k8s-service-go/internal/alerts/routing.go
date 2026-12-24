@@ -2,6 +2,8 @@ package alerts
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -23,6 +25,7 @@ const (
 	maxIntervalNames  = 100
 	maxRoutingDepth   = 20
 	maxRoutingValue   = 200
+	maxInhibitRules   = 200
 	grafanaReceiverKV = "grafana_managed_receiver_configs"
 )
 
@@ -34,11 +37,80 @@ type RouteNode struct {
 	// Matchers are the route's own conditions, in the notation of Alertmanager's matchers.
 	Matchers []string `json:"matchers,omitempty"`
 	Continue bool     `json:"continue,omitempty"`
-	GroupBy  []string `json:"group_by,omitempty"`
-	// ActiveTimeIntervals and MuteTimeIntervals name the time intervals; whether one is running now is not read.
+	// GroupBy is the grouping the route works with: its own, else the nearest parent's. An empty list is kept in the
+	// answer: every alert of the route in one group.
+	GroupBy []string `json:"group_by"`
+	// GroupByUnknown: the route shows no group_by under a parent that groups; the status drops `group_by: []`, so it
+	// inherits that grouping or is all in one group (see RouteMatch.GroupByUnknown). The one place the rule is decided.
+	GroupByUnknown bool `json:"group_by_unknown,omitempty"`
+	// GroupWait, GroupInterval and RepeatInterval are the route's own values, as written; a route that leaves one out takes its parent's.
+	GroupWait      string `json:"group_wait,omitempty"`
+	GroupInterval  string `json:"group_interval,omitempty"`
+	RepeatInterval string `json:"repeat_interval,omitempty"`
+	// ActiveTimeIntervals and MuteTimeIntervals name the time intervals of this route alone (a child takes neither);
+	// TimeHold says whether they hold its notifications now (nil: it has none).
 	ActiveTimeIntervals []string    `json:"active_time_intervals,omitempty"`
 	MuteTimeIntervals   []string    `json:"mute_time_intervals,omitempty"`
+	TimeHold            *TimeHold   `json:"time_hold,omitempty"`
 	Routes              []RouteNode `json:"routes,omitempty"`
+}
+
+// InhibitRule is one inhibit rule as the caller gets it: its name (else its place in the list), the conditions of
+// the alerts that inhibit (Source) and of those inhibited (Target) in matcher notation, and the labels that must be equal.
+type InhibitRule struct {
+	Name   string   `json:"name"`
+	Source []string `json:"source"`
+	Target []string `json:"target"`
+	Equal  []string `json:"equal,omitempty"`
+	// Unreadable is set when a condition of the rule could not be read, so it is not evaluated.
+	Unreadable bool `json:"unreadable,omitempty"`
+}
+
+// SourceAlert names an alert of the store that meets an inhibit rule's source conditions, with the state the store
+// holds it in: a silenced or inhibited alert inhibits as well.
+type SourceAlert struct {
+	Alertname   string `json:"alertname"`
+	Fingerprint string `json:"fingerprint"`
+	State       string `json:"state"`
+}
+
+// InhibitHit is an inhibit rule whose target conditions the labels meet, and what the store holds for its source.
+type InhibitHit struct {
+	InhibitRule
+	// Predicted says an alert with these labels would be inhibited now by an alert of this cluster that is in the
+	// store, whatever its own state.
+	Predicted bool `json:"predicted"`
+	// SourceAlerts meet the source conditions with the same value for every equal label (at most 5).
+	SourceAlerts []SourceAlert `json:"source_alerts,omitempty"`
+	SourceCount  int           `json:"source_count"`
+	// EqualLabelsNotGiven are equal labels of the rule the labels did not give: they are compared as absent (the empty
+	// value), as Alertmanager does for an alert without them; named so a value can be given if the alert carries one.
+	EqualLabelsNotGiven []string `json:"equal_labels_not_given,omitempty"`
+	Note                string   `json:"note,omitempty"`
+	// looseCount counts the sources that match only when the equal labels not given are left out of the comparison.
+	looseCount int
+}
+
+// ExplainSilence is an active or pending silence the labels meet.
+type ExplainSilence struct {
+	Silence
+	// DependsOnLabelsNotGiven names labels the silence's conditions read that were not given: it covers the alert only if they hold.
+	DependsOnLabelsNotGiven []string `json:"depends_on_labels_not_given,omitempty"`
+}
+
+// InhibitedByRef is the alert the store says inhibits one.
+type InhibitedByRef struct {
+	Fingerprint string `json:"fingerprint"`
+	Alertname   string `json:"alertname,omitempty"`
+}
+
+// StoreAlert is an alert of the store with the given labels and what the store decided for it.
+type StoreAlert struct {
+	Fingerprint string           `json:"fingerprint"`
+	State       string           `json:"state"`
+	Receivers   []string         `json:"receivers,omitempty"`
+	SilencedBy  []string         `json:"silenced_by,omitempty"`
+	InhibitedBy []InhibitedByRef `json:"inhibited_by,omitempty"`
 }
 
 // ReceiverInfo is a receiver by name and the kinds of its integrations.
@@ -51,12 +123,25 @@ type ReceiverInfo struct {
 
 // RouteMatch is one route an alert takes: the routes from the root to it.
 type RouteMatch struct {
-	Path                []string `json:"path"`
-	Receiver            string   `json:"receiver"`
-	Continue            bool     `json:"continue,omitempty"`
-	GroupBy             []string `json:"group_by,omitempty"`
-	ActiveTimeIntervals []string `json:"active_time_intervals,omitempty"`
-	MuteTimeIntervals   []string `json:"mute_time_intervals,omitempty"`
+	Path     []string `json:"path"`
+	Receiver string   `json:"receiver"`
+	Continue bool     `json:"continue,omitempty"`
+	// GroupBy and the three timings are the route's values with the parent's taken where it sets none.
+	// "..." in GroupBy means alerts are not grouped. TimingDefaults names the timings no route of the path set,
+	// which carry Alertmanager's documented default.
+	// An empty list is kept in the answer: every alert of the route in one group.
+	GroupBy []string `json:"group_by"`
+	// GroupByUnknown: the status gives the configuration rewritten, and a route's `group_by: []` is dropped from it
+	// like a route that sets none, so a route that shows none under an ancestor that groups may inherit that grouping
+	// or may group nothing (one group). GroupBy then holds the inherited value, which may be wrong.
+	GroupByUnknown      bool      `json:"group_by_unknown,omitempty"`
+	GroupWait           string    `json:"group_wait"`
+	GroupInterval       string    `json:"group_interval"`
+	RepeatInterval      string    `json:"repeat_interval"`
+	TimingDefaults      []string  `json:"timing_defaults,omitempty"`
+	ActiveTimeIntervals []string  `json:"active_time_intervals,omitempty"`
+	MuteTimeIntervals   []string  `json:"mute_time_intervals,omitempty"`
+	TimeHold            *TimeHold `json:"time_hold,omitempty"`
 }
 
 // RoutingExplain is where an alert with these labels goes.
@@ -64,24 +149,58 @@ type RoutingExplain struct {
 	// Labels are the labels it was matched with: the asked ones and the cluster's label.
 	Labels  map[string]string `json:"labels"`
 	Matches []RouteMatch      `json:"matches"`
-	Notes   []string          `json:"notes,omitempty"`
+	// Intervals are the time intervals the routes taken name, as they stand at EvaluatedAt.
+	Intervals   []IntervalState `json:"intervals,omitempty"`
+	EvaluatedAt *time.Time      `json:"evaluated_at,omitempty"`
+	// Store is what the store holds for an alert with these labels; its verdict is the one that counts, the rest is a reading of the configuration.
+	Store []StoreAlert `json:"store,omitempty"`
+	// StoreTimeNote says, where a route taken has time intervals, that Store does not tell of them.
+	StoreTimeNote string    `json:"store_time_note,omitempty"`
+	Notes         []string  `json:"notes,omitempty"`
+	InhibitNote   string    `json:"inhibit_note,omitempty"`
+	ConfigHash    string    `json:"config_hash,omitempty"`
+	ReadAt        time.Time `json:"read_at"`
+	// Inhibit are the inhibit rules whose target conditions the labels meet, with the alerts of this cluster in the store that would inhibit it.
+	Inhibit  []InhibitHit     `json:"inhibit,omitempty"`
+	Silences []ExplainSilence `json:"silences,omitempty"`
 }
 
 // RoutingResult is one read of the routing.
 type RoutingResult struct {
-	Route         RouteNode       `json:"route"`
-	Receivers     []ReceiverInfo  `json:"receivers"`
-	TimeIntervals []string        `json:"time_intervals"`
-	InhibitRules  int             `json:"inhibit_rules"`
-	Nodes         int             `json:"nodes"`
-	Truncated     bool            `json:"truncated,omitempty"`
-	Explain       *RoutingExplain `json:"explain,omitempty"`
+	Route         RouteNode      `json:"route"`
+	Receivers     []ReceiverInfo `json:"receivers"`
+	TimeIntervals []string       `json:"time_intervals"`
+	// Intervals are those of TimeIntervals with their definitions, as they stand at EvaluatedAt.
+	Intervals    []IntervalState `json:"intervals,omitempty"`
+	EvaluatedAt  *time.Time      `json:"evaluated_at,omitempty"`
+	InhibitRules int             `json:"inhibit_rules"`
+	Inhibit      []InhibitRule   `json:"inhibit,omitempty"`
+	Nodes        int             `json:"nodes"`
+	Truncated    bool            `json:"truncated,omitempty"`
+	ConfigHash   string          `json:"config_hash,omitempty"`
+	ReadAt       time.Time       `json:"read_at"`
+	Explain      *RoutingExplain `json:"explain,omitempty"`
+}
+
+// amInhibit is one inhibit rule of Alertmanager's configuration, in both notations of its conditions.
+type amInhibit struct {
+	Name           string            `yaml:"name"`
+	SourceMatch    map[string]string `yaml:"source_match"`
+	SourceMatchRE  map[string]string `yaml:"source_match_re"`
+	SourceMatchers []string          `yaml:"source_matchers"`
+	TargetMatch    map[string]string `yaml:"target_match"`
+	TargetMatchRE  map[string]string `yaml:"target_match_re"`
+	TargetMatchers []string          `yaml:"target_matchers"`
+	Equal          []string          `yaml:"equal"`
 }
 
 // amRoute and amConfig are the fields of Alertmanager's configuration read here.
 type amRoute struct {
 	Receiver       string            `yaml:"receiver"`
 	GroupBy        []string          `yaml:"group_by"`
+	GroupWait      string            `yaml:"group_wait"`
+	GroupInterval  string            `yaml:"group_interval"`
+	RepeatInterval string            `yaml:"repeat_interval"`
 	Match          map[string]string `yaml:"match"`
 	MatchRE        map[string]string `yaml:"match_re"`
 	Matchers       []string          `yaml:"matchers"`
@@ -93,13 +212,14 @@ type amRoute struct {
 }
 
 type amNamed struct {
-	Name string `yaml:"name"`
+	Name      string      `yaml:"name"`
+	Intervals []yaml.Node `yaml:"time_intervals"`
 }
 
 type amConfig struct {
 	Route         *amRoute                 `yaml:"route"`
 	Receivers     []map[string]interface{} `yaml:"receivers"`
-	InhibitRules  []interface{}            `yaml:"inhibit_rules"`
+	InhibitRules  []yaml.Node              `yaml:"inhibit_rules"`
 	TimeIntervals []amNamed                `yaml:"time_intervals"`
 	MuteIntervals []amNamed                `yaml:"mute_time_intervals"`
 }
@@ -122,8 +242,26 @@ var matcherOps = []string{"!=", "=~", "!~", "="}
 func parseMatcher(text string) parsedMatcher {
 	t := strings.TrimSpace(text)
 	t = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(t, "{"), "}"))
+	// a quoted label name (UTF-8 names: `"foo.bar"="x"`) is read without its quotes, and may hold an operator
+	from := 0
+	if strings.HasPrefix(t, `"`) {
+		for i := 1; i < len(t) && from == 0; i++ {
+			switch t[i] {
+			case '\\':
+				i++
+			case '"':
+				from = i + 1
+			}
+		}
+		if from == 0 {
+			return parsedMatcher{}
+		}
+	}
 	at, op := -1, ""
 	for i := range t {
+		if i < from {
+			continue
+		}
 		for _, o := range matcherOps {
 			if strings.HasPrefix(t[i:], o) {
 				at, op = i, o
@@ -138,9 +276,21 @@ func parseMatcher(text string) parsedMatcher {
 		return parsedMatcher{}
 	}
 	name := strings.TrimSpace(t[:at])
+	if from > 0 {
+		if strings.TrimSpace(t[from:at]) != "" {
+			return parsedMatcher{}
+		}
+		name = strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(t[1 : from-1])
+	}
 	value := strings.TrimSpace(t[at+len(op):])
 	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
-		value = strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(value[1 : len(value)-1])
+		inner := value[1 : len(value)-1]
+		if strings.Contains(strings.ReplaceAll(inner, `\"`, ""), `"`) {
+			return parsedMatcher{} // more than one matcher on the line, or a quote not escaped: said as not read
+		}
+		value = strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(inner)
+	} else if strings.ContainsAny(value, `",`) {
+		return parsedMatcher{}
 	}
 	m := Matcher{Name: name, Value: value, IsRegex: strings.Contains(op, "~"), IsEqual: !strings.HasPrefix(op, "!")}
 	if m.IsRegex {
@@ -248,7 +398,7 @@ type treeBuilder struct {
 	perRecv   map[string]int
 }
 
-func (b *treeBuilder) build(r amRoute, parent string, depth int) RouteNode {
+func (b *treeBuilder) build(r amRoute, parent string, depth int, inherited grouping) RouteNode {
 	b.nodes++
 	node := RouteNode{Receiver: r.Receiver, Continue: r.Continue}
 	if node.Receiver == "" {
@@ -265,7 +415,10 @@ func (b *treeBuilder) build(r amRoute, parent string, depth int) RouteNode {
 		node.Matchers = append(node.Matchers, matcherText(m.Matcher))
 	}
 	node.Matchers = append(node.Matchers, bad...)
-	node.GroupBy = clipNames(r.GroupBy)
+	g := inherited.under(r)
+	node.GroupBy = clipNames(g.groupBy)
+	node.GroupByUnknown = g.groupByUnknown
+	node.GroupWait, node.GroupInterval, node.RepeatInterval = cut(r.GroupWait, 40), cut(r.GroupInterval, 40), cut(r.RepeatInterval, 40)
 	node.ActiveTimeIntervals = clipNames(r.Active)
 	node.MuteTimeIntervals = clipNames(r.Mute)
 	for _, child := range r.Routes {
@@ -273,7 +426,7 @@ func (b *treeBuilder) build(r amRoute, parent string, depth int) RouteNode {
 			b.truncated = true
 			break
 		}
-		node.Routes = append(node.Routes, b.build(child, node.Receiver, depth+1))
+		node.Routes = append(node.Routes, b.build(child, node.Receiver, depth+1, g))
 	}
 	return node
 }
@@ -299,17 +452,49 @@ type explainer struct {
 	visited int
 }
 
+// grouping is what a route takes from its parents: group_by and the three timings, each from the nearest route
+// that sets it.
+type grouping struct {
+	groupBy                     []string
+	groupWait, interval, repeat string
+	// groupByUnknown: a route below the one that set groupBy shows none (see RouteMatch.GroupByUnknown).
+	groupByUnknown bool
+}
+
+// Alertmanager's documented defaults of the timings no route sets.
+const (
+	defaultGroupWait      = "30s"
+	defaultGroupInterval  = "5m"
+	defaultRepeatInterval = "4h"
+)
+
+func (g grouping) under(r amRoute) grouping {
+	if r.GroupBy != nil {
+		g.groupBy, g.groupByUnknown = r.GroupBy, false
+	} else if len(g.groupBy) > 0 {
+		g.groupByUnknown = true
+	}
+	if r.GroupWait != "" {
+		g.groupWait = r.GroupWait
+	}
+	if r.GroupInterval != "" {
+		g.interval = r.GroupInterval
+	}
+	if r.RepeatInterval != "" {
+		g.repeat = r.RepeatInterval
+	}
+	return g
+}
+
 // walk is Alertmanager's route matching: a route that matches tries its children in order, a child that matches and
 // does not continue ends the search, and a route none of whose children matched is itself the match.
-func (e *explainer) walk(r amRoute, parent string, groupBy []string, path []string, depth int) []RouteMatch {
+func (e *explainer) walk(r amRoute, parent string, path []string, depth int, inherited grouping) []RouteMatch {
 	e.visited++
-	if r.GroupBy != nil {
-		groupBy = r.GroupBy
-	}
 	recv := r.Receiver
 	if recv == "" {
 		recv = parent
 	}
+	g := inherited.under(r)
 	label := cut(recv, maxRoutingValue)
 	if ms, _ := r.conditions(); len(ms) > 0 {
 		parts := make([]string, 0, len(ms))
@@ -337,7 +522,7 @@ func (e *explainer) walk(r amRoute, parent string, groupBy []string, path []stri
 			if !ok {
 				continue
 			}
-			got := e.walk(child, recv, groupBy, path, depth+1)
+			got := e.walk(child, recv, path, depth+1, g)
 			all = append(all, got...)
 			if len(got) > 0 && !child.Continue {
 				break
@@ -345,8 +530,19 @@ func (e *explainer) walk(r amRoute, parent string, groupBy []string, path []stri
 		}
 	}
 	if len(all) == 0 {
-		all = append(all, RouteMatch{Path: path, Receiver: cut(recv, maxRoutingValue), Continue: r.Continue,
-			GroupBy: clipNames(groupBy), ActiveTimeIntervals: clipNames(r.Active), MuteTimeIntervals: clipNames(r.Mute)})
+		m := RouteMatch{Path: path, Receiver: cut(recv, maxRoutingValue), Continue: r.Continue, GroupBy: clipNames(g.groupBy), GroupByUnknown: g.groupByUnknown,
+			GroupWait: cut(g.groupWait, 40), GroupInterval: cut(g.interval, 40), RepeatInterval: cut(g.repeat, 40),
+			ActiveTimeIntervals: clipNames(r.Active), MuteTimeIntervals: clipNames(r.Mute)}
+		if m.GroupWait == "" {
+			m.GroupWait, m.TimingDefaults = defaultGroupWait, append(m.TimingDefaults, "group_wait")
+		}
+		if m.GroupInterval == "" {
+			m.GroupInterval, m.TimingDefaults = defaultGroupInterval, append(m.TimingDefaults, "group_interval")
+		}
+		if m.RepeatInterval == "" {
+			m.RepeatInterval, m.TimingDefaults = defaultRepeatInterval, append(m.TimingDefaults, "repeat_interval")
+		}
+		all = append(all, m)
 	}
 	return all
 }
@@ -399,50 +595,18 @@ func (s *Store) Routing(ctx context.Context, id string, q Query) (RoutingResult,
 	if err := q.Check(); err != nil {
 		return RoutingResult{}, err
 	}
-	body, err := s.get(ctx, "/api/v2/status", nil)
+	p, err := s.parsedRouting(ctx)
 	if err != nil {
 		return RoutingResult{}, err
 	}
-	var st statusAnswer
-	if err := json.Unmarshal(body, &st); err != nil {
-		return RoutingResult{}, fmt.Errorf("alert store: unreadable status: %w", err)
+	res := p.res
+	now := s.clock()
+	res.Route = p.intervals.annotate(res.Route, now)
+	if len(res.TimeIntervals) > 0 {
+		at := now.UTC()
+		// the names routes use come first: past the most a list holds, it is one nothing refers to that is left out
+		res.Intervals, res.EvaluatedAt = p.intervals.states(append(usedNames(res.Route, nil), res.TimeIntervals...), now), &at
 	}
-	if strings.TrimSpace(st.Config.Original) == "" {
-		return RoutingResult{}, fmt.Errorf("alert store: %w", ErrNotServed)
-	}
-	var cfg amConfig
-	if err := yaml.Unmarshal([]byte(st.Config.Original), &cfg); err != nil {
-		return RoutingResult{}, fmt.Errorf("alert store: the routing is unreadable")
-	}
-	if cfg.Route == nil {
-		return RoutingResult{}, fmt.Errorf("alert store: the routing is unreadable (no route)")
-	}
-	b := &treeBuilder{perRecv: map[string]int{}}
-	res := RoutingResult{Route: b.build(*cfg.Route, "", 0), Receivers: []ReceiverInfo{}, TimeIntervals: []string{}}
-	res.Nodes, res.Truncated = b.nodes, b.truncated
-	for _, rc := range cfg.Receivers {
-		name, _ := rc["name"].(string)
-		if name == "" {
-			continue
-		}
-		name = cut(name, maxRoutingValue)
-		res.Receivers = append(res.Receivers, ReceiverInfo{Name: name, Kinds: receiverKinds(rc), Routes: b.perRecv[name]})
-	}
-	sort.Slice(res.Receivers, func(i, j int) bool { return res.Receivers[i].Name < res.Receivers[j].Name })
-	names := map[string]bool{}
-	for _, n := range append(append([]amNamed{}, cfg.TimeIntervals...), cfg.MuteIntervals...) {
-		if n.Name != "" {
-			names[cut(n.Name, maxRoutingValue)] = true
-		}
-	}
-	for n := range names {
-		res.TimeIntervals = append(res.TimeIntervals, n)
-	}
-	sort.Strings(res.TimeIntervals)
-	if len(res.TimeIntervals) > maxIntervalNames {
-		res.TimeIntervals = res.TimeIntervals[:maxIntervalNames]
-	}
-	res.InhibitRules = len(cfg.InhibitRules)
 	if q.AlertName != "" || len(q.Labels) > 0 {
 		labels := map[string]string{}
 		for k, v := range q.Labels {
@@ -454,13 +618,176 @@ func (s *Store) Routing(ctx context.Context, id string, q Query) (RoutingResult,
 		if value != "" {
 			labels[s.cfg.ClusterLabel] = value
 		}
-		e := &explainer{labels: labels}
-		ex := &RoutingExplain{Labels: labels, Matches: e.walk(*cfg.Route, "", nil, nil, 0)}
-		if e.skipped {
-			ex.Notes = append(ex.Notes, "A route with a condition that could not be read was skipped, so the match may be incomplete.")
+		ex, err := s.explain(ctx, id, p, labels, now)
+		if err != nil {
+			return RoutingResult{}, err
 		}
-		ex.Notes = append(ex.Notes, "Matched on the labels given plus the cluster label; labels the alert also carries but were not given may change the match. A mute or active time interval is named, not evaluated.")
 		res.Explain = ex
 	}
 	return res, nil
+}
+
+// routingCacheFor is how long a read of the store's configuration stands: it changes only on a reload, so a
+// crowd of questions reads it once; silences and alerts are never kept.
+const routingCacheFor = 30 * time.Second
+
+// parsedRouting is what is kept of a read of the configuration: the structure only. The configuration's text and
+// the receivers' settings are not kept; they are gone when the read that made this ends.
+type parsedRouting struct {
+	res       RoutingResult
+	route     amRoute
+	inhibit   []amInhibit
+	rules     []InhibitRule
+	intervals intervalSet
+	uses      map[intervalUse]int
+	at        time.Time
+}
+
+// usedNames are the interval names the routes of the tree use, in the order of the tree.
+func usedNames(n RouteNode, into []string) []string {
+	into = append(append(into, n.MuteTimeIntervals...), n.ActiveTimeIntervals...)
+	for _, child := range n.Routes {
+		into = usedNames(child, into)
+	}
+	return into
+}
+
+func (s *Store) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+// parsedRouting gives the configuration read within routingCacheFor, else reads it once for everyone asking.
+func (s *Store) parsedRouting(ctx context.Context) (*parsedRouting, error) {
+	s.routeMu.Lock()
+	if p := s.parsed; p != nil && s.clock().Sub(p.at) < routingCacheFor {
+		s.routeMu.Unlock()
+		return p, nil
+	}
+	s.routeMu.Unlock()
+	ch := s.readFlight.DoChan("routing", func() (interface{}, error) {
+		s.routeMu.Lock()
+		if p := s.parsed; p != nil && s.clock().Sub(p.at) < routingCacheFor {
+			s.routeMu.Unlock()
+			return p, nil
+		}
+		s.routeMu.Unlock()
+		// no caller's cancel ends the read (the first caller's would fail the others waiting); the store client's timeout does
+		p, err := s.readRouting(context.WithoutCancel(ctx))
+		if err != nil {
+			return nil, err
+		}
+		s.routeMu.Lock()
+		s.parsed = p
+		s.routeMu.Unlock()
+		return p, nil
+	})
+	// a caller that leaves leaves alone: the read goes on for the others
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		return r.Val.(*parsedRouting), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func inhibitRuleOf(r amInhibit, n int) InhibitRule {
+	name := cut(r.Name, maxRoutingValue)
+	if name == "" {
+		name = fmt.Sprintf("#%d", n+1)
+	}
+	out := InhibitRule{Name: name, Source: []string{}, Target: []string{}}
+	for _, side := range []struct {
+		r    amRoute
+		into *[]string
+	}{{amRoute{Match: r.SourceMatch, MatchRE: r.SourceMatchRE, Matchers: r.SourceMatchers}, &out.Source},
+		{amRoute{Match: r.TargetMatch, MatchRE: r.TargetMatchRE, Matchers: r.TargetMatchers}, &out.Target}} {
+		ms, bad := side.r.conditions()
+		for i, m := range ms {
+			if i >= maxRouteMatchers {
+				break
+			}
+			*side.into = append(*side.into, matcherText(m.Matcher))
+		}
+		*side.into = append(*side.into, bad...)
+		if len(bad) > 0 {
+			out.Unreadable = true
+		}
+	}
+	out.Equal = clipNames(r.Equal)
+	return out
+}
+
+func (s *Store) readRouting(ctx context.Context) (*parsedRouting, error) {
+	body, err := s.get(ctx, "/api/v2/status", nil)
+	if err != nil {
+		return nil, err
+	}
+	var st statusAnswer
+	if err := json.Unmarshal(body, &st); err != nil {
+		return nil, fmt.Errorf("alert store: unreadable status: %w", err)
+	}
+	if strings.TrimSpace(st.Config.Original) == "" {
+		return nil, ErrNoConfig
+	}
+	sum := sha256.Sum256([]byte(st.Config.Original))
+	var cfg amConfig
+	if err := yaml.Unmarshal([]byte(st.Config.Original), &cfg); err != nil {
+		return nil, fmt.Errorf("alert store: the routing is unreadable")
+	}
+	if cfg.Route == nil {
+		return nil, fmt.Errorf("alert store: the routing is unreadable (no route)")
+	}
+	b := &treeBuilder{perRecv: map[string]int{}}
+	res := RoutingResult{Route: b.build(*cfg.Route, "", 0, grouping{}), Receivers: []ReceiverInfo{}, TimeIntervals: []string{}}
+	res.Nodes, res.Truncated = b.nodes, b.truncated
+	for _, rc := range cfg.Receivers {
+		name, _ := rc["name"].(string)
+		if name == "" {
+			continue
+		}
+		name = cut(name, maxRoutingValue)
+		res.Receivers = append(res.Receivers, ReceiverInfo{Name: name, Kinds: receiverKinds(rc), Routes: b.perRecv[name]})
+	}
+	sort.Slice(res.Receivers, func(i, j int) bool { return res.Receivers[i].Name < res.Receivers[j].Name })
+	names, intervals := map[string]bool{}, intervalSet{}
+	for _, n := range append(append([]amNamed{}, cfg.TimeIntervals...), cfg.MuteIntervals...) {
+		if n.Name != "" {
+			name := cut(n.Name, maxRoutingValue)
+			names[name] = true
+			intervals.add(name, n.Intervals)
+		}
+	}
+	for n := range names {
+		res.TimeIntervals = append(res.TimeIntervals, n)
+	}
+	sort.Strings(res.TimeIntervals)
+	if len(res.TimeIntervals) > maxIntervalNames {
+		res.TimeIntervals = res.TimeIntervals[:maxIntervalNames]
+	}
+	res.InhibitRules = len(cfg.InhibitRules)
+	p := &parsedRouting{route: *cfg.Route, intervals: intervals, uses: countUses(res.Route, map[intervalUse]int{}), at: s.clock()}
+	for i := range cfg.InhibitRules {
+		var r amInhibit
+		if err := cfg.InhibitRules[i].Decode(&r); err != nil {
+			p.inhibit = append(p.inhibit, amInhibit{})
+			p.rules = append(p.rules, InhibitRule{Name: fmt.Sprintf("#%d", i+1), Source: []string{}, Target: []string{}, Unreadable: true})
+		} else {
+			p.inhibit = append(p.inhibit, r)
+			p.rules = append(p.rules, inhibitRuleOf(r, i))
+		}
+		if len(p.rules) >= maxInhibitRules {
+			break
+		}
+	}
+	res.Inhibit = p.rules
+	res.ConfigHash = hex.EncodeToString(sum[:])[:12]
+	res.ReadAt = p.at.UTC()
+	p.res = res
+	return p, nil
 }

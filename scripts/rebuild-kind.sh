@@ -67,6 +67,7 @@ list_services() {
     "  frontend" \
     "  tool-server" \
     "  model-config-controller-go" \
+    "  dashboards-service (Go; rolled out only where modules.dashboards.enabled installed it)" \
     "  gateway (no image build: helm upgrade with the release's values re-renders nginx.conf)"
 }
 
@@ -95,6 +96,7 @@ get_context() {
     frontend) echo "frontend" ;;
     tool-server) echo "services" ;;
     model-config-controller-go) echo "services/model-config-controller-go" ;;
+    dashboards-service) echo "services" ;;
     *) echo "" ;;
   esac
 }
@@ -106,6 +108,7 @@ get_dockerfile() {
     session-service) echo "session-service-go/Dockerfile" ;;
     k8s-service) echo "k8s-service-go/Dockerfile" ;;
     tool-server) echo "tool-server/Dockerfile" ;;
+    dashboards-service) echo "dashboards-service-go/Dockerfile" ;;
     *) echo "" ;;
   esac
 }
@@ -119,7 +122,16 @@ get_deploys() {
     frontend) echo "frontend" ;;
     tool-server) echo "tool-server" ;;
     model-config-controller-go) echo "model-config-controller-go" ;;
+    dashboards-service) echo "dashboards-service" ;;
     *) echo "" ;;
+  esac
+}
+
+# A module's Deployment, which the release has only while the module is on (modules.<name>.enabled).
+module_deploy() {
+  case "$1" in
+    dashboards-service) return 0 ;;
+    *) return 1 ;;
   esac
 }
 
@@ -135,7 +147,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     --all)
-      SERVICES=("auth-service" "ai-service" "k8s-service" "session-service" "frontend" "tool-server" "model-config-controller-go" "gateway")
+      SERVICES=("auth-service" "ai-service" "k8s-service" "session-service" "frontend" "tool-server" "model-config-controller-go" "dashboards-service" "gateway")
       shift
       ;;
     --tag)
@@ -219,6 +231,10 @@ build_and_load() {
   local deploys
   deploys="$(get_deploys "$svc")"
   for dep in $deploys; do
+    if module_deploy "$dep" && ! kubectl -n "$NAMESPACE" get "deploy/${dep}" >/dev/null 2>&1; then
+      echo "${dep} is not installed (its module is off): the image is loaded, nothing to roll out"
+      continue
+    fi
     kubectl -n "$NAMESPACE" rollout restart "deploy/${dep}"
     if [[ "$WAIT" == "true" ]]; then
       kubectl -n "$NAMESPACE" rollout status "deploy/${dep}" --timeout=180s

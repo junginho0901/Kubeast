@@ -1,0 +1,206 @@
+// Where Explore's suggestions come from: the language's words (completion.ts) and the store's names and values, read
+// through the same routes as the panels and the variables (api.ts QUERY_BASE: the module's query routes as the person,
+// which refuse a grant limited to namespaces or, with the query pool's namespaceScope, hold it to its namespaces). What
+// is sent is only ever a name: the metric name the selector starts with, a label name, the letters of a word — each
+// checked against Prometheus's name rules first — never a selector the person wrote.
+
+import { queryApi, traceApi, type MetricInfo } from '../api'
+import { dashboardQueries } from '../queries'
+import { LOGSQL_FIELD_NAME } from '../logsql'
+import { LABEL_NAME, METRIC_NAME, languageWords, rank, type CompletionContext, type QueryStore, type Suggestion } from './completion'
+
+export interface SuggestAnswer {
+  items: Suggestion[]
+  // the store's names could not be read: why (the language's words are still given)
+  failed?: string
+  // the store has more names than it gave
+  truncated?: boolean
+}
+
+// The trace store's attribute names and values, for the TraceQL builder's lists: read when a list is opened, kept a minute.
+export interface NameAnswer {
+  names: string[]
+  failed?: string
+}
+
+export interface TraceNames {
+  tagNames(scope: 'span' | 'resource'): Promise<NameAnswer>
+  tagValues(tag: string): Promise<NameAnswer>
+}
+
+export interface CompletionSource {
+  suggest(ctx: CompletionContext): Promise<SuggestAnswer>
+  // what the history of the query box is kept under: the cluster and the store's name (a test's source may leave it out)
+  scope?: { cluster: string; source: string }
+  // only a trace-store source has it
+  traceNames?: TraceNames
+  // the metric names the cache already holds for this cluster and store (every word read so far), none when nothing was read; it never reads
+  cachedMetrics?: () => CachedNames | null
+}
+
+/** The names the cache holds, and whether they are the cluster's whole list: the read of every name (no word) came back uncut. */
+export interface CachedNames { names: string[]; complete: boolean }
+
+/** The metric names of the cache's kept name reads (`['dashboards','explore','metrics',cluster,source,word,'kept']` entries, as a query client lists them): every name once, none when no read has answered. */
+export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unknown]>): CachedNames | null {
+  const seen = new Set<string>()
+  let any = false
+  let complete = false
+  for (const [key, data] of entries) {
+    const value = (data as { value?: { available?: boolean; metrics?: (MetricInfo | string)[]; truncated?: boolean } } | undefined)?.value
+    if (!value || value.available === false || !Array.isArray(value.metrics)) continue
+    any = true
+    if (Array.isArray(key) && key[key.length - 2] === '' && !value.truncated) complete = true
+    for (const m of value.metrics) seen.add(typeof m === 'string' ? m : m.name)
+  }
+  return any ? { names: [...seen], complete } : null
+}
+
+// A read kept for a while (the query client's fetchQuery in the page, the read itself in a test).
+export type CachedRead = <T>(key: unknown[], read: () => Promise<T>) => Promise<T>
+
+export interface SourceOptions {
+  store: QueryStore
+  cluster: string
+  // the store's name; unset or empty is the cluster's default store (part of every key, so two stores never share a name list)
+  source?: string
+  fromMs: number
+  toMs: number
+  // the one namespace a log read is made for: the log names are then read through that namespace's route
+  namespace?: string
+  read: CachedRead
+  // the cache's kept entries of this cluster's and store's metric name reads, listed without reading
+  peek?: () => ReadonlyArray<readonly [unknown, unknown]>
+}
+
+// The most names a metric name read asks for (k8s-service's most).
+export const METRIC_NAMES_MAX = 200
+
+function reason(err: unknown): string {
+  const e = err as { response?: { data?: { detail?: unknown } }; message?: string }
+  const detail = e?.response?.data?.detail
+  return typeof detail === 'string' && detail.trim() ? detail.trim() : e?.message || String(err)
+}
+
+const nameOf = (m: MetricInfo | string) => (typeof m === 'string' ? { name: m } : m)
+
+export function completionSource({ store, cluster, source = '', fromMs, toMs, namespace, read, peek }: SourceOptions): CompletionSource {
+  const since = `${Math.max(60, Math.round((toMs - fromMs) / 1000))}s`
+  // the trace store's attribute route takes at most a day (its range limit), whatever range the screen shows
+  const traceSince = `${Math.min(86_400, Math.max(60, Math.round((toMs - fromMs) / 1000)))}s`
+
+  // a read kept for the cache's minute whether it answered or failed, so a person typing on does not ask again of a store that refused
+  async function keep<T>(key: unknown[], task: () => Promise<T>): Promise<T> {
+    // its own keys (one part more, `kept`): the answer is stored as `{ value }` or `{ failed }`, which the builder's reads of the same names do not share
+    const kept = await read([...key, 'kept'], async (): Promise<{ value: T } | { failed: string }> => {
+      try {
+        return { value: await task() }
+      } catch (err) {
+        return { failed: reason(err) }
+      }
+    })
+    if ('failed' in kept) throw new Error(kept.failed)
+    return kept.value
+  }
+  const start = new Date(fromMs).toISOString()
+  const end = new Date(toMs).toISOString()
+  // the metric names read for each word, so a longer word is filtered from a shorter one's whole answer
+  // the line count of each value of a log label, where the store's answer gave one for every value (VictoriaLogs)
+  const lineCounts = new Map<string, Map<string, number>>()
+  const metricNames = new Map<string, { names: { name: string; type?: string; help?: string }[]; truncated: boolean }>()
+
+  async function metrics(prefix: string) {
+    const pattern = prefix.toLowerCase()
+    for (let k = pattern.length; k >= 0; k--) {
+      const known = metricNames.get(pattern.slice(0, k))
+      if (known && (!known.truncated || k === pattern.length)) {
+        return { names: known.names.filter((n) => n.name.toLowerCase().includes(pattern)), truncated: known.truncated && k === pattern.length }
+      }
+    }
+    const answer = await keep(['dashboards', 'explore', 'metrics', cluster, source, pattern], () => dashboardQueries.run(() => (source ? queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, source) : queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX))))
+    const names = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
+    const truncated = !!answer.truncated
+    metricNames.set(pattern, { names, truncated })
+    return { names, truncated }
+  }
+
+  async function labelNames(metric?: string): Promise<string[]> {
+    if (store === 'loki' || store === 'victorialogs') {
+      const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, '', start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { start, end, namespace, source: source || undefined })))
+      return answer.values ?? []
+    }
+    const selector = metric && METRIC_NAME.test(metric) ? metric : undefined
+    const answer = await keep(['dashboards', 'explore', 'labels', cluster, source, selector ?? '', since], () => dashboardQueries.run(() => queryApi.labels(cluster, { selector, since, source: source || undefined })))
+    return answer.names ?? []
+  }
+
+  async function labelValues(label: string, metric?: string): Promise<string[]> {
+    if (!(store === 'victorialogs' ? LOGSQL_FIELD_NAME : LABEL_NAME).test(label)) return []
+    if (store === 'loki' || store === 'victorialogs') {
+      const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, label, start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { label, start, end, namespace, source: source || undefined })))
+      const counts = answer.counts
+      if (counts && answer.values && counts.length === answer.values.length) lineCounts.set(label, new Map(answer.values.map((v, i) => [v, counts[i]])))
+      else lineCounts.delete(label)
+      return answer.values ?? []
+    }
+    const selector = metric && METRIC_NAME.test(metric) ? metric : undefined
+    const answer = await keep(['dashboards', 'explore', 'labelValues', cluster, source, label, selector ?? '', since], () => dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, since, source: source || undefined })))
+    return answer.values ?? []
+  }
+
+  // the console reads the names from its default trace store only: for another named source the boxes are typed in
+  const traceNames: TraceNames | undefined = store === 'tempo' && source === ''
+    ? {
+        async tagNames(scope) {
+          try {
+            const answer = await keep(['dashboards', 'explore', 'traceTagNames', cluster, source, scope, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { scope, since: traceSince, namespace })))
+            return { names: answer.scopes?.[scope] ?? [] }
+          } catch (err) {
+            return { names: [], failed: reason(err) }
+          }
+        },
+        async tagValues(tag) {
+          if (!/^(?:resource\.|span\.)?[A-Za-z_][A-Za-z0-9_.-]*$/.test(tag)) return { names: [] }
+          try {
+            const answer = await keep(['dashboards', 'explore', 'traceTagValues', cluster, source, tag, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { tag, since: traceSince, namespace })))
+            return { names: answer.values ?? [] }
+          } catch (err) {
+            return { names: [], failed: reason(err) }
+          }
+        },
+      }
+    : undefined
+
+  return {
+    scope: { cluster, source },
+    traceNames,
+    cachedMetrics: store === 'prometheus' && peek ? () => metricNamesOfCache(peek()) : undefined,
+    async suggest(ctx) {
+      const words = languageWords(store, ctx)
+      try {
+        switch (ctx.kind) {
+          case 'metric': {
+            if (store !== 'prometheus' || !/^[A-Za-z0-9_:]*$/.test(ctx.prefix)) return { items: rank(words, ctx.prefix) }
+            const { names, truncated } = await metrics(ctx.prefix)
+            const found = names.map((n): Suggestion => ({ kind: 'metric', label: n.name, insert: n.name, detail: n.type || undefined }))
+            return { items: rank([...words, ...found], ctx.prefix), truncated }
+          }
+          case 'labelName':
+          case 'grouping': {
+            const names = await labelNames(ctx.kind === 'labelName' ? ctx.metric : undefined)
+            return { items: rank(names.map((n) => ({ kind: 'label', label: n, insert: n })), ctx.prefix) }
+          }
+          case 'labelValue': {
+            const values = await labelValues(ctx.label ?? '', ctx.metric)
+            const counts = lineCounts.get(ctx.label ?? '')
+            return { items: rank(values.map((v): Suggestion => ({ kind: 'value', label: v, insert: v, detail: counts?.has(v) ? String(counts.get(v)) : undefined })), ctx.prefix) }
+          }
+          default:
+            return { items: rank(words, ctx.prefix) }
+        }
+      } catch (err) {
+        return { items: rank(words, ctx.prefix), failed: reason(err) }
+      }
+    },
+  }
+}

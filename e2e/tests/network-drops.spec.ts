@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // Network drops from the Hubble drop metric of the Cilium kind cluster that scripts/kind-cilium.sh up registers
 // (kubeast-cilium: deploy/kind/cilium-values.yaml, the Prometheus of deploy/kind/cilium-prometheus.yaml, the traffic
@@ -87,7 +88,7 @@ test.describe('Network drops (Hubble metrics)', () => {
   })
 
   test('a Read user sees the drops as the cluster’s Prometheus counts them', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
     const reader = await user(request, 'read', { role: 'Read' })
     const { status, body } = await drops(request, reader.token, { kind: 'Deployment', name: 'web', range: '1h' })
     expect(status, JSON.stringify(body)).toBe(200)
@@ -118,7 +119,7 @@ test.describe('Network drops (Hubble metrics)', () => {
   })
 
   test('a user the cluster does not let read its Prometheus is refused', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
     // a namespace-limited grant acts as kubeast:role:read, which the viewer proxy Role does not bind
     const scoped = await user(request, 'scoped', { role: 'Read', namespaces: [NS] })
     const { status, body } = await drops(request, scoped.token, { kind: 'Deployment', name: 'web' })
@@ -126,7 +127,7 @@ test.describe('Network drops (Hubble metrics)', () => {
   })
 
   test('the drawer shows the drops and a policy drop opens the NetworkPolicy check for it', async ({ page }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
     const pod = kubectl!(`-n ${NS} get pod -l app=web -o jsonpath={.items[0].metadata.name}`)
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=${NS}&detail=Pod/${NS}/${pod}`)
     const section = page.getByTestId('netdrop-section')
@@ -144,7 +145,7 @@ test.describe('Network drops (Hubble metrics)', () => {
   })
 
   test('the AI tool reads the same drops over MCP', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
+    skipUnlessKit('E2E_CILIUM', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble drop metric (scripts/kind-cilium.sh up)`)
     const config = await request.get('/api/v1/ai/mcp/config', { headers: bearer(admin) })
     test.skip(!(config.ok() && (await config.json()).enabled), 'the MCP server is off (mcp.enabled)')
     const res = await request.post(MCP, {

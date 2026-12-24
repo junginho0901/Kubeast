@@ -11,42 +11,89 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 	"k8s.io/client-go/rest"
 )
 
-// An answer cut at some series (decodeSeriesCut), read from the store as it arrives: the console's Prometheus reads.
-// What a read holds does not depend on how many series the store has.
+// An answer cut at some series (decodeSeriesCut), read from the store as it arrives: the query pool's reads. What a read
+// holds does not depend on how many series the store has.
 
-// promCutAnswer is a read cut at keep series.
+// promCutAnswer is a read cut at keep series; samples is the store's count, SamplesUnknown when it gave none.
 type promCutAnswer struct {
-	series   []PrometheusQueryResult
-	more     int
-	bytes    int
-	warnings []string // what the store said of the data it left out (trimStoreWarnings), kept with the answer
+	series  []PrometheusInstantSeries
+	more    int
+	samples int64
+	bytes   int
+	// warnings is what the store said about the answer (at most promCutMaxWarnings, each cut at promCutWarningRunes)
+	warnings []string
 }
 
-// PrometheusRangeCut is a range answer cut at some series: the kept ones and how many were left out.
+const (
+	promCutMaxWarnings  = 5
+	promCutWarningRunes = 300
+)
+
+// promCutWarnings is warnings kept for the answer: the first promCutMaxWarnings, each cut to promCutWarningRunes.
+func promCutWarnings(warnings []string) []string {
+	if len(warnings) == 0 {
+		return nil
+	}
+	if len(warnings) > promCutMaxWarnings {
+		warnings = warnings[:promCutMaxWarnings]
+	}
+	out := make([]string, len(warnings))
+	for i, w := range warnings {
+		w = response.Answer(w)
+		if r := []rune(w); len(r) > promCutWarningRunes {
+			w = string(r[:promCutWarningRunes]) + "…"
+		}
+		out[i] = w
+	}
+	return out
+}
+
+func promWarningsBytes(warnings []string) int {
+	n := 0
+	for _, w := range warnings {
+		n += 16 + allocBytes(len(w))
+	}
+	return n
+}
+
+// PrometheusRangeCut is a range answer cut at some series: the kept ones, how many were left out, and the samples the
+// store says it read (SamplesUnknown when it does not say, 0 for an answer the store was not read for).
 type PrometheusRangeCut struct {
-	Series   []PrometheusRangeSeries
-	More     int
+	Series  []PrometheusRangeSeries
+	More    int
+	Samples int64
+	// Warnings are the store's own warnings about the answer, as promCutWarnings keeps them
 	Warnings []string
 }
 
 // PrometheusInstantCut is an instant answer cut at some series.
 type PrometheusInstantCut struct {
-	Series   []PrometheusQueryResult
-	More     int
+	Series []PrometheusInstantSeries
+	More   int
+	// Warnings are the store's own warnings about the answer, as promCutWarnings keeps them
 	Warnings []string
 }
 
-// promCutBytes is what keeping a cut answer takes, rounded up: 16 bytes a sample and the labels.
-func promCutBytes(key string, series []PrometheusQueryResult) int {
-	n := promCacheEntryOverhead + allocBytes(len(key)) + allocBytes(48*cap(series))
+// promCutBytes is what keeping a cut answer takes, rounded up: 16 bytes a sample, the labels, the histograms.
+func promCutBytes(key string, series []PrometheusInstantSeries) int {
+	n := promCacheEntryOverhead + allocBytes(len(key)) + allocBytes(80*cap(series))
 	for _, s := range series {
 		n += jsonMapBytes(s.Metric) + allocBytes(16*cap(s.Points))
+		for _, h := range s.Histograms {
+			n += 64 + allocBytes(32*cap(h.Buckets))
+		}
+		if s.Histogram != nil {
+			n += 64 + allocBytes(32*cap(s.Histogram.Buckets))
+		}
 		if s.Text != nil {
 			n += 16 + allocBytes(len(*s.Text))
 		}
@@ -55,15 +102,15 @@ func promCutBytes(key string, series []PrometheusQueryResult) int {
 }
 
 // promCutCache is promQueryCache for answers that are cut: the same coalescing, time to live and bounds, kept apart
-// since what it holds is typed. A nil cache only reads.
+// since what it holds is typed.
 type promCutCache struct {
 	ttl        time.Duration
 	maxEntries int
 	maxBytes   int
 	now        func() time.Time
-	reads      flight.Group[*promCutAnswer]
+	reads      flight.Group[*promCutRead]
 	mu         sync.Mutex
-	m          map[string]*list.Element // its Value is a *promCutEntry
+	m          map[string]*list.Element
 	order      list.List
 	bytes      int
 }
@@ -72,6 +119,12 @@ type promCutEntry struct {
 	key    string
 	ans    *promCutAnswer
 	expiry time.Time
+}
+
+type promCutRead struct {
+	ans     *promCutAnswer
+	ran     bool
+	counted atomic.Bool
 }
 
 func newPromCutCache(ttl time.Duration) *promCutCache {
@@ -96,7 +149,8 @@ func (c *promCutCache) get(key string) (*promCutAnswer, bool) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.dropEnded(c.now())
+	now := c.now()
+	c.dropEnded(now)
 	el, ok := c.m[key]
 	if !ok {
 		return nil, false
@@ -104,9 +158,10 @@ func (c *promCutCache) get(key string) (*promCutAnswer, bool) {
 	return el.Value.(*promCutEntry).ans, true
 }
 
-func (c *promCutCache) set(key string, ans *promCutAnswer) {
+// set keeps ans under key and says whether it did: not with the cache off, nor for an answer alone larger than maxBytes.
+func (c *promCutCache) set(key string, ans *promCutAnswer) bool {
 	if c == nil || c.ttl <= 0 {
-		return
+		return false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -116,13 +171,16 @@ func (c *promCutCache) set(key string, ans *promCutAnswer) {
 	}
 	c.dropEnded(now)
 	if ans.bytes > c.maxBytes {
-		return
+		return false
 	}
 	c.m[key] = c.order.PushBack(&promCutEntry{key: key, ans: ans, expiry: now.Add(c.ttl)})
 	c.bytes += ans.bytes
 	for c.order.Len() > 1 && (c.order.Len() > c.maxEntries || c.bytes > c.maxBytes) {
 		c.remove(c.order.Front())
 	}
+	promCacheBytes.WithLabelValues("cut").Set(float64(c.bytes))
+	promCacheEntries.WithLabelValues("cut").Set(float64(c.order.Len()))
+	return true
 }
 
 func (c *promCutCache) clear() {
@@ -133,81 +191,123 @@ func (c *promCutCache) clear() {
 	c.m = map[string]*list.Element{}
 	c.order.Init()
 	c.bytes = 0
+	promCacheBytes.WithLabelValues("cut").Set(0)
+	promCacheEntries.WithLabelValues("cut").Set(0)
 	c.mu.Unlock()
 }
 
-// do returns the answer for key, coalescing concurrent callers and serving a fresh cached one when there is one.
-func (c *promCutCache) do(ctx context.Context, key string, fetch func(context.Context) (*promCutAnswer, error)) (*promCutAnswer, error) {
+// doCtxRan is promQueryCache.doCtxRan for a cut answer; a nil cache only reads.
+func (c *promCutCache) doCtxRan(ctx context.Context, key string, fetch func(context.Context) (*promCutAnswer, error)) (*promCutAnswer, bool, error) {
 	if c == nil {
-		return fetch(ctx)
+		a, err := fetch(ctx)
+		return a, err == nil, err
 	}
 	if a, ok := c.get(key); ok {
-		return a, nil
+		observePromRead(ctx, "cut", false, false)
+		return a, false, nil
 	}
-	a, _, err := c.reads.Do(ctx, key, func(ctx context.Context) (*promCutAnswer, error) {
+	r, _, err := c.reads.Do(ctx, key, func(ctx context.Context) (*promCutRead, error) {
 		if a, ok := c.get(key); ok {
-			return a, nil
+			return &promCutRead{ans: a}, nil
 		}
 		a, err := fetch(ctx)
 		if err != nil {
 			return nil, err
 		}
-		a.bytes = promCutBytes(key, a.series)
-		c.set(key, a)
-		return a, nil
+		a.bytes = promCutBytes(key, a.series) + promWarningsBytes(a.warnings)
+		if c.set(key, a) {
+			observePromCache(ctx, "cut", "store")
+		}
+		return &promCutRead{ans: a, ran: true}, nil
 	})
-	return a, err
+	if err != nil {
+		return nil, false, err
+	}
+	counted := r.ran && r.counted.CompareAndSwap(false, true)
+	observePromRead(ctx, "cut", r.ran, counted)
+	return r.ans, counted, nil
 }
 
 // promCutKeyTail ends the cache key of an answer cut at keep series.
 func promCutKeyTail(keep int) string { return "|cut:" + strconv.Itoa(keep) }
 
-// promFetchCut is promFetch for a read cut at keep series.
-func (s *Service) promFetchCut(ctx context.Context, src *promSource, promPath string, keep int) (*promCutAnswer, error) {
+// promFetchCut is promFetchRan for a read cut at keep series.
+func (s *Service) promFetchCut(ctx context.Context, src *promSource, promPath string, keep int) (*promCutAnswer, bool, error) {
 	if err := promExternalRead(ctx, src); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	key := promCacheKey(ctx, src, promPath) + promCutKeyTail(keep)
-	return s.promCut.do(ctx, key, func(ctx context.Context) (*promCutAnswer, error) {
+	ctx = withPromKind(ctx, src)
+	ans, ran, err := s.promCut.doCtxRan(ctx, key, func(ctx context.Context) (*promCutAnswer, error) {
 		var (
-			kept     []PrometheusQueryResult
+			kept     []PrometheusInstantSeries
 			more     int
+			samples  int64
 			warnings []string
 			err      error
 		)
+		if room := ReadRoomOf(ctx); room != nil {
+			// the room is the first caller's: it stays while the read goes on for those who joined it
+			defer room.Pin()()
+			if err := room.Admit(ctx); err != nil {
+				return nil, err
+			}
+		}
+		began := ReadClock()
 		if src.ext != nil {
-			kept, more, warnings, err = s.prometheusExternalCut(ctx, src.ext, promPath, keep)
+			kept, more, samples, warnings, err = s.prometheusExternalCut(ctx, src.ext, promPath, keep)
 			if err == nil && len(warnings) > 0 {
 				logStoreWarnings(ctxClusterID(ctx), promPath, warnings, time.Now())
 			}
 		} else {
-			kept, more, warnings, err = s.prometheusProxyCut(ctx, src.proxy, promPath, keep)
+			kept, more, samples, warnings, err = s.prometheusProxyCut(ctx, src.proxy, promPath, keep)
 		}
+		// once for the read the store was asked, whatever number of callers wait on it
+		observeStoreRead(ctx, began, samples, len(kept)+more, err)
 		if err != nil {
-			return nil, err
+			return nil, lateForRoom(ctx, err)
 		}
-		return &promCutAnswer{series: kept, more: more, warnings: trimStoreWarnings(warnings)}, nil
+		return &promCutAnswer{series: kept, more: more, samples: samples, warnings: promCutWarnings(warnings)}, nil
 	})
+	if room := ReadRoomOf(ctx); room != nil && err == nil {
+		samples, histogram := seriesSamples(ans.series)
+		if err := room.Hold(ctx, samples, histogram); err != nil {
+			return nil, false, err
+		}
+	}
+	return ans, ran, err
+}
+
+// growRoomOf grows the room of ctx's read as its answer arrives; nil where ctx has none.
+func growRoomOf(ctx context.Context) func(int) error {
+	room := ReadRoomOf(ctx)
+	if room == nil {
+		return nil
+	}
+	return func(samples int) error { return room.Grow(ctx, samples) }
 }
 
 // prometheusExternalCut reads one API call of the external store as it arrives.
-func (s *Service) prometheusExternalCut(ctx context.Context, e *promExternal, promPath string, keep int) ([]PrometheusQueryResult, int, []string, error) {
+func (s *Service) prometheusExternalCut(ctx context.Context, e *promExternal, promPath string, keep int) ([]PrometheusInstantSeries, int, int64, []string, error) {
 	resp, err := e.send(ctx, promPath)
 	if err != nil {
-		return nil, 0, nil, fmt.Errorf("%w: prometheus request failed: %v", ErrPrometheusUpstream, err)
+		return nil, 0, SamplesUnknown, nil, fmt.Errorf("%w: prometheus request failed: %v", ErrPrometheusUpstream, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 200))
-		return nil, 0, nil, fmt.Errorf("%w: prometheus request failed (status %d): %s", ErrPrometheusUpstream, resp.StatusCode, strings.TrimSpace(string(body)))
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		if limit := queryLimitError(ctx, resp.StatusCode, string(body)); limit != nil {
+			return nil, 0, SamplesUnknown, nil, limit
+		}
+		return nil, 0, SamplesUnknown, nil, fmt.Errorf("%w: prometheus request failed (status %d): %s", ErrPrometheusUpstream, resp.StatusCode, storeBody(body, 200))
 	}
-	kept, more, warnings, err := decodeSeriesCut(resp.Body, keep)
-	return kept, more, warnings, upstreamIfRead(err)
+	kept, more, samples, warnings, err := decodeSeriesCutGrowing(resp.Body, keep, growRoomOf(ctx))
+	return kept, more, samples, warnings, upstreamIfRead(err)
 }
 
 // upstreamIfRead says an answer too large or a body that could not be read to its end is the store failing.
 func upstreamIfRead(err error) error {
-	if err == nil || errors.Is(err, ErrAnswerTooManySamples) || strings.HasPrefix(err.Error(), "parse prometheus response") || strings.HasPrefix(err.Error(), "prometheus query returned status") {
+	if err == nil || errors.Is(err, ErrTooManySamples) || errors.Is(err, ErrReadRoom) || strings.HasPrefix(err.Error(), "parse prometheus response") || strings.HasPrefix(err.Error(), "prometheus query returned status") {
 		return err
 	}
 	if errors.Is(err, errAnswerTooLarge) {
@@ -217,18 +317,23 @@ func upstreamIfRead(err error) error {
 }
 
 // prometheusProxyCut reads one API call of the Prometheus Service through the API server proxy as it arrives.
-func (s *Service) prometheusProxyCut(ctx context.Context, info *promServiceInfo, promPath string, keep int) ([]PrometheusQueryResult, int, []string, error) {
+func (s *Service) prometheusProxyCut(ctx context.Context, info *promServiceInfo, promPath string, keep int) ([]PrometheusInstantSeries, int, int64, []string, error) {
 	rc, err := s.proxyClientCtx(ctx)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, SamplesUnknown, nil, err
 	}
 	body, a := proxyStream(ctx, rc, promProxyRequest(rc, info, promPath))
 	if a.err != nil {
-		return nil, 0, nil, promProxyError(info, a)
+		if !a.cluster && proxypath.NotFollowed(a.err) == nil {
+			if limit := queryLimitError(ctx, a.code, a.bodyText()); limit != nil {
+				return nil, 0, SamplesUnknown, nil, limit
+			}
+		}
+		return nil, 0, SamplesUnknown, nil, promProxyError(info, a)
 	}
 	defer body.Close()
-	kept, more, warnings, err := decodeSeriesCut(body, keep)
-	return kept, more, warnings, upstreamIfRead(err)
+	kept, more, samples, warnings, err := decodeSeriesCutGrowing(body, keep, growRoomOf(ctx))
+	return kept, more, samples, warnings, upstreamIfRead(err)
 }
 
 // promProxyRequest is the request for promPath ("/api/v1/query?query=up") of the Service info on rc.
@@ -247,20 +352,20 @@ func promProxyRequest(rc *rest.RESTClient, info *promServiceInfo, promPath strin
 	return req.Suffix(promPath)
 }
 
-// PrometheusQueryRangeCut is PrometheusQueryRange reading the answer as it arrives and keeping the first keep series in
-// the order of their labels, with how many more there were. Returns an empty cut if the feature is disabled or
-// Prometheus was not discovered.
+// PrometheusQueryRangeCut is PrometheusQueryRangeStats reading the answer as it arrives and keeping the first keep
+// series in the order of their labels, with how many more there were.
 func (s *Service) PrometheusQueryRangeCut(ctx context.Context, query string, start, end time.Time, stepSeconds, keep int) (PrometheusRangeCut, error) {
+	none := PrometheusRangeCut{Samples: SamplesUnknown}
 	if !PrometheusFeatureEnabled() {
-		return PrometheusRangeCut{}, nil
+		return none, nil
 	}
 	src := s.getPromSource(ctx)
 	if src == nil {
-		return PrometheusRangeCut{}, nil
+		return none, nil
 	}
-	query, err := src.scoped(query)
+	query, err := src.scoped(ctx, query)
 	if err != nil {
-		return PrometheusRangeCut{}, err
+		return none, err
 	}
 	if stepSeconds <= 0 {
 		stepSeconds = 60
@@ -270,20 +375,25 @@ func (s *Service) PrometheusQueryRangeCut(ctx context.Context, query string, sta
 	params.Set("start", strconv.FormatInt(start.Unix(), 10))
 	params.Set("end", strconv.FormatInt(end.Unix(), 10))
 	params.Set("step", strconv.Itoa(stepSeconds))
-	ans, err := s.promFetchCut(ctx, src, "/api/v1/query_range?"+params.Encode(), keep)
+	params.Set("stats", "all")
+	addStoreTimeout(ctx, params)
+	ans, ran, err := s.promFetchCut(ctx, src, "/api/v1/query_range?"+params.Encode(), keep)
 	if err != nil {
-		return PrometheusRangeCut{}, err
+		return none, err
 	}
-	out := PrometheusRangeCut{Series: make([]PrometheusRangeSeries, len(ans.series)), More: ans.more, Warnings: ans.warnings}
+	out := PrometheusRangeCut{Series: make([]PrometheusRangeSeries, len(ans.series)), More: ans.more, Samples: ans.samples, Warnings: src.warned(ans.warnings)}
+	if out.Samples >= 0 && !ran {
+		out.Samples = 0
+	}
 	for i, r := range ans.series {
-		out.Series[i] = PrometheusRangeSeries{Metric: r.Metric, Points: r.Points}
+		out.Series[i] = PrometheusRangeSeries{Metric: r.Metric, Points: r.Points, Histograms: r.Histograms}
 	}
 	return out, nil
 }
 
-// PrometheusInstantCut is PrometheusQuery reading the answer as it arrives and keeping the first keep series in the
-// order of their labels, with how many more there were.
-func (s *Service) PrometheusInstantCut(ctx context.Context, query string, keep int) (PrometheusInstantCut, error) {
+// PrometheusInstantCut is an instant query (at the store's now, or at the time given) read as it arrives and cut at
+// keep series, each as PrometheusQueryAtMilli reads it.
+func (s *Service) PrometheusInstantCut(ctx context.Context, query string, at time.Time, atGiven bool, keep int) (PrometheusInstantCut, error) {
 	if !PrometheusFeatureEnabled() {
 		return PrometheusInstantCut{}, nil
 	}
@@ -291,13 +401,22 @@ func (s *Service) PrometheusInstantCut(ctx context.Context, query string, keep i
 	if src == nil {
 		return PrometheusInstantCut{}, nil
 	}
-	query, err := src.scoped(query)
+	query, err := src.scoped(ctx, query)
 	if err != nil {
 		return PrometheusInstantCut{}, err
 	}
-	ans, err := s.promFetchCut(ctx, src, "/api/v1/query?query="+url.QueryEscape(query), keep)
+	path := "/api/v1/query?query=" + url.QueryEscape(query)
+	if atGiven {
+		path += "&time=" + milliSecondsText(at.UnixMilli())
+	}
+	if d, _ := ctx.Value(storeTimeoutKey{}).(time.Duration); d > 0 {
+		timeout := url.Values{}
+		addStoreTimeout(ctx, timeout)
+		path += "&" + timeout.Encode()
+	}
+	ans, _, err := s.promFetchCut(ctx, src, path, keep)
 	if err != nil {
 		return PrometheusInstantCut{}, err
 	}
-	return PrometheusInstantCut{Series: ans.series, More: ans.more, Warnings: ans.warnings}, nil
+	return PrometheusInstantCut{Series: ans.series, More: ans.more, Warnings: src.warned(ans.warnings)}, nil
 }

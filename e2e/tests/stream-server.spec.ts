@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn, skipUnlessKit } from './kit-flag'
 
 // streams.enabled: the terminals and followed logs go to k8s-service-stream (SERVER_ROLE stream), the rest to
 // k8s-service (SERVER_ROLE api). A replaced stream server ends the followed log at once — the tab reconnects and goes
@@ -27,7 +28,9 @@ const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${arg
 const streamServer = (): boolean => {
   try {
     return kubectl(`-n ${KUBEAST_NS} get deploy k8s-service-stream -o name`) !== ''
-  } catch {
+  } catch (err) {
+    // kubectl answers NotFound for a Deployment that is not there; any other failure is no answer about the kit, and with the kit on it fails the run
+    if (kitOn('E2E_STREAMS') && !/NotFound/.test(String(err))) throw new Error(`E2E_STREAMS=1 but kubectl failed: ${String(err).split('\n')[0]}`)
     return false
   }
 }
@@ -78,14 +81,15 @@ async function openLogsTab(page: Page) {
   await expect(page.getByRole('heading', { name: /클러스터 뷰|Cluster view/i })).toBeVisible({ timeout: 15_000 })
   await page.getByPlaceholder(/Search pod name|Pod 이름/i).fill(POD)
   await page.getByTestId('cluster-view-node').locator('button').filter({ hasText: POD }).first().click()
-  const area = page.locator('pre.whitespace-pre-wrap').first()
+  const area = page.getByTestId('pod-log-box')
   await expect(area).toContainText('stream-line-5', { timeout: 20_000 })
+  await expect(page.getByTestId('log-timestamps')).toHaveAttribute('aria-pressed', 'true')
   return area
 }
 
 test.describe('terminals and followed logs on their own server', () => {
   test.beforeAll(() => {
-    test.skip(!streamServer(), 'no k8s-service-stream: the dev install runs with streams.enabled false')
+    skipUnlessKit('E2E_STREAMS', streamServer() ? '' : 'no k8s-service-stream: the dev install runs with streams.enabled false')
     kubectl(`-n ${NS} run ${POD} --image=busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never --command -- sh -c 'for i in 1 2 3 4 5; do echo stream-line-$i; done; sleep 3600'`)
     kubectl(`-n ${NS} wait --for=condition=Ready pod/${POD} --timeout=120s`)
   })

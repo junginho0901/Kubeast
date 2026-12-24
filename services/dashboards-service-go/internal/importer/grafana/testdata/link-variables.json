@@ -1,0 +1,38 @@
+{
+  "uid": "link-vars-01",
+  "title": "Link variables",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {"list": [{"name": "env", "type": "custom", "query": "prod,staging", "options": []}]},
+  "links": [
+    {"title": "Same range", "type": "link", "url": "/d/other?${__url_time_range}&${__all_variables}", "targetBlank": false, "asDropdown": false, "icon": "external link", "includeVars": false, "keepTime": false, "tags": [], "tooltip": ""}
+  ],
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Latency", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "up"}],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {"title": "Point ${__value.time}", "url": "https://example.com/p?t=${__value.time}&v=${__value.raw}&n=${__field.displayName}", "targetBlank": true},
+            {"title": "Range", "url": "/d/other?${__url_time_range}&${__all_variables}"}
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2, "type": "table", "title": "Rows", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"refId": "A", "expr": "up"}],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {"title": "Cell", "url": "https://example.com/c?a=${__data.fields[0]}&b=${__data.fields[\"pod\"]}", "targetBlank": false}
+          ]
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

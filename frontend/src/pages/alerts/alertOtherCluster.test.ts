@@ -27,13 +27,14 @@ vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => tru
 vi.mock('@/hooks/usePrometheusQuery', () => ({
   useClusterFeatures: () => ({ data: { ai: { enabled: true }, alertInvestigation: { enabled: true }, alertStore: { enabled: true, clusters: ['a', 'b'], silences: true } }, isPlaceholderData: false }),
 }))
+vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: [] }) }))
 vi.mock('@/hooks/useDashboardLink', () => ({ useDashboardLink: () => true }))
 vi.mock('@/hooks/useAdaptiveTable', () => ({ useAdaptiveTable: () => ({ containerRef: { current: null }, bodyRef: { current: null }, theadRef: { current: null }, firstRowRef: { current: null }, rowsPerPage: 10 }) }))
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: (t: { name: string }) => { state.opened.push(t.name) } }) }))
 vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => false }))
 
 import { mount, type Mounted } from '@/testing/renderTest'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { client } from '@/services/api/client'
@@ -70,11 +71,13 @@ afterEach(async () => {
   state.opened = []
 })
 
-const open = async (selected: string) => {
+const open = async (selected: string, clusters?: Array<{ id: string; display_name: string }>) => {
   state.selected = selected
   setCurrentClusterRef(selected)
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } } })
   queries.setQueryData(['alert-inbox', 'one', 'x1'], alert)
+  // the list the picker holds
+  if (clusters) queries.setQueryData(['clusters-accessible'], clusters)
   mounted = await mount(createElement(MemoryRouter, { initialEntries: ['/alerts?alert=x1'] },
     createElement(QueryClientProvider, { client: queries }, createElement(AlertInbox))))
   await mounted.settle()
@@ -109,6 +112,40 @@ describe('the window of an alert of another cluster', () => {
     expect(state.silences).toEqual(['a'])
     await m.click(m.find('alert-detail-object'))
     expect(state.opened).toEqual(['api-0'])
+  })
+
+  it('closes an open silence window when the console leaves the alert\'s cluster', async () => {
+    const m = await open('a')
+    await m.click(m.find('alert-silence'))
+    expect(m.find('silence-create')).not.toBeNull()
+    state.selected = 'b'
+    await act(async () => { state.draw?.() })
+    expect(m.find('silence-create')).toBeNull()
+  })
+
+  it('keeps a note typed before the switch it offers', async () => {
+    const first = await open('b')
+    await first.change(first.find('alert-note'), 'half written')
+    await first.click(first.find('alert-switch-cluster'))
+    // the app draws the screen again under the new cluster (Layout's key)
+    await first.unmount()
+    const again = await open('a')
+    expect(again.props(again.find('alert-note')).value).toBe('half written')
+    // kept for that one draw: a window opened later starts from the alert's saved note
+    await again.unmount()
+    const later = await open('a')
+    expect(later.props(later.find('alert-note')).value).toBe('')
+  })
+
+  it('offers no switch to a cluster that is not among the person\'s', async () => {
+    const m = await open('b', [{ id: 'b', display_name: 'Beta' }])
+    expect(m.find('alert-other-cluster')?.textContent).toBe('alertInbox.goneCluster')
+    expect(m.find('alert-switch-cluster')).toBeNull()
+  })
+
+  it('offers no object while no cluster is selected', async () => {
+    const m = await open('')
+    expect(m.find('alert-detail-object')).toBeNull()
   })
 
   it('is as before on the alert\'s own cluster', async () => {

@@ -1,0 +1,49 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
+)
+
+// A change that would leave a metrics Service with a cluster value or tenant is answered 400 before anything is saved.
+func TestUpdateClusterRefusesAClusterValueOnAMetricsService(t *testing.T) {
+	ch := &ClustersHandler{auditStore: &memAuditStore{}, getMeta: func(context.Context, cluster.ID) (*cluster.Meta, error) {
+		return &cluster.Meta{PrometheusService: "monitoring/thanos-query:9090"}, nil
+	}}
+	for field, body := range map[string]string{
+		"prometheus_cluster_label: ": `{"prometheus_cluster_label":"alpha"}`,
+		"prometheus_tenant: ":        `{"prometheus_tenant":"team-a"}`,
+	} {
+		r := httptest.NewRequest(http.MethodPatch, "/api/v1/clusters/c1", strings.NewReader(body))
+		r = r.WithContext(auth.WithPayload(r.Context(), auth.TokenPayload{
+			UserID: "a1", Email: "a1@example.com", Perms: auth.PermissionMatrix{"*": {auth.PermClustersUpdate}},
+		}))
+		w := httptest.NewRecorder()
+		ch.UpdateCluster(w, r)
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), field) {
+			t.Errorf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+}
+
+func TestTheOldPrometheusServiceTakesNoClusterValueOrTenant(t *testing.T) {
+	const svc = "monitoring/thanos-query:9090"
+	for _, c := range []struct{ url, service, label, tenant, want string }{
+		{"", svc, "alpha", "", "prometheus_cluster_label: "},
+		{"", svc, "", "team-a", "prometheus_tenant: "},
+		{"", svc, "", "", ""},
+		{"https://m.example", svc, "alpha", "team-a", ""},
+		{"", "", "alpha", "", ""},
+	} {
+		got := metricsServiceValueProblem(c.url, c.service, c.label, c.tenant)
+		if (c.want == "") != (got == "") || !strings.HasPrefix(got, c.want) {
+			t.Errorf("url %q service %q label %q tenant %q: %q, want %q", c.url, c.service, c.label, c.tenant, got, c.want)
+		}
+	}
+}

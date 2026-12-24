@@ -1,0 +1,199 @@
+{
+  "id": "k8s-nodes",
+  "title": "Kubernetes nodes",
+  "description": "CPU, memory, disk and network of each node, from node_exporter.",
+  "tags": [
+    "template",
+    "kubernetes"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "k8s-nodes",
+      "title": "Kubernetes nodes",
+      "description": "CPU, memory, disk and network of each node, from node_exporter.",
+      "tags": [
+        "template:k8s-nodes"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        }
+      ],
+      "panels": {
+        "cpu": {
+          "title": "CPU busy",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "mem": {
+          "title": "Memory in use",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+              "legend": "{{instance}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "load": {
+          "title": "Load, 1 minute",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "node_load1",
+              "legend": "{{instance}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "disk": {
+          "title": "Root disk used",
+          "kind": "bargauge",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}",
+              "legend": "{{instance}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0,
+            "max": 1,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "state-ok"
+                },
+                {
+                  "value": 0.8,
+                  "color": "state-warn"
+                },
+                {
+                  "value": 0.9,
+                  "color": "state-crit"
+                }
+              ]
+            }
+          }
+        },
+        "net-rx": {
+          "title": "Network received",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!=\"lo\"}[$__rate_interval]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "Bps"
+          }
+        },
+        "net-tx": {
+          "title": "Network sent",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!=\"lo\"}[$__rate_interval]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "Bps"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "cpu",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "mem",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "load",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "disk",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "net-rx",
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "net-tx",
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

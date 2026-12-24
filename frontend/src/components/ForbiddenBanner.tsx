@@ -6,6 +6,7 @@ import { resetForbidden, useForbiddenLabels } from '@/services/forbiddenStore'
 import { resetListStatus } from '@/services/listStatusStore'
 import { joinResources } from '@/utils/forbiddenResource'
 import { usePermission } from '@/hooks/usePermission'
+import { parseNamespaces } from '@/hooks/useNamespaceParam'
 import { useAIContext } from '@/hooks/useAIContext'
 import { LISTS_AND_DETAILS } from '@/utils/permissions'
 import { customRoleGroup, takesBuiltinSlug } from '@/utils/roleGroup'
@@ -70,7 +71,11 @@ export default function ForbiddenBanner({ clusterKey }: { clusterKey: string }) 
       group,
     })
     : null
-  const said = [`${title}: ${body}`, namespacesHint, readPermissionHint, builtinNameHint, customRoleHint].filter(Boolean).join(' ')
+  // several namespaces chosen on a list: one of them may be what is refused, so the one-namespace read says what it may see
+  const chooseOneHint = parseNamespaces(new URLSearchParams(location.search).get('namespace')).length > 1
+    ? t('ns.chooseOne', { defaultValue: 'Choose one namespace to see what you may read there.' })
+    : null
+  const said = [`${title}: ${body}`, namespacesHint, readPermissionHint, builtinNameHint, customRoleHint, chooseOneHint].filter(Boolean).join(' ')
   const refusedKey = resources.join('\n')
   const namespacesKey = clusterNamespaces?.join('\n') ?? ''
   useAIContext(shown ? {
@@ -108,6 +113,9 @@ export default function ForbiddenBanner({ clusterKey }: { clusterKey: string }) 
         )}
         {customRoleHint && (
           <div data-testid="forbidden-custom-role-hint" className="mt-1 text-amber-200/80">{customRoleHint}</div>
+        )}
+        {chooseOneHint && (
+          <div data-testid="forbidden-choose-one-hint" className="mt-1 text-amber-200/80">{chooseOneHint}</div>
         )}
       </div>
     </div>

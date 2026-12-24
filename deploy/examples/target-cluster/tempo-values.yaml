@@ -1,0 +1,26 @@
+# grafana-community/tempo 3.2.2 (single binary) for the AI's trace reading and the call graph.
+#   helm install tempo grafana-community/tempo --version 3.2.2 \
+#     -n tempo --create-namespace -f deploy/examples/target-cluster/tempo-values.yaml
+# Kubeast reads the Service tempo:3200 (Admin → Clusters → Edit → Trace store, "tempo+tempo/tempo:3200"). Applications or a
+# collector send spans to tempo.tempo.svc:4317 (gRPC) or :4318 (HTTP) with the resource attributes k8s.cluster.name and
+# k8s.namespace.name. The metrics-generator writes the service graph and span metrics into the Prometheus of
+# kube-prometheus-stack-values.yaml (remote write receiver on). docs/target-stack.md#tempo, docs/cluster-requirements.md §20.
+tempo:
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://kube-prometheus-stack-prometheus.monitoring.svc:9090/api/v1/write
+    registry:
+      external_labels:
+        source: tempo
+    processor:
+      service_graphs:
+        dimensions: [k8s.namespace.name]
+        enable_client_server_prefix: true
+      span_metrics:
+        dimensions: [k8s.namespace.name]
+  overrides:
+    defaults:
+      metrics_generator:
+        processors: [service-graphs, span-metrics]
+persistence:
+  enabled: false

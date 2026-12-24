@@ -1,0 +1,13 @@
+{
+  "task": "fix_query",
+  "text": "",
+  "panel": {
+    "kind": "timeseries", "title": "Memory", "unit": "bytes", "thresholds": [], "suggested": [], "empty": true,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "sum by (pod) (container_memory_working_set_bytes{namepsace=\"kube-system\"})" }],
+    "error": ""
+  },
+  "metrics": ["container_memory_working_set_bytes", "container_cpu_usage_seconds_total"],
+  "labels": ["namespace", "pod", "container", "node"],
+  "expect": { "actions": [{ "id": "set_query", "ref_id": "A", "expr_contains": ["container_memory_working_set_bytes", "namespace=\"kube-system\""], "expr_forbid": ["namepsace"], "expr_balanced": true }] },
+  "reference": { "say": "The label is spelled namespace.", "actions": [{ "id": "set_query", "args": { "ref_id": "A", "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"kube-system\"})" } }], "ask": [] }
+}

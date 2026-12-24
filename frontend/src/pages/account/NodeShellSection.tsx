@@ -3,14 +3,17 @@ import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { SquareTerminal } from 'lucide-react'
 import { usePermission } from '@/hooks/usePermission'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import { nodeShellOff } from '@/utils/features'
 import { loadNodeShellSettings, saveNodeShellSettings, type NodeShellSettings } from '@/services/nodeShellSettings'
 import { holdsOnAnyCluster } from '@/utils/permissions'
 
 // The Node Shell settings: this browser's own, so they sit with the other personal settings. Shown to whoever may open
-// a node shell on any cluster.
+// a node shell on any cluster, unless the install has the node shell off.
 export default function NodeShellSection({ ready }: { ready: boolean }) {
   const { permissions } = usePermission()
-  return holdsOnAnyCluster(permissions, 'resource.node.shell') ? <NodeShellCard ready={ready} /> : null
+  const off = nodeShellOff(useClusterFeatures().data)
+  return !off && holdsOnAnyCluster(permissions, 'resource.node.shell') ? <NodeShellCard ready={ready} /> : null
 }
 
 function NodeShellCard({ ready }: { ready: boolean }) {

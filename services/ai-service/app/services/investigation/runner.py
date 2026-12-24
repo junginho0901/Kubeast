@@ -50,12 +50,13 @@ from app.database import get_db_service, utcnow
 from app.services import cause_object, model_uses, rule_cards
 from app.services.ai import access as access_mod
 from app.services.ai import cause_mode
+from app.services.ai import console_links
 from app.services.ai import limits
 from app.services.ai import tool_calls
 from app.services.ai import tool_replay
 from app.services.ai import tool_result_compact
 from app.services.ai import tool_results
-from app.services.ai.debug_dump import safe_error
+from app.services.ai.debug_dump import public_error, safe_error
 from app.services.ai.model_errors import classify
 from app.services.audit_target import tool_target
 from app.services.audit_writer import audit_ready, fail_closed_enabled, write_audit
@@ -84,7 +85,7 @@ _OPAQUE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-]{23,}")
 
 
 def clean_error(err: Exception) -> str:
-    return _OPAQUE.sub("[redacted]", safe_error(err))[:300]
+    return _OPAQUE.sub("[redacted]", public_error(err))[:300]
 POLL_SECONDS = 15
 SUMMARY_CHARS = 500
 _USED = ("provider", "model", "prompt_tokens", "completion_tokens", "total_tokens")  # kept when the rest is refused
@@ -360,6 +361,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         entry: dict[str, Any] = {"tool": name, "args": args, "step": step}
         ran, raw = False, None
         formatted_for_record: Optional[str] = None  # the pretty text of an answer, for ai.toolResultsCompact's record
+        kept = False  # the answer was one the run's cache still held
         status: Optional[str] = None  # the tool's own, as its answer gives it
         seen = None
         # anomaly_rank with its switch off is refused as before it was a read-only tool
@@ -413,10 +415,16 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                 result = json.dumps({"error": clean_error(e)})
                 entry["error"] = clean_error(e)
                 outcome = tool_calls.ERROR
+            kept = ran and getattr(service, "answered_from_cache", False) is True
             if (access := access_mod.of_call(service, name)) is not None:
                 entry["access"] = access
             if (requests := access_mod.requests_of_call(service)) is not None:
                 entry["requests"] = requests
+            try:  # "Open in Explore" beside the call: made from its arguments, read by no model, none when it cannot be made
+                if explore := await console_links.explore_links(service, name, args, raw, viewer=False):
+                    entry["explore_links"] = explore
+            except Exception as e:
+                log.warning("No Explore link for %s: %s", name, safe_error(e))
         entry.update(tool_replay.call_fields(service, ran))
         tool_log.append(entry)
         number = len(tool_log)  # the call's number, before another call can append
@@ -443,6 +451,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                 "redacted": getattr(service.tool_server, "last_redacted", None),
                 "access": entry.get("access"),
                 "requests": entry.get("requests"),
+                **({"cached": True} if kept else {}),
                 **tool_replay.call_fields(service, ran),
                 # the call this one repeated (ai.refuseRepeatedReads), its iteration and with call numbers its number:
                 # not run, nothing read

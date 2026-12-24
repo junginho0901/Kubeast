@@ -2,13 +2,15 @@ package k8s
 
 import (
 	"container/list"
+	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	"golang.org/x/sync/singleflight"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight"
 )
 
-// promQueryCache coalesces concurrent identical Prometheus queries (singleflight)
+// promQueryCache coalesces concurrent identical Prometheus queries (flight.Group)
 // and caches each result for a short TTL (step 15) — so many users or a fast
 // auto-refresh don't fan out into a flood of identical proxy calls. Keys embed
 // the cluster id so results never cross clusters. ttl<=0 disables caching but
@@ -22,7 +24,7 @@ type promQueryCache struct {
 	maxEntries int
 	maxBytes   int
 	now        func() time.Time
-	sf         singleflight.Group
+	reads      flight.Group[*promRead]
 	mu         sync.Mutex
 	m          map[string]*list.Element // its Value is a *promCacheEntry
 	// order holds the entries oldest set first. Every entry lives ttl, so the first is also the first to end.
@@ -78,9 +80,10 @@ func (c *promQueryCache) get(key string) ([]map[string]interface{}, bool) {
 	return e.data, true
 }
 
-func (c *promQueryCache) set(key string, data []map[string]interface{}) {
+// set keeps data under key and says whether it did: not with the cache off, nor for an answer alone larger than maxBytes.
+func (c *promQueryCache) set(key string, data []map[string]interface{}) bool {
 	if c == nil || c.ttl <= 0 {
-		return
+		return false
 	}
 	size := promCacheEntryBytes(key, data)
 	c.mu.Lock()
@@ -91,13 +94,16 @@ func (c *promQueryCache) set(key string, data []map[string]interface{}) {
 	}
 	c.dropEnded(now)
 	if size > c.maxBytes {
-		return
+		return false
 	}
 	c.m[key] = c.order.PushBack(&promCacheEntry{key: key, data: data, expiry: now.Add(c.ttl), bytes: size})
 	c.bytes += size
 	for c.order.Len() > 1 && (c.order.Len() > c.maxEntries || c.bytes > c.maxBytes) {
 		c.remove(c.order.Front())
 	}
+	promCacheBytes.WithLabelValues("answers").Set(float64(c.bytes))
+	promCacheEntries.WithLabelValues("answers").Set(float64(c.order.Len()))
+	return true
 }
 
 // dropEnded drops, oldest first, the entries get would no longer serve.
@@ -123,33 +129,59 @@ func (c *promQueryCache) clear() {
 	c.m = map[string]*list.Element{}
 	c.order.Init()
 	c.bytes = 0
+	promCacheBytes.WithLabelValues("answers").Set(0)
+	promCacheEntries.WithLabelValues("answers").Set(0)
 	c.mu.Unlock()
 }
 
-// do returns the query result for key, coalescing concurrent callers and serving
-// a fresh cached value when available.
-func (c *promQueryCache) do(key string, fetch func() ([]map[string]interface{}, error)) ([]map[string]interface{}, error) {
+// do returns the query result for key, coalescing concurrent callers and serving a fresh cached value when available.
+// A read runs on the context of the caller it is for and stops with it (a person who leaves the screen stops the
+// store's work); callers who came while one was under way wait for one more read, which stops when the last of them has
+// gone and which no one's leaving fails (flight.Group).
+func (c *promQueryCache) doCtx(ctx context.Context, key string, fetch func(context.Context) ([]map[string]interface{}, error)) ([]map[string]interface{}, error) {
+	v, _, err := c.doCtxRan(ctx, key, fetch)
+	return v, err
+}
+
+// doCtxRan is doCtx saying whether the store was read for this caller: false for an answer from the cache, and for one of
+// several callers a read answers all but the one that takes the store's count of it (the count is of the read once).
+func (c *promQueryCache) doCtxRan(ctx context.Context, key string, fetch func(context.Context) ([]map[string]interface{}, error)) ([]map[string]interface{}, bool, error) {
 	if c == nil {
-		return fetch()
+		d, err := fetch(ctx)
+		return d, err == nil, err
 	}
 	if d, ok := c.get(key); ok {
-		return d, nil
+		observePromRead(ctx, "answers", false, false)
+		return d, false, nil
 	}
-	v, err, _ := c.sf.Do(key, func() (interface{}, error) {
+	r, _, err := c.reads.Do(ctx, key, func(ctx context.Context) (*promRead, error) {
 		if d, ok := c.get(key); ok { // another caller filled it while we waited
-			return d, nil
+			return &promRead{data: d}, nil
 		}
-		d, err := fetch()
+		d, err := fetch(ctx)
 		if err != nil {
 			return nil, err
 		}
-		c.set(key, d)
-		return d, nil
+		if c.set(key, d) {
+			observePromCache(ctx, "answers", "store")
+		}
+		return &promRead{data: d, ran: true}, nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return v.([]map[string]interface{}), nil
+	// of the callers one read answers, the first to take the count (the first to get here) has it, whoever of them it is
+	counted := r.ran && r.counted.CompareAndSwap(false, true)
+	observePromRead(ctx, "answers", r.ran, counted)
+	return r.data, counted, nil
+}
+
+// promRead is what a read of the store gave and whether it was made at all (not found in the cache by then); counted
+// says one of the callers it answers has taken its count.
+type promRead struct {
+	data    []map[string]interface{}
+	ran     bool
+	counted atomic.Bool
 }
 
 // promCacheEntryOverhead is an entry's own part: its struct, its list element and its place in the map.
@@ -212,4 +244,9 @@ func allocBytes(n int) int {
 		return n + n/5
 	}
 	return (n + 8<<10 - 1) &^ (8<<10 - 1)
+}
+
+// do is doCtx for a read that belongs to no caller's context (the cache's own tests).
+func (c *promQueryCache) do(key string, fetch func() ([]map[string]interface{}, error)) ([]map[string]interface{}, error) {
+	return c.doCtx(context.Background(), key, func(context.Context) ([]map[string]interface{}, error) { return fetch() })
 }

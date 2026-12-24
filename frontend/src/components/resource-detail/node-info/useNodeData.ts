@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isForbiddenError, isMetricsUnavailableError } from '@/services/api'
 import { useNodeShellSettings } from '@/services/nodeShellSettings'
-import { retryUnlessRefused, unlessRefused } from '@/services/queryDefaults'
+import { retryUnlessRefused } from '@/services/queryDefaults'
 import { applyWatchEvent, useKubeWatchList } from '@/services/useKubeWatchList'
 import { useChangeReader } from '@/services/useWatchChanges'
 import { useAIContext } from '@/hooks/useAIContext'
 import { notRunningPods, podCounts } from '@/utils/aiContext/podCounts'
 import { buildResourceLink } from '@/utils/resourceLink'
+import { failureText } from '@/utils/failureText'
 import { formatBytes } from '@/pages/dashboard/utils'
 import { parseQuantityToBytes } from '@/pages/storage/pvcs/pvcHelpers'
 import { eventsNewestFirst } from '../detailFormat'
@@ -16,7 +17,8 @@ import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
 import { nodeEventNamesNode } from '../useDrawerFollowsEvents'
 import { nodeAllocatedView, readyChangedAt } from './nodeAllocated'
 import { changesAllocated } from './nodePodsChange'
-import { drainView, type DrainState } from './drainState'
+import { drainLayer, drainView, type DrainState } from './drainState'
+import { useDrainStatusRead } from './useDrainStatusRead'
 
 // Byte-valued node resources shown in binary units ("977896124416" → "910.7Gi").
 export function formatCapacity(key: string, value: string | undefined): string {
@@ -51,7 +53,7 @@ export function useNodeData(name: string) {
     enabled: !!name,
   })
 
-  const { data: metrics } = useQuery({
+  const { data: metrics, error: metricsError } = useQuery({
     queryKey: ['cluster', 'node-metrics'],
     queryFn: () => api.getNodeMetrics(),
     enabled: metricsAvailable,
@@ -66,7 +68,7 @@ export function useNodeData(name: string) {
     name,
   })
 
-  const { data: nodePods, isError: nodePodsRefused } = useQuery({
+  const { data: nodePods, isError: nodePodsRefused, error: nodePodsError } = useQuery({
     queryKey: ['cluster', 'nodes', 'pods', name],
     queryFn: () => api.getNodePods(name),
     enabled: !!name,
@@ -92,12 +94,10 @@ export function useNodeData(name: string) {
     enabled: !!name,
   })
 
-  const { data: drainStatusData } = useQuery({
-    queryKey: ['cluster', 'nodes', 'drain-status', drainId],
-    queryFn: () => api.getNodeDrainStatus(name, drainId as string),
-    enabled: Boolean(drainId),
-    refetchInterval: (query) => (drainId ? unlessRefused(query.state.error, 1000) : false),
-  })
+  const { data: drainStatusData, readError: drainStatusError } = useDrainStatusRead(name, drainId)
+  // a drain status read that failed is said where the drain's own failure is, not left as a drain still going
+  const drainReadError = drainStatusError ? failureText(drainStatusError) : null
+  const shownDrainError = drainError ?? drainReadError
 
   // 플로팅 AI 위젯용 overlay 스냅샷 — 노드 상세 + 이 노드의 Pod 목록 + 이벤트
   // pods 는 사용자가 화면에서 보고 있는 페이지(필터+페이지네이션)와 일치시켜
@@ -105,6 +105,8 @@ export function useNodeData(name: string) {
   const aiSnapshot = useMemo(() => {
     if (!name) return null
     const podsArr = Array.isArray(nodePods) ? nodePods : []
+    // pods that were not read (on the way, failed or refused) are no "0 pods"
+    const podsUnread = !Array.isArray(nodePods)
     const eventsArr = Array.isArray(nodeEvents) ? nodeEvents : []
     const nodeMetric = Array.isArray(metrics)
       ? metrics.find((m: { name: string }) => m.name === name)
@@ -139,7 +141,8 @@ export function useNodeData(name: string) {
       ? 'none'
       : `${visibleStart + 1}-${Math.min(visibleEnd, filteredForView.length)} / ${filteredForView.length}`
 
-    const summary = `${prefix}Node ${name} — Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, on screen ${visibleSummary}, events ${eventsArr.length}${unschedulable ? ', cordoned' : ''}`
+    const podSummary = podsUnread ? '' : `Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, `
+    const summary = `${prefix}Node ${name} — ${podSummary}on screen ${visibleSummary}, events ${eventsArr.length}${unschedulable ? ', cordoned' : ''}`
 
     return {
       source: 'NodeInfo' as const,
@@ -151,6 +154,7 @@ export function useNodeData(name: string) {
         unschedulable,
         cpu_percent: nodeMetric?.cpu_percent,
         memory_percent: nodeMetric?.memory_percent,
+        drain: drainLayer(drainStatus, { error: drainError, readError: drainReadError, pods: drainPods, cordoned: drainCordoned }),
         allocated: nodeAllocatedView(nodeDescribe),
         ready_changed_at: readyChangedAt(conditions),
         conditions: Array.isArray(conditions)
@@ -160,8 +164,10 @@ export function useNodeData(name: string) {
               .map((c) => ({ type: c.type, status: c.status, reason: c.reason }))
           : undefined,
         taints,
-        pods_total: podsArr.length,
-        pods_not_running: notRunning,
+        pods_total: podsUnread ? null : podsArr.length,
+        // a failure behind pods held is told too: what the layer holds may be older than the node now
+        ...(nodePodsError ? { pods_error: failureText(nodePodsError) } : {}),
+        pods_not_running: podsUnread ? null : notRunning,
         // which ones, wherever they are in the table: the pages below hold only what is on screen
         pods_not_running_list: needALook.items.length > 0
           ? needALook.items.map((p) => ({ ...p, _link: buildResourceLink('Pod', p.namespace, p.name ?? '') }))
@@ -191,7 +197,7 @@ export function useNodeData(name: string) {
           })),
       },
     }
-  }, [name, nodePods, nodeEvents, metrics, nodeDescribe, podFilter, podPage])
+  }, [name, nodePods, nodePodsError, nodeEvents, metrics, nodeDescribe, podFilter, podPage, drainStatus, drainError, drainReadError, drainCordoned, drainPods])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -307,6 +313,7 @@ export function useNodeData(name: string) {
     describeError: error,
     forbidden: isForbiddenError(error),
     metricForNode,
+    metricsError,
     cpuP,
     memP,
     nodeRoles,
@@ -314,6 +321,8 @@ export function useNodeData(name: string) {
     sortedEvents,
     eventsLoading,
     eventsError: eventsError ? ((eventsError as any)?.response?.data?.detail ?? eventsError.message) : undefined,
+    podsUnread: !Array.isArray(nodePods),
+    podsError: nodePodsError,
     filteredPods,
     pagedPods,
     pageSize: PAGE_SIZE,
@@ -326,7 +335,7 @@ export function useNodeData(name: string) {
     setDrainDialogOpen,
     drainStatus,
     setDrainStatus,
-    drainError,
+    drainError: shownDrainError,
     setDrainError,
     drainCordoned,
     drainPods,

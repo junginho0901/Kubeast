@@ -22,7 +22,11 @@ var writeBodies = map[string]bool{
 	"POST /api/v1/auth/internal/investigator-token":                     true,
 	"POST /api/v1/clusters":                                             true,
 	"POST /api/v1/clusters/validate":                                    true,
+	"POST /api/v1/clusters/register-codes":                              true,
+	"PUT /api/v1/clusters/register-code/credential":                     true,
 	"PATCH /api/v1/clusters/{id}":                                       true,
+	"POST /api/v1/clusters/{id}/stores":                                 true,
+	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                true,
 	"POST /api/v1/audit/cluster-switch":                                 true,
 	"POST /api/v1/auth/setup":                                           true,
 	"POST /api/v1/auth/change-password":                                 true,
@@ -98,13 +102,37 @@ func topLevelRoutes(r chi.Router, authMiddleware, clusterListAuth func(http.Hand
 
 		r.Post("/api/v1/clusters", clustersHandler.RegisterCluster)
 		r.Post("/api/v1/clusters/validate", clustersHandler.ValidateCluster)
+		r.Get("/api/v1/clusters/target-rbac", clustersHandler.TargetRBAC)
+		// The command-line registration's code (auth.clusterRegisterCodes): made in the window by a session, never by a key.
+		r.With(handler.RefuseAPIKeyToken(auditStore, "admin.cluster.code.create")).Post("/api/v1/clusters/register-codes", clustersHandler.CreateRegisterCode)
+		r.Get("/api/v1/clusters/register-codes/{id}", clustersHandler.GetRegisterCode)
 		r.Delete("/api/v1/clusters/{id}", clustersHandler.DeleteCluster)
 		r.Patch("/api/v1/clusters/{id}", clustersHandler.UpdateCluster)
 		r.Post("/api/v1/clusters/{id}/test", clustersHandler.TestCluster)
+		// A cluster's own log and trace stores, several per signal (cluster_stores).
+		r.Get("/api/v1/clusters/{id}/stores", clustersHandler.ListClusterStores)
+		r.Post("/api/v1/clusters/{id}/stores", clustersHandler.CreateClusterStore)
+		r.Patch("/api/v1/clusters/{id}/stores/{signal}/{name}", clustersHandler.UpdateClusterStore)
+		r.Delete("/api/v1/clusters/{id}/stores/{signal}/{name}", clustersHandler.DeleteClusterStore)
 
 		r.Get("/api/v1/system/deployment-mode", setupHandler.DeploymentMode)
 		// The picker's own beacon: no key has a picker, and its row reads as the person's.
 		r.With(handler.RefuseAPIKeyToken(auditStore, "user.cluster.switch")).Post("/api/v1/audit/cluster-switch", authHandler.ClusterSwitch)
+	})
+
+	registerCodeRoutes(r, clustersHandler, auditStore)
+}
+
+// registerCodeRoutes registers the routes the command-line tool calls with a code and no session. Each takes the switch
+// and the limit of its source first, then the code in X-Kubeast-Register-Code; a write is refused while the audit store
+// cannot take its row, and the credential's body is read with jsonbody.Decode in the handler (it is in writeBodies).
+// They are public routes as publicAuthRoutes' are: they take no token, and what a token adds to a request changes nothing.
+func registerCodeRoutes(r chi.Router, clustersHandler *handler.ClustersHandler, auditStore audit.Store) {
+	r.Group(func(r chi.Router) {
+		r.Use(handler.AdminWritesGate(auditStore))
+		r.Get("/api/v1/clusters/register-code/target-rbac", clustersHandler.RegisterCodeTargetRBAC)
+		r.Get("/api/v1/clusters/register-code/status", clustersHandler.RegisterCodeStatus)
+		r.Put("/api/v1/clusters/register-code/credential", clustersHandler.PutRegisterCodeCredential)
 	})
 }
 

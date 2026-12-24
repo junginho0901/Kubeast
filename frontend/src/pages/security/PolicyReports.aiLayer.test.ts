@@ -90,6 +90,32 @@ describe('Policy Reports Results tab, told to the floating chat', () => {
     expect(layer.data?.pagination?.total_count).toBe(12)
     expect((layer.data?.visible_items ?? []).map((r: { name: string }) => r.name)).toEqual(['a', 'b'])
   })
+
+  it('the totals not read while the rows are: the page says so over the rows, and the chat gets the rows with that failure', () => {
+    const summaryKey = ['cluster', 'policyreports', 'summary', '']
+    const { html, layer } = open((qc) => {
+      qc.removeQueries({ queryKey: summaryKey })
+      const q = qc.getQueryCache().build(qc, { queryKey: summaryKey })
+      q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status: 500, data: { detail: 'summary timed out' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+      qc.setQueryData(resultsKey, { generated_at: summary.generated_at, truncated: false, scoped: false, total: 1, rows: [row('a')] })
+    })
+    expect(html).toContain('policy-reports-summary-failed')
+    expect(html).toContain('Could not read the totals: summary timed out')
+    expect(layer).not.toBeNull()
+    expect(layer.data?.summary_failed).toEqual({ status: 500, reason: 'summary timed out' })
+    expect((layer.data?.visible_items ?? []).map((r: { name: string }) => r.name)).toEqual(['a'])
+  })
+
+  it('a refused totals read says refused, on the page and to the chat', () => {
+    const summaryKey = ['cluster', 'policyreports', 'summary', '']
+    const { html, layer } = open((qc) => {
+      qc.removeQueries({ queryKey: summaryKey })
+      const q = qc.getQueryCache().build(qc, { queryKey: summaryKey })
+      q.setState({ ...q.state, status: 'error', fetchStatus: 'idle', error: { response: { status: 403, data: { detail: 'no' } }, message: 'x' } as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
+    })
+    expect(html).toContain('policy-reports-summary-refused')
+    expect(layer.data?.summary_refused).toBe('no')
+  })
 })
 
 // The status read decides what the page is: not installed (answered), refused, or not answered. Each is told to the chat.
@@ -108,7 +134,7 @@ describe('Policy Reports status, told to the floating chat', () => {
   it('says no engine writes reports when the cluster answered so', () => {
     const { html, layer } = openStatus((qc) => qc.setQueryData(STATUS, { enabled: true, installed: false }))
     expect(html).toContain('data-testid="policy-reports-not-installed"')
-    expect(layer.data?.notice).toBe('not_installed')
+    expect(layer.data?.not_installed).toBe('policyreports')
   })
   it('says a status read that did not answer failed, not that nothing is installed', () => {
     const { html, layer } = openStatus((qc) => errorOf(502, 'the cluster did not answer')(qc))

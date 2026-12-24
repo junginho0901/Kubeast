@@ -11,6 +11,8 @@ import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx } from '../DetailCommon'
 import { eventsForAI, fmtRel, fmtTs } from '../detailFormat'
 import { useNamespacePodTable } from '../useNamespacePodTable'
+import { podsCount } from '../useServerPods'
+import { PodsReadNote } from '../PodsReadNote'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { peerOf, peerText, portOf, portsText, selectorText, type Tr } from '../netpolText'
 import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
@@ -162,11 +164,10 @@ export default function NetworkPolicyDetail({ name, namespace, rawJson }: Props)
       )}
 
       {watchEnabled && (
-        <InfoSection title="Affected Pods ({{n}})" titleValues={{ n: pods.total }}>
+        <InfoSection title="Affected Pods ({{n}})" titleValues={{ n: podsCount({ unread: pods.unread || !object, total: pods.total }) }}>
           {pods.note}
-          {pods.loading || (!object && describeLoading) ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : pods.total === 0 ? (
+          <PodsReadNote pods={{ unread: pods.unread || (!object && describeLoading), error: pods.error }} list="Affected Pods" />
+          {pods.unread || (!object && describeLoading) ? null : pods.total === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pods match this podSelector.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

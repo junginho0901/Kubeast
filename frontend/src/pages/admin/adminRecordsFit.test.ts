@@ -35,7 +35,7 @@ describe('the admin record lists fit the screen', () => {
     it(`${name}: the page is the screen's height and its footer offers Fit and the fixed sizes`, () => {
       const markup = render(page)
       const classes = outer(markup)
-      expect({ height: classes.includes('h-[calc(100vh-4rem)]'), scrolls: classes.includes('page-scrolls') }).toEqual({ height: true, scrolls: false })
+      expect({ height: classes.includes('h-[calc(100vh-4rem-var(--app-bar-h,0px))]'), scrolls: classes.includes('page-scrolls') }).toEqual({ height: true, scrolls: false })
       expect(pagerChoice(markup, pager)).toBe(true)
       expect(markup.match(/data-testid="page-size"/g)?.length).toBe(1)
     })

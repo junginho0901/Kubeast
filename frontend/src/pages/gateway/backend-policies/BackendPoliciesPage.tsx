@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation, Trans } from 'react-i18next'
-import { Loader2, CheckCircle, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
+import { Loader2, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
@@ -17,6 +17,7 @@ import {
 } from './helpers'
 import { useBackendPoliciesData, type BackendPolicyConfig } from './useBackendPoliciesData'
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { NamespacePicker } from '@/components/NamespacePicker'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
@@ -63,7 +64,7 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -71,9 +72,6 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
 
   const {
     namespaces,
-    namespaceDropdownRef,
-    isNamespaceDropdownOpen,
-    setIsNamespaceDropdownOpen,
     canCreate,
     isLoading,
     isRefreshing,
@@ -94,12 +92,13 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
     config,
     searchQuery,
     selectedNamespace,
+    selectedNamespaces,
     sortKey,
     sortDir,
     currentPage,
   })
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const handleSort = (key: NonNullable<SortKey>) => {
@@ -129,7 +128,7 @@ ${yamlBodyTemplate}`
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{strings.title}</h1>
@@ -163,36 +162,18 @@ ${yamlBodyTemplate}`
               type="text"
               placeholder={strings.searchPlaceholder}
               value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
         </div>
 
-        <div className="relative" ref={namespaceDropdownRef}>
-          <button type="button" onClick={() => setIsNamespaceDropdownOpen((v) => !v)} aria-expanded={isNamespaceDropdownOpen}
-            className="h-12 w-full px-3 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent flex items-center justify-between gap-2">
-            <span className="text-sm font-medium truncate min-w-0">
-              {selectedNamespace === 'all' ? strings.allNamespaces : selectedNamespace}
-            </span>
-            <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${isNamespaceDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {isNamespaceDropdownOpen && (
-            <div className="absolute top-full left-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-100 max-h-[240px] overflow-y-auto">
-              <button type="button" onClick={() => { setSelectedNamespace('all'); setIsNamespaceDropdownOpen(false) }}
-                className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg">
-                {selectedNamespace === 'all' && <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />}
-                <span className={selectedNamespace === 'all' ? 'font-medium' : ''}>{strings.allNamespaces}</span>
-              </button>
-              {(namespaces || []).map((ns) => (
-                <button key={ns.name} type="button" onClick={() => { setSelectedNamespace(ns.name); setIsNamespaceDropdownOpen(false) }}
-                  className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 last:rounded-b-lg">
-                  {selectedNamespace === ns.name && <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />}
-                  <span className={selectedNamespace === ns.name ? 'font-medium break-all' : 'break-all'}>{ns.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <NamespacePicker
+          namespaces={namespaces}
+          selected={selectedNamespaces}
+          onChange={setSelectedNamespace}
+          allLabel={strings.allNamespaces}
+          heightClass="h-12"
+        />
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
@@ -280,7 +261,7 @@ ${yamlBodyTemplate}`
           </table>
         </div>
 
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPolicies.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="gateway/backend-policies" currentPage={currentPage} totalPages={totalPages} total={sortedPolicies.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
 
       {createDialogOpen && (

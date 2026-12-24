@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck } from 'lucide-react'
-import { api } from '@/services/api'
+import { api, isForbiddenError } from '@/services/api'
 import type { NetpolDirection } from '@/services/api/types'
 import { InfoSection } from './DetailCommon'
+import { ListReadFailure } from './DescribeFailure'
 import { ResourceLink } from './ResourceLink'
 import NetworkPolicyCheckModal from './NetworkPolicyCheckModal'
 import { peerText, portsText, unevaluatedText, type Tr } from './netpolText'
@@ -60,13 +61,13 @@ export default function NetworkPolicies({ kind, namespace, name }: { kind: strin
   const { t } = useTranslation()
   const tr: Tr = (key, fallback, options) => t(key, { defaultValue: fallback, ...options })
   const [checking, setChecking] = useState(false)
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: ['cluster', 'networkpolicies', 'effective', namespace, kind, name],
     queryFn: () => api.getEffectiveNetworkPolicies(namespace, kind, name),
     enabled: !!namespace && !!name,
     retry: false,
   })
-  if (!data) return null
+  if (!data && !error) return null
   const self = `${kind.toLowerCase()}/${namespace}/${name}`
   return (
     <InfoSection
@@ -75,14 +76,18 @@ export default function NetworkPolicies({ kind, namespace, name }: { kind: strin
         <button
           type="button"
           onClick={() => setChecking(true)}
+          // the check reads with the same permission the refused read needed: it would be refused the same
+          disabled={isForbiddenError(error)}
           data-testid="netpol-check-open"
-          className="flex items-center gap-1 h-7 px-2.5 rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-xs hover:bg-slate-700 transition-colors"
+          className="flex items-center gap-1 h-7 px-2.5 rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-xs hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <ShieldCheck className="w-3.5 h-3.5" />
           {tr('netpolCheck.open', 'Check a connection')}
         </button>
       }
     >
+      {error ? <ListReadFailure error={error} list="NetworkPolicies" /> : null}
+      {data ? (
       <div className="space-y-3" data-testid="netpol-section">
         {data.host_network && <p className="text-xs text-amber-300">{tr('netpolCheck.hostNetwork', 'This pod uses the host network: whether policies apply to it depends on the network plugin.')}</p>}
         <DirectionBlock title={tr('netpolCheck.incoming', 'Incoming')} dir={data.ingress} incoming namespace={namespace} tr={tr} />
@@ -93,6 +98,7 @@ export default function NetworkPolicies({ kind, namespace, name }: { kind: strin
           </p>
         )}
       </div>
+      ) : null}
       {checking && <NetworkPolicyCheckModal self={self} selfName={name} namespace={namespace} onClose={() => setChecking(false)} />}
     </InfoSection>
   )

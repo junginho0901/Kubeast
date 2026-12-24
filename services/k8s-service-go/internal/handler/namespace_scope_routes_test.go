@@ -458,7 +458,7 @@ func newScopeRig(t *testing.T, payload auth.TokenPayload, extra func(chi.Router)
 		t.Fatal(err)
 	}
 	store := &auditRows{}
-	h := handler.New(svc, config.Config{ImpersonationEnabled: true, HygieneEnabled: true, NodeShellEnabled: true, HygieneIntervalDays: 30}, store)
+	h := handler.New(svc, config.Config{ImpersonationEnabled: true, HygieneEnabled: true, NodeShellEnabled: true, HygieneIntervalDays: 30, ModulesOn: []string{"dashboards"}}, store)
 	r := chi.NewRouter()
 	r.Use(chimiddleware.Recoverer)
 	r.Group(func(g chi.Router) {
@@ -895,7 +895,9 @@ func TestNoRouteReadsBeyondTheGrant(t *testing.T) {
 // (handler/namespace_scope_routes.go) unless {namespace} in its path says it all, then to testdata/namespace-scope-routes.txt.
 func TestNamespaceRouteTable(t *testing.T) {
 	r := chi.NewRouter()
-	r.Group(func(g chi.Router) { routes.Register(g, &handler.Handler{}, ws.NewMultiplexer(nil)) })
+	withModule := &handler.Handler{}
+	withModule.SetModulesOn("dashboards")
+	r.Group(func(g chi.Router) { routes.Register(g, withModule, ws.NewMultiplexer(nil)) })
 	var got []string
 	registered := map[string]bool{}
 	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {

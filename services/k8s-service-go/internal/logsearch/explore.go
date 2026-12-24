@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
 )
 
 // ErrNotServed is a store that does not offer the API asked for (Loki's
@@ -32,8 +34,15 @@ type LabelsResult struct {
 	Values    []string `json:"values"`
 	Truncated bool     `json:"truncated"`
 	Selector  string   `json:"selector"`
+	// Counts[i] is the number of lines with Values[i], where the store's own answer gave one for every value
+	// (VictoriaLogs field_values hits, whole list only); absent otherwise.
+	Counts []int64 `json:"counts,omitempty"`
 	// Backend as Result.Backend.
 	Backend string `json:"backend,omitempty"`
+	// NamespaceLabel and ServiceLabel are the label names this install uses for them (LOG_SEARCH_LABEL_NAMESPACE and
+	// _SERVICE), so a caller that reads the values of those labels asks for the right ones; Loki only.
+	NamespaceLabel string `json:"namespaceLabel,omitempty"`
+	ServiceLabel   string `json:"serviceLabel,omitempty"`
 }
 
 // Pattern is one log pattern Loki's pattern ingester found: the line shape
@@ -64,6 +73,7 @@ type matrixResponse struct {
 			Values [][2]json.RawMessage `json:"values"`
 		} `json:"result"`
 	} `json:"data"`
+	Warnings []string `json:"warnings"`
 }
 
 // readMatrix reads a metric query's answer: at most MaxSeries series, the
@@ -74,7 +84,7 @@ func readMatrix(body []byte, query string, step time.Duration) (Result, error) {
 	if err := json.Unmarshal(body, &mr); err != nil {
 		return Result{Query: query}, fmt.Errorf("log store: unreadable answer: %w", err)
 	}
-	res := Result{Query: query, ResultType: "matrix", Lines: []Line{}, Series: []Series{}, StepSeconds: int64(step / time.Second), SeriesTotal: len(mr.Data.Result)}
+	res := Result{Query: query, ResultType: "matrix", Lines: []Line{}, Series: []Series{}, StepSeconds: int64(step / time.Second), SeriesTotal: len(mr.Data.Result), Warnings: keptWarnings(mr.Warnings)}
 	for _, s := range mr.Data.Result {
 		if len(res.Series) == MaxSeries {
 			res.Truncated = true
@@ -82,18 +92,108 @@ func readMatrix(body []byte, query string, step time.Duration) (Result, error) {
 		}
 		series := Series{Metric: s.Metric, Points: make([]Point, 0, len(s.Values))}
 		for _, v := range s.Values {
-			var t float64
-			var raw string
-			if json.Unmarshal(v[0], &t) != nil || json.Unmarshal(v[1], &raw) != nil {
-				continue
+			if p, ok := sample(v); ok {
+				series.Points = append(series.Points, p)
 			}
-			f, err := strconv.ParseFloat(raw, 64)
-			if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-				continue
-			}
-			series.Points = append(series.Points, Point{T: t, V: f})
 		}
 		res.Series = append(res.Series, series)
+	}
+	return res, nil
+}
+
+// ErrNotMetricQuery is a query read at one time that is not a metric query: Loki answers an instant read of log lines
+// with 400, and a log query is read over a range.
+var ErrNotMetricQuery = errors.New("a read at one time takes a metric query (count_over_time, rate, sum by …), not a log query")
+
+// instantQuery sends a metric query to store's /loki/api/v1/query at time at and reads its samples back as a
+// Result of resultType "vector": a series a sample, its point at the time Loki answered for (at most MaxSeries series,
+// the rest counted as Truncated and in SeriesTotal; a sample JSON cannot hold, NaN or an infinity, has no point), and
+// a scalar as one series of no labels.
+func (l *loki) instantQuery(ctx context.Context, store Store, query string, at time.Time, limit int) (Result, error) {
+	params := url.Values{}
+	params.Set("query", query)
+	params.Set("time", strconv.FormatInt(at.UnixNano(), 10))
+	params.Set("limit", strconv.Itoa(limit))
+	params.Set("direction", "backward")
+	resp, err := l.get(ctx, store, "/loki/api/v1/query", params)
+	if err != nil {
+		return Result{Query: query}, readFailed(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(readroom.Body(ctx, resp.Body), 32<<20))
+	if err != nil {
+		return Result{Query: query}, readFailed(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		msg := storeAnswer(body, 300)
+		return Result{Query: query}, &StoreError{Status: resp.StatusCode, Body: msg}
+	}
+	return readVector(body, query)
+}
+
+// sample reads one [seconds, "value"] pair: ok false for a pair it cannot read or a value JSON cannot hold.
+func sample(pair [2]json.RawMessage) (Point, bool) {
+	var t float64
+	var raw string
+	if json.Unmarshal(pair[0], &t) != nil || json.Unmarshal(pair[1], &raw) != nil {
+		return Point{}, false
+	}
+	f, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return Point{}, false
+	}
+	return Point{T: t, V: f}, true
+}
+
+// readVector reads an instant query's answer (instantQuery).
+func readVector(body []byte, query string) (Result, error) {
+	var vr struct {
+		Data struct {
+			ResultType string          `json:"resultType"`
+			Result     json.RawMessage `json:"result"`
+		} `json:"data"`
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.Unmarshal(body, &vr); err != nil {
+		return Result{Query: query}, fmt.Errorf("log store: unreadable answer: %w", err)
+	}
+	res := Result{Query: query, ResultType: "vector", Lines: []Line{}, Series: []Series{}, Warnings: keptWarnings(vr.Warnings)}
+	switch vr.Data.ResultType {
+	case "vector":
+		var items []struct {
+			Metric map[string]string  `json:"metric"`
+			Value  [2]json.RawMessage `json:"value"`
+		}
+		if err := json.Unmarshal(vr.Data.Result, &items); err != nil {
+			return Result{Query: query}, fmt.Errorf("log store: unreadable answer: %w", err)
+		}
+		res.SeriesTotal = len(items)
+		for _, it := range items {
+			if len(res.Series) == MaxSeries {
+				res.Truncated = true
+				break
+			}
+			series := Series{Metric: it.Metric, Points: []Point{}}
+			if series.Metric == nil {
+				series.Metric = map[string]string{}
+			}
+			if p, ok := sample(it.Value); ok {
+				series.Points = append(series.Points, p)
+			}
+			res.Series = append(res.Series, series)
+		}
+	case "scalar":
+		var pair [2]json.RawMessage
+		if err := json.Unmarshal(vr.Data.Result, &pair); err != nil {
+			return Result{Query: query}, fmt.Errorf("log store: unreadable answer: %w", err)
+		}
+		series := Series{Metric: map[string]string{}, Points: []Point{}}
+		if p, ok := sample(pair); ok {
+			series.Points = append(series.Points, p)
+		}
+		res.Series, res.SeriesTotal = []Series{series}, 1
+	default:
+		return Result{Query: query}, fmt.Errorf("%w (the store answered with %q)", ErrNotMetricQuery, vr.Data.ResultType)
 	}
 	return res, nil
 }
@@ -105,7 +205,7 @@ func (l *loki) getJSON(ctx context.Context, store Store, path string, params url
 		return nil, readFailed(err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(readroom.Body(ctx, resp.Body), 8<<20))
 	if err != nil {
 		return nil, readFailed(err)
 	}
@@ -113,10 +213,7 @@ func (l *loki) getJSON(ctx context.Context, store Store, path string, params url
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, ErrNotServed
 	case resp.StatusCode != http.StatusOK:
-		msg := strings.TrimSpace(string(body))
-		if len(msg) > 300 {
-			msg = msg[:300]
-		}
+		msg := storeAnswer(body, 300)
 		return nil, &StoreError{Status: resp.StatusCode, Body: msg}
 	}
 	return body, nil

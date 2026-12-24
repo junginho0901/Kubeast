@@ -86,7 +86,7 @@ API 키를 끄려면 `auth.apiKeys.enabled: false`로 설정하세요(컴포즈�
 | 임시 권한 이력 | 마지막 검토 이후의 권한 요청: 신청자·클러스터·역할·기간·사유·승인자·결정·종료(최근 5,000건, 넘으면 탭이 전체 수를 알림) | — |
 | 역할 | 이름·시스템 역할 여부·권한 목록·이 역할을 쓰는 사용자/바인딩 수 | `has_admin_permissions` · `sensitive_access` · `unused` |
 
-- `sensitive_access`는 노드 셸·파드 exec·Secret 값에 닿는 역할을 표시합니다(`resource.node.shell`, `resource.pod.exec`, `resource.secret.reveal` 또는 이를 포함하는 와일드카드). 관리자 플래그는 이 권한을 세지 않습니다. 사용자 탭에는 없습니다. 전역 역할의 리소스 권한은 그 계정의 토큰에 담기지 않기 때문입니다.
+- `sensitive_access`는 노드 셸·파드 exec·파드 디버그 컨테이너·Secret 값에 닿는 역할을 표시합니다(`resource.node.shell`, `resource.pod.exec`, `resource.pod.debug`, `resource.secret.reveal` 또는 이를 포함하는 와일드카드). 관리자 플래그는 이 권한을 세지 않습니다. 사용자 탭에는 없습니다. 전역 역할의 리소스 권한은 그 계정의 토큰에 담기지 않기 때문입니다.
 - 탭마다 **CSV**로 내려받을 수 있습니다(UTF-8 BOM, 수식 주입 방지).
 - 각 탭은 화면 높이에 맞춰 한 페이지에 표시할 행 수를 정합니다. 목록 아래 "페이지당 건수"에서 25·50·100건 중 하나를 골라도 됩니다. 검색은 현재 페이지뿐 아니라 탭의 모든 행을 대상으로 합니다.
 - 상단 카드에는 다음이 나옵니다.
@@ -177,7 +177,7 @@ retention:
   auditDays: 90                          # S3를 켰다면 DB는 화면·CSV에 필요한 기간만
 ```
 
-- 필터: 권한 패턴과 같은 와일드카드(`k8s.*.delete`, `admin.*`)와 `results: [failure]`를 쓸 수 있습니다. 필터가 없으면 전부 보냅니다.
+- 필터: 권한 패턴과 같은 와일드카드(`k8s.*.delete`, `admin.*`)와 `results: [failure]`를 쓸 수 있습니다. 결과 값은 `success`, `failure`, `unknown`(결과를 잃은 경우. 예: 데이터베이스 응답이 오지 않은 클러스터 등록)입니다. `failure`는 `unknown`도 함께 받으므로 실패 알림에서 빠지지 않습니다. 필터가 없으면 전부 보냅니다.
 - 시작점: `s3`·`file`은 기존 기록 전체를 보내고 나머지 싱크는 활성화한 시점부터 전송합니다. 시작점은 `startFrom`으로 변경할 수 있습니다.
 - 메시지 크기: `teams` 카드는 24 KiB 아래로 보냅니다(Teams는 메시지 하나에 28 KB까지 받습니다). 카드가 그보다 커질 배치는 카드 여러 장으로 나눠 보내고, 그래도 긴 줄 하나는 1000자로 자릅니다. `pagerduty` 이벤트가 512000바이트(Events API v2 한도)를 넘으면 `custom_details`에서 그 행의 `before`·`after`를 빼고, 뺐다는 `note`를 붙여 보냅니다.
 - Teams: `url`은 Teams 워크플로의 주소입니다(채널에서 Workflows → **Send webhook alerts to a channel**, 또는 템플릿 "Post to a channel when a webhook request is received"로 만든 흐름). 이 워크플로가 싱크가 보내는 Adaptive Card를 받습니다. Office 365 커넥터로 만든 Incoming Webhook 주소(`*.webhook.office.com`)는 더 이상 메시지를 받지 않습니다. Microsoft가 2026년 5월에 그 커넥터를 끝냈습니다.

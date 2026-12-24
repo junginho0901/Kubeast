@@ -11,6 +11,8 @@ import {
   FileSearch,
   Film,
   Gauge,
+  GitBranch,
+  GitMerge,
   History,
   Hourglass,
   IdCard,
@@ -21,6 +23,7 @@ import {
   MessageSquare,
   Microchip,
   Route,
+  Rocket,
   ScrollText,
   Search,
   ShieldAlert,
@@ -113,6 +116,7 @@ const LimitRanges = lazy(() => import('@/pages/cluster/LimitRanges'))
 const Leases = lazy(() => import('@/pages/cluster/Leases'))
 const HelmReleasesPage = lazy(() => import('@/pages/helm/Releases'))
 const HelmReleaseDetailPage = lazy(() => import('@/pages/helm/ReleaseDetail'))
+const GitopsPage = lazy(() => import('@/pages/gitops/GitopsPage'))
 const CustomResourceInstances = lazy(() => import('@/pages/custom-resources/CustomResourceInstances'))
 const CustomResourceDefinitions = lazy(() => import('@/pages/custom-resources/CustomResourceDefinitions'))
 const AdminClusters = lazy(() => import('@/pages/admin/Clusters'))
@@ -282,6 +286,18 @@ export const consoleModule: ModuleContract = {
       ]),
     },
     {
+      // read-only lists of the Git delivery tools' objects, between Helm and Custom Resources; the cluster's own menu key, since a new one would need giving to every role again
+      id: 'gitops',
+      label: 'nav.gitops',
+      order: 105,
+      requiredPermission: 'menu.cluster',
+      items: inOrder([
+        { label: 'nav.argocd', defaultLabel: 'Argo CD', href: '/gitops/argocd', icon: GitBranch },
+        { label: 'nav.flux', defaultLabel: 'Flux', href: '/gitops/flux', icon: GitMerge },
+        { label: 'nav.rollouts', defaultLabel: 'Rollouts', href: '/gitops/rollouts', icon: Rocket },
+      ]),
+    },
+    {
       id: 'customResources',
       label: 'nav.customResources',
       order: 110,
@@ -377,6 +393,9 @@ export const consoleModule: ModuleContract = {
     { path: 'cluster/leases', page: Leases },
     { path: 'helm/releases', page: HelmReleasesPage },
     { path: 'helm/releases/:namespace/:name', page: HelmReleaseDetailPage },
+    { path: 'gitops/argocd', page: GitopsPage },
+    { path: 'gitops/flux', page: GitopsPage },
+    { path: 'gitops/rollouts', page: GitopsPage },
     { path: 'custom-resources/instances', page: CustomResourceInstances },
     { path: 'custom-resources/groups', page: CustomResourceDefinitions },
     { path: 'admin/clusters', page: AdminClusters, admin: true },

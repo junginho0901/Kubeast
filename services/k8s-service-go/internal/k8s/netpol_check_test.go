@@ -7,6 +7,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -107,6 +108,55 @@ func TestNetpolCheckServiceTranslatesPorts(t *testing.T) {
 	}
 	if !reflect.DeepEqual(res.Destination.Pods, []string{"web-1", "web-2"}) || len(res.Destination.IPs) != 2 {
 		t.Fatalf("destination: %+v", res.Destination)
+	}
+}
+
+// A Service without a selector is checked at its endpoints' addresses and ports, as default/kubernetes has them.
+func TestNetpolCheckServiceWithoutSelector(t *testing.T) {
+	name, port, notReady := "https", int32(6443), false
+	api := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "kubernetes"},
+		Spec:       corev1.ServiceSpec{ClusterIP: "10.96.0.1", Ports: []corev1.ServicePort{{Name: name, Port: 443}}},
+	}
+	slice := &discoveryv1.EndpointSlice{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "kubernetes", Labels: map[string]string{discoveryv1.LabelServiceName: "kubernetes"}},
+		Endpoints: []discoveryv1.Endpoint{{Addresses: []string{"172.18.0.2"}}, {Addresses: []string{"172.18.0.3"}},
+			{Addresses: []string{"172.18.0.9"}, Conditions: discoveryv1.EndpointConditions{Ready: &notReady}}},
+		Ports: []discoveryv1.EndpointPort{{Name: &name, Port: &port}},
+	}
+	egress := &networkingv1.NetworkPolicy{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "client-egress"},
+		Spec: networkingv1.NetworkPolicySpec{
+			PodSelector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "client"}},
+			PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeEgress},
+			Egress:      []networkingv1.NetworkPolicyEgressRule{{To: []networkingv1.NetworkPolicyPeer{{IPBlock: &networkingv1.IPBlock{CIDR: "172.18.0.2/32"}}}}},
+		},
+	}
+	check := func(objs ...runtime.Object) (*NetpolCheckResult, error) {
+		r, _ := newNetpolReader(append(netpolFixture(), objs...)...)
+		return r.check(context.Background(), mustRef(t, "pod/shop/client-1", false), mustRef(t, "service/default/kubernetes", true), "", "TCP")
+	}
+	res, err := check(api, slice, egress)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Result != "mixed" || len(res.Checks) != 2 || !reflect.DeepEqual(res.Destination.IPs, []string{"172.18.0.2", "172.18.0.3"}) {
+		t.Fatalf("one check an address: %+v", res)
+	}
+	for i, want := range []struct {
+		address string
+		result  string
+	}{{"172.18.0.2", npeval.Allowed}, {"172.18.0.3", npeval.Denied}} {
+		if c := res.Checks[i]; c.Address != want.address || c.Result != want.result || c.Port != 6443 || c.ServicePort != "https 443/TCP" || len(c.Pods) != 0 {
+			t.Errorf("%s: %+v", want.address, c)
+		}
+	}
+	if _, err := check(api); !apierrors.IsBadRequest(err) {
+		t.Errorf("no endpoints: %v", err)
+	}
+	slice.Endpoints[0].TargetRef = &corev1.ObjectReference{Kind: "Pod", Namespace: "default", Name: "api-0"}
+	if _, err := check(api, slice); !apierrors.IsBadRequest(err) {
+		t.Errorf("pods set by hand: %v", err)
 	}
 }
 

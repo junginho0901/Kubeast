@@ -13,6 +13,7 @@ import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { formatAge, getStatusColor, runningNotReady, type SortKey } from './podHelpers'
 import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
+import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
@@ -45,6 +46,8 @@ interface Props {
   firstRowRef: RefObject<HTMLTableRowElement | null>
   openDetail: (args: OpenDetailArgs) => void
   tr: (key: string, fallback: string, options?: Record<string, any>) => string
+  /** the check column of a bulk choice; none for a person who may do no bulk action */
+  bulk?: BulkColumn<PodListRow> | null
 }
 
 export function PodTable({
@@ -68,7 +71,9 @@ export function PodTable({
   firstRowRef,
   openDetail,
   tr,
+  bulk,
 }: Props) {
+  const columns = (showNamespaceColumn ? 8 : 7) + (bulk ? 1 : 0)
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
       setSortKey(key)
@@ -96,8 +101,9 @@ export function PodTable({
         <table className="w-full text-sm min-w-[980px] table-fixed">
           <thead ref={theadRef} className="text-slate-400">
             <tr>
+              {bulk && <BulkHeadCell column={bulk} />}
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[140px]">
+                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">
                   {tr('pods.table.namespace', 'Namespace')}
                 </th>
               )}
@@ -153,6 +159,7 @@ export function PodTable({
                     rawJson: pod as unknown as Record<string, unknown>,
                   }))}
                 >
+                  {bulk && <BulkCell column={bulk} row={pod} />}
                   {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={pod.namespace}>{pod.namespace}</td>}
                   <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{pod.name}</span></td>
                   <td className="py-3 px-4 text-xs font-mono">{pod.ready || '-'}</td>
@@ -174,7 +181,7 @@ export function PodTable({
             })}
             {isLoadingPods && (
               <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
+                <td colSpan={columns} className="py-10 px-4 text-center text-slate-400">
                   <div className="inline-flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     
@@ -185,13 +192,13 @@ export function PodTable({
             )}
 
             {sortedPodsLength === 0 && !isLoadingPods && (
-              <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="pods" searching={searching} />
+              <TableEmptyRow colSpan={columns} resource="pods" searching={searching} />
             )}
           </tbody>
-          <AdaptiveTableFillerRows count={rowsPerPage - pagedPods.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+          <AdaptiveTableFillerRows count={rowsPerPage - pagedPods.length} columnCount={columns} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPodsLength} counted={counted} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/pods" currentPage={currentPage} totalPages={totalPages} total={sortedPodsLength} counted={counted} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

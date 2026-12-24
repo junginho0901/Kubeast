@@ -200,6 +200,16 @@ func TestClustersList_SaysWhichNamespacesAGrantIsLimitedTo(t *testing.T) {
 	}
 }
 
+// A cluster row's label_names is a setting of the reads, not a field the picker's list gives the model.
+func TestClustersList_LabelNamesAreNotInTheAnswer(t *testing.T) {
+	row := strings.Replace(clusterRowAlpha, `{`, `{"label_names":{"logs":{"kind":"loki","namespace":"namespace"}},`, 1)
+	fakeAuthService(t, func(r *http.Request) (int, string) { return 200, `{"items":[` + row + `]}` })
+	out := runTool(t, ctxWithPayload("alpha", holderOf(auth.PermClustersList)), "clusters_list", args{})
+	if strings.Contains(out, "label_names") {
+		t.Fatalf("label_names reached the model: %s", out)
+	}
+}
+
 func TestClustersList_NoClusterAndARefusal(t *testing.T) {
 	fakeAuthService(t, func(r *http.Request) (int, string) { return 200, `{"items":[]}` })
 	reply := decode(t, runTool(t, ctxFor("self"), "clusters_list", args{}))

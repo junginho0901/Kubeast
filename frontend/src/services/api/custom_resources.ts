@@ -12,9 +12,9 @@ export function instanceListFrom(data: CustomResourceInstanceList | CustomResour
 
 export const customResourcesApi = {
   // CRDs
-  getCRDs: async (forceRefresh = false): Promise<CRDInfo[]> => {
+  getCRDs: async (forceRefresh = false, cluster?: string): Promise<CRDInfo[]> => {
     const { data } = await client.get('/cluster/crds', {
-      params: { force_refresh: forceRefresh },
+      params: { force_refresh: forceRefresh, ...(cluster ? { cluster } : {}) },
     })
     return data
   },

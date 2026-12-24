@@ -20,7 +20,9 @@ func newLogQLFixture(t *testing.T, loki http.HandlerFunc) *logSearchFixture {
 	t.Helper()
 	f := &logSearchFixture{store: &memAudit{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.queriesMu.Lock()
 		f.queries = append(f.queries, r.URL.Query().Get("query"))
+		f.queriesMu.Unlock()
 		loki(w, r)
 	}))
 	t.Cleanup(srv.Close)
@@ -36,7 +38,9 @@ func newLogQLFixture(t *testing.T, loki http.HandlerFunc) *logSearchFixture {
 	f.h = &Handler{auditStore: f.store}
 	f.h.SetLogSearch(s)
 	f.h.logSearchCanI = func(_ context.Context, ns string) (bool, error) {
+		f.queriesMu.Lock()
 		f.reviews = append(f.reviews, ns)
+		f.queriesMu.Unlock()
 		return ns != "secret-team", nil
 	}
 	return f

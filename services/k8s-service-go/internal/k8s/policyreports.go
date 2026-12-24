@@ -22,6 +22,8 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // ========== Policy reports (wgpolicyk8s.io/v1alpha2) ==========
@@ -513,7 +515,7 @@ func (s *Service) clusterReportsNaming(ctx context.Context, namespace string, fo
 	case apierrors.IsNotFound(err):
 		return policyReportSet{}, ""
 	}
-	return policyReportSet{}, err.Error()
+	return policyReportSet{}, response.Public(err)
 }
 
 // policyReportView is what the page and the AI tool count. For one namespace that is its reports and what the cluster

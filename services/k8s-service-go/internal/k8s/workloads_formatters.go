@@ -100,7 +100,7 @@ func (s *Service) setObjectEvents(ctx context.Context, result map[string]interfa
 // under the names the events API gives them.
 func formatDrawerEvent(e *corev1.Event) map[string]interface{} {
 	first, last, count := eventtime.Seen(e)
-	return map[string]interface{}{
+	out := map[string]interface{}{
 		"type":            e.Type,
 		"reason":          e.Reason,
 		"message":         e.Message,
@@ -109,6 +109,11 @@ func formatDrawerEvent(e *corev1.Event) map[string]interface{} {
 		"last_timestamp":  eventtime.ISO(last),
 		"source":          e.Source.Component,
 	}
+	// the part of the object the event is about (a container: spec.containers{name}), where the writer said
+	if e.InvolvedObject.FieldPath != "" {
+		out["field_path"] = e.InvolvedObject.FieldPath
+	}
+	return out
 }
 
 func formatStatefulSetList(items []appsv1.StatefulSet) []map[string]interface{} {

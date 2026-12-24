@@ -313,6 +313,7 @@
     - `k8s_count` — 개수와 그룹별 개수를 제공합니다.
     - **Secret 값은 이 경로로 나가지 않습니다.** `k8s_jq_query`·`k8s_count`는 값을 제외한 목록을 읽습니다. 키 이름은 남기고 값은 `<REDACTED:secret>`로 표시합니다. kubectl이 직접 계산하는 출력은 먼저 지울 수 없으므로, Secret의 표와 `jsonpath`·`go-template`·`custom-columns` 출력, `.data`로 묶은 개수는 다른 경로로 안내하고 거절합니다. 여러 종류를 함께 읽으면 다른 종류의 값은 그대로 둡니다. 실패한 도구의 글도 답과 동일하게 가립니다.
     - **다른 자격 증명은 키와 모양으로 찾습니다.** `key: value` 줄, 그리고 줄의 낱말 사이에 있는 `key=value`와 `=`·`:` 뒤의 따옴표 값입니다(로그 줄의 `password=…`, URL 쿼리의 토큰). 키의 끝 낱말이 자격 증명일 때만 값으로 봅니다. 앞 낱말과 떨어져 있든 붙어 있든 같습니다(`DB_PASSWORD`, `PGPASSWORD`, `APIKEY`). 복수형(`api_keys`, `passwords`, 목록이면 항목마다)과 다른 낱말 뒤의 비밀번호 줄임말(`DB_PASS`, `PGPASS`. `pass` 혼자, `first_pass`, `bypass`는 아닙니다)도 같습니다. `tokens`와 `secrets`는 세지 않습니다. 모델이 쓴 양과 리소스 종류를 뜻하기 때문입니다. 그래서 `password_policy=strict`·`token_count=5`는 그대로이고, 개수(`token=5`)·상태(`token=expired`)·참조(`password=$DB_PASSWORD`)·Secret 이름(`secret=kube-system/my-tls`, 차트가 이름에 쓰는 키의 `existingSecret: my-tls`·`tlsSecret: my-tls`)·짧은 이름 아래 작은 숫자(`foo_pass: 3`)·kubectl에 준 파일(`--from-file=token=./token.txt`)·셸의 작업 폴더(`PWD=/app`, `OLDPWD=/root`, `PWD=/home/me/My Docs`. `DB_PWD=/x`는 비밀번호로 보고, 소문자 `pwd` 아래 인코딩한 글처럼 읽히는 값도 그렇습니다)도 그대로입니다. 문장도 같은 꼴이므로(`invalid password: too short`) 줄 가운데서 `:` 뒤의 따옴표 없는 값도 그대로입니다. `DB_PASSWORD=x` 뒤의 나머지는 명령으로 읽히면(`psql -h db`, `HOME=/root`, `./run.sh`) 남기고, 공백 있는 값과 구분할 수 없으면 가립니다. Secret은 YAML 흐름 꼴이나 로그 줄 안의 이스케이프된 JSON으로 적혀 있어도 알아봅니다.
+    - **거르는 도구가 읽는 것은 먼저 가립니다**(`k8s_jq_query`, 묶어 세는 `k8s_count`, 표와 식 출력, Secret이 아닌 describe, 로그 `grep`, `k8s_diff`). 그래서 가려진 값은 어떤 비교에도 맞지 않습니다. 로그 저장소·Prometheus·트레이스 저장소·컨테이너가 자기 데이터로 직접 계산하는 것(LogQL, PromQL, TraceQL, 노드 로그의 pattern, 파드에서 실행한 명령)은 먼저 가릴 수 없고 답만 가립니다.
   - 파드는 kubectl이 아니라 k8s-service가 Pods 목록용으로 보유한 줄(`/pods/page`)에서 읽습니다. 따라서 큰 클러스터도 전체를 확인합니다.
     - 이름을 지정하지 않은 `k8s_get_resources`에서 파드가 25개를 넘으면 전체 파드의 개수(phase·상태·카드 색·네임스페이스·노드별)와 오류·경고부터 처리할 순서의 파드 25개를 답하고 `next_offset`으로 이어 읽습니다. 25개 이하면 지금처럼 kubectl로 반환합니다.
     - `k8s_find_resource`는 모든 파드를 찾습니다. `키=값`은 레이블 셀렉터로 해석하고, 그 밖의 입력은 모든 단어가 이름이나 레이블 하나에 포함된 파드를 찾는 데 씁니다. 네임스페이스 없이 이름만 받은 로그 도구도 같은 규칙을 적용합니다. 네임스페이스로 제한된 권한에서 클러스터가 특정 종류를 거부하면 `notes`에 종류와 이유를 적고 나머지 네임스페이스에서 계속 찾습니다. 파드는 예외로, 그런 네임스페이스를 알리지 않고 제외합니다.
@@ -386,6 +387,9 @@
 ## 🌐 멀티클러스터 & RBAC
 
 - 클러스터 레지스트리 — in-cluster(self)와 외부 클러스터(kubeconfig)를 등록하고 연결을 검증한 뒤 헬스체크합니다.
+- 연결 점검 — Admin → Clusters → Check가 Read·Write·Admin·캐시가 할 수 있는 일을 클러스터의 인가기에 묻고, metrics-server·Prometheus·OpenCost·로그·트레이스 저장소가 답하는지 확인한 뒤, 고칠 YAML이나 values를 보여 줍니다([클러스터 준비물](cluster-requirements.md). 저장소를 채우는 도구는 [Target stack](target-stack.md)).
+- 클러스터별 Label names — Admin → Clusters → Edit → Label names가 클러스터 하나에 대해, 그 수집기가 로그·트레이스·프로파일에 쓰는 레이블·속성 이름과 지표의 클러스터 레이블을 설치와 다를 때 따로 정합니다. Check는 찾은 이름을 **Use for this cluster**로 제안합니다. 비우면 설치의 이름입니다([클러스터 준비물](cluster-requirements.md)).
+- 명령줄 등록 — 기본값은 꺼짐(`auth.clusterRegisterCodes.enabled`)입니다. Register cluster → CLI가 일회용 코드를 만들고, `kubeast-cluster-add.sh`가 클러스터에 RBAC와 토큰 credential을 적용하며, 관리자가 Register this server로 server host를 확인해 등록합니다([설치와 첫 설정](getting-started.md#connect-your-cluster-세-가지-방법)).
 - 클러스터별 RBAC — 사용자×클러스터마다 역할을 부여하고 **deny-by-default**를 적용합니다.
   (권한이 없는 클러스터는 목록에도 표시하지 않습니다.)
 - 부하/장애 격리 — 클러스터별 클라이언트 풀(LRU) · 서킷 브레이커 · 헬스체크 ·
@@ -580,6 +584,7 @@
 - **YAML 편집** (Monaco), **Pod Exec / 로그** (xterm.js, WebSocket)
   - 키보드: 터미널(Pod Exec, Node Shell)에서는 Tab과 Esc가 셸로 전달됩니다. Ctrl+M(Mac은 Ctrl+Shift+M)을 누르면 Tab이 초점을 터미널 밖으로 옮기고, 다시 누르면 셸로 돌아갑니다. 터미널 아래 줄에 이 동작이 안내됩니다. YAML 편집기에서는 Tab이 들여쓰기이며, Monaco의 같은 키를 사용해 초점을 이동할 수 있습니다. 편집 중에는 편집기 아래 줄에 이 동작이 안내됩니다. Edit 뒤에는 초점이 편집기로 이동합니다. 저장했거나 변경할 내용이 없었던 Apply 뒤에는 YAML을 다시 읽은 다음 Edit로 이동하고, Cancel 뒤에는 바로 Edit로 이동합니다. 실패했거나 보내지 않은 Apply 뒤에는 Apply에 남습니다. 선택하거나 Esc로 닫은 목록은 초점을 해당 단추로 돌려줍니다. YAML 탭의 Refresh는 YAML을 다시 읽는 동안에도 초점을 유지합니다. Pod 드로어의 로그 상자, 로그 파일·로그 검색 상자, Cluster View의 Logs 탭은 Tab 순서에 포함되어 키보드로 스크롤할 수 있습니다.
 - 목록에서 드로어나 창을 여는 행은 Tab으로 이동하고 Enter나 Space로 열 수 있습니다. 드로어를 닫으면 초점이 해당 행으로 돌아가며, 행이 사라졌다면 목록으로 돌아갑니다. 표의 행에 초점이 가면 화면 읽기 프로그램은 칸의 글자를 행 이름으로 읽습니다.
+- 좁은 창 — 창 너비가 1024px 아래면 사이드바가 접히고 화면이 전체 너비를 씁니다. 위쪽 막대의 버튼을 누르면 메뉴가 화면 위에 창으로 열립니다(닫기 버튼 · Esc · 창 밖 누르기 · 링크 누르기로 닫히고, Tab은 창 안에 머물며 닫으면 초점이 그 버튼으로 돌아갑니다). 창이 다시 1024px 이상이 되면 고정 사이드바로 돌아오고, 대시보드의 `?kiosk=1` 화면에는 막대도 버튼도 없습니다
 - 실시간 갱신 — WebSocket 멀티플렉서로 리소스 변경 스트리밍
   - `features.sharedWatch.firstRows`(alpha, 기본 끔, `listReads`와 같이)를 켜면 목록 읽기를 나눠 쓰는 종류의 목록 화면이 목록을 직접 읽는 대신 공유 목록 읽기와 같은 확인을 거친 뒤 그 WebSocket으로 첫 행을 받습니다. 확인을 통과하지 못하거나, 읽기가 실패하거나, 제때 아무것도 오지 않으면 화면은 전처럼 목록을 읽습니다([설정](configuration.md), [메트릭](metrics.md)). `features.sharedWatch.firstRowsCheck`(alpha, 기본 끔, `firstRows`와 같이)를 켜면 그 사람 자기 목록 조회가 같은 바이트를 줄 때만 첫 행을 보냅니다.
 
@@ -598,6 +603,90 @@ Deployment와 StatefulSet의 목록 행 메뉴(⋯)와 상세 패널 상단에�
   - 행 메뉴는 목록의 만들기 단추처럼, 서버가 해당 사용자의 쓰기를 허용하는 Namespace의 행에만 표시됩니다(`writeGuardedNamespaces`). 목록에서 행마다 클러스터 권한을 확인하지는 않습니다. 개별 객체의 권한 확인 결과는 창에서 볼 수 있습니다.
   - 단추를 끄는 스위치는 없습니다. 권한이 없는 역할에는 단추가 보이지 않습니다.
 - 감사: 입력 검사를 통과해 실행한 요청은 성공 여부와 관계없이 감사 로그에 기록됩니다. 작업별 기록은 `k8s.<kind>.restart`, `k8s.<kind>.scale`(앞뒤 레플리카), `k8s.<kind>.set_image`(컨테이너와 앞뒤 이미지)([감사 로그 계획](audit-log-plan.md) §5-2)입니다. 입력 검사가 거절한 요청(JSON이 아니거나 64 KiB를 넘는 본문, 0~2147483647 밖의 레플리카, 컨테이너 없음, 빈 이미지, 공백이 있거나 1,024자를 넘는 이미지)은 400 또는 413으로 거절되며 이 작업 기록은 남지 않습니다. 권한 거절은 `k8s.access.denied`에, Argo CD 가드의 거절은 `k8s.gitops.refuse`에 기록됩니다.
+
+### 컨테이너 로그
+
+- Cluster View의 Logs 탭, Pod 드로어, 워크로드 드로어가 같은 로그 보기를 씁니다. 첫 줄에는 Follow 또는 Once, 줄 수(100, 500, 1000, 5000), 기간(All, 5m, 15m, 1h, 6h, 24h), Previous container가 있고, 둘째 줄에는 Find(다음 · 이전, `3 of 41`), 수준(All, Warnings, Errors), Timestamps(보기를 열면 켜져 있음), Wrap, JSON, Copy, Clear, Download가 있습니다. Pod 드로어와 워크로드 드로어는 Load logs를 눌러야 읽습니다.
+- Previous container는 마지막 재시작 전 컨테이너를 읽고 Once로 바뀝니다. 끝난 컨테이너는 따라갈 수 없기 때문입니다. 이전 컨테이너가 없으면 서버의 말을 그대로 보입니다. "What is wrong"의 재시작한 컨테이너 "Logs" 링크가 이 설정을 켭니다.
+- 이 보기는 최근 5,000줄만 두고, 앞의 몇 줄을 지웠는지 말합니다. 위로 올리면 따라가기가 멈추고, 그동안 온 줄은 5,000줄까지 `Resume (+N lines)` 뒤에 모아 둡니다. 끝까지 내리거나 단추를 누르면 이어 갑니다. 줄은 250 ms마다 한 번 그립니다. 8,000자를 넘는 줄은 앞부분과 `Show the whole line`을 보입니다. 수준과 Find는 이미 가진 줄만 거르고, 걸러서 0줄이면 가린 줄 수를 말합니다.
+- Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob의 드로어는 파드 최대 10개(Ready가 아닌 것 먼저)를 한 스트림으로 따라갑니다. `10 of 34 pods`일 때는 다른 파드를 고를 수 있습니다. 여러 파드의 줄에는 컨테이너 이름이 없어서 컨테이너는 하나만 고릅니다. 처음 1초의 줄은 시각순으로 한 번 정렬하고 그 뒤는 도착한 순서이며, 화면이 그렇게 적습니다. 읽지 못한 파드(컨테이너가 안 떴거나 읽기 거절)는 이름과 이유를 말하고 나머지는 계속합니다. 파드가 끝나면 2초 뒤(직전 확인에서 5초 안에는 안 함) 워크로드의 파드를 다시 찾아 롤아웃의 새 파드가 붙습니다. 다시 뜰 수 있는 파드(크래시 루프, 컨테이너가 아직 안 뜬 파드)는 자리를 지키고, 4초, 8초, 최대 1분 간격으로 6분 동안 다시 찾습니다. 크래시 루프의 대기 시간이 늘어나는 길이만큼이며, 그동안 화면이 찾는 중이라고 말합니다. 천천히 사라지는 파드도 같은 방식으로 기다려서, 그 자리에 새로 뜬 파드가 붙습니다. 한 번 찾을 때는 informer가 모두를 위해 들고 있는 파드 행을 읽고, 파드 자체는 바뀌었을 때만 읽습니다. 고른 컨테이너가 새로 실행되면 Ready가 아니어도 그 실행의 처음부터 다시 읽고, 읽고 있는 파드는 두 번 붙이지 않습니다. 노드가 끊었지만 프로그램이 돌고 있는 스트림은 마지막 줄의 1초 전부터 다시 읽고, 고른 기간과 줄 수를 넘지 않으며 줄이 두 번 나오지 않습니다. API 서버나 노드가 답하지 않는 동안에는 로그를 열 수 없는 이유를 화면에 보이고 최대 6분 동안 다시 시도합니다.
+- 끊긴 연결은 브라우저가 다시 엽니다. 파드 하나의 로그는 마지막 줄 바로 다음부터 이어지므로 빠지는 줄이 없고 따로 알리지 않습니다. 합친 보기는 마지막 줄의 5초 전부터 이어 읽고 이미 보이는 줄을 버립니다. 그때 5초 넘게 밀린 파드는 줄이 빠질 수 있어서, 뒤에 새 줄이 오면 끊긴 자리에 연결이 끊겼다는 줄을 넣습니다. 따라가는 파드 하나가 계정의 실시간 로그 상한(`multicluster.maxFollowedLogsPerAccount`)과 서버 상한의 자리 하나를 쓰고, 한 번에 모두 잡거나 하나도 못 잡으므로 10파드 보기는 자리가 10개 미만이면 거절됩니다.
+- 스스로 끝난 로그는 한 번(`The log ended: the container writes no more.`) 알리고 다시 열지 않습니다. 컨테이너가 아직 도는 동안에는 다시 이어 읽습니다. 합친 보기는 같은 이름으로 다시 뜬 파드와 재시작한 컨테이너를 저절로 다시 따라가고, 파드가 끝나면 그렇게 말합니다. 파드 하나의 로그에서는 재시작한 컨테이너를 `Follow again`으로 다시 따라갑니다. 이 단추는 따라가던 로그가 끝났거나 읽지 못했을 때 나오고, 합친 보기에서는 읽고 있는 파드가 없을 때도 나옵니다. 세션이나 서버가 스트림을 끝내면 두 보기 모두 그렇게 말합니다. 줄 안의 CR은 `␍`로 보이므로 스트림을 끊지 못합니다. Copy, Download, 채팅에 전하는 마지막 줄은 화면과 같은 글이고, 합친 줄은 쓴 파드의 이름 아래에 있습니다.
+- 로그는 사람 자격으로 읽습니다. `resource.pod.read`, 네임스페이스 범위, 클러스터의 거절이 그대로 적용되고 클러스터의 말을 보입니다. 스트림마다, 나중에 붙는 파드마다 `k8s.pod.logs.read` 행 하나를 남기며 행을 쓰지 못하면 줄을 보내지 않습니다. 채팅에는 화면에 보이는 것만 전합니다: 보기의 설정, 보관한 줄 수와 지운 줄 수, 보이는 줄의 마지막 1,500자.
+
+### 목록 화면: 열, 네임스페이스, 상태 카드, 일괄 작업
+
+- **Columns**: 목록 하단, 쪽 넘김 단추 옆의 Columns 단추로 그 표의 열을 숨깁니다. 선택은 서버가 아니라 이 브라우저에 그 목록별로 저장됩니다(local storage의 `kubeast.listColumns.<list>`). 이름 열과 목록이 정렬 중인 열은 항상 보입니다. 숨긴 열은 떠 있는 채팅에도 전해집니다. Monitoring의 Pods와 Nodes 표는 열마다 정렬되고, 사용량은 큰 것부터, 값이 없는 줄은 항상 맨 끝입니다.
+- **여러 네임스페이스**: 이름 앞의 네임스페이스 상자는 최대 20개를 받고 주소에 담깁니다(`?namespace=a,b`). 화면은 이미 하는 한 번의 읽기에서 줄을 잘라 쓰므로 네임스페이스가 늘어도 읽기가 늘지 않습니다. Pods 화면은 서버에 목록을 한 번에 보내며, 각 네임스페이스를 내가 볼 수 있어야 하고 아니면 403이 거절된 네임스페이스 이름을 말하며, 서버의 Pod 색인이 준비되지 않았을 때도 같습니다. 주소에 20개를 넘는 네임스페이스가 있으면 20개로 자릅니다. Cluster View는 네임스페이스 하나만 씁니다.
+- **상태 카드**: Pods, Deployments, StatefulSets, DaemonSets, ReplicaSets, Jobs, CronJobs의 요약 카드는 단추이고, 누르면 그 상태의 줄만 남기고(`?state=`) 1쪽으로 돌아갑니다. 카드 숫자와 누르면 남는 줄은 종류마다 한 함수에서 나오므로 어긋나지 않습니다. Pods 화면에서는 서버가 네임스페이스, 검색어, 레이블 셀렉터로 거른 줄을 세므로 카드 숫자가 누르면 남는 줄입니다. Pods에는 레이블 셀렉터 상자도 있고 서버가 걸러 줍니다.
+- **일괄 작업**은 Pods, Jobs, Deployments, StatefulSets, DaemonSets에 있습니다. 체크 열(머리의 상자는 그 쪽 전체)로 최대 50개를 고릅니다. 막대에는 Pods와 Jobs의 **Delete**, Deployments·StatefulSets·DaemonSets의 **Restart**, Deployments·StatefulSets의 **Scale**이 있습니다. 그 단추의 키(`resource.pod.delete`, `resource.job.delete`, 워크로드의 edit·Restart·Scale 키. 단추 하나일 때와 같음)가 없는 역할에는 이유와 함께 닫혀 있습니다. 서버가 콘솔의 쓰기를 거절하는 네임스페이스의 줄은 고를 수 없고 이유를 보입니다.
+  - 창은 고른 순간의 것으로 열리고, 클러스터(색과 이름표 포함), 모든 객체와 네임스페이스, 확인용으로 입력할 개수를 보입니다. 시스템 네임스페이스의 객체는 맨 위에 둡니다. Scale은 각각의 replicas를 묻습니다. Argo CD Application이 관리하는 워크로드는 다음 동기화가 되돌린다고 알립니다(`gitops.argocd.mode: warn`). `block` 모드에서는 그 줄을 보내지 않습니다. Scale은 되돌릴 수 있는 HorizontalPodAutoscaler도 알립니다. Argo CD 확인은 사람 자격의 읽기 한 번이고, 실패하면 확인하지 못했다고 말할 뿐 막지 않습니다.
+  - 서버에는 일괄 처리가 없습니다. 객체마다 요청 하나를 사람 자격으로 5개씩 보내며, 단추 하나일 때와 같은 권한 확인, Argo CD 가드, 네임스페이스 보호, 감사 행(`k8s.pod.delete`, `k8s.job.delete`, `k8s.<kind>.restart`, `k8s.<kind>.scale`)이 적용됩니다. Pod는 그냥 지우며 Evict나 강제 삭제는 쓰지 않습니다. 목록을 읽은 뒤 같은 이름으로 다시 만들어진 Pod나 Job은 지우지 않습니다(요청이 화면에 보인 생성 시각을 담고, Job은 409로 답함). 요청마다 창이 열린 클러스터를 이름으로 담으므로 다른 클러스터를 고르거나 창을 닫으면 나머지는 보내지 않고 보내지 않음으로 보입니다.
+  - 실패는 그 줄에 클러스터의 말로 남고 나머지는 계속됩니다. 401이나 503(감사 저장소가 행을 받지 못함)이면 나머지를 멈추고 보내지 않음으로 보입니다. Pod의 404는 "Already gone"입니다. 답이 없는 요청은 처리됐을 수 있으므로 실패로 보이지 않습니다. **Stop**은 보내기를 멈추고, **Try the failed again**은 실패한 줄만 다시 보내고, **Copy the list**는 이름을 복사합니다. 실행 뒤 고른 채 남는 것은 처리되지 않은 줄입니다. 목록에서 사라졌거나 같은 이름으로 다시 만들어진 줄은 선택에서 빠집니다.
+
+### Pod 지우기: Delete, Evict, Force delete
+
+- Pod 드로어와 Cluster View가 같은 선택을 씁니다. **Delete**가 기본이고 전과 같습니다. **Evict**는 eviction API를 거치므로 PodDisruptionBudget을 지킵니다. **Force delete**는 Terminating이고 종료 유예 시간이 지난 Pod에만, Evict 자리에 나옵니다(유예 시간이 흐르는 동안에는 Delete만 나옵니다). 전에 Cluster View의 모든 Pod에 있던 강제 체크 상자는 없어졌습니다. 경고는 늘 보이고 Pod 이름을 입력해야 합니다.
+- PodDisruptionBudget이 지금은 허용하지 않는 eviction은 409 `pdb_blocked`로, API 서버의 이유와 budget 이름이 함께 옵니다. 창은 그것을 **Try again**과 함께 보입니다. 저절로 다시 시도하지 않고 delete로 바뀌지도 않습니다. Delete를 고르면 Delete는 PodDisruptionBudget을 확인하지 않는다고 알립니다.
+- 컨트롤러가 소유하지 않은 Pod는 지우기 전에 알립니다(`Nothing will create this pod again.`, Delete와 Evict). 소유자를 읽지 못했으면 조용히 두지 않고 그렇게 말합니다.
+- Evict에는 Kubeast 키 `resource.pod.delete`(Delete와 같음)와, 클러스터가 내게 `pods/eviction`의 `create`를 허용해야 합니다([클러스터 요구 사항](cluster-requirements.md#1-권한rbac--모든-대상-클러스터) 참고). 클러스터가 403으로 거절하면 Evict만 닫히고 클러스터의 말을 보이며 Delete는 그대로입니다.
+- 지울 때마다 화면에 보인 Pod의 생성 시각을 함께 보내므로 같은 이름으로 다시 만들어진 다른 Pod는 건드리지 않습니다(409). Force delete는 Terminating이 아닌 Pod에 대해 화면이 무엇을 보냈든 서버가 409로 답합니다. 감사 행은 `k8s.pod.delete`(강제면 `force: true`)와 `k8s.pod.evict`이며 성공과 실패 모두 남습니다([감사 로그 계획](audit-log-plan.md) §5-2).
+- 강제 삭제는 API 서버가 Pod를 바로 잊게 합니다. 컨테이너는 노드에서 아직 돌고 있을 수 있고, StatefulSet이면 같은 이름의 Pod가 둘이 될 수 있습니다.
+
+### Attach: 떠 있는 프로그램의 터미널
+
+Pod 드로어의 **Attach**는 새 셸이 아니라 컨테이너가 이미 돌리는 프로그램의 터미널을 엽니다. 입력(`stdin`)과 터미널(`tty`)을 둘 다 열고 터미널이 떠날 때 입력을 닫지 않는(`stdinOnce`가 아닌) 컨테이너에만 보입니다. 다른 컨테이너는 **Logs**에서 읽습니다. Logs는 로그 파일을 읽어 프로그램을 느리게 하거나 멈출 수 없습니다. 키는 `resource.pod.exec`(Admin과 이를 받은 역할)이고, 클러스터가 그 사람에게 `pods/attach`의 `create`를 허용해야 합니다. 감사 action은 `k8s.pod.attach`이며 터미널 개수 상한에 같이 세고, exec처럼 녹화하고, 세션이 끝나면 같이 끝납니다.
+
+- 창을 닫거나, 탭을 닫거나, 연결이 끊기거나, 서버가 교체돼도 프로그램은 그대로입니다. 사람이 친 키를 보내지 않고 입력도 닫지 않습니다. 창은 `exit`를 보내지 않고 서버는 Enter나 Ctrl-D를 보내지 않습니다(창 안의 터미널이 프로그램의 물음, 예컨대 커서 위치에 터미널로서 답하는 것은 있습니다).
+- `Ctrl-C`, `Ctrl-D`, `Ctrl-\`, `Ctrl-Z`는 처음 한 번은 잡아 두고 3초 안에 다시 누르면 보냅니다. 보내면 프로그램이 멈추거나 쉴 수 있고 창을 닫아도 되돌려지지 않습니다. Ctrl-S는 보내지 않습니다(누군가 Ctrl-Q를 보낼 때까지 터미널 출력이 얼어붙습니다). 키를 누르고 있는 자동 반복은 두 번째로 치지 않고, 붙여 넣은 글에서는 이 글자들을 뺍니다. 그 밖의 것은 셸 프로그램이 읽는 명령까지 그대로 프로그램에 갑니다.
+- 붙기 전에 프로그램이 낸 출력은 보이지 않습니다. Logs에서 읽으세요.
+- 프로그램의 출력을 더 받지 않는 창(잠든 노트북, 막힌 망)은 몇 초 안에, 출력에서 16 MiB 뒤처진 창도 "따라가지 못함"으로 닫히고, 프로그램은 어느 쪽 때문에도 기다리지 않습니다. 느려도 읽는 창은 출력을 다 받습니다. 프로그램이 끝났을 때 창이 아직 읽고 있으면 큐에 남은 출력을 최대 60초 동안 보내고, 그때까지 받지 못한 창은 이유 `output_cut`으로 닫힙니다(남은 출력은 Logs에 있습니다). 못 막는 경우가 둘 있습니다. 노드가 연결을 닫지 못한 채 갑자기 꺼지거나 API 서버와 Kubeast 서버 사이의 망이 갈라지면 연결이 정리될 때까지 출력이 기다릴 수 있고, 몇 MB를 넘게 쓰는 프로그램은 몇 분이 걸릴 수 있습니다(`kubectl attach`도 같습니다). 세션을 녹화하는 설치에서는 출력을 큐에 넣기 전에 녹화에 먼저 쓰므로 녹화 디스크가 쓰기를 받지 못하고 멈추면 출력도 기다립니다. 읽지 않는 창이 진짜 클러스터에서 `kubectl attach`처럼 프로그램 자체를 느리게 하는지는 확인하지 못했습니다.
+- 스트림이 스스로 끝나면 창은 파드가 보여 주는 만큼만 말합니다. 그 실행이 끝났으면 "프로그램이 끝났습니다", 연결만 끝났으면 "계속 돈다", 알 수 없으면 프로그램에 대해 아무 말도 하지 않습니다.
+
+### Debug 컨테이너
+
+- `podDebug.enabled`를 켜면(기본 꺼짐, [설정](configuration.md)) Pod 드로어의 **Debug**가 Pod에 컨테이너(Kubernetes ephemeral container)를 더하고 그 안에서 셸을 엽니다. 대상 컨테이너와 설치가 허용한 이미지 목록 `podDebug.images`의 이미지를 고릅니다(첫 번째가 기본이고 목록 밖 이미지는 거절). 창은 무엇을 더하기 전에 경고합니다. 키는 `resource.pod.debug`로 기본 역할 중에는 Admin만 갖고, 클러스터는 그 사람에게 `pods/ephemeralcontainers`의 `patch`와 `pods/attach`의 `create`를 허용해야 합니다(둘째 권한이 없으면 단추가 보이지 않고 아무것도 더해지지 않습니다. [클러스터 요구 사항](cluster-requirements.md#1-권한rbac--모든-대상-클러스터)). Kubernetes 기본 `edit` 역할은 `pods/attach`는 갖지만 `pods/ephemeralcontainers` 권한은 없습니다.
+- Kubernetes는 ephemeral container를 지울 수 없으므로 파드가 바뀔 때까지 목록에 남고, 한 파드에는 Kubeast가 더한 것이 최대 10개입니다. 컨테이너는 대상과 같은 사용자 번호(컨테이너의 `runAsUser`, 없으면 파드의, 없으면 65532. root는 아님)로 돌고, 추가 capability와 권한 상승이 없으며 RuntimeDefault seccomp를 쓰고 대상의 프로세스 공간을 공유합니다. 그래서 그 프로그램의 환경과 파일(Secret 포함)을 읽고 멈출 수 있습니다. 호스트 접근은 스스로 갖지 않지만 `hostNetwork`나 `hostPID`로 도는 파드는 exec처럼 그것을 물려줍니다.
+- 네임스페이스 정책(admission 정책, Pod Security)의 거절, 권한 없음, 이미지를 받지 못함은 클러스터의 말 그대로 보이고, 첫 경우에는 아무것도 더해지지 않습니다. 셸은 초당 한 번 읽으며 최대 90초 기다리고, 열린 뒤 3,600초(`podDebug.timeoutSeconds`)에 끝납니다. 컨테이너가 뜨기 전에 창을 닫았거나 감사 행을 저장하지 못해도 컨테이너가 뜨면 셸을 끝냅니다. 그 전에 서버가 다시 시작하면 남습니다.
+- 한 번 쓸 때 `k8s.pod.debug` 행이 두 개 남습니다. 파드를 바꾸기 전의 `stage: add`(감사 저장소가 받지 못하면 아무것도 바꾸지 않습니다. 창이 열리기 전에는 503으로 거절하고, 그 뒤에 저장소가 실패하면 창에 상태 `audit-unavailable`로 나옵니다)와 셸이 열린 뒤의 `stage: open`(이 행을 저장하지 못하면 창은 `audit-unavailable`로 끝나고, 이미 더한 컨테이너는 뜬 뒤 끝냅니다)이며, 컨테이너, 대상, 이미지와 세션 기록(종류 `pod-debug`)이 들어 있습니다. 터미널 한도에 포함되고 세션이 끝나면 함께 끝납니다. Pod 드로어는 더한 디버그 컨테이너를 보이고 또 더하기 전에 묻습니다.
+
+### 드로어의 What is wrong
+
+- Pod 드로어와 워크로드 드로어(Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob)의 Info 탭은 describe 답에서 알아낸 것이 있으면 **What is wrong** 구역으로 시작합니다. 기다리거나 다시 시작한 컨테이너, 받을 수 없는 이미지, 스케줄러가 놓지 못한 Pod, 떠 있지만 ready가 아닌 컨테이너, 실패했거나 Terminating에 걸린 Pod, 멈춘 rollout, ready가 아닌 replicas와 그중 나쁜 Pod, 실패한 Job, 일시 중지된 rollout, 최근 Warning 이벤트입니다. 심각한 것부터 최대 8줄이고 클러스터의 말 그대로입니다. 줄에서 같은 드로어의 로그, 컨테이너, 이벤트로 이동할 수 있습니다.
+- Pod에는 새 읽기가 없습니다. 준비되지 않은 replicas가 있는 워크로드는 그때만 오류(없으면 경고) 상태의 Pod를 최대 3개, 사람 자격으로 한 번 읽습니다. 403이면 그 줄에 이유를 말합니다. 이벤트나 Pod 읽기가 실패하면 구역에 그렇게 적고 "정상"으로 보지 않습니다. 알릴 것이 없으면 구역을 그리지 않고, 문제가 없다는 글도 없습니다. 떠 있는 채팅에도 같은 내용이 전해집니다.
+
+### YAML 미리 보기와 파일
+
+- 리소스의 YAML 탭에서 **Preview changes**는 Apply가 바꿀 내용을 보입니다. 서버가 저장과 같은 patch를 사람 자격으로 dry run으로 보내므로 기본값과 admission은 클러스터가 직접 계산합니다. 아무것도 쓰지 않습니다. Apply에 필요한 키(`resource.<kind>.edit`)와 객체 읽기 권한이 필요합니다. 글이 달라지면 단추가 켜지고, Apply는 늘 켜져 있으며 미리 보기가 실패해도 됩니다. 줄 단위로 비교하기엔 너무 큰 변경은 줄 수와 함께 그렇게 말하고 줄은 보이지 않으며, Apply는 그대로 저장합니다. 미리 보기는 약속이 아닙니다. Apply 전에 객체가 바뀔 수 있고, dry run을 허용하지 않는 admission webhook이 있으면 클러스터가 거절합니다.
+- Secret의 값은 `resource.secret.reveal`이 없으면 미리 보기에서도 가려지며, 있으면 미리 보기가 먼저 `k8s.secret.reveal`을 기록합니다. 없으면 바뀐 키 이름만 보이고 값이 바뀌었는지는 알려 주지 않습니다. reveal이 없는 Secret 미리 보기도 `k8s.secret.reveal` 행(`via: yaml-preview-masked`, `revealed: false`)을 남깁니다. 바뀌지 않는 Secret의 dry run으로 값을 맞혀 볼 수 있기 때문입니다. Secret에 대한 클러스터의 거절 글은 보이지 않습니다.
+- 만들기 창에 **Choose a file**이 있고 편집창은 놓은 파일을 받습니다. 1 MiB 이하의 `.yaml`, `.yml`, `.json`, NUL 없는 UTF-8 글만 받으며, 다른 것은 이유와 함께 거절하고, 고친 글이 있으면 먼저 묻습니다. 파일은 편집창을 채울 뿐이고 Create를 누르기 전에는 아무것도 만들지 않습니다. 새 리소스 미리 보기는 없습니다.
+
+### GitOps 화면
+
+- 사이드바의 **GitOps** 묶음(Cluster 메뉴 키 `menu.cluster`)에는 **Argo CD**(Application), **Flux**(Kustomization, HelmRelease와 GitRepository, OCIRepository, HelmRepository, Bucket 소스), **Rollouts**(Argo Rollouts)가 있습니다. 목록은 읽기 전용이며 사람 자격으로 읽으므로(`resource.objects.read`, 그다음 클러스터 RBAC와 네임스페이스 권한. 기본 Read 그룹에는 이 CRD의 규칙이 없습니다. [클러스터 요구 사항](cluster-requirements.md#23-gitops-화면-argo-cd-flux-argo-rollouts) 참고) 거절된 종류는 거절됐다고, 클러스터가 제공하지 않는 종류는 비어 있음이 아니라 설치되지 않음으로 보입니다.
+- 줄마다 단계(ok, warning, critical, unknown. unknown은 ok로 보이지 않음)가 있고, 칩이 단계로 거르며 문제가 있는 것이 먼저 옵니다. 마지막 조정이 실패한 Flux 객체는 다시 시도하는 동안에도 critical이고, 그 밖에 조정 중이거나 멈춰 둔(suspend) 것은 warning입니다. 줄을 누르면 객체 드로어가 열립니다. Argo CD 줄은 `gitops.argocd.enabled`가 켜져 있고 `gitops.argocd.url`이 http나 https 주소이면 Argo CD의 Application으로 가는 링크가 있습니다.
+- 서버가 객체를 요약하고 저장소 주소에서 사용자와 비밀번호를 뺍니다. 도구 하나의 답은 객체 2,000개까지이고 잘렸으면 말합니다. 이미 잘려 읽지 않은 종류는 없는 것으로 세지 않고 그렇게 알리며, 네임스페이스 한정 권한은 그 네임스페이스에서만 읽었다고 알립니다. 300개를 넘으면 목록이 저절로 갱신되지 않으며 그렇게 알립니다. Refresh를 쓰세요.
+- AI 도구 `gitops_status`는 `tool` 인자(`argocd` 기본, `flux`, `rollouts`)를 받고, 같은 단계와 개수, 읽지 못한 종류를 답합니다.
+
+### Resource Graph: 주소, 연결된 상자, 배치
+
+- 그룹, 네임스페이스, Issues, 검색, related, 종류, 선 필터가 주소에 있어(`namespace`, `group`, `status`, `q`, `related`, `kinds`, `edges`) 링크가 같은 보기를 엽니다. 주소는 화면을 열 때 읽고 필터가 바뀔 때 씁니다. 열린 화면의 주소를 바꿔도 화면은 바뀌지 않습니다.
+- **Show related**는 Issues나 검색이 찾은 것과 이어진 상자를 남기고 개수를 보입니다(`matched N, shown with related M`). 걸린 것이 없으면 전부 그리지 않고 그렇게 말합니다.
+- 이미 그린 그래프의 배치는 탭의 메모리에 남습니다(클러스터와 구조별로 최근 10개). 검색해도 다시 배치하지 않고, 끌어 옮긴 상자는 그 자리에 있습니다. **Reset layout**이 되돌립니다. 로그아웃이나 클러스터 변경 때 지워집니다.
+- 드로어에 열린 객체의 소유자 경로가 그래프 위에 보이고, **Collapse groups**는 펼친 묶음을 다시 접고, Performance 패널은 최근 실행의 읽기, 배치, 그리기 시간을 보입니다.
+
+### Go to 창
+
+- **Ctrl+K**(Mac은 **⌘K**)가 모든 화면에서 상자 하나를 엽니다. 화면, 클러스터, Kubernetes 종류, 대시보드(Dashboards 모듈이 켜져 있고 `resource.dashboard.read`가 있을 때), Pod를 찾아 이동만 하며 아무것도 바꾸지 않습니다. "Search in Advanced Search" 줄은 입력한 글로 Advanced Search를 엽니다.
+- 화면, 클러스터, 종류는 콘솔이 이미 가진 것에서 오며, 메뉴가 숨기는 화면은 나오지 않습니다. Pod는 두 글자부터, 입력을 멈추고 250 ms 뒤에, 클러스터의 Pod 색인에서 사람 자격으로, 볼 수 있는 네임스페이스에서만 찾고, 계속 입력하면 앞선 답은 버립니다. Pod를 볼 권한이 없으면 창이 그렇게 말합니다. 모듈의 묶음(Dashboards)은 첫 글자에서 한 번 읽습니다.
+- 최근에 연 객체 10개는 탭(session storage)에 남고 로그아웃 때 지워집니다.
+- 이 키는 YAML 편집기(Monaco)가 쓰고, 터미널에서는 Ctrl+K가 셸의 키이므로 터미널이 씁니다. kiosk 보기, 좁은 메뉴가 열린 동안, 다른 창이 열려 있을 때는 동작하지 않습니다. 대시보드 보기에서도 `Ctrl+K`는 이 창을 열고, **F**는 대시보드 목록으로 갑니다.
+
+### 클러스터 색과 이름표
+
+- `admin.clusters.update`를 가진 관리자는 Admin → Clusters → Edit에서 클러스터에 색(red, amber, green, gray)과 1~16자 이름표를 줄 수 있습니다. 바꿀 수 있는 사람은 그들뿐이고, 그 클러스터를 볼 수 있는 모든 사람에게 보입니다. 색만으로는 클러스터를 구별하기 어려우므로 색에는 이름표가 꼭 필요하고, 둘을 비우면 표시가 없어집니다.
+- 이름표는 클러스터 선택기, 그 목록, Admin → Clusters, Go to 창, 일괄 작업 창의 클러스터 이름 옆에 보이고, 색은 열린 창 위에도 걸치는 3 px 띠로 화면 위쪽에 보입니다. 네 가지 색 모드 모두 색 짝을 지킵니다. 떠 있는 채팅에는 이름표가 있을 때만 전해집니다.
+- 표시는 알림일 뿐 막는 장치가 아닙니다. `clusters.display_mark`(이주 00061)에 저장되고, 바꾸면 새 값이 든 클러스터 수정 감사 행이 남습니다.
 
 ### NetworkPolicy 보기와 연결 확인
 
@@ -727,7 +816,9 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
   - 이상 신호의 로그 확인 둘은 오류 줄 수를 정확한 창으로 세고, 바이트 제한은 없습니다.
   - VictoriaLogs는 읽은 바이트를 주지 않아 검색 요약에 그 숫자를 보이지 않습니다.
 - 클러스터마다 설치와 다른 종류의 저장소를 읽을 수 있습니다. 관리 → 클러스터 → 편집의 로그 저장소 주소나 Service 옆 **저장소 종류**입니다([자세히](cluster-requirements.md#victorialogs-stage-alpha)). 고르지 않은 클러스터는 전처럼 설치의 종류를 읽습니다. 질의 칸 · AI의 로그 도구 · 이상 신호의 로그 확인은 그 클러스터 저장소의 종류를 따르고, 여러 클러스터를 한 번에 읽는 검색은 없습니다.
+- Advanced Search CSV와 주소 — **Download CSV**는 찾은 결과 전부를 표의 정렬 순서로 저장하며 열은 kind, apiVersion, namespace, name, status, created, labels(`k=v;k=v`) 일곱 개뿐입니다. 객체 본문(Secret data 등)은 읽지 않고, 수식처럼 시작하는 칸은 앞에 `'`를 붙여 씁니다. 어떤 종류의 읽기가 잘렸으면 그 종류를 알리고 파일 이름이 `-partial`로 끝납니다. 검색은 주소로도 열립니다: `?q=`(식), `?types=`, `?namespace=`.
 - Advanced Search — 표현식으로 전역 리소스 탐색. 고른 리소스마다 나눠 받아 화면 설정 "Max items per resource"(최대 10,000)에 도달하면 멈추고 알려 줍니다. 네임스페이스를 고르면 검색 범위를 좁힙니다. 두 API 그룹이 같은 이름으로 제공하는 리소스(core와 events.k8s.io의 Event)는 따로 고르고 따로 읽습니다. 실패한 종류는 새로고침할 때마다 다시 읽고 매번 알립니다. 중간에 실패한 목록은 몇 개를 읽었는지 알려 줍니다
+- 대시보드에 App map(워크로드 하나와 그것을 부르는 쪽, 그것이 부르는 쪽, 파드, 누르면 Hubble이나 Network Flow Monitor에서 읽는 파드별 연결, 가용 영역을 넘는 연결을 보이는 Zones and nodes 탭), node graph의 찾기 칸과 선택형 숫자, 표 찾기와 CSV, 잘린 변수 목록의 저장소 검색, 한 ad hoc 필터의 여러 값, 개인 시간대, 고정한 로그 값, 대시보드 잠금, 데이터 없음 알림 초안이 더해졌습니다([자세히](dashboards.md)).
 
 ## 🔐 인증 · 감사
 

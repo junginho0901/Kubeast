@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // Chat history summary (ai.chat.summary.enabled): the last AI_CHAT_HISTORY_MESSAGES (dev: 10) user/assistant
 // messages go to the model verbatim and the ones before them are folded into one running summary, rebuilt only
@@ -53,6 +54,8 @@ test.describe('AI chat history summary', () => {
   test.setTimeout(400_000)
 
   test('messages beyond the window are folded into one audited summary that grows incrementally', async ({ request }) => {
+    // the summary is written by the model: its row is a failure without one
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     const token = await login(request)
     const codename = `TANGERINE-${stamp()}`
     const created = await request.post('/api/v1/sessions', { headers: bearer(token), data: { title: `e2e-summary-${stamp()}` } })

@@ -118,7 +118,7 @@ POOLER_MODE="${POOLER_MODE:-session}"
 POOLER_IMAGE="${POOLER_IMAGE:-docker.io/edoburu/pgbouncer:v1.25.2-p0}"
 DB_IMAGE=docker.io/library/postgres:18-alpine
 BLOCKER_IMAGE=docker.io/library/busybox:1.38.0
-IMAGES="auth-service k8s-service session-service tool-server ai-service frontend model-config-controller-go"
+IMAGES="auth-service k8s-service session-service tool-server ai-service frontend model-config-controller-go dashboards-service"
 MIGRATIONS="$ROOT/services/pkg/dbmigrate/migrations"
 HEAD8="$(git -C "$ROOT" rev-parse --short=8 HEAD)"
 IMAGE_TAG="${IMAGE_TAG:-rc-$HEAD8}"
@@ -498,18 +498,30 @@ ai_on() {
   if [ "$PLAN" = 1 ]; then [ "$(jq -r '.ai.enabled' "$OUT/plan-values.json")" = true ]
   else [ "$(value_of ai.enabled)" = true ]; fi
 }
+# module_on — the install runs the dashboards module: the release's modules.dashboards.enabled with its chart naming
+# images.dashboardsService (a FROM_VERSION chart before the module ran has no dashboards-service), or with --plan the
+# checkout's values under the install's values and EXTRA_VALUES. Off, the chart renders no dashboards-service.
+module_on() {
+  if [ "$PLAN" = 1 ]; then [ "$(jq -r '.modules.dashboards.enabled' "$OUT/plan-values.json")" = true ]
+  else [ "$(value_of modules.dashboards.enabled)" = true ] && [ -n "$(value_of images.dashboardsService)" ]; fi
+}
 # kubeast_images TAG — the Kubeast images the release's Deployments run at TAG, named as IMAGES names them, sorted, each
 # once (k8s-service-stream runs k8s-service's)
 kubeast_images() {
   kc -n "$NS" get deploy -o json | jq -r --arg t ":$1" '[.items[].spec.template.spec.containers[0].image | select(endswith($t))
     | rtrimstr($t) | split("/") | last | ltrimstr("kubeast-")] | unique | join(" ")'
 }
-# expected_images — IMAGES sorted, without ai-service, tool-server and the ModelConfig controller when AI is off
+# expected_images — IMAGES sorted, without ai-service, tool-server and the ModelConfig controller when AI is off, and
+# without dashboards-service when the dashboards module is off
 expected_images() {
-  local n out="" on=0
+  local n out="" on=0 mod=0
   ai_on && on=1
+  module_on && mod=1
   for n in $IMAGES; do
-    case "$n" in ai-service|tool-server|model-config-controller-go) [ "$on" = 1 ] || continue ;; esac
+    case "$n" in
+      ai-service|tool-server|model-config-controller-go) [ "$on" = 1 ] || continue ;;
+      dashboards-service) [ "$mod" = 1 ] || continue ;;
+    esac
     out="$out$n"$'\n'
   done
   printf '%s' "$out" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//'
@@ -1069,7 +1081,8 @@ build_images() {
   local entry name ctx df f t0
   for entry in "auth-service:services:auth-service-go/Dockerfile" "k8s-service:services:k8s-service-go/Dockerfile" \
                "session-service:services:session-service-go/Dockerfile" "tool-server:services:tool-server/Dockerfile" \
-               "ai-service:services/ai-service:" "frontend:frontend:" "model-config-controller-go:services/model-config-controller-go:"; do
+               "ai-service:services/ai-service:" "frontend:frontend:" "model-config-controller-go:services/model-config-controller-go:" \
+               "dashboards-service:services:dashboards-service-go/Dockerfile"; do
     IFS=: read -r name ctx df <<< "$entry"
     f=(); [ -n "$df" ] && f=(-f "$ROOT/$ctx/$df")
     t0=$(date +%s)
@@ -1099,7 +1112,7 @@ prepare_candidate() {
   grep -q "^version: ${RC_TAG#v}\$" "$CHART/Chart.yaml" || stop "chart copy: version is not ${RC_TAG#v}"
   # local only: the images of this checkout (a published chart names ghcr.io and the release tag)
   sed -i.bak -e "s|^  imageTag: .*|  imageTag: \"$IMAGE_TAG\"|" -e "s|ghcr.io/junginho0901/kubeast-|kubeast/|" "$CHART/values.yaml" && rm -f "$CHART/values.yaml.bak"
-  [ "$(grep -c '^  [a-zA-Z0-9]*: kubeast/' "$CHART/values.yaml")" = 7 ] || stop "chart copy: not seven kubeast/ images"
+  [ "$(grep -c '^  [a-zA-Z0-9]*: kubeast/' "$CHART/values.yaml")" = 8 ] || stop "chart copy: not eight kubeast/ images"
   for name in $IMAGES; do
     kind load docker-image "kubeast/$name:$IMAGE_TAG" --name "$CLUSTER" --nodes "$CP" > "$OUT/load-$name.log" 2>&1 \
       || { tail -3 "$OUT/load-$name.log"; stop "kind load kubeast/$name:$IMAGE_TAG"; }

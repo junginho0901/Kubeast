@@ -168,7 +168,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
 
   const columnCount = 6
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">
@@ -294,7 +294,7 @@ export default function AdmissionPolicies({ kind }: { kind: AdmissionPolicyKind 
             <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={columnCount} />
           </table>
         </div>
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="cluster/admission-policies" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
       <span className="hidden" data-testid="admission-policies-kind">{ns}</span>
     </div>

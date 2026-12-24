@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 const storeAnswerNoWarnings = `{"available":true,"results":[{"metric":{"pod":"a"},"value":[1700000000,"1"]}]}`
@@ -49,12 +51,14 @@ func TestStoreWarnings_OnTwoLinesCutAndANote(t *testing.T) {
 	}
 }
 
-// Without warnings, or with the switch off, the result is the bytes it was.
+// Without warnings the result is the bytes it was. With the switch off the warnings come as k8s-service sent them, with
+// no capped lines and no note.
 func TestStoreWarnings_NoWarningsOrOffIsTheSameBytes(t *testing.T) {
 	t.Setenv("AI_STORE_WARNINGS", "")
 	base := storeQuery(t, storeAnswerNoWarnings)
-	if off := storeQuery(t, storeAnswerWith(`["partial"]`)); off != base {
-		t.Fatalf("off, with warnings in the reply:\n%s\nwant\n%s", off, base)
+	off := decode(t, storeQuery(t, storeAnswerWith(`["partial"]`)))
+	if list, _ := off["warnings"].([]interface{}); len(list) != 1 || off["store_warnings"] != nil || off["store_warnings_note"] != nil {
+		t.Fatalf("off, with warnings in the reply: %v", off)
 	}
 	t.Setenv("AI_STORE_WARNINGS", "true")
 	if on := storeQuery(t, storeAnswerNoWarnings); on != base {
@@ -80,5 +84,21 @@ func TestStoreWarnings_ARangeReadCarriesThemToo(t *testing.T) {
 	}
 	if lines, ok := decode(t, out)["store_warnings"].([]interface{}); !ok || len(lines) != 1 || lines[0] != "receive store unavailable" {
 		t.Fatalf("range result: %s", out)
+	}
+}
+
+// The line about the store's registration is not a partial answer: it is given in full beside the store's own lines,
+// takes none of their places and brings no partial-data sentence of its own.
+func TestStoreWarnings_TheRegistrationLineIsNotAPartialAnswer(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	notice := storeurl.ServiceValueWarning
+	m := decode(t, storeQuery(t, storeAnswerWith(`["`+notice+`"]`)))
+	if m["store_notice"] != notice || m["store_warnings"] != nil || m["store_warnings_note"] != nil {
+		t.Fatalf("the registration line alone: %v", m)
+	}
+	m = decode(t, storeQuery(t, storeAnswerWith(`["`+notice+`","first","second"]`)))
+	lines, _ := m["store_warnings"].([]interface{})
+	if m["store_notice"] != notice || len(lines) != 2 || lines[0] != "first" || lines[1] != "second" || m["store_warnings_note"] == nil {
+		t.Fatalf("with a partial answer: %v", m)
 	}
 }

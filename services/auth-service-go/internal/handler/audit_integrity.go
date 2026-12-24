@@ -169,7 +169,7 @@ func (h *AuthHandler) AdminAuditAnchor(w http.ResponseWriter, r *http.Request) {
 		rec.Result = audit.ResultFailure
 		rec.Error = err.Error()
 		_, _ = h.auditStore.Write(r.Context(), rec)
-		response.Error(w, http.StatusBadGateway, err.Error())
+		response.Error(w, http.StatusBadGateway, response.Public(err))
 		return
 	}
 	rec.After = audit.MustJSON(auditchain.AnchorSummary(a))

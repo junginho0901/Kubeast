@@ -475,6 +475,17 @@ spec:
           port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
     {{- end }}
     {{- end }}
+    {{- if and (eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true") .Values.features.profileStore.enabled }}
+    {{- range .Values.features.profileStore.egressCIDRs }}
+    # profile store (features.profileStore.egressCIDRs)
+    - to:
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+      ports:
+        - protocol: TCP
+          port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
+    {{- end }}
+    {{- end }}
     {{- if .Values.features.alertStore.enabled }}
     {{- range .Values.features.alertStore.egressCIDRs }}
     # alert store (features.alertStore.egressCIDRs)

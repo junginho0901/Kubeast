@@ -34,11 +34,17 @@ test.describe('ClusterView', () => {
       animations: 'disabled',
       maxDiffPixels: 800,
       mask: [
+        // the menu lists a group more with a module on (Observability): the page is the picture, not the menu's entries
+        page.getByTestId('sidebar-nav'),
         // 노드 카드 안의 pod 그리드 (가장 변동 큼)
         page.locator('[class*="grid"]').filter({ hasText: /running|pending|completed/i }),
         // the node map's dots and counts follow the pods
         page.getByTestId('cluster-view-map').locator('canvas'),
         page.getByTestId('cluster-view-map-legend'),
+        // each node box's pod count, "Showing N of M" and "+N show all" follow the pods, as the grid does
+        page.getByTestId('cluster-view-node-count'),
+        page.getByTestId('cluster-view-node-shown'),
+        page.getByTestId('cluster-view-node-more'),
       ],
     })
   })

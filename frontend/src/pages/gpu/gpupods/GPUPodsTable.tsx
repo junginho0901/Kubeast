@@ -15,6 +15,8 @@ import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
 import { ListPager } from '@/components/ListPager'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { failureText } from '@/utils/failureText'
+import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
+import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
 import { formatAge, getStatusColor, type SortKey } from './gpuPodsHelpers'
 import { vendorNames, type PodGpuUsage } from '../gpuNumbers'
 import { Trans } from 'react-i18next'
@@ -78,6 +80,8 @@ export function GPUPodsTable({
   openDetail,
   tr,
 }: Props) {
+  const notAnswering = metricsFailure ? tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) }) : null
+  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuPods.table.gpuUtil', 'GPU util'), notAnswering, failureText(metricsFailure)) : null)
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
       setSortKey(key)
@@ -143,7 +147,7 @@ export function GPUPodsTable({
               )}
               {!!metricsFailure && (
                 <th colSpan={2} className="text-left py-3 px-4 w-[280px] text-xs font-normal break-words" data-testid="gpu-pods-metrics-not-answering">
-                  {tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) })}
+                  {notAnswering}
                 </th>
               )}
             </tr>
@@ -229,7 +233,7 @@ export function GPUPodsTable({
             <AdaptiveTableFillerRows count={rowsPerPage - pagedPods.length} columnCount={columnCount} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPodsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="gpu/pods" currentPage={currentPage} totalPages={totalPages} total={sortedPodsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

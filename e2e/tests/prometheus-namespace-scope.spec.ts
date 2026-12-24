@@ -133,15 +133,15 @@ test.describe('the cluster\'s Prometheus and a grant limited to namespaces', () 
   test('an external store: refused to the limited grant, served to the cluster-wide reader', async ({ request }) => {
     const before = await (await request.get(`/api/v1/cluster/prometheus/status?cluster=${SELF}`, { headers: bearer(admin) })).json()
     test.skip(before.source === 'external', `the self cluster already names an external store (${before.endpoint})`)
-    let nodeIP = ''
+    let nodeName = ''
     try {
-      nodeIP = kubectlSecond(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
+      nodeName = kubectlSecond(`get node -o 'jsonpath={.items[0].metadata.name}'`)
       kubectlSecond('-n monitoring get svc prometheus-nodeport -o name')
     } catch {
       test.skip(true, 'the second kind cluster has no Prometheus NodePort (deploy/kind/second-cluster.yaml)')
     }
     const patch = (body: object) => request.patch(`/api/v1/clusters/${SELF}`, { headers: bearer(admin), data: body, failOnStatusCode: false })
-    expect((await withUndo(patch({ prometheus_url: `http://${nodeIP}:30090`, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'none' } }), () => patch({ prometheus_url: '', prometheus_cluster_label: '', prometheus_auth: { type: 'none' } }))).status()).toBe(200)
+    expect((await withUndo(patch({ prometheus_url: `http://${nodeName}:30090`, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'none' } }), () => patch({ prometheus_url: '', prometheus_cluster_label: '', prometheus_auth: { type: 'none' } }))).status()).toBe(200)
     try {
       const asFull = await request.get(`/api/v1/cluster/prometheus/query?cluster=${SELF}&query=${encodeURIComponent('count by (namespace) (kube_pod_info)')}`, { headers: bearer(full) })
       expect(asFull.status()).toBe(200)

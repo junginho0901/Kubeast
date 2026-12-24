@@ -140,8 +140,8 @@ func TestPostgres_ARegistrationWhoseCommitFailedCanBeMadeAgain(t *testing.T) {
 	if _, err := r.GetMeta(ctx, "prod"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("GetMeta after the failure = %v, want ErrNotFound", err)
 	}
-	if got, err := store.ReadKubeconfig(ctx, SecretName("prod")); err != nil || got != "not committed" {
-		t.Errorf("the Secret holds %q (%v) after the commit failed, want what was stored", got, err)
+	if got, err := store.ReadKubeconfig(ctx, SecretName("prod")); err == nil {
+		t.Errorf("the Secret holds %q after a commit that saved nothing, want it gone", got)
 	}
 	if _, err := r.AddExternal(ctx, "Prod", "again", "", "", "tester", store); err != nil {
 		t.Fatalf("AddExternal again: %v", err)

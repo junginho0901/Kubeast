@@ -1,0 +1,82 @@
+suite: target RBAC ConfigMap — the text the Register cluster window shows for a cluster Kubeast does not run in
+# The ConfigMap includes the six templates scripts/render-target-rbac.sh renders, so the plugin must load every template.
+templates:
+  - "*"
+capabilities:
+  majorVersion: 1
+  minorVersion: 36
+tests:
+  - it: holds the impersonation RBAC and the credential by default
+    template: target-rbac-configmap.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: kubeast-target-rbac
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "name: kubeast-impersonator\n"
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "name: kubeast:cluster-reader\n"
+      - matchRegex:
+          path: data["credential.yaml"]
+          pattern: "type: kubernetes.io/service-account-token"
+      - matchRegex:
+          path: data["credential.yaml"]
+          pattern: "name: kubeast-impersonator-sa\n"
+      - notMatchRegex:
+          path: data["credential.yaml"]
+          pattern: "kubeast-impersonator-custom-roles-sa"
+      - notMatchRegex:
+          path: data["credential.yaml"]
+          pattern: "(?m)^\\s*(token|ca\\.crt|data|stringData):"
+
+  - it: renders nothing when impersonation is off
+    template: target-rbac-configmap.yaml
+    set:
+      auth.impersonation.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: adds the custom roles, the proxy Roles, the log files grant, the investigator and the FlowSchemas with their switches
+    template: target-rbac-configmap.yaml
+    set:
+      auth.impersonation.customRoles:
+        - name: sre-readonly
+          clusterRoles: [view]
+      auth.impersonation.viewerProxyServices:
+        - {namespace: monitoring, service: prometheus, port: 9090}
+      features.logFiles.enabled: true
+      features.logFiles.namespaces: [team-a]
+      features.logFiles.paths: ["/var/log/app/*.log"]
+      features.alertInvestigation.enabled: true
+      multicluster.flowSchemas.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "name: kubeast-impersonator-custom-roles\n"
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "prometheus:9090"
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "name: kubeast:logfile-reader\n"
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "kubeast:investigator"
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "kind: FlowSchema"
+      - matchRegex:
+          path: data["credential.yaml"]
+          pattern: "name: kubeast-impersonator-custom-roles-sa\n"
+
+  - it: names the chart version
+    template: target-rbac-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data.chart_version
+          pattern: "^[0-9]+\\.[0-9]+"

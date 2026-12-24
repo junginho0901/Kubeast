@@ -8,8 +8,10 @@ import { handleUnauthorized } from '@/services/auth'
 import { getCurrentClusterID } from '@/services/clusterRef'
 import { uiLang } from '@/utils/uiLang'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
+import { useAIContext } from '@/hooks/useAIContext'
 import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
+import { createAttachKeys, ATTACH_HOLD_MS } from '@/utils/podAttachKeys'
 import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
 
 /*
@@ -42,6 +44,13 @@ interface PodExecTerminalProps {
   namespace: string
   container: string
   command?: string
+  /**
+   * shell: a new shell is started in the container (exec). attach: the terminal of the program the container already
+   * runs: the window sends it nothing of its own, not on close, not when the connection goes (the server sends none
+   * either), and holds back the keys that stop a program. The terminal emulator does answer the program's own
+   * questions (a cursor position) as a terminal does; those answers carry no control key.
+   */
+  mode?: 'shell' | 'attach'
   onClose: () => void
 }
 
@@ -60,7 +69,7 @@ const buildWsUrl = (path: string, params?: Record<string, string>) => {
   return `${wsBase}${path}${query}`
 }
 
-export default function PodExecTerminal({ podName, namespace, container, command = '/bin/sh', onClose }: PodExecTerminalProps) {
+export default function PodExecTerminal({ podName, namespace, container, command = '/bin/sh', mode = 'shell', onClose }: PodExecTerminalProps) {
   const { t } = useTranslation()
   const colorMode = useColorMode()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -84,6 +93,19 @@ export default function PodExecTerminal({ podName, namespace, container, command
   // One more try by itself for a Reconnect the server refused before the socket opened (reconnectAgain).
   const againRef = useRef(0)
   const { tabMovesFocus, attach, hintId } = useTerminalTabFocus()
+  const isAttach = mode === 'attach'
+  // A key kept back (attach) is told here for the time it can be sent again, not written into the program's screen.
+  const [heldKey, setHeldKey] = useState<string | null>(null)
+  const [droppedKey, setDroppedKey] = useState<string | null>(null)
+  // True while the key being handled is a key kept down (repeating): it is never the second press of a held key.
+  const keyRepeat = useRef(false)
+  const heldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // The window's layer for the floating chat: what the window shows, never what the program prints in it.
+  useAIContext(isAttach ? {
+    source: 'PodAttach',
+    summary: `Attach window of pod ${podName}, container ${container}: ${status}`,
+    data: { pod: podName, container, mode: 'attach', connected: status === 'connected' },
+  } : null, [isAttach, podName, container, status])
 
   useEffect(() => {
     const term = new Terminal({
@@ -113,10 +135,10 @@ export default function PodExecTerminal({ podName, namespace, container, command
     // Auth rides on the HttpOnly login cookie (same origin); never in the URL.
     const clusterId = getCurrentClusterID()
     const wsUrl = buildWsUrl(
-      `/api/v1/cluster/namespaces/${namespace}/pods/${podName}/exec/ws`,
+      `/api/v1/cluster/namespaces/${namespace}/pods/${podName}/${isAttach ? 'attach' : 'exec'}/ws`,
       {
         container,
-        command,
+        ...(isAttach ? {} : { command }),
         // the size the terminal opened at (the recording's width/height)
         cols: String(term.cols),
         rows: String(term.rows),
@@ -172,6 +194,11 @@ export default function PodExecTerminal({ podName, namespace, container, command
       }
     }
 
+    // An attach sends nothing until the program prints: the window is connected once the socket has stayed open
+    // (a socket refused at a cap opens and closes at once), not when the first line comes.
+    ws.onopen = () => {
+      if (isAttach) setTimeout(() => { if (ws.readyState === WebSocket.OPEN) markOpen() }, 400)
+    }
     ws.onerror = () => {
       setStatus('error')
       term.writeln(tRef.current('pods.exec.connectionError', { defaultValue: 'Connection error.' }))
@@ -189,49 +216,100 @@ export default function PodExecTerminal({ podName, namespace, container, command
       }
       setStatus((prev) => (prev === 'error' ? prev : 'closed'))
       term.writeln(tRef.current('pods.exec.disconnected', { defaultValue: 'Disconnected.' }))
+      // an attach says why it ended when the server knows: the program ended, or this window could not keep up with it
+      // (said only as far as the server read the pod: "ended" when the run is over, "running" when it still runs)
+      if (isAttach && event.reason === 'program_ended') {
+        term.writeln(tRef.current('attach.programEnded', { defaultValue: 'The program ended. Kubernetes may start it again.' }))
+        return
+      }
+      if (isAttach && event.reason === 'output_cut') {
+        term.writeln(tRef.current('attach.outputCut', { defaultValue: 'The program ended, but the rest of its output was not sent to this window. Read it in Logs.' }))
+        return
+      }
+      if (isAttach && event.reason === 'program_running') {
+        term.writeln(tRef.current('attach.programRunning', { defaultValue: 'The connection to the program ended, but the program is still running.' }))
+        return
+      }
+      if (isAttach && event.reason === 'program_unknown') {
+        term.writeln(tRef.current('attach.programUnknown', { defaultValue: 'The connection ended. Whether the program still runs is not known.' }))
+        return
+      }
+      if (isAttach && event.reason === 'reader_too_slow') {
+        term.writeln(tRef.current('attach.tooSlow', { defaultValue: "This window stopped taking the program's output or fell too far behind it, and was closed. The program was not stopped." }))
+        return
+      }
       const end = terminalEnd(event.code, event.reason)
       if (end) {
         term.writeln(terminalEndText(end, (key, fallback) => tRef.current(key, { defaultValue: fallback })))
         setEnded(end)
       }
+      // a lost connection never says why: the program, at least, was not touched by it
+      if (isAttach) term.writeln(tRef.current('attach.leftRunning', { defaultValue: 'This window did not stop the program.' }))
     }
 
+    const attachKeys = createAttachKeys()
     const disposable = term.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
+      if (ws.readyState !== WebSocket.OPEN) return
+      if (!isAttach) {
         ws.send(data)
+        return
       }
+      const { send, held, dropped } = attachKeys(data, keyRepeat.current)
+      if (held || dropped) {
+        setHeldKey(held)
+        setDroppedKey(dropped)
+        if (heldTimer.current) clearTimeout(heldTimer.current)
+        heldTimer.current = setTimeout(() => { setHeldKey(null); setDroppedKey(null) }, ATTACH_HOLD_MS)
+      }
+      if (send) ws.send(send)
     })
 
     const handleResize = () => fit.fit()
     window.addEventListener('resize', handleResize)
+    // xterm sends a repeating key as often as the keyboard repeats it; the filter must know it is the same press
+    const root = containerRef.current
+    const noteRepeat = (e: KeyboardEvent) => { keyRepeat.current = e.repeat }
+    const noteUp = () => { keyRepeat.current = false }
+    if (isAttach && root) {
+      root.addEventListener('keydown', noteRepeat, true)
+      root.addEventListener('keyup', noteUp, true)
+    }
 
     termRef.current = term
     fitRef.current = fit
 
     return () => {
       if (againTimer) clearTimeout(againTimer)
+      if (heldTimer.current) clearTimeout(heldTimer.current)
       window.removeEventListener('resize', handleResize)
+      if (root) {
+        root.removeEventListener('keydown', noteRepeat, true)
+        root.removeEventListener('keyup', noteUp, true)
+      }
       disposable.dispose()
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         try {
-          ws.send('exit\r')
+          // An attached program is left running: closing the window only closes the connection.
+          if (!isAttach) ws.send('exit\r')
         } catch { /* socket already closing */ }
         ws.close()
       }
       term.dispose()
     }
-  }, [podName, namespace, container, command, attempt, attach])
+  }, [podName, namespace, container, command, isAttach, attempt, attach])
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm font-semibold text-ink">
-            {t('pods.exec.title', {
-              defaultValue: 'Exec: {{pod}} / {{container}}',
-              pod: podName,
-              container,
-            })}
+            {isAttach
+              ? t('pods.attach.title', { defaultValue: 'Attach: {{pod}} / {{container}}', pod: podName, container })
+              : t('pods.exec.title', {
+                defaultValue: 'Exec: {{pod}} / {{container}}',
+                pod: podName,
+                container,
+              })}
           </p>
           <p className="text-xs text-slate-400">
             {status === 'connecting'
@@ -264,7 +342,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
             aria-label={t('common.close', { defaultValue: 'Close' })}
             onClick={() => {
               try {
-                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+                if (!isAttach && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
                   wsRef.current.send('exit\r')
                 }
               } catch { /* socket already closing */ }
@@ -275,6 +353,29 @@ export default function PodExecTerminal({ podName, namespace, container, command
           </button>
         </div>
       </div>
+      {isAttach && (
+        <div className="shrink-0 space-y-1 border-b border-hairline px-4 py-2 text-xs text-slate-300" data-testid="attach-notes">
+          <p>{t('attach.warning', { defaultValue: 'You are typing into the running program itself, not a new shell. Closing this window leaves it running.' })}</p>
+          <p className="text-slate-400">
+            {t('attach.noEarlierOutput', { defaultValue: 'What the program printed before you attached is not shown. Read it in Logs.' })}
+            {' '}
+            {t('attach.pressEnter', { defaultValue: 'Press Enter if you see no prompt: Enter goes to the program.' })}
+          </p>
+          <p className="text-slate-400" data-testid="attach-keys-note">
+            {t('attach.keysNote', { defaultValue: 'Ctrl-C, Ctrl-D, Ctrl-\\ and Ctrl-Z are held back once; pressing one again within 3 seconds sends it, and it may stop or pause the program, which closing this window does not undo. Ctrl-S is never sent. Everything else you type reaches the program, including a command it reads.' })}
+          </p>
+          {droppedKey && (
+            <p role="status" className="text-amber-300" data-testid="attach-dropped-key">
+              {t('attach.neverKey', { defaultValue: '{{key}} would freeze the program\'s output, so it is not sent. Ctrl-Q lets a stopped output run again.', key: droppedKey })}
+            </p>
+          )}
+          {heldKey && (
+            <p role="status" className="text-amber-300" data-testid="attach-held-key">
+              {t('attach.holdKey', { defaultValue: '{{key}} goes to the program and may stop it. Press it again within 3 seconds to send it.', key: heldKey })}
+            </p>
+          )}
+        </div>
+      )}
       <div className="min-h-0 min-w-0 flex-1 bg-slate-950" ref={containerRef} />
       <TerminalKeyHint id={hintId} tabMovesFocus={tabMovesFocus} />
     </div>

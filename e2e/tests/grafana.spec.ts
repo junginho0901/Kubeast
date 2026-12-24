@@ -77,8 +77,8 @@ test.describe('Grafana in front of the stores', () => {
     admin = await login(request)
     const prom = await get(request, admin, `/api/v1/cluster/prometheus/status?cluster=${CLUSTER}`)
     test.skip(prom.source === 'external', `cluster ${CLUSTER} already names an external store (${prom.endpoint})`)
-    const nodeIP = kubectlSecond(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
-    grafana = `http://${nodeIP}:31300`
+    const nodeName = kubectlSecond(`get node -o 'jsonpath={.items[0].metadata.name}'`)
+    grafana = `http://${nodeName}:31300`
   })
 
   test.afterAll(async ({ request }) => {

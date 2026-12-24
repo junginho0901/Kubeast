@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { parseChip } from './flowFilter'
+import { isImeKey } from '@/utils/ime'
 
 // Chips above the traffic view that narrow the lines already read (flowFilter.ts for the syntax). Enter adds the
 // text as a chip, Backspace in the empty box takes the last one off; the chips live in the address.
@@ -31,7 +32,7 @@ export function FlowFilterBar({ chips, setChips }: { chips: string[]; setChips: 
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (isImeKey(e)) return
           if (e.key === 'Enter') {
             e.preventDefault()
             add()

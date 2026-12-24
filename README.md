@@ -37,6 +37,7 @@ The default k8s-service memory limit is 768 Mi. If hundreds of accounts will use
 | Document | Contents |
 | --- | --- |
 | [Installation and first setup](docs/getting-started.md) | 3 install methods, uninstall, first access, connecting a cluster, turning on AI |
+| [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) | The dashboards module (off by default), turning it on, the database from schema 43 to 61, the roles, rolling back |
 | [Upgrading from 0.8.4 to 0.8.5](docs/upgrade-0.8.5.md) | No value and no database change; model names in the AI Models lists, and rollback |
 | [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) | What changes by itself (the Restart key, Claude subscription runs, live list sockets), new values, turning on the first rows of the shared live lists, and rollback |
 | [Upgrading from 0.8.2 to 0.8.3](docs/upgrade-0.8.3.md) | Pre-upgrade checks, chart values, one-time changes and rollback |
@@ -51,8 +52,10 @@ The default k8s-service memory limit is 768 Mi. If hundreds of accounts will use
 | [AI and alerts](docs/ai-alerts.md) | MCP server, alert → AI investigation, Alerts inbox, reading traces and alerts, AI analysis evaluation |
 | [Security and audit](docs/security-audit.md) | API keys, access review, dormant account lockout, audit sinks, audit log integrity, session recording |
 | [Input rules](docs/input-rules.md) | What each service accepts from a request and the rule each input is checked against |
+| [Dashboards](docs/dashboards.md) | The dashboards module: Grafana import and export, panels, Explore, AI tools, the query pool, signal links, limits |
 | [Operations features](docs/operations.md) | Policy reports, cluster hygiene check, Argo CD guard, dashboard quick actions, log files, log search, trace links, trusted CAs |
 | [Cluster requirements](docs/cluster-requirements.md) | What the clusters you manage must have (RBAC, metrics-server, Prometheus, OpenCost, etc.) and how to check |
+| [Target stack](docs/target-stack.md) | Connect your cluster the easy way: register from the command line or with the RBAC the window gives you, check the connection, and set up the tools Kubeast reads best |
 | [SSO (OIDC) setup](docs/oidc.md) | Connecting Keycloak, Google, Entra ID or Okta |
 | [Architecture](docs/architecture.md) | Services, container images, resource usage, sizing for many users |
 | [Core and modules](docs/core-and-modules.md) | The core and the four modules (console, dashboards, deploy, ci), the rules between them, what is not there yet |

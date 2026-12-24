@@ -25,13 +25,19 @@ const SECRET_NAMES = new Set([
   'client_secret', 'kubeconfig', 'api_key', 'apikey', 'secret_key', 'private_key', 'access_key', 'key_hash', 'token_hash', 'secret_value', 'tls_key',
 ])
 const MASKED = /^(\*+|<REDACTED[^>]*>|\[REDACTED\])$/i
+// the admin's changes were cut: the answer counts more than it shows
+const cutChanges = (admin: unknown) => {
+  const s = (admin as { summary?: { changes_total?: number; changes_shown?: number } } | undefined)?.summary
+  return (s?.changes_total ?? 0) > (s?.changes_shown ?? 0)
+}
 // Cells a reader's answer has about the reader alone (its grants, what it was refused), which the admin's answer has empty.
-const OWN: { route: RegExp; cell: RegExp; why: string }[] = [
+const OWN: { route: RegExp; cell: RegExp; why: string; when?: (admin: unknown) => boolean }[] = [
   { route: /^\/api\/v1\/auth\/me\?/, cell: /^\$\.(cluster_namespaces|cluster_roles|permissions_matrix)\./, why: "the reader's own grants on each cluster" },
   { route: /^\/api\/v1\/cluster\/features\?/, cell: /^\$\.writeGuardedNamespaces\[\]$/, why: 'the namespaces the reader may not write' },
   { route: /\/logsearch\?/, cell: /^\$\.hiddenNamespace$/, why: "the namespace the reader's search leaves out" },
   { route: /\/resource-graph\?/, cell: /^\$\.forbidden_kinds\[\]$/, why: 'the kinds the reader was refused' },
   { route: /\/timeline\/changes\?/, cell: /^\$\.summary\.not_read\./, why: 'the sources the reader was refused' },
+  { route: /\/timeline\/changes\?/, cell: /^\$\.(changes|config_in_use)\[\]\./, when: cutChanges, why: "optional fields of a change: where the admin's list is cut to the newest 50, that of a reader refused some sources reaches further back" },
   { route: /^\/api\/v1\/cluster\/overview\?/, cell: /^\$\.(refused\[\]|scoped)$/, why: "the counts the reader was refused and the reader's grant limited to namespaces" },
 ]
 // Cells under a secret's name that hold the name of an object, not a value.
@@ -141,7 +147,7 @@ test('a reader\'s answers hold no more fields than the admin\'s and no secret va
       const admins = [...new Set([...cells(ok(before) ? before.json : undefined), ...cells(ok(after) ? after.json : undefined)])]
       // a cell the admin's answer holds more under (null or empty for the reader) holds less, not more
       const held = (c: string) => admins.some((x) => x === c || x.startsWith(`${c}.`) || x.startsWith(`${c}[]`))
-      const extra = [...cells(a.json)].filter((c) => !held(c) && !OWN.some((o) => o.route.test(route) && o.cell.test(c)))
+      const extra = [...cells(a.json)].filter((c) => !held(c) && !OWN.some((o) => o.route.test(route) && o.cell.test(c) && (!o.when || o.when(before.json) || o.when(after.json))))
       if (extra.length) problems.push(`${route} ${who}: ${extra.length} field(s) the admin's answers lack: ${extra.slice(0, 10).join(' ')}`)
     }
   }

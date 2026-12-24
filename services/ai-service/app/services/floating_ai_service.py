@@ -14,7 +14,7 @@ from app.prompts.floating_system_prompt import (
     build_floating_system_prompt,
 )
 from app.services.ai_service import AIService
-from app.services.tool_whitelists import readonly_tool_filter
+from app.services.tool_whitelists import floating_tool_filter
 
 
 FLOATING_TITLE_PREFIX = "[Floating] "
@@ -48,7 +48,7 @@ class FloatingAIService:
                 session_id=session_id,
                 message=message,
                 system_prompt_override=system_prompt,
-                tool_filter=readonly_tool_filter,
+                tool_filter=floating_tool_filter,
                 extra_context_block=extra_context,
                 title_prefix=FLOATING_TITLE_PREFIX,
                 audit_actor=audit_actor,

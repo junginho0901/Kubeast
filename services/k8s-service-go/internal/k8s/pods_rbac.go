@@ -7,6 +7,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 const (
@@ -88,8 +90,8 @@ func (r *podRBACRead) role(ref rbacv1.RoleRef, namespace string) map[string]inte
 	}
 	read := map[string]interface{}{"api_group": ref.APIGroup, "kind": ref.Kind, "name": ref.Name, "rules": podRBACRules(rules)}
 	if err != nil {
-		read["error"] = err.Error()
-		r.errors = append(r.errors, fmt.Sprintf("get %s %s: %v", label, ref.Name, err))
+		read["error"] = response.Public(err)
+		r.errors = append(r.errors, fmt.Sprintf("get %s %s: %s", label, ref.Name, response.Public(err)))
 	}
 	r.roles[key] = read
 	return read
@@ -181,8 +183,8 @@ func (s *Service) GetPodRBAC(ctx context.Context, namespace, name string, includ
 
 	sa, err := client.CoreV1().ServiceAccounts(namespace).Get(ctx, saName, metav1.GetOptions{})
 	if err != nil {
-		result["service_account_error"] = err.Error()
-		read.errors = append(read.errors, fmt.Sprintf("get service account %s: %v", saName, err))
+		result["service_account_error"] = response.Public(err)
+		read.errors = append(read.errors, fmt.Sprintf("get service account %s: %s", saName, response.Public(err)))
 	} else {
 		secrets := make([]string, 0, len(sa.Secrets))
 		for _, secret := range sa.Secrets {
@@ -203,8 +205,8 @@ func (s *Service) GetPodRBAC(ctx context.Context, namespace, name string, includ
 	}
 
 	if roleBindings, err := client.RbacV1().RoleBindings(namespace).List(ctx, metav1.ListOptions{}); err != nil {
-		result["role_bindings_error"] = err.Error()
-		read.errors = append(read.errors, fmt.Sprintf("list role bindings: %v", err))
+		result["role_bindings_error"] = response.Public(err)
+		read.errors = append(read.errors, fmt.Sprintf("list role bindings: %s", response.Public(err)))
 	} else {
 		rows := make([]map[string]interface{}, 0)
 		for i := range roleBindings.Items {
@@ -218,8 +220,8 @@ func (s *Service) GetPodRBAC(ctx context.Context, namespace, name string, includ
 	}
 
 	if clusterRoleBindings, err := client.RbacV1().ClusterRoleBindings().List(ctx, metav1.ListOptions{}); err != nil {
-		result["cluster_role_bindings_error"] = err.Error()
-		read.errors = append(read.errors, fmt.Sprintf("list cluster role bindings: %v", err))
+		result["cluster_role_bindings_error"] = response.Public(err)
+		read.errors = append(read.errors, fmt.Sprintf("list cluster role bindings: %s", response.Public(err)))
 	} else {
 		rows := make([]map[string]interface{}, 0)
 		for i := range clusterRoleBindings.Items {

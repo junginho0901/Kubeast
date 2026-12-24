@@ -78,7 +78,7 @@ In Admin → Access review, five tables show who currently has access and what t
 | Temporary access history | access requests since the last review: requester, cluster, role, duration, reason, approver, decision, end (the newest 5,000; past that the tab says how many there are) | — |
 | Roles | name, system or not, permission list, number of users/bindings using it | `has_admin_permissions`, `sensitive_access`, `unused` |
 
-- `sensitive_access` marks a role that reaches a node's shell, a pod's exec or Secret values (`resource.node.shell`, `resource.pod.exec`, `resource.secret.reveal`, or a wildcard covering one). The admin flags do not count these keys. It is not on the Users tab, because a global role's resource keys are not in the account's token.
+- `sensitive_access` marks a role that reaches a node's shell, a pod's exec or debug container, or Secret values (`resource.node.shell`, `resource.pod.exec`, `resource.pod.debug`, `resource.secret.reveal`, or a wildcard covering one). The admin flags do not count these keys. It is not on the Users tab, because a global role's resource keys are not in the account's token.
 - **CSV** download per tab (UTF-8 BOM, formula injection prevented).
 - Each tab pages its rows as the other lists do: the page is as high as the screen, a page holds the rows that fit (or the 25, 50 or 100 chosen in the footer) and the search looks in every row of the tab.
 - Cards at the top show the accounts with admin permissions (with the global admins among them — a global role carrying `*`, who reaches every cluster), dormant accounts, accounts never signed in, keys about to expire and active temporary grants, plus the **last review and next due date** (`intervalDays` later, flagged when past). The API keys tab counts every key, expired ones too (named beside the count); the "Active API keys" card leaves them out.
@@ -155,7 +155,7 @@ retention:
   auditDays: 90                          # with S3 on, keep in the DB only the period the screen and CSV need
 ```
 
-- **Filter**: the same wildcards as permission patterns (`k8s.*.delete`, `admin.*`) and `results: [failure]`. No filter means everything.
+- **Filter**: the same wildcards as permission patterns (`k8s.*.delete`, `admin.*`) and `results: [failure]`. The results are `success`, `failure` and `unknown` (the outcome was lost, such as a cluster registration whose database answer never came); `failure` takes `unknown` too, so an alert on failures does not miss it. No filter means everything.
 - **Starting point**: `s3` and `file` start from the beginning (the whole existing history), the rest from when they are turned on (change with `startFrom`).
 - **Message size**: a `teams` card is kept under 24 KiB (Teams takes up to 28 KB in one message). A batch whose card would be larger goes out as several cards, and one line that is still too long is cut to 1000 characters. A `pagerduty` event over 512000 bytes (the Events API v2 limit) goes out without the row's `before` and `after` in `custom_details`, with a `note` saying so.
 - **Teams**: the `url` is that of a Teams workflow (in the channel, Workflows → **Send webhook alerts to a channel**, or a flow from the template "Post to a channel when a webhook request is received"), which takes the Adaptive Card the sink sends. An Incoming Webhook address made with an Office 365 connector (`*.webhook.office.com`) no longer takes messages: Microsoft retired those connectors in May 2026.

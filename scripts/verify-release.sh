@@ -60,7 +60,7 @@ ID_EXACT="https://github.com/$REPO/.github/workflows/release.yaml@refs/tags/$TAG
 WF=$REPO/.github/workflows/release.yaml
 SPDX=https://spdx.dev/Document/v2.3
 # The release workflow's images (.github/workflows/release.yaml, the build matrix); ai-service also as <tag>-claude-code.
-IMAGES=(auth-service ai-service k8s-service session-service frontend tool-server model-config-controller-go ai-service:claude-code)
+IMAGES=(auth-service ai-service k8s-service session-service frontend tool-server model-config-controller-go dashboards-service ai-service:claude-code)
 # Another repository's name, for the check that a wrong -R is refused.
 OTHER_REPO=cli/cli
 fail=0

@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 
 // AI chat: a tool call's <details> opens and closes with the sidebar groups' height transition (the closed body is
 // zero high and inert), and the action row (usage, Copy) sits under the answer: closed while the answer comes, opened
@@ -97,6 +98,7 @@ test.describe('AI chat — tool disclosure and the action row', () => {
   })
 
   test('the action row stays closed while the answer comes, then opens and its usage and Copy fade in', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(150_000)
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')

@@ -21,10 +21,25 @@ function kubectlFor(kindName: string) {
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim()
 }
-const kubectl = kubectlFor('kubeast')
+const kubectl = kubectlFor(process.env.KIND_CLUSTER_NAME || 'kubeast')
 
 test.describe('Helm Releases', () => {
   test('list — initial render', async ({ page }) => {
+    // The snapshot is the page of a cluster with no release. A dev cluster keeps releases of earlier work (kubeast-b still
+    // holds victorialogs from 12-08), which move the cards and the rows: the list read is answered without the releases the
+    // cluster already had, so the page shows what this spec makes, which is none. The release contents are not looked at here:
+    // this spec holds the empty page's layout. A first stream (no Last-Event-ID) is sent an ADDED for each release already there
+    // (helm_watch.go), so the stream is answered with no frame, and the browser asks again an hour later.
+    await page.route((u) => u.pathname === '/api/v1/helm/releases/stream', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 3600000\n\n' }))
+    await page.route((u) => u.pathname === '/api/v1/helm/releases', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch()
+      // an answer that is not a JSON list answer goes to the page as it came: a broken read is not hidden
+      const body = res.ok() ? await res.json().catch(() => null) : null
+      if (!body || !Array.isArray(body.items)) return route.fulfill({ response: res })
+      return route.fulfill({ response: res, json: { ...body, items: [] } })
+    })
     await page.goto('/helm/releases')
     await page.waitForLoadState('domcontentloaded')
     await expect(page.locator('h1.text-3xl').first()).toContainText(/helm/i)
@@ -33,6 +48,8 @@ test.describe('Helm Releases', () => {
     await expect(page).toHaveScreenshot('helm-releases-list.png', {
       fullPage: true,
       animations: 'disabled',
+      // the menu lists a group more with a module on (Observability): the page is the picture, not the menu's entries
+      mask: [page.getByTestId('sidebar-nav')],
     })
   })
 

@@ -1,0 +1,92 @@
+{
+  "apiVersion": "kubeast.io/dashboards/v1alpha1",
+  "kind": "Dashboard",
+  "metadata": {"name": "shop-draw-keys", "title": "Shop requests", "tags": ["shop"]},
+  "spec": {
+    "time": {"from": "now-6h", "to": "now"},
+    "links": [
+      {"title": "Runbook", "url": "https://example.com/runbook", "newTab": true},
+      {"title": "Overview", "url": "/dashboards/0b8f4f7e-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "keepTime": true, "includeVars": true},
+      {"title": "Related", "type": "dashboards", "tags": ["kubernetes"], "asDropdown": true, "newTab": true, "keepTime": true, "includeVars": true}
+    ],
+    "variables": [
+      {"name": "pod", "kind": "query", "store": "prometheus", "query": {"fn": "label_values", "expr": "kube_pod_info{namespace=\"shop\"}", "label": "pod"}, "refresh": "timeRange", "multi": true, "includeAll": true, "ext": {"staticOptions": [{"text": "None", "value": "none"}], "staticOptionsOrder": "before"}}
+    ],
+    "ext": {
+      "kubeast.annotations": {"rollouts": true, "events": "warning", "namespace": "shop", "queries": ["kube_deployment_status_replicas_unavailable{namespace=\"shop\"}"]}
+    },
+    "panels": {
+      "requests": {
+        "kind": "timeseries",
+        "title": "Requests by pod",
+        "queries": [
+          {"refId": "A", "store": "prometheus", "expr": "sum by (pod) (rate(http_requests_total{namespace=\"shop\"}[$__rate_interval]))", "legend": "{{pod}}"},
+          {"refId": "B", "store": "prometheus", "expr": "sum(kube_pod_container_resource_limits{namespace=\"shop\",resource=\"cpu\"})", "legend": "limit"}
+        ],
+        "fieldDefaults": {
+          "unit": "reqps",
+          "links": [{"title": "Explore", "url": "/explore?cluster=c1&left=%5B%5D", "newTab": true}]
+        },
+        "overrides": [
+          {"matcher": {"kind": "byName", "value": "limit"}, "set": {"custom.stacking": {"mode": "none"}, "custom.lineStyle": {"fill": "dash"}, "custom.lineWidth": 1, "custom.fillOpacity": 0, "custom.hideFrom": {"legend": true}, "custom.axisPlacement": "right"}},
+          {"matcher": {"kind": "byRefId", "value": "A"}, "set": {"unit": "reqps", "decimals": 1}},
+          {"matcher": {"kind": "byRegexp", "value": "/canary-.*/"}, "set": {"custom.hideFrom": {"viz": true, "legend": false, "tooltip": true}, "displayName": "canary"}}
+        ],
+        "options": {
+          "legend": {"showLegend": true, "displayMode": "table", "placement": "right", "calcs": ["last", "max"], "sortBy": "max", "sortDesc": true},
+          "tooltip": {"mode": "multi", "sort": "desc", "hideZeros": true, "maxWidth": 400, "maxHeight": 300},
+          "timezone": ["utc"]
+        },
+        "ext": {
+          "fieldConfig.defaults.custom": {
+            "drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "lineInterpolation": "smooth", "showPoints": "never", "spanNulls": true,
+            "stacking": {"mode": "normal", "group": "A"}, "axisPlacement": "left", "axisLabel": "requests", "axisSoftMin": 0, "axisGridShow": true,
+            "scaleDistribution": {"type": "linear"}, "thresholdsStyle": {"mode": "line"}, "axisWidth": 60, "axisBorderShow": true, "barWidthFactor": 0.6
+          },
+          "kubeast.tooltip": {"showTotal": true, "showPercent": true},
+          "kubeast.annotations": {"hidden": false}
+        }
+      },
+      "pods": {
+        "kind": "table",
+        "title": "Pods",
+        "queries": [
+          {"refId": "A", "store": "prometheus", "expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=\"shop\"})", "legend": "{{pod}}"}
+        ],
+        "overrides": [
+          {"matcher": {"kind": "byName", "value": "Value"}, "set": {"displayName": "Restarts", "custom.width": 120, "custom.align": "right", "custom.cellOptions": {"type": "color-background"}}},
+          {"matcher": {"kind": "byName", "value": "Time"}, "set": {"custom.hidden": true}}
+        ],
+        "fieldDefaults": {"unit": "short"},
+        "options": {"showHeader": true, "footer": {"show": true, "reducer": ["sum"]}, "pageSize": 20},
+        "ext": {"fieldConfig.defaults.custom": {"filterable": true}}
+      },
+      "memory": {
+        "kind": "stat",
+        "title": "Memory of $pod",
+        "queries": [
+          {"refId": "A", "store": "prometheus", "expr": "sum(container_memory_working_set_bytes{namespace=\"shop\",pod=~\"$pod\"})"}
+        ],
+        "fieldDefaults": {"unit": "bytes", "thresholds": {"mode": "absolute", "steps": [{"color": "state-ok"}, {"value": 1073741824, "color": "state-warn"}, {"value": 2147483648, "color": "state-crit"}]}},
+        "repeat": {"variable": "pod", "direction": "h", "maxPerRow": 4}
+      },
+      "restarts": {
+        "kind": "stat",
+        "title": "Restarts",
+        "queries": [
+          {"refId": "B", "store": "prometheus", "expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=\"shop\"})", "ext": {"sharedFrom": {"panel": "pods", "refId": "A"}}}
+        ],
+        "fieldDefaults": {"unit": "short"}
+      }
+    },
+    "layout": {
+      "auto": {"maxColumns": 4, "columnWidthMode": "standard", "rowHeightMode": "short", "fillScreen": false},
+      "items": [
+        {"panel": "requests", "x": 0, "y": 0, "w": 12, "h": 8},
+        {"panel": "pods", "x": 12, "y": 0, "w": 12, "h": 8},
+        {"panel": "memory", "x": 0, "y": 8, "w": 24, "h": 4},
+        {"panel": "restarts", "x": 0, "y": 12, "w": 6, "h": 4}
+      ]
+    }
+  }
+}

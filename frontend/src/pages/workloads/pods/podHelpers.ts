@@ -2,10 +2,19 @@
 //
 // Status 열과 요약 카드 숫자는 k8s-service 가 계산해 보낸다 (pods_page.go, podrow 의 ListView).
 
+import { failureText } from '@/utils/failureText'
+
 export type SortKey = null | 'name' | 'ready' | 'status' | 'restarts' | 'pod_ip' | 'node_name' | 'age'
 export type SummaryCard = [label: string, value: number | string, boxClass: string, labelClass: string]
 
 export { formatAge } from '@/utils/time'
+
+/** The server's words for a label selector it refused: a 400 that begins "label_selector:". Another 400 (a namespace name) is not the selector's. */
+export function labelSelectorError(err: unknown): string | null {
+  if ((err as { response?: { status?: number } } | null)?.response?.status !== 400) return null
+  const text = failureText(err)
+  return text.startsWith('label_selector') ? text : null
+}
 
 /**
  * A Running pod whose containers are not all ready. kubectl's STATUS says Running there (readiness is the READY

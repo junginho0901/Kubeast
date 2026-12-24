@@ -37,6 +37,9 @@ type End struct {
 	// ServiceAddress: IP is a Service's own cluster IP — the packet was seen before it was sent on to one of
 	// the Service's pods (or, on a reply, before the pod's address was put back).
 	ServiceAddress bool `json:"service_address,omitempty"`
+	// Node is the node the pod runs on, filled in only when the read asked for it (Request.Nodes) and only for a pod
+	// of the reader's namespaces; it is not the node that observed the flow (Flow.Node).
+	Node string `json:"node,omitempty"`
 }
 
 // Policies are the policies that allowed or denied the flow, when the

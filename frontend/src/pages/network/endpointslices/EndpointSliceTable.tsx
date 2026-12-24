@@ -183,7 +183,7 @@ export function EndpointSliceTable({
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedEndpointSlicesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="network/endpointslices" currentPage={currentPage} totalPages={totalPages} total={sortedEndpointSlicesLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

@@ -202,7 +202,7 @@ webhooks:
 `
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('mutatingWebhooks.title', 'MutatingWebhookConfigurations')}</h1>
@@ -327,7 +327,7 @@ webhooks:
               <AdaptiveTableFillerRows count={rowsPerPage - paged.length} columnCount={3} />
           </table>
         </div>
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="cluster/mutating-webhooks" currentPage={currentPage} totalPages={totalPages} total={sorted.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
 
       {createDialogOpen && (

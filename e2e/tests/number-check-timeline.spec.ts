@@ -140,7 +140,7 @@ test.describe('Number check — Timeline', () => {
     const { warnings, total } = cluster()
     await page.goto(`${TIMELINE.path}?cluster=${TIMELINE.cluster}`)
     await page.getByTestId('timeline-namespace').click()
-    await page.getByRole('button', { name: NS, exact: true }).click()
+    await page.getByRole('option', { name: NS, exact: true }).click()
     await expect(page.getByTestId('timeline-events-capped')).toContainText(new RegExp(`500 of the ${total} events|이벤트 ${total}개 중 최신 500개`))
     // the list is a page at a time in a box sized to the screen: the footer counts every item the count names, the
     // rows on screen are the range it says, and the page itself does not scroll

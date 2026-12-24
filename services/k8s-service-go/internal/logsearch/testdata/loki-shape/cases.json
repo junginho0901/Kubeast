@@ -1,0 +1,126 @@
+[
+  {
+    "name": "loki-3.7",
+    "lines": [
+      {
+        "ts": "2026-12-13T11:15:27.339805597Z",
+        "namespace": "ds-seed-b",
+        "pod": "ds-seed-db-0",
+        "container": "ds-seed-db",
+        "line": "ds-seed ds-seed-db SELECT orders ok trace_id=747986cdeec8958ca2913908c64dc090",
+        "traceId": "747986cdeec8958ca2913908c64dc090"
+      },
+      {
+        "ts": "2026-12-13T11:15:27.307805597Z",
+        "namespace": "ds-seed-c",
+        "pod": "ds-seed-db-0",
+        "container": "ds-seed-db",
+        "line": "ds-seed ds-seed-db SELECT orders ok trace_id=09e387a78a1487b87e0b67af4a4dc4e9",
+        "traceId": "09e387a78a1487b87e0b67af4a4dc4e9"
+      },
+      {
+        "ts": "2026-12-13T11:15:27.306805597Z",
+        "namespace": "ds-seed-b",
+        "pod": "ds-seed-db-0",
+        "container": "ds-seed-db",
+        "line": "ds-seed ds-seed-db SELECT orders ok trace_id=c1a78b1ebd423ebd84c1868dfc17a71d",
+        "traceId": "c1a78b1ebd423ebd84c1868dfc17a71d"
+      },
+      {
+        "ts": "2026-12-13T11:15:27.305805597Z",
+        "namespace": "ds-seed-a",
+        "pod": "ds-seed-db-0",
+        "container": "ds-seed-db",
+        "line": "ds-seed ds-seed-db SELECT orders ok trace_id=7ef96b0e06b8a8e364b36ac97249c3e6",
+        "traceId": "7ef96b0e06b8a8e364b36ac97249c3e6"
+      },
+      {
+        "ts": "2026-12-13T11:15:27.297805597Z",
+        "namespace": "ds-seed-b",
+        "pod": "ds-seed-api-0",
+        "container": "ds-seed-api",
+        "line": "ds-seed ds-seed-api POST /pay failed trace_id=747986cdeec8958ca2913908c64dc090",
+        "traceId": "747986cdeec8958ca2913908c64dc090"
+      }
+    ],
+    "fieldSources": {
+      "rows": {
+        "container": "label",
+        "namespace": "label",
+        "pod": "label",
+        "traceId": "metadata"
+      },
+      "parsed": [
+        "trace_id_extracted"
+      ]
+    }
+  },
+  {
+    "name": "pod-in-metadata",
+    "lines": [
+      {
+        "ts": "2026-12-13T11:15:27.297805597Z",
+        "namespace": "shop",
+        "pod": "web-0",
+        "container": "api",
+        "line": "GET / 200",
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    ],
+    "fieldSources": {
+      "rows": {
+        "container": "label",
+        "namespace": "label",
+        "pod": "metadata",
+        "traceId": "metadata"
+      }
+    }
+  },
+  {
+    "name": "parsed",
+    "lines": [
+      {
+        "ts": "2026-12-13T11:15:27.297805597Z",
+        "namespace": "shop",
+        "pod": "web-0",
+        "container": "api",
+        "line": "{\"msg\":\"hi\"}",
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    ],
+    "fieldSources": {
+      "rows": {
+        "container": "label",
+        "namespace": "label",
+        "pod": "label",
+        "traceId": "metadata"
+      },
+      "parsed": [
+        "msg"
+      ]
+    }
+  },
+  {
+    "name": "precedence",
+    "lines": [
+      {
+        "ts": "2026-12-13T11:15:27.297805597Z",
+        "namespace": "shop",
+        "pod": "from-stream",
+        "container": "api",
+        "line": "x"
+      }
+    ],
+    "fieldSources": {
+      "rows": {
+        "container": "label",
+        "namespace": "label"
+      }
+    }
+  },
+  {
+    "name": "empty",
+    "lines": [],
+    "fieldSources": null
+  }
+]

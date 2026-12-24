@@ -32,7 +32,7 @@ PARTS = [p for p in itertools.product((False, True), repeat=3) if p[0] or p[1]] 
 # 981d53f65, before this switch: every set of the other chat switches and its prompt, every set of the rca block's parts and
 # its instruction, as one sha256 each. The chat's sets with anomaly_rank on hold the order rule's sentence on no_baseline
 # (prompts.ANOMALY_NO_BASELINE; bcea6b1a… before it).
-CHAT_BEFORE = "3d5f14ce53163927c25e0e941727cd7ac9fd7d21f0de7cc4d9b6efea7496d994"
+CHAT_BEFORE = "1001c0278ebe666b18163562475a727005e0bab6b0688f43044f444cc6fb075f"
 RCA_BEFORE = "84809f765b2e6512dbb830aac3143e75ad3d4071efe80086f555ff32fa6ce714"
 # What it adds, so a longer text is seen here: every model call of a chat answer or of an investigation sends it.
 CHAT_ADDED = (2401, 3773)  # characters, bytes

@@ -5,6 +5,8 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
+import { CLUSTER as DASH_CLUSTER, bearer, createDashboard, dashboardOf, listByTitle, moduleOff, readDashboard, removeDashboard, stamp } from './dashboards-ui-support'
 
 // H2: a write tool the model picks is never executed straight away. The chat
 // shows an approval card; nothing changes until the user approves, and a
@@ -64,6 +66,7 @@ async function askForScale(page: Page, made: string[]): Promise<void> {
 }
 
 test.describe('AI write tools need approval (H2)', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test.setTimeout(600_000)
 
   test('scale request shows a card, reject leaves replicas, approve applies them', async ({ browser, request }) => {
@@ -149,6 +152,116 @@ test.describe('AI write tools need approval (H2)', () => {
         /* best-effort cleanup */
       }
     }
+  })
+})
+
+// A dashboards patch and a Grafana import change nothing until approved (dashboards_create is in dashboards-builder.spec.ts).
+test.describe('AI dashboard writes need approval', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
+  // Worst case: 2 cards x 3 asks x 240 s = 1,440 s, plus margin.
+  test.setTimeout(1_600_000)
+  let admin = ''
+  let skip = ''
+  const sessions: string[] = []
+  const tag = stamp()
+
+  test.beforeAll(async ({ request }) => {
+    admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
+    skip = await moduleOff(request, admin)
+  })
+
+  test.afterAll(async ({ request }) => {
+    if (admin) for (const d of await listByTitle(request, admin, tag).catch(() => [])) await removeDashboard(request, admin, d.id)
+    for (const id of sessions) await request.delete(`/api/v1/sessions/${id}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, failOnStatusCode: false })
+  })
+
+  test.beforeEach(() => {
+    test.skip(!!skip, skip)
+  })
+
+  async function signIn(page: Page) {
+    await page.goto('/login')
+    await page.locator('input[autocomplete="email"]').first().fill(ADMIN_EMAIL)
+    await page.locator('input[type="password"]').first().fill(ADMIN_PASSWORD)
+    await page.locator('button[type="submit"]').first().click()
+    await page.waitForFunction(() => !document.querySelector('input[autocomplete="email"]'), { timeout: 20_000 })
+  }
+
+  async function askOnce(page: Page, question: string) {
+    await page.goto(`/ai-chat?cluster=${DASH_CLUSTER}`)
+    await page.waitForLoadState('networkidle')
+    const input = page.getByPlaceholder(PLACEHOLDER_RE)
+    await input.fill(question)
+    const created = conversationMade(page)
+    await page.getByRole('button', { name: SEND_RE }).click()
+    sessions.push((await (await created).json()).id as string)
+    await expect(input).toBeDisabled({ timeout: 15_000 })
+    await expect(input).toBeEnabled({ timeout: 240_000 })
+  }
+
+  async function cardOf(page: Page, tool: string, question: string) {
+    const waiting = page.locator(`${CARD}[data-approval-status="pending"]`)
+    for (let attempt = 1; attempt <= 3 && (await waiting.count()) === 0; attempt++) await askOnce(page, question)
+    const card = page.locator(CARD).last()
+    await expect(card, `an approval card for ${tool}`).toBeVisible({ timeout: 10_000 })
+    await expect(card).toContainText(tool)
+    await expect(card).toHaveAttribute('data-approval-status', 'pending')
+    return card
+  }
+
+  test('a patch shows a card, a rejection leaves the dashboard, an approval changes its title', async ({ page, request }) => {
+    const title = `E2E patch ${tag}`
+    const renamed = `E2E patched ${tag}`
+    const made = await createDashboard(request, admin, dashboardOf(`e2e-patch-${tag}`, title, {
+      time: { from: 'now-1h', to: 'now' },
+      panels: { note: { kind: 'text', title: 'Note', options: { mode: 'markdown', content: 'made by the e2e spec' } } },
+      layout: { items: [{ panel: 'note', x: 0, y: 0, w: 12, h: 3 }] },
+    }))
+    const ask = `In the ${DASH_CLUSTER} cluster change the dashboard ${made.id}, now at version ${made.version}, so its title is "${renamed}". Use the dashboards_patch tool with one replace operation on /metadata/title.`
+    await signIn(page)
+
+    const first = await cardOf(page, 'dashboards_patch', ask)
+    expect((await readDashboard(request, admin, made.id)).dashboard.metadata.title, 'nothing changes before approval').toBe(title)
+    // Reject is two steps: the first click opens the reason box, the second confirms (ApprovalCard.tsx)
+    await first.getByTestId('approval-reject').click()
+    await expect(first.getByTestId('approval-reject-reason')).toBeVisible()
+    await first.getByTestId('approval-reject').click()
+    await expect(first).toHaveAttribute('data-approval-status', 'rejected', { timeout: 15_000 })
+    const kept = (await readDashboard(request, admin, made.id)).dashboard.metadata
+    expect(kept.title, 'a rejection changes nothing').toBe(title)
+    expect(kept.version).toBe(made.version)
+
+    const second = await cardOf(page, 'dashboards_patch', ask)
+    await second.getByRole('button', { name: /승인|approve/i }).click()
+    await expect(second).toHaveAttribute('data-approval-status', /executed|failed/, { timeout: 90_000 })
+    await expect(second).toHaveAttribute('data-approval-status', 'executed')
+    const after = (await readDashboard(request, admin, made.id)).dashboard.metadata
+    expect(after.title).toBe(renamed)
+    expect(after.version).toBe(made.version + 1)
+  })
+
+  test('a Grafana import shows a card, a rejection saves nothing, an approval saves the dashboard', async ({ page, request }) => {
+    const title = `E2E import ${tag}`
+    const grafana = { title, schemaVersion: 39, panels: [{ id: 1, type: 'stat', title: 'Targets up', gridPos: { h: 4, w: 6, x: 0, y: 0 }, targets: [{ refId: 'A', expr: 'count(up)' }] }] }
+    const ask = `In the ${DASH_CLUSTER} cluster import this Grafana dashboard with the dashboards_import_grafana tool, unchanged: ${JSON.stringify(grafana)}`
+    const saved = async () => (await listByTitle(request, admin, tag)).filter((d) => d.title === title)
+    expect(await saved()).toHaveLength(0)
+    await signIn(page)
+
+    const first = await cardOf(page, 'dashboards_import_grafana', ask)
+    expect(await saved(), 'nothing is saved before approval').toHaveLength(0)
+    // Reject is two steps: the first click opens the reason box, the second confirms (ApprovalCard.tsx)
+    await first.getByTestId('approval-reject').click()
+    await expect(first.getByTestId('approval-reject-reason')).toBeVisible()
+    await first.getByTestId('approval-reject').click()
+    await expect(first).toHaveAttribute('data-approval-status', 'rejected', { timeout: 15_000 })
+    expect(await saved(), 'a rejection saves nothing').toHaveLength(0)
+
+    const second = await cardOf(page, 'dashboards_import_grafana', ask)
+    await second.getByRole('button', { name: /승인|approve/i }).click()
+    await expect(second).toHaveAttribute('data-approval-status', /executed|failed/, { timeout: 90_000 })
+    await expect(second).toHaveAttribute('data-approval-status', 'executed')
+    expect(await saved()).toHaveLength(1)
   })
 })
 

@@ -1,7 +1,10 @@
 package handler
 
 import (
+	"context"
 	"net/http"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
@@ -15,11 +18,16 @@ import (
 // with_endpoints = the Services with no ready endpoint, for the AI tool (AI_QUIET_CHANGES in tool-server); with_discovery =
 // the Services' wiring, each issue's timing and, in a named namespace, what changed near it, for the AI tool
 // (AI_CAUSE_DISCOVERY in tool-server); with_shape = what the AI tool's answer shape reads (AI_CAUSE_MODE in tool-server):
-// each pod row's owner, the support of a TargetPortNotExposed row and namespaces_created.
+// each pod row's owner, the support of a TargetPortNotExposed row and namespaces_created. shared = the dashboard's issues
+// panel, which takes one read made for everyone who may list what the check reads (sharedForAll), kept 30 s; with
+// features.issuesWider the check reads further lists by each person's own rights, so the panel takes each person's own read.
 func (h *Handler) GetClusterIssues(w http.ResponseWriter, r *http.Request) {
 	window := queryParamInt(r, "window", h.cfg.IssuesEventWindowMinutes)
 	if window < 1 || window > 7*24*60 {
 		window = h.cfg.IssuesEventWindowMinutes
+	}
+	if queryParamBool(r, "shared", false) && !k8s.IssuesWiderOn() && onlyParams(r, "cluster", "namespace", "shared") && h.sharedIssues(w, r, window) {
+		return
 	}
 	onset, symptomStart, err := onsetOf(r, time.Now())
 	if err != nil {
@@ -58,4 +66,28 @@ func (h *Handler) GetClusterIssues(w http.ResponseWriter, r *http.Request) {
 		answer["namespaces_created"] = shape.Created
 	}
 	response.JSON(w, http.StatusOK, answer)
+}
+
+// sharedIssues is the plain issue check through sharedForAll. A check that could not read one of its lists is not whole.
+func (h *Handler) sharedIssues(w http.ResponseWriter, r *http.Request, window int) bool {
+	namespace := r.URL.Query().Get("namespace")
+	lists := []listNeeded{{"", "nodes", ""}}
+	for _, l := range [][2]string{
+		{"", "pods"}, {"", "events"}, {"", "persistentvolumeclaims"}, {"apps", "deployments"}, {"apps", "statefulsets"},
+		{"apps", "daemonsets"}, {"batch", "jobs"}, {"batch", "cronjobs"}, {"autoscaling", "horizontalpodautoscalers"},
+	} {
+		lists = append(lists, listNeeded{l[0], l[1], namespace})
+	}
+	return h.sharedForAll(w, r, "issues|"+namespace+"|"+strconv.Itoa(window), lists, func(ctx context.Context) (any, bool, error) {
+		issues, err := h.svc.CollectIssues(ctx, k8s.IssuesOptions{Window: time.Duration(window) * time.Minute, Namespace: namespace})
+		if err != nil {
+			return nil, false, err
+		}
+		whole := !slices.ContainsFunc(issues, func(i k8s.Issue) bool { return i.Kind == "Collector" })
+		return map[string]interface{}{
+			"window_minutes": window,
+			"generated_at":   time.Now().UTC().Format(time.RFC3339),
+			"issues":         issues,
+		}, whole, nil
+	})
 }

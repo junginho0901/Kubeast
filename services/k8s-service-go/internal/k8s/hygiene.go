@@ -22,6 +22,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/kubernetes"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // Cluster hygiene report: configuration risks read from the API as the
@@ -229,7 +231,7 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 	ok := func(what string, err error) bool {
 		if err != nil {
 			in.Failed[what] = true
-			in.Collectors = append(in.Collectors, HygieneCollector{What: what, Error: err.Error()})
+			in.Collectors = append(in.Collectors, HygieneCollector{What: what, Error: response.Public(err)})
 			return false
 		}
 		return true

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/netflows"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/nfm"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/nodeshells"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/recording"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/streamcap"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
@@ -71,6 +73,8 @@ type Handler struct {
 	tracing tracing.Config
 	// traceStore reads the trace store (nil: trace reads off).
 	traceStore *traces.Store
+	// profileStore reads the profile store (nil: profile reads off).
+	profileStore *profiles.Store
 	// netflows reads Hubble Relays (nil: network flows off).
 	netflows *netflows.Store
 	// netflowsCanI asks the cluster about the Relay's services/proxy,
@@ -102,6 +106,8 @@ type Handler struct {
 	logSearchCanI func(ctx context.Context, namespace string) (bool, error)
 	// sharedReads is one run at a time of each read Shared wraps.
 	sharedReads flight.Group[*sharedAnswer]
+	// keptReads is one run at a time of each read sharedForAll keeps.
+	keptReads flight.Group[forAllAnswer]
 	// sharedLists is one run at a time of each list read SharedList wraps; listReads says which (nil: none, as with
 	// features.sharedWatch.listReads off).
 	sharedLists flight.Group[*sharedAnswer]
@@ -153,6 +159,14 @@ func New(svc *k8s.Service, cfg config.Config, auditStore audit.Writer) *Handler 
 		streamCaps: streamcap.NewWithServerCap(cfg.MaxTerminalsPerAccount, cfg.MaxFollowedLogsPerAccount, cfg.MaxStreamsPerServer),
 	}
 }
+
+// ModuleOn says whether the module (besides console) is on (chart modules.<name>.enabled): a route or a parameter only
+// that module's screens use is served only while it is.
+func (h *Handler) ModuleOn(name string) bool { return slices.Contains(h.cfg.ModulesEnabled(), name) }
+
+// SetModulesOn sets the modules on besides console, as MODULES_ON does (the routes' tests build a Handler without a
+// configuration).
+func (h *Handler) SetModulesOn(names ...string) { h.cfg.ModulesOn = names }
 
 // requirePermission checks that the authenticated user has the given GLOBAL
 // permission (the "*" matrix entry) — use it for cluster-agnostic admin.*
@@ -253,6 +267,9 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 		response.Error(w, status, auth.ErrNoPerson.Error())
 		return
 	}
+	if errors.Is(err, k8s.ErrReadRoom) {
+		w.Header().Set("Retry-After", retryAfterBusy)
+	}
 	response.Error(w, status, response.Public(err))
 }
 
@@ -261,12 +278,15 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 // checks below only apply to errors that carry no status, such as helm or
 // registry failures.
 func statusForError(err error) int {
+	var costCheck *k8s.CostCheckError
 	switch {
 	case errors.Is(err, k8s.ErrBadInput):
 		// the caller's own text, whatever words it holds ("forbidden" in a kind's name is not a refusal)
 		return http.StatusBadRequest
 	case errors.Is(err, auth.ErrNoPerson):
 		return http.StatusInternalServerError
+	case errors.As(err, &costCheck):
+		return costCheck.Status
 	case errors.Is(err, k8s.ErrNoUser), apierrors.IsUnauthorized(err):
 		return http.StatusUnauthorized
 	case apierrors.IsForbidden(err):
@@ -281,8 +301,15 @@ func statusForError(err error) int {
 		return http.StatusServiceUnavailable
 	case errors.Is(err, k8s.ErrPrometheusNotServed), errors.Is(err, k8s.ErrMetricsNotServed):
 		return http.StatusNotFound
+	case errors.Is(err, cluster.ErrSharedStoreNoValue):
+		// the registration of the cluster is what must change, not the request
+		return http.StatusConflict
 	case errors.Is(err, k8s.ErrBadSelector), errors.Is(err, k8s.ErrBadQuery):
 		return http.StatusBadRequest
+	case errors.Is(err, k8s.ErrReadRoom):
+		return http.StatusServiceUnavailable
+	case errors.Is(err, k8s.ErrTooManySamples), errors.Is(err, k8s.ErrQueryLimit):
+		return http.StatusUnprocessableEntity
 	case errors.Is(err, k8s.ErrPrometheusUpstream), errors.Is(err, k8s.ErrCostUpstream):
 		// The metrics or cost store answered with an error (or not at all): not this service's fault. A call to it that
 		// ran out of time is a 504, as a timeout of the other stores is.

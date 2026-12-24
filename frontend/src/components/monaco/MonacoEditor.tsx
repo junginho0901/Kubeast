@@ -9,6 +9,7 @@ import editorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker'
 import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker'
 import { loader } from '@monaco-editor/react'
+import { HC_THEME, HC_THEME_DATA } from './highContrastTheme'
 
 self.MonacoEnvironment = {
   getWorker(_workerId: string, label: string) {
@@ -19,5 +20,8 @@ self.MonacoEnvironment = {
 }
 
 loader.config({ monaco })
+
+// the High contrast colour mode's editor theme (CodeEditor picks it)
+monaco.editor.defineTheme(HC_THEME, { ...HC_THEME_DATA, rules: [...HC_THEME_DATA.rules] })
 
 export { default } from '@monaco-editor/react'

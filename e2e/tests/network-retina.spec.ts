@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // Recent flows and the Resource Graph's traffic lines from Microsoft Retina's Hubble control plane, on the kind
 // cluster that scripts/kind-retina.sh up registers (kubeast-retina: kindnet, Retina with deploy/kind/retina-values.yaml,
@@ -34,7 +35,7 @@ type Line = { from: End; to: End; allowed: number; dropped: number; ports?: { pr
 type FlowEnd = { namespace?: string; pod?: string; workload?: { kind: string; name: string }; ip?: string; service?: string; service_address?: boolean }
 type Group = { source: FlowEnd; destination: FlowEnd; count: number }
 const endText = (e: End) => (e.namespace && e.name ? `${e.namespace}/${e.name}` : e.unnamed ? 'not named' : e.namespace || e.outside || 'unknown')
-const key = (l: Line) => `${endText(l.from)} → ${endText(l.to)}`
+const key = (l: Line) => `${endText(l.from)} → ${l.to.kind === 'Service' ? 'Service ' : ''}${endText(l.to)}`
 
 test.describe('Recent flows and traffic lines from Retina', () => {
   test.describe.configure({ mode: 'serial' })
@@ -71,7 +72,7 @@ test.describe('Recent flows and traffic lines from Retina', () => {
   })
 
   test('a Deployment’s recent flows: its pods by name, with the workloads the cluster runs', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Retina cluster with network flows (scripts/kind-retina.sh up)`)
+    skipUnlessKit('E2E_RETINA', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Retina cluster with network flows (scripts/kind-retina.sh up)`)
     const body = await get(request, `/api/v1/cluster/namespaces/${NS}/networkflows`, { kind: 'Deployment', name: 'web', since: '5m' })
     const groups = body.groups as Group[]
     // Retina's flows name no workload, so the Relay is asked for web's pods by name as well
@@ -86,7 +87,7 @@ test.describe('Recent flows and traffic lines from Retina', () => {
   })
 
   test('a connection to a Service is one line, counted where it arrives', async ({ request }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Retina cluster with network flows (scripts/kind-retina.sh up)`)
+    skipUnlessKit('E2E_RETINA', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Retina cluster with network flows (scripts/kind-retina.sh up)`)
     // the namespace's flows: client sends to the Service's own address, which Kubeast marks
     const flows = await get(request, `/api/v1/cluster/namespaces/${NS}/networkflows`, { since: '5m' })
     const webIP = kubectl!(`-n ${NS} get svc web -o jsonpath={.spec.clusterIP}`)
@@ -98,12 +99,22 @@ test.describe('Recent flows and traffic lines from Retina', () => {
     const byKey = new Map(lines.map((l) => [key(l), l]))
     expect(byKey.get(`${NS}/client → ${NS}/web`), [...byKey.keys()].join('; ')).toMatchObject({ from: { kind: 'Deployment' }, to: { kind: 'Deployment' }, ports: [{ protocol: 'TCP', port: 80 }] })
     expect(lines.filter((l) => l.to.outside), [...byKey.keys()].join('; ')).toEqual([])
-    const workloads = new Set([NS, 'kube-system'].flatMap((ns) => kubectl!(`-n ${ns} get deploy,ds,sts -o name`).split('\n').map((n) => `${ns}/${n.split('/')[1]}`)))
-    for (const l of lines) for (const e of [l.from, l.to]) if (e.namespace && e.name) expect(workloads, endText(e)).toContain(endText(e))
+    // a packet dropped on its way to a Service (a pod's first DNS question while the node's policies are being set) ends at
+    // the Service; an allowed one counts where it arrives
+    const services = JSON.parse(kubectl!('get svc -A -o json')).items.map((s: { metadata: { namespace: string; name: string } }) => `${s.metadata.namespace}/${s.metadata.name}`)
+    const toServices = lines.filter((l) => l.to.kind === 'Service')
+    for (const l of toServices) {
+      expect(l, key(l)).toMatchObject({ allowed: 0, dropped: expect.any(Number) })
+      expect(services).toContain(endText(l.to))
+    }
+    // every namespace a line ends in (Prometheus in monitoring scrapes the pods, so it has lines too)
+    const ends = new Set([NS, 'kube-system', ...lines.flatMap((l) => [l.from, l.to]).filter((e) => e.namespace && e.kind !== 'Service').map((e) => e.namespace as string)])
+    const workloads = new Set([...ends].flatMap((ns) => kubectl!(`-n ${ns} get deploy,ds,sts -o name`).split('\n').map((n) => `${ns}/${n.split('/')[1]}`)))
+    for (const l of lines) for (const e of [l.from, l.to]) if (e.namespace && e.name && e.kind !== 'Service') expect(workloads, endText(e)).toContain(endText(e))
   })
 
   test('the metric lines name the pods’ workloads and are what the cluster’s Prometheus counts', async ({ request }) => {
-    test.skip(!podMetrics, `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble TCP metric with pod labels (scripts/kind-retina.sh up)`)
+    skipUnlessKit('E2E_RETINA', podMetrics ? '' : `cluster ${CLUSTER} is not registered in Kubeast or has no Hubble TCP metric with pod labels (scripts/kind-retina.sh up)`)
     const body = await get(request, '/api/v1/cluster/networktraffic', { namespaces: NS, source: 'metrics', range: '1h' })
     expect(body).toMatchObject({ available: true, source: 'metrics', style: 'labels' })
     // the SYNs leaving towards the Service's address name no destination: not drawn, and said so
@@ -132,7 +143,7 @@ test.describe('Recent flows and traffic lines from Retina', () => {
   })
 
   test('the graph draws the line between the Deployments', async ({ page }) => {
-    test.skip(!ready, `cluster ${CLUSTER} is not registered in Kubeast or is no Retina cluster with network flows (scripts/kind-retina.sh up)`)
+    skipUnlessKit('E2E_RETINA', ready ? '' : `cluster ${CLUSTER} is not registered in Kubeast or is no Retina cluster with network flows (scripts/kind-retina.sh up)`)
     await page.goto(`/cluster/resource-graph?cluster=${CLUSTER}&namespace=${NS}`)
     await page.getByTestId('graph-view-traffic').click({ timeout: 20_000 })
     await expect(page.locator(`[aria-label="${NS}/client → ${NS}/web (TCP 80)"]`)).toHaveCount(1, { timeout: 30_000 })

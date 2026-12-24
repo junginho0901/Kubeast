@@ -1,15 +1,20 @@
 {{- /* One Deployment (SERVER_ROLE all) or, with streams.enabled, two of the same image: k8s-service (api) and
-       k8s-service-stream (stream), which serves the terminals and followed logs and drains them when replaced. */}}
-{{- range $role := ternary (list "api" "stream") (list "all") $.Values.streams.enabled }}
-{{- $name := ternary "k8s-service-stream" "k8s-service" (eq $role "stream") }}
+       k8s-service-stream (stream), which serves the terminals and followed logs and drains them when replaced. With
+       the dashboards module's query pool (kubeast.queryPool) one more, k8s-service-query (query), which serves only the
+       dashboards' Prometheus and log store reads (templates/modules/dashboards-query.yaml has its Service). */}}
+{{- $pool := include "kubeast.queryPool" $ | fromYaml }}
+{{- range $role := concat (ternary (list "api" "stream") (list "all") $.Values.streams.enabled) (ternary (list "query") (list) (not (empty $pool))) }}
+{{- $name := get (dict "stream" "k8s-service-stream" "query" "k8s-service-query") $role | default "k8s-service" }}
+{{- $query := eq $role "query" }}
+{{- /* $api: not the stream server — the query server too, but for its replicas, resources and the stores it serves no route of */}}
 {{- $api := ne $role "stream" }}
-{{- $streams := ne $role "api" }}
+{{- $streams := has $role (list "all" "stream") }}
 {{- /* the store credentials and Hubble / NFM secrets only where their routes are served; the recording spool where terminals open */}}
-{{- $nfTLS := and $api $.Values.features.networkFlows.enabled $.Values.features.networkFlows.tls.existingSecret }}
-{{- $nfm := and $api $.Values.features.networkFlowMonitor.enabled $.Values.features.networkFlowMonitor.existingSecret }}
-{{- $recording := and $.Values.sessionRecording.enabled (or $streams $.Values.sessionRecording.secret) }}
+{{- $nfTLS := and $api (not $query) $.Values.features.networkFlows.enabled $.Values.features.networkFlows.tls.existingSecret }}
+{{- $nfm := and $api (not $query) $.Values.features.networkFlowMonitor.enabled $.Values.features.networkFlowMonitor.existingSecret }}
+{{- $recording := and $.Values.sessionRecording.enabled (or $streams (and (not $query) $.Values.sessionRecording.secret)) }}
 ---
-# --- K8s Service{{ if eq $role "stream" }} (terminals and followed logs){{ end }} ---
+# --- K8s Service{{ if eq $role "stream" }} (terminals and followed logs){{ end }}{{ if $query }} (the dashboards' query pool){{ end }} ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,7 +23,12 @@ metadata:
     app: {{ $name }}
     {{- include "kubeast.labels" $ | nindent 4 }}
 spec:
-  {{- if $api }}
+  {{- if $query }}
+  {{- if not $pool.autoscaling.enabled }}
+  replicas: {{ include "kubeast.number" $pool.replicas }}
+  {{- end }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  {{- else if $api }}
   {{- include "kubeast.replicas" (dict "root" $ "key" "k8sService") | nindent 2 }}
   {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
   {{- else }}
@@ -60,7 +70,14 @@ spec:
           image: "{{ $.Values.images.k8sService }}:{{ $.Values.global.imageTag }}"
           imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
           {{- include "kubeast.containerSecurityContext" $ | nindent 10 }}
+          {{- if $query }}
+          {{- with $pool.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- else }}
           {{- include "kubeast.resources" (dict "root" $ "key" (ternary "k8sService" "k8sServiceStream" $api)) | nindent 10 }}
+          {{- end }}
           ports:
             - containerPort: 8002
           envFrom:
@@ -73,34 +90,79 @@ spec:
             - name: SERVER_ROLE
               value: {{ $role | quote }}
             {{- end }}
+            {{- if $query }}
+            # the query pool: its own database pool and each person's reads a minute, and off the stores it serves no
+            # route of, so it reads none of their files
+            - name: DB_POOL_MAX_K8S
+              value: {{ dig "k8sServiceQuery" "maxConns" 3 ($.Values.postgresql.pool | default dict) | int64 | quote }}
+            - name: QUERY_POOL_PER_PERSON_PER_MINUTE
+              value: {{ $pool.perPersonPerMinute | int64 | quote }}
+            - name: QUERY_POOL_STORE_TIMEOUT_SECONDS
+              value: {{ $pool.storeTimeoutSeconds | default (include "kubeast.queryPoolStoreTimeoutCeiling" $) | int64 | quote }}
+            - name: QUERY_POOL_MAX_RANGE_STEPS
+              value: {{ $pool.maxRangeSteps | default 11000 | int64 | quote }}
+            - name: QUERY_POOL_SLOW_SECONDS
+              value: {{ $pool.slowReadSeconds | default 5 | int64 | quote }}
+            {{- if $pool.namespaceScope }}
+            - name: QUERY_POOL_NAMESPACE_SCOPE
+              value: "true"
+            - name: PROMETHEUS_NAMESPACE_LABEL
+              value: {{ $.Values.features.prometheus.namespaceLabel | default "namespace" | quote }}
+            {{- with $pool.exportedNamespaceLabel }}
+            - name: PROMETHEUS_EXPORTED_NAMESPACE_LABEL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if $pool.logReadsPerMinute }}
+            - name: QUERY_POOL_LOG_READS_PER_MINUTE
+              value: {{ $pool.logReadsPerMinute | int64 | quote }}
+            {{- end }}
+            {{- if $pool.logAuditWindowMinutes }}
+            - name: QUERY_POOL_LOG_AUDIT_WINDOW_MINUTES
+              value: {{ $pool.logAuditWindowMinutes | int64 | quote }}
+            {{- end }}
+            {{- if or $pool.logReadsPerMinute $pool.logAuditWindowMinutes }}
+            # where a log read's ?dashboard= is asked whether the person may read it: only such a read takes the two above
+            - name: DASHBOARDS_SERVICE_URL
+              value: "http://dashboards-service:8010"
+            {{- end }}
+            {{- with $pool.signalLinks }}
+            - name: SIGNAL_LINKS
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- range $off := list "SESSION_RECORDING_ENABLED" "NETWORK_FLOWS_ENABLED" "NETWORK_FLOW_MONITOR_ENABLED" "ALERT_STORE_ENABLED" }}
+            - name: {{ $off }}
+              value: "false"
+            {{- end }}
+            {{- end }}
             {{- if $streams }}
             - name: STREAM_DRAIN_SECONDS
               value: {{ $.Values.streams.drainSeconds | int | quote }}
             {{- end }}
             - name: MC_MAX_CLUSTERS
-              value: "{{ $.Values.multicluster.maxClusters }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.maxClusters }}"
             - name: MC_HEALTHCHECK_INTERVAL_SEC
-              value: "{{ $.Values.multicluster.healthcheckIntervalSec }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.healthcheckIntervalSec }}"
             - name: MC_QUERY_CACHE_TTL_SEC
-              value: "{{ $.Values.multicluster.queryCacheTTLSec }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.queryCacheTTLSec }}"
             - name: MC_RATE_LIMIT_QPS
-              value: "{{ $.Values.multicluster.rateLimitQPS }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.rateLimitQPS }}"
             - name: MC_RATE_LIMIT_BURST
-              value: "{{ $.Values.multicluster.rateLimitBurst }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.rateLimitBurst }}"
             - name: MC_BREAKER_CONSECUTIVE_FAILS
-              value: "{{ $.Values.multicluster.breakerConsecutiveFails }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.breakerConsecutiveFails }}"
             - name: MC_BREAKER_OPEN_SEC
-              value: "{{ $.Values.multicluster.breakerOpenSec }}"
+              value: "{{ include "kubeast.number" $.Values.multicluster.breakerOpenSec }}"
             - name: MC_CLUSTER_HEADER_WAIT_SEC
-              value: {{ dig "clusterHeaderWaitSec" 20 $.Values.multicluster | quote }}
+              value: {{ include "kubeast.quoteNumber" (dig "clusterHeaderWaitSec" 20 $.Values.multicluster) }}
             - name: MC_CLIENT_QPS
-              value: "{{ $.Values.multicluster.clientQPS | default 100 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.clientQPS | default 100) }}"
             - name: MC_CLIENT_BURST
-              value: "{{ $.Values.multicluster.clientBurst | default 200 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.clientBurst | default 200) }}"
             - name: MC_REVIEW_QPS
-              value: "{{ $.Values.multicluster.reviewQPS | default 0 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.reviewQPS | default 0) }}"
             - name: MC_REVIEW_BURST
-              value: "{{ $.Values.multicluster.reviewBurst | default 0 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.reviewBurst | default 0) }}"
             - name: SHARED_READ_CHECKS
               value: {{ dig "sharedReadChecks" "enabled" false $.Values.auth.impersonation | quote }}
             - name: SHARED_READ_CHECKS_EXCLUDE_CLUSTERS
@@ -126,27 +188,28 @@ spec:
               value: {{ dig "sharedWatch" "firstRowsCheck" false $.Values.features | quote }}
             {{- end }}
             - name: WS_MAX_SUBSCRIPTIONS
-              value: "{{ $.Values.multicluster.wsMaxSubscriptions | default 2000 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.wsMaxSubscriptions | default 2000) }}"
             - name: WS_MAX_SUBSCRIPTIONS_PER_CONN
-              value: "{{ $.Values.multicluster.wsMaxSubscriptionsPerConn | default 50 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.wsMaxSubscriptionsPerConn | default 50) }}"
             - name: MAX_TERMINALS_PER_ACCOUNT
-              value: {{ dig "maxTerminalsPerAccount" 20 $.Values.multicluster | quote }}
+              value: {{ include "kubeast.quoteNumber" (dig "maxTerminalsPerAccount" 20 $.Values.multicluster) }}
             - name: MAX_FOLLOWED_LOGS_PER_ACCOUNT
-              value: {{ dig "maxFollowedLogsPerAccount" 20 $.Values.multicluster | quote }}
+              value: {{ include "kubeast.quoteNumber" (dig "maxFollowedLogsPerAccount" 20 $.Values.multicluster) }}
             - name: MAX_STREAMS_PER_SERVER
-              value: {{ dig "maxStreamsPerServer" 443 $.Values.multicluster | quote }}
+              value: {{ include "kubeast.quoteNumber" (dig "maxStreamsPerServer" 443 $.Values.multicluster) }}
             - name: WS_WATCH_START_CONCURRENCY
-              value: "{{ $.Values.multicluster.wsWatchStartConcurrency | default 16 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.wsWatchStartConcurrency | default 16) }}"
             - name: WS_WATCH_OPENING_CONCURRENCY
-              value: "{{ $.Values.multicluster.wsWatchOpeningConcurrency | default 8 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.wsWatchOpeningConcurrency | default 8) }}"
             - name: WS_WATCH_STREAM_WINDOW_KIB
-              value: "{{ $.Values.multicluster.wsWatchStreamWindowKiB | default 1024 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.wsWatchStreamWindowKiB | default 1024) }}"
             - name: BIG_READ_CONCURRENCY
-              value: "{{ $.Values.multicluster.bigReadConcurrency | default 2 }}"
+              value: "{{ include "kubeast.number" ($.Values.multicluster.bigReadConcurrency | default 2) }}"
             - name: EVENT_LIST_CONCURRENCY
-              value: "{{ $.Values.multicluster.eventListConcurrency | default 4 }}"
-            {{- /* Only the keys of the main Secret this server reads, not the whole Secret; the proxy ones when it holds them */}}
-            {{- range $key := list "DATABASE_URL" "INTERNAL_API_TOKEN" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY" }}
+              value: "{{ include "kubeast.number" ($.Values.multicluster.eventListConcurrency | default 4) }}"
+            {{- /* Only the keys of the main Secret this server reads, not the whole Secret; the proxy ones when it holds them.
+                   The query pool serves no /internal route: no service token. */}}
+            {{- range $key := without (list "DATABASE_URL" "INTERNAL_API_TOKEN" "HTTP_PROXY" "HTTPS_PROXY" "NO_PROXY") (ternary "INTERNAL_API_TOKEN" "" $query) }}
             - name: {{ $key }}
               valueFrom:
                 secretKeyRef:
@@ -201,7 +264,16 @@ spec:
                   key: authorization
             {{- end }}
             {{- end }}
-            {{- if $.Values.features.alertStore.enabled }}
+            {{- if and (eq (toString (dig "dashboards" "enabled" false ($.Values.modules | default dict))) "true") $.Values.features.profileStore.enabled }}
+            {{- with $.Values.features.profileStore.auth.existingSecret }}
+            - name: PROFILE_STORE_AUTH_HEADER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: authorization
+            {{- end }}
+            {{- end }}
+            {{- if and $.Values.features.alertStore.enabled (not $query) }}
             {{- with $.Values.features.alertStore.auth.existingSecret }}
             - name: ALERT_STORE_AUTH_HEADER
               valueFrom:

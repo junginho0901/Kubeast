@@ -1,0 +1,323 @@
+{{- /*
+The dashboards module's query pool (modules.dashboards.queryPool, kubeast.queryPool): the Service behind the gateway's
+/api/v1/obs/ (files/modules/dashboards.yaml), and with the pool on its NetworkPolicies, PodDisruptionBudget and HPA. Its
+Deployment, k8s-service-query, is the role query of templates/deployment-k8s-service.yaml, so it runs k8s-service's
+image with k8s-service's settings. With the module on and the pool off the Service selects k8s-service's pods, which
+serve the same reads under the same paths: the location stays, and the dashboards read where the console reads.
+*/}}
+{{- if eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true" }}
+{{- $pool := include "kubeast.queryPool" . | fromYaml }}
+---
+# --- the dashboards' query pool (modules.dashboards.queryPool{{ if not $pool }}, off: k8s-service's pods{{ end }}) ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-service-query
+  labels:
+    {{- if $pool }}
+    kubeast.io/metrics: "true"
+    {{- end }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  ports:
+    - name: http
+      port: 8002
+      targetPort: 8002
+  selector:
+    app: {{ ternary "k8s-service-query" "k8s-service" (not (empty $pool)) }}
+{{- if $pool }}
+{{- if $pool.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: k8s-service-query
+  labels:
+    app: k8s-service-query
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: k8s-service-query
+  minReplicas: {{ int $pool.autoscaling.minReplicas }}
+  maxReplicas: {{ int $pool.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ int $pool.autoscaling.targetCPUUtilizationPercentage }}
+  {{- with $pool.autoscaling.behavior }}
+  behavior:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- $least := int (ternary $pool.autoscaling.minReplicas $pool.replicas $pool.autoscaling.enabled) }}
+{{- if and .Values.pdb.enabled (gt $least 1) }}
+---
+# as templates/pdb.yaml gives the other Deployments of more than one pod
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: k8s-service-query
+  labels:
+    app: k8s-service-query
+    {{- include "kubeast.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ int .Values.pdb.maxUnavailable }}
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app: k8s-service-query
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# k8s-service-query: the gateway in; out to the database (audit), Redis (cache, cluster notices), auth-service (JWKS,
+# token versions, sessions), the clusters' API servers and the metrics, log and trace stores — k8s-service's egress
+# without the alert and flow stores and the recording store, whose routes it does not serve.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-k8s-service-query
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: k8s-service-query
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gateway
+      ports:
+        - protocol: TCP
+          port: 8002
+  egress:
+{{- include "kubeast.np.postgresEgress" . }}
+{{- if .Values.redis.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+{{- end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: auth-service
+      ports:
+        - protocol: TCP
+          port: 8004
+    {{- if or $pool.logReadsPerMinute $pool.logAuditWindowMinutes }}
+    # dashboards-service: whether a log read's dashboard is one the person may read
+    - to:
+        - podSelector:
+            matchLabels:
+              app: dashboards-service
+      ports:
+        - protocol: TCP
+          port: 8010
+    {{- end }}
+    # kube-apiserver, as k8s-service reaches it (a Prometheus or log store Service is read through it)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+    {{- with .Values.networkPolicy.apiserverCIDR }}
+    - to:
+        - ipBlock:
+            cidr: {{ . }}
+    {{- end }}
+    {{- range .Values.features.prometheus.egressCIDRs }}
+    # external Prometheus store (features.prometheus.egressCIDRs)
+    - to:
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+      ports:
+        - protocol: TCP
+          port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
+    {{- end }}
+    {{- if .Values.features.logSearch.enabled }}
+    {{- range .Values.features.logSearch.egressCIDRs }}
+    # log store (features.logSearch.egressCIDRs)
+    - to:
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+      ports:
+        - protocol: TCP
+          port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
+    {{- end }}
+    {{- end }}
+    {{- if .Values.features.traceStore.enabled }}
+    {{- range .Values.features.traceStore.egressCIDRs }}
+    # trace store (features.traceStore.egressCIDRs)
+    - to:
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+      ports:
+        - protocol: TCP
+          port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
+    {{- end }}
+    {{- end }}
+    {{- if and (eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true") .Values.features.profileStore.enabled }}
+    {{- range .Values.features.profileStore.egressCIDRs }}
+    # profile store (features.profileStore.egressCIDRs)
+    - to:
+        - ipBlock:
+            cidr: {{ if kindIs "map" . }}{{ .cidr }}{{ else }}{{ . }}{{ end }}
+      ports:
+        - protocol: TCP
+          port: {{ if kindIs "map" . }}{{ .port | default 443 }}{{ else }}443{{ end }}
+    {{- end }}
+    {{- end }}
+---
+# The other ends of those connections, beside their own policies in networkpolicy.yaml (policies add up): the gateway to
+# k8s-service-query, k8s-service-query to auth-service, to dashboards-service (with a log minute or fold on), the chart's
+# PostgreSQL and Redis.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-query-gateway
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: gateway
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: k8s-service-query
+      ports:
+        - protocol: TCP
+          port: 8002
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-query-auth
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: auth-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: k8s-service-query
+      ports:
+        - protocol: TCP
+          port: 8004
+{{- if .Values.postgresql.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-query-postgres
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: k8s-service-query
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}
+{{- if .Values.redis.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-query-redis
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: k8s-service-query
+      ports:
+        - protocol: TCP
+          port: 6379
+{{- end }}
+{{- if and .Values.metrics.enabled .Values.metrics.networkPolicy.from }}
+---
+# scrapers listed in metrics.networkPolicy.from → k8s-service-query's /metrics, as for the other backends
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-query-metrics-scrape
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: k8s-service-query
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- toYaml .Values.metrics.networkPolicy.from | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 8002
+{{- end }}
+{{- if or $pool.logReadsPerMinute $pool.logAuditWindowMinutes }}
+---
+# k8s-service-query → dashboards-service: whether a log read's dashboard is one the person may read
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboards-query-dashboards
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: dashboards-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: k8s-service-query
+      ports:
+        - protocol: TCP
+          port: 8010
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

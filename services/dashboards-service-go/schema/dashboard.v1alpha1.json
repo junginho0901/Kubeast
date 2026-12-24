@@ -42,7 +42,8 @@
             "alertmanager",
             "loki",
             "prometheus",
-            "tempo"
+            "tempo",
+            "victorialogs"
           ],
           "type": "string"
         }
@@ -51,6 +52,30 @@
         "enable",
         "name"
       ],
+      "type": "object"
+    },
+    "AutoGrid": {
+      "additionalProperties": false,
+      "properties": {
+        "columnWidth": {
+          "type": "integer"
+        },
+        "columnWidthMode": {
+          "type": "string"
+        },
+        "fillScreen": {
+          "type": "boolean"
+        },
+        "maxColumns": {
+          "type": "integer"
+        },
+        "rowHeight": {
+          "type": "integer"
+        },
+        "rowHeightMode": {
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "Color": {
@@ -157,6 +182,9 @@
     "Layout": {
       "additionalProperties": false,
       "properties": {
+        "auto": {
+          "$ref": "#/$defs/AutoGrid"
+        },
         "items": {
           "items": {
             "$ref": "#/$defs/LayoutItem"
@@ -210,6 +238,9 @@
     "LayoutRow": {
       "additionalProperties": false,
       "properties": {
+        "auto": {
+          "$ref": "#/$defs/AutoGrid"
+        },
         "collapsed": {
           "type": "boolean"
         },
@@ -223,11 +254,31 @@
           },
           "type": "array"
         },
+        "questions": {
+          "items": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "type": "array"
+        },
         "repeat": {
           "type": "string"
         },
+        "show": {
+          "$ref": "#/$defs/ShowRule"
+        },
+        "tab": {
+          "type": "boolean"
+        },
         "title": {
           "type": "string"
+        },
+        "variables": {
+          "items": {
+            "$ref": "#/$defs/Variable"
+          },
+          "type": "array"
         },
         "y": {
           "minimum": 0,
@@ -239,13 +290,65 @@
       ],
       "type": "object"
     },
+    "LibraryRef": {
+      "additionalProperties": false,
+      "properties": {
+        "cluster": {
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
+          "type": "string"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tooLarge": {
+          "type": "boolean"
+        },
+        "uses": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "Link": {
       "additionalProperties": false,
       "properties": {
+        "asDropdown": {
+          "type": "boolean"
+        },
+        "includeVars": {
+          "type": "boolean"
+        },
+        "keepTime": {
+          "type": "boolean"
+        },
         "newTab": {
           "type": "boolean"
         },
+        "oneClick": {
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "title": {
+          "type": "string"
+        },
+        "type": {
           "type": "string"
         },
         "url": {
@@ -253,9 +356,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "url"
-      ],
       "type": "object"
     },
     "Matcher": {
@@ -264,6 +364,7 @@
         "kind": {
           "enum": [
             "byName",
+            "byNames",
             "byRefId",
             "byRegexp",
             "byType",
@@ -299,8 +400,10 @@
         },
         "tags": {
           "items": {
+            "maxLength": 50,
             "type": "string"
           },
+          "maxItems": 20,
           "type": "array"
         },
         "title": {
@@ -357,18 +460,24 @@
             "annolist",
             "barchart",
             "bargauge",
+            "boxplot",
             "candlestick",
             "canvas",
             "dashlist",
+            "datagrid",
             "flamegraph",
             "gauge",
             "geomap",
             "heatmap",
             "histogram",
+            "hostmap",
+            "issues",
             "logs",
+            "nativehistogram",
             "news",
             "nodeGraph",
             "piechart",
+            "slo",
             "stat",
             "state-timeline",
             "status-history",
@@ -381,6 +490,9 @@
             "xychart"
           ],
           "type": "string"
+        },
+        "libraryPanel": {
+          "$ref": "#/$defs/LibraryRef"
         },
         "options": {},
         "overrides": {
@@ -397,6 +509,9 @@
         },
         "repeat": {
           "$ref": "#/$defs/Repeat"
+        },
+        "show": {
+          "$ref": "#/$defs/ShowRule"
         },
         "title": {
           "type": "string"
@@ -416,6 +531,9 @@
     "Query": {
       "additionalProperties": false,
       "properties": {
+        "exemplar": {
+          "type": "boolean"
+        },
         "expr": {
           "type": "string"
         },
@@ -435,8 +553,16 @@
         "minStep": {
           "type": "string"
         },
+        "readAs": {
+          "const": "auto",
+          "type": "string"
+        },
         "refId": {
           "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^(install|[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?)$",
           "type": "string"
         },
         "store": {
@@ -444,7 +570,8 @@
             "alertmanager",
             "loki",
             "prometheus",
-            "tempo"
+            "tempo",
+            "victorialogs"
           ],
           "type": "string"
         }
@@ -497,6 +624,51 @@
       ],
       "type": "object"
     },
+    "ShowCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "hasData": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "variable": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ShowRule": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/ShowCondition"
+          },
+          "type": "array"
+        },
+        "match": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "conditions"
+      ],
+      "type": "object"
+    },
     "Source": {
       "additionalProperties": false,
       "properties": {
@@ -541,6 +713,12 @@
           "additionalProperties": {},
           "type": "object"
         },
+        "fiscalYearStartMonth": {
+          "type": "integer"
+        },
+        "hideTimePicker": {
+          "type": "boolean"
+        },
         "layout": {
           "$ref": "#/$defs/Layout"
         },
@@ -549,6 +727,9 @@
             "$ref": "#/$defs/Link"
           },
           "type": "array"
+        },
+        "nowDelay": {
+          "type": "string"
         },
         "panels": {
           "additionalProperties": {
@@ -559,6 +740,14 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
           },
           "type": "object"
+        },
+        "questions": {
+          "items": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "type": "array"
         },
         "refresh": {
           "pattern": "^([0-9]+)(s|m|h|d)$",
@@ -575,6 +764,9 @@
             "$ref": "#/$defs/Variable"
           },
           "type": "array"
+        },
+        "weekStart": {
+          "type": "string"
         }
       },
       "required": [
@@ -704,6 +896,8 @@
             "cluster",
             "constant",
             "custom",
+            "date",
+            "groupby",
             "interval",
             "query",
             "switch",
@@ -743,12 +937,17 @@
         "sort": {
           "type": "integer"
         },
+        "source": {
+          "pattern": "^(install|[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?)$",
+          "type": "string"
+        },
         "store": {
           "enum": [
             "alertmanager",
             "loki",
             "prometheus",
-            "tempo"
+            "tempo",
+            "victorialogs"
           ],
           "type": "string"
         }

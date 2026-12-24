@@ -27,9 +27,10 @@ func registeredClusters(ids ...string) pgRule {
 		textOID, textOID, textOID, textOID, textOID,
 		textOID,
 		textOID, textOID, textOID, textOID, textOID,
+		textOID, textOID, // label_names, display_mark
 	}}
 	for _, id := range ids {
-		rule.rows = append(rule.rows, []any{id, id, "external", nil, "f", "healthy", nil, "admin", pgNow(), pgNow(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil})
+		rule.rows = append(rule.rows, []any{id, id, "external", nil, "f", "healthy", nil, "admin", pgNow(), pgNow(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil})
 	}
 	return rule
 }
@@ -140,6 +141,7 @@ func protectedRoutes(t *testing.T, api *authAPI) [][2]string {
 	r.Route("/api/v1/auth", func(r chi.Router) {
 		publicAuthRoutes(r, &handler.AuthHandler{}, &handler.SetupHandler{}, "internal-token-for-tests")
 	})
+	registerCodeRoutes(r, &handler.ClustersHandler{}, nil)
 	if err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		public[method+" "+route] = true
 		return nil

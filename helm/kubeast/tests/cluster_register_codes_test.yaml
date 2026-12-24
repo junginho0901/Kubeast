@@ -1,0 +1,35 @@
+suite: cluster register codes — the command-line registration's one-time codes are off unless turned on
+# The routes the codes open take no sign-in, only the code, so auth-service gets neither the switch nor the lifetime
+# until auth.clusterRegisterCodes.enabled is on, and its Deployment renders as it did before them.
+templates:
+  - configmap.yaml
+  - deployment-auth-service.yaml
+  - secret.yaml
+tests:
+  - it: sends auth-service no code setting by default
+    template: deployment-auth-service.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CLUSTER_REGISTER_CODES_ENABLED
+            value: "true"
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "CLUSTER_REGISTER_CODES_TTL_MINUTES")]
+
+  - it: sends the switch and the lifetime when it is on
+    template: deployment-auth-service.yaml
+    set:
+      auth.clusterRegisterCodes.enabled: true
+      auth.clusterRegisterCodes.ttlMinutes: 30
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CLUSTER_REGISTER_CODES_ENABLED
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: CLUSTER_REGISTER_CODES_TTL_MINUTES
+            value: "30"

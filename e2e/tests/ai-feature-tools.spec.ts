@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kindUp, needsKind } from './kind-up'
 
 // The feature tools read Kubeast's own APIs through tool-server as the caller: issues (the dashboard's issue
 // check), prometheus_query (PromQL through the cluster's Prometheus) and logsearch (the log store). They are
@@ -31,6 +32,7 @@ async function call(request: APIRequestContext, token: string, name: string, arg
 }
 
 async function featuresOf(request: APIRequestContext, token: string, cluster: string) {
+  test.skip(cluster === 'test2' && !kindUp(cluster), needsKind(cluster))
   const res = await request.get(`/api/v1/cluster/features?cluster=${cluster}`, { headers: bearer(token) })
   expect(res.ok(), `features ${cluster}`).toBeTruthy()
   return res.json()

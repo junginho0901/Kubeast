@@ -288,19 +288,19 @@ tests:
           path: metadata.labels["kubeast.io/metrics"]
           value: "true"
 
-  - it: sends the four stream locations to k8s-service-stream and nothing else, with the upstream in conf.d
+  - it: sends the six stream locations to k8s-service-stream and nothing else, with the upstream in conf.d
     set:
       streams.enabled: true
     template: gateway.yaml
     asserts:
-      # each location the screens or API clients open a stream through, and only those four
+      # each location the screens or API clients open a stream through, and only those six
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'location ~ \^/api/v1/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|logs/stream\|logfiles/stream\)\$ \{\s+proxy_pass http://k8s-service-stream;'
+          pattern: 'location ~ \^/api/v1/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)\$ \{\s+proxy_pass http://k8s-service-stream;'
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: 'location ~ \^/api/v1/cluster/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|logs/stream\|logfiles/stream\)\$ \{\s+rewrite [^\n]+\n\s+proxy_pass http://k8s-service-stream;'
+          pattern: 'location ~ \^/api/v1/cluster/namespaces/\[\^/\]\+/pods/\[\^/\]\+/\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)\$ \{\s+rewrite [^\n]+\n\s+proxy_pass http://k8s-service-stream;'
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
@@ -312,11 +312,19 @@ tests:
         documentIndex: 0
       - matchRegex:
           path: data["nginx.conf"]
-          pattern: '(?s)(proxy_pass http://k8s-service-stream;.*){4}'
+          pattern: 'location ~ \^/api/v1/namespaces/\[\^/\]\+/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream\$ \{\s+proxy_pass http://k8s-service-stream;[^}]+proxy_read_timeout 3600s;'
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location ~ \^/api/v1/cluster/namespaces/\[\^/\]\+/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream\$ \{\s+rewrite [^\n]+\n\s+proxy_pass http://k8s-service-stream;[^}]+proxy_read_timeout 3600s;'
+        documentIndex: 0
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: '(?s)(proxy_pass http://k8s-service-stream;.*){6}'
         documentIndex: 0
       - notMatchRegex:
           path: data["nginx.conf"]
-          pattern: '(?s)(proxy_pass http://k8s-service-stream;.*){5}'
+          pattern: '(?s)(proxy_pass http://k8s-service-stream;.*){7}'
         documentIndex: 0
       # the live lists and the Helm stream stay on k8s-service
       - matchRegex:

@@ -255,7 +255,7 @@ export default function ClusterHygiene() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-4 shrink-0">
         <div>
           <div className="flex items-center gap-2">
@@ -485,6 +485,7 @@ export default function ClusterHygiene() {
               </table>
             </div>
             <ListPager
+              columnsId="admin/cluster-hygiene#findings"
               currentPage={page}
               totalPages={totalPages}
               total={findings.length}
@@ -572,6 +573,7 @@ export default function ClusterHygiene() {
             </table>
           </div>
           <ListPager
+            columnsId="admin/cluster-hygiene#history"
             currentPage={historyShownPage}
             totalPages={Math.max(1, Math.ceil(historyTotal / historyLimit))}
             total={historyTotal}

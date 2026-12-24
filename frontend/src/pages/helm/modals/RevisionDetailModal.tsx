@@ -20,7 +20,8 @@ export default function RevisionDetailModal({
   namespace: string
   name: string
   revision: number
-  currentRevision: number
+  /** null: which revision is current is not known, so none is marked and there is nothing to compare with */
+  currentRevision: number | null
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -28,7 +29,7 @@ export default function RevisionDetailModal({
   // The diff tab renders against the currently deployed revision so
   // the user can instantly see "what would change if I rolled back".
   // Hidden when the viewed revision IS the current one.
-  const showDiff = revision !== currentRevision
+  const showDiff = currentRevision !== null && revision !== currentRevision
 
   return (
     <ModalOverlay onClose={onClose}>
@@ -72,10 +73,10 @@ export default function RevisionDetailModal({
           ))}
         </div>
 
-        {tab === 'diff' ? (
+        {tab === 'diff' && currentRevision !== null ? (
           <DiffPane namespace={namespace} name={name} from={revision} to={currentRevision} />
         ) : (
-          <SectionPane namespace={namespace} name={name} revision={revision} section={tab} />
+          <SectionPane namespace={namespace} name={name} revision={revision} section={tab === 'diff' ? 'manifest' : tab} />
         )}
 
         <div className="flex justify-end mt-4">

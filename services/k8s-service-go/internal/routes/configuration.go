@@ -34,6 +34,7 @@ func RegisterConfiguration(r chi.Router, h *handler.Handler) {
 	r.Get("/api/v1/resources/json", h.GetGenericResourceJSON)
 	r.Get("/api/v1/resources/yaml", h.GetGenericResourceYAML)
 	r.Post("/api/v1/resources/yaml/apply", h.ApplyResourceYAML)
+	r.Post("/api/v1/resources/yaml/preview", h.PreviewResourceYAML)
 	r.Post("/api/v1/resources/yaml/create", h.CreateResourcesFromYAML)
 	r.Get("/api/v1/resources/describe", h.DescribeGenericResource)
 

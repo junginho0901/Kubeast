@@ -182,14 +182,14 @@ test.describe('Log files view', () => {
     // Container output of this app is empty — the reason the view exists. Once
     // connected the tab says so instead of loading forever.
     await expect(page.getByTestId('log-source-stdout')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('pre.whitespace-pre-wrap').first()).toContainText(/로그가 없습니다|No logs available/, { timeout: 15000 })
+    await expect(page.getByTestId('pod-log-box')).toContainText(/로그가 없습니다|No logs available/, { timeout: 15000 })
     await page.getByTestId('log-source-files').click()
     await expect(page.getByTestId('log-source-files')).toHaveAttribute('aria-pressed', 'true')
 
     // The first listed file is chosen; switch to app.log and read it.
     await expect(page.getByTestId('logfile-select')).toContainText('/var/log/app/access.log')
     await page.getByTestId('logfile-select').click()
-    await page.getByRole('button', { name: '/var/log/app/app.log' }).click()
+    await page.getByRole('option', { name: '/var/log/app/app.log' }).click()
     const output = page.getByTestId('logfile-output')
     await expect(output).toContainText(LINE, { timeout: 15000 })
     await expect(page.getByText(/마스킹 없이|without masking/)).toBeVisible()

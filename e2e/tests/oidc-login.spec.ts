@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { SESSION_COOKIE, sessionToken } from './session-token'
+import { skipUnlessKit } from './kit-flag'
 
 // OpenID Connect sign-in against a mock provider (e2e/scripts/oidc-mock.sh up).
 // The provider is reached as host.docker.internal:8080 by both auth-service
@@ -19,8 +20,7 @@ const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 
 test.beforeEach(async ({ request }) => {
   const cfg = await (await request.get('/api/v1/auth/oidc/config')).json()
-  test.skip(!cfg.enabled, 'OIDC not enabled on auth-service — run e2e/scripts/oidc-mock.sh up')
-  test.skip(cfg.display_name !== 'Mock IdP', `OIDC points at ${cfg.display_name}, not the mock (oidc-keycloak.spec.ts covers Keycloak)`)
+  skipUnlessKit('E2E_OIDC_MOCK', !cfg.enabled ? 'OIDC not enabled on auth-service — run e2e/scripts/oidc-mock.sh up' : cfg.display_name !== 'Mock IdP' ? `OIDC points at ${cfg.display_name}, not the mock (oidc-keycloak.spec.ts covers Keycloak)` : '')
 })
 
 // Accounts the mock provisions, removed after the run.

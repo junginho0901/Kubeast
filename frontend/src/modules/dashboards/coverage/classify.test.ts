@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+
+import { looksAt, matchersOf, metricNamesOf, signalsOf } from './classify'
+
+const web = { namespace: 'shop', name: 'web' }
+
+describe('what a query speaks of', () => {
+  it('reads the label matchers of any quoting', () => {
+    expect(matchersOf(`up{job="a", pod=~'b-.*', x!="" , y!~\`z\`}`)).toEqual([
+      { label: 'job', op: '=', value: 'a' }, { label: 'pod', op: '=~', value: 'b-.*' }, { label: 'x', op: '!=', value: '' }, { label: 'y', op: '!~', value: 'z' },
+    ])
+  })
+
+  it('leaves out functions, keywords and the labels of by clauses', () => {
+    expect(metricNamesOf('sum by (pod) (rate(http_requests_total{app="web"}[5m])) / on (pod) group_left kube_pod_info')).toEqual(['http_requests_total', 'kube_pod_info'])
+  })
+
+  it('places the six signals', () => {
+    expect(signalsOf('prometheus', 'sum(rate(http_requests_total{app="web"}[5m]))')).toEqual(['requests'])
+    expect(signalsOf('prometheus', 'sum(rate(http_requests_total{app="web",code=~"5.."}[5m]))')).toEqual(['errors'])
+    expect(signalsOf('prometheus', 'histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{app="web"}[5m])))')).toEqual(['latency'])
+    expect(signalsOf('', 'rate(container_cpu_cfs_throttled_periods_total{pod=~"web-.*"}[5m])')).toEqual(['saturation'])
+    expect(signalsOf('prometheus', 'kube_pod_container_status_restarts_total{pod=~"web-.*"}')).toEqual(['errors'])
+    expect(signalsOf('prometheus', 'kube_pod_container_resource_requests{resource="cpu"}')).toEqual(['saturation'])
+    expect(signalsOf('loki', '{app="web"} |= "timeout"')).toEqual(['logs'])
+    expect(signalsOf('tempo', '{ resource.service.name = "web" }')).toEqual(['dependencies'])
+    expect(signalsOf('prometheus', 'sum(rate(envoy_cluster_upstream_rq_total{app="web"}[5m]))')).toContain('dependencies')
+    expect(signalsOf('prometheus', 'node_load1')).toEqual([])
+    expect(signalsOf('prometheus', 'up', 'nodeGraph')).toEqual(['dependencies'])
+  })
+})
+
+describe('whether a query looks at a workload', () => {
+  it('needs the namespace to be let through', () => {
+    expect(looksAt('x_total{namespace="shop", app="web"}', web)).toBe('named')
+    expect(looksAt('x_total{namespace="other", app="web"}', web)).toBeNull()
+    expect(looksAt('x_total{namespace!="shop", app="web"}', web)).toBeNull()
+    expect(looksAt('x_total{namespace=~"sh.*", app="web"}', web)).toBe('named')
+  })
+
+  it('names a workload by its label or by the start of its pods', () => {
+    expect(looksAt('x{deployment="web"}', web)).toBe('named')
+    expect(looksAt('x{deployment="web2"}', web)).toBeNull()
+    expect(looksAt('x{pod=~"web-.*"}', web)).toBe('named')
+    expect(looksAt('x{pod=~"web2-.*"}', web)).toBeNull()
+    expect(looksAt('x{pod="web-5d9f7c8b6d-x7k2p"}', web)).toBe('named')
+    expect(looksAt('x{container="web", pod=~"api-.*"}', web)).toBeNull()
+  })
+
+  it('takes a variable as every workload, and a match-all regex as none in particular', () => {
+    expect(looksAt('x{deployment="$deployment"}', web)).toBe('variable')
+    expect(looksAt('x{deployment=~"${workload}"}', web)).toBe('variable')
+    expect(looksAt('x{namespace="shop", container=~".+"}', web)).toBe('grouped')
+    expect(looksAt('sum(x{namespace="shop", container!="POD"})', web)).toBeNull()
+  })
+
+  it('takes an expression that groups by a workload label as every workload it keeps', () => {
+    expect(looksAt('sum by (pod) (rate(x[5m]))', web)).toBe('grouped')
+    expect(looksAt('sum by (namespace) (rate(x[5m]))', web)).toBeNull()
+    expect(looksAt('sum(rate(x[5m]))', web)).toBeNull()
+    expect(looksAt('rate(x[5m])', web)).toBeNull()
+    expect(looksAt('rate(x{container=~".+"}[5m])', web)).toBe('grouped')
+    expect(looksAt('sum by (deployment) (x{namespace="other"})', web)).toBeNull()
+  })
+
+  it('does not place a query that names no workload label: a node metric, a bare counter, a grouping by a service of other metrics', () => {
+    expect(looksAt('node_memory_MemAvailable_bytes', web)).toBeNull()
+    expect(looksAt('rate(node_cpu_seconds_total{mode="idle"}[5m])', web)).toBeNull()
+    expect(looksAt('kube_pod_container_status_restarts_total', web)).toBeNull()
+    // grouped by a workload label is only "grouped": the build does not call it a cover
+    expect(looksAt('sum by (service) (rate(http_requests_total[5m]))', web)).toBe('grouped')
+  })
+
+  it('does not run an over-long or broken pattern', () => {
+    expect(looksAt(`x{app=~"${'a|'.repeat(150)}web"}`, web)).toBeNull()
+    expect(looksAt('x{app=~"(web"}', web)).toBeNull()
+  })
+})

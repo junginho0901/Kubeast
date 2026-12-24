@@ -1,0 +1,80 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {"type": "tempo", "uid": "tempo"},
+      "gridPos": {"h": 12, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "options": {},
+      "targets": [{"datasource": {"type": "tempo", "uid": "tempo"}, "limit": 20, "query": "$traceId", "queryType": "traceql", "refId": "A", "tableType": "traces"}],
+      "title": "The trace",
+      "type": "traces"
+    },
+    {
+      "datasource": {"type": "tempo", "uid": "tempo"},
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "cellOptions": {"type": "auto"}}}, "overrides": []},
+      "gridPos": {"h": 10, "w": 12, "x": 0, "y": 12},
+      "id": 2,
+      "options": {"cellHeight": "sm", "showHeader": true},
+      "targets": [{"datasource": {"type": "tempo", "uid": "tempo"}, "filters": [{"id": "service-name", "operator": "=", "scope": "resource", "tag": "service.name", "value": ["cart"], "valueType": "string"}], "limit": 50, "query": "{ resource.service.name = \"cart\" && status = error }", "queryType": "traceql", "refId": "A", "spss": 5, "tableType": "traces"}],
+      "title": "Failed requests",
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "tempo", "uid": "tempo"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 12},
+      "id": 3,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "targets": [{"datasource": {"type": "tempo", "uid": "tempo"}, "metricsQueryType": "range", "query": "{ resource.service.name = \"cart\" } | rate() by (span.http.route)", "queryType": "traceql", "refId": "A", "step": "1m"}],
+      "title": "Requests by route",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "loki"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 22},
+      "id": 4,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}},
+      "targets": [{"datasource": {"type": "loki", "uid": "loki"}, "editorMode": "code", "expr": "sum by (pod) (count_over_time({namespace=\"web\"} |= \"error\" [$__auto]))", "legendFormat": "{{pod}}", "queryType": "range", "refId": "A"}],
+      "title": "Error lines by pod",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "loki"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 6, "x": 12, "y": 22},
+      "id": 5,
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "auto"},
+      "targets": [{"datasource": {"type": "loki", "uid": "loki"}, "editorMode": "code", "expr": "sum(count_over_time({namespace=\"web\"} |= \"error\" [$__range]))", "queryType": "instant", "refId": "A"}],
+      "title": "Error lines",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"h": 8, "w": 6, "x": 18, "y": 22},
+      "id": 6,
+      "options": {"showTime": true, "sortOrder": "Descending", "wrapLogMessage": false},
+      "targets": [{"datasource": {"type": "loki", "uid": "loki"}, "expr": "{namespace=\"web\"} |= \"error\"", "queryType": "range", "refId": "A"}],
+      "title": "Error lines",
+      "type": "logs"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": ["traces"],
+  "templating": {
+    "list": [
+      {"current": {"text": "0af7651916cd43dd8448eb211c80319c", "value": "0af7651916cd43dd8448eb211c80319c"}, "hide": 0, "label": "Trace ID", "name": "traceId", "options": [{"selected": true, "text": "0af7651916cd43dd8448eb211c80319c", "value": "0af7651916cd43dd8448eb211c80319c"}], "query": "0af7651916cd43dd8448eb211c80319c", "type": "textbox"}
+    ]
+  },
+  "time": {"from": "now-1h", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Cart traces and errors",
+  "uid": "cart-traces",
+  "version": 3
+}

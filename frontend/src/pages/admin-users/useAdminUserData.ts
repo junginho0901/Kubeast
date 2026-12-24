@@ -1,6 +1,7 @@
 // AdminUsers 의 4 useQuery (team / roles / me / users) 묶음. AdminUsers.tsx
 // 에서 추출 (Phase 3.4.a). 외부 reauthModalOpen 만 prop 으로 받음.
 
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { useQuery } from '@tanstack/react-query'
 
 import { api, RoleWithDetails } from '@/services/api'
@@ -31,7 +32,7 @@ export function useAdminUserData({ reauthModalOpen }: Args) {
   })
 
   // every user: the page searches, sorts, pages and counts them in the browser
-  const { data: users, isLoading, isError, error } = useQuery({
+  const usersQuery = useQuery({
     queryKey: ['admin-users', 'all'],
     queryFn: api.adminListAllUsers,
     staleTime: 5000,
@@ -39,5 +40,8 @@ export function useAdminUserData({ reauthModalOpen }: Args) {
     enabled: !reauthModalOpen,
   })
 
-  return { teamOptions, roles, me, users, isLoading, isError, error }
+  // a refusal after the list was read takes it down; another failure keeps it with a failure line (heldRead)
+  const read = useHeldRead(usersQuery)
+  const { isLoading, isError, error } = usersQuery
+  return { teamOptions, roles, me, users: read.data, isLoading, isError, error, readAgainFailed: read.failure }
 }

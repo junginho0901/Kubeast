@@ -35,6 +35,9 @@ excludeTemplates:
   - secret.yaml
   - servicemonitor.yaml
   - services.yaml
+  - target-rbac-configmap.yaml
+  - modules/dashboards.yaml
+  - modules/dashboards-query.yaml
   - NOTES.txt
 release:
   name: kubeast

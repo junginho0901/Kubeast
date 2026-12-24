@@ -27,9 +27,10 @@ func Register(r chi.Router, h *handler.Handler, wsMux *ws.Multiplexer) {
 }
 
 // RegisterRole attaches the protected routes role serves: the API routes (lists, details, writes, the live lists'
-// socket) for "all" and "api", the streams (RegisterStreams) for "all" and "stream". A route of the other role is
-// not registered and answers 404.
-func RegisterRole(r chi.Router, h *handler.Handler, wsMux *ws.Multiplexer, role config.Role) {
+// socket) for "all" and "api", the streams (RegisterStreams) for "all" and "stream", and for "query" the metrics and
+// log store reads alone (RegisterQuery), whose pool it gives back (nil for the other roles). A route of the other role
+// is not registered and answers 404.
+func RegisterRole(r chi.Router, h *handler.Handler, wsMux *ws.Multiplexer, role config.Role) *handler.QueryPool {
 	r = sharingReads(r.With(jsonbody.NoFieldsOutside(WriteBodies)), h)
 	if role.ServesAPI() {
 		RegisterCluster(r, h)
@@ -49,4 +50,8 @@ func RegisterRole(r chi.Router, h *handler.Handler, wsMux *ws.Multiplexer, role 
 	if role.ServesStreams() {
 		RegisterStreams(r, h)
 	}
+	if role == config.RoleQuery {
+		return RegisterQuery(r, h)
+	}
+	return nil
 }

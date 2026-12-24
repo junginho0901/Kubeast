@@ -1,0 +1,665 @@
+suite: dashboards query pool — k8s-service-query (SERVER_ROLE query), its Service, NetworkPolicies, PDB and HPA
+# deployment-k8s-service.yaml renders the pool's Deployment (role query); configmap.yaml and secret.yaml for the pods'
+# checksum, networkpolicy.yaml for its egress helpers.
+templates:
+  - modules/dashboards-query.yaml
+  - deployment-k8s-service.yaml
+  - configmap.yaml
+  - secret.yaml
+  - networkpolicy.yaml
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: renders nothing of the pool with the defaults, where the module is off, and k8s-service alone
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards-query.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-k8s-service.yaml
+      - equal:
+          path: metadata.name
+          value: k8s-service
+        template: deployment-k8s-service.yaml
+
+  - it: renders nothing of the pool on the values of a release before modules
+    set:
+      modules: null
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards-query.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-k8s-service.yaml
+
+  - it: with the module on, runs k8s-service-query as role query after k8s-service, on k8s-service's account and image
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: deployment-k8s-service.yaml
+      - equal:
+          path: metadata.name
+          value: k8s-service
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SERVER_ROLE
+            value: query
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: k8s-service-query
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.selector.matchLabels
+          value: {app: k8s-service-query}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: k8s-service
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/junginho0901/kubeast-k8s-service:v0.1.0
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: {path: /readyz, port: 8002}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.sleep.seconds
+          value: 5
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 35
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: gives the pool its store timeout, its most range steps and its slow read limit, 13 s, 11000 and 5 s by default
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_STORE_TIMEOUT_SECONDS, value: "13"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_MAX_RANGE_STEPS, value: "11000"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_SLOW_SECONDS, value: "5"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses a store timeout the pool's store clients would give up before
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.storeTimeoutSeconds: 15
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.queryPool.storeTimeoutSeconds must be 13 or less
+        template: modules/dashboards-query.yaml
+
+  - it: takes the store timeout, the most range steps and the slow read limit from the values
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.storeTimeoutSeconds: 8
+      modules.dashboards.queryPool.maxRangeSteps: 5000
+      modules.dashboards.queryPool.slowReadSeconds: 2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_STORE_TIMEOUT_SECONDS, value: "8"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_MAX_RANGE_STEPS, value: "5000"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_SLOW_SECONDS, value: "2"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: gives the pool its role, its own database pool and limit, and turns off the stores it serves no route of
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.perPersonPerMinute: 120
+      postgresql.pool.k8sServiceQuery.maxConns: 4
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SERVER_ROLE, value: query}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DB_POOL_MAX_K8S, value: "4"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_PER_PERSON_PER_MINUTE, value: "120"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SESSION_RECORDING_ENABLED, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: NETWORK_FLOWS_ENABLED, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: NETWORK_FLOW_MONITOR_ENABLED, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      # the trace store is the pool's where the cluster has one: the ConfigMap's value, never forced off
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TRACE_STORE_ENABLED}
+          any: true
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_STORE_ENABLED, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: STREAM_DRAIN_SECONDS, value: "60"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      # k8s-service keeps its own pool and the stores
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DB_POOL_MAX_K8S, value: "4"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TRACE_STORE_ENABLED, value: "false"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: gives the pool the Prometheus, log and trace store credentials, not the alert store's or the flows' secrets
+    set:
+      modules.dashboards.enabled: true
+      features.prometheus.auth.existingSecret: prom-auth
+      features.logSearch.enabled: true
+      features.logSearch.url: https://loki.monitoring.example.com
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.auth.existingSecret: loki-auth
+      features.traceStore.enabled: true
+      features.traceStore.url: https://grafana.example.com/api/datasources/proxy/uid/tempo
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.auth.existingSecret: tempo-auth
+      features.alertStore.enabled: true
+      features.alertStore.url: https://grafana.example.com/api/alertmanager/grafana
+      features.alertStore.clusters: {self: kind}
+      features.alertStore.auth.existingSecret: am-auth
+      features.networkFlowMonitor.enabled: true
+      features.networkFlowMonitor.region: ap-northeast-2
+      features.networkFlowMonitor.clusters: {self: kind-monitor}
+      features.networkFlowMonitor.existingSecret: nfm-keys
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROMETHEUS_AUTH_HEADER, valueFrom: {secretKeyRef: {name: prom-auth, key: authorization}}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LOG_SEARCH_AUTH_HEADER, valueFrom: {secretKeyRef: {name: loki-auth, key: authorization}}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TRACE_STORE_AUTH_HEADER, valueFrom: {secretKeyRef: {name: tempo-auth, key: authorization}}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_STORE_AUTH_HEADER, valueFrom: {secretKeyRef: {name: am-auth, key: authorization}}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - notExists:
+          path: spec.template.spec.volumes
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      # k8s-service keeps them all
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TRACE_STORE_AUTH_HEADER, valueFrom: {secretKeyRef: {name: tempo-auth, key: authorization}}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: network-flow-monitor, secret: {secretName: nfm-keys}}
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+
+  - it: with streams on, runs the api, stream and query servers in that order
+    set:
+      modules.dashboards.enabled: true
+      streams.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 3
+        template: deployment-k8s-service.yaml
+      - equal:
+          path: metadata.name
+          value: k8s-service
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: k8s-service-stream
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: k8s-service-query
+        template: deployment-k8s-service.yaml
+        documentIndex: 2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SERVER_ROLE, value: query}
+        template: deployment-k8s-service.yaml
+        documentIndex: 2
+
+  - it: with the module on, the Service, its NetworkPolicy and the other ends' five (dashboards-service last, for the log minute and fold)
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 7
+        template: modules/dashboards-query.yaml
+      - equal:
+          path: metadata.name
+          value: kubeast-dashboards-query-dashboards
+        template: modules/dashboards-query.yaml
+        documentIndex: 6
+      - equal:
+          path: spec.ingress
+          value: [{from: [{podSelector: {matchLabels: {app: k8s-service-query}}}], ports: [{protocol: TCP, port: 8010}]}]
+        template: modules/dashboards-query.yaml
+        documentIndex: 6
+      - contains:
+          path: spec.egress
+          content: {to: [{podSelector: {matchLabels: {app: dashboards-service}}}], ports: [{protocol: TCP, port: 8010}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - isKind:
+          of: Service
+        template: modules/dashboards-query.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: k8s-service-query
+        template: modules/dashboards-query.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.selector
+          value: {app: k8s-service-query}
+        template: modules/dashboards-query.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.labels["kubeast.io/metrics"]
+          value: "true"
+        template: modules/dashboards-query.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.ports
+          value: [{name: http, port: 8002, targetPort: 8002}]
+        template: modules/dashboards-query.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: kubeast-k8s-service-query
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.ingress
+          value: [{from: [{podSelector: {matchLabels: {app: gateway}}}], ports: [{protocol: TCP, port: 8002}]}]
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.egress
+          content: {to: [{podSelector: {matchLabels: {app: postgres}}}], ports: [{protocol: TCP, port: 5432}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.egress
+          content: {to: [{podSelector: {matchLabels: {app: redis}}}], ports: [{protocol: TCP, port: 6379}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.egress
+          content: {to: [{podSelector: {matchLabels: {app: auth-service}}}], ports: [{protocol: TCP, port: 8004}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: kubeast-dashboards-query-gateway
+        template: modules/dashboards-query.yaml
+        documentIndex: 2
+      - equal:
+          path: spec.egress
+          value: [{to: [{podSelector: {matchLabels: {app: k8s-service-query}}}], ports: [{protocol: TCP, port: 8002}]}]
+        template: modules/dashboards-query.yaml
+        documentIndex: 2
+      - equal:
+          path: metadata.name
+          value: kubeast-dashboards-query-auth
+        template: modules/dashboards-query.yaml
+        documentIndex: 3
+      - equal:
+          path: metadata.name
+          value: kubeast-dashboards-query-postgres
+        template: modules/dashboards-query.yaml
+        documentIndex: 4
+      - equal:
+          path: metadata.name
+          value: kubeast-dashboards-query-redis
+        template: modules/dashboards-query.yaml
+        documentIndex: 5
+
+  - it: opens the pool to the metrics, log and trace stores at addresses, not to the alert store's
+    set:
+      modules.dashboards.enabled: true
+      features.prometheus.egressCIDRs: [10.9.0.0/16]
+      features.logSearch.enabled: true
+      features.logSearch.url: https://loki.monitoring.example.com
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.egressCIDRs: [{cidr: 10.8.0.0/16, port: 3100}]
+      features.traceStore.enabled: true
+      features.traceStore.url: https://grafana.example.com/api/datasources/proxy/uid/tempo
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.egressCIDRs: [10.7.0.0/16]
+    asserts:
+      - contains:
+          path: spec.egress
+          content: {to: [{ipBlock: {cidr: 10.9.0.0/16}}], ports: [{protocol: TCP, port: 443}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.egress
+          content: {to: [{ipBlock: {cidr: 10.8.0.0/16}}], ports: [{protocol: TCP, port: 3100}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.egress
+          content: {to: [{ipBlock: {cidr: 10.7.0.0/16}}], ports: [{protocol: TCP, port: 443}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+
+  - it: opens the pool to no trace store the cluster does not have
+    set:
+      modules.dashboards.enabled: true
+      features.traceStore.egressCIDRs: [10.7.0.0/16]
+    asserts:
+      - notContains:
+          path: spec.egress
+          content: {to: [{ipBlock: {cidr: 10.7.0.0/16}}], ports: [{protocol: TCP, port: 443}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+
+  - it: lets the listed scrapers read the pool's /metrics
+    set:
+      modules.dashboards.enabled: true
+      metrics.networkPolicy.from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
+    asserts:
+      - hasDocuments:
+          count: 8
+        template: modules/dashboards-query.yaml
+      - equal:
+          path: metadata.name
+          value: kubeast-dashboards-query-metrics-scrape
+        template: modules/dashboards-query.yaml
+        documentIndex: 6
+      - equal:
+          path: spec.ingress[0].ports
+          value: [{protocol: TCP, port: 8002}]
+        template: modules/dashboards-query.yaml
+        documentIndex: 6
+
+  - it: with networkPolicy off renders the Service alone
+    set:
+      modules.dashboards.enabled: true
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: modules/dashboards-query.yaml
+      - isKind:
+          of: Service
+        template: modules/dashboards-query.yaml
+
+  - it: with an external database and no Redis leaves those two ends out and reaches the database's port
+    set:
+      modules.dashboards.enabled: true
+      postgresql.enabled: false
+      postgresql.externalHost: db.example
+      postgresql.externalPort: 6432
+      postgresql.password: test-only
+      migrations.mode: job
+      redis.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 5
+        template: modules/dashboards-query.yaml
+      - contains:
+          path: spec.egress
+          content: {to: [{ipBlock: {cidr: 0.0.0.0/0}}], ports: [{protocol: TCP, port: 6432}]}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+
+  - it: with the pool off sends its Service to k8s-service's pods, with no metrics label, and runs no pool
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: modules/dashboards-query.yaml
+      - equal:
+          path: spec.selector
+          value: {app: k8s-service}
+        template: modules/dashboards-query.yaml
+      - notExists:
+          path: metadata.labels["kubeast.io/metrics"]
+        template: modules/dashboards-query.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-k8s-service.yaml
+      - equal:
+          path: metadata.name
+          value: k8s-service
+        template: deployment-k8s-service.yaml
+
+  - it: with more than one pod gets a PodDisruptionBudget, as the other Deployments do
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.replicas: 2
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: modules/dashboards-query.yaml
+      - isKind:
+          of: PodDisruptionBudget
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - equal:
+          path: spec
+          value:
+            maxUnavailable: 1
+            unhealthyPodEvictionPolicy: AlwaysAllow
+            selector: {matchLabels: {app: k8s-service-query}}
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.replicas
+          value: 2
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: with pdb off gets none
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.replicas: 2
+      networkPolicy.enabled: false
+      pdb.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: modules/dashboards-query.yaml
+
+  - it: with autoscaling an HPA in place of replicas, and a PDB from minReplicas 2
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.autoscaling.enabled: true
+      modules.dashboards.queryPool.autoscaling.maxReplicas: 5
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 3
+        template: modules/dashboards-query.yaml
+      - isKind:
+          of: HorizontalPodAutoscaler
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - equal:
+          path: spec
+          value:
+            scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: k8s-service-query}
+            minReplicas: 2
+            maxReplicas: 5
+            metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 80}}}]
+        template: modules/dashboards-query.yaml
+        documentIndex: 1
+      - isKind:
+          of: PodDisruptionBudget
+        template: modules/dashboards-query.yaml
+        documentIndex: 2
+      - notExists:
+          path: spec.replicas
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: runs the pool with this chart's defaults on the values of a release before it (--reuse-values)
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool: null
+    asserts:
+      - equal:
+          path: metadata.name
+          value: k8s-service-query
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_PER_PERSON_PER_MINUTE, value: "240"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: refuses replicas below 1
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.replicas: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.queryPool.replicas must be a whole number, 1 or more \(got 0\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses a limit below 1
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.perPersonPerMinute: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.queryPool.perPersonPerMinute must be a whole number, 1 or more \(got 0\)
+        template: modules/dashboards-query.yaml
+
+  - it: refuses an autoscaling minReplicas above maxReplicas
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.autoscaling.enabled: true
+      modules.dashboards.queryPool.autoscaling.minReplicas: 4
+      modules.dashboards.queryPool.autoscaling.maxReplicas: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: 'modules.dashboards.queryPool.autoscaling: minReplicas and maxReplicas must be whole numbers with 1 <= minReplicas <= maxReplicas \(got 4 and 3\)'
+        template: modules/dashboards-query.yaml
+
+  - it: refuses autoscaling without a CPU request to scale on
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.autoscaling.enabled: true
+      modules.dashboards.queryPool.resources.requests: null
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.queryPool.autoscaling scales on CPU as a share of modules.dashboards.queryPool.resources.requests.cpu, which is not set
+        template: modules/dashboards-query.yaml
+
+  - it: leaves the pool's values unread while the module is off
+    set:
+      modules.dashboards.queryPool.replicas: 0
+      modules.dashboards.queryPool.perPersonPerMinute: 0
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards-query.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-k8s-service.yaml

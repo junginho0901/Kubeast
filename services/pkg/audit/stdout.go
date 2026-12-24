@@ -68,7 +68,7 @@ func recordAttrs(rec Record, id int64) []any {
 		"user_agent", rec.UserAgent,
 		"request_id", rec.RequestID,
 	}
-	if rec.Result == ResultFailure && rec.Error != "" {
+	if rec.Result != ResultSuccess && rec.Error != "" {
 		attrs = append(attrs, "error", rec.Error)
 	}
 	if len(rec.Before) > 0 && json.Valid(rec.Before) {

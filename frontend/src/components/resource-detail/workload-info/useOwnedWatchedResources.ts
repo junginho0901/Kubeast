@@ -29,6 +29,13 @@ export interface OwnedResources {
   pvcsByPodName: Map<string, Array<{ vct: string; pvc?: PVCInfo }>>
   podsEnabled: boolean
   podsLoaded: boolean
+  podsRefused: boolean
+  // the CronJob's Jobs read failed or was refused
+  jobsError: unknown
+  // the live Jobs read has answered (also with none)
+  jobsAnswered: boolean
+  rsUnread: boolean
+  rsError: unknown
   rsEnabled: boolean
   jobsEnabled: boolean
   pvcsEnabled: boolean
@@ -73,7 +80,7 @@ export function useOwnedWatchedResources({ kind, namespace, name, selector, sele
   const pageNotRunning = podTable.page?.not_running
   const counted = useMemo(() => (pageTotal === undefined ? undefined : { total: pageTotal, notRunning: pageNotRunning }), [pageTotal, pageNotRunning])
 
-  const { data: replicaSets } = useQuery({
+  const { data: replicaSets, error: rsError } = useQuery({
     queryKey: ['owned-watched-rs', namespace, name, selectorStr],
     queryFn: async () => {
       const all = await api.getReplicaSets(namespace as string)
@@ -105,7 +112,7 @@ export function useOwnedWatchedResources({ kind, namespace, name, selector, sele
   // 추가로 kubectl 로 Job 생성/완료 시 모달이 즉시 반영.
   const jobsEnabled = kind === 'CronJob' && !!namespace && !!name
 
-  const { data: ownedJobsLive } = useQuery({
+  const { data: ownedJobsLive, error: jobsError } = useQuery({
     queryKey: ['owned-watched-jobs', namespace, name],
     queryFn: async () => {
       const all = await api.getJobs(namespace as string)
@@ -181,10 +188,16 @@ export function useOwnedWatchedResources({ kind, namespace, name, selector, sele
     counted,
     podTable,
     replicaSets: Array.isArray(replicaSets) ? replicaSets : [],
+    // the ReplicaSets were not read (on the way, failed or refused): no "0", no "none yet"
+    jobsError,
+    jobsAnswered: Array.isArray(ownedJobsLive),
+    rsUnread: !Array.isArray(replicaSets),
+    rsError,
     jobs: Array.isArray(ownedJobsLive) ? ownedJobsLive : [],
     pvcsByPodName,
     podsEnabled,
     podsLoaded: Array.isArray(pods),
+    podsRefused: podTable.refused,
     rsEnabled,
     jobsEnabled,
     pvcsEnabled,

@@ -286,6 +286,156 @@ func TestServiceStoreReadTimeStartsAtThePlace(t *testing.T) {
 	}
 }
 
+// The access check on the Service and the wait for a place share one bound, the queue (the dashboard's worst case for a
+// read, api.ts STORE_SERVER_WORST_MS, counts it so): a check that goes on past it is answered busy, with no read sent, no
+// place held and the person still there; a check holds no place while it runs.
+func TestServiceStoreAccessCheckIsBoundedByTheQueue(t *testing.T) {
+	a := newAPIStandIn(t, "")
+	s := serviceSearcher(t, a, ServiceRef{Namespace: "loki", Name: "loki", Port: 3100}, func(c *Config) {
+		c.ProxyConcurrency, c.ProxyQueue, c.Timeout = 1, 500*time.Millisecond, 5*time.Second
+	})
+	var heldDuringCheck atomic.Int32
+	heldDuringCheck.Store(-1)
+	s.ProxyAllowed = func(ctx context.Context, namespace, name string) (bool, error) {
+		heldDuringCheck.Store(int32(s.placesOf("own").InUse()))
+		select {
+		case <-time.After(3 * time.Second):
+			return true, nil
+		case <-ctx.Done():
+			return false, ctx.Err()
+		}
+	}
+	person := asPerson()
+	start := time.Now()
+	_, err := s.Search(person, searchOn("own"))
+	var busy *BusyError
+	if !errors.Is(err, ErrBusy) || !errors.As(err, &busy) || busy.RetryAfter != 500*time.Millisecond {
+		t.Fatalf("a check of 3s with a queue of 0.5s: %v, want busy with 500ms", err)
+	}
+	// the words say the check, not a run of reads, which none was
+	if !busy.Check || !strings.Contains(err.Error(), "access check") || strings.Contains(err.Error(), "reads are running") {
+		t.Errorf("busy text %q, want the access check's words", err)
+	}
+	if took := time.Since(start); took < 450*time.Millisecond || took > 1500*time.Millisecond {
+		t.Errorf("answered after %v, want about the queue's 0.5s and not the check's 3s", took)
+	}
+	if person.Err() != nil {
+		t.Error("the person's own context ended")
+	}
+	if n := len(a.requests()); n != 0 {
+		t.Errorf("%d requests at the API server after a check that did not end in time", n)
+	}
+	if n := heldDuringCheck.Load(); n != 0 {
+		t.Errorf("%d places held while the access check ran, want none", n)
+	}
+	if n := s.placesOf("own").InUse(); n != 0 {
+		t.Errorf("%d places taken", n)
+	}
+}
+
+// What the check took counts against the wait for a place: with a queue of 1.5s, a check of 1s leaves 0.5s for the place,
+// which stays taken for 4s, so the read is answered busy at about 1.5s, by the wait for the place and not by the check. Two
+// bounds of 1.5s each (the wait measured apart) would answer at about 2.5s.
+func TestServiceStoreCheckAndPlaceShareTheQueue(t *testing.T) {
+	a := newAPIStandIn(t, "")
+	a.setAnswer(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(4 * time.Second):
+		case <-r.Context().Done():
+			return
+		}
+		_, _ = w.Write([]byte(streamsAnswer))
+	})
+	s := serviceSearcher(t, a, ServiceRef{Namespace: "loki", Name: "loki", Port: 3100}, func(c *Config) {
+		c.ProxyConcurrency, c.ProxyQueue, c.Timeout = 1, 1500*time.Millisecond, 10*time.Second
+	})
+	check := s.ProxyAllowed
+	var calls atomic.Int32
+	s.ProxyAllowed = func(ctx context.Context, namespace, name string) (bool, error) {
+		if calls.Add(1) > 1 {
+			select {
+			case <-time.After(time.Second):
+			case <-ctx.Done():
+				return false, ctx.Err()
+			}
+		}
+		return check(ctx, namespace, name)
+	}
+	first := make(chan error, 1)
+	go func() { _, err := s.Search(asPerson(), searchOn("own")); first <- err }()
+	waitFor(t, func() bool { return a.running.Load() == 1 }, "the first read at the API server")
+	start := time.Now()
+	_, err := s.Search(asPerson(), searchOn("own"))
+	took := time.Since(start)
+	var busy *BusyError
+	if !errors.Is(err, ErrBusy) || !errors.As(err, &busy) || busy.Check {
+		t.Errorf("a check of 1s then a wait for a place, with a queue of 1.5s: %v, want busy from the wait for the place", err)
+	}
+	if took < 1400*time.Millisecond || took > 2100*time.Millisecond {
+		t.Errorf("answered busy after %v, want about the queue's 1.5s (the check and the wait together), not 2.5s", took)
+	}
+	if err := <-first; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestServiceStoreAccessCheckEndsWithThePersonWhoLeft(t *testing.T) {
+	a := newAPIStandIn(t, "")
+	s := serviceSearcher(t, a, ServiceRef{Namespace: "loki", Name: "loki", Port: 3100}, func(c *Config) {
+		c.ProxyConcurrency, c.ProxyQueue, c.Timeout = 1, 5*time.Second, time.Second
+	})
+	s.ProxyAllowed = func(ctx context.Context, namespace, name string) (bool, error) {
+		<-ctx.Done()
+		return false, ctx.Err()
+	}
+	// a person whose own time ran out, and one who cancelled: neither is a busy store, and each error says which it was;
+	// each person's context is made as their read starts, so the check is under way when they leave
+	for name, c := range map[string]struct {
+		leave func() (context.Context, func())
+		want  error
+	}{
+		"own time ran out": {func() (context.Context, func()) { return context.WithTimeout(asPerson(), 100*time.Millisecond) }, ErrTimeout},
+		"cancelled": {func() (context.Context, func()) {
+			ctx, cancel := context.WithCancel(asPerson())
+			time.AfterFunc(100*time.Millisecond, cancel)
+			return ctx, cancel
+		}, context.Canceled},
+	} {
+		ctx, stop := c.leave()
+		_, err := s.Search(ctx, searchOn("own"))
+		stop()
+		if err == nil || errors.Is(err, ErrBusy) || !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want an error that is %v and not busy", name, err, c.want)
+		}
+	}
+	if n := len(a.requests()); n != 0 {
+		t.Errorf("%d requests at the API server after a check that never answered", n)
+	}
+	if n := s.placesOf("own").InUse(); n != 0 {
+		t.Errorf("%d places taken", n)
+	}
+}
+
+// A check the cluster's own read wait ended (ErrClusterNoAnswer, which is also a deadline) is the store not answering in
+// time, as before the bound, and not a busy log store whose reads would be narrowed.
+func TestServiceStoreClusterThatDoesNotAnswerTheCheckIsNotBusy(t *testing.T) {
+	errNoAnswer := errors.New("the cluster's API server did not answer")
+	a := newAPIStandIn(t, "")
+	s := serviceSearcher(t, a, ServiceRef{Namespace: "loki", Name: "loki", Port: 3100}, func(c *Config) {
+		c.ProxyConcurrency, c.ProxyQueue, c.Timeout = 1, 5*time.Second, time.Second
+	})
+	s.ProxyAllowed = func(ctx context.Context, namespace, name string) (bool, error) {
+		return false, errors.Join(errNoAnswer, context.DeadlineExceeded)
+	}
+	_, err := s.Search(asPerson(), searchOn("own"))
+	if err == nil || errors.Is(err, ErrBusy) || !errors.Is(err, ErrTimeout) {
+		t.Errorf("a check ended by the cluster's read wait: %v, want the timeout answer and not busy", err)
+	}
+	if n := len(a.requests()); n != 0 {
+		t.Errorf("%d requests at the API server", n)
+	}
+}
+
 // Every way a read ends gives its place back: the store's error, the API server's own answers, a read past its time,
 // a refusal before it is sent (which takes no place) and the person's own leaving.
 func TestServiceStorePlaceComesBackHoweverTheReadEnds(t *testing.T) {
@@ -364,6 +514,26 @@ func TestServiceStorePlaceComesBackHoweverTheReadEnds(t *testing.T) {
 		go func() { time.Sleep(50 * time.Millisecond); cancel() }()
 		if _, err := s.Search(ctx, searchOn("own")); errors.Is(err, ErrBusy) || !errors.Is(err, context.Canceled) {
 			t.Errorf("%v, want the person's leaving, not busy", err)
+		}
+		open()
+		<-first
+		if n := s.placesOf("own").InUse(); n != 0 {
+			t.Errorf("%d places taken", n)
+		}
+	})
+
+	t.Run("the person's own time runs out while the read waits", func(t *testing.T) {
+		a := newAPIStandIn(t, "")
+		gate, open := newGate(t)
+		a.setAnswer(func(w http.ResponseWriter, r *http.Request) { <-gate; _, _ = w.Write([]byte(streamsAnswer)) })
+		s := serviceSearcher(t, a, svc, func(cfg *Config) { cfg.ProxyConcurrency, cfg.ProxyQueue = 1, 5*time.Second })
+		first := make(chan error, 1)
+		go func() { _, err := s.Search(asPerson(), searchOn("own")); first <- err }()
+		waitFor(t, func() bool { return a.running.Load() == 1 }, "the first read at the API server")
+		ctx, stop := context.WithTimeout(asPerson(), 100*time.Millisecond)
+		defer stop()
+		if _, err := s.Search(ctx, searchOn("own")); errors.Is(err, ErrBusy) || !errors.Is(err, ErrTimeout) {
+			t.Errorf("%v, want the person's own time running out (a timeout), not busy", err)
 		}
 		open()
 		<-first

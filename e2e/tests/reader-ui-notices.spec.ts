@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Browser } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kindUp, needsKind } from './kind-up'
 
 // Two notices for non-admin users found by walking the UI as a Read user:
 //  - a viewer may list most kinds but not Secrets (cluster RBAC 403): the page
@@ -86,6 +87,7 @@ test.describe('non-admin UI notices', () => {
   // leaves out names itself, a new screen's included.
   test('a viewer is refused nothing but Secrets on every screen of its sidebar', async ({ browser, request }) => {
     test.setTimeout(600_000)
+    test.skip(!kindUp('test2'), needsKind('test2'))
     const admin = await adminHeaders(request)
     const body = await (await request.get('/api/v1/clusters', { headers: admin })).json()
     const registered = (Array.isArray(body) ? body : body.items ?? []).some((c: { id: string }) => c.id === 'test2')

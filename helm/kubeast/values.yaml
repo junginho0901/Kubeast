@@ -151,8 +151,8 @@ auth:
       graphUrl: https://graph.microsoft.com
       securityGroupsOnly: true
     # Teams from the sign-in groups: with enabled, each sign-in makes the
-    # person's groups their Teams (shown by the Teams screen as SSO teams);
-    # a group they left is a team left
+    # person's groups their Teams (shown by the Teams screen as SSO teams, and
+    # used to share a dashboard with a team); a group they left is a team left
     # at the next sign-in. prefix and mapping empty = every group is a team,
     # except the groups of roleMapping and of the cluster grants. Either set =
     # only a group that starts with prefix (the team is the rest of the value)
@@ -271,6 +271,13 @@ auth:
   apiKeys:
     enabled: true
     maxDays: 90
+  # One-time codes for registering a cluster from a laptop: the Register cluster window makes a code, and
+  # kubeast-cluster-add.sh (served at /downloads/) applies the target RBAC to the cluster the kubeconfig names and
+  # registers it with that code. The code routes take no sign-in, only the code in a header, so they are off unless
+  # you turn them on. A code is 256 random bits, works once, and expires after ttlMinutes.
+  clusterRegisterCodes:
+    enabled: false
+    ttlMinutes: 15
   # Access review: Admin → Access review lists every account, per-cluster
   # grant, API key, temporary grant decided since the last review and role,
   # flags the dormant and the privileged, exports each section as CSV, and
@@ -328,11 +335,25 @@ metrics:
 # Pod Security "privileged" label) with an image from the allow list; the
 # first is the default. Images are pulled IfNotPresent, so pin a version (or
 # point at a registry mirror) — a node that has the image needs no registry.
+# An empty list allows no image: every shell is refused. Turn it off with enabled: false.
 nodeShell:
   enabled: false
   # A namespace for this alone: Kubeast takes changes and terminals in it only from holders of resource.node.shell.
   namespace: kubeast-node-shell
   # An empty list allows no image: every node shell is refused.
+  images:
+    - docker.io/library/busybox:1.38.0
+  timeoutSeconds: 3600
+
+# --- Pod debug containers (an ephemeral container added to a running pod) ---
+# Off by default. When on, the Debug button adds a container to the pod, as the
+# person, with an image from the allow list (the first is the default). The
+# cluster cannot remove it: it stays listed until the pod is replaced. Pin the
+# image version, or point at a registry mirror.
+# An empty list allows no image: every Debug is refused. Turn it off with enabled: false.
+# The cluster role needs patch on pods/ephemeralcontainers and create on pods/attach.
+podDebug:
+  enabled: false
   images:
     - docker.io/library/busybox:1.38.0
   timeoutSeconds: 3600
@@ -383,15 +404,123 @@ gatewayApi:
 # Kubeast's parts (docs/core-and-modules.md), each turned on and off with one value. console is the screens and services
 # this chart runs and stays on (false stops the render, templates/checks/modules.yaml). dashboards, deploy and ci are
 # off; on, each is named to the screens (MODULES_ON in the ConfigMap, which /api/v1/cluster/features reports) and adds
-# the gateway locations of its contract's api (files/modules/<name>.yaml), none yet; the screens hold no contract of
-# theirs yet either, so turning them on changes nothing the console shows.
+# the gateway locations of its contract's api (files/modules/<name>.yaml), only dashboards' so far. The screens hold
+# dashboards' contract and draw its pages while it is on; deploy and ci have no screens yet, so turning either on
+# changes nothing the console shows.
 modules:
   console:
     # Stage: beta, tested: the render of the defaults with it (the render snapshot) (docs/configuration.md "Stages of new values").
     enabled: true
   dashboards:
-    # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
+    # On: dashboards-service (templates/modules/dashboards.yaml; replicas below) and the gateway's /api/v1/dashboards: the
+    # dashboards and their versions (tables dash_dashboards, dash_versions). The screens then show Observability >
+    # Dashboards and Explore, and with ai.enabled the chat offers the contract's AI tools (MODULE_AI_TOOLS in the
+    # ConfigMap).
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
     enabled: false
+    # dashboards-service's pods (1 or more); 2 or more gets a PodDisruptionBudget (pdb.maxUnavailable).
+    replicas: 1
+    # autoscaling: an HPA on CPU in place of replicas (a share of resources.dashboardsService.requests.cpu); minReplicas 2 or more gets a
+    # PodDisruptionBudget, and the database connection check counts maxReplicas pods. Turning it on or off in a running
+    # release has the replicas conflict of docs/high-availability.md "Autoscaling".
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 3, targetCPUUtilizationPercentage: 80, behavior: {} }
+    # The versions each dashboard keeps: the newest keep (1 or more), and the others younger than maxAgeDays (0 keeps
+    # none of them), dropped at the dashboard's next save.
+    versions:
+      keep: 50
+      maxAgeDays: 30
+    # How many days a deleted dashboard stays in the trash (1 or more) before the service removes it for good; a person who
+    # may change it brings it back until then (Dashboards > Recently deleted).
+    trash:
+      keepDays: 30
+    # The import of a dashboard by its number on grafana.com (Import page, and the AI tool's gnet_id): dashboards-service
+    # reads that one host, once, when a person imports (no redirect, no private address, 1 MiB, 10 s). Off, the route,
+    # the input and the tool's argument do not exist and the service reads nothing outside the cluster. With
+    # networkPolicy.enabled it needs egressCIDRs, the addresses of grafana.com (a policy cannot name a host); it does not use
+    # networkPolicy.allowExternalEgressCIDRs, which is the model providers' list.
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    grafanaCom:
+      enabled: false
+      egressCIDRs: []
+    # The good or bad marks people leave on the AI help's answers (values from fixed lists, no text): rows older than
+    # keepDays (1 or more) are dropped by dashboards-service.
+    aiFeedback:
+      keepDays: 90
+    # Temporary dashboards: a person may make a new dashboard that ends by itself, up to maxHours (1 or more) hours
+    # after it is saved (an end every read respects), and dashboards-service marks each ended one deleted, one pod at
+    # a time, with an audit row (dashboard.dashboard.expire). Off, the field, the route and the sweep do not exist.
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    temporary:
+      enabled: false
+      maxHours: 168
+    # The query pool, with the module: k8s-service's image once more as k8s-service-query (SERVER_ROLE query), which
+    # serves only the Prometheus and log store reads of the dashboards' panels and variables, behind the gateway's
+    # /api/v1/obs/ — a crowd refreshing dashboards then takes its pods' memory and not the console's. It runs no
+    # informers, health checks, terminals or recordings, opens postgresql.pool.k8sServiceQuery connections a pod, and
+    # each person may make perPersonPerMinute Prometheus reads a minute on each of its pods (429 past it; the log reads
+    # take logReadsPerMinute below). enabled: false sends /api/v1/obs/ to k8s-service instead.
+    # autoscaling: an HPA on CPU in place of replicas; replicas or minReplicas 2 or more gets a PodDisruptionBudget
+    # (pdb.enabled).
+    # storeTimeoutSeconds: the timeout the pool sends the metrics store with each instant and range read (Prometheus
+    # stops the query there, its own query.timeout being 2 minutes); at most 13: the pool's store clients wait 15 s,
+    # and the store has to stop a query and say so before they give up (the render refuses more than 13; set by hand past
+    # it, the server cuts the value to 13 where it is sent).
+    # maxRangeSteps: the most steps (range / step) a range read may ask,
+    # refused before the store is asked (Prometheus's own limit is 11,000). slowReadSeconds: a store read this slow
+    # leaves one log line.
+    # namespaceScope: a grant limited to namespaces reads its namespaces' series and log streams on the pool, the
+    # namespace matcher (features.prometheus.namespaceLabel, features.logSearch.labels.namespace) put into every
+    # selector beside the query's own; false refuses such a grant every pool read, as the console's Prometheus routes do.
+    # logReadsPerMinute: each person's log reads a minute on each pod, in place of features.logSearch.perUserPerMinute
+    # (0 keeps that one). logAuditWindowMinutes: one k8s.pod.logs.logql row for a person's same log read and outcome in
+    # each window, and one at the window's end saying how many it folded (0 writes a row a read). Both apply only to a
+    # read made for a dashboard the person may read (its ?dashboard=, asked of dashboards-service); any other log read
+    # on the pool takes the log search's minute and writes a row, as on the console.
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    queryPool:
+      enabled: true
+      replicas: 1
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 512Mi }
+      autoscaling: { enabled: false, minReplicas: 2, maxReplicas: 3, targetCPUUtilizationPercentage: 80, behavior: {} }
+      perPersonPerMinute: 240
+      storeTimeoutSeconds: 13
+      maxRangeSteps: 11000
+      slowReadSeconds: 5
+      namespaceScope: false
+      logReadsPerMinute: 60
+      logAuditWindowMinutes: 5
+    # The signal links, on the query pool: a logs panel's line to its trace and its pod's drawer, a trace view's span to
+    # its logs, its metrics and its pod's drawer, a pod drawer's Traces to the service's traces (docs/dashboards.md
+    # "Signal links"). mode is each cluster's but those in clusters: "off", "manual" (the rules of manual) or "auto"
+    # (the console's own trace links, log labels and trace store attributes, with each rule of manual written laid over
+    # them); quote off. kinds: logToTrace, logToPod, spanToLogs, spanToMetrics, spanToPod, podToTraces,
+    # exemplarToTrace or spanToAddress false turns that link off everywhere. manual.traceUrl takes the trace ID at {{traceId}}, as
+    # features.tracing.traceUrl does, after the address's host. manual.logs and manual.metrics are Grafana's trace to
+    # logs and trace to metrics fields: tags [{key: span attribute, value: label}] (no value: the attribute's OTLP name,
+    # service.name → service_name), the shifts of the span's start and end (Go durations, at most 1h; -2s and 2s for
+    # logs, -2m and 2m for metrics when empty), logs.filterByTraceId and logs.filterBySpanId (true or false; auto filters
+    # by the trace ID when the console reads one) with logs.spanIdLabel (span_id), logs.query (LogQL holding ${__tags} or
+    # ${__trace.traceId} or ${__span.spanId}) and metrics.queries [{name, query}] (PromQL holding $__tags or a
+    # ${__span.…} placeholder), and title. manual.valueLinks [{attribute, title, url}] (at most 20) put a span attribute's
+    # value in url's {{value}} (once, after the host, http or https, no user@) as a link in the span's pane; only you set
+    # it, and a click sends that value to that address. A link reads nothing until it is clicked.
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    signalLinks:
+      mode: "off"
+      clusters: {}
+      kinds: {}
+      manual:
+        traceIdLabels: []
+        traceIdPattern: ""
+        traceUrl: ""
+        namespaceLabel: ""
+        podLabel: ""
+        logs: { tags: [], spanStartTimeShift: "", spanEndTimeShift: "", spanIdLabel: "", query: "", title: "" }
+        metrics: { tags: [], spanStartTimeShift: "", spanEndTimeShift: "", queries: [], title: "" }
+        valueLinks: []
   deploy:
     # Stage: alpha, not run yet: its contract has no gateway location yet (docs/configuration.md "Stages of new values").
     enabled: false
@@ -1167,10 +1296,13 @@ ai:
   traceInsights: true
   # With an alert store (features.alertStore): alerts_list takes routing=true,
   # which reads where the store sends alerts: its route tree (matchers,
-  # group_by, continue, time interval names), the receivers by name and kind
+  # group_by, continue, time intervals), the receivers by name and kind
   # (slack, webhook, email; never an address, URL or token) and, for an alert
-  # name and labels, the routes such an alert takes. One read of the store's
-  # status as the person, within the alert read budget. Without the store the
+  # name and labels, the routes such an alert takes, and what meets it (the
+  # inhibit rules, the silences, the store's own decision). The configuration's
+  # structure is kept 30 s; with an alert name or labels the cluster's alerts and
+  # the silences are read at each call; one read of the person's alert read budget,
+  # as the person. Without the store the
   # tool is not offered. Off: the tool and its requests are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   alertRouting: true
@@ -1327,7 +1459,7 @@ audit:
   #   type: file
   #   file: {path: /var/lib/kubeast-audit, maxSizeMB: 100, maxFiles: 10}   # must sit under /var/lib/kubeast-audit
   # Per sink, optional: startFrom (beginning | latest; default beginning for s3/file,
-  # latest for the rest), batch: {maxEvents, maxWaitSeconds}, filter.results: [success|failure].
+  # latest for the rest), batch: {maxEvents, maxWaitSeconds}, filter.results: [success|failure|unknown] (failure takes unknown too).
   #
   # Extra NetworkPolicy egress rules for auth-service to reach sinks the
   # default rules do not cover (443 is open; SMTP ports and in-cluster
@@ -1435,12 +1567,20 @@ postgresql:
     k8sService: { maxConns: 10 }
     aiService: { maxConns: 15 }
     modelConfigController: { maxConns: 4 }
+    # modules.dashboards.enabled only
+    dashboardsService: { maxConns: 5 }
+    # modules.dashboards.queryPool only: k8s-service-query's pods, which write audit rows and read the clusters
+    k8sServiceQuery: { maxConns: 3 }
   # max_connections of the chart's PostgreSQL (postgresql.enabled; PostgreSQL's own default is 100). 300 holds the
   # default pools with 3 pods of each service: one more pod each while a rollout surges, so 4 × (20 + 20 + 10 + 15)
   # = 260, 4 × 1 for k8s-service's health status lock and 4 × 1 for auth-service's retention lock, the controller's
   # 2 × 4 = 8, the migration pool's 4 and 10 kept for psql and PostgreSQL's 3 superuser slots: 290. streams.enabled
   # adds (streams.replicas + 1) × pool.k8sService.maxConns, 20 by default: 310 with 3 pods of each, so raise
   # maxConnections then. retention.chatDays adds 1 for each session-service pod (its chat retention lock): 294.
+  # modules.dashboards.enabled adds (modules.dashboards.replicas, or autoscaling.maxReplicas, + 1) × pool.dashboardsService.maxConns (its pods and one while a rollout surges), 10 by
+  # default: 300 with 3 pods of each other service and one dashboards-service pod. Its query pool adds (queryPool.replicas,
+  # or autoscaling.maxReplicas, + 1) × pool.k8sServiceQuery.maxConns, 6 by default: 306 with that, 316 with
+  # modules.dashboards.replicas 3, 322 with the query pool at 3 too, so raise maxConnections then.
   maxConnections: 300
 
 # --- Pod security (Pod Security Standards "restricted") ---
@@ -1545,6 +1685,7 @@ podAnnotations:
   frontend: {}
   toolServer: {}
   modelConfigController: {}
+  dashboardsService: {}
   gateway: {}
   postgres: {}
   redis: {}
@@ -1577,6 +1718,10 @@ resources:
   modelConfigController:
     requests: { cpu: 20m, memory: 64Mi }
     limits: { memory: 128Mi }
+  # modules.dashboards.enabled only; measured at 256Mi: 155Mi with 52 clients sending dashboards of up to 1 MiB without a pause; dashboards near the 100,000-value cap read, exported and patched at once reach the limit (no OOM kill seen)
+  dashboardsService:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
   gateway:
     requests: { cpu: 20m, memory: 32Mi }
     # each request in flight holds proxy buffers: 400 people opening Cluster
@@ -1734,6 +1879,9 @@ features:
   # must be listed.
   # features.prometheus.url and features.logSearch.url are not limited by this.
   clusterStoreAllowedHosts: []
+  # How many metrics, log, trace or profile stores one cluster may have each (Admin → Clusters → Stores), 1 to 10; another number is 5.
+  clusterStores:
+    maxPerSignal: 5
   # Metrics. By default Kubeast looks for a Prometheus Service inside each
   # registered cluster and queries it through the API server proxy: first by
   # label in every namespace (kubeast.io/prometheus=true, then the prometheus
@@ -1774,6 +1922,16 @@ features:
     # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
     namespaceScopedReads: false
     clusterLabel: cluster
+    # (alpha) the label a series keeps its namespace in (kube-state-metrics' and cAdvisor's namespace; an OpenTelemetry
+    # collector may write k8s_namespace_name), read by the dashboards' query pool with
+    # modules.dashboards.queryPool.namespaceScope only
+    namespaceLabel: namespace
+    # (alpha) the label a collector scraped with honor_labels: false keeps the object's namespace in (ingress-nginx,
+    # kube-state-metrics without honorLabels: exported_namespace); "" names none. Set, a read held to namespaces also
+    # keeps to the series whose value of it is one of the grant's or that have none, so a grant of the collector's own
+    # namespace does not read every namespace's objects through its series (docs/cluster-requirements.md). With
+    # modules.dashboards.queryPool.namespaceScope only.
+    exportedNamespaceLabel: ""
     service: ""
     discover: true
     # With networkPolicy on, k8s-service may only reach ports 443 and 6443
@@ -2088,7 +2246,12 @@ features:
     clusters: {}
     defaultRange: 1h
     maxRange: 24h
+    # The longest range selector ("[30d]") a LogQL query may hold, as Loki's max_query_range; "" or 0: no limit.
+    maxRangeSelector: ""
     maxLines: 1000
+    # With modules.dashboards on, 2 x (proxy.queueSeconds + timeout) is at most 50 s, or the render stops: the dashboards
+    # screen waits 55 s for a log read, and one read can wait behind an identical one. proxy.queueSeconds 0 counts as the
+    # default 10 s, so with the default wait the timeout is at most 15 s.
     timeout: 15s
     perUserPerMinute: 20
     # LogQL written by hand on the screen, for anyone who may search logs:
@@ -2173,11 +2336,36 @@ features:
     defaultRange: 1h
     maxRange: 24h
     maxTraces: 50
+    # With modules.dashboards on, 2 x timeout is at most 50 s (25 s), or the render stops (see features.logSearch.timeout).
     timeout: 15s
     perUserPerMinute: 20
     backend: tempo         # tempo | jaeger | victoriatraces (Jaeger query api_v3 over HTTP, tested with Jaeger 1.57; VictoriaTraces through its Tempo API at /select/tempo, tenant AccountID[:ProjectID]). url, jaeger.services and clusters all empty = every cluster names its own store in Admin → Clusters
     jaeger:
       services: []         # <namespace>/<service>:<port>[/path], at most 5: read through each listed cluster's API server as the person (services/proxy get); empty = url. A listed Service must hold only this cluster's spans (the service list is not scoped)
+    egressCIDRs: []        # {cidr, port} past 443/6443; a Service of this cluster: its ClusterIP on EKS VPC CNI (§15)
+  # Profile store (Pyroscope's HTTP API), read by the dashboards module's profile reads (off by default, and read only
+  # while modules.dashboards.enabled is on). clusters maps a Kubeast cluster ID to the value of labels.cluster its
+  # profiles carry; k8s-service puts that label (and the namespaces of a limited grant) in every selector, and the
+  # caller's own matches are on other labels only. url and clusters both empty = every cluster names its own store.
+  # Who may read: anyone the cluster lets read pod logs in the namespace (the log reads' rule), on the log and trace
+  # reads' minute. Audited as k8s.profiles.query. The auth Secret has key "authorization" (the whole header value).
+  profileStore:
+    enabled: false
+    url: ""
+    auth:
+      existingSecret: ""
+    tenant: ""
+    labels:
+      cluster: cluster
+      namespace: namespace
+      service: service_name
+    clusters: {}
+    defaultRange: 1h
+    maxRange: 24h
+    maxNodes: 2048
+    # With modules.dashboards on, 2 x timeout is at most 50 s (25 s), or the render stops (see features.logSearch.timeout).
+    timeout: 15s
+    perUserPerMinute: 20
     egressCIDRs: []        # {cidr, port} past 443/6443; a Service of this cluster: its ClusterIP on EKS VPC CNI (§15)
   # Network flows from each cluster's Hubble Relay (off by default): Cilium,
   # or Microsoft Retina's Hubble control plane. Shown in the Pod and workload
@@ -2337,8 +2525,7 @@ features:
   # everyone asking the same list of the same cluster at the same moment, each
   # person asked first as above whether they may list that kind there; a read
   # with a selector or any parameter but cluster and force_refresh, a list of every namespace
-  # (or of a kind of no namespace) by a grant limited to namespaces, and the
-  # kinds read through the dynamic client (Gateway API, DRA, VPA) read as the
+  # (or of a kind of no namespace) by a grant limited to namespaces read as the
   # person as before. Whatever turns a kind's watch back to each person turns
   # its reads back too, and the off list's listReads turns them off alone
   # while the servers run (docs/operations.md).
@@ -2536,10 +2723,12 @@ images:
   sessionService: ghcr.io/junginho0901/kubeast-session-service
   toolServer: ghcr.io/junginho0901/kubeast-tool-server
   modelConfigController: ghcr.io/junginho0901/kubeast-model-config-controller-go
+  # modules.dashboards.enabled only
+  dashboardsService: ghcr.io/junginho0901/kubeast-dashboards-service
   # In-cluster database. Moving to another major version: docs/database-backup-restore.md.
   # A fixed PostgreSQL and Alpine version: the pod pulls its image only when the node
   # has none of that name, so a tag that moves would keep each node on its first pull.
-  postgres: postgres:18.7-alpine3.24
+  postgres: postgres:18.7-alpine3.25
   # Cache (k8s-service). Valkey, the BSD-licensed fork of Redis 7.2; the redis.*
   # values and REDIS_PASSWORD keep their names. Nothing to carry over: a new
   # pod starts with an empty cache, as on any restart.

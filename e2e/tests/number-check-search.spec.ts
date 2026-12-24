@@ -76,7 +76,7 @@ async function open(page: Page, types: string[], ns: string | null = NS) {
   await page.goto(`${SEARCH.path}?cluster=${SEARCH.cluster}`)
   if (ns === null) return
   await page.getByTestId('advanced-search-namespace').click()
-  await page.getByRole('button', { name: ns, exact: true }).click()
+  await page.getByRole('option', { name: ns, exact: true }).click()
 }
 
 async function typeQuery(page: Page, query: string) {

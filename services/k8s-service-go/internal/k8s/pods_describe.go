@@ -34,6 +34,51 @@ func (s *Service) DescribePod(ctx context.Context, namespace, name string) (map[
 	}
 	result := formatPodDetail(pod)
 
+	// What each container opened of input and terminal: the Attach button needs it (a container that closes its input
+	// when a terminal leaves is not offered). Describe-only: the list rows stay as they are.
+	if rows, ok := result["containers"].([]map[string]interface{}); ok {
+		for i := range rows {
+			for _, c := range pod.Spec.Containers {
+				if c.Name == rows[i]["name"] {
+					rows[i]["stdin"], rows[i]["tty"], rows[i]["stdin_once"] = c.Stdin, c.TTY, c.StdinOnce
+					// the user the pod names for it (the container's, else the pod's, when not root): a debug container runs
+					// as that user, and as 65532 where the pod names none
+					if c.SecurityContext != nil && c.SecurityContext.RunAsUser != nil && *c.SecurityContext.RunAsUser != 0 {
+						rows[i]["run_as_user"] = *c.SecurityContext.RunAsUser
+					} else if sc := pod.Spec.SecurityContext; sc != nil && sc.RunAsUser != nil && *sc.RunAsUser != 0 {
+						rows[i]["run_as_user"] = *sc.RunAsUser
+					}
+					break
+				}
+			}
+		}
+	}
+
+	// Containers added to the pod after it started (debug containers): Kubernetes cannot remove them, so the drawer lists
+	// what is there and why. The list is empty, never absent, for a pod with none.
+	ephemeral := make([]map[string]interface{}, 0, len(pod.Spec.EphemeralContainers))
+	for _, c := range pod.Spec.EphemeralContainers {
+		row := map[string]interface{}{"name": c.Name, "image": c.Image, "target": c.TargetContainerName}
+		for _, cs := range pod.Status.EphemeralContainerStatuses {
+			if cs.Name != c.Name {
+				continue
+			}
+			switch {
+			case cs.State.Running != nil:
+				row["state"] = "running"
+			case cs.State.Terminated != nil:
+				row["state"] = "terminated"
+			case cs.State.Waiting != nil:
+				row["state"] = "waiting"
+				if cs.State.Waiting.Reason != "" {
+					row["state"] = "waiting: " + cs.State.Waiting.Reason
+				}
+			}
+		}
+		ephemeral = append(ephemeral, row)
+	}
+	result["ephemeral_containers"] = ephemeral
+
 	// Additional describe-only fields (matching Python output)
 	result["uid"] = string(pod.UID)
 	result["resource_version"] = pod.ResourceVersion

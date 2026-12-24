@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation, Trans } from 'react-i18next'
 import { api, type ServiceAccountInfo } from '@/services/api'
@@ -17,13 +17,13 @@ import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
-import { Loader2, CheckCircle, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { Loader2, ChevronDown, ChevronUp, Plus, RefreshCw, Search } from 'lucide-react'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { NamespacePicker } from '@/components/NamespacePicker'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { applyServiceAccountWatchEvent } from './serviceaccounts/serviceAccountWatchNormalize'
 import { countsOf } from '@/utils/listCounts'
-import { useDismiss } from '@/hooks/useDismiss'
 import { openOnPress } from '@/components/openOnPress'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
@@ -39,13 +39,11 @@ export default function ServiceAccounts() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
-  const [isNamespaceDropdownOpen, setIsNamespaceDropdownOpen] = useState(false)
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  const namespaceDropdownRef = useRef<HTMLDivElement>(null)
 
   const { data: namespaces } = useQuery({
     queryKey: ['namespaces'],
@@ -54,6 +52,7 @@ export default function ServiceAccounts() {
   })
 
   const { data: serviceAccounts, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['security', 'serviceaccounts', selectedNamespace],
     queryFn: rowsFirst(() =>
       selectedNamespace === 'all'
@@ -84,8 +83,6 @@ export default function ServiceAccounts() {
       }
     },
   })
-
-  useDismiss(isNamespaceDropdownOpen, namespaceDropdownRef, setIsNamespaceDropdownOpen)
 
   const filteredItems = useMemo(() => {
     if (!Array.isArray(serviceAccounts)) return [] as ServiceAccountInfo[]
@@ -163,7 +160,7 @@ export default function ServiceAccounts() {
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: sortedItems.length })
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / rowsPerPage))
 
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace])
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, selectedNamespace, selectedNamespaces])
   useEffect(() => { if (currentPage > totalPages) setCurrentPage(totalPages) }, [currentPage, totalPages])
 
   const pagedItems = useMemo(() => {
@@ -174,13 +171,13 @@ export default function ServiceAccounts() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(serviceAccounts)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = serviceAccounts.length
     return {
       source: 'base' as const,
       summary: `${nsLabel} ServiceAccount: ${total}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total },
         ...summarizeList(pagedItems as unknown as Record<string, unknown>[], {
           total: sortedItems.length,
@@ -195,7 +192,7 @@ export default function ServiceAccounts() {
         }),
       },
     }
-  }, [serviceAccounts, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [serviceAccounts, pagedItems, sortedItems.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -217,7 +214,7 @@ metadata:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('serviceAccountsPage.title', 'ServiceAccounts')}</h1>
@@ -243,29 +240,16 @@ metadata:
         <div className="xl:col-span-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-            <input type="text" placeholder={tr('serviceAccountsPage.searchPlaceholder', 'Search by name or namespace...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
+            <input type="text" placeholder={tr('serviceAccountsPage.searchPlaceholder', 'Search by name or namespace...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
           </div>
         </div>
-        <div className="relative" ref={namespaceDropdownRef}>
-          <button type="button" onClick={() => setIsNamespaceDropdownOpen((v) => !v)} aria-expanded={isNamespaceDropdownOpen} className="h-12 w-full px-3 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent flex items-center justify-between gap-2">
-            <span className="text-sm font-medium truncate min-w-0">{selectedNamespace === 'all' ? tr('serviceAccountsPage.allNamespaces', 'All namespaces') : selectedNamespace}</span>
-            <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${isNamespaceDropdownOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {isNamespaceDropdownOpen && (
-            <div className="absolute top-full left-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-100 max-h-[240px] overflow-y-auto">
-              <button type="button" onClick={() => { setSelectedNamespace('all'); setIsNamespaceDropdownOpen(false) }} className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg">
-                {selectedNamespace === 'all' && <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />}
-                <span className={selectedNamespace === 'all' ? 'font-medium' : ''}>{tr('serviceAccountsPage.allNamespaces', 'All namespaces')}</span>
-              </button>
-              {(namespaces || []).map((ns) => (
-                <button key={ns.name} type="button" onClick={() => { setSelectedNamespace(ns.name); setIsNamespaceDropdownOpen(false) }} className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 last:rounded-b-lg">
-                  {selectedNamespace === ns.name && <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />}
-                  <span className={selectedNamespace === ns.name ? 'font-medium break-all' : 'break-all'}>{ns.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <NamespacePicker
+          namespaces={namespaces}
+          selected={selectedNamespaces}
+          onChange={setSelectedNamespace}
+          allLabel={tr('serviceAccountsPage.allNamespaces', 'All namespaces')}
+          heightClass="h-12"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3 shrink-0">
@@ -334,7 +318,7 @@ metadata:
           </table>
         </div>
 
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="security/serviceaccounts" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
 
       {createDialogOpen && (

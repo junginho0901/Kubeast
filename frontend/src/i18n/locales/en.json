@@ -458,9 +458,24 @@
     "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer..."
   },
   "nav": {
+    "appMap": "App map",
+    "gitops": "GitOps",
+    "argocd": "Argo CD",
+    "flux": "Flux",
+    "rollouts": "Rollouts",
     "accessRequests": "Access Requests",
     "accessReview": "Access Review",
     "clusterHygiene": "Cluster Hygiene",
+    "observability": "Observability",
+    "dashboards": "Dashboards",
+    "explore": "Explore",
+    "metrics": "Metrics",
+    "logs": "Logs",
+    "traces": "Traces",
+    "profiles": "Profiles",
+    "coverage": "Coverage",
+    "serviceMap": "Service map",
+    "dataSources": "Data sources",
     "core": "Core",
     "cluster": "Cluster",
     "workloads": "Workloads",
@@ -555,6 +570,11 @@
     "accountTitle": "Settings",
     "account": "Settings",
     "logout": "Log out",
+    "signOutDraftsTitle": "Log out with unsaved changes?",
+    "signOutDraftsMessage": "This tab holds dashboard changes that are not saved. Logging out drops them.",
+    "openMenu": "Open menu",
+    "menuWindow": "Main menu",
+    "closeMenu": "Close menu",
     "forbidden": {
       "title": "No permission",
       "body": "You do not have permission to view {{resources}} in this cluster. Ask an administrator for a role that includes it.",
@@ -581,6 +601,8 @@
     "detailsFailed": "These details stopped on an error and are not shown."
   },
   "pods": {
+    "noSeveralNamespaces": "This server does not filter by several namespaces",
+    "labelSelector": "Label selector",
     "title": "Pods",
     "subtitle": "Inspect pod health and placement across namespaces.",
     "topStatusReasons": "Top status reasons",
@@ -625,6 +647,9 @@
       "statusError": "Connection error",
       "statusClosed": "Disconnected",
       "openExec": "Open terminal"
+    },
+    "attach": {
+      "title": "Attach: {{pod}} / {{container}}"
     },
     "resize": {
       "title": "Adjust resources",
@@ -1602,6 +1627,7 @@
     "refreshTitle": "Force refresh",
     "searchPlaceholder": "Search VolumeAttachments by name, PV, node, attacher, status or error...",
     "matchCount": "{{count}} volume attachment{{suffix}} match.",
+    "podsNotListed": "The pods of this claim were not listed",
     "table": {
       "name": "Name",
       "attacher": "Attacher",
@@ -1843,9 +1869,12 @@
     "resultZipDownload": "Download result ZIP",
     "resultZipCut": "Some results in the ZIP are cut: no whole copy of them could be read.",
     "copyMessage": "Copy",
+    "openInExplore": "Open in Explore",
+    "openDashboardPanel": "Open dashboard panel",
     "chart": {
       "viewLarger": "View larger",
-      "moreSeries": "+{{count}} more series"
+      "moreSeries": "+{{count}} more series",
+      "captured": "captured {{time}} · stored value, as the tool answered then"
     },
     "approval": {
       "title": "This action changes the cluster",
@@ -1858,6 +1887,8 @@
       "rejectConfirm": "Reject",
       "rejectBack": "Back",
       "requestFailed": "request failed",
+      "preview": "Preview",
+      "previewHint": "Open the draft as a dashboard that is not saved, before you approve it",
       "status": {
         "pending": "awaiting approval",
         "approved": "running",
@@ -1870,7 +1901,90 @@
         "interrupted": "Interrupted: ai-service stopped before this run's outcome was written, so whether it changed the cluster is not known. Check the cluster before asking again.",
         "audit_unavailable": "Not run: the audit log could not take the record of this approval, so the call was closed without running.",
         "late_executed": "Executed after this approval was ended as interrupted: the run took longer than 10 minutes.",
-        "late_failed": "Failed after this approval was ended as interrupted: the run took longer than 10 minutes."
+        "late_failed": "Failed after this approval was ended as interrupted: the run took longer than 10 minutes.",
+        "superseded": "Replaced by a newer plan: this card can no longer be approved."
+      }
+    },
+    "plan": {
+      "title": "Dashboard plan",
+      "label": "Dashboard plan: {{title}}",
+      "cluster": "cluster",
+      "time": "{{from}} to {{to}}",
+      "passed": "Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.",
+      "convertedPassed": "Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.",
+      "report": {
+        "title": "Conversion report",
+        "panels": "{{count}} panels converted. Their queries are not run before the import.",
+        "preserved": "Kept as they are",
+        "dropped": "Dropped",
+        "adjusted": "Adjusted",
+        "unsupported": "Kept without being drawn"
+      },
+      "passed_one": "Checked: {{count}} panel, {{queries}} queries ran as you. Approve the card to save it.",
+      "held": "Not saved: the check found {{count}} problems, so no card was made. The AI is told what to fix.",
+      "held_one": "Not saved: the check found {{count}} problem, so no card was made. The AI is told what to fix.",
+      "schema": "Schema problems",
+      "variables": "Variables",
+      "panels": "Panels and their queries",
+      "caption": "The panels of {{title}}, each query and what the check found",
+      "panel": "Panel",
+      "kind": "Kind",
+      "query": "Query",
+      "unit": "Unit",
+      "check": "Check",
+      "change": "Change",
+      "noQuery": "No query",
+      "series": "Data: {{count}} series",
+      "series_one": "Data: {{count}} series",
+      "tries": "Failed {{count}} checks",
+      "tries_one": "Failed {{count}} check",
+      "removed": "Removed panels",
+      "morePanels": "{{count}} more panels are not shown",
+      "morePanels_one": "{{count}} more panel is not shown",
+      "document": "The document as it will be sent",
+      "shortened": "The check read the last {{read}} of the dashboard's {{time}} for its {{store}} queries, the longest it reads.",
+      "templates": "A template already draws this from the cluster's metrics: {{names}}. Open it from the Templates tab of Dashboards.",
+      "templateOpen": "Open {{title}}",
+      "settings": "Settings",
+      "was": "was",
+      "moreItems": "and {{count}} more",
+      "cut": "and {{count}} more characters",
+      "cut_one": "and {{count}} more character",
+      "moreFields": "{{count}} more fields are not shown",
+      "moreFields_one": "{{count}} more field is not shown",
+      "fields": {
+        "visibility": "Visibility",
+        "title": "Title",
+        "name": "Name",
+        "description": "Description",
+        "folder": "Folder",
+        "tags": "Tags",
+        "namespaces": "Namespaces",
+        "time": "Time",
+        "refresh": "Refresh",
+        "timezone": "Time zone",
+        "cursorSync": "Shared cursor",
+        "links": "Links",
+        "annotations": "Annotations",
+        "layout": "Layout"
+      },
+      "checks": {
+        "empty": "No data",
+        "error": "Error",
+        "forbidden": "Not allowed",
+        "out_of_scope": "Outside your namespaces",
+        "no_store": "No Prometheus",
+        "unchecked": "Not checked",
+        "kept": "Unchanged, not checked",
+        "pending": "Not checked",
+        "time": "Not checked: out of time",
+        "busy": "Not checked: busy, your reads a minute are used up"
+      },
+      "changes": {
+        "added": "added",
+        "changed": "changed",
+        "kept": "kept",
+        "removed": "removed"
       }
     },
     "copied": "Copied",
@@ -1988,11 +2102,19 @@
       "noWrap": "Do not wrap",
       "keyHint": "Press ] or [ to move between tool calls, Enter to open one."
     },
-    "jumpToLatest": "Jump to latest"
+    "jumpToLatest": "Jump to latest",
+    "call": {
+      "storedValue": "Stored value",
+      "more": "+{{count}} more rows kept in the answer",
+      "head": {
+        "series": "Series",
+        "value": "Value",
+        "trace": "Trace",
+        "spans": "Spans"
+      }
+    }
   },
   "cost": {
-    "statusRefused": "You may not check OpenCost on this cluster: {{reason}}",
-    "statusFailed": "Could not check OpenCost on this cluster: {{reason}}",
     "title": "Cost",
     "subtitle": "What each namespace or workload cost over the window, as OpenCost allocates it from the cluster's Prometheus. Prices come from the cloud provider's price list, or OpenCost's default on-prem prices.",
     "refresh": "Refresh",
@@ -2030,6 +2152,9 @@
     "noController": "No controller",
     "checking": "Looking for OpenCost in this cluster...",
     "notInstalled": "OpenCost is not installed on this cluster. Install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself; this page then fills in.",
+    "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
+    "statusConsoleRefused": "The console's read account was refused the Services list of this cluster, so it could not check whether OpenCost is installed: {{reason}}",
+    "statusFailed": "Could not check for OpenCost in this cluster: {{reason}}",
     "scoped": "Only the namespaces of your grant are shown; the totals add up those rows.",
     "source": "OpenCost {{endpoint}} · {{currency}} · window {{start}} – {{end}}",
     "loadError": "Could not load the cost table",
@@ -2268,8 +2393,6 @@
     "truncated": "Only the first 50 pods were read."
   },
   "policyReports": {
-    "statusRefused": "You may not check policy reports on this cluster: {{reason}}",
-    "statusFailed": "Could not check policy reports on this cluster: {{reason}}",
     "title": "Policy Reports",
     "subtitle": "What the cluster's policy engine (Kyverno, Trivy Operator, …) recorded in PolicyReports: results by policy and by namespace, and the rows behind them. Read-only.",
     "refresh": "Refresh",
@@ -2321,6 +2444,10 @@
     "clusterScope": "Cluster-scoped",
     "checking": "Looking for policy reports in this cluster...",
     "notInstalled": "PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.",
+    "statusRefused": "You may not check for policy reports in this cluster: {{reason}}",
+    "statusFailed": "Could not check for policy reports in this cluster: {{reason}}",
+    "summaryRefused": "You may not read the totals: {{reason}}",
+    "summaryFailed": "Could not read the totals: {{reason}}",
     "scoped": "Only the namespaces of your grant are counted.",
     "truncated": "The cluster has more reports than this page reads at once; narrow by namespace or policy to see them all.",
     "loadError": "Could not load the policy reports",
@@ -2382,12 +2509,23 @@
       "memoryLimit": "Memory limit",
       "node": "Node",
       "cpuPercent": "CPU (% of allocatable)",
-      "memoryPercent": "Memory (% of allocatable)"
+      "memoryPercent": "Memory (% of allocatable)",
+      "sortByLimitPct": "Sorted by the % of the limit"
     }
   },
   "common": {
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
     "linkClusterUnknown": "cluster not known: open it from its list",
+    "linkGoneCluster": "on cluster {{cluster}}, which is not among your clusters",
+    "suggestions": "Suggestions",
+    "suggestionsCut": "{{shown}} of {{total}} suggestions are listed: type to narrow them.",
+    "columns": {
+      "button": "Columns",
+      "hiddenCount": "Columns ({{n}} hidden)",
+      "showAll": "Show all",
+      "sorted": "The list is sorted by this column",
+      "name": "This column always shows"
+    },
     "notAvailable": "N/A",
     "controllerManaged": "Kubernetes usually creates this object itself",
     "none": "None",
@@ -2448,6 +2586,7 @@
       "systemRbac": "It is a system permission (system:*, cluster-admin)."
     },
     "selectNamespace": "Select a namespace",
+    "selectOption": "Select…",
     "refreshForce": "Refresh (force refresh)",
     "save": "Save",
     "gitops": {
@@ -2542,6 +2681,7 @@
       },
       "tableLoading": "Computing the table...",
       "tableError": "Failed to load the table",
+      "tableRefused": "You may not read the table",
       "tableEmpty": "No running pods in this namespace.",
       "stopTitle": "Stop",
       "stop": "Stop",
@@ -2704,10 +2844,13 @@
     },
     "storage": {
       "title": "Storage analysis",
+      "listRefused": "You may not read the {{what}}: {{reason}}",
+      "listFailed": "Could not read the {{what}}: {{reason}}",
       "subtitle": "PV/PVC status, binding and usage (kubelet volume stats via Prometheus)",
       "usage": "Usage",
       "fillsIn": "Full in {{days}}d",
       "usageUnavailableHint": "The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet",
+      "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC status",
@@ -2784,8 +2927,6 @@
     }
   },
   "clusterView": {
-    "nodesRefused": "Node status is not shown: you may not list nodes.",
-    "nodesNotRead": "Node status could not be read, so NotReady nodes are not marked: {{reason}}",
     "rbac": {
       "serviceAccountDirect": "ServiceAccount (direct)",
       "match": {
@@ -2910,14 +3051,19 @@
       "notice": "Lines come from the log store, including pods that are gone. Each search is recorded in the audit log.",
       "searching": "Searching...",
       "noLines": "No lines in this range.",
+      "warnings": "The store warned about this read:\n{{warnings}}",
       "older": "Load older",
       "hide": "Hide",
       "open": "Search logs",
       "workloadHint": "Search this {{kind}}'s pods in the log store, including pods that are gone.",
       "trace": "Trace",
       "traceTitle": "Open trace {{id}} in a new tab",
+      "traceKubeastTitle": "Open trace {{id}} in Kubeast",
       "traces": "Traces",
       "tracesTitle": "Search the traces of {{service}} in a new tab",
+      "tracesKubeastTitle": "Search the traces of {{service}} in Kubeast",
+      "tracesKubeastOff": "Kubeast's trace search does not open here: {{reason}}",
+      "tracesOutside": "Search them in a new tab",
       "logql": "LogQL",
       "logqlTitle": "Write the query yourself. The cluster and namespace matchers are added to every selector.",
       "logqlLabel": "LogQL query",
@@ -2940,6 +3086,7 @@
     "searchPlaceholder": "Search pod name, namespace, node or IP...",
     "allNamespaces": "All namespaces",
     "loading": "Loading data...",
+    "nodesReadFailed": "Could not read the node list: {{reason}}",
     "searchResults": "Results",
     "countSuffix_one": "item",
     "countSuffix": "items",
@@ -3320,6 +3467,11 @@
     "bulkRoleChanged": "Role of {{count}} account(s): {{role}}"
   },
   "account": {
+    "timeZone": {
+      "title": "Time zone",
+      "hint": "Dashboards that set no time zone of their own open in this one. Kept in this browser.",
+      "notKept": "This browser does not keep it: it lasts until this tab closes."
+    },
     "language": {
       "title": "Language",
       "subtitle": "Choose the display language.",
@@ -3333,7 +3485,7 @@
       "default": "Default",
       "dark": "Dark",
       "light": "Light",
-      "contrast": "High contrast"
+      "hc": "High contrast"
     },
     "password": {
       "changed": "Password updated.",
@@ -3562,6 +3714,21 @@
     "version": "Kubernetes v{{version}} documentation"
   },
   "resourceGraph": {
+    "related": "Show related",
+    "relatedCount": "{{matched}} matched, {{shown}} with related",
+    "resetLayout": "Reset layout",
+    "collapseGroups": "Collapse groups ({{n}})",
+    "path": "Path",
+    "timings": {
+      "title": "Performance",
+      "cached": "from memory",
+      "read": "Read",
+      "layout": "Layout",
+      "draw": "Draw",
+      "summary": "{{n}} runs · mean {{mean}} · min {{min}} · max {{max}}"
+    },
+    "noMatch": "Nothing matched, so there is nothing to show with related boxes.",
+    "pathMore": "{{n}} more",
     "namespacesChosen": "{{first}} +{{more}}",
     "title": "Resource Graph",
     "allNamespaces": "All namespaces",
@@ -3706,6 +3873,9 @@
     }
   },
   "advancedSearch": {
+    "downloadCsv": "Download CSV",
+    "csvPartial": "Only the first {{limit}} of {{types}} are in the file.",
+    "csvFailed": "Not all of {{types}} is in the file: the read failed.",
     "title": "Advanced Search",
     "subtitle": "Search across Kubernetes resources using JavaScript expressions",
     "selectResources": "Select resources",
@@ -3755,6 +3925,7 @@
     "save": "Save",
     "truncated": "{{types}}: the first {{limit}} only — choose a namespace to search the rest",
     "someErrors": "{{count}} failed",
+    "stale": "{{types}}: not read again, showing the objects of the earlier read",
     "stoppedAt": "stopped after {{count}}: {{error}}",
     "close": "Close",
     "tabInfo": "Info",
@@ -3937,7 +4108,7 @@
     "refreshTitle": "Force refresh",
     "create": "Create Secret",
     "createTitle": "Create Secret from YAML",
-    "forbidden": "You do not have permission to view Secrets in this cluster.",
+    "forbidden": "You do not have permission to view Secret in this cluster.",
     "protected": "This namespace holds Kubeast's own credentials, so only a global admin can read its Secrets.",
     "matchCount": "{{count}} result(s) match.",
     "stats": {
@@ -3991,6 +4162,45 @@
       "kind": "Kind",
       "age": "Age"
     }
+  },
+  "gitopsPage": {
+    "kindsNotRead": "Not read, the list was already cut: {{resource}}. Their objects are not counted as none.",
+    "readNamespaces": "Read only in the namespaces you may use: {{namespaces}}. Objects elsewhere, such as an Argo CD namespace outside them, are not listed.",
+    "openInArgo": "Open {{name}} in Argo CD",
+    "refresh": "Refresh",
+    "search": "Search by name, namespace or project...",
+    "facet": { "sync": "Sync", "health": "Health", "ready": "Ready", "phase": "Phase" },
+    "col": {
+      "namespace": "Namespace",
+      "name": "Name",
+      "project": "Project",
+      "sync": "Sync",
+      "health": "Health",
+      "revision": "Revision",
+      "operation": "Last operation",
+      "source": "Source",
+      "destination": "Destination",
+      "kind": "Kind",
+      "ready": "Ready",
+      "reason": "Reason",
+      "suspended": "Suspended",
+      "strategy": "Strategy",
+      "phase": "Phase",
+      "step": "Step",
+      "weight": "Weight",
+      "replicas": "Ready/Desired",
+      "image": "Image",
+      "age": "Age"
+    },
+    "forbiddenIn": "Not read in {{namespaces}}: you do not have permission to view {{resource}} there.",
+    "kindFailed": "Could not read {{resource}}: {{reason}}",
+    "refused": "You do not have permission to view this list: {{reason}}",
+    "readFailed": "Could not read the list: {{reason}}",
+    "truncated": "Only the first {{count}} objects are listed.",
+    "notLive": "This list does not update by itself past {{max}} objects. Use Refresh."
+  },
+  "statusFacets": {
+    "stage": { "ok": "Healthy state", "warning": "Needs a look", "critical": "Failing", "unknown": "Not known" }
   },
   "crInstancesPage": {
     "title": "Custom Resource Instances",
@@ -4169,7 +4379,7 @@
     "empty": "No items registered.",
     "deleteConfirm": "Delete team \"{{name}}\"?",
     "deleteDialogTitle": "Delete team",
-    "deleteSsoConfirm": "Delete the SSO team \"{{name}}\"? A member who signs in again gets a new team of the same name.",
+    "deleteSsoConfirm": "Delete the SSO team \"{{name}}\"? The dashboards shared with it lose that share. A member who signs in again gets a new team of the same name, and the old shares do not come back.",
     "deleteTitle": "Delete",
     "viewMembers": "View members",
     "teamMembers": "Team members",
@@ -4222,10 +4432,12 @@
         "helm": "Helm",
         "alerts": "Alerts",
         "network": "Network",
+        "dashboards": "Dashboards",
         "ai_tools": "AI tools",
         "admin": "Admin"
       },
       "permission": {
+        "resource_pod_debug": "Debug containers (adds a container to a pod that runs as the target program's user, so it can read that program's environment and files, Secrets included, and stop it; not in Read or Write; Admin holds it)",
         "all": "All permissions",
         "menu_all": "All menus",
         "menu_dashboard": "Core menus (Overview, Cluster View, Monitoring, Alerts, Cost, AI Chat …)",
@@ -4265,6 +4477,24 @@
         "resource_helm_upgrade": "Upgrade releases (edit values)",
         "resource_helm_uninstall": "Uninstall releases",
         "resource_helm_test": "Run release tests",
+        "resource_dashboard_read": "View the dashboards of the cluster (the dashboards module)",
+        "resource_dashboard_write": "Create, change, delete and restore the dashboards of the cluster (the dashboards module)",
+        "ai_tool_dashboards_search": "Read tool: find dashboards (also needs viewing the dashboards)",
+        "ai_tool_dashboards_get": "Read tool: one dashboard's panels, queries and variables (also needs viewing the dashboards)",
+        "ai_tool_dashboards_signal_links": "Read tool: a span's logs, metrics and pod, and a pod's traces, as the trace view links them (also needs viewing pods)",
+        "ai_tool_dashboards_versions": "Read tool: a dashboard's kept versions and one version's document (also needs viewing the dashboards)",
+        "ai_tool_dashboards_version_get": "Read tool: one kept version of a dashboard as it was saved (also needs viewing the dashboards)",
+        "ai_tool_dashboards_panel_query": "Read tool: run one panel's Prometheus queries as you and read a summary of the series (also needs viewing the dashboards)",
+        "ai_tool_dashboards_profiles": "Read tool: a profile's top functions over a range for a service or pod, worked out by code (also needs viewing pods)",
+
+        "ai_tool_dashboards_panel_state": "Read tool: each panel's state on a dashboard (over a threshold, no data, or why it is not drawn), worked out by code (also needs viewing the dashboards)",
+        "ai_tool_dashboards_restore": "Bring back a kept version of a dashboard from the chat once approved (also needs changing the dashboards)",
+        "ai_tool_dashboards_create": "Save a new dashboard from the chat once approved (also needs changing the dashboards)",
+        "ai_tool_dashboards_patch": "Change a dashboard from the chat once approved (also needs changing the dashboards)",
+        "ai_tool_dashboards_import_grafana": "Import a Grafana dashboard from the chat once approved (also needs changing the dashboards)",
+        "ai_tool_dashboards_assist": "The panel editor's AI help: fix or write a query, change a unit or threshold, explain a panel; it fills the draft and saves nothing (also needs viewing the dashboards, and changing them for the actions)",
+        "ai_tool_dashboards_analysis": "Read tool: a panel's chosen range against the range before it, worked out by code with no model call (also needs viewing the dashboards)",
+        "ai_tool_dashboards_guided": "Guided checks: a symptom's steps pressed one at a time from the alert window, each reading at most four queries and asking the model once (also needs viewing the dashboards)",
         "ai_tool_all": "All AI tools (each call also needs the permission its screen asks for)",
         "ai_tool_get_cluster_overview": "Read tool: cluster overview",
         "ai_tool_get_pod_metrics": "Read tool: pod metrics",
@@ -4423,7 +4653,12 @@
     }
   },
   "helmReleaseDetail": {
+    "section": {
+      "failed": "Could not read the {{section}}: {{reason}}",
+      "refused": "You may not read the {{section}}: {{reason}}"
+    },
     "subtitle": "Release detail",
+    "shownFrom": "The header and Overview show rev {{revision}} as read at {{time}}; the other tabs are read on their own.",
     "tabs": {
       "overview": "Overview",
       "values": "Values",
@@ -4446,7 +4681,8 @@
     },
     "history": {
       "empty": "No revision history.",
-      "current": "current"
+      "current": "current",
+      "rollbackOff": "Rollback is off: the release could not be read again, so which revision is current is not known."
     },
     "revision": {
       "title": "Revision {{rev}} detail",
@@ -4587,6 +4823,16 @@
   },
   "cluster": {
     "switching": "Switching to {{cluster}}…",
+    "stores": {
+      "find": "Find in the cluster",
+      "finding": "Reading the cluster's Services...",
+      "findRefused": "The cluster does not let you list its Services: {{reason}} Type the Service by hand.",
+      "findNone": "No Service looks like a store of this signal. Type the Service by hand.",
+      "findNote": "Found by name and port only. Nothing was connected to yet: use Check connection after saving.",
+      "findRegistered": "Registered",
+      "findPick": "Use",
+      "findFailed": "The Services could not be read: {{reason}}"
+    },
     "picker": {
       "label": "Cluster",
       "none": "No accessible cluster",
@@ -4630,7 +4876,9 @@
         "kubeconfig": "kubeconfig",
         "prometheus": "Prometheus",
         "logSearch": "log search",
-        "traceStore": "trace store"
+        "traceStore": "trace store",
+        "labelNames": "label names",
+        "mark": "color and label"
       }
     },
     "register": {
@@ -4646,7 +4894,45 @@
       "test": "Test connection",
       "testFailed": "Failed",
       "selfWarning": "Registers the in-cluster ServiceAccount as a managed cluster — this may be a production cluster. Confirm the ServiceAccount permissions.",
-      "submit": "Register"
+      "submit": "Register",
+      "prepare": {
+        "title": "Prepare the cluster",
+        "loading": "Loading",
+        "rbac": "RBAC",
+        "credential": "Credential",
+        "context": "kubeconfig context of the cluster",
+        "download": "Download",
+        "apply": "Then run",
+        "credentialHint": "The last command writes kubeast-kubeconfig.yaml; paste it into the kubeconfig box. It holds a token that does not expire: keep the file private.",
+        "eks": "EKS: the access entry for the role this kubeconfig uses, to run with the RBAC",
+        "version": "Rendered by chart",
+        "selfNote": "The chart applies the RBAC to the cluster Kubeast runs in; there is nothing to prepare here."
+      },
+      "cli": {
+        "tab": "CLI",
+        "intro": "Kubeast makes a one-time code. Run the command on a computer that reaches the cluster: it applies the RBAC, then hands this window the cluster's address. Keep this window open.",
+        "tokenOnly": "This way takes a token kubeconfig only. For an EKS exec kubeconfig use External.",
+        "make": "Make command",
+        "run": "Run on your computer",
+        "once": "The code works once and ends at {{time}}. It is shown here only; make a new command if you lose it.",
+        "noCommand": "This address cannot be put in a command. Open Kubeast at its https address.",
+        "waiting": "Waiting for the script...",
+        "failed": "Not registered: {{reason}}",
+        "failedAgain": "Run the script again with the same command.",
+        "receivedLead": "The script handed over this server:",
+        "receivedMeta": "Name: {{name}} - received {{time}}",
+        "hostChanged": "This is not the server of the earlier try: {{earlier}}",
+        "confirm": "Register it only if this is the cluster you meant.",
+        "register": "Register this server",
+        "registering": "Registering...",
+        "registered": "Registered.",
+        "expired": "The code ended. Make a new command.",
+        "pollFailing": "Kubeast did not answer the last {{count}} checks. This window keeps trying; the script may have gone on.",
+        "refused404": "Kubeast does not know this code any more. Make a new command.",
+        "refused409": "The code is not in the received state now. Wait for the script, or run it again.",
+        "refused410": "The code was used or has expired. Make a new command.",
+        "refusedOther": "The server could not register it."
+      }
     },
     "delete": {
       "title": "Delete cluster",
@@ -4673,6 +4959,9 @@
       "removed": "Removed {{user}}"
     },
     "edit": {
+      "rbac": {
+        "title": "RBAC for this cluster"
+      },
       "prometheus": {
         "title": "Prometheus",
         "hint": "Leave everything empty to find Prometheus inside the cluster. Name its Service if discovery cannot; for a central store (Thanos, Mimir, VictoriaMetrics, …) enter its URL and the value of this cluster's label.",
@@ -4697,12 +4986,14 @@
         "service": "Service in the cluster",
         "serviceHint": "namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus), read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.",
         "serviceInvalid": "Use namespace/service:port[/path], for example monitoring/prometheus:9090.",
+        "serviceValue": "A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.",
         "resultConfigured": "Service {{endpoint}} — {{state}}",
         "resultProxy": "Found inside the cluster: {{endpoint}}",
         "resultNone": "No Prometheus: {{message}}",
         "ok": "OK",
         "fail": "failed: {{message}}",
         "checkNote": "The check uses the saved settings. Save first, then check changed values.",
+        "checkUnsaved": "These fields have values that are not saved. Save first, then check.",
         "reason": {
           "not_found": "none found in the cluster (no Prometheus or single-node VictoriaMetrics Service by label or name)",
           "discover_off": "no URL registered for this cluster, and discovery is off (features.prometheus.discover=false)"
@@ -4772,7 +5063,23 @@
         "lsAuth": "Not saved yet: the log search authentication has no credentials.",
         "lsUrl": "Not saved yet: the log search URL is not valid.",
         "lsService": "Not saved yet: the log search Service is wrong (see its hint).",
-        "trace": "Not saved yet: the Trace store needs a fix (see its hint)."
+        "trace": "Not saved yet: the Trace store needs a fix (see its hint).",
+        "labelNames": "Not saved yet: a name under Label names is not valid (see its hint)."
+      },
+      "labelNames": {
+        "title": "Label names",
+        "hint": "Leave empty to use the install's names. Set them only for a cluster whose collector names things differently.",
+        "placeholder": "install value",
+        "clear": "Clear",
+        "logsKind": "Store kind",
+        "podInMetadata": "Pod in structured metadata",
+        "problem": {
+          "chars": "Not a name this store takes: letters, digits and _ only, starting with a letter or _ (VictoriaLogs and trace attributes also take a dot).",
+          "reserved": "Names starting with __ are reserved.",
+          "long": "At most 100 characters.",
+          "same": "Another field here has the same name.",
+          "pod": "The pod label of profiles is always \"pod\": use another name."
+        }
       }
     },
     "noAccess": {
@@ -4977,7 +5284,8 @@
     "rowDetails": "Details",
     "resultValue": {
       "success": "Success",
-      "failure": "Failure"
+      "failure": "Failure",
+      "unknown": "Unknown"
     },
     "area": {
       "auth": "Auth",
@@ -5245,8 +5553,6 @@
     "title": "Delete pod",
     "question": "Delete pod <kbd>{{name}}</kbd>?",
     "warning": "Deleting resources can be destructive. Make sure you understand the effect before you continue, and get a second pair of eyes when you can.",
-    "force": "Force delete",
-    "forceHint": "Ignores the grace period and deletes immediately",
     "confirm": "Delete"
   },
   "recordings": {
@@ -5262,7 +5568,9 @@
     "kind": {
       "all": "All",
       "exec": "Pod exec",
-      "nodeShell": "Node shell"
+      "nodeShell": "Node shell",
+      "attach": "Attach",
+      "podDebug": "Debug"
     },
     "col": {
       "started": "Started",
@@ -5320,6 +5628,99 @@
     "merge": "Merge"
   },
   "alertInbox": {
+    "routing": {
+      "tab": "Routing",
+      "yes": "yes",
+      "tree": "Route tree",
+      "read": "Configuration read {{time}}: {{nodes}} routes, {{receivers}} receivers, {{rules}} inhibit rules.",
+      "truncated": "The tree is cut: only the first routes are shown.",
+      "failed": "The alert store did not give its configuration: {{reason}}",
+      "refused": "Kubeast does not show this configuration to you: {{reason}}",
+      "receiversCut": "{{shown}} of {{total}} receivers are listed.",
+      "receivers": "Receivers",
+      "inhibit": "Inhibit rules",
+      "noInhibit": "The store has no inhibit rule.",
+      "inhibitCut": "{{shown}} of {{total}} rules are listed.",
+      "unreadable": "a condition could not be read",
+      "allAlerts": "every alert",
+      "inherited": "from parent",
+      "groupUnknown": "inherited, or all in one group",
+      "groupUnknownHint": "The store gives its configuration rewritten, where a route's group_by: [] is dropped. This route inherits the grouping shown or has group_by: [] (one group).",
+      "default": "Alertmanager default",
+      "fromParent": "from a parent route",
+      "defaultShort": "default",
+      "mute": "mute",
+      "active": "active",
+      "ungrouped": "not grouped",
+      "oneGroup": "all in one group",
+      "interval": {
+        "held": "held by time now",
+        "notHeld": "not held by time",
+        "unknownHold": "not known whether time holds it",
+        "unknown": "not known",
+        "asOf": "as of {{time}}",
+        "passed": "may have changed at {{time}}: read it again",
+        "note_undefined": "A name the route uses is not defined.",
+        "note_unread": "The definition has a part that could not be read.",
+        "note_no_condition": "An entry sets no condition. The store drops an empty list from its configuration, so it may be always or never.",
+        "note_periods_cut": "More periods are not listed; the state counts all of them.",
+        "note_not_searched": "The next change was not looked for: this answer's limit for that was reached.",
+        "note_store_mark": "Alertmanager marked this group muted by {{names}}. Before 0.35 the mark is from the group's last flush; it may not be sent until the next flush (at most group_interval).",
+        "note_store_differs": "Alertmanager marked this group muted by {{names}}, though the configuration reads the route as not held. Before 0.35 the mark is from the group's last flush, and it may not be sent until the next flush (at most group_interval). From 0.35 it is worked out when asked, so part of the configuration may not have been read here as the store reads it.",
+        "passedState": "may have changed since it was read",
+        "wasToChange": "was to change at {{time}}",
+        "note_groups_unread": "The store's alert groups could not be read, so its own mark is not given.",
+        "byStore": "as the store marked it",
+        "in": "inside it now",
+        "out": "outside it now",
+        "noDefinition": "No definition was given for {{name}}.",
+        "noPeriod": "No time is listed.",
+        "clock": "clock there",
+        "nextChange": "changes at {{time}}",
+        "never": "it cannot be inside again"
+      },
+      "col": {
+        "matchers": "Matchers",
+        "receiver": "Receiver",
+        "continue": "Continue",
+        "groupBy": "Group by",
+        "timings": "Wait / interval / repeat",
+        "intervals": "Time intervals",
+        "name": "Name",
+        "kind": "Kind",
+        "routes": "Routes",
+        "source": "Source",
+        "target": "Target",
+        "equal": "Equal",
+        "path": "Path"
+      },
+      "test": {
+        "title": "Test labels",
+        "hint": "Give an alert name and labels, one name=value per line, to see where an alert like that goes. Nothing is sent or changed.",
+        "alertname": "Alert name",
+        "labels": "Labels",
+        "run": "Test",
+        "twice": "Label {{line}} is given twice.",
+        "pair": "\"{{line}}\" is not a name=value pair.",
+        "failed": "The test could not be read: {{reason}}",
+        "labelsUsed": "Labels used",
+        "routes": "Routes taken",
+        "noRoute": "No route takes an alert with these labels.",
+        "store": "What the store decided",
+        "noStore": "The store holds no alert with these labels now.",
+        "storeNoTime": "The store's state of an alert says nothing of time intervals: an alert it holds as firing can be held by one.",
+        "silencedBy": "silenced by",
+        "inhibitedBy": "inhibited by",
+        "noInhibit": "No inhibit rule has target conditions these labels meet.",
+        "wouldInhibit": "would inhibit it now",
+        "wouldNot": "no source alert now",
+        "sources": "sources",
+        "notGiven": "equal labels not given",
+        "silences": "Silences",
+        "noSilence": "No silence covers these labels.",
+        "dependsOn": "covers it only if these labels hold"
+      }
+    },
     "openInDashboards": "Open in dashboards",
     "tab": {
       "details": "Details"
@@ -5426,7 +5827,8 @@
       "expire": "End now",
       "expireTitle": "End the silence",
       "expireConfirm": "End this silence now? Matching alerts are sent again.",
-      "listFailed": "The alert store did not answer.",
+      "listFailed": "The alert store did not answer: {{reason}}",
+      "refused": "Kubeast does not show the silences to you: {{reason}}",
       "storeCut": "The alert store sent the first {{listed}} of {{total}} (its limit, alertStore.maxAlerts); the rest are counted but not listed.",
       "scope": {
         "all": "All clusters",
@@ -5449,6 +5851,7 @@
     "noInvestigationAutomaticOff": "Not investigated: automatic investigations are off on this installation (features.alertInvestigation.automatic).",
     "otherCluster": "This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.",
     "switchCluster": "Switch to {{cluster}}",
+    "goneCluster": "This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.",
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",
@@ -5700,6 +6103,282 @@
   "pod": {
     "exec": {
       "windowLabel": "Exec {{name}}"
+    },
+    "attach": {
+      "windowLabel": "Attach {{name}}"
     }
+  },
+  "logs": {
+    "ended": "The log ended: the container writes no more.",
+    "endedAll": "No pod is followed any more.",
+    "followAgain": "Follow again",
+    "podEnded": "Pod {{pod}} ended: its log writes no more.",
+    "podEndedLooking": "Pod {{pod}} ended. Its next run is looked for, for up to 6 minutes.",
+    "podLooking": "It is looked for again, for up to 6 minutes.",
+    "cut": "The connection was cut and picked up again. Lines of a pod that was more than 5 seconds behind may be missing here.",
+    "podRetry": "The log of pod {{pod}} cannot be opened for now and is tried again, for up to 6 minutes: {{reason}}",
+    "dropped": "Only the last {{kept}} lines are kept here. {{dropped}} earlier lines were dropped.",
+    "resume": "Resume (+{{count}} lines)",
+    "noMatch": "No line here matches. {{hidden}} lines are hidden by the level filter.",
+    "podsCut": "Following {{shown}} of {{total}} pods. Choose which ones.",
+    "order": "Lines of several pods come in the order they arrive.",
+    "follow": "Follow",
+    "once": "Once",
+    "previous": "Previous container",
+    "load": "Load logs",
+    "refresh": "Refresh",
+    "notLoaded": "Press Load logs to read the log.",
+    "find": "Find",
+    "previousMatch": "Previous match",
+    "nextMatch": "Next match",
+    "noMatches": "No match",
+    "matchOf": "{{n}} of {{total}}",
+    "timestamps": "Timestamps",
+    "wrap": "Wrap",
+    "json": "JSON",
+    "copy": "Copy",
+    "clear": "Clear",
+    "copyFailed": "The browser did not allow copying.",
+    "container": "Container",
+    "choosePods": "Choose pods",
+    "showWhole": "Show the whole line",
+    "podFailed": "Pod {{pod}} stopped: {{reason}}",
+    "podLimit": "Pod {{pod}} is not followed: {{reason}}",
+    "podsRefused": "Could not read the pods of this workload: {{reason}}",
+    "refusedUnknown": "The pods could not be listed.",
+    "linesName": "Lines",
+    "sinceName": "Time range",
+    "levelName": "Level",
+    "downloadLinesName": "Download lines",
+    "since": {
+      "all": "All",
+      "5m": "5m",
+      "15m": "15m",
+      "1h": "1h",
+      "6h": "6h",
+      "24h": "24h"
+    },
+    "level": {
+      "all": "All",
+      "warn": "Warnings",
+      "error": "Errors"
+    }
+  },
+  "bulk": {
+    "left": "You left the screen while {{action}} was running: {{done}} of {{total}} were done. The rest was not sent, or its answer was not seen.",
+    "hpaUnknown": "Could not read the HPAs: an autoscaler may set these back.",
+    "offScreen": "{{count}} not in the rows read now",
+    "noPermission": "Your role does not allow this.",
+    "refusedNamespace": "Changes from the console are refused in this namespace.",
+    "choosePage": "Choose the rows of this page",
+    "chooseRow": "Choose {{name}}",
+    "clear": "Clear",
+    "stop": "Stop",
+    "copyList": "Copy the list",
+    "running": "Running",
+    "waiting": "Waiting",
+    "done": "Done",
+    "failed": "Failed",
+    "stoppedByYou": "Stopped.",
+    "clusterChanged": "The cluster was changed.",
+    "cluster": "Cluster {{cluster}}",
+    "system": "Some of these are in a system namespace. They are listed first.",
+    "systemRow": "System namespace",
+    "argoWarn": "Argo CD application \"{{app}}\" manages it: the next sync reverts this.",
+    "argoUnknown": "Could not check Argo CD",
+    "hpa": "HPA \"{{hpa}}\" scales it and may set it back.",
+    "replicas": "Replicas for each",
+    "selected": "{{count}} selected",
+    "max": "Up to {{max}} at a time",
+    "typeCount": "Type {{count}} to confirm",
+    "result": "{{done}} of {{total}} done",
+    "saidFailed": "{{failed}} failed",
+    "noAnswer": "No answer: it may have been done",
+    "notSent": "Not sent",
+    "gone": "Already gone",
+    "retry": "Try the failed again",
+    "stopped": "Stopped: the rest was not sent. {{reason}}",
+    "argoBlocked": "Managed by Argo CD application \"{{app}}\". Not sent."
+  },
+  "ns": {
+    "several": "{{count}} namespaces",
+    "chooseOne": "Choose one namespace to see what you may read there."
+  },
+  "goto": {
+    "placeholder": "Screen, cluster, pod or kind",
+    "advanced": "Search “{{q}}” in Advanced Search",
+    "reading": "Reading…",
+    "noPodRead": "You may not read pods here.",
+    "noPod": "No pod has this name.",
+    "nothing": "Nothing to go to."
+  },
+  "yamlFile": {
+    "unreadable": "The file could not be read. A folder cannot be dropped here.",
+    "replace": "Replace the text in the editor?",
+    "tooBig": "The file is larger than {{max}}.",
+    "notText": "The file is not UTF-8 text.",
+    "choose": "Choose a file",
+    "kind": "Only .yaml, .yml and .json files are taken.",
+    "replaceConfirm": "Replace"
+  },
+  "diagnosis": {
+    "titleNotes": "Notes",
+    "title": "What is wrong",
+    "omitted": "{{n}} more not shown",
+    "eventsFailed": "Could not read the events: {{reason}}",
+    "severity": {
+      "critical": "Critical",
+      "warning": "Warning",
+      "info": "Note"
+    },
+    "code": {
+      "waiting": "Container waiting",
+      "last_exit": "Container restarted",
+      "image": "Image cannot be pulled",
+      "unscheduled": "Not scheduled",
+      "not_ready": "Not ready",
+      "failed": "Pod failed",
+      "terminating": "Stuck terminating",
+      "rollout": "Rollout",
+      "unavailable": "Not all replicas ready",
+      "job_failed": "Job failed",
+      "paused": "Paused",
+      "warning_event": "Warning event"
+    },
+    "action": {
+      "logs": "Logs",
+      "container": "Container",
+      "events": "Events"
+    },
+    "fact": {
+      "initContainer": "Init container",
+      "image": "Image {{image}}",
+      "pullSecrets": "Image pull Secrets {{names}}",
+      "noPullSecrets": "The Pod names no image pull Secret",
+      "exitCode": "Exit code {{code}}",
+      "endedAt": "Ended {{at}}",
+      "restarts": "{{n}} restarts",
+      "memoryLimit": "Memory limit {{limit}}",
+      "noMemoryLimit": "The container sets no memory limit",
+      "nodeSelector": "The Pod has a node selector of {{n}} labels",
+      "affinity": "The Pod has affinity rules",
+      "claims": "The Pod uses PVCs {{names}}",
+      "runningNotReady": "The container is running and not ready",
+      "status": "Status {{status}}",
+      "terminatingFor": "Past its deletion time for {{age}}",
+      "finalizers": "Finalizers {{names}}",
+      "eventCount": "{{n}} times",
+      "eventLast": "last {{at}}",
+      "condition": "Condition {{type}} is {{status}}",
+      "readyOf": "{{ready}} of {{desired}} ready",
+      "podStatus": "Pod {{name}} is {{status}}",
+      "podsFailed": "The Pods could not be listed: {{reason}}",
+      "rolloutPaused": "The rollout is paused",
+      "suspended": "The CronJob is suspended"
+    }
+  },
+  "csv": {
+    "partial": "Only the first {{limit}} of {{types}} are in the file."
+  },
+  "podDelete": {
+    "seenReading": "Reading the pod. Removing it waits until it is read.",
+    "seenUnknown": "Could not confirm this is the pod you were looking at.",
+    "evictHint": "Respects PodDisruptionBudgets",
+    "pdbBlocked": "Not evicted: a PodDisruptionBudget does not allow it now.",
+    "deleteSkipsPdb": "Delete does not check PodDisruptionBudgets.",
+    "replaced": "This is not the pod you were looking at: another pod now has this name. Nothing was removed.",
+    "forceWarning": "The API server forgets this pod at once. Its containers may still be running on the node, and a StatefulSet can then have two pods with the same name.",
+    "modeDelete": "Delete",
+    "modeEvict": "Evict",
+    "modeForce": "Force delete",
+    "how": "How to remove the pod",
+    "noController": "Nothing will create this pod again.",
+    "ownerUnread": "Could not read whether anything creates this pod again.",
+    "evictRefused": "Evict is not available: {{reason}}",
+    "tryAgain": "Try again"
+  },
+  "attach": {
+    "programRunning": "The connection to the program ended, but the program is still running.",
+    "programUnknown": "The connection ended. Whether the program still runs is not known.",
+    "warning": "You are typing into the running program itself, not a new shell. Closing this window leaves it running.",
+    "holdKey": "{{key}} goes to the program and may stop it. Press it again within 3 seconds to send it.",
+    "stdinOnce": "This container closes its input when a terminal leaves, so attaching would end the program.",
+    "noEarlierOutput": "What the program printed before you attached is not shown. Read it in Logs.",
+    "pressEnter": "Press Enter if you see no prompt: Enter goes to the program.",
+    "keysNote": "Ctrl-C, Ctrl-D, Ctrl-\\ and Ctrl-Z are held back once; pressing one again within 3 seconds sends it, and it may stop or pause the program, which closing this window does not undo. Ctrl-S is never sent. Everything else you type reaches the program, including a command it reads.",
+    "neverKey": "{{key}} would freeze the program's output, so it is not sent. Ctrl-Q lets a stopped output run again.",
+    "programEnded": "The program ended. Kubernetes may start it again.",
+    "outputCut": "The program ended, but the rest of its output was not sent to this window. Read it in Logs.",
+    "tooSlow": "This window stopped taking the program's output or fell too far behind it, and was closed. The program was not stopped.",
+    "leftRunning": "This window did not stop the program."
+  },
+  "podDebug": {
+    "readsAs": "The pod names user {{user}} for the target, so it runs as {{user}} and can read that program's environment and files, Secrets included, and can stop it.",
+    "readsNone": "The pod names no user for the target, so it runs as 65532 and sees that program's files only if the program runs as 65532 too.",
+    "shellEnded": "The shell's connection ended. The container stays in the pod: Kubernetes cannot remove it.",
+    "timedOut": "The time limit of debug shells (podDebug.timeoutSeconds) ended this shell. The container stays in the pod.",
+    "warning": "This adds a container to the pod. Kubernetes cannot remove it: it stays listed until the pod is replaced.",
+    "refused": "The namespace's policy refused the container. Nothing was added.",
+    "noRoot": "It runs without root, so it may not read the files of a program that runs as root.",
+    "noImage": "No debug image is allowed by the server's settings (podDebug.images is empty), so Debug is not offered.",
+    "title": "Debug: {{pod}} / {{target}}",
+    "dialogLabel": "Debug {{name}}",
+    "windowLabel": "Debug {{name}}",
+    "target": "Target container",
+    "image": "Image",
+    "pullNote": "If the image cannot be pulled, the container stays in the pod and shows why.",
+    "col": {
+      "name": "Name",
+      "image": "Image",
+      "target": "Target",
+      "state": "State"
+    },
+    "connectingTo": "Adding a debug container to {{pod}}...",
+    "statusConnecting": "Connecting...",
+    "statusStarting": "Adding the debug container...",
+    "statusConnected": "Connected",
+    "statusClosed": "Disconnected",
+    "statusError": "Not opened",
+    "connectionError": "Connection error.",
+    "disconnected": "Disconnected.",
+    "status": {
+      "waiting": "Adding the debug container...",
+      "waitingReason": "Waiting: {{detail}}",
+      "stays": "The container stays in the pod: Kubernetes cannot remove it.",
+      "starting": "The debug container is running. Attaching...",
+      "timeout": "The debug container did not start within {{seconds}} s.",
+      "lastState": "Last state: {{detail}}",
+      "exited": "The debug container ended before the shell opened: {{detail}}",
+      "failed": "Could not add the debug container: {{detail}}",
+      "imageRejected": "Image not allowed: {{detail}}",
+      "auditUnavailable": "The audit log is unavailable, so the debug container was not opened.",
+      "auditUnavailableAdded": "The audit log is unavailable, so the shell was not opened. The container is already in the pod."
+    }
+  },
+  "clusterMark": {
+    "labelRequired": "Write a label too: color alone is not enough.",
+    "title": "Color and label",
+    "about": "Screens show the label beside the cluster name, with the color as a band along the top. The label is required with a color.",
+    "label": "Label",
+    "preview": "Preview",
+    "tooLong": "At most {{max}} characters.",
+    "noControl": "No control characters.",
+    "color": {
+      "none": "None",
+      "red": "Red",
+      "amber": "Amber",
+      "green": "Green",
+      "gray": "Gray"
+    }
+  },
+  "yamlPreview": {
+    "tooLarge": "This change is too large to compare line by line: {{from}} lines of the old text are replaced by {{to}} lines of the new. No lines are shown. Applying still saves it.",
+    "button": "Preview changes",
+    "title": "What saving would change",
+    "about": "The cluster worked this out without saving: defaults and admission changes are in it.",
+    "none": "Saving would change nothing.",
+    "failed": "The cluster could not preview this: {{reason}}",
+    "masked": "Values written or cleared, not shown: {{names}}",
+    "back": "Back to editing"
   }
 }

@@ -35,6 +35,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/netflows"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/nfm"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/nodeshells"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/recording"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/routes"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/sessioncheck"
@@ -74,7 +75,7 @@ func main() {
 	// Setup structured logger
 	logger.Setup(cfg.AppName, cfg.Debug)
 
-	// One image, three roles (SERVER_ROLE): all (the default), api, stream. A value it does not know stops it.
+	// One image, four roles (SERVER_ROLE): all (the default), api, stream, query. A value it does not know stops it.
 	role, roleErr := config.ParseRole(cfg.ServerRole)
 	if roleErr != nil {
 		slog.Error("invalid server role", "err", roleErr)
@@ -85,8 +86,11 @@ func main() {
 
 	// The /internal routes (kubeconfig for tool-server, validate/invalidate for
 	// auth-service) need the shared service token; without one they answer 503
-	// and, outside DEBUG, the service does not start at all.
-	if cfg.InternalAPIToken == "" {
+	// and, outside DEBUG, the service does not start at all. A query server
+	// serves none of them and is given no token (the chart leaves it out).
+	if role == config.RoleQuery {
+		cfg.InternalAPIToken = ""
+	} else if cfg.InternalAPIToken == "" {
 		if !cfg.Debug {
 			slog.Error("INTERNAL_API_TOKEN is not set; refusing to start outside DEBUG (the Helm chart generates one)")
 			os.Exit(1)
@@ -259,6 +263,7 @@ func main() {
 	if lsCfg := logsearch.LoadConfig(); lsCfg.Enabled {
 		if trCfg.Enabled {
 			lsCfg.TraceID = trCfg.TraceID
+			lsCfg.TraceLabels = trCfg.Labels
 		}
 		searcher, err := logsearch.New(lsCfg)
 		if err != nil {
@@ -269,6 +274,10 @@ func main() {
 		// deployment-wide one).
 		searcher.OwnStore = k8sSvc.LogStore
 		searcher.OwnStoreClusters = k8sSvc.LogStoreClusters
+		searcher.OwnStores = k8sSvc.LogStores
+		searcher.Names = k8sSvc.LogNames
+		searcher.NamesUnreadable = k8sSvc.NamesUnreadable
+		k8sSvc.AttachSharedRefusal(searcher)
 		// A store that is a Service in its cluster is read through that
 		// cluster's API server as the person searching.
 		searcher.ProxyClient = k8sSvc.LogStoreProxyClient
@@ -295,8 +304,28 @@ func main() {
 		// A cluster that registered a trace store of its own reads that one.
 		store.OwnStore = k8sSvc.TraceStore
 		store.OwnStoreClusters = k8sSvc.TraceStoreClusters
+		store.OwnStores = k8sSvc.TraceStores
+		store.Names = k8sSvc.TraceNames
+		store.NamesUnreadable = k8sSvc.NamesUnreadable
 		h.SetTraceStore(store)
 		slog.Info("trace store reads enabled", "backend", tsCfg.Backend, "clusters", tsCfg.ClusterIDs(), "max_range", tsCfg.MaxRange.String())
+	}
+
+	// Profile store reads for the dashboards module (off unless PROFILE_STORE_ENABLED and the module is on): a
+	// configuration that could not keep reads to one cluster stops the service.
+	if pfCfg := profiles.LoadConfig(); pfCfg.Enabled {
+		store, err := profiles.New(pfCfg)
+		if err != nil {
+			slog.Error("invalid profile store configuration", "err", err)
+			os.Exit(1)
+		}
+		// A cluster that registered a profile store of its own reads that one.
+		store.OwnStores = k8sSvc.ProfileStores
+		store.Names = k8sSvc.ProfileNames
+		store.NamesUnreadable = k8sSvc.NamesUnreadable
+		store.OwnStoreClusters = k8sSvc.ProfileStoreClusters
+		h.SetProfileStore(store)
+		slog.Info("profile store reads enabled", "clusters", pfCfg.ClusterIDs(), "max_range", pfCfg.MaxRange.String())
 	}
 
 	// Network flows from each cluster's Hubble Relay (off unless NETWORK_FLOWS_ENABLED).
@@ -486,6 +515,12 @@ func main() {
 	m.Registry.MustRegister(handler.BigWriteWaitCollectors()...)
 	m.Registry.MustRegister(handler.SharedListCollectors()...)
 	m.Registry.MustRegister(anomaly.CheckCollectors()...)
+	// the dashboards module's query pool: its refusals and cut answers, on its own servers only
+	if role == config.RoleQuery {
+		m.Registry.MustRegister(handler.QueryPoolCollectors()...)
+	} else if role.ServesAPI() {
+		m.Registry.MustRegister(handler.QueryOriginCollectors()...)
+	}
 	if role.ServesStreams() {
 		m.Gauge("kubeast_terminals_open", "Open terminals (pod exec, node shell).",
 			func() float64 { terminals, _ := streams.Open(); return float64(terminals) })
@@ -546,6 +581,8 @@ func main() {
 	r.Get("/ready", h.Ready)
 	r.Get("/metrics", m.Handler().ServeHTTP)
 
+	// the dashboards' query pool of a query server, whose folded log read rows are written when it stops
+	var queryPool *handler.QueryPool
 	// Protected API routes — domain-specific registrations live in
 	// internal/routes/. main.go retains middleware wiring only so it
 	// stays small and stable across feature work.
@@ -558,6 +595,8 @@ func main() {
 		// Resolve the target cluster from ?cluster= for every protected route
 		// (+ fail-fast for clusters the health checker has marked down).
 		r.Use(h.ClusterMiddleware)
+		// ?source= names one of the cluster's registered log stores for the reads under it.
+		r.Use(handler.LogSourceFromQuery)
 		// A list or detail asks the role's read permission before anything else reads for it.
 		r.Use(h.ReadGateMiddleware)
 		// A namespace-scoped grant reaches only its namespaces (403 before any
@@ -572,7 +611,7 @@ func main() {
 			r.Use(h.GitopsGuard)
 		}
 
-		routes.RegisterRole(r, h, wsMux, role)
+		queryPool = routes.RegisterRole(r, h, wsMux, role)
 	})
 
 	// Session recordings span clusters: JWT only, no cluster middleware; the
@@ -614,6 +653,7 @@ func main() {
 		// identity is.
 		r.Post("/internal/clusters/validate", h.ValidateKubeconfig)
 		r.Post("/internal/clusters/{id}/validate", h.ValidateCluster)
+		r.Get("/internal/clusters/{id}/store-services", h.StoreServices)
 	})
 
 	srv := newHTTPServer(fmt.Sprintf(":%d", cfg.Port), r)
@@ -655,6 +695,11 @@ func main() {
 		drainShutdown, drainShutdownCancel := context.WithTimeout(context.Background(), drainShutdownWait)
 		drainTracker.Shutdown(drainShutdown)
 		drainShutdownCancel()
+	} else if queryPool != nil {
+		// A query server runs no drains: their wait is the rows of the log reads its fold holds and no row has said.
+		flush, flushCancel := context.WithTimeout(context.Background(), drainShutdownWait)
+		queryPool.Flush(flush)
+		flushCancel()
 	}
 	shutdown(srv, ready, recorder, serverShutdownWait, recorderShutdownWait)
 	slog.Info("server stopped")

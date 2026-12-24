@@ -162,11 +162,11 @@ func TestImport_FieldConfig(t *testing.T) {
 	if p1.Ext["fieldConfig.defaults.custom"] == nil || p1.Ext["fieldConfig.defaults.color"] == nil {
 		t.Errorf("custom options and the original colour should be kept: %v", keysOf(p1.Ext))
 	}
-	if len(p1.Overrides) != 2 || p1.Overrides[0].Matcher.Kind != model.MatchByName || p1.Overrides[1].Matcher.Kind != model.MatchByRefID {
+	if len(p1.Overrides) != 3 || p1.Overrides[0].Matcher.Kind != model.MatchByName || p1.Overrides[1].Matcher.Kind != model.MatchByRefID || p1.Overrides[2].Matcher.Kind != model.MatchByNames {
 		t.Errorf("overrides = %+v", p1.Overrides)
 	}
-	if p1.Ext["fieldConfig.overrides[2]"] == nil {
-		t.Errorf("the byNames override should be kept in ext: %v", keysOf(p1.Ext))
+	if p1.Ext["fieldConfig.overrides[2]"] != nil {
+		t.Errorf("the byNames override is applied now, not kept whole in ext: %v", keysOf(p1.Ext))
 	}
 	if len(p1.Transforms) != 2 || p1.Transforms[0].ID != "organize" || !p1.Transforms[1].Disabled {
 		t.Errorf("transforms = %+v", p1.Transforms)
@@ -216,19 +216,25 @@ func TestImport_ReportAndPreservation(t *testing.T) {
 	if d.Spec.Refresh != "10s" || string(d.Spec.Ext["refresh"]) != `"5s"` {
 		t.Errorf("refresh 5s should rise to 10s and keep the original: %q %s", d.Spec.Refresh, d.Spec.Ext["refresh"])
 	}
-	for _, k := range []string{"editable", "fiscalYearStartMonth", "liveNow", "weekStart", "timepicker", "links[1]", "links[0].icon"} {
+	for _, k := range []string{"editable", "liveNow", "timepicker", "links[0].icon"} {
 		if d.Spec.Ext[k] == nil {
 			t.Errorf("spec.ext should keep %q; has %v", k, keysOf(d.Spec.Ext))
 		}
 	}
 	wantUnsupported := []string{
-		"panels[3]",                          // clock plugin
-		"panels[4].targets[0]",               // Elasticsearch query
-		"panels[6]",                          // library panel
-		"panels[0].transformations[1]",       // spatial
-		"panels[0].fieldConfig.overrides[2]", // byNames
-		"annotations.list[0]",                // built-in annotations
-		"links[1]",                           // dashboards link
+		"panels[3]",            // clock plugin
+		"panels[4].targets[0]", // Elasticsearch query
+		"panels[6]",            // library panel
+		"annotations.list[0]",  // built-in annotations
+	}
+	for _, f := range rep.Unsupported {
+		if f.Path == "panels[0].transformations[1]" {
+			t.Errorf("the spatial transformation is run now, not unsupported: %+v", f)
+		}
+	}
+	// a link to dashboards by tag is a link of the model now, not an unsupported one
+	if l := d.Spec.Links; len(l) != 2 || l[1].Type != model.LinkDashboards || !l[1].AsDropdown || len(l[1].Tags) != 1 {
+		t.Errorf("the dashboards link should be a model link: %+v", l)
 	}
 	have := map[string]bool{}
 	for _, f := range rep.Unsupported {
@@ -409,5 +415,23 @@ func TestImport_NamesQueriesWithoutRefID(t *testing.T) {
 	want := "panels[0].fieldConfig.defaults.thresholds.mode,panels[0].targets[0].refId,panels[0].targets[2].refId"
 	if strings.Join(adjusted, ",") != want {
 		t.Errorf("adjusted = %v, want %s", adjusted, want)
+	}
+}
+
+func TestImport_ExpressionTargetsKeepWhatTheBrowserWorksThemOutFrom(t *testing.T) {
+	raw := []byte(`{"title": "x", "schemaVersion": 42, "panels": [{"type": "timeseries", "id": 1, "title": "p", "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8}, "targets": [
+		{"refId": "A", "expr": "up", "hide": true},
+		{"refId": "B", "datasource": {"type": "__expr__", "uid": "__expr__"}, "type": "math", "expression": "$A * 2"},
+		{"refId": "C", "datasource": {"type": "__expr__", "uid": "__expr__"}, "type": "reduce", "expression": "A", "reducer": "max", "settings": {"mode": "dropNN"}}]}]}`)
+	d, _, err := Import(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if probs := model.Validate(d); len(probs) != 0 {
+		t.Fatalf("an imported expression must validate: %v", probs)
+	}
+	qs := d.Spec.Panels["p1"].Queries
+	if len(qs) != 3 || !qs[0].Hide || string(qs[1].Ext["type"]) != `"math"` || string(qs[1].Ext["expression"]) != `"$A * 2"` || string(qs[2].Ext["reducer"]) != `"max"` || qs[2].Ext["settings"] == nil || qs[1].Ext["datasource"] == nil {
+		t.Fatalf("the expression targets keep their keys in ext: %+v", qs)
 	}
 }

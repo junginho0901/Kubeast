@@ -190,3 +190,68 @@ test.describe('Lists sized to the screen', () => {
     }
   })
 })
+
+test.describe('Lists in a narrow window', () => {
+  for (const path of ['/configuration/configmaps?cluster=self', '/cost?cluster=default']) {
+    test(`at 390x844 the list's card keeps room for rows: ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(path)
+      const card = page.locator('[data-list-card]').first()
+      await expect(card.locator('tbody tr').first()).toBeVisible({ timeout: 30_000 })
+      await expect.poll(async () => (await card.boundingBox())!.height).toBeGreaterThanOrEqual(320)
+      // rows that end inside the box they scroll in
+      await expect.poll(() => card.evaluate((c) => {
+        const box = c.querySelector('table')!.parentElement!.getBoundingClientRect()
+        return [...c.querySelectorAll('tbody tr:not([aria-hidden="true"])')].filter((r) => r.getBoundingClientRect().bottom <= box.bottom + 1).length
+      })).toBeGreaterThanOrEqual(2)
+    })
+  }
+  for (const size of [{ width: 390, height: 844 }, { width: 720, height: 450 }]) {
+    test(`at ${size.width}x${size.height} the results of Advanced Search keep room for rows`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto('/cluster/search?cluster=self')
+      const editor = page.locator('.monaco-editor').first()
+      await expect(editor).toBeVisible({ timeout: 20_000 })
+      await editor.click()
+      await page.keyboard.type('true')
+      await expect(page.getByTestId('search-page-info')).toHaveText(/^Showing 1-\d+ of \d+/, { timeout: 30_000 })
+      await expect.poll(() => page.getByTestId('search-page-info').evaluate(() => {
+        const table = [...document.querySelectorAll('[data-list-card] table')].pop()
+        const box = table?.parentElement?.getBoundingClientRect()
+        return box ? [...table!.querySelectorAll('tbody tr')].filter((r) => r.getBoundingClientRect().bottom <= box.bottom + 1).length : 0
+      })).toBeGreaterThanOrEqual(2)
+    })
+  }
+  test('a list inside a card of its own stays inside that card in a short window (Monitoring)', async ({ page, request }) => {
+    const h = await headers(request)
+    const nodes = await request.get('/api/v1/cluster/metrics/nodes?cluster=default', { headers: h })
+    test.skip(!nodes.ok() || ((await nodes.json()) as unknown[]).length === 0, `no node metrics on cluster default (${nodes.status()})`)
+    await page.setViewportSize({ width: 720, height: 450 })
+    await page.goto('/monitoring?cluster=default')
+    await expect(page.getByTestId('monitoring-node').first()).toBeVisible({ timeout: 30_000 })
+    await expect.poll(() => page.locator('[data-list-card]').evaluate((c) => Math.round(c.getBoundingClientRect().bottom - c.closest('.card')!.getBoundingClientRect().bottom))).toBeLessThanOrEqual(0)
+    // a narrow window with height to spare: the list fills it instead of stopping at its least height
+    await page.setViewportSize({ width: 720, height: 900 })
+    await expect.poll(async () => (await page.locator('[data-list-card]').boundingBox())!.height).toBeGreaterThan(400)
+  })
+
+  for (const [name, path, rows, width, height] of [
+    ['Timeline', '/timeline?cluster=self', false, 720, 450],
+    ['Teams', '/admin/organizations', true, 720, 450],
+    ['Investigations', '/admin/investigations', false, 720, 450],
+    ['Session Recordings', '/admin/session-recordings', false, 390, 600],
+  ] as const) {
+    test(`at ${width}x${height} the list of ${name} keeps its height`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      const card = page.locator('[data-list-card]').first()
+      await expect(card).toBeVisible({ timeout: 30_000 })
+      // the box the list scrolls in: the table's, else the card's first
+      await expect.poll(() => card.evaluate((c) => (c.querySelector('table')?.parentElement ?? c.firstElementChild)!.getBoundingClientRect().height)).toBeGreaterThanOrEqual(150)
+      if (rows) await expect.poll(() => card.evaluate((c) => {
+        const box = c.querySelector('table')!.parentElement!.getBoundingClientRect()
+        return [...c.querySelectorAll('tbody tr:not([aria-hidden="true"])')].filter((r) => r.getBoundingClientRect().bottom <= box.bottom + 1).length
+      })).toBeGreaterThanOrEqual(1)
+    })
+  }
+})

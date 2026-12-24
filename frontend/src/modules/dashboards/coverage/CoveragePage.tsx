@@ -1,0 +1,219 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Radar, RefreshCw } from 'lucide-react'
+
+import { api } from '@/services/api'
+import { useCluster } from '@/contexts/ClusterContext'
+import CustomDropdown from '@/components/CustomDropdown'
+import { ListPager } from '@/components/ListPager'
+import { AdaptiveTableFillerRows } from '@/components/AdaptiveTableFillerRows'
+import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
+import { pageOf } from '@/utils/listPages'
+import { useAIContext } from '@/hooks/useAIContext'
+import { failureText } from '@/utils/failureText'
+import { useObsSources } from '@/hooks/useObsSources'
+import { hasPermission, parsePermissions } from '@/utils/permissions'
+import '../strings'
+import { availability } from './available'
+import { buildCoverage, sortRows } from './build'
+import { SIGNALS, type Cell, type Row, type Signal, type SignalColumns } from './model'
+import { readCoverage, liveReads, type CoverageData } from './read'
+import { coverageLayer, coverageStateLayer } from './layer'
+import { rowsOfRule, ruleParam } from './ruleFilter'
+import { ALERTABLE, ruleDraftEntry } from './seeds'
+import { Toggle } from '../edit/controls'
+
+// the line under the map for each reason the alerting rules were not read
+const NO_RULES = {
+  refused: 'dashboards.coverage.noRulesRefused',
+  notAnswering: 'dashboards.coverage.noRulesNotAnswering',
+  noStore: 'dashboards.coverage.noRulesNoStore',
+  failed: 'dashboards.coverage.noRules',
+} as const
+
+const readStatus = (err: unknown) => (err as { response?: { status?: unknown } } | null | undefined)?.response?.status
+
+// /coverage: for each Deployment of the cluster, which of six signals a stored dashboard's panel or an alerting rule
+// already looks at (requests, errors, latency, saturation, logs, dependencies). A cell nothing looks at has two buttons:
+// "Make a panel with AI" opens the floating chat with a sentence to read and send (nothing is made without the person),
+// and "Make an alert" hands the cell to the alert rule draft where that feature is on. Opening it reads the cluster's
+// Deployments, its alerting rules and the stored dashboards, once a minute at most; nothing is read in the background.
+export default function CoveragePage() {
+  const { t } = useTranslation()
+  const { currentCluster: cluster } = useCluster()
+  // ?rule=<name> (from the Alerts Rules tab) keeps the rows that rule covers; it is a filter on what is read, not a read
+  const [params, setParams] = useSearchParams()
+  const rule = ruleParam(params.get('rule'))
+  const sources = useObsSources(cluster)
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
+  const avail = availability(sources, me.data, cluster)
+  const read = useQuery({
+    queryKey: ['dashboards', 'coverage', cluster],
+    queryFn: ({ signal }) => readCoverage(cluster, liveReads(cluster), signal, avail.kind === 'ok' && avail.rules),
+    enabled: avail.kind === 'ok' && !!cluster,
+    staleTime: 60_000,
+    gcTime: 120_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  // the box of a new dashboard is where the sentence goes, and it makes drafts only for whoever holds the AI tool
+  const aiOn = sources.ai === 'on' && sources.write === 'on' && hasPermission(parsePermissions(me.data?.permissions_matrix), 'ai.tool.dashboards_create', cluster)
+  // the floating chat is told why there is no map; with a map the view tells it what the map shows
+  // a failed read that leaves an earlier map on screen is told with that map, as one layer
+  // the sources that could not be read leave the screen waiting for good, so it says so
+  const sourcesFailed = avail.kind === 'waiting' && sources.readError !== undefined
+  const why = avail.kind === 'off' ? avail.why : sourcesFailed ? 'sources_failed' : avail.kind === 'ok' && read.isError && !read.data ? 'failed' : null
+  const whyError = why === 'sources_failed' ? sources.readError : why === 'failed' ? read.error : undefined
+  useAIContext(why ? coverageStateLayer(cluster, why, whyError) : null, [cluster, why, whyError])
+  return (
+    <div className="flex h-[calc(100vh-4rem-var(--app-bar-h,0px))] flex-col gap-4 p-6" data-testid="coverage-page">
+      <div className="page-head items-center">
+        <div>
+          <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
+            <Radar aria-hidden className="h-7 w-7 text-slate-400" />
+            {t('dashboards.coverage.title')}
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">{t('dashboards.coverage.about')}</p>
+        </div>
+        {avail.kind === 'ok' && (
+          <button type="button" className="btn btn-primary flex items-center gap-2 disabled:opacity-50" onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="coverage-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.coverage.refresh')}</button>
+        )}
+      </div>
+      {sourcesFailed && <p role="alert" className="text-sm text-notice-text-failed" data-testid="coverage-sources-failed">{t('dashboards.coverage.sourcesFailed', { reason: failureText(sources.readError) })}</p>}
+      {avail.kind === 'waiting' && !sourcesFailed && <p className="text-sm text-slate-400" data-testid="coverage-waiting">{t('dashboards.coverage.waiting')}</p>}
+      {avail.kind === 'off' && <p className="text-sm text-slate-400" data-testid="coverage-off">{t(`dashboards.coverage.off.${avail.why}`)}</p>}
+      {avail.kind === 'ok' && read.isPending && <p className="text-sm text-slate-400" data-testid="coverage-reading">{t('dashboards.coverage.reading')}</p>}
+      {avail.kind === 'ok' && read.isError && <p className="text-sm text-slate-400" data-testid="coverage-failed">{t(readStatus(read.error) === 403 ? 'dashboards.coverage.failedRefused' : 'dashboards.coverage.failed', { reason: failureText(read.error) })}</p>}
+      {avail.kind === 'ok' && read.data && <CoverageView cluster={cluster} data={read.data} refreshError={read.isError ? read.error : undefined} columns={avail.columns} aiOn={aiOn} rule={rule} onClearRule={() => setParams((p) => { const n = new URLSearchParams(p); n.delete('rule'); return n }, { replace: true })} />}
+    </div>
+  )
+}
+
+export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule = '', onClearRule }: { cluster: string; data: CoverageData; refreshError?: unknown; columns: SignalColumns; aiOn: boolean; rule?: string; onClearRule?: () => void }) {
+  const { t } = useTranslation()
+  const [namespace, setNamespace] = useState('')
+  const [gapsOnly, setGapsOnly] = useState(true)
+  // the page number belongs to a rule and cluster: another one reads page 1 on its first draw, not after an effect
+  const scope = `${cluster}|${rule}`
+  const [pager, setPager] = useState({ scope, page: 1 })
+  const page = pager.scope === scope ? pager.page : 1
+  const setPage = (n: number) => setPager({ scope, page: n })
+  const rows = useMemo(() => sortRows(buildCoverage({ workloads: data.workloads, panels: data.panels, rules: data.rules, rulesRead: data.rulesRead || !data.rulesAsked, panelsRead: data.listRead, columns })), [data, columns])
+  const namespaces = useMemo(() => [...new Set(data.workloads.map((w) => w.namespace))].sort(), [data.workloads])
+  // a rule's rows are covered ones, so the gaps-only choice does not apply while a rule is named
+  const visible = rowsOfRule(rows, rule).filter((r) => (!namespace || r.workload.namespace === namespace) && (rule !== '' || !gapsOnly || r.gaps > 0))
+  const signals = SIGNALS.filter((s) => columns[s])
+  const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${visible.length}:${signals.length}` })
+  const shown = pageOf(visible, page, rowsPerPage)
+  const entry = ruleDraftEntry()
+  const layer = useMemo(() => coverageLayer(cluster, rows, columns, data, refreshError), [cluster, rows, columns, data, refreshError])
+  useAIContext(layer, [layer.summary, data, refreshError])
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="coverage-view">
+      {data.dashboardsLeftOut && <p className="text-xs text-slate-400" data-testid="coverage-left-out">{t('dashboards.coverage.leftOut', { count: data.dashboardsRead })}</p>}
+      {data.dashboardsFailed > 0 && <p className="text-xs text-slate-400" data-testid="coverage-unread">{t('dashboards.coverage.unread', { count: data.dashboardsFailed })}</p>}
+      {!data.listRead && <p className="text-xs text-slate-400" data-testid="coverage-list-failed">{t('dashboards.coverage.listFailed')}</p>}
+      {data.rulesAsked && !data.rulesRead && <p className="text-xs text-slate-400" data-testid="coverage-no-rules" data-why={data.rulesWhy?.kind ?? 'failed'}>{t(NO_RULES[data.rulesWhy?.kind ?? 'failed'], { reason: data.rulesWhy?.reason || t('dashboards.coverage.noReason') })}</p>}
+      {!data.rulesAsked && <p className="text-xs text-slate-400" data-testid="coverage-rules-none">{t('dashboards.coverage.rulesNone')}</p>}
+      {data.rulesRead && data.rulesShared && <p className="text-xs text-slate-400" data-testid="coverage-rules-shared">{t('dashboards.coverage.rulesShared')}</p>}
+      {rule !== '' && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400" data-testid="coverage-rule-chip">
+          <span className="rounded-full border border-slate-700 px-2 py-0.5 text-slate-300 [overflow-wrap:anywhere]">{t('dashboards.coverage.ruleChip', { name: rule })}</span>
+          {onClearRule && <button type="button" className="btn-row" onClick={onClearRule} data-testid="coverage-rule-clear">{t('dashboards.coverage.ruleClear')}</button>}
+          <span>{t('dashboards.coverage.ruleSameName')}</span>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex items-center gap-2">
+          <span>{t('dashboards.coverage.namespace')}</span>
+          <CustomDropdown
+            size="sm"
+            className="w-48"
+            value={namespace}
+            onChange={(v) => { setNamespace(v); setPage(1) }}
+            options={[{ value: '', label: t('dashboards.coverage.allNamespaces') }, ...namespaces.map((n) => ({ value: n, label: n }))]}
+            ariaLabel={t('dashboards.coverage.namespace')}
+            testId="coverage-namespace"
+          />
+        </div>
+        <Toggle on={gapsOnly} onChange={(on) => { setGapsOnly(on); setPage(1) }} testId="coverage-gaps-only">{t('dashboards.coverage.gapsOnly')}</Toggle>
+      </div>
+      {visible.length === 0 ? (
+        <p className="text-sm text-slate-400" data-testid="coverage-empty">{t(data.workloads.length === 0 ? 'dashboards.coverage.noWorkloads' : 'dashboards.coverage.noGaps')}</p>
+      ) : (
+        <div ref={containerRef} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+          <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-auto">
+          <table className="w-full text-left text-sm" data-testid="coverage-table">
+            <thead ref={theadRef} className="bg-slate-800 text-slate-400">
+              <tr>
+                <th className="px-2 py-1">{t('dashboards.coverage.workload')}</th>
+                {signals.map((s) => <th key={s} className="px-2 py-1">{t(`dashboards.coverage.signal.${s}`)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.rows.map((r, i) => (
+                <tr key={`${r.workload.namespace}/${r.workload.name}`} ref={i === 0 ? firstRowRef : undefined} className="border-t border-hairline" data-testid="coverage-row">
+                  <td className="px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]">{r.workload.namespace}/{r.workload.name}</td>
+                  {signals.map((s) => <td key={s} className={`px-2 py-1 align-top ${rule !== '' && r.cells[s].rules.some((x) => x.name === rule) ? 'bg-slate-800' : ''}`}><CellView row={r} cluster={cluster} signal={s} cell={r.cells[s]} aiOn={aiOn} alertOn={!!entry && ALERTABLE.includes(s)} /></td>)}
+                </tr>
+              ))}
+            </tbody>
+            <AdaptiveTableFillerRows count={rowsPerPage - shown.rows.length} columnCount={signals.length + 1} />
+          </table>
+          </div>
+          <ListPager columnsId="dashboards/coverage" currentPage={shown.page} totalPages={shown.pages} total={visible.length} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="coverage-pager" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function CellView({ row, cluster, signal, cell, aiOn, alertOn }: { row: Row; cluster: string; signal: Signal; cell: Cell; aiOn: boolean; alertOn: boolean }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const w = row.workload
+  const id = `${w.namespace}/${w.name}/${signal}`
+  if (cell.state === 'covered') {
+    return (
+      <div className="flex flex-col gap-0.5 text-xs" data-testid="coverage-cell-covered">
+        {cell.panels.slice(0, 2).map((p) => <Link key={`${p.dashboardId}/${p.panel}`} className="underline [overflow-wrap:anywhere]" to={`/dashboards/${encodeURIComponent(p.dashboardId)}`}>{p.title || p.panel}</Link>)}
+        {cell.panels.length > 2 && <span className="text-slate-400">{t('dashboards.coverage.morePanels', { count: cell.panels.length - 2 })}</span>}
+        {cell.rules.length > 0 && <span className="text-slate-400 [overflow-wrap:anywhere]">{t('dashboards.coverage.rules', { count: cell.rules.length, name: cell.rules[0].name })}</span>}
+      </div>
+    )
+  }
+  if (cell.state === 'grouped') {
+    return (
+      <div className="flex flex-col items-start gap-1 text-xs" data-testid="coverage-cell-grouped">
+        <span className="text-amber-300">{t('dashboards.coverage.grouped')}</span>
+        {cell.panels.slice(0, 2).map((p) => <Link key={`${p.dashboardId}/${p.panel}`} className="underline [overflow-wrap:anywhere]" to={`/dashboards/${encodeURIComponent(p.dashboardId)}`}>{p.title || p.panel}</Link>)}
+        {aiOn && (
+          <button type="button" className="btn-row" data-testid={`coverage-ai-${id}`}
+            onClick={() => navigate('/dashboards/new', { state: { aiPrompt: t('dashboards.coverage.askPanel', { signal: t(`dashboards.coverage.signalIn.${signal}`), workload: w.name, namespace: w.namespace, cluster }) } })}>
+            {t('dashboards.coverage.makePanel')}
+          </button>
+        )}
+        {alertOn && (
+          <button type="button" className="btn-row" data-testid={`coverage-alert-${id}`} onClick={() => ruleDraftEntry()?.({ cluster, workload: w, signal })}>{t('dashboards.coverage.makeAlert')}</button>
+        )}
+      </div>
+    )
+  }
+  if (cell.state === 'unknown') return <span className="text-xs text-slate-500" data-testid="coverage-cell-unknown">{t('dashboards.coverage.unknown')}</span>
+  return (
+    <div className="flex flex-col items-start gap-1 text-xs" data-testid="coverage-cell-gap">
+      <span className="text-amber-300">{t('dashboards.coverage.gap')}</span>
+      {aiOn && (
+        <button type="button" className="btn-row" data-testid={`coverage-ai-${id}`}
+          onClick={() => navigate('/dashboards/new', { state: { aiPrompt: t('dashboards.coverage.askPanel', { signal: t(`dashboards.coverage.signalIn.${signal}`), workload: w.name, namespace: w.namespace, cluster }) } })}>
+          {t('dashboards.coverage.makePanel')}
+        </button>
+      )}
+      {alertOn && (
+        <button type="button" className="btn-row" data-testid={`coverage-alert-${id}`} onClick={() => ruleDraftEntry()?.({ cluster, workload: w, signal })}>{t('dashboards.coverage.makeAlert')}</button>
+      )}
+    </div>
+  )
+}

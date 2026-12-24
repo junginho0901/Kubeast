@@ -3,13 +3,20 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Check, Loader2, X } from 'lucide-react'
 
 import { aiApi, type ToolApproval } from '@/services/api/ai'
+import { APPROVALS_ENDED_EVENT, endedApprovals } from '@/services/approvalEvents'
 
 import { approvalResult } from './approvalResult'
+import { DashboardPlanTable } from '@/components/DashboardPlanTable'
+import { planOf } from '@/components/dashboardPlan'
+import { DraftPreviewLink } from './DraftPreviewLink'
+import { PREVIEW_TOOL } from '@/utils/draftPreview'
+import { isImeKey } from '@/utils/ime'
 
 // H2: a write tool the model asked for is executed only after the user
 // approves it here. The card shows exactly what will run (tool, cluster,
 // arguments) and the outcome afterwards; status comes from the server so a
-// reloaded session shows the truth.
+// reloaded session shows the truth. A dashboards builder's write shows its
+// plan first (DashboardPlanTable), the document it sends folded below it.
 
 interface Props {
   approvalId: string
@@ -17,6 +24,7 @@ interface Props {
   args?: Record<string, unknown>
   cluster?: string
   initialStatus?: ToolApproval['status']
+  plan?: unknown
 }
 
 // a rejection's reason: the server takes 500 characters and masks credentials as for a question
@@ -31,7 +39,7 @@ const statusStyles: Record<ToolApproval['status'], string> = {
   expired: 'border-slate-600 bg-slate-800/60',
 }
 
-export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }: Props) {
+export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, plan }: Props) {
   const { t } = useTranslation()
   const [approval, setApproval] = useState<ToolApproval | null>(null)
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null)
@@ -39,23 +47,34 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
 
   useEffect(() => {
     let cancelled = false
-    aiApi
-      .getToolApproval(approvalId)
-      .then((a) => {
-        if (!cancelled) setApproval(a)
-      })
-      .catch(() => {
-        /* keep the initial status; the card still shows what was asked */
-      })
+    const read = () => {
+      aiApi
+        .getToolApproval(approvalId)
+        .then((a) => {
+          if (!cancelled) setApproval(a)
+        })
+        .catch(() => {
+          /* keep the status it has; the card still shows what was asked */
+        })
+    }
+    read()
+    // a newer card of the dashboards builder replaced this one: read how it ended
+    const onEnded = (e: Event) => {
+      if (endedApprovals(e).includes(approvalId)) read()
+    }
+    window.addEventListener(APPROVALS_ENDED_EVENT, onEnded)
     return () => {
       cancelled = true
+      window.removeEventListener(APPROVALS_ENDED_EVENT, onEnded)
     }
   }, [approvalId])
 
   const status: ToolApproval['status'] = approval?.status ?? initialStatus ?? 'pending'
   const shownArgs = approval?.args ?? args ?? {}
   const shownCluster = approval?.cluster ?? cluster ?? ''
-  const result = status === 'executed' || status === 'failed' ? approvalResult(approval, t) : null
+  // an expired card says why only when ai-service wrote a reason (a newer card replaced it)
+  const result = status === 'executed' || status === 'failed' || status === 'expired' ? approvalResult(approval, t) : null
+  const shownPlan = planOf(plan)
 
   // null while the card asks for nothing; a string once Reject was pressed: the reason field is open
   const [reason, setReason] = useState<string | null>(null)
@@ -68,6 +87,8 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
       setApproval(next)
     } catch (e: any) {
       setError(e?.response?.data?.detail || e?.message || t('aiChat.approval.requestFailed', 'request failed'))
+      // refused because it is no longer pending (a newer card replaced it, it expired): show how it ended
+      if (e?.response?.status === 409) aiApi.getToolApproval(approvalId).then(setApproval).catch(() => undefined)
     } finally {
       setBusy(null)
     }
@@ -95,11 +116,23 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
           </>
         )}
       </div>
-      {Object.keys(shownArgs).length > 0 && (
-        <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">
-          {JSON.stringify(shownArgs, null, 2)}
-        </pre>
-      )}
+      {shownPlan && <DashboardPlanTable plan={shownPlan} />}
+      {Object.keys(shownArgs).length > 0 && (shownPlan
+        ? (
+          <details className="mt-2" data-testid="tool-approval-document">
+            <summary className="min-h-6 w-fit cursor-pointer rounded-sm text-xs text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">
+              {t('aiChat.plan.document', 'The document as it will be sent')}
+            </summary>
+            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">
+              {JSON.stringify(shownArgs, null, 2)}
+            </pre>
+          </details>
+        )
+        : (
+          <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-slate-950/60 p-2 text-xs text-slate-200">
+            {JSON.stringify(shownArgs, null, 2)}
+          </pre>
+        ))}
       {status === 'pending' && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
@@ -126,6 +159,7 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
               {t('aiChat.approval.rejectBack', 'Back')}
             </button>
           )}
+          {tool === PREVIEW_TOOL && reason === null && <DraftPreviewLink approvalId={approvalId} tool={tool} status={status} cluster={shownCluster} />}
           {reason === null && <span className="text-[11px] text-slate-400">{t('aiChat.approval.hint', 'Runs as you, with the arguments shown above.')}</span>}
           {reason !== null && (
             <input
@@ -137,7 +171,7 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus }:
               placeholder={t('aiChat.approval.reasonPlaceholder', 'Why reject? (optional)')}
               data-testid="approval-reject-reason"
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && busy === null) decide('reject')
+                if (e.key === 'Enter' && !isImeKey(e) && busy === null) decide('reject')
               }}
               className="basis-full rounded-lg border border-hairline bg-slate-900 px-2 py-1 text-xs text-ink"
             />

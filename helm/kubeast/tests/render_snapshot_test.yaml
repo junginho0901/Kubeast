@@ -105,6 +105,12 @@ tests:
         template: servicemonitor.yaml
       - matchSnapshot: {}
         template: services.yaml
+      - matchSnapshot: {}
+        template: target-rbac-configmap.yaml
+      - matchSnapshot: {}
+        template: modules/dashboards.yaml
+      - matchSnapshot: {}
+        template: modules/dashboards-query.yaml
       - matchSnapshotRaw: {}
         template: NOTES.txt
 

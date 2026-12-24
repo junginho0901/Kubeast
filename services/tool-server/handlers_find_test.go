@@ -462,6 +462,8 @@ func TestFindResource_ARefusedNamespaceOfAGrantLosesNoOther(t *testing.T) {
 // namespace; the ones it was not looked for in are named.
 func TestFindResource_AFailureOfAGrantsNamespaceNamesTheOnesNotSearched(t *testing.T) {
 	const down = "Unable to connect to the server: dial tcp 10.0.0.1:443: i/o timeout"
+	// the notes say it as response.Public words a failed call: no address, a time out as one
+	const shown = "Unable to connect to the server: server did not answer in time"
 	a := args{"query": "web", "kinds": []interface{}{"deployments"}}
 	for _, c := range []struct {
 		name  string
@@ -470,10 +472,10 @@ func TestFindResource_AFailureOfAGrantsNamespaceNamesTheOnesNotSearched(t *testi
 		runs  int
 		notes string
 	}{
-		{"the first", []string{"a", "b", "c"}, "a", 1, `["deployments: a: ` + down + `; not searched after it: b, c"]`},
-		{"the second", []string{"a", "b", "c"}, "b", 2, `["deployments: b: ` + down + `; not searched after it: c"]`},
-		{"the last", []string{"a", "b", "c"}, "c", 3, `["deployments: c: ` + down + `"]`},
-		{"the only one", []string{"a"}, "a", 1, `["deployments: ` + down + `"]`},
+		{"the first", []string{"a", "b", "c"}, "a", 1, `["deployments: a: ` + shown + `; not searched after it: b, c"]`},
+		{"the second", []string{"a", "b", "c"}, "b", 2, `["deployments: b: ` + shown + `; not searched after it: c"]`},
+		{"the last", []string{"a", "b", "c"}, "c", 3, `["deployments: c: ` + shown + `"]`},
+		{"the only one", []string{"a"}, "a", 1, `["deployments: ` + shown + `"]`},
 	} {
 		out, argv := findWith(t, "", grantOf(c.grant...), a, deploymentsIn(map[string]string{c.down: down}))
 		if got := findNotes(t, out); got != c.notes || len(argv) != c.runs {
@@ -482,7 +484,7 @@ func TestFindResource_AFailureOfAGrantsNamespaceNamesTheOnesNotSearched(t *testi
 	}
 	// refused in one, not answered in another
 	out, _ := findWith(t, "", grantOf("a", "b", "c"), a, deploymentsIn(map[string]string{"a": "Error from server (Forbidden): no", "b": down}))
-	if got := findNotes(t, out); got != `["deployments: a: Error from server (Forbidden): no","deployments: b: `+down+`; not searched after it: c"]` {
+	if got := findNotes(t, out); got != `["deployments: a: Error from server (Forbidden): no","deployments: b: `+shown+`; not searched after it: c"]` {
 		t.Errorf("notes: %s", got)
 	}
 	// a kind without namespaces is asked for once: every namespace answers it the same

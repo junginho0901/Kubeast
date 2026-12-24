@@ -40,17 +40,17 @@ func ifWindow(w [2]time.Time) string {
 
 // windowRows runs the selection of w with tail on both windows' range and reads its rows.
 func (s *Searcher) windowRows(ctx context.Context, w WindowRequest, tail func(sel string) string) ([]map[string]string, string, error) {
-	store, value, ok := s.resolve(ctx, w.Cluster)
-	if !ok {
-		return nil, "", ErrNotConfigured
+	store, value, err := s.readStore(ctx, w.Cluster)
+	if err != nil {
+		return nil, "", err
 	}
 	if store.Kind != cluster.LogStoreKindVictoriaLogs {
 		return nil, "", ErrNotServed
 	}
-	sel := s.vl.cfg.Selection(Request{Namespace: w.Namespace, WorkloadKind: w.WorkloadKind, WorkloadName: w.WorkloadName}, value)
+	sel := s.cfgOf(store).Selection(Request{Namespace: w.Namespace, WorkloadKind: w.WorkloadKind, WorkloadName: w.WorkloadName}, value)
 	query := tail(sel.LogsQL())
 	eff := vlEffective(sel.Stream, query)
-	rows, err := s.vl.rows(ctx, store, query, sel.Stream, w.Before[0], w.Now[1])
+	rows, err := s.vlOf(store).rows(ctx, store, query, sel.Stream, w.Before[0], w.Now[1])
 	return rows, eff, err
 }
 
@@ -101,7 +101,7 @@ func (s *Searcher) WindowShapes(ctx context.Context, w WindowRequest) ([]ShapeCo
 
 // WindowCounts counts each container's error lines in both windows.
 func (s *Searcher) WindowCounts(ctx context.Context, w WindowRequest) (now, prev map[string]float64, effective string, err error) {
-	field := s.vl.cfg.Labels.Container
+	field := s.ConfigOf(ctx, w.Cluster).Labels.Container
 	rows, eff, err := s.windowRows(ctx, w, func(sel string) string {
 		return sel + " " + errorFilter(w) + " | stats by (" + strconv.Quote(field) + ") count() " + ifWindow(w.Now) + " now, count() " +
 			ifWindow(w.Before) + " prev | limit 101"

@@ -6,7 +6,8 @@ import { EventsSection, InfoSection, InfoRow, KeyValueTags, Th, Tx } from '../De
 import { fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
-import { DescribeFailure, ListReadFailure, DescribeStale } from '../DescribeFailure'
+import { DescribeFailure, DescribeStale } from '../DescribeFailure'
+import { PodsReadNote } from '../PodsReadNote'
 
 interface Props {
   name: string
@@ -66,10 +67,9 @@ export default function IngressClassDetail({ name, rawJson }: Props) {
         </div>
       </InfoSection>
 
-      <InfoSection title={usedByError && !Array.isArray(usedByIngresses) ? 'Used by Ingresses' : 'Used by Ingresses ({{n}})'} titleValues={{ n: usedList.length }}>
-        {usedByError && !Array.isArray(usedByIngresses) ? (
-          <ListReadFailure error={usedByError} list="Used by Ingresses" />
-        ) : usedList.length === 0 ? (
+      <InfoSection title={!Array.isArray(usedByIngresses) ? 'Used by Ingresses' : 'Used by Ingresses ({{n}})'} titleValues={{ n: usedList.length }}>
+        <PodsReadNote pods={{ unread: !Array.isArray(usedByIngresses), error: usedByError }} list="Used by Ingresses" />
+        {!Array.isArray(usedByIngresses) ? null : usedList.length === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No Ingress in the cluster uses this IngressClass.</Tx></p>
         ) : (
           <div className="overflow-x-auto">

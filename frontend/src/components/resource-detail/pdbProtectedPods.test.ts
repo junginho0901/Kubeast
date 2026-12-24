@@ -66,7 +66,7 @@ describe.each((cases as SelectorCase[]).filter((c) => c.has_selector))('a budget
     expect(whole.map((q) => q.queryKey.at(-1))).toEqual(whole.map(() => c.label_selector))
     const getPods = vi.spyOn(api, 'getPods').mockResolvedValue([])
     await whole.at(-1).queryFn()
-    expect(getPods.mock.calls).toEqual([['ns', c.label_selector]])
+    expect(getPods.mock.calls).toEqual([['ns', c.label_selector, false, true]])
     getPods.mockRestore()
 
     const watches = seen.watches.filter((w) => w.path === '/api/v1/namespaces/ns/pods')

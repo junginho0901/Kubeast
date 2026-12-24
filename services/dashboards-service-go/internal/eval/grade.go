@@ -47,6 +47,7 @@ func (r *Result) Failed() []Check {
 // adds the cluster to every query itself.
 var clusterLabels = map[string]string{
 	model.StorePrometheus: "cluster", model.StoreLoki: "k8s_cluster_name", model.StoreTempo: "resource.k8s.cluster.name",
+	model.StoreVictoriaLogs: "k8s.cluster.name",
 }
 
 type query struct {
@@ -221,13 +222,17 @@ func collect(r *Result, d *model.Dashboard, vals map[string]string) []query {
 						}
 					}
 				}
-			case model.StoreLoki, model.StoreTempo:
-				if qq.Store == model.StoreLoki {
+			case model.StoreLoki, model.StoreTempo, model.StoreVictoriaLogs:
+				switch qq.Store {
+				case model.StoreLoki:
 					q.text = analyseLog(q.expr)
-				} else {
+				case model.StoreVictoriaLogs:
+					q.text = analyseLogsQL(q.expr)
+				default:
 					q.text = analyseTrace(q.expr)
 				}
-				if q.text.selectors == 0 {
+				// LogsQL reads a query with no stream selector (`error`, `*`)
+				if q.text.selectors == 0 && qq.Store != model.StoreVictoriaLogs {
 					noSelector = append(noSelector, name)
 				}
 				if q.text.labels[clusterLabels[qq.Store]] {
@@ -235,7 +240,7 @@ func collect(r *Result, d *model.Dashboard, vals map[string]string) []query {
 				}
 				// log lines and traces go in a logs or traces panel; anything
 				// else draws numbers, which needs a metric query
-				listed := (qq.Store == model.StoreLoki && p.Kind == "logs") || (qq.Store == model.StoreTempo && (p.Kind == "traces" || p.Kind == "table"))
+				listed := ((qq.Store == model.StoreLoki || qq.Store == model.StoreVictoriaLogs) && p.Kind == "logs") || (qq.Store == model.StoreTempo && (p.Kind == "traces" || p.Kind == "table"))
 				if !listed && !q.text.metric || (p.Kind == "logs" || p.Kind == "traces") && q.text.metric {
 					wrongShape = append(wrongShape, fmt.Sprintf("%s (%s, %s query)", name, p.Kind, shape(q.text.metric)))
 				}

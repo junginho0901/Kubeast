@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { kitOn, leaveOutUnlessKit } from './kit-flag'
 
 import { everyPage } from './drawer-pages'
 import { waitUntilListed } from './number-check.cr-shared'
@@ -125,7 +126,11 @@ test.describe('number check — one Kind of two groups where a screen picked by 
     const features = await (await page.request.get('/api/v1/cluster/features?cluster=default')).json()
     const resize = !!features.inPlaceResize?.enabled && !!features.inPlaceResize?.serverSupports
     const polr = kc('api-resources --api-group=wgpolicyk8s.io -o name').includes('policyreports')
-    test.skip(!resize && !polr, 'default has neither in-place resize (features.inPlaceResize, 1.35+) nor a PolicyReport CRD')
+    const neither = !resize && !polr ? 'default has neither in-place resize (features.inPlaceResize, 1.35+) nor a PolicyReport CRD' : ''
+    // a run that turned either kit on has one of them: neither is a failure there, not a skip
+    const named = ['E2E_IN_PLACE_RESIZE', 'E2E_POLICY_REPORTS'].find(kitOn)
+    if (neither && named) throw new Error(`${named}=1 but ${neither}`)
+    test.skip(!!neither, neither)
     const NS = `e2e-tgref-${RUN}`
     const GROUP = `tg${RUN}.kubeast.io`
     const OTHER = `${GROUP}/v1beta1`
@@ -206,7 +211,7 @@ test.describe('number check — one Kind of two groups where a screen picked by 
           })
         }
       } else {
-        test.info().annotations.push({ type: 'skip', description: 'Policy violations: default serves no PolicyReport' })
+        leaveOutUnlessKit('E2E_POLICY_REPORTS', 'Policy violations: default serves no PolicyReport')
       }
 
       if (resize) {
@@ -276,7 +281,8 @@ test.describe('number check — one Kind of two groups where a screen picked by 
           expect.soft(requestsOf(), 'the apps/v1 pod takes what its Apply sent, the other group\'s pods keep theirs').toEqual(want)
         })
       } else {
-        test.info().annotations.push({ type: 'skip', description: 'Optimization: in-place resize is off (features.inPlaceResize) or default is older than 1.35' })
+        // E2E_IN_PLACE_RESIZE=1: default runs Kubernetes 1.35 or later with the feature on; then an answer without it fails
+        leaveOutUnlessKit('E2E_IN_PLACE_RESIZE', 'Optimization: in-place resize is off (features.inPlaceResize) or default is older than 1.35')
       }
     } finally {
       cleanup()

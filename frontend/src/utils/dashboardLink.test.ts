@@ -18,10 +18,13 @@ describe('dashboardLinkOn', () => {
     expect(dashboardLinkOn(['console', 'dashboards'], on, true, [], here)).toBe(false)
   })
 
-  it('draws nothing in an install whose registry has no Metrics route, whatever the chart turns on', () => {
+  it('draws in an install whose registry serves the Metrics route, and nothing where only console is on', () => {
     const routes = moduleRoutes(enabledModules(MODULES, ['console', 'dashboards'])).map((r) => r.path)
-    expect(routes).not.toContain('metrics')
-    expect(dashboardLinkOn(['console', 'dashboards'], on, true, routes, here)).toBe(false)
+    expect(routes).toContain('metrics')
+    expect(dashboardLinkOn(['console', 'dashboards'], on, true, routes, here)).toBe(true)
+    const consoleOnly = moduleRoutes(enabledModules(MODULES, ['console'])).map((r) => r.path)
+    expect(consoleOnly).not.toContain('metrics')
+    expect(dashboardLinkOn(['console', 'dashboards'], on, true, consoleOnly, here)).toBe(false)
   })
 
   it('draws nothing with the module off', () => {
@@ -52,10 +55,15 @@ describe('dashboardLinkOn', () => {
 describe('alertRange and metricsHref', () => {
   const now = Date.parse('2026-01-01T12:00:00Z')
 
-  it('runs from an hour before the start to the resolve time, or now while firing', () => {
+  it('runs from 15 minutes before the start to the resolve time, or now while firing, and is at least an hour wide', () => {
     const start = Date.parse('2026-01-01T10:00:00Z')
-    expect(alertRange('2026-01-01T10:00:00Z', '2026-01-01T10:30:00Z', now)).toEqual({ from: start - 3600_000, to: Date.parse('2026-01-01T10:30:00Z') })
-    expect(alertRange('2026-01-01T10:00:00Z', null, now)).toEqual({ from: start - 3600_000, to: now })
+    // two hours of firing: 15 minutes before the start to now
+    expect(alertRange('2026-01-01T10:00:00Z', null, now)).toEqual({ from: start - 900_000, to: now })
+    // resolved after 30 minutes: 45 minutes wide, so the span reaches back to an hour
+    const resolved = Date.parse('2026-01-01T10:30:00Z')
+    expect(alertRange('2026-01-01T10:00:00Z', '2026-01-01T10:30:00Z', now)).toEqual({ from: resolved - 3600_000, to: resolved })
+    // fired a minute ago: an hour wide ending now
+    expect(alertRange('2026-01-01T11:59:00Z', null, now)).toEqual({ from: now - 3600_000, to: now })
   })
 
   it('gives no range for a start that does not parse, and now for an end before the start', () => {

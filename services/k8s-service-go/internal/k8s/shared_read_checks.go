@@ -45,7 +45,12 @@ var sharedReadChecks struct {
 // sharesChecksOn says whether cluster id's screens share their allowed read checks; not with the switch off, the
 // cluster left out, or auth.impersonation.enabled off, so no transport sends the groups.
 func sharesChecksOn(id cluster.ID) bool {
-	return impersonationEnabled && sharedReadChecks.on && id != "" && !slices.Contains(sharedReadChecks.exclude, string(id))
+	return impersonationEnabled && sharedReadChecks.on && id != "" && !SharedReadChecksExcluded(id)
+}
+
+// SharedReadChecksExcluded says whether cluster id is in the excludeClusters list, whatever the switch says.
+func SharedReadChecksExcluded(id cluster.ID) bool {
+	return slices.Contains(sharedReadChecks.exclude, string(id))
 }
 
 // unknownExcludes are the excludeClusters entries that are no registered cluster's id: a cluster meant to be left out

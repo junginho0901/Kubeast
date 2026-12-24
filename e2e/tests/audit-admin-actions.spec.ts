@@ -185,7 +185,7 @@ test.describe('audit — admin actions (M15, M27)', () => {
       await dialog.locator('input[type="email"]').fill(taken)
       await dialog.locator('input[type="password"]').fill('e2e-bulk-throwaway-1')
       await page.getByTestId('create-user-role').click()
-      await dialog.getByRole('button', { name: 'Member', exact: true }).click()
+      await dialog.getByRole('option', { name: 'Member', exact: true }).click()
       await dialog.locator('button[type="submit"]').click()
       await expect(page.getByTestId('create-user-error')).toHaveText(/(Failed to create user: this email already has an account|사용자 생성에 실패했습니다: 이미 계정이 있는 이메일입니다)/, { timeout: 15_000 })
       await expect(dialog.locator('input[type="email"]'), 'what was typed stays').toHaveValue(taken)

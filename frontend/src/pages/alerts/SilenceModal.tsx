@@ -104,10 +104,15 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
               <div key={i} className="flex flex-wrap items-center gap-2" data-testid="silence-matcher">
                 <input value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="label"
                   className="h-10 w-44 max-w-full rounded-lg border border-control bg-slate-900 px-3 font-mono text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" aria-label={tr('alertInbox.silence.label', 'Label')} />
-                <select value={r.op} onChange={(e) => set(i, { op: e.target.value as Op })}
-                  className="h-10 rounded-lg border border-control bg-slate-900 px-2 font-mono text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" aria-label={tr('alertInbox.silence.operator', 'Operator')}>
-                  {OPS.map((op) => <option key={op} value={op}>{op}</option>)}
-                </select>
+                <CustomDropdown
+                  className="w-20 font-mono"
+                  placement="auto"
+                  testId="silence-op"
+                  ariaLabel={tr('alertInbox.silence.operator', 'Operator')}
+                  value={r.op}
+                  onChange={(op) => set(i, { op: op as Op })}
+                  options={OPS.map((op) => ({ value: op, label: op }))}
+                />
                 <input value={r.value} onChange={(e) => set(i, { value: e.target.value })}
                   className="h-10 min-w-40 flex-1 rounded-lg border border-control bg-slate-900 px-3 font-mono text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" aria-label={tr('alertInbox.silence.value', 'Value')} />
                 <button type="button" onClick={() => setRows((all) => all.filter((_, j) => j !== i))} className="rounded-sm p-1.5 text-slate-400 hover:text-ink"

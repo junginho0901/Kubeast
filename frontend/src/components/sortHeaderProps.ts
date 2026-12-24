@@ -6,8 +6,10 @@
  * cannot sort by one column and say another's order.
  */
 export function sortHeaderProps<K>(sortKey: K | null, sortDir: 'asc' | 'desc', sort: (key: K) => void) {
-  return (key: K): { onClick: () => void; 'aria-sort': 'ascending' | 'descending' | undefined } => ({
+  return (key: K): { onClick: () => void; 'aria-sort': 'ascending' | 'descending' | undefined; 'data-col': string } => ({
     onClick: () => sort(key),
+    // the key the column is told apart by in the Columns list (utils/tableColumns)
+    'data-col': String(key),
     'aria-sort': sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined,
   })
 }

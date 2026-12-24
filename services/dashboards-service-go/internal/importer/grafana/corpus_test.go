@@ -40,6 +40,9 @@ var droppable = map[string]bool{"id": true, "version": true, "apiVersion": true,
 func TestCorpus(t *testing.T) {
 	var summary bytes.Buffer
 	unsupported := map[string]int{}
+	// the override properties and the panels' own draw settings the corpus sets, by key: the frontend's
+	// overrideKeysDrawn.test.ts holds each to the keys it draws or lists as not drawn
+	settings := map[string]int{}
 	for _, f := range corpusFiles(t) {
 		name := strings.TrimPrefix(f, "testdata/corpus/")
 		raw, err := os.ReadFile(f)
@@ -75,6 +78,18 @@ func TestCorpus(t *testing.T) {
 		for _, u := range rep.Unsupported {
 			unsupported[u.Reason]++
 		}
+		for _, p := range d.Spec.Panels {
+			for _, o := range p.Overrides {
+				for k := range o.Set {
+					settings["override\t"+k]++
+				}
+			}
+			var custom map[string]json.RawMessage
+			_ = json.Unmarshal(p.Ext["fieldConfig.defaults.custom"], &custom)
+			for k := range custom {
+				settings["custom\t"+k]++
+			}
+		}
 		fmt.Fprintf(&summary, "%s\tpanels %d\tpreserved %d\tadjusted %d\tunsupported %d\n",
 			name, rep.Panels, len(rep.Preserved), len(rep.Adjusted), len(rep.Unsupported))
 	}
@@ -85,6 +100,14 @@ func TestCorpus(t *testing.T) {
 	sort.Strings(reasons)
 	for _, r := range reasons {
 		fmt.Fprintf(&summary, "unsupported\t%d\t%s\n", unsupported[r], r)
+	}
+	keysSorted := make([]string, 0, len(settings))
+	for k := range settings {
+		keysSorted = append(keysSorted, k)
+	}
+	sort.Strings(keysSorted)
+	for _, k := range keysSorted {
+		fmt.Fprintf(&summary, "setting\t%s\t%d\n", k, settings[k])
 	}
 	const golden = "testdata/corpus/SUMMARY.txt"
 	if *update {
@@ -99,5 +122,18 @@ func TestCorpus(t *testing.T) {
 	}
 	if !bytes.Equal(want, summary.Bytes()) {
 		t.Errorf("%s differs from this run (rewrite it with go test -run TestCorpus -update and review the diff)", golden)
+		wantLines, gotLines := strings.Split(string(want), "\n"), strings.Split(summary.String(), "\n")
+		for i := 0; i < max(len(wantLines), len(gotLines)); i++ {
+			var w, g string
+			if i < len(wantLines) {
+				w = wantLines[i]
+			}
+			if i < len(gotLines) {
+				g = gotLines[i]
+			}
+			if w != g {
+				t.Errorf("line %d:\n  file %s\n  run  %s", i+1, w, g)
+			}
+		}
 	}
 }

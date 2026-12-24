@@ -129,7 +129,7 @@ export function ResourceQuotaTable({
           <AdaptiveTableFillerRows count={rowsPerPage - pagedResourceQuotas.length} columnCount={3 + (showNamespaceColumn ? 1 : 0)} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedResourceQuotasLength} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
+      <ListPager columnsId="cluster/resource-quotas" currentPage={currentPage} totalPages={totalPages} total={sortedResourceQuotasLength} rowsPerPage={rowsPerPage} onPageChange={onPageChange} />
     </div>
   )
 }

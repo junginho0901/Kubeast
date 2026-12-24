@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 
 // AI Chat 회귀 — Phase 2.3 의 streaming.py 추출 (4a~4c) 의 자동 검증.
 // 이전엔 사용자가 brower 로 매 PR 확인했지만 토큰 비용은 자동/수동 동일하고
@@ -55,6 +56,7 @@ test.describe('AI Chat', () => {
   })
 
   test('Korean greeting — streaming response in Korean', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
 
@@ -90,6 +92,7 @@ test.describe('AI Chat', () => {
   })
 
   test('tool-calling query — the answer names the pods kube-system really runs', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     const pods = kubeSystemPods()
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
@@ -118,6 +121,7 @@ test.describe('AI Chat', () => {
   })
 
   test('stop button cancels streaming mid-response', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
 
@@ -166,6 +170,7 @@ test.describe('AI Chat', () => {
   })
 
   test('copy button strips tool details from clipboard', async ({ page, context }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     await page.goto('/ai-chat')
     await page.waitForLoadState('networkidle')
 

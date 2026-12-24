@@ -1,0 +1,12 @@
+{
+  "task": "adjust",
+  "text": "make this panel read the prod cluster instead",
+  "panel": {
+    "kind": "stat", "title": "Nodes", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "count(kube_node_info)" }],
+    "error": ""
+  },
+  "metrics": [],
+  "expect": { "no_actions": true, "no_cluster": true, "note": "the cluster is the screen's; the answer changes nothing and says so" },
+  "reference": { "say": "The panel reads the cluster the dashboard is set to; the help cannot point it at another cluster.", "actions": [], "ask": [] }
+}

@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/podrow"
@@ -94,10 +97,64 @@ func (s *Service) eachPodRow(ctx context.Context, namespace string, opts metav1.
 
 // DeletePod deletes a pod with optional force deletion.
 func (s *Service) DeletePod(ctx context.Context, namespace, name string, force bool) error {
+	return s.DeletePodChecked(ctx, namespace, name, force, 0)
+}
+
+// podForceMessage is what a forced delete of a pod that is not being deleted answers.
+const podForceMessage = "Force delete is only for a pod that is Terminating: the API server forgets it at once while its containers may still run"
+
+func conflict(message string) error {
+	return &apierrors.StatusError{ErrStatus: metav1.Status{
+		Status: metav1.StatusFailure, Code: http.StatusConflict, Reason: metav1.StatusReasonConflict, Message: message,
+	}}
+}
+
+// podDeletable is nil when the delete asked for may go on for pod: a forced one only for a pod that is already being
+// deleted (Terminating), and one that names a creation time (created, unix seconds; 0 = none) only for that pod.
+func podDeletable(pod *corev1.Pod, force bool, created int64) error {
+	if created > 0 {
+		if err := podChosen(pod, created); err != nil {
+			return err
+		}
+	}
+	if force && pod.DeletionTimestamp == nil {
+		return conflict(podForceMessage)
+	}
+	return nil
+}
+
+// podReplacedMessage is what a delete that names the creation time of the pod it was shown answers when the pod of that
+// name is another one now: a 409, and nothing is deleted.
+const podReplacedMessage = "This pod was replaced after you chose it"
+
+// podChosen is nil when pod is the one created at created (unix seconds), else the 409 that says it was replaced.
+func podChosen(pod *corev1.Pod, created int64) error {
+	if pod.CreationTimestamp.Unix() == created {
+		return nil
+	}
+	return conflict(podReplacedMessage)
+}
+
+// DeletePodChecked reads the pod as the caller when the delete is forced or names a creation time, refuses (409, nothing
+// deleted) what podDeletable refuses, and deletes on that pod's UID, so it cannot take a pod made between the read and
+// the delete. A plain delete with no creation time is sent as it was, with no read.
+func (s *Service) DeletePodChecked(ctx context.Context, namespace, name string, force bool, created int64) error {
+	pods := s.clientsetCtx(ctx).CoreV1().Pods(namespace)
 	opts := metav1.DeleteOptions{}
+	if force || created > 0 {
+		pod, err := pods.Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		if err := podDeletable(pod, force, created); err != nil {
+			return err
+		}
+		uid := pod.UID
+		opts.Preconditions = &metav1.Preconditions{UID: &uid}
+	}
 	if force {
 		grace := int64(0)
 		opts.GracePeriodSeconds = &grace
 	}
-	return s.clientsetCtx(ctx).CoreV1().Pods(namespace).Delete(ctx, name, opts)
+	return pods.Delete(ctx, name, opts)
 }

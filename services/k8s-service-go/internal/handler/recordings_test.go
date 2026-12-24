@@ -7,15 +7,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/recording"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 )
 
-type memAudit struct{ rows []audit.Record }
+type memAudit struct {
+	rows []audit.Record
+	mu   sync.Mutex
+}
 
 func (m *memAudit) Write(_ context.Context, rec audit.Record) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.rows = append(m.rows, rec)
 	return int64(len(m.rows)), nil
 }

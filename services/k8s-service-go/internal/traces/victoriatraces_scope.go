@@ -46,7 +46,7 @@ const conflictValue = "\x00conflict"
 // attributes of the span's process (and the span's own tags under the same names, which must agree).
 // An attribute named twice with different values, or a span id listed twice that
 // gives a scope key in one listing only or with another value, is a conflict: it equals no scope value.
-func resourceOfSpans(body []byte, scope map[string]string) (map[string]map[string]string, error) {
+func resourceOfSpans(body []byte, scope map[string][]string) (map[string]map[string]string, error) {
 	var tr jaegerV1Trace
 	if err := json.Unmarshal(body, &tr); err != nil {
 		return nil, fmt.Errorf("trace store: unreadable answer: %w", err)
@@ -88,9 +88,9 @@ func resourceOfSpans(body []byte, scope map[string]string) (map[string]map[strin
 }
 
 // inScopeStrict is inScope with no attribute excused: a span whose resource does not name the scope's cluster (and namespace) is not the scope's.
-func inScopeStrict(attrs, scope map[string]string) bool {
+func inScopeStrict(attrs map[string]string, scope map[string][]string) bool {
 	for k, want := range scope {
-		if got, ok := attrs[k]; !ok || got != want {
+		if got, ok := attrs[k]; !ok || !oneOf(got, want) {
 			return false
 		}
 	}
@@ -108,7 +108,7 @@ func inScopeStrict(attrs, scope map[string]string) bool {
 // unreadable, a 404, or not reached before the deadline is counted in Hidden;
 // when the deadline left no trace to return the search is ErrTimeout; any other
 // failure fails the search and returns no spans.
-func (t *tempo) keepScopedSpans(ctx context.Context, res SearchResult, scope map[string]string, limit int) (SearchResult, error) {
+func (t *tempo) keepScopedSpans(ctx context.Context, res SearchResult, scope map[string][]string, limit int) (SearchResult, error) {
 	jt := *t
 	jt.jaegerV1 = true
 	vctx, cancel := context.WithTimeout(ctx, t.cfg.Timeout)

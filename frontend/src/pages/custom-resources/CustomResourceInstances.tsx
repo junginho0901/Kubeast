@@ -244,7 +244,7 @@ export default function CustomResourceInstances() {
   const totalColCount = baseColCount + (showDynamicCols ? printerColumns.length : 0)
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('crInstancesPage.title', 'Custom Resource Instances')}</h1>
@@ -263,7 +263,7 @@ export default function CustomResourceInstances() {
       <div className="flex flex-wrap gap-3 shrink-0">
         <div className="relative flex-1 min-w-[min(100%,18rem)]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-          <input type="text" placeholder={tr('crInstancesPage.searchPlaceholder', 'Search by name, namespace, kind, or group...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-slate-600 rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
+          <input type="text" placeholder={tr('crInstancesPage.searchPlaceholder', 'Search by name, namespace, kind, or group...')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
         </div>
         <CustomDropdown
           size="lg"
@@ -334,7 +334,7 @@ export default function CustomResourceInstances() {
                   </>
                 )}
                 {showDynamicCols && printerColumns.map((col) => (
-                  <th key={col.name} className="text-left py-3 px-4 w-[140px]" title={col.description || ''}>
+                  <th key={col.name} data-col={`printer:${col.name}`} className="text-left py-3 px-4 w-[140px]" title={col.description || ''}>
                     <span className="inline-flex items-center gap-1 truncate">{col.name}</span>
                   </th>
                 ))}
@@ -392,7 +392,7 @@ export default function CustomResourceInstances() {
           </table>
         </div>
 
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="custom-resources/instances" currentPage={currentPage} totalPages={totalPages} total={sortedItems.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
     </div>
   )

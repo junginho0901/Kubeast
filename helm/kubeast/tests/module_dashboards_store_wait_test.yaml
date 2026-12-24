@@ -1,0 +1,122 @@
+suite: dashboards module — the log, trace and profile stores' waits stay under the screen's wait
+# The dashboards screen waits 55 s for a log, trace or profile read (frontend api.ts STORE_QUERY_TIMEOUT_MS); the server's
+# longest is 2 x (the wait for a place + the read's timeout), which the chart holds to 50 s while the module is on.
+templates:
+  - configmap.yaml
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: takes the defaults, 2 x (10 s + 15 s) = 50 s for logs and 2 x 15 s for traces and profiles, with the module on
+    set:
+      modules.dashboards.enabled: true
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki.monitoring:3100
+      features.logSearch.clusters: {self: kind}
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo.monitoring:3200
+      features.traceStore.clusters: {self: kind}
+      features.profileStore.enabled: true
+      features.profileStore.url: http://pyroscope.monitoring:4040
+      features.profileStore.clusters: {self: kind}
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_TIMEOUT
+          value: 15s
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.PROFILE_STORE_TIMEOUT
+          value: 15s
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: refuses a log timeout whose place wait and read pass 50 s twice
+    set:
+      modules.dashboards.enabled: true
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki.monitoring:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.timeout: 30s
+    asserts:
+      - failedTemplate:
+          errorPattern: 'features.logSearch: 2 x \(the wait for a place, 10 s, \+ timeout 30s, 30 s\) must be 50 s or less'
+
+  - it: refuses a wait for a place that passes it, whatever the timeout
+    set:
+      modules.dashboards.enabled: true
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki.monitoring:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.proxy.queueSeconds: 20
+    asserts:
+      - failedTemplate:
+          errorPattern: 'features.logSearch: 2 x \(the wait for a place, 20 s'
+
+  - it: counts a wait for a place of 0 as the 10 s the server then uses
+    set:
+      modules.dashboards.enabled: true
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki.monitoring:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.proxy.queueSeconds: 0
+      features.logSearch.timeout: 25s
+    asserts:
+      - failedTemplate:
+          errorPattern: 'features.logSearch: 2 x \(the wait for a place, 10 s, \+ timeout 25s, 25 s\) must be 50 s or less'
+
+  - it: refuses a trace store timeout of 30 s and a profile store timeout of 30 s
+    set:
+      modules.dashboards.enabled: true
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo.monitoring:3200
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.timeout: 30s
+    asserts:
+      - failedTemplate:
+          errorPattern: 'features.traceStore: 2 x \(the wait for a place, 0 s, \+ timeout 30s, 30 s\) must be 50 s or less'
+
+  - it: refuses a profile store timeout of 1m
+    set:
+      modules.dashboards.enabled: true
+      features.profileStore.enabled: true
+      features.profileStore.url: http://pyroscope.monitoring:4040
+      features.profileStore.clusters: {self: kind}
+      features.profileStore.timeout: 1m
+    asserts:
+      - failedTemplate:
+          errorPattern: 'features.profileStore: 2 x \(the wait for a place, 0 s, \+ timeout 1m, 60 s\) must be 50 s or less'
+
+  - it: takes a trace timeout of exactly 25 s
+    set:
+      modules.dashboards.enabled: true
+      features.traceStore.enabled: true
+      features.traceStore.url: http://tempo.monitoring:3200
+      features.traceStore.clusters: {self: kind}
+      features.traceStore.timeout: 25s
+    asserts:
+      - equal:
+          path: data.TRACE_STORE_TIMEOUT
+          value: 25s
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: refuses a timeout written in a form the check cannot count
+    set:
+      modules.dashboards.enabled: true
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki.monitoring:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.timeout: 500ms
+    asserts:
+      - failedTemplate:
+          errorPattern: 'features.logSearch.timeout must be written in whole hours, minutes and seconds'
+
+  - it: leaves the waits unchecked while the module is off
+    set:
+      features.logSearch.enabled: true
+      features.logSearch.url: http://loki.monitoring:3100
+      features.logSearch.clusters: {self: kind}
+      features.logSearch.timeout: 90s
+    asserts:
+      - equal:
+          path: data.LOG_SEARCH_TIMEOUT
+          value: 90s
+        documentSelector: {path: metadata.name, value: kubeast-config}

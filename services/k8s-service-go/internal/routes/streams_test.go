@@ -18,15 +18,25 @@ import (
 
 // The terminals and the followed logs, as the screens and API clients open them.
 var streamRoutes = []string{
+	"GET /api/v1/namespaces/{namespace}/pods/{name}/attach/ws",
+	"GET /api/v1/namespaces/{namespace}/pods/{name}/debug/ws",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/exec/ws",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles/stream",
 	"GET /api/v1/namespaces/{namespace}/pods/{name}/logs/stream",
+	"GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream",
 	"GET /api/v1/nodes/{name}/debug-shell/ws",
+}
+
+// moduleOnHandler is a Handler of an install with the dashboards module on, whose routes the module adds are served.
+func moduleOnHandler() *handler.Handler {
+	h := &handler.Handler{}
+	h.SetModulesOn("dashboards")
+	return h
 }
 
 func roleRouter(role config.Role) *chi.Mux {
 	r := chi.NewRouter()
-	r.Group(func(g chi.Router) { RegisterRole(g, &handler.Handler{}, ws.NewMultiplexer(nil), role) })
+	r.Group(func(g chi.Router) { RegisterRole(g, moduleOnHandler(), ws.NewMultiplexer(nil), role) })
 	return r
 }
 
@@ -72,7 +82,7 @@ func TestTheWholeServiceIsTheAPIAndTheStreamsWithNothingInBoth(t *testing.T) {
 	}
 	// Register is what main.go called before the roles: the whole service.
 	r := chi.NewRouter()
-	Register(r, &handler.Handler{}, ws.NewMultiplexer(nil))
+	Register(r, moduleOnHandler(), ws.NewMultiplexer(nil))
 	before := map[string]bool{}
 	walkRoutes(t, r, func(method, route string) { before[method+" "+route] = true })
 	if len(before) != len(all) {
@@ -87,6 +97,9 @@ func TestARouteOfTheOtherRoleIsNotFound(t *testing.T) {
 		path   string
 	}{
 		{config.RoleAPI, http.MethodGet, "/api/v1/namespaces/default/pods/web/exec/ws"},
+		{config.RoleAPI, http.MethodGet, "/api/v1/namespaces/default/pods/web/attach/ws"},
+		{config.RoleAPI, http.MethodGet, "/api/v1/namespaces/default/pods/web/debug/ws"},
+		{config.RoleAPI, http.MethodGet, "/api/v1/namespaces/default/workloads/Deployment/web/logs/stream"},
 		{config.RoleAPI, http.MethodGet, "/api/v1/namespaces/default/pods/web/logs/stream"},
 		{config.RoleAPI, http.MethodGet, "/api/v1/namespaces/default/pods/web/logfiles/stream"},
 		{config.RoleAPI, http.MethodGet, "/api/v1/nodes/n1/debug-shell/ws"},
@@ -234,10 +247,16 @@ func TestEachStreamTheScreensOpenReachesAStreamRouteThroughALocationThatKeepsItO
 		"/api/v1/cluster/namespaces/default/pods/web-0/logs/stream",
 		"/api/v1/cluster/namespaces/default/pods/web-0/logfiles/stream",
 		"/api/v1/cluster/nodes/node-1/debug-shell/ws",
+		"/api/v1/cluster/namespaces/default/pods/web-0/attach/ws",
+		"/api/v1/cluster/namespaces/default/pods/web-0/debug/ws",
+		"/api/v1/cluster/namespaces/default/workloads/Deployment/web/logs/stream",
 		// as API clients open a pod's streams
 		"/api/v1/namespaces/default/pods/web-0/exec/ws",
 		"/api/v1/namespaces/default/pods/web-0/logs/stream",
 		"/api/v1/namespaces/default/pods/web-0/logfiles/stream",
+		"/api/v1/namespaces/default/pods/web-0/attach/ws",
+		"/api/v1/namespaces/default/pods/web-0/debug/ws",
+		"/api/v1/namespaces/default/workloads/Deployment/web/logs/stream",
 	} {
 		l := pick(t, locs, path)
 		if !strings.Contains(l.body, "proxy_read_timeout 3600s") {

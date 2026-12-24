@@ -1,0 +1,113 @@
+suite: values-eks.yaml — the EKS example uses the database, Secrets and roles made for it and makes none of its own
+# The Deployments include configmap.yaml and secret.yaml for their checksum annotation.
+templates:
+  - deployment-auth-service.yaml
+  - deployment-k8s-service.yaml
+  - deployment-tool-server.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres.yaml
+  - gateway.yaml
+  - rbac.yaml
+  - ingress.yaml
+values:
+  - ../values-eks.yaml
+tests:
+  - it: makes no database, no Secret and no Ingress
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: postgres.yaml
+      - hasDocuments:
+          count: 0
+        template: secret.yaml
+      - hasDocuments:
+          count: 0
+        template: ingress.yaml
+
+  - it: reads the signing key, the client secret and the database's CA from their Secrets
+    template: deployment-auth-service.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "auth-keys")].secret.secretName
+          value: kubeast-signing-key
+      - contains:
+          path: spec.template.spec.volumes
+          any: true
+          content:
+            name: db-ca
+            secret:
+              secretName: kubeast-db-ca
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          any: true
+          content:
+            name: db-ca
+            mountPath: /etc/kubeast/db-ca
+      - contains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: OIDC_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: kubeast-oidc
+                key: client_secret
+      - contains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: kubeast-app
+                key: DATABASE_URL
+
+  - it: puts the IRSA role on k8s-service's ServiceAccount
+    template: rbac.yaml
+    documentSelector:
+      path: $[?(@.kind == "ServiceAccount")].metadata.name
+      value: k8s-service
+    asserts:
+      - equal:
+          path: metadata.annotations["eks.amazonaws.com/role-arn"]
+          value: arn:aws:iam::<account id>:role/<k8s-service role>
+
+  - it: puts the IRSA role on tool-server's ServiceAccount
+    template: rbac.yaml
+    documentSelector:
+      path: $[?(@.kind == "ServiceAccount")].metadata.name
+      value: tool-server
+    asserts:
+      - equal:
+          path: metadata.annotations["eks.amazonaws.com/role-arn"]
+          value: arn:aws:iam::<account id>:role/<tool-server role>
+
+  - it: signs people in through the provider and keeps a password for the admin only
+    template: configmap.yaml
+    documentSelector:
+      path: metadata.name
+      value: kubeast-config
+    asserts:
+      - equal:
+          path: data.PASSWORD_LOGIN
+          value: admin-only
+      - equal:
+          path: data.OIDC_ENABLED
+          value: "true"
+      - equal:
+          path: data.OIDC_ROLE_MAPPING
+          value: <admin group>=Admin,<reader group>=Member
+      - equal:
+          path: data.OIDC_CLUSTER_GROUP_MAPPING
+          value: <reader group>=default:Read
+
+  - it: keeps the gateway inside the cluster
+    template: gateway.yaml
+    documentSelector:
+      path: kind
+      value: Service
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP

@@ -157,10 +157,20 @@ func TestFromFlowsCountsAServiceAddressWhereItArrives(t *testing.T) {
 	if got = FromFlows(res, []string{"shop"}); len(got.Lines) != 2 {
 		t.Fatalf("unconfirmed: %+v", got.Lines)
 	}
-	// a drop on the way to the Service's address never arrives anywhere: it counts where it was dropped
+	// a drop on the way to the Service's address never arrives anywhere: it counts where it was dropped, towards the Service
 	res.Groups = []netflows.Group{seen(group(client, svc, "DROPPED", 2, 0, -time.Second), "egress")}
-	if got = FromFlows(res, []string{"shop"}); len(got.Lines) != 1 || got.Lines[0].Dropped != 2 {
+	if got = FromFlows(res, []string{"shop"}); len(got.Lines) != 1 || got.Lines[0].Dropped != 2 || got.Lines[0].To != (End{Namespace: "shop", Kind: "Service", Name: "web"}) {
 		t.Fatalf("dropped: %+v", got.Lines)
+	}
+	// an address the lookup could not confirm as a Service's stays outside the pods
+	res.Groups = []netflows.Group{seen(group(client, unmarked, "DROPPED", 2, 0, -time.Second), "egress")}
+	if got = FromFlows(res, []string{"shop"}); len(got.Lines) != 1 || got.Lines[0].To != (End{Outside: "world"}) {
+		t.Fatalf("dropped, unconfirmed: %+v", got.Lines)
+	}
+	// a Service outside the reader's namespaces has its name taken off (netflows redact): the line does not name it
+	res.Groups = []netflows.Group{seen(group(client, netflows.End{IP: svc.IP, Port: 80, ServiceAddress: true}, "DROPPED", 2, 0, -time.Second), "egress")}
+	if got = FromFlows(res, []string{"shop"}); len(got.Lines) != 1 || got.Lines[0].To != (End{Outside: "unknown"}) {
+		t.Fatalf("dropped, hidden: %+v", got.Lines)
 	}
 }
 

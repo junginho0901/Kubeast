@@ -1,10 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 
 // How chat answers show (AI chat and the floating chat): the Kubeast icon by each answer, tables with row and column
 // lines, a stopped answer that keeps its text and says its usage is not available (also after a reload), a list that
 // follows new text only while the reader is at the bottom, and in the floating chat the waiting dots, the title and a
 // copy icon by each finished answer. The table and icon test stores a conversation through the session API (no
-// model); the others need the dev default model.
+// model); the scroll test answers the chat request in the browser with a fixed list (no model); the others need the
+// dev default model.
 
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
 const ASSISTANT = '[data-testid="chat-message"][data-message-role="assistant"]'
@@ -58,6 +60,7 @@ test.describe('Chat answers', () => {
   })
 
   test('a stopped answer keeps its text and says the usage is not available, also after a reload', async ({ page }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(150_000)
     const title = `e2e-stop-${Date.now().toString(36)}`
     const id = await newSession(page, title)
@@ -86,13 +89,29 @@ test.describe('Chat answers', () => {
   })
 
   test('scrolling up stops the list following new text; jumping to the latest follows again', async ({ page }) => {
-    test.setTimeout(150_000)
+    // no model: the chat request is answered in the browser with a fixed 120-line list, and the page clock is paused
+    // so the typewriter shows the answer only as far as the test lets the clock run
+    test.setTimeout(90_000)
+    await page.clock.install()
     const id = await newSession(page, `e2e-scroll-${Date.now().toString(36)}`)
+    const answer = Array.from({ length: 120 }, (_, i) => `- ${i + 1}\n`).join('')
+    await page.route(new RegExp(`/api/v1/ai/sessions/${id}/chat`), async (route) => {
+      const question = route.request().postDataJSON().message as string
+      const saved = await page.request.post(`/api/v1/sessions/${id}/messages?cluster=self`, {
+        headers: XRW, data: { messages: [{ role: 'user', content: question }, { role: 'assistant', content: answer }] },
+      })
+      expect(saved.ok(), `save messages: ${saved.status()}`).toBeTruthy()
+      const body = `data: ${JSON.stringify({ content: answer })}\n\ndata: [DONE]\n\n`
+      await route.fulfill({ contentType: 'text/event-stream', body })
+    })
     try {
-      await ask(page, "1부터 120까지 각 숫자를 '- 숫자' 형식의 마크다운 목록으로 한 줄에 하나씩, 다른 말 없이 써줘")
+      await page.clock.pauseAt(Date.now() + 1000)
+      await ask(page, '1부터 120까지 목록으로 써줘')
       const list = page.getByTestId('chat-messages')
       const overflow = () => list.evaluate((el) => el.scrollHeight - el.clientHeight)
-      await expect.poll(overflow, { timeout: 90_000 }).toBeGreaterThan(400)
+      // let the typewriter run one tick at a time until the list overflows, with much of the answer still waiting
+      await expect.poll(async () => { await page.clock.runFor(16); return overflow() }, { timeout: 10_000 }).toBeGreaterThan(400)
+      const shown = await list.evaluate((el) => el.scrollHeight)
 
       // the reader scrolls up: the jump control shows and the view stays where the reader left it
       await list.hover()
@@ -100,13 +119,23 @@ test.describe('Chat answers', () => {
       const jump = page.getByTestId('jump-to-latest')
       await expect(jump).toBeVisible()
       const left = await list.evaluate((el) => el.scrollTop)
-      await page.waitForTimeout(1500)
+
+      // new text comes in while the reader is up there: the list grows, the view does not move
+      // (three ticks, so part of the answer is still to come after the jump)
+      await page.clock.runFor(48)
+      await expect.poll(() => list.evaluate((el) => el.scrollHeight), { timeout: 10_000 }).toBeGreaterThan(shown)
       expect(Math.abs((await list.evaluate((el) => el.scrollTop)) - left)).toBeLessThanOrEqual(2)
 
       await jump.click()
       await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(80)
       await expect(jump).toHaveCount(0)
-      await expect(page.getByTestId('chat-input')).toBeEnabled({ timeout: 90_000 })
+      // the text after the jump grows the list and the view follows it to the bottom
+      const jumped = await list.evaluate((el) => el.scrollHeight)
+      await page.clock.runFor(48)
+      await expect.poll(() => list.evaluate((el) => el.scrollHeight), { timeout: 10_000 }).toBeGreaterThan(jumped)
+      await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(80)
+      await page.clock.resume()
+      await expect(page.getByTestId('chat-input')).toBeEnabled({ timeout: 15_000 })
       await expect.poll(() => list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(80)
     } finally {
       await dropSession(page, id)
@@ -114,6 +143,7 @@ test.describe('Chat answers', () => {
   })
 
   test('the floating chat waits with dots, shows its icon and title, and copies a finished answer', async ({ page, context }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(150_000)
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.goto('/?cluster=self')

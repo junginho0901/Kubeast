@@ -727,7 +727,7 @@ func runKubectlLines(ctx context.Context, args []string, line func(text []byte, 
 		if text == "" {
 			text = err.Error()
 		}
-		return string(stderr), fmt.Errorf("kubectl failed: %s", text)
+		return string(stderr), kubectlFailed(text)
 	}
 	return string(stderr), nil
 }

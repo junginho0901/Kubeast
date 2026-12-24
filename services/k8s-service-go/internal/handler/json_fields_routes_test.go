@@ -33,6 +33,7 @@ var knownBodies = map[string]string{
 	"POST /api/v1/namespaces/{namespace}/yaml/apply":                   `{"yaml":"metadata:\n  labels:\n    team: a\n","opened":{"head":0,"tail":0,"lines":[]}}`,
 	"POST /api/v1/nodes/{name}/yaml/apply":                             `{"yaml":"metadata:\n  labels:\n    team: a\n","opened":{"head":0,"tail":0,"lines":[]}}`,
 	"POST /api/v1/resources/yaml/apply":                                `{"resource_type":"deployments","namespace":"shop","name":"probe","resource_name":"probe","yaml":"spec:\n  replicas: 0\n","opened":{"head":0,"tail":0,"lines":[]}}`,
+	"POST /api/v1/resources/yaml/preview":                              `{"resource_type":"deployments","namespace":"shop","name":"probe","resource_name":"probe","yaml":"spec:\n  replicas: 0\n","opened":{"head":0,"tail":0,"lines":[]}}`,
 	"POST /api/v1/resources/yaml/create":                               `{"namespace":"shop","yaml":"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: fresh\n"}`,
 	"POST /api/v1/alertstore/silences":                                 `{"matchers":[{"name":"alertname","value":"X","isRegex":false,"isEqual":true}],"durationMinutes":60,"comment":"deploy"}`,
 	"POST /api/v1/helm/releases/{namespace}/{name}/diff":               `{"from":1,"to":2,"section":"manifest"}`,

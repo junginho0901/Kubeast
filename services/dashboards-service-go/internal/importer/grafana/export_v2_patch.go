@@ -45,6 +45,9 @@ func patchedV2(d, orig *model.Dashboard, raw []byte) (*v2Res, *ExportReport, err
 	rep := leftOut(root.Metadata, root.Status)
 	p := &v2patcher{r: root.Spec, c0: c0, c1: c1, rep: rep}
 	p.patch()
+	if !bytes.Equal(nativeLayout(d), nativeLayout(orig)) {
+		p.native(d, orig)
+	}
 	rep.Adjusted = append(rep.Adjusted, Finding{Path: "spec", Reason: fmt.Sprintf(
 		"%d changes since the v2 import written into the v2 file it came from", p.changes)})
 	name, _ := root.Metadata["name"].(string)
@@ -56,6 +59,11 @@ func patchedV2(d, orig *model.Dashboard, raw []byte) (*v2Res, *ExportReport, err
 
 // convertedSpec is the v2 spec of a dashboard's classic export.
 func convertedSpec(d *model.Dashboard) (map[string]any, error) {
+	return convertedWith(flat(d))
+}
+
+// convertedWith is the v2 spec of the classic export of d as it is, with its tabs, auto grids and show rules.
+func convertedWith(d *model.Dashboard) (map[string]any, error) {
 	classic, _, err := Export(d)
 	if err != nil {
 		return nil, err
@@ -404,7 +412,8 @@ func (p *v2patcher) layout() {
 		if a.item == nil || b.item == nil || r.item == nil {
 			continue
 		}
-		if a.row != b.row || a.rowIndex != b.rowIndex {
+		// the titles of the rows differ when a row was renamed, which rows() writes; a file of tabs knows no row by title
+		if (a.row != b.row && r.row != "") || a.rowIndex != b.rowIndex {
 			p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.layout", Reason: fmt.Sprintf(
 				"panel %s moved to another row: the v2 file keeps its own layout there", id)})
 			continue
@@ -435,6 +444,124 @@ func (p *v2patcher) layout() {
 	p.rows()
 }
 
+// nativeItems writes a show rule edited on a panel into the panel's item of the v2 file.
+func (p *v2patcher) nativeItems(n0, n1 map[string]any) {
+	i0, i1, ir := byID(mapOr(n0["elements"])), byID(mapOr(n1["elements"])), byID(mapOr(p.r["elements"]))
+	p0, p1, pr := places(n0["layout"]), places(n1["layout"]), places(p.r["layout"])
+	for _, id := range sortedSet(i0) {
+		n, in1 := i1[id]
+		nr, inr := ir[id]
+		if !in1 || !inr {
+			continue
+		}
+		a, b, r := p0[i0[id]], p1[n], pr[nr]
+		if a.item == nil || b.item == nil || r.item == nil {
+			continue
+		}
+		as, bs, rs := mapOr(a.item["spec"]), mapOr(b.item["spec"]), mapOr(r.item["spec"])
+		p.set(rs, "conditionalRendering", as["conditionalRendering"], bs["conditionalRendering"])
+	}
+}
+
+var autoGridFields = []string{"maxColumnCount", "columnWidthMode", "columnWidth", "rowHeightMode", "rowHeight", "fillScreen"}
+
+// native writes what was edited in Grafana 13's layout settings since the import into the v2 file: a row's or tab's
+// show rule and a tab's title, an auto grid's settings. The file's layout and the converted ones are walked together,
+// and a change is written only where all three have the same node; a tab turned into a row or the other way, rows
+// added or removed, or a node the file lays out otherwise, is reported and the file keeps its own. Section variables
+// have no place in a v2 file and are reported.
+func (p *v2patcher) native(d, orig *model.Dashboard) {
+	if tabFlags(d) != tabFlags(orig) {
+		p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.layout", Reason: "rows turned into tabs or tabs into rows since the import: the v2 file keeps its own layout"})
+	} else {
+		n0, err0 := convertedWith(orig)
+		n1, err1 := convertedWith(d)
+		if err0 != nil || err1 != nil {
+			p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.layout", Reason: "the layout settings could not be converted: the v2 file keeps its own"})
+			return
+		}
+		p.nodes(mapOr(p.r["layout"]), mapOr(n0["layout"]), mapOr(n1["layout"]))
+		p.nativeItems(n0, n1)
+	}
+	if !reflect.DeepEqual(sectionVariables(d), sectionVariables(orig)) {
+		p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.layout", Reason: "section variables changed since the import: a v2 file has no place for them, so they stay in the console"})
+	}
+	if !reflect.DeepEqual(questionChips(d), questionChips(orig)) {
+		p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.questions", Reason: "question chips changed since the import: a v2 file has no place for them, so they stay in the console"})
+	}
+}
+
+// questionChips is the dashboard's question chips and each row's, those without any left out: a row added without a
+// question changes nothing here.
+func questionChips(d *model.Dashboard) [][]string {
+	var out [][]string
+	if len(d.Spec.Questions) > 0 {
+		out = append(out, d.Spec.Questions)
+	}
+	for _, r := range d.Spec.Layout.Rows {
+		if len(r.Questions) > 0 {
+			out = append(out, r.Questions)
+		}
+	}
+	return out
+}
+
+func (p *v2patcher) nodes(r, a, b map[string]any) {
+	if r["kind"] != a["kind"] || a["kind"] != b["kind"] {
+		if !reflect.DeepEqual(a, b) {
+			p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.layout", Reason: "a layout node changed that the v2 file lays out otherwise: the file keeps its own"})
+		}
+		return
+	}
+	rs, as, bs := mapOr(r["spec"]), mapOr(a["spec"]), mapOr(b["spec"])
+	switch a["kind"] {
+	case "AutoGridLayout":
+		for _, f := range autoGridFields {
+			p.set(rs, f, as[f], bs[f])
+		}
+	case "RowsLayout", "TabsLayout":
+		key := "rows"
+		if a["kind"] == "TabsLayout" {
+			key = "tabs"
+		}
+		ra, rb, rr := anyMaps(as[key]), anyMaps(bs[key]), anyMaps(rs[key])
+		if len(ra) != len(rb) || len(rr) != len(ra) {
+			if !reflect.DeepEqual(as[key], bs[key]) {
+				p.rep.Adjusted = append(p.rep.Adjusted, Finding{Path: "spec.layout", Reason: "the " + key + " differ in number from those of the v2 file: it keeps its own"})
+			}
+			return
+		}
+		for i := range ra {
+			sa, sb, sr := mapOr(ra[i]["spec"]), mapOr(rb[i]["spec"]), mapOr(rr[i]["spec"])
+			p.set(sr, "conditionalRendering", sa["conditionalRendering"], sb["conditionalRendering"])
+			if key == "tabs" {
+				p.set(sr, "title", sa["title"], sb["title"])
+			}
+			p.nodes(mapOr(sr["layout"]), mapOr(sa["layout"]), mapOr(sb["layout"]))
+		}
+	}
+}
+
+// tabFlags is which of d's rows are tabs, in order.
+func tabFlags(d *model.Dashboard) string {
+	b := make([]byte, len(d.Spec.Layout.Rows))
+	for i, r := range d.Spec.Layout.Rows {
+		b[i] = 'r'
+		if r.Tab {
+			b[i] = 't'
+		}
+	}
+	return string(b)
+}
+
+func sectionVariables(d *model.Dashboard) [][]model.Variable {
+	out := make([][]model.Variable, len(d.Spec.Layout.Rows))
+	for i, r := range d.Spec.Layout.Rows {
+		out[i] = r.Variables
+	}
+	return out
+}
+
 // rows writes row titles, collapse and repeat by number where the file has
 // the same rows; any other change of the rows is reported.
 func (p *v2patcher) rows() {
@@ -449,6 +576,10 @@ func (p *v2patcher) rows() {
 		a, b := mapOr(r0[i]["spec"]), mapOr(r1[i]["spec"])
 		for _, f := range []string{"title", "collapse", "repeat"} {
 			if reflect.DeepEqual(a[f], b[f]) {
+				continue
+			}
+			// a tab's title is written by native(), which walks the file's tabs
+			if f == "title" && lr["kind"] == "TabsLayout" {
 				continue
 			}
 			if lr["kind"] != "RowsLayout" || len(rr) != len(r0) {

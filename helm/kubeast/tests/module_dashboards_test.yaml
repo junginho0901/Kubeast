@@ -1,0 +1,598 @@
+suite: dashboards module — dashboards-service, its Service and NetworkPolicies, only with modules.dashboards.enabled
+# configmap.yaml and secret.yaml for the pods' checksum (kubeast.configChecksum), networkpolicy.yaml for its egress
+# helpers; every assertion reads the module's template.
+templates:
+  - modules/dashboards.yaml
+  - checks/upgrade-values.yaml
+  - configmap.yaml
+  - secret.yaml
+  - networkpolicy.yaml
+release:
+  name: kubeast
+  namespace: kubeast
+tests:
+  - it: renders nothing with the defaults, where the module is off
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards.yaml
+
+  - it: renders nothing on the values of a release before modules
+    set:
+      modules: null
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards.yaml
+
+  - it: renders the Deployment, the Service and four NetworkPolicies when on
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 7
+        template: modules/dashboards.yaml
+      - isKind:
+          of: Deployment
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: dashboards-service
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/junginho0901/kubeast-dashboards-service:v0.1.0
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: {path: /readyz, port: 8010}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value: {path: /livez, port: 8010}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet
+          value: {path: /health, port: 8010}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_POOL_MAX_DASHBOARDS
+            value: "5"
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - isKind:
+          of: Service
+        template: modules/dashboards.yaml
+        documentIndex: 1
+      - equal:
+          path: metadata.labels["kubeast.io/metrics"]
+          value: "true"
+        template: modules/dashboards.yaml
+        documentIndex: 1
+      - equal:
+          path: spec.ports
+          value:
+            - {name: http, port: 8010, targetPort: 8010}
+        template: modules/dashboards.yaml
+        documentIndex: 1
+
+  - it: gives the service the DATABASE_URL of the app Secret alone, not the whole Secret
+    set:
+      modules.dashboards.enabled: true
+      secrets.existingSecret: my-secrets
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef: {name: kubeast-config}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom: {secretKeyRef: {name: my-secrets, key: DATABASE_URL}}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: gives the service the versions a dashboard keeps, 50 and 30 days by default
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_VERSIONS_KEEP, value: "50"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_VERSIONS_MAX_AGE_DAYS, value: "30"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: takes the versions from modules.dashboards.versions, maxAgeDays 0 too
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.versions.keep: 10
+      modules.dashboards.versions.maxAgeDays: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_VERSIONS_KEEP, value: "10"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_VERSIONS_MAX_AGE_DAYS, value: "0"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: gives the service the days a deleted dashboard stays in the trash, 30 by default and the value when it is set
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TRASH_KEEP_DAYS, value: "30"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: takes the trash days from modules.dashboards.trash.keepDays
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.trash.keepDays: 7
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TRASH_KEEP_DAYS, value: "7"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: stops trash days below 1
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.trash.keepDays: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.trash.keepDays must be a whole number, 1 or more
+        template: modules/dashboards.yaml
+
+  - it: stops a keep below 1
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.versions.keep: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.versions.keep must be a whole number, 1 or more
+        template: modules/dashboards.yaml
+
+  # (a fraction stops earlier, at values.schema.json's integer)
+  - it: stops a maxAgeDays below 0
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.versions.maxAgeDays: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.versions.maxAgeDays must be a whole number, 0 or more
+        template: modules/dashboards.yaml
+
+  - it: keeps the marks on the AI's answers 90 days by default and takes the days from modules.dashboards.aiFeedback.keepDays
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_AI_FEEDBACK_KEEP_DAYS, value: "90"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: takes the days the marks are kept from the value
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.aiFeedback.keepDays: 14
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_AI_FEEDBACK_KEEP_DAYS, value: "14"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: stops a keepDays of the marks below 1
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.aiFeedback.keepDays: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.aiFeedback.keepDays must be a whole number, 1 or more
+        template: modules/dashboards.yaml
+
+  - it: leaves the temporary dashboards out of the service while they are off, and its env is as before
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TEMPORARY_ENABLED, value: "true"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TEMPORARY_MAX_HOURS, value: "168"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: turns the temporary dashboards on with 168 hours at most
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.temporary.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TEMPORARY_ENABLED, value: "true"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TEMPORARY_MAX_HOURS, value: "168"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: takes the temporary dashboards' longest time from modules.dashboards.temporary.maxHours
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.temporary.enabled: true
+      modules.dashboards.temporary.maxHours: 24
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_TEMPORARY_MAX_HOURS, value: "24"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: stops a temporary maxHours below 1 while they are on
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.temporary.enabled: true
+      modules.dashboards.temporary.maxHours: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.temporary.maxHours must be a whole number, 1 or more
+        template: modules/dashboards.yaml
+
+  - it: renders no temporary env with the module off, whatever its temporary value
+    set:
+      modules.dashboards.enabled: false
+      modules.dashboards.temporary.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: modules/dashboards.yaml
+
+  - it: takes the pool, the image and the resources from their values
+    set:
+      modules.dashboards.enabled: true
+      postgresql.pool.dashboardsService.maxConns: 3
+      images.dashboardsService: registry.example.com/kubeast-dashboards-service
+      global.imageTag: v9.9.9
+      resources.dashboardsService:
+        requests: {cpu: 10m, memory: 32Mi}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_POOL_MAX_DASHBOARDS
+            value: "3"
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/kubeast-dashboards-service:v9.9.9
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      # Helm merges the values given with the defaults: the limit stays.
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: renders on the values of a release before the module's image, resources and pool (--reuse-values)
+    set:
+      modules.dashboards.enabled: true
+      images.dashboardsService: null
+      resources.dashboardsService: null
+      postgresql.pool.dashboardsService: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/junginho0901/kubeast-dashboards-service:v0.1.0
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_POOL_MAX_DASHBOARDS
+            value: "5"
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: lets the gateway in and dashboards-service out to the database and auth-service only
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - equal:
+          path: spec
+          value:
+            podSelector: {matchLabels: {app: dashboards-service}}
+            policyTypes: [Ingress, Egress]
+            ingress:
+              - from: [{podSelector: {matchLabels: {app: gateway}}}]
+                ports: [{protocol: TCP, port: 8010}]
+            egress:
+              - to: [{podSelector: {matchLabels: {app: postgres}}}]
+                ports: [{protocol: TCP, port: 5432}]
+              - to: [{podSelector: {matchLabels: {app: auth-service}}}]
+                ports: [{protocol: TCP, port: 8004}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-service
+      - equal:
+          path: spec
+          value:
+            podSelector: {matchLabels: {app: gateway}}
+            policyTypes: [Egress]
+            egress:
+              - to: [{podSelector: {matchLabels: {app: dashboards-service}}}]
+                ports: [{protocol: TCP, port: 8010}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-gateway
+      - equal:
+          path: spec
+          value:
+            podSelector: {matchLabels: {app: auth-service}}
+            policyTypes: [Ingress]
+            ingress:
+              - from: [{podSelector: {matchLabels: {app: dashboards-service}}}]
+                ports: [{protocol: TCP, port: 8004}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-auth
+      - equal:
+          path: spec
+          value:
+            podSelector: {matchLabels: {app: postgres}}
+            policyTypes: [Ingress]
+            ingress:
+              - from: [{podSelector: {matchLabels: {app: dashboards-service}}}]
+                ports: [{protocol: TCP, port: 5432}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-postgres
+
+  - it: reaches an external database on its port and has no policy for the chart's PostgreSQL then
+    set:
+      modules.dashboards.enabled: true
+      postgresql.enabled: false
+      postgresql.externalHost: db.example.com
+      postgresql.externalPort: 6432
+      postgresql.password: external-db-password
+    asserts:
+      - hasDocuments:
+          count: 6
+        template: modules/dashboards.yaml
+      - contains:
+          path: spec.egress
+          content:
+            to: [{ipBlock: {cidr: 0.0.0.0/0}}]
+            ports: [{protocol: TCP, port: 6432}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-service
+
+  - it: lets the scrapers of metrics.networkPolicy.from reach dashboards-service's /metrics
+    set:
+      modules.dashboards.enabled: true
+      metrics.networkPolicy.from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+    asserts:
+      - hasDocuments:
+          count: 8
+        template: modules/dashboards.yaml
+      - equal:
+          path: spec
+          value:
+            podSelector: {matchLabels: {app: dashboards-service}}
+            policyTypes: [Ingress]
+            ingress:
+              - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}}]
+                ports: [{protocol: TCP, port: 8010}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-metrics-scrape
+
+  - it: renders no NetworkPolicy with networkPolicy.enabled false
+    set:
+      modules.dashboards.enabled: true
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: modules/dashboards.yaml
+
+  - it: lets ai-service out to the gateway for the module's AI tools
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - equal:
+          path: spec
+          value:
+            podSelector: {matchLabels: {app: ai-service}}
+            policyTypes: [Egress]
+            egress:
+              - to: [{podSelector: {matchLabels: {app: gateway}}}]
+                ports: [{protocol: TCP, port: 8000}]
+        template: modules/dashboards.yaml
+        documentSelector:
+          path: metadata.name
+          value: kubeast-dashboards-ai-tools
+
+  - it: renders no policy for the AI tools with ai.enabled false
+    set:
+      modules.dashboards.enabled: true
+      ai.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 6
+        template: modules/dashboards.yaml
+      - notExists:
+          path: data.MODULE_AI_TOOLS
+        template: configmap.yaml
+
+  - it: runs one pod and no PodDisruptionBudget by default
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 7
+        template: modules/dashboards.yaml
+
+  - it: runs modules.dashboards.replicas pods and adds a PodDisruptionBudget from 2
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.replicas: 2
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 8
+        template: modules/dashboards.yaml
+      - isKind:
+          of: PodDisruptionBudget
+        template: modules/dashboards.yaml
+        documentIndex: 7
+      - equal:
+          path: spec.selector.matchLabels.app
+          value: dashboards-service
+        template: modules/dashboards.yaml
+        documentIndex: 7
+
+  - it: with autoscaling an HPA in place of replicas, and a PDB from minReplicas 2
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.autoscaling.enabled: true
+      modules.dashboards.autoscaling.maxReplicas: 5
+    asserts:
+      - notExists:
+          path: spec.replicas
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 9
+        template: modules/dashboards.yaml
+      - isKind:
+          of: HorizontalPodAutoscaler
+        template: modules/dashboards.yaml
+        documentIndex: 7
+      - equal:
+          path: spec
+          value:
+            scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: dashboards-service}
+            minReplicas: 2
+            maxReplicas: 5
+            metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 80}}}]
+        template: modules/dashboards.yaml
+        documentIndex: 7
+      - isKind:
+          of: PodDisruptionBudget
+        template: modules/dashboards.yaml
+        documentIndex: 8
+
+  - it: with autoscaling from minReplicas 1 adds no PDB
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.autoscaling.enabled: true
+      modules.dashboards.autoscaling.minReplicas: 1
+    asserts:
+      - hasDocuments:
+          count: 8
+        template: modules/dashboards.yaml
+      - isKind:
+          of: HorizontalPodAutoscaler
+        template: modules/dashboards.yaml
+        documentIndex: 7
+
+  - it: refuses an autoscaling minReplicas above maxReplicas
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.autoscaling.enabled: true
+      modules.dashboards.autoscaling.minReplicas: 4
+      modules.dashboards.autoscaling.maxReplicas: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: 'modules.dashboards.autoscaling: minReplicas and maxReplicas must be whole numbers with 1 <= minReplicas <= maxReplicas \(got 4 and 3\)'
+        template: modules/dashboards.yaml
+
+  - it: refuses autoscaling without a CPU request to scale on
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.autoscaling.enabled: true
+      resources.dashboardsService.requests: null
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.autoscaling scales on CPU as a share of resources.dashboardsService.requests.cpu, which is not set
+        template: modules/dashboards.yaml
+
+  - it: refuses a replicas below 1
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.replicas: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.replicas must be a whole number, 1 or more
+        template: modules/dashboards.yaml

@@ -4,6 +4,7 @@ import { Plus, Send, Square } from 'lucide-react'
 import { useAutoGrowTextarea, useChatTextareaKeys } from '@/hooks/useChatTextarea'
 import type { AttachmentLimits } from '@/services/api/types'
 import { LazyAttachButton, LazyAttachmentTray, maySend, type AttachmentState } from '@/components/ChatAttachments/state'
+import { withDraft } from './inputDraft'
 
 interface InputAreaProps {
   /** chart ai.attachments on: the question's files (a button, paste and drop, chips above the input) */
@@ -19,14 +20,21 @@ interface InputAreaProps {
   onNewChat?: () => void
   /** a question sent without the box (a suggestion) that was not sent: each new object puts its text in an empty box */
   back?: { text: string } | null
+  /** a draft asked for from outside the window: it starts the box when the window opens with it, and a later one goes in an empty box or under the text there; never sent */
+  draft?: { text: string } | null
 }
 
 /**
  * 질문 입력 영역. 엔터로 전송, Shift+Enter 줄바꿈, 스트리밍 중엔 중지 버튼 표시.
  */
-export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabled, onNewChat, attachments, back }: InputAreaProps) {
+export function InputArea({ inputRef: ref, onSubmit, onStop, isStreaming, disabled, onNewChat, attachments, back, draft }: InputAreaProps) {
   const { t } = useTranslation()
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(draft?.text ?? '')
+  const draftSeen = useRef(draft)
+  useEffect(() => {
+    if (draft && draft !== draftSeen.current) setValue((now) => withDraft(now, draft.text))
+    draftSeen.current = draft
+  }, [draft])
   const box = useRef<HTMLDivElement>(null)
   // one given before this input was drawn is not put back again
   const backSeen = useRef(back)

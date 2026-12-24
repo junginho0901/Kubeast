@@ -7,6 +7,8 @@ import { InfoSection, StatusBadge, Th, Tx } from '../DetailCommon'
 import { fmtRel } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { ResourceLink } from '../ResourceLink'
+import { podsCount } from '../useServerPods'
+import { PodsReadNote } from '../PodsReadNote'
 import type { OwnedResources } from './useOwnedWatchedResources'
 import { ownedDisplayJobs } from './workloadLayer'
 import { ownedDisplayPods } from './workloadPodsLayer'
@@ -22,6 +24,8 @@ interface Props {
   isStatefulSet: boolean
   describe: any
   ownedJobs: any
+  // the failure of the CronJob's own Jobs read (its window's to say), shown while no Job row is
+  ownedJobsError?: unknown
 }
 
 export default function WorkloadOwnedResources({
@@ -35,26 +39,30 @@ export default function WorkloadOwnedResources({
   isStatefulSet,
   describe,
   ownedJobs,
+  ownedJobsError,
 }: Props) {
   const { t } = useTranslation()
   const { open: openDetail } = useResourceDetail()
   const tr = (key: string, fallback: string, o?: Record<string, any>) => t(key, { defaultValue: fallback, ...o })
 
-  const { replicaSets, jobs: liveJobs, pvcsByPodName, rsEnabled, jobsEnabled, pvcsEnabled, podTable } = owned
+  const { replicaSets, rsUnread, rsError, jobsError, jobsAnswered, jobs: liveJobs, pvcsByPodName, rsEnabled, jobsEnabled, pvcsEnabled, podTable } = owned
 
   // The table's rows (whole and live, or the server's pages); describe.owned_pods until the first of them came.
   const tableRows = owned.podsEnabled && (podTable.whole !== undefined || podTable.page !== undefined)
-  const describePods = tableRows ? [] : ownedDisplayPods(describe, { pods: [], podsEnabled: false })
+  const describePods = tableRows ? [] : ownedDisplayPods(describe, { pods: [], podsEnabled: false, podsRefused: owned.podsRefused })
   const { items: pagedDescribePods, nav: describePodsNav } = usePagination(describePods as Array<any>, 10)
   const podRows: Array<any> = tableRows ? podTable.items : pagedDescribePods
   const podTotal = tableRows ? podTable.total : describePods.length
-  const podsWaiting = !tableRows && describePods.length === 0 && podTable.loading
-  const showOwnedPods = (isDaemonSet || isReplicaSet || isStatefulSet || isJob) && (podTotal > 0 || podsWaiting)
+  // no pod was read at all (waiting, failed or refused) and the describe held none either: no count, and the reason
+  const podsUnread = !tableRows && describePods.length === 0 && podTable.unread
+  const showOwnedPods = (isDaemonSet || isReplicaSet || isStatefulSet || isJob) && (podTotal > 0 || podsUnread)
   const showDeploymentRS = isDeployment && rsEnabled
   // CronJob owned Jobs — prefer live hook result, fallback to prop (parent's
   // staleTime-only query) until first watch tick.
   const displayJobs = ownedDisplayJobs({ jobs: liveJobs, jobsEnabled }, ownedJobs)
-  const showOwnedJobs = isCronJob && displayJobs.length > 0
+  // the section stays while the Jobs read failed or was refused, with the reason, not gone as if there were none
+  const jobsReadError = (jobsEnabled ? jobsError : undefined) ?? (displayJobs.length === 0 && !(jobsEnabled && jobsAnswered) ? ownedJobsError : undefined)
+  const showOwnedJobs = isCronJob && (displayJobs.length > 0 || !!jobsReadError)
 
   // Pre-sort/pre-slice computed lists for pagination. Keeps existing display
   // semantics (RS sorted newest first; Owned Pods table).
@@ -66,8 +74,9 @@ export default function WorkloadOwnedResources({
   return (
     <>
       {showDeploymentRS && (
-        <InfoSection title="Owned ReplicaSets ({{n}})" titleValues={{ n: replicaSets.length }}>
-          {replicaSets.length === 0 ? (
+        <InfoSection title="Owned ReplicaSets ({{n}})" titleValues={{ n: podsCount({ unread: rsUnread, total: replicaSets.length }) }}>
+          <PodsReadNote pods={{ unread: rsUnread, error: rsError }} list="Owned ReplicaSets" />
+          {rsUnread ? null : replicaSets.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No replica sets owned by this deployment yet.</Tx></p>
           ) : (
             <div className="overflow-x-auto">
@@ -102,11 +111,10 @@ export default function WorkloadOwnedResources({
       )}
 
       {showOwnedPods && (
-        <InfoSection title="Pods ({{n}})" titleValues={{ n: podTotal }}>
+        <InfoSection title="Pods ({{n}})" titleValues={{ n: podsCount({ unread: podsUnread, total: podTotal }) }}>
           {tableRows && podTable.note}
-          {podsWaiting ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : (
+          <PodsReadNote pods={{ unread: podsUnread, error: podTable.error }} list="Pods" />
+          {podsUnread ? null : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[640px]">
               <thead className="text-slate-400">
@@ -162,6 +170,7 @@ export default function WorkloadOwnedResources({
 
       {showOwnedJobs && (
         <InfoSection title={tr('cronjob.ownedJobs', 'Jobs')}>
+          <PodsReadNote pods={{ unread: false, error: jobsReadError }} list="Jobs" />
           <div className="overflow-x-auto">
             <table className="w-full text-xs table-fixed min-w-[500px]">
               <thead className="text-slate-400">

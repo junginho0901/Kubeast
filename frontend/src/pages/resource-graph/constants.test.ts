@@ -72,10 +72,10 @@ describe('resource graph issues', () => {
 })
 
 // The graph draws its boxes' borders, its lines and its arrowheads in hex: marker colours and the legend's SVG
-// attributes do not read a variable. Light and high contrast have their own sets, 3:1 or more on their grounds
+// attributes do not read a variable. Light has its own set, High contrast (black) draws the default values; each is 3:1 or more on its grounds
 // (WCAG 2.2 SC 1.4.11); the default and dark modes draw what they drew.
 const ratioOf = (a: string, b: string) => ratio(tokenColour(a, new Map()), tokenColour(b, new Map()))
-const GROUNDS = ['#ffffff', '#e6eaef']
+const GROUNDS = ['#000000', '#0a0a0a']
 
 describe('resource graph colours by mode', () => {
   it('draws the default and dark modes in the values they had', () => {
@@ -94,8 +94,8 @@ describe('resource graph colours by mode', () => {
     })
   })
 
-  // light: white and the page (#f5f7f8); contrast: white and the selected surface (#e6eaef)
-  it.each([['light', ['#ffffff', '#f5f7f8']], ['contrast', GROUNDS]] as [ColorMode, string[]][])('keeps every %s colour at 3:1 on its grounds', (mode, grounds) => {
+  // light: white and the page (#f5f7f8); hc: black and its card surface (#0a0a0a)
+  it.each([['light', ['#ffffff', '#f5f7f8']], ['hc', GROUNDS]] as [ColorMode, string[]][])('keeps every %s colour at 3:1 on its grounds', (mode, grounds) => {
     const colours = [
       ...(['ok', 'warn', 'error'] as const).map((health) => nodeColor({ health }, mode)),
       nodeColor({ status: 'Idle' }, mode),

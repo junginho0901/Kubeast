@@ -348,6 +348,8 @@ dependencies:
         match: '^TELEMETRYGEN_IMAGE='
       - path: e2e/tests/ai-traces-tools.spec.ts
         match: '^const GEN ='
+      - path: e2e/tests/cluster-label-names.spec.ts
+        match: '^const GEN ='
       - path: evals/ai/05_slow_traces/setup.yaml
         match: 'telemetrygen:v'
 

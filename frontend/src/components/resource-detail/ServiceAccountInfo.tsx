@@ -12,6 +12,8 @@ import { podTableStatus } from '@/pages/workloads/pods/podHelpers'
 import { useEffectivePermissions } from './service-account-info/useEffectivePermissions'
 import { RULE_TABLE_COLUMNS, ruleRowNote, ruleTableCells } from './service-account-info/ruleTable'
 import { useNamespacePodTable } from './useNamespacePodTable'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
 
@@ -186,11 +188,10 @@ export default function ServiceAccountInfo({ name, namespace, rawJson }: Props) 
         )}
       </InfoSection>
 
-      <InfoSection title="Pods using this ServiceAccount ({{n}})" titleValues={{ n: usingPods.total }}>
+      <InfoSection title="Pods using this ServiceAccount ({{n}})" titleValues={{ n: podsCount(usingPods) }}>
         {usingPods.note}
-        {usingPods.loading ? (
-          <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-        ) : usingPods.total === 0 ? (
+        <PodsReadNote pods={usingPods} />
+        {usingPods.unread ? null : usingPods.total === 0 ? (
           <p className="text-xs text-slate-400"><Tx>No pod in this namespace uses this ServiceAccount.</Tx></p>
         ) : (
           <div className="overflow-x-auto">

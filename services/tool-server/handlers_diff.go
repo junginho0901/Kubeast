@@ -154,7 +154,12 @@ func handleDiff(ctx context.Context, args map[string]interface{}, headers http.H
 		out["hint"] = "Applying this manifest would change nothing (ignoring server-owned fields and status)."
 	}
 	if status == "unchanged_outside_masked_values" {
-		out["hint"] = "Nothing differs outside the masked values, which are not compared: do not say this manifest changes nothing."
+		var places maskedPlaces
+		places.add(wantShown)
+		places.add(liveShown)
+		out["masked_keys"] = places.names()
+		out["hint"] = "Nothing differs outside the masked values, which are not compared: do not say this manifest changes nothing; " +
+			"masked_keys names the keys that hold them."
 	}
 	if notCompared != nil {
 		keys := "none here"

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import i18n from '@/i18n'
-import { DOT_SHAPE_MIN, GAP, crossWidth, dotShape, focusSpokenCell, layoutMap, mapKey, mapNodeCount, mapSpeech, pointerFocusAfter, spokenAfter, traceDot, type MapPointerEvent } from './nodeMapLayout'
+import { GAP, layoutMap } from '@/utils/cellGrid'
+import { DOT_SHAPE_MIN, crossWidth, dotShape, focusSpokenCell, mapKey, mapNodeCount, mapSpeech, pointerFocusAfter, spokenAfter, traceDot, type MapPointerEvent } from './nodeMapLayout'
 import type { NodeEntry } from './hooks/useClusterDerived'
 
 const nodes = (n: number, pods: (i: number) => number): NodeEntry[] =>

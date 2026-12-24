@@ -1,0 +1,158 @@
+{
+  "id": "service-overview",
+  "title": "Service overview",
+  "description": "Request rate, error rate and p95 latency of each service's server spans, from the span metrics Tempo's metrics generator writes.",
+  "tags": [
+    "template",
+    "services"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "service-overview",
+      "title": "Service overview",
+      "description": "Request rate, error rate and p95 latency of each service's server spans, from the span metrics Tempo's metrics generator writes.",
+      "tags": [
+        "template:service-overview"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        }
+      ],
+      "panels": {
+        "rate": {
+          "title": "Requests per second",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval]))",
+              "legend": "{{service}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "reqps"
+          }
+        },
+        "errors": {
+          "title": "Error rate",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) / sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval]))",
+              "legend": "{{service}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "p95": {
+          "title": "p95 latency",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "histogram_quantile(0.95, sum by (le, service) (rate(traces_spanmetrics_latency_bucket{span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))",
+              "legend": "{{service}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "s"
+          }
+        },
+        "top-errors": {
+          "title": "Highest error rate",
+          "kind": "table",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "topk(10, sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",status_code=\"STATUS_CODE_ERROR\"}[$__range])) / sum by (service) (rate(traces_spanmetrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}[$__range])))",
+              "legend": "{{service}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit"
+          }
+        },
+        "top-p95": {
+          "title": "Highest p95 latency",
+          "kind": "table",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "topk(10, histogram_quantile(0.95, sum by (le, service) (rate(traces_spanmetrics_latency_bucket{span_kind=\"SPAN_KIND_SERVER\"}[$__range]))))",
+              "legend": "{{service}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "s"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "rate",
+            "x": 0,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "errors",
+            "x": 8,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "p95",
+            "x": 16,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "top-errors",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "top-p95",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  },
+  "variant": "service-overview"
+}

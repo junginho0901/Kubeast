@@ -25,6 +25,8 @@ const WRITE_TOOLS = [
 ]
 // Pod exec and cordon also ask for the screen's permission, which a Write ceiling does not hold (ai-write-permissions.spec.ts).
 const WRITE_ROLE_TOOLS = WRITE_TOOLS.filter((t) => t !== 'k8s_execute_command' && t !== 'k8s_cordon_node')
+// The dashboards module's reads, as mcp-module-tools.spec.ts lists them.
+const MODULE_READS = ['dashboards_panel_query', 'dashboards_get', 'dashboards_search', 'dashboards_signal_links', 'dashboards_version_get', 'dashboards_versions', 'dashboards_panel_state', 'dashboards_analysis', 'dashboards_profiles'].sort()
 const stamp = () => Date.now().toString(36)
 
 function kubectlFor(kindName: string) {
@@ -165,7 +167,7 @@ test.describe('MCP server', () => {
       expect(after?.credential).toEqual({ type: 'api_key', akid: key.id })
 
       // A Read user on self has ai.mcp.use and fifty-two read tools (not the Admin-only hygiene, audit_search, nodes_stats_summary, nodes_log, access_review, ai_usage, access_requests, audit_integrity, hygiene_history, investigations, ai_models, session_recordings, the write preview k8s_diff nor alert_investigate, which starts an investigation) and, where features.anomalyRank is on, anomaly_rank, never a write tool (with write tools on, also the way to ask for a role).
-      const features = await (await request.get('/api/v1/cluster/features', { headers: bearer(admin) })).json()
+      const features = await (await request.get('/api/v1/cluster/features?cluster=self', { headers: bearer(admin) })).json()
       const readList = await rpc(request, readerToken, 'tools/list')
       expect(readList.status()).toBe(200)
       const readNames = ((await readList.json()).result.tools as { name: string }[]).map((t) => t.name).sort()
@@ -173,7 +175,11 @@ test.describe('MCP server', () => {
       expect(readNames).toContain('k8s_get_resources')
       expect(readNames.includes('request_access')).toBe(!!cfg.write_tools)
       expect(readNames.includes('anomaly_rank')).toBe(features.anomalyRank?.enabled === true)
-      expect(readNames.filter((n) => !['request_access', 'list_clusters', 'anomaly_rank'].includes(n)).length).toBe(52)
+      // The dashboards module's nine reads come with the module on, so the same fifty-two holds with it on or off.
+      const moduleReads = readNames.filter((n) => n.startsWith('dashboards_'))
+      const moduleOn = (features.modules?.enabled ?? []).includes('dashboards')
+      expect(moduleReads, 'a Read user has the module reads exactly when the module is on').toEqual(moduleOn ? MODULE_READS : [])
+      expect(readNames.filter((n) => !['request_access', 'list_clusters', 'anomaly_rank'].includes(n) && !n.startsWith('dashboards_')).length).toBe(52)
       expect(readNames).toContain('clusters_list')
       expect(readNames).not.toContain('alert_investigate')
       expect(readNames).not.toContain('hygiene')

@@ -127,7 +127,7 @@ var argRules = map[string]argCheck{
 	"audit_action":          checkAuditAction,
 	"actor_email":           checkPrintable(200),
 	"target_id":             checkPrintable(200),
-	"result":                checkEnum("success", "failure"),
+	"result":                checkEnum("success", "failure", "unknown"),
 	"since_time":            checkFromTime,
 	"until_time":            checkRFC3339,
 	"node":                  checkObjectName,

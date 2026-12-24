@@ -6,6 +6,7 @@ import { api } from '@/services/api'
 import type { NetworkPathResult, PathHop, PathLeg, PathStatus } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import CustomDropdown from '@/components/CustomDropdown'
 import RouteFallback from '@/components/RouteFallback'
 import NotFound from './NotFound'
 import { failureText } from '@/utils/failureText'
@@ -14,7 +15,7 @@ import { hopName, hopText, legSummary, nextAsked, noteText, type Asked, type Tr 
 
 const KINDS = ['ingress', 'gateway', 'httproute', 'grpcroute', 'service'] as const
 const LABEL = 'block text-xs font-semibold text-slate-400 mb-1'
-const INPUT = 'h-10 w-full rounded-lg border border-slate-600 bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const INPUT = 'h-10 w-full rounded-lg border border-control bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
 const BADGE: Record<PathStatus, string> = { ok: 'badge-success', broken: 'badge-error', blocked: 'badge-error', unknown: 'badge-warning', not_visible: 'badge-warning' }
 const LEG_BADGE: Record<PathLeg['result'], string> = { reachable: 'badge-success', broken: 'badge-error', unknown: 'badge-warning' }
 
@@ -112,11 +113,16 @@ function NetworkPathScreen() {
           if (ready) setAsked((prev) => nextAsked(prev, { kind, namespace, name, port, from }))
         }}
       >
-        <label><span className={LABEL}>{t('networkPath.kind', 'Start from')}</span>
-          <select className={INPUT} value={kind} onChange={(e) => setKind(e.target.value as (typeof KINDS)[number])} data-testid="path-kind">
-            {KINDS.map((k) => <option key={k} value={k}>{k === 'httproute' ? 'HTTPRoute' : k === 'grpcroute' ? 'GRPCRoute' : k.charAt(0).toUpperCase() + k.slice(1)}</option>)}
-          </select>
-        </label>
+        <div><span className={LABEL}>{t('networkPath.kind', 'Start from')}</span>
+          <CustomDropdown
+            placement="auto"
+            testId="path-kind"
+            ariaLabel={t('networkPath.kind', 'Start from')}
+            value={kind}
+            onChange={(v) => setKind(v as (typeof KINDS)[number])}
+            options={KINDS.map((k) => ({ value: k, label: k === 'httproute' ? 'HTTPRoute' : k === 'grpcroute' ? 'GRPCRoute' : k.charAt(0).toUpperCase() + k.slice(1) }))}
+          />
+        </div>
         <label><span className={LABEL}>{t('networkPath.namespace', 'Namespace')}</span><input className={INPUT} value={namespace} onChange={(e) => setNamespace(e.target.value)} data-testid="path-namespace" /></label>
         <label><span className={LABEL}>{t('networkPath.name', 'Name')}</span><input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} data-testid="path-name" /></label>
         <label><span className={LABEL}>{t('networkPath.port', 'Service port (optional)')}</span><input className={INPUT} value={port} onChange={(e) => setPort(e.target.value)} /></label>

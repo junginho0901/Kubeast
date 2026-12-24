@@ -1,0 +1,67 @@
+# An install on EKS for a team: sign-in through the company's identity provider, the database on RDS, passwords and
+# keys in Secrets you make, AWS access through IRSA. Replace every <...> before you install.
+#
+#   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version <version> \
+#     -n kubeast --create-namespace -f values-eks.yaml
+#
+# Make first:
+#   - the Secrets kubeast-app (its keys: "secrets" in values.yaml, with the Redis users' keys of redis.acl),
+#     kubeast-signing-key (jwt_private.pem), kubeast-oidc (client_secret) and kubeast-db-ca (ca.crt, the RDS CA bundle).
+#     With Argo CD, make them all: a password the chart generates changes at each sync.
+#   - the IAM roles: k8s-service reads the clusters, tool-server reads them for the AI. Each may assume one role in the
+#     account of each cluster you register (docs/cluster-requirements.md).
+#   - the TLS certificate and the load balancer or Ingress in front of the gateway Service.
+# Metrics, log search, alerts and terminal recording stay the chart's defaults: turn them on once sign-in and the
+# cluster list work.
+auth:
+  # admin.email keeps a password for when the identity provider is down
+  passwordLogin: admin-only
+  signingKey:
+    existingSecret: kubeast-signing-key
+  oidc:
+    enabled: true
+    issuerUrl: https://<identity provider>
+    clientId: kubeast
+    existingSecret: kubeast-oidc
+    redirectUrl: https://<kubeast host>/api/v1/auth/oidc/callback
+    allowedDomains: ["<company email domain>"]
+    claims:
+      groups: groups
+    roleMapping:
+      - "<admin group>=Admin"
+      - "<reader group>=Member"
+    # Member may sign in but sees no cluster: this line gives the group one. A group has one line here (the last one
+    # counts); for more clusters use another group, or groups named kubeast:cluster:<cluster id>:Read. A sign-in takes
+    # away what the groups do not give. The cluster /setup registers has the id "default"; the API key form of your
+    # account shows the id of every cluster beside its name.
+    clusterGroupMapping:
+      - "<reader group>=default:Read"
+secrets:
+  existingSecret: kubeast-app
+redis:
+  acl:
+    existingSecretHasKeys: true
+postgresql:
+  # the address, the account and TLS are in DATABASE_URL of kubeast-app, written whole and with +asyncpg:
+  # postgresql+asyncpg://<user>:<password>@<RDS address>:5432/<db>?sslmode=verify-full&sslrootcert=/etc/kubeast/db-ca/ca.crt
+  # URL-encode special characters of the password. sslMode here is not read with secrets.existingSecret.
+  enabled: false
+  sslRootCert:
+    secretName: kubeast-db-ca
+aws:
+  region: <region>
+serviceAccounts:
+  k8sService:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::<account id>:role/<k8s-service role>
+  toolServer:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::<account id>:role/<tool-server role>
+gateway:
+  service:
+    type: ClusterIP
+  # address ranges of the load balancer or the Ingress controller's pods; without them the audit log
+  # shows the proxy's address in place of the person's
+  trustedProxies: ["<proxy CIDR>"]
+  allowedOrigins:
+    - https://<kubeast host>

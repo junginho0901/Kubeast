@@ -56,6 +56,10 @@ type Store struct {
 	// Registered are then not used.
 	Service *ServiceRef
 
+	// labels are the label names this cluster's reads of the store use when they are not the install's (Searcher.resolve
+	// sets them from the cluster's names, for the kind of this store); nil = the install's.
+	labels *Labels
+
 	// through is how the Searcher that resolved a Service store reads it.
 	through *serviceReads
 	// urlPlaces, with Config.URLConcurrency, are the turns of the reads of
@@ -84,9 +88,14 @@ type Config struct {
 	LogQLEnabled bool
 	// TraceID finds a line's trace ID in its labels or text (features.tracing);
 	// nil leaves lines without one.
-	TraceID          func(labels map[string]string, line string) string
-	DefaultRange     time.Duration
-	MaxRange         time.Duration
+	TraceID func(labels map[string]string, line string) string
+	// TraceLabels are the label names TraceID reads (features.tracing labels): a read of categorized labels puts together
+	// only these from the stream, the metadata and the parsed fields. Empty: all the labels are put together.
+	TraceLabels  []string
+	DefaultRange time.Duration
+	MaxRange     time.Duration
+	// MaxRangeSelector is the longest range selector ("[30d]") a LogQL metric query may hold, 0 for no limit.
+	MaxRangeSelector time.Duration
 	MaxLines         int
 	Timeout          time.Duration
 	PerUserPerMinute int
@@ -140,6 +149,7 @@ func LoadConfig() Config {
 		LogQLEnabled:     pkgconfig.GetEnvBool("LOG_SEARCH_LOGQL", false),
 		DefaultRange:     envDuration("LOG_SEARCH_DEFAULT_RANGE", time.Hour),
 		MaxRange:         envDuration("LOG_SEARCH_MAX_RANGE", 24*time.Hour),
+		MaxRangeSelector: envDuration("LOG_SEARCH_MAX_RANGE_SELECTOR", 0),
 		MaxLines:         pkgconfig.GetEnvInt("LOG_SEARCH_MAX_LINES", 1000),
 		Timeout:          envDuration("LOG_SEARCH_TIMEOUT", 15*time.Second),
 		PerUserPerMinute: pkgconfig.GetEnvInt("LOG_SEARCH_PER_USER_PER_MINUTE", 20),
@@ -221,6 +231,51 @@ func (c Config) asKind(k string) Config {
 		c.Labels = Labels{Cluster: "k8s_cluster_name", Namespace: "k8s_namespace_name", Pod: "k8s_pod_name", Container: "k8s_container_name", Service: "service_name"}
 	}
 	return c
+}
+
+// withNames is c, a configuration of the kind c.Backend, with the label names of a cluster's names laid over its own:
+// those of n that are not empty. Names of another kind of store leave c as it is, and so do names that would make two
+// of the cluster, namespace, pod and container labels one.
+func (c Config) withNames(n *cluster.LogNames) Config {
+	l, ok := c.overlay(n)
+	if !ok {
+		return c
+	}
+	c.Labels = l
+	return c
+}
+
+// overlay is c's labels with n's laid over them; ok is false for names of another kind of store and for names that would
+// make two of the cluster, namespace, pod and container labels one (then the labels are c's).
+func (c Config) overlay(n *cluster.LogNames) (Labels, bool) {
+	if n == nil || n.Kind != c.Backend {
+		return c.Labels, false
+	}
+	four, ok := n.LaidOver(cluster.LogLabelNames{Cluster: c.Labels.Cluster, Namespace: c.Labels.Namespace, Pod: c.Labels.Pod, Container: c.Labels.Container})
+	if !ok {
+		return c.Labels, false
+	}
+	l := c.Labels
+	l.Cluster, l.Namespace, l.Pod, l.Container = four.Cluster, four.Namespace, four.Pod, four.Container
+	if n.Service != "" {
+		l.Service = n.Service
+	}
+	if n.PodInMetadata != nil {
+		l.PodInMetadata = *n.PodInMetadata
+	}
+	return l, true
+}
+
+// NamesCollide says what is wrong with names of the kind of c that are laid over c's labels and not taken: "" when they
+// are taken or are not of this kind.
+func (c Config) namesCollide(n *cluster.LogNames) string {
+	if n == nil || n.Kind != c.Backend {
+		return ""
+	}
+	if _, ok := c.overlay(n); ok {
+		return ""
+	}
+	return "two of the cluster, namespace, pod and container labels would be one label with the installation's names"
 }
 
 // CheckLabelName refuses a label (field) name the store would not take ("" = none asked).
@@ -317,6 +372,9 @@ func (c Config) Validate() error {
 	}
 	if c.DefaultRange <= 0 || c.MaxRange <= 0 || c.Timeout <= 0 {
 		return fmt.Errorf("LOG_SEARCH_DEFAULT_RANGE, LOG_SEARCH_MAX_RANGE and LOG_SEARCH_TIMEOUT must be positive durations")
+	}
+	if c.MaxRangeSelector < 0 {
+		return fmt.Errorf("LOG_SEARCH_MAX_RANGE_SELECTOR must be a duration of 0 or more")
 	}
 	if c.DefaultRange > c.MaxRange {
 		return fmt.Errorf("LOG_SEARCH_DEFAULT_RANGE %s is longer than LOG_SEARCH_MAX_RANGE %s", c.DefaultRange, c.MaxRange)

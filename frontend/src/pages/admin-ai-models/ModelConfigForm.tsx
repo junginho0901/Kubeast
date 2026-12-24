@@ -94,7 +94,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             maxLength={NAME_MAX}
             onChange={(e) => setFormName(e.target.value)}
             placeholder={tr('admin.aiModels.namePlaceholder', 'e.g. my-gpt4')}
-            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
           />
         </div>
 
@@ -155,7 +155,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               onChange={(e) => setFormModel(e.target.value)}
               placeholder={currentProviderDef.modelPlaceholder ?? tr('admin.aiModels.modelPlaceholder', 'e.g. gpt-6-luna')}
               data-testid="model-input"
-              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
             />
           )}
           {/* typed by hand, or a list with no candidates: why the provider's list is not here still shows */}
@@ -181,7 +181,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               onChange={(e) => setFormBaseUrl(e.target.value)}
               placeholder={currentProviderDef.baseUrlPlaceholder || 'https://api.example.com/v1'}
               data-testid="model-base-url"
-              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
             />
             <UrlFieldProblem problem={baseUrlProblem} testId="model-base-url-problem" />
             {currentProviderDef.baseUrlHintKey && (
@@ -201,7 +201,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
               placeholder={keyVariablePlaceholder(currentProviderDef)}
               spellCheck={false}
               data-testid="model-key-env"
-              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+              className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
             />
             {keyEnvMissing && (
               <p role="alert" data-testid="model-key-env-missing" className="mt-1 text-xs text-notice-text-failed">
@@ -247,7 +247,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             onChange={(e) => setFormMaxTokens(e.target.value)}
             placeholder={formProvider === 'claude-code' ? '' : '4096'}
             data-testid="max-tokens-input"
-            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600 disabled:opacity-50"
+            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
           />
           <p className="mt-1 text-xs text-slate-500">
             {formProvider === 'claude-code'
@@ -264,7 +264,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             onChange={(e) => setFormToolResultChars(e.target.value)}
             placeholder="6000"
             data-testid="tool-result-chars-input"
-            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+            className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
           />
           <p className="mt-1 text-xs text-slate-500">
             {tr('admin.aiModels.toolResultCharsHint', 'Empty: 6,000. A longer tool result is cut to this before the model reads it (1,000 to 200,000).')}
@@ -285,7 +285,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
           value={formContextTokens}
           onChange={(e) => setFormContextTokens(e.target.value)}
           data-testid="context-tokens-input"
-          className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+          className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
         />
         <p className="mt-1 text-xs text-slate-500">
           {tr('admin.aiModels.contextTokensHint', "Empty: not set. The size of this model's context window, which an answer's context share is measured against; nothing is sent to the model with it (1 to 100,000,000).")}
@@ -317,7 +317,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
                 rows={4}
                 spellCheck={false}
                 placeholder={'{\n  "temperature": 0.7,\n  "top_p": 0.9,\n  "num_ctx": 8192\n}'}
-                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
               />
               <p className="mt-1 text-xs text-slate-500">
                 {tr('admin.aiModels.optionsHint',
@@ -340,7 +340,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
                 rows={3}
                 spellCheck={false}
                 placeholder={'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'}
-                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
               />
               <p className="mt-1 text-xs text-slate-500">
                 {tr('admin.aiModels.caCertHint',

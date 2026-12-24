@@ -67,6 +67,39 @@ func Metrics(d *model.Dashboard) (names, unread []string) {
 	return names, unread
 }
 
+// ExprMetrics is the metric names one PromQL query reads (as Metrics reads a dashboard's queries) and the label names
+// its selectors match, both sorted; ok is false when the query cannot be read. A selector whose __name__ matcher is
+// not plain names (=~ "a.*") reads none, so a query of such selectors only has no names.
+func ExprMetrics(expr string) (names, labelKeys []string, ok bool) {
+	e, err := promql.ParseExpr(fillVariables(expr))
+	if err != nil {
+		return nil, nil, false
+	}
+	set, keys := map[string]bool{}, map[string]bool{}
+	parser.Inspect(e, func(n parser.Node, _ []parser.Node) error {
+		if s, isSelector := n.(*parser.VectorSelector); isSelector {
+			for _, name := range selectedNames(s) {
+				set[name] = true
+			}
+			for _, m := range s.LabelMatchers {
+				if m.Name != labels.MetricName {
+					keys[m.Name] = true
+				}
+			}
+		}
+		return nil
+	})
+	for n := range set {
+		names = append(names, n)
+	}
+	for k := range keys {
+		labelKeys = append(labelKeys, k)
+	}
+	sort.Strings(names)
+	sort.Strings(labelKeys)
+	return names, labelKeys, true
+}
+
 var promql = parser.NewParser(parser.Options{EnableExperimentalFunctions: true, ExperimentalDurationExpr: true})
 
 // metricsOf adds the names expr reads to set, or says it could not read it.

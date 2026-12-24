@@ -218,7 +218,7 @@ export default function AccessReview() {
   const keyCount = report ? apiKeyTabCount(report) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-4 shrink-0">
         <div>
           <div className="flex items-center gap-2">
@@ -440,6 +440,7 @@ export default function AccessReview() {
         </div>
         {tab === 'history' ? (
           <ListPager
+            columnsId="admin/access-review#signoffs"
             currentPage={past ? past.offset / pastLimit + 1 : pastPage}
             totalPages={pastPages}
             total={pastTotal}
@@ -449,6 +450,7 @@ export default function AccessReview() {
           />
         ) : (
           <ListPager
+            columnsId="admin/access-review#accounts"
             currentPage={shown.page}
             totalPages={shown.pages}
             total={rows.length}

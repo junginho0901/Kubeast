@@ -14,6 +14,7 @@ import { api } from '@/services/api'
 import { announceDeleted } from '@/services/createdNoticeStore'
 
 import { drawerObjectKey } from './crDetail'
+import { createdSecondsOf, pdbBlockOf, podReplacedOf, refusalOf, removePod, type PdbBlock, type PodRemovalMode } from './podRemoval'
 
 interface Target {
   kind: string
@@ -30,6 +31,10 @@ interface Pressed {
   ns: string | null
   name: string
   target: Target | null
+  /** how a pod is removed (Delete, Evict or Force delete); other kinds are deleted */
+  mode: PodRemovalMode
+  /** the creation time (unix seconds) of the pod the window was opened on */
+  created?: number
 }
 
 const objectOf = (t: Target | null): string =>
@@ -45,6 +50,15 @@ export function useResourceDelete({ target, close }: Args) {
   const queryClient = useQueryClient()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  // what the cluster answered an Evict: a PodDisruptionBudget does not allow it now, or the caller may not evict. Both stay
+  // in the window until it closes; neither turns into a delete by itself.
+  const [pdb, setPdb] = useState<PdbBlock | null>(null)
+  const [evictRefusal, setEvictRefusal] = useState<string | null>(null)
+  useEffect(() => {
+    if (deleteDialogOpen) return
+    setPdb(null)
+    setEvictRefusal(null)
+  }, [deleteDialogOpen])
 
   const kind = target?.kind ?? ''
   const ns = target?.namespace ?? null
@@ -57,9 +71,9 @@ export function useResourceDelete({ target, close }: Args) {
   }, [shown])
 
   const deleteMutation = useMutation({
-    mutationFn: async ({ kind, ns, name, target }: Pressed) => {
+    mutationFn: async ({ kind, ns, name, target, mode, created }: Pressed) => {
       if (kind === 'Pod' && ns) {
-        await api.deletePod(ns, name)
+        await removePod(mode, ns, name, created)
         return
       }
       if (kind === 'Namespace') {
@@ -83,7 +97,9 @@ export function useResourceDelete({ target, close }: Args) {
         return
       }
       if (kind === 'Job' && ns) {
-        await api.deleteJob(ns, name)
+        // the Job the drawer shows, by the time it was made when the drawer knows it: one made since under the same name is a 409
+        const made = (target?.rawJson as { metadata?: { creationTimestamp?: unknown } } | undefined)?.metadata?.creationTimestamp
+        await api.deleteJob(ns, name, createdSecondsOf(made))
         return
       }
       if (kind === 'ReplicaSet' && ns) {
@@ -277,6 +293,7 @@ export function useResourceDelete({ target, close }: Args) {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['workloads', 'pods'] }),
           queryClient.invalidateQueries({ queryKey: ['workloads', 'pods', ns] }),
+          queryClient.invalidateQueries({ queryKey: ['workloads', 'pods-page'] }),
           queryClient.invalidateQueries({ queryKey: ['pod-describe', ns, name] }),
           queryClient.invalidateQueries({ queryKey: ['namespace-pods', ns] }),
         ])
@@ -552,9 +569,16 @@ export function useResourceDelete({ target, close }: Args) {
         ])
       }
     },
-    onError: (err: any, { target: refused }) => {
+    onError: (err: any, { target: refused, kind: pressedKind, mode }) => {
       // the reason goes to the Delete window of the object refused, not to one of the object the drawer moved to
       if (objectOf(refused) !== shownRef.current) return
+      if (pressedKind === 'Pod' && mode === 'evict') {
+        const blocked = pdbBlockOf(err)
+        if (blocked) { setPdb(blocked); return }
+        const noRight = refusalOf(err)
+        if (noRight !== null) { setEvictRefusal(noRight); return }
+      }
+      if (pressedKind === 'Pod' && podReplacedOf(err)) { setDeleteError(t('podDelete.replaced', 'This is not the pod you were looking at: another pod now has this name. Nothing was removed.')); return }
       const detail = err?.response?.data?.detail || err?.message || t('common.deleteFailed', 'Failed to delete resource.')
       setDeleteError(String(detail))
     },
@@ -566,8 +590,13 @@ export function useResourceDelete({ target, close }: Args) {
     deleteError,
     setDeleteError,
     deleteMutation,
+    pdb,
+    evictRefusal,
     // the delete of the object shown now; under way only for that object, not for one the drawer showed before
-    deleteObject: () => deleteMutation.mutate({ kind, ns, name, target }),
+    deleteObject: (mode: PodRemovalMode = 'delete', created?: number) => {
+      setPdb(null)
+      deleteMutation.mutate({ kind, ns, name, target, mode, created })
+    },
     deletePending: deleteMutation.isPending && objectOf(deleteMutation.variables?.target ?? null) === shown,
   }
 }

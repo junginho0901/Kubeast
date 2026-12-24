@@ -140,7 +140,7 @@ export default function SetupClusterPage({
           type="button"
           onClick={onSubmit}
           disabled={!canSubmit || isBusy || isLoadingStatus}
-          className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover-shade disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isBusy
             ? tr('setup.submitLoading', 'Applying...')

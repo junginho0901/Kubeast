@@ -66,8 +66,8 @@ function view(o: { pod?: PodDetail; menu?: NodeBoxRow }): ClusterViewContextValu
     selectedNamespace: 'all', searchQuery: '',
     selectedPod: o.pod ?? null, activeTab: 'summary', selectedContainer: '', execContainer: '', showManifest: false, showDescribe: false,
     podContextMenu: o.menu ? { x: 10, y: 10, pod: o.menu } : null,
-    deleteTargetPod: null, deleteForce: false, deleteError: null, isDeletingPod: false,
-    setSelectedPod: none, setExecContainer: none, setSelectedContainer: none, setContainerSearchQuery: none, selectTab: none, setDeleteForce: none,
+    deleteTargetPod: null, deleteError: null, isDeletingPod: false,
+    setSelectedPod: none, setExecContainer: none, setSelectedContainer: none, setContainerSearchQuery: none, selectTab: none,
     closeContextMenu: none, openDeleteModal: none, closeDeleteModal: none, closeDetailModal: none,
   } as unknown as ClusterViewContextValue
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { menuHost, useMenuLayer } from '@/hooks/menuLayer'
 import { WORKLOAD_ACTION_ICONS, useWorkloadActionLabel } from './workloadActionLabels'
 import { rowMenuKey, scrollMovesButton, workloadActionsOf, type WorkloadAction } from './workloadActions'
 
@@ -51,6 +52,7 @@ export function WorkloadRowMenu({ kind, name, actions, onPick }: { kind: string;
   const [at, setAt] = useState<{ right: number; top?: number; bottom?: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const layer = useMenuLayer()
 
   useEffect(() => {
     if (!at) return
@@ -115,20 +117,21 @@ export function WorkloadRowMenu({ kind, name, actions, onPick }: { kind: string;
       </button>
       {at && createPortal(
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setAt(null)} />
+          {/* one layer for both: the menu comes after its backdrop */}
+          <div className="fixed inset-0" style={{ zIndex: layer }} onClick={() => setAt(null)} />
           <div
             ref={menuRef}
             role="menu"
             aria-label={t('workloadActions.menu', { name, defaultValue: 'Actions for {{name}}' })}
-            className="fixed z-50 bg-slate-700 border border-slate-600 rounded-lg shadow-lg py-1 min-w-[160px]"
-            style={{ right: at.right, top: at.top, bottom: at.bottom }}
+            className="fixed bg-slate-700 border border-slate-600 rounded-lg shadow-lg py-1 min-w-[160px]"
+            style={{ zIndex: layer, right: at.right, top: at.top, bottom: at.bottom }}
             onKeyDown={moveFocus}
           >
             {/* the window opens from the row's button, so its close gives the focus back there */}
             <WorkloadMenuItems kind={kind} actions={actions} onPick={(action) => { buttonRef.current?.focus(); setAt(null); onPick(action) }} />
           </div>
         </>,
-        document.body,
+        menuHost(buttonRef.current),
       )}
     </span>
   )

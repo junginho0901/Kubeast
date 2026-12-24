@@ -6,6 +6,7 @@ import { ShieldCheck } from 'lucide-react'
 import { api } from '@/services/api'
 import type { NetpolCheck, NetpolCheckResult, NetpolSide } from '@/services/api/types'
 import CustomDropdown from '@/components/CustomDropdown'
+import SuggestInput from '@/components/SuggestInput'
 import { ModalFrame } from '@/components/ModalFrame'
 import { modalButton } from '@/components/modalStyles'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -24,11 +25,11 @@ export type OtherKind = (typeof KINDS)[number]
 const KIND_LABEL: Record<OtherKind, string> = { pod: 'Pod', deployment: 'Deployment', statefulset: 'StatefulSet', daemonset: 'DaemonSet', service: 'Service', ip: '' }
 const RESULT_BADGE: Record<string, string> = { allowed: 'badge-success', denied: 'badge-error', unknown: 'badge-warning', mixed: 'badge-warning' }
 const LABEL = 'block text-xs font-semibold text-slate-400 mb-1'
-const INPUT = 'h-10 w-full rounded-lg border border-slate-600 bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const INPUT = 'h-10 w-full rounded-lg border border-control bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
 
 async function names(kind: OtherKind, namespace: string): Promise<string[]> {
   const list: { name: string }[] =
-    kind === 'pod' ? await api.getPods(namespace)
+    kind === 'pod' ? await api.getPods(namespace, undefined, false, true)
       : kind === 'deployment' ? await api.getDeployments(namespace)
         : kind === 'statefulset' ? await api.getStatefulSets(namespace)
           : kind === 'daemonset' ? await api.getDaemonSets(namespace)
@@ -69,6 +70,7 @@ function CheckRow({ c, res, tr }: { c: NetpolCheck; res: NetpolCheckResult; tr: 
         <span className={`badge ${RESULT_BADGE[c.result]}`} data-testid="netpol-check-result">{resultLabel(c.result, tr)}</span>
         <span className="font-mono text-slate-200">{c.protocol} {c.port || '-'}</span>
         {c.service_port && <span className="text-slate-400">{tr('netpolCheck.servicePort', 'Service port {{port}}', { port: c.service_port })}</span>}
+        {c.address && <span className="font-mono text-slate-400">{c.address}</span>}
         {c.pods && c.pods.length > 0 && <span className="text-slate-500 break-all">{tr('netpolCheck.pods', 'pods: {{pods}}', { pods: c.pods.join(', ') })}</span>}
       </div>
       {c.egress && <SideLine title={tr('netpolCheck.outgoingFrom', 'Outgoing from {{name}}', { name: src })} side={c.egress} tr={tr} />}
@@ -212,18 +214,16 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
             {podWay === 'search' ? (
               <div>
                 <label className={LABEL} htmlFor="netpol-check-name-input">{tr('netpolCheck.name', 'Name')}</label>
-                <input
+                <SuggestInput
                   id="netpol-check-name-input"
                   className={INPUT}
-                  list="netpol-check-name-matches"
                   value={otherName}
-                  onChange={(e) => setOtherName(e.target.value)}
+                  onChange={setOtherName}
+                  suggestions={(podMatches.data?.items ?? []).map((p) => p.name)}
+                  listTestId="netpol-check-name-matches"
                   placeholder={tr('netpolCheck.typePodName', 'Type a pod name')}
                   data-testid="netpol-check-name-input"
                 />
-                <datalist id="netpol-check-name-matches">
-                  {(podMatches.data?.items ?? []).map((p) => <option key={p.name} value={p.name} />)}
-                </datalist>
                 <p className="mt-1 text-xs text-slate-400" data-testid="netpol-check-name-many">
                   {podCount.data
                     ? tr('netpolCheck.manyPods', 'This namespace has {{total}} pods, too many to list: type a name, and up to {{shown}} that match it are suggested.', { total: podCount.data.stats.total, shown: POD_SUGGESTIONS })

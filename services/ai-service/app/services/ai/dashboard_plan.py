@@ -1,0 +1,1030 @@
+"""The plan of a dashboard the AI builder writes (dashboard_builder.py), as pure functions of the document.
+
+The plan is what the person reads before a dashboard is saved: its title, cluster and time, its variables, and each
+panel with its queries and what the builder's check found of them, and for a change to a saved dashboard which panels
+and variables the change adds, changes, keeps or removes. The check reads each query as the dashboards' screens draw it
+(frontend/src/modules/dashboards/queries.ts): a hidden query sends nothing, a Prometheus query is read in any panel but
+a logs panel, a LogQL log query only in a logs panel and a LogQL metric query only in a panel that draws numbers, a
+TraceQL search in a table panel and a TraceQL metrics query in a panel that draws numbers, and a panel of a kind the
+screens do not draw yet draws nothing. This
+module finds what keeps a panel from drawing before anything is read, writes each query as the check sends it (the
+variables given a value) and puts the plan together from what the reads found.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+# The panel kinds the screens draw (model.ts DRAWN_KINDS: the eight of v0, heatmap, histogram, barchart and piechart, the five of
+# state-timeline, status-history, trend, xychart, candlestick, and the datagrid, the five lists, box plot and host map of 0.9.0); the
+# model holds more, which draw "not yet". test_dashboard_draw_stores holds this list equal to the screens' DRAWN_KINDS.
+DRAWN_KINDS = ("timeseries", "stat", "gauge", "bargauge", "table", "logs", "text", "traces", "heatmap", "histogram", "barchart", "piechart",
+               "state-timeline", "status-history", "trend", "xychart", "candlestick", "datagrid", "alertlist", "dashlist", "annolist", "nodeGraph",
+               "boxplot", "hostmap", "nativehistogram", "flamegraph", "canvas", "geomap", "issues", "slo")
+# The kinds that read the console themselves and take no query (listKinds.ts SELF_READ_KINDS), as text takes none.
+NO_QUERY_KINDS = ("text", "alertlist", "dashlist", "annolist", "nodeGraph", "issues")
+DRAWN_STORES = ("prometheus", "loki", "tempo", "victorialogs")
+# The log store a query names is the one the cluster has (features.logSearch.backend): loki, or victorialogs.
+LOG_STORES = ("loki", "victorialogs")
+# The kinds that draw numbers: a PromQL query, a LogQL metric query and a TraceQL metrics query draw in these
+# (queries.ts NUMERIC_KINDS).
+NUMERIC_KINDS = ("timeseries", "stat", "gauge", "bargauge", "table", "heatmap", "histogram", "barchart", "piechart",
+                 "state-timeline", "status-history", "trend", "xychart", "candlestick", "datagrid", "boxplot", "hostmap", "flamegraph", "geomap", "slo")
+# The kinds a TraceQL search draws in: a table of its traces.
+TRACE_SEARCH_KINDS = ("table",)
+_LOGSQL_PIPE = re.compile(r"\s*([A-Za-z_][A-Za-z0-9_]*)\s*(\()?")
+_LOGSQL_STATS_FUNCTIONS = frozenset((
+    "any", "avg", "count", "count_empty", "count_uniq", "count_uniq_hash", "field_max", "field_min", "histogram",
+    "json_values", "max", "median", "min", "quantile", "rate", "rate_sum", "row_any", "row_max", "row_min", "stddev",
+    "sum", "sum_len", "uniq_values", "values"))
+_LOGQL_LEAD =re.compile(r"^(?:\s|#[^\n]*(?:\n|$))*")
+_TRACEQL_METRICS = re.compile(r"\|\s*(rate|count_over_time|sum_over_time|avg_over_time|min_over_time|max_over_time|"
+                              r"quantile_over_time|histogram_over_time|compare)\s*\(")
+# A traces panel's query: a trace ID, or a TraceQL filter of that ID alone (queries.ts traceIdOfQuery).
+_TRACE_ID = re.compile(r"[0-9a-fA-F]{1,32}")
+_TRACE_ID_FILTER = re.compile(r'\{\s*trace:id\s*=\s*"([0-9a-fA-F]{1,32})"\s*\}')
+TRACES_QUERY = 'a traces panel shows one trace: its query is a trace ID (often a variable, $traceId) or { trace:id = "…" }'
+# What the plan shows at most: panels, the letters of a query and of a title or a message.
+MAX_PANELS_SHOWN = 60
+MAX_EXPR_CHARS = 500
+MAX_WORDS_CHARS = 120
+MAX_MESSAGE_CHARS = 300
+
+# What a check of a query can find. The first five keep the dashboard from a card: its panel would draw nothing, or an
+# error, for the person who asked. "unchecked" and "kept" do not: a query the check could not write with a value for
+# each variable, past the check's number of reads, or of a panel a change keeps as it was. Nor do "time" and "busy": a
+# read the check's time ran out before (dashboard_builder.CHECK_SECONDS), and one the query pool refused for the person's
+# minute (429), once more after its wait.
+PROBLEM_CHECKS = ("error", "empty", "forbidden", "out_of_scope", "no_store")
+CHECKS = PROBLEM_CHECKS + ("ok", "unchecked", "kept", "pending", "time", "busy")
+
+# The time units of a relative time (now-6h): Grafana's.
+_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 7 * 86400, "M": 30 * 86400, "y": 365 * 86400}
+_RELATIVE = re.compile(r"now-([1-9][0-9]{0,5})([smhdwMy])")
+DEFAULT_RANGE_SECONDS = 6 * 3600
+
+
+class PatchError(ValueError):
+    """A JSON Patch operation that cannot apply to the document (RFC 6902): the module refuses the same patch."""
+
+
+# --- JSON Patch (RFC 6902) and JSON Pointer (RFC 6901) -----------------------------------------------------------------
+
+def _tokens(pointer: Any) -> List[str]:
+    if not isinstance(pointer, str) or (pointer and not pointer.startswith("/")):
+        raise PatchError(f"{pointer!r} is not a JSON Pointer")
+    if pointer == "":
+        return []
+    out = []
+    for raw in pointer[1:].split("/"):
+        if re.search(r"~(?![01])", raw):
+            raise PatchError(f"{pointer!r} holds a ~ that is neither ~0 nor ~1")
+        out.append(raw.replace("~1", "/").replace("~0", "~"))
+    return out
+
+
+def _index(token: str, length: int, *, end: bool) -> int:
+    """An array index of a pointer: digits without a leading zero, at most the length when it names where to add."""
+    if end and token == "-":
+        return length
+    if not re.fullmatch(r"0|[1-9][0-9]*", token):
+        raise PatchError(f"{token!r} is not an array index")
+    i = int(token)
+    if i > length or (i == length and not end):
+        raise PatchError(f"index {i} is past the array's end")
+    return i
+
+
+def _parent(doc: Any, tokens: List[str]) -> Any:
+    node = doc
+    for token in tokens[:-1]:
+        if isinstance(node, dict):
+            if token not in node:
+                raise PatchError(f"{token!r} does not exist")
+            node = node[token]
+        elif isinstance(node, list):
+            node = node[_index(token, len(node), end=False)]
+        else:
+            raise PatchError(f"{token!r} is under a value that is neither an object nor an array")
+    return node
+
+
+def _get(doc: Any, tokens: List[str]) -> Any:
+    if not tokens:
+        return doc
+    node = _parent(doc, tokens)
+    last = tokens[-1]
+    if isinstance(node, dict):
+        if last not in node:
+            raise PatchError(f"{last!r} does not exist")
+        return node[last]
+    if isinstance(node, list):
+        return node[_index(last, len(node), end=False)]
+    raise PatchError(f"{last!r} is under a value that is neither an object nor an array")
+
+
+def _add(doc: Any, tokens: List[str], value: Any) -> Any:
+    if not tokens:
+        return value
+    node = _parent(doc, tokens)
+    last = tokens[-1]
+    if isinstance(node, dict):
+        node[last] = value
+    elif isinstance(node, list):
+        node.insert(_index(last, len(node), end=True), value)
+    else:
+        raise PatchError(f"{last!r} is under a value that is neither an object nor an array")
+    return doc
+
+
+def _remove(doc: Any, tokens: List[str]) -> Tuple[Any, Any]:
+    if not tokens:
+        raise PatchError("the whole document cannot be removed")
+    node = _parent(doc, tokens)
+    last = tokens[-1]
+    if isinstance(node, dict):
+        if last not in node:
+            raise PatchError(f"{last!r} does not exist")
+        return doc, node.pop(last)
+    if isinstance(node, list):
+        return doc, node.pop(_index(last, len(node), end=False))
+    raise PatchError(f"{last!r} is under a value that is neither an object nor an array")
+
+
+def _equal(a: Any, b: Any) -> bool:
+    """JSON equality: numbers by value, true and false apart from numbers, members in any order."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_equal(x, y) for x, y in zip(a, b))
+    return type(a) is type(b) and a == b
+
+
+def apply_patch(document: Any, operations: Any) -> Any:
+    """A copy of document with the operations applied in order (RFC 6902), or PatchError naming the operation that does
+    not apply; the document is not changed."""
+    if not isinstance(operations, list):
+        raise PatchError("operations is not a list")
+    doc = copy.deepcopy(document)
+    for n, op in enumerate(operations, 1):
+        name = op.get("op") if isinstance(op, dict) else None
+        path = op.get("path") if isinstance(op, dict) else None
+        try:
+            if name not in ("add", "remove", "replace", "move", "copy", "test"):
+                raise PatchError(f"{name!r} is not an operation of RFC 6902")
+            tokens = _tokens(path)
+            if name in ("add", "replace", "test") and "value" not in op:
+                raise PatchError("it has no value")
+            if name == "add":
+                doc = _add(doc, tokens, copy.deepcopy(op["value"]))
+            elif name == "remove":
+                doc, _removed = _remove(doc, tokens)
+            elif name == "replace":
+                _get(doc, tokens)
+                if not tokens:
+                    doc = copy.deepcopy(op["value"])
+                else:
+                    node = _parent(doc, tokens)
+                    node[tokens[-1] if isinstance(node, dict) else _index(tokens[-1], len(node), end=False)] = copy.deepcopy(op["value"])
+            elif name == "test":
+                if not _equal(_get(doc, tokens), op["value"]):
+                    raise PatchError("the value there is not the value it tests")
+            else:
+                source = _tokens(op.get("from"))
+                if name == "move" and source != tokens and tokens[:len(source)] == source:
+                    raise PatchError("a value cannot move into one of its own members")
+                value = copy.deepcopy(_get(doc, source))
+                if name == "move":
+                    doc, value = _remove(doc, source)
+                doc = _add(doc, tokens, value)
+        except PatchError as e:
+            raise PatchError(f"operation {n} ({name} {path}): {e}") from None
+    return doc
+
+
+# --- the document -------------------------------------------------------------------------------------------------------
+
+def _obj(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value: Any) -> List[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _words(value: Any, limit: int = MAX_WORDS_CHARS) -> str:
+    text = value if isinstance(value, str) else ("" if value is None else str(value))
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def spec_of(doc: Any) -> Dict[str, Any]:
+    return _obj(_obj(doc).get("spec"))
+
+
+def panels_of(doc: Any) -> Dict[str, Dict[str, Any]]:
+    return {k: _obj(v) for k, v in _obj(spec_of(doc).get("panels")).items() if isinstance(k, str)}
+
+
+def placed(doc: Any) -> set:
+    """The panels the layout places, at the top or in a row: a panel it does not place is not drawn."""
+    layout = _obj(spec_of(doc).get("layout"))
+    items = list(_list(layout.get("items")))
+    for row in _list(layout.get("rows")):
+        items += _list(_obj(row).get("items"))
+    return {_obj(i).get("panel") for i in items if isinstance(_obj(i).get("panel"), str)}
+
+
+def range_seconds(doc: Any) -> int:
+    """The length of the dashboard's time as the check reads it: a relative from (now-6h), else six hours."""
+    match = _RELATIVE.fullmatch(str(_obj(spec_of(doc).get("time")).get("from", "")).strip())
+    if not match:
+        return DEFAULT_RANGE_SECONDS
+    return min(int(match.group(1)) * _UNITS[match.group(2)], 400 * 86400)
+
+
+# --- variables: each query as the check sends it ------------------------------------------------------------------------
+
+class Unchecked(ValueError):
+    """A query the check cannot write with a value for each variable it names: shown, not read, not a problem."""
+
+
+class Undeclared(ValueError):
+    """A query that names a variable the dashboard does not declare: the screens send it as written, an error."""
+
+
+@dataclass(frozen=True)
+class Value:
+    """What a variable stands for in a check: one value, a regular expression of several (or of all), or nothing known."""
+    text: str
+    regex: bool = False
+    known: bool = True
+    shown: str = ""
+    saved: bool = True  # False for a value taken in place of one: none is saved with the dashboard
+
+
+_ANY = Value(".*", regex=True, known=False, shown="(any)", saved=False)
+_BUILTINS_FIXED = {"__rate_interval": "5m", "__interval": "1m", "__interval_ms": "60000", "__auto": "1m",
+                   "__auto_interval": "1m", "__user": ""}
+
+
+def _plain_values(current: Any) -> List[str]:
+    value = current.get("value", current.get("text")) if isinstance(current, dict) else current
+    values = value if isinstance(value, list) else [value]
+    return [str(v) for v in values if isinstance(v, (str, int, float)) and not isinstance(v, bool)]
+
+
+def _usable(text: str) -> bool:
+    """A value the check may put in a query's quoted string as it is."""
+    return '"' not in text and "\\" not in text and "\n" not in text
+
+
+def variable_value(variable: Dict[str, Any]) -> Optional[Value]:
+    """What a variable stands for in a check, or None when it can stand for nothing the check knows (a switch, an ad hoc
+    filter). A cluster variable is empty, as the screens send it in a query (the query goes to that cluster)."""
+    kind = variable.get("kind")
+    if kind == "cluster":
+        return Value("", shown="(the dashboard's cluster)")
+    values = _plain_values(variable.get("current"))
+    if "$__all" in values:
+        all_value = variable.get("allValue")
+        if isinstance(all_value, str) and all_value and _usable(all_value):
+            return Value(all_value, regex=True, shown="All")
+        return Value(".*", regex=True, shown="All")
+    values = [v for v in values if _usable(v)]
+    if len(values) > 1:
+        return Value("(" + "|".join(values) + ")", regex=True, shown=", ".join(values))
+    if len(values) == 1:
+        return Value(values[0], shown=values[0])
+    options = [o for o in _list(variable.get("options")) if isinstance(_obj(o).get("value"), str) and _usable(o["value"])]
+    if kind in ("custom", "interval", "constant") and options:
+        return Value(options[0]["value"], shown=options[0]["value"], saved=False)
+    query = _obj(variable.get("query"))
+    if kind == "constant" and isinstance(query.get("expr"), str) and _usable(query["expr"]):
+        return Value(query["expr"], shown=query["expr"])
+    if kind == "interval":
+        return Value("1m", shown="1m", saved=False)
+    if kind == "textbox":
+        return Value("", shown='""', saved=False)
+    if kind == "query":
+        return _ANY
+    return None
+
+
+def values_of(doc: Any) -> Dict[str, Optional[Value]]:
+    out: Dict[str, Optional[Value]] = {}
+    for variable in _list(spec_of(doc).get("variables")):
+        variable = _obj(variable)
+        if isinstance(variable.get("name"), str) and variable["name"]:
+            out[variable["name"]] = variable_value(variable)
+    return out
+
+
+_NAME = r"[A-Za-z_]\w*"
+_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})")
+# A matcher whose whole value is one variable (namespace="$namespace"); not LogQL's line filter |= "…", whose = is not a
+# matcher's.
+_MATCHER_REF = re.compile(
+    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"')
+
+
+def _builtin(name: str, range_s: int, title: str) -> Optional[str]:
+    if name in _BUILTINS_FIXED:
+        return _BUILTINS_FIXED[name]
+    return {"__range": f"{range_s}s", "__range_s": str(range_s), "__range_ms": str(range_s * 1000),
+            "__dashboard": title}.get(name)
+
+
+def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "") -> str:
+    """expr as the check sends it: each variable given its value, a value of several or of all as a regular expression
+    with its matcher made one (= to =~, != to !~), a query variable with no value as any value, and the built-in
+    $__rate_interval, $__interval and $__range a value of the dashboard's time. Undeclared for a variable the dashboard
+    does not declare; Unchecked for one the check cannot give a value where it stands."""
+    def matcher(m: "re.Match[str]") -> str:
+        name = m.group("a") or m.group("b") or m.group("c")
+        if name.startswith("__") or name not in values:
+            return m.group(0)
+        value = values[name]
+        if value is None:
+            raise Unchecked(f"${name} has no value the check can use")
+        op = m.group("op")
+        if value.regex:
+            if not value.known and op in ("!=", "!~"):
+                raise Unchecked(f"${name} has no value the check can use")
+            op = {"=": "=~", "!=": "!~"}.get(op, op)
+        return f'{op}{m.group("sp")}"{value.text}"'
+
+    def other(m: "re.Match[str]") -> str:
+        name = m.group("a") or m.group("b") or m.group("c")
+        if name.startswith("__"):
+            text = _builtin(name, range_s, title)
+            if text is None:
+                raise Unchecked(f"${name} is a built-in variable the check does not give a value")
+            return text
+        if name not in values:
+            raise Undeclared(f"${name} is not a variable of this dashboard (spec.variables)")
+        value = values[name]
+        if value is None or not value.known or value.regex:
+            # several values (or all) outside a matcher of its own: where it stands decides how Grafana writes them
+            raise Unchecked(f"${name} has no value the check can use where it stands")
+        return value.text
+
+    return _REF.sub(other, _MATCHER_REF.sub(matcher, expr))
+
+
+# --- what to check ------------------------------------------------------------------------------------------------------
+
+def is_logql_metric(expr: str) -> bool:
+    """Whether a LogQL query is a metric query, as the screens tell them apart (queries.ts isLogQLMetric): a log query
+    is a stream selector and its pipeline, so it starts with "{" once leading space and # comments are passed over."""
+    rest = _LOGQL_LEAD.sub("", expr or "", count=1)
+    return rest != "" and not rest.startswith("{")
+
+
+def is_logsql_stats(expr: str) -> bool:
+    """Whether a LogsQL query ends in a stats pipe, as the screens and the server tell them apart (logsql.ts
+    isLogsQLStats, the server's isStats): a `| stats` outside strings, # comments and parentheses, in any case."""
+    text, depth, i = expr or "", 0, 0
+    while i < len(text):
+        c = text[i]
+        if c in "\"'`":
+            i += 1
+            while i < len(text) and text[i] != c:
+                i += 2 if text[i] == "\\" and c != "`" else 1
+        elif c == "#":
+            nl = text.find("\n", i)
+            if nl < 0:
+                return False
+            i = nl
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+        elif c == "|" and depth == 0 and (m := _LOGSQL_PIPE.match(text[i + 1:])):
+            word = m.group(1).lower()
+            if word in ("stats", "by") or (m.group(2) and word in _LOGSQL_STATS_FUNCTIONS):
+                return True
+        i += 1
+    return False
+
+
+def trace_id_of(expr: str) -> Optional[str]:
+    """The trace a traces panel's query names, in lower case (queries.ts traceIdOfQuery), or None."""
+    text = (expr or "").strip()
+    if _TRACE_ID.fullmatch(text):
+        return text.lower()
+    match = _TRACE_ID_FILTER.fullmatch(text)
+    return match.group(1).lower() if match else None
+
+
+def is_traceql_metrics(expr: str) -> bool:
+    """Whether a TraceQL query is a metrics query, as the screens tell them apart (queries.ts isTraceQLMetrics): its
+    pipeline holds a metrics function (rate(), count_over_time(), quantile_over_time() …)."""
+    return bool(_TRACEQL_METRICS.search(expr or ""))
+
+
+def _store_problem(store: str, kind: str, expr: str, backend: str = "loki") -> str:
+    """Why a query of this store does not draw in a panel of this kind, or "" when it does (queries.ts panelRequests).
+    backend is the cluster's log store: a query names it, not the other one."""
+    if store not in DRAWN_STORES:
+        return f"store {store!r} is not drawn yet: use prometheus, {backend} or tempo"
+    if store in LOG_STORES and store != backend:
+        return f"this cluster's log store is {'VictoriaLogs' if backend == 'victorialogs' else 'Loki'}: use store {backend}"
+    if store == "victorialogs":
+        stats = is_logsql_stats(expr)
+        if kind == "logs":
+            return ("a LogsQL stats query draws numbers: put it in a timeseries, stat, gauge, bargauge or table panel, "
+                    "not a logs panel") if stats else ""
+        if kind not in NUMERIC_KINDS:
+            return f"a VictoriaLogs query does not draw in a {kind} panel"
+        return "" if stats else ("a LogsQL filter draws lines, in a logs panel only: in this panel write a stats query "
+                                 "such as {…} | stats count() n, or make it a logs panel")
+    if kind == "traces":
+        if store != "tempo":
+            return "a traces panel draws a Tempo trace only: its query is a trace ID of store tempo"
+        # a variable's value is read once the query is written (panels)
+        return "" if trace_id_of(expr) or _REF.search(expr or "") else TRACES_QUERY
+    if store == "prometheus":
+        return "a logs panel draws Loki queries only" if kind == "logs" else ""
+    if store == "tempo":
+        if is_traceql_metrics(expr):
+            return "" if kind in NUMERIC_KINDS else ("a TraceQL metrics query draws numbers: put it in a timeseries, stat, "
+                                                     "gauge, bargauge or table panel")
+        if kind in TRACE_SEARCH_KINDS:
+            return ""
+        return ("a TraceQL search draws its traces in a table panel: in this panel write a TraceQL metrics query such as "
+                "{…} | rate(), or make it a table panel")
+    metric = is_logql_metric(expr)
+    if kind == "logs":
+        return ("a LogQL metric query draws numbers: put it in a timeseries, stat, gauge, bargauge or table panel, "
+                "not a logs panel") if metric else ""
+    if kind not in NUMERIC_KINDS:
+        return f"a Loki query does not draw in a {kind} panel"
+    return "" if metric else ("a LogQL log query draws lines, in a logs panel only: in this panel write a metric query "
+                              "such as sum(count_over_time({…}[5m])), or make it a logs panel")
+
+
+_IDENT = re.compile(r"[A-Za-z_:][A-Za-z0-9_:]*")
+_RATE_FUNCTIONS = frozenset(("rate", "irate", "increase", "delta", "idelta", "changes", "resets", "deriv"))
+# what the eval grader takes of a counter (promql.go readsCounter): they read its presence or count, not its value
+_COUNTING_FUNCTIONS = frozenset(("count", "count_values", "group", "absent", "timestamp"))
+_LABEL_CLAUSES = frozenset(("by", "without", "on", "ignoring", "group_left", "group_right"))
+RAW_COUNTER = "a counter drawn raw: use rate() or increase() of it"
+
+
+def raw_counter(expr: str) -> str:
+    """The first metric named `...total` that a PromQL query reads outside rate(), irate(), increase(), delta(),
+    changes(), resets(), deriv(), the `..._over_time` functions and the ones that only count it (count, group, absent,
+    timestamp), else "". A name inside braces, quotes, a comment or a by/on clause, a recording rule (its name holds a
+    colon) and a function are not one."""
+    stack: List[bool] = []  # one per open parenthesis: whether it is a call that reads a counter right
+    depth_skip = 0  # inside braces: names are labels
+    i, n = 0, len(expr or "")
+    carried = False  # the function whose parenthesis (or by/without clause, then parenthesis) comes next
+    while i < n:
+        c = expr[i]
+        if c in "\"'`":
+            i += 1
+            while i < n and expr[i] != c:
+                i += 2 if expr[i] == "\\" else 1
+            i += 1
+        elif c == "#":
+            while i < n and expr[i] != "\n":
+                i += 1
+        elif c == "{":
+            depth_skip += 1
+            i += 1
+        elif c == "}":
+            depth_skip = max(0, depth_skip - 1)
+            i += 1
+        elif c == "(":
+            stack.append(carried)
+            carried = False
+            i += 1
+        elif c == ")":
+            if stack:
+                stack.pop()
+            i += 1
+        elif m := _IDENT.match(expr, i):
+            name, i = m.group(0), m.end()
+            rest = expr[i:].lstrip()
+            if name.lower() in _LABEL_CLAUSES and rest.startswith("("):
+                j, level = expr.index("(", i), 0
+                while j < n:
+                    level += expr[j] == "("
+                    level -= expr[j] == ")"
+                    j += 1
+                    if level == 0:
+                        break
+                i = j
+            elif not depth_skip and (name in _RATE_FUNCTIONS or name.lower() in _COUNTING_FUNCTIONS
+                                     or name.endswith("_over_time")):
+                carried = True  # carried by the "(" read next
+            else:
+                carried = False
+                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total")
+                        and not any(stack) and not rest.startswith(("=", "!="))):
+                    return name
+        else:
+            i += 1
+    return ""
+
+
+def source_params(source: str) -> Dict[str, str]:
+    """The read parameter of a query that names its store (`source`), sent only when set: a read of the cluster's default
+    store is the request it always was. The gateway route checks the name as it does for a panel's own read."""
+    return {"source": source} if source else {}
+
+
+def other_store(source: str, kind: str) -> str:
+    """Said of a query of a store other than the cluster's default one: no tool of the chat reads that store."""
+    return f"of the {kind} store {_words(source, 60)!r}; the chat's {kind} tools read only the default store"
+
+
+def store_kind(store: str) -> str:
+    return "log" if store in LOG_STORES else "metric" if store == "prometheus" else "trace"
+
+
+@dataclass
+class Query:
+    """One query of a panel and what the check found of it."""
+    panel: str
+    ref: str
+    store: str
+    expr: str
+    sent: str = ""
+    check: str = "pending"
+    series: int = 0
+    message: str = ""
+    source: str = ""
+    instant: bool = False  # the screen reads it once at the end of the range, not as a range
+    span: int = 0  # the seconds its panel reads, 0 for the dashboard's
+    end: Optional[int] = None  # where its panel's range ends (seconds), None for now
+
+
+@dataclass
+class Panel:
+    id: str
+    title: str
+    kind: str
+    unit: str
+    queries: List[Query]
+    problem: str = ""
+    change: str = ""
+    formulas: List[str] = field(default_factory=list)  # refIds of the shown formulas (not in queries: they send nothing)
+
+
+FORMULA_NOT_READ = "a value the screen works out from other queries: it is not read here"
+
+
+def is_formula(query: Any) -> bool:
+    """A query the screen works out from other queries' series (a Math or a Reduce of Grafana's expression data source,
+    frontend expressions.ts isExpression): it has no expr and sends nothing."""
+    ext = _obj(_obj(query).get("ext"))
+    source = ext.get("datasource")
+    if isinstance(source, dict):
+        source = "__expr__" if "__expr__" in (source.get("uid"), source.get("type")) else None
+    text = ext.get("expression")
+    return source == "__expr__" and ext.get("type") in ("math", "reduce") and isinstance(text, str) and bool(text.strip())
+
+
+_FORMULA_REF = re.compile(r"\$(?:\{([^}]+)\}|([A-Za-z_]\w*))")
+
+
+def _formula_reads(query: Dict[str, Any]) -> List[str]:
+    """The refIds one formula reads."""
+    ext = query["ext"]
+    text = ext["expression"].strip()
+    if ext["type"] == "reduce":
+        return [re.sub(r"^\$\{?|\}?$", "", text)]
+    return [a or b for a, b in _FORMULA_REF.findall(text)]
+
+
+def _reads_itself(queries: List[Any], fed: set) -> List[str]:
+    """The formulas among `fed` that read themselves, directly or through others: the screen cannot work them out."""
+    formulas = {str(q.get("refId")): q for q in map(_obj, queries) if is_formula(q)}
+    out = []
+    for start in sorted(fed & set(formulas)):
+        seen: set = set()
+        left = _formula_reads(formulas[start])
+        while left:
+            ref = left.pop()
+            if ref in formulas and ref not in seen:
+                seen.add(ref)
+                left += _formula_reads(formulas[ref])
+        if start in seen:
+            out.append(start)
+    return out
+
+
+def formula_feeds(queries: List[Any]) -> set:
+    """The refIds the panel's shown formulas read, through any formulas between them (frontend expressions.ts
+    expressionInputs): the hidden queries among them are read for the screen's formulas."""
+    formulas = {str(q.get("refId")): q for q in map(_obj, queries) if is_formula(q)}
+    feeds: set = set()
+    left = [ref for ref, q in formulas.items() if not q.get("hide")]
+    while left:
+        for ref in _formula_reads(formulas[left.pop()]):
+            if ref not in feeds:
+                feeds.add(ref)
+                if ref in formulas:
+                    left.append(ref)
+    return feeds
+
+
+LIBRARY_NOT_READ = "it shows a library panel that cannot be read here, so its queries are not known"
+# The screen's words for the same (dashboards.library.panelTooLarge).
+LIBRARY_TOO_LARGE = ("it shows a library panel that was not loaded: the library panels of this dashboard together are more than "
+                     "a read fills in, so its queries, state and values are not known")
+
+
+def library_unread(panel: Any) -> str:
+    """Why the module left a library panel's content out of the document, "" when it did not."""
+    link = _obj(_obj(panel).get("libraryPanel"))
+    return LIBRARY_NOT_READ if link.get("missing") else LIBRARY_TOO_LARGE if link.get("tooLarge") else ""
+
+
+def _panel_problem(pid: str, panel: Dict[str, Any], placed_ids: set) -> str:
+    kind = panel.get("kind")
+    if kind not in DRAWN_KINDS:
+        return f"kind {kind!r} is not drawn yet: use {', '.join(DRAWN_KINDS)}"
+    if pid not in placed_ids:
+        return "is not placed in spec.layout (items, or the items of a row), so it is not drawn"
+    visible = [q for q in _list(panel.get("queries"))
+               if not _obj(q).get("hide") and (str(_obj(q).get("expr") or "").strip() or is_formula(q))]
+    if kind not in NO_QUERY_KINDS and not visible:
+        if unread := library_unread(panel):
+            return unread
+        return "has no query: every panel but text and the lists (alertlist, dashlist, annolist, nodeGraph, issues) needs one"
+    return ""
+
+
+def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check: Optional[set] = None,
+           backend: str = "loki", counters: bool = False, before: Any = None, feeds: bool = False,
+           times: Optional[Callable[[Dict[str, Any]], Tuple[Optional[int], int]]] = None) -> List[Panel]:
+    """The panels of doc in their order with their queries written as the check sends them, each query "pending" (to
+    read), already found ("error" for an undeclared variable, "unchecked") or, for a panel outside `check`, "kept".
+    Hidden queries are left out, but with `feeds` those a shown formula reads are in. `times` answers (end, seconds) of a
+    panel's own range, the end None for now; without it every panel reads `range_s` up to now."""
+    title = _words(_obj(_obj(doc).get("metadata")).get("title"))
+    placed_ids = placed(doc)
+    kept = panels_of(before) if before is not None else {}
+    out = []
+    for pid, panel in panels_of(doc).items():
+        old = {str(_obj(q).get("expr") or "") for q in _list(_obj(kept.get(pid)).get("queries"))}
+        kind = str(panel.get("kind") or "")
+        row = Panel(id=pid, title=_words(panel.get("title")), kind=kind,
+                    unit=_words(_obj(panel.get("fieldDefaults")).get("unit"), 40), queries=[])
+        looked = check is None or pid in check
+        row.problem = _panel_problem(pid, panel, placed_ids) if looked else ""
+        fed = formula_feeds(_list(panel.get("queries"))) if feeds else set()
+        unknown = fed - {str(_obj(q).get("refId")) for q in _list(panel.get("queries"))}
+        if unknown and looked and not row.problem:  # the screen says the formula failed
+            row.problem = f"a formula reads {', '.join('$' + _words(r, 20) for r in sorted(unknown)[:5])}, which is no query of the panel"
+        cycle = _reads_itself(_list(panel.get("queries")), fed)
+        if cycle and looked and not row.problem:
+            row.problem = f"the formula {', '.join('$' + _words(r, 20) for r in cycle[:5])} reads itself, so it has no value"
+        end, span = times(panel) if times else (None, range_s)
+        for q in _list(panel.get("queries")):
+            q = _obj(q)
+            expr = str(q.get("expr") or "")
+            if not q.get("hide") and is_formula(q):
+                row.formulas.append(_words(q.get("refId"), 20))
+            # a formula sends nothing, whatever expr was left on it (frontend queries.ts)
+            if (q.get("hide") and str(q.get("refId")) not in fed) or not expr.strip() or is_formula(q):
+                continue
+            query = Query(panel=pid, ref=_words(q.get("refId"), 20), store=str(q.get("store") or "prometheus"),
+                          expr=_words(expr, MAX_EXPR_CHARS), source=str(q.get("source") or ""),
+                          instant=q.get("instant") is True, span=span, end=end)
+            row.queries.append(query)
+            if not looked:
+                query.check = "kept"
+            elif row.problem and kind not in DRAWN_KINDS:
+                query.check, query.message = "unchecked", "its panel is not drawn"
+            elif _store_problem(query.store, kind, expr, backend):
+                query.check, query.message = "error", _store_problem(query.store, kind, expr, backend)
+            else:
+                try:
+                    query.sent = written(expr, values, span, title)
+                except Undeclared as e:
+                    query.check, query.message = "error", str(e)
+                except Unchecked as e:
+                    query.check, query.message = "unchecked", str(e)
+                if kind == "traces" and query.check == "pending" and not trace_id_of(query.sent):
+                    if query.sent.strip():
+                        query.check, query.message = "error", TRACES_QUERY
+                    else:
+                        query.check, query.message = "unchecked", "its trace ID comes from a variable with no value yet"
+                elif kind == "traces" and query.check == "pending":
+                    query.sent = trace_id_of(query.sent) or query.sent
+                elif (counters and not q.get("hide") and query.store == "prometheus" and query.check == "pending" and expr not in old
+                      and (name := raw_counter(query.sent))):
+                    query.check, query.message = "error", f"{name}: {RAW_COUNTER}"
+        out.append(row)
+    return out
+
+
+MAX_DUPLICATES_SHOWN = 20
+
+
+def duplicate_queries(doc: Any) -> List[Dict[str, Any]]:
+    """The queries written a second time (or more) in another panel, in the order of the panels, each with the earlier
+    query it repeats: it can say ext.sharedFrom = {panel, refId} and read nothing of its own. A query that already
+    shares, is hidden or is empty is not one; a text panel has none."""
+    first: Dict[str, tuple] = {}
+    out: List[Dict[str, Any]] = []
+    for pid, panel in panels_of(doc).items():
+        if panel.get("kind") == "text":
+            continue
+        for q in map(_obj, _list(panel.get("queries"))):
+            expr = str(q.get("expr") or "").strip()
+            if q.get("hide") or not expr or _obj(q.get("ext")).get("sharedFrom"):
+                continue
+            key = repr((str(q.get("store") or "prometheus"), str(q.get("source") or ""), expr, bool(q.get("instant")), q.get("minStep") or ""))
+            known = first.get(key)
+            if known is None:
+                first[key] = (pid, _words(q.get("refId"), 20))
+            elif known[0] != pid:
+                out.append({"panel": _words(pid, 60), "refId": _words(q.get("refId"), 20),
+                            "sharedFrom": {"panel": _words(known[0], 60), "refId": known[1]}})
+    return out
+
+
+def changed_ids(before: Any, after: Any) -> Dict[str, str]:
+    """For a change of a saved dashboard: each panel of either document as added, changed, kept or removed."""
+    old, new = panels_of(before), panels_of(after)
+    marks = {pid: ("kept" if pid in old and _equal(old[pid], panel) else "changed" if pid in old else "added")
+             for pid, panel in new.items()}
+    marks.update({pid: "removed" for pid in old if pid not in new})
+    return marks
+
+
+# A query variable's own read (label values or label names of Prometheus), once per variable in a draft, at most this many
+# variables: the rest are shown as not checked. A variable's answer is a note on the plan, never a problem that keeps the card.
+MAX_VARIABLE_CHECKS = 8
+VARIABLE_FNS = ("label_values", "label_names")
+
+
+@dataclass
+class VarCheck:
+    """One query variable's read: what the check asks and what the store answered."""
+    name: str
+    fn: str
+    label: str
+    selector: str
+    check: str = "pending"
+    values: int = 0
+    message: str = ""
+    source: str = ""
+
+
+def variable_checks(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, before: Any = None) -> List[VarCheck]:
+    """The query variables of doc that the check reads (Prometheus label_values and label_names; a change reads only the
+    variables it adds or changes): the first MAX_VARIABLE_CHECKS "pending" with their selector written as the check sends a
+    query, the rest "not_checked". A selector the check cannot write is "unchecked" and read no more."""
+    old = {v.get("name"): v for v in map(_obj, _list(spec_of(before).get("variables")))} if before is not None else None
+    out: List[VarCheck] = []
+    for variable in map(_obj, _list(spec_of(doc).get("variables"))):
+        name, query = variable.get("name"), _obj(variable.get("query"))
+        if not isinstance(name, str) or variable.get("kind") != "query" or variable.get("store") not in (None, "", "prometheus"):
+            continue
+        fn = query.get("fn")
+        if fn not in VARIABLE_FNS:
+            continue
+        if old is not None and name in old and _equal(old[name], variable):
+            continue
+        label = query.get("label") if isinstance(query.get("label"), str) else ""
+        found = VarCheck(name=name, fn=fn, label=label, selector="", source=str(variable.get("source") or ""))
+        if len([c for c in out if c.check == "pending"]) >= MAX_VARIABLE_CHECKS:
+            found.check, found.message = "not_checked", f"not read: a draft's check reads at most {MAX_VARIABLE_CHECKS} variables"
+        elif fn == "label_values" and not label:
+            found.check, found.message = "unchecked", "no label to read the values of"
+        else:
+            try:
+                found.selector = written(query["expr"], values, range_s) if isinstance(query.get("expr"), str) and query["expr"] else ""
+            except Undeclared as e:
+                found.check, found.message = "error", str(e)
+            except Unchecked as e:
+                found.check, found.message = "unchecked", str(e)
+        out.append(found)
+    return out
+
+
+def _variable_rows(doc: Any, values: Dict[str, Optional[Value]], before: Any = None,
+                   read: Sequence[VarCheck] = ()) -> List[Dict[str, Any]]:
+    old = {v.get("name"): v for v in map(_obj, _list(spec_of(before).get("variables")))} if before is not None else None
+    found = {c.name: c for c in read}
+    rows = []
+    for variable in map(_obj, _list(spec_of(doc).get("variables"))):
+        name = variable.get("name")
+        if not isinstance(name, str):
+            continue
+        value = values.get(name)
+        row = {"name": _words(name, 60), "kind": _words(variable.get("kind"), 20),
+               "value": _words(value.shown if value is not None else "(none)", 80)}
+        if name in found:
+            c = found[name]
+            row["check"] = c.check
+            if c.check == "ok":
+                row["values"] = c.values
+            if c.message:
+                row["message"] = _words(c.message, MAX_MESSAGE_CHARS)
+        if old is not None:
+            row["change"] = "kept" if name in old and _equal(old[name], variable) else "changed" if name in old else "added"
+        rows.append(row)
+    if old is not None:
+        names = {r["name"] for r in rows}
+        rows += [{"name": _words(n, 60), "kind": _words(_obj(v).get("kind"), 20), "value": "", "change": "removed"}
+                 for n, v in old.items() if isinstance(n, str) and n not in names]
+    return rows
+
+
+def problems(rows: Sequence[Panel], schema: Sequence[Dict[str, Any]], tries: Dict[str, int]) -> List[Dict[str, Any]]:
+    """What keeps the dashboard from a card, for the model: the schema's problems, then each panel's, then each query's,
+    with how many checks of this answer found its panel failing (tries)."""
+    out: List[Dict[str, Any]] = [{"path": _words(p.get("path"), 120), "message": _words(p.get("message"), MAX_MESSAGE_CHARS)}
+                                 for p in schema]
+    for row in rows:
+        if row.problem:
+            out.append({"panel": row.id, "problem": row.problem, "tries": tries.get(row.id, 0)})
+        for q in row.queries:
+            if q.check in PROBLEM_CHECKS:
+                out.append({"panel": row.id, "refId": q.ref, "expr": q.expr, "check": q.check,
+                            "message": _words(q.message, MAX_MESSAGE_CHARS), "tries": tries.get(row.id, 0)})
+    return out
+
+
+def failing(rows: Sequence[Panel]) -> List[str]:
+    return [row.id for row in rows if row.problem or any(q.check in PROBLEM_CHECKS for q in row.queries)]
+
+
+def plan_of(doc: Any, *, tool: str, cluster: str, rows: Sequence[Panel], values: Dict[str, Optional[Value]],
+            schema: Sequence[Dict[str, Any]], tries: Dict[str, int], before: Any = None,
+            variable_reads: Sequence[VarCheck] = ()) -> Dict[str, Any]:
+    """The plan the person reads: on the approval card when the check passed, under the call when it did not."""
+    metadata = _obj(_obj(doc).get("metadata"))
+    time = _obj(spec_of(doc).get("time"))
+    marks = changed_ids(before, doc) if before is not None else {}
+    shown = []
+    for row in rows[:MAX_PANELS_SHOWN]:
+        panel: Dict[str, Any] = {"id": _words(row.id, 60), "title": row.title, "kind": _words(row.kind, 30), "unit": row.unit,
+                                 "queries": [{"refId": q.ref, "store": q.store, "expr": q.expr, "check": q.check,
+                                              "series": q.series, "message": _words(q.message, MAX_MESSAGE_CHARS),
+                                              **({"source": _words(q.source, 60)} if q.source else {})}
+                                             for q in row.queries]}
+        if row.problem:
+            panel["problem"] = row.problem
+        if row.id in marks:
+            panel["change"] = marks[row.id]
+        if tries.get(row.id):
+            panel["tries"] = tries[row.id]
+        shown.append(panel)
+    found = problems(rows, schema, tries)
+    queries = [q for row in rows for q in row.queries]
+    plan: Dict[str, Any] = {
+        "tool": tool, "title": _words(metadata.get("title")), "name": _words(metadata.get("name"), 60),
+        "cluster": _words(cluster, 120), "time": {"from": _words(time.get("from"), 40), "to": _words(time.get("to"), 40)},
+        "variables": _variable_rows(doc, values, before, variable_reads), "panels": shown,
+        "schema": [{"path": p["path"], "message": p["message"]} for p in found if "path" in p],
+        "problems": len(found),
+        "checked": {"panels": len(rows), "queries": len(queries),
+                    **{check: n for check in CHECKS if (n := sum(1 for q in queries if q.check == check))}},
+    }
+    if len(rows) > MAX_PANELS_SHOWN:
+        plan["more_panels"] = len(rows) - MAX_PANELS_SHOWN
+    if duplicates := duplicate_queries(doc):
+        plan["duplicate_queries"] = duplicates[:MAX_DUPLICATES_SHOWN]
+        plan["duplicate_queries_note"] = ("These queries repeat an earlier panel's and are read again. Set the query's "
+                                          "ext.sharedFrom to {panel, refId} of the earlier one to read it once.")
+    if before is not None:
+        removed = panels_of(before)
+        plan["removed"] = [{"id": _words(pid, 60), "title": _words(removed[pid].get("title"))}
+                           for pid, mark in marks.items() if mark == "removed"]
+    return plan
+
+
+# --- what else a write sets or changes ----------------------------------------------------------------------------------
+
+# The members of a dashboard outside its panels and variables that the plan names, by these names and in this order.
+# Any other member a write sets or changes is named by its path after them.
+FIELDS = (("title", ("metadata", "title")), ("name", ("metadata", "name")), ("description", ("metadata", "description")),
+          ("folder", ("metadata", "folder")), ("tags", ("metadata", "tags")), ("namespaces", ("metadata", "scope", "namespaces")),
+          ("time", ("spec", "time")), ("refresh", ("spec", "refresh")), ("timezone", ("spec", "timezone")),
+          ("cursorSync", ("spec", "cursorSync")), ("links", ("spec", "links")), ("annotations", ("spec", "annotations")),
+          ("layout", ("spec", "layout")))
+# Members the plan shows in its own rows (the panels, the variables, the cluster) or that a write does not choose (the id
+# and the version, dashboards-service's; apiVersion and kind, the schema's).
+_SHOWN_ELSEWHERE = {("spec", "panels"), ("spec", "variables"), ("metadata", "scope", "cluster"), ("metadata", "id"),
+                    ("metadata", "version"), ("apiVersion",), ("kind",)}
+# What a field shows at most: the items of a list and the letters of its text, the rest counted (more, cut); and how many
+# fields, the rest counted (more_fields).
+MAX_FIELD_ITEMS = 10
+MAX_FIELD_CHARS = 300
+MAX_FIELDS_SHOWN = 40
+_MISSING = object()
+
+
+def _at(doc: Any, path: Tuple[str, ...]) -> Any:
+    node = doc
+    for key in path:
+        if not isinstance(node, dict) or key not in node:
+            return _MISSING
+        node = node[key]
+    return node
+
+
+def _member_paths(doc: Any) -> List[Tuple[str, ...]]:
+    """Each member of the document's top level, of metadata, of metadata.scope and of spec, as a path."""
+    doc, metadata = _obj(doc), _obj(_obj(doc).get("metadata"))
+    return ([(k,) for k in doc if k not in ("metadata", "spec")] + [("metadata", k) for k in metadata if k != "scope"]
+            + [("metadata", "scope", k) for k in _obj(metadata.get("scope"))] + [("spec", k) for k in spec_of(doc)])
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def field_value(value: Any) -> Dict[str, Any]:
+    """A field's value as the plan shows it: its text (a list's items joined), and past what it shows, how many items
+    (more) and letters (cut) it leaves out."""
+    items = value if isinstance(value, list) else None
+    text = ", ".join(_text(v) for v in items[:MAX_FIELD_ITEMS]) if items is not None else _text(value)
+    shown: Dict[str, Any] = {"text": text[:MAX_FIELD_CHARS]}
+    if items is not None and len(items) > MAX_FIELD_ITEMS:
+        shown["more"] = len(items) - MAX_FIELD_ITEMS
+    if len(text) > MAX_FIELD_CHARS:
+        shown["cut"] = len(text) - MAX_FIELD_CHARS
+    return shown
+
+
+def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None) -> Tuple[List[Dict[str, Any]], int]:
+    """What a write sets or changes besides its panels and variables, and how many more fields it leaves out: for a
+    create (before None), the visibility and each member the document sets; for a change of a saved dashboard, each
+    member whose value differs from the saved one, added, changed or removed, with its value before and after."""
+    known = {path: name for name, path in FIELDS}
+    docs = (doc,) if before is None else (before, doc)
+    others = sorted({p for d in docs for p in _member_paths(d)} - set(known) - _SHOWN_ELSEWHERE)
+    rows: List[Dict[str, Any]] = []
+    if before is None and visibility is not None:
+        rows.append({"field": "visibility", "after": field_value(visibility)})
+    for path in [p for _name, p in FIELDS] + others:
+        name, after = known.get(path, ".".join(path)), _at(doc, path)
+        if before is None:
+            if after is not _MISSING:
+                rows.append({"field": name, "after": field_value(after)})
+            continue
+        old = _at(before, path)
+        if (old is _MISSING and after is _MISSING) or (old is not _MISSING and after is not _MISSING and _equal(old, after)):
+            continue
+        row: Dict[str, Any] = {"field": name, "change": "added" if old is _MISSING else "removed" if after is _MISSING else "changed"}
+        if old is not _MISSING:
+            row["before"] = field_value(old)
+        if after is not _MISSING:
+            row["after"] = field_value(after)
+        rows.append(row)
+    return rows[:MAX_FIELDS_SHOWN], max(0, len(rows) - MAX_FIELDS_SHOWN)
+
+
+# --- a variable a change removes ----------------------------------------------------------------------------------------
+
+def variables_named(expr: str) -> List[str]:
+    """The dashboard variables a query names, each once in the order it names them (not the built-in $__ ones)."""
+    out: List[str] = []
+    for m in _REF.finditer(expr):
+        name = m.group("a") or m.group("b") or m.group("c")
+        if not name.startswith("__") and name not in out:
+            out.append(name)
+    return out
+
+
+def variable_names(doc: Any) -> set:
+    return {v["name"] for v in map(_obj, _list(spec_of(doc).get("variables"))) if isinstance(v.get("name"), str) and v["name"]}
+
+
+def removed_variables_in_kept(rows: Sequence[Panel], before: Any, after: Any) -> None:
+    """For a change of a saved dashboard: each query of a panel the change keeps that names a variable the change
+    removes becomes an error naming it, as the screens send such a query as written (Undeclared). Its whole text is read
+    from the document, not the plan's shortened one."""
+    removed = variable_names(before) - variable_names(after)
+    if not removed:
+        return
+    docs = panels_of(after)
+    for row in rows:
+        whole = [(_words(q.get("refId"), 20), _words(str(q.get("expr") or ""), MAX_EXPR_CHARS), str(q.get("expr") or ""))
+                 for q in map(_obj, _list(docs.get(row.id, {}).get("queries")))]
+        for query in row.queries:
+            if query.check != "kept":
+                continue
+            expr = next((text for ref, shown, text in whole if ref == query.ref and shown == query.expr), query.expr)
+            named = ["$" + n for n in variables_named(expr) if n in removed]
+            if named:
+                query.check = "error"
+                query.message = (f"{named[0]} is not a variable of this dashboard any more: this change removes it from spec.variables"
+                                 if len(named) == 1 else
+                                 f"{', '.join(named)} are not variables of this dashboard any more: this change removes them from spec.variables")

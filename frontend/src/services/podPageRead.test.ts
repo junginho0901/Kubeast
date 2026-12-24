@@ -81,7 +81,7 @@ describe('a read of a page of pods that may not have changed', () => {
     expect(dashboardQueriesSrc).toContain('readPodPageSince(queryClient, podPageKey, {')
     expect(dashboardQueriesSrc).toContain('queryKey: podPageKey,')
     expect(dashboardQueriesSrc).toContain("readPodPageSince(queryClient, ['dashboard-namespace-pods', ck], { offset: 0, limit: 1, groups: 1, group_top: NAMESPACE_POD_GROUPS })")
-    expect(useServerPodsSrc).toContain('readPodPageSince(client, queryKey, { ...filter!, offset: (page - 1) * pageSize, limit: pageSize })')
+    expect(useServerPodsSrc).toContain('readPodPageSince(client, queryKey, { ...filter!, offset: (page - 1) * pageSize, limit: pageSize }, true)')
     expect(useServerPodsSrc).toContain('queryKey,')
   })
 

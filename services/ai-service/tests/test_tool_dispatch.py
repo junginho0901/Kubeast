@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.security import TokenPayload
 from app.services.ai.tool_dispatch import execute_function_with_context
 
 
@@ -20,6 +21,7 @@ def _make_service(*, allowed: bool = True, role: str = "admin"):
     """
     service = SimpleNamespace()
     service.user_role = role
+    service.token = TokenPayload(user_id="u", role=role, permissions=("*",))
     service._is_tool_allowed = MagicMock(return_value=allowed)
     service._coerce_limit = MagicMock(side_effect=lambda v: int(v) if v else 20)
     service._call_tool_server = AsyncMock(return_value='{"ok": true}')
@@ -122,6 +124,32 @@ async def test_cache_miss_writes_to_cache():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("client", ["tool_server", "k8s_service"])
+async def test_a_cached_answer_says_the_identity_it_was_first_read_as(client):
+    """Without it a screen cannot tell which cluster an answer of the last five minutes is of."""
+    from app.services.ai import access
+
+    read = {"cluster": "prod", "kind": "person", "user": "a@example.com"}
+    service = _make_service()
+    service.tool_server = SimpleNamespace(last_access=None)
+    ctx = _make_context()
+
+    async def answer(*_a, **_k):
+        getattr(service, client).last_access = dict(read)
+        return '{"ok": true}'
+
+    service._call_tool_server = AsyncMock(side_effect=answer)
+    seen = []
+    for _ in range(2):
+        access.reset(service)  # as the chat does before each call
+        await execute_function_with_context(service, "get_cluster_overview", {}, ctx)
+        seen.append(access.of_call(service, "get_cluster_overview"))
+    assert service._call_tool_server.await_count == 1
+    assert seen == [{**read, "mode": "read"}] * 2
+    assert access.requests_of_call(service) is None
+
+
+@pytest.mark.asyncio
 async def test_unknown_tool_returns_error_json():
     """등록 안 된 function_name → error JSON (silent failure 방지)"""
     service = _make_service()
@@ -191,6 +219,65 @@ async def test_a_refusal_for_the_namespace_gives_way_when_the_grant_widens():
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"status": "forbidden"}'
     service.token = grant("web", "shop")
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"pods": "shop"}'
+
+
+def _held(permissions=(), here=(), elsewhere=(), namespaces=(), role="member", named="team-a"):
+    return TokenPayload(user_id="u", role=role, permissions=permissions, matrix={"cluster-a": here, "cluster-b": elsewhere},
+                        namespaces={"cluster-a": namespaces} if namespaces else {}, roles={"cluster-a": named})
+
+
+async def _twice(first, second, name="k8s_get_resources", service=None):
+    """How often a call is read when the token is `first`, then `second`."""
+    from app.services.ai_service import ToolContext
+
+    service = service or _make_service()
+    service.cluster_name = "cluster-a"
+    ctx = ToolContext("s1")
+    for token in (first, second):
+        service.token = token
+        await execute_function_with_context(service, name, {"resource_type": "pods", "namespace": "shop"}, ctx)
+    return service._call_tool_server.await_count
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before, after", [
+    (_held(here=("ai.tool.*", "resource.secret.reveal")), _held(here=("ai.tool.*",))),
+    (_held(permissions=("menu.x",), here=("ai.tool.*",)), _held(here=("ai.tool.*",))),
+    (_held(here=("ai.tool.*",), namespaces=("shop", "web")), _held(here=("ai.tool.*",), namespaces=("shop",))),
+    (_held(here=("ai.tool.*",), role="admin"), _held(here=("ai.tool.*",), role="member")),
+    (_held(here=("ai.tool.*",), named="team-a"), _held(here=("ai.tool.*",), named="team-b")),
+    (_held(here=("ai.tool.*",), elsewhere=("resource.*",)), _held(here=("ai.tool.*",))),
+], ids=["cluster", "global", "namespaces", "role", "role-name", "another-cluster"])
+async def test_a_cached_answer_is_not_given_after_the_grant_changes(before, after):
+    assert await _twice(before, after) == 2
+
+
+@pytest.mark.asyncio
+async def test_the_order_of_a_grant_does_not_change_what_the_cache_answers():
+    before = _held(permissions=("menu.x", "menu.y"), here=("ai.tool.*", "resource.secret.reveal"), namespaces=("shop", "web"))
+    after = _held(permissions=("menu.y", "menu.x"), here=("resource.secret.reveal", "ai.tool.*"), namespaces=("web", "shop"))
+    assert await _twice(before, after) == 1
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_kept_without_a_grant_to_read():
+    assert await _twice(None, None) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_module_tool_is_read_each_time(monkeypatch):
+    # who may see what it names (a dashboard's visibility) is in no permission list
+    from app.services.ai import module_ai_tools
+
+    monkeypatch.setattr(module_ai_tools, "get", lambda name: SimpleNamespace(writes=False) if name == "dashboards_get" else None)
+    grant = _held(here=("ai.tool.*",))
+    assert await _twice(grant, grant, name="dashboards_get") == 2
+    # nor is its answer put away: it would go to the database with the conversation
+    from app.services.ai_service import ToolContext
+
+    service, ctx = _make_service(), ToolContext("s1")
+    await execute_function_with_context(service, "dashboards_get", {"id": "d1"}, ctx)
+    assert dict(ctx.cache) == {}
 
 
 @pytest.mark.asyncio
@@ -282,7 +369,7 @@ async def test_a_cached_result_is_not_served_outside_the_namespaces_the_caller_h
     service.token = grant("web", "shop")
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"pods": "shop"}'
     assert service._call_tool_server.await_count == 1
-    # a grant that no longer covers the namespace goes the normal way, where the refusal is made
+    # a grant that no longer covers it goes the normal way, where the refusal is made
     service.token = grant("web")
     assert await execute_function_with_context(service, "k8s_get_resources", args, ctx) == '{"status": "forbidden"}'
     assert service._call_tool_server.await_count == 2

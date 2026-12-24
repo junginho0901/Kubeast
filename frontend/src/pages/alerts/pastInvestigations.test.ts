@@ -85,7 +85,8 @@ describe("the alert window's past investigations", () => {
     expect(source).toContain('<InvestigationReportModal key={pastOpen} id={pastOpen} load={() => api.getAlertInboxInvestigation(id, pastOpen)}')
     // the floating chat is told what it was told: the list is not in the window's layer
     const layer = source.slice(source.indexOf("source: 'AlertDetailModal'"), source.indexOf('const failed = save.error'))
-    expect(layer).not.toContain('past')
+    // only that the section could not read them (as it says), never the list
+    expect(layer.replace(/past_investigations_unreadable|data\??\.past_investigations === null|\/\/ the past investigations section[^\n]*/g, '')).not.toContain('past')
   })
 })
 

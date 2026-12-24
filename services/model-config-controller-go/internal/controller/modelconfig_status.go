@@ -2,8 +2,12 @@ package controller
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/junginho0901/kubeast/model-config-controller-go/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -69,6 +73,31 @@ func (r *ModelConfigReconciler) updateStatus(ctx context.Context, mc *v1alpha1.M
 		return false, err
 	}
 	return true, nil
+}
+
+// databaseFailure words a failed write to the database for the ModelConfig's status, which the Custom resources screen
+// and the AI read: why it failed, not where the database is, which database or as whom (a connect error's text names
+// all three, a driver error its table and constraint). The original goes to the log.
+func databaseFailure(ctx context.Context, err error) error {
+	ctrl.LoggerFrom(ctx).Error(err, "model config write to the database failed")
+	var pgErr *pgconn.PgError
+	text := err.Error()
+	switch {
+	case errors.As(err, &pgErr):
+		if pgErr.Code == "28P01" || pgErr.Code == "28000" {
+			return errors.New("database refused the sign-in")
+		}
+		return fmt.Errorf("database refused the write (SQLSTATE %s)", pgErr.Code)
+	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(text, "i/o timeout") || strings.Contains(text, "timeout"):
+		return errors.New("database did not answer in time")
+	case strings.Contains(text, "connection refused"):
+		return errors.New("database unreachable (connection refused)")
+	case strings.Contains(text, "no such host"):
+		return errors.New("database unreachable (no such host)")
+	case strings.Contains(text, "failed to connect") || strings.Contains(text, "dial "):
+		return errors.New("database unreachable")
+	}
+	return errors.New("database write failed")
 }
 
 func (r *ModelConfigReconciler) patchErrorStatus(ctx context.Context, mc *v1alpha1.ModelConfig, err error) (ctrl.Result, error) {

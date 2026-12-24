@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
+import { leaveOutUnlessKit } from './kit-flag'
 import { sessionToken } from './session-token'
 
 // Number check of four of Kubeast's own screens against the API and the database:
@@ -125,7 +126,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
       await page.getByPlaceholder('user@example.com').fill(email)
       // 25 a page, chosen in the table's footer (kept in this browser until the end of the test)
       await page.getByTestId('audit-pager').getByTestId('page-size-select').click()
-      await page.getByTestId('audit-pager').getByRole('button', { name: /^25$/ }).click()
+      await page.getByTestId('audit-pager').getByRole('option', { name: /^25$/ }).click()
       let answer = page.waitForResponse(isMine)
       await page.getByRole('button', { name: new RegExp(`^${EN.adminAudit.apply}$`) }).click()
       const pages: AuditAnswer[] = [await (await answer).json()]
@@ -215,8 +216,8 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
         await page.getByRole('button', { name: new RegExp(`^${EN.adminAudit.reset}$`) }).click()
         const all = (await (await answer).json()) as AuditAnswer
         expect.soft(all.export_limit, 'the list answers the CSV limit').toBe(EXPORT_MAX)
-        if (all.total <= EXPORT_MAX) {
-          test.info().annotations.push({ type: 'skip-step', description: `only ${all.total} audit rows: within one CSV` })
+        // E2E_AUDIT_OVER_EXPORT=1 says the run holds more audit rows than one CSV: then a total within it fails
+        if (leaveOutUnlessKit('E2E_AUDIT_OVER_EXPORT', all.total <= EXPORT_MAX ? `only ${all.total} audit rows: within one CSV` : '')) {
           await expect.poll(() => totalLine.innerText(), { timeout: 15_000 }).toBe(entries(all.total))
           return
         }
@@ -462,7 +463,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
 
       const answered = page.waitForResponse((r) => r.url().includes('/api/v1/auth/admin/audit-logs?') && new URL(r.url()).searchParams.get('limit') === '25')
       await select.click()
-      await page.getByTestId('audit-pager').getByRole('button', { name: /^25$/ }).click()
+      await page.getByTestId('audit-pager').getByRole('option', { name: /^25$/ }).click()
       const answer = (await (await answered).json()) as { items: unknown[]; total: number }
       expect(reads.at(-1) && { limit: reads.at(-1)!.limit, offset: reads.at(-1)!.offset }, 'read at once, the first page held the first row, without pressing Search').toEqual({ limit: '25', offset: '0' })
       await expect(select, 'the dropdown').toHaveText('25')

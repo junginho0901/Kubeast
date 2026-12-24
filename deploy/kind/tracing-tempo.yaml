@@ -11,7 +11,10 @@
 # deploy/kind/second-cluster.yaml) with the namespace on both sides
 # (client_k8s_namespace_name, server_k8s_namespace_name), as
 # docs/cluster-requirements.md §20 asks, for the AI's resource_graph with
-# include calls (e2e/tests/ai-call-graph.spec.ts).
+# include calls (e2e/tests/ai-call-graph.spec.ts). Its span-metrics processor
+# writes traces_spanmetrics_* there too, its histograms with exemplars
+# (send_exemplars, label traceID), which that Prometheus keeps
+# (exemplar-storage): the source of the dashboards' exemplar points on kind.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -45,10 +48,13 @@ data:
         path: /var/tempo/generator/wal
         remote_write:
           - url: http://prometheus.monitoring.svc:9090/api/v1/write
+            send_exemplars: true
       processor:
         service_graphs:
           dimensions: [k8s.namespace.name]
           enable_client_server_prefix: true
+        span_metrics:
+          dimensions: [k8s.namespace.name]
     storage:
       trace:
         backend: local
@@ -59,7 +65,7 @@ data:
     overrides:
       defaults:
         metrics_generator:
-          processors: [service-graphs]
+          processors: [service-graphs, span-metrics]
     usage_report:
       reporting_enabled: false
 ---
@@ -77,7 +83,7 @@ spec:
     metadata:
       labels: {app: tempo}
       # changed with the config above, so applying this file restarts Tempo on it
-      annotations: {kubeast.io/tempo-config: service-graphs}
+      annotations: {kubeast.io/tempo-config: service-graphs-span-metrics}
     spec:
       securityContext:
         runAsNonRoot: true

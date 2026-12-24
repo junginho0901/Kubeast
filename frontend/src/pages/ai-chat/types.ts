@@ -15,6 +15,7 @@ export interface Message {
   toolCalls?: any[]
   streamingPhase?: 'waiting' | 'tools' | 'answer'
   queued?: boolean            // waits for its turn before its first letter (chatStreamManager's queued)
+  createdAt?: string          // a saved message's time (DB messages.created_at); a streaming one has none
   usage?: TurnUsage | null    // the answered turn's tokens (DB messages.usage)
   maskValues?: MaskValues | null  // the answer's placeholder values while it is the stream's (services/maskValues)
 }

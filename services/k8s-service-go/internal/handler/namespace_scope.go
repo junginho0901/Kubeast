@@ -150,6 +150,15 @@ var (
 		}
 		return scopeAsk{namespaces: out}
 	}}
+	// ?namespace= and ?namespaces=a,b both: every name either carries must be in the grant. A route that takes the one and
+	// then the other (the Pods page) is held to both, so one read through the other's name does not go round the grant.
+	scopeQueryBoth = scopeRule{"query-both", func(_ *Handler, r *http.Request) scopeAsk {
+		out := givenValues(r, "namespace")
+		for _, v := range r.URL.Query()["namespaces"] {
+			out = append(out, splitList(v)...)
+		}
+		return scopeAsk{namespaces: out}
+	}}
 	// Takes no namespace; the service reads the grant's namespaces and nothing beside them.
 	scopeNarrowed = scopeRule{"narrowed", asksNothing}
 	// Takes namespaces its own way or spans the cluster; the handler or service refuses by itself.

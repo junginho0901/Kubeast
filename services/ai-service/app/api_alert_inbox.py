@@ -334,7 +334,7 @@ async def get_inbox_investigation(item_id: str, request: Request, past: str = Qu
     )
     if not stored:
         raise HTTPException(status_code=503, detail="audit unavailable")
-    return investigation_detail(investigation)
+    return investigation_detail(investigation, payload)
 
 
 # ---------- incidents (alerts grouped as one problem; services/investigation/incidents.py) ----------

@@ -6,6 +6,8 @@ import { fmtRel, fmtTs } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useNamespacePodTable } from './useNamespacePodTable'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { ResourceLink } from './ResourceLink'
 import { BindingSubjects } from './role-info/BindingSubjects'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
@@ -92,11 +94,10 @@ export default function RoleBindingInfo({ name, namespace, rawJson }: Props) {
       <BindingSubjects subjects={subjects} namespace={namespace} />
 
       {saSubjectNames.length > 0 && (
-        <InfoSection title="Bound Pods via ServiceAccount subjects ({{n}})" titleValues={{ n: boundPods.total }}>
+        <InfoSection title="Bound Pods via ServiceAccount subjects ({{n}})" titleValues={{ n: podsCount(boundPods) }}>
           {boundPods.note}
-          {boundPods.loading ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : boundPods.total === 0 ? (
+          <PodsReadNote pods={boundPods} list="Bound Pods" />
+          {boundPods.unread ? null : boundPods.total === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pod uses any of the bound ServiceAccounts.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

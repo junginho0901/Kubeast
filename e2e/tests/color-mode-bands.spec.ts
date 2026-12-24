@@ -8,7 +8,7 @@ import { test, expect, type Locator, type Page, type Route, type TestInfo } from
 // frontend/src/utils/colorModeContrast.test.ts holds the same classes to the tokens without a browser.
 
 const KEY = 'kubeast.colorMode'
-const MODES = ['light', 'default', 'dark', 'contrast'] as const
+const MODES = ['light', 'default', 'dark', 'hc'] as const
 const CLUSTER = 'self'
 
 const htmlMode = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')
@@ -49,7 +49,7 @@ async function readInEveryMode(
     for (const selector of selectors) {
       const band: Locator = page.locator(selector).first()
       await expect(band).toBeVisible({ timeout: 30_000 })
-      low.push(...await lowContrast(page, selector, `${selector} ${mode}`, mode === 'contrast'))
+      low.push(...await lowContrast(page, selector, `${selector} ${mode}`, mode === 'hc'))
       if (mode === 'light') await info.attach(`${selector.replace(/\W+/g, '-')}-light.png`, { body: await band.screenshot(), contentType: 'image/png' })
     }
   }
@@ -200,6 +200,6 @@ test.describe('notice bands in every colour mode', () => {
     expect(low).toEqual([])
     expect(seen.light).toEqual(seen.default)
     expect(seen.dark).toEqual(seen.default)
-    expect(seen.contrast).toEqual(seen.default)
+    expect(seen.hc).toEqual(seen.default)
   })
 })

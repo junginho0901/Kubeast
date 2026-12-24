@@ -230,11 +230,19 @@ type Config struct {
 	StreamDrainSeconds int
 
 	// Node shell: privileged debug pod on a node. Off unless enabled; the pod
-	// always runs in NodeShellNamespace with an image from NodeShellImages.
+	// always runs in NodeShellNamespace with an image from NodeShellImages. An empty list allows no image (set to
+	// nothing; absent is the default).
 	NodeShellEnabled    bool
 	NodeShellNamespace  string
 	NodeShellImages     []string
 	NodeShellTimeoutSec int
+
+	// Pod debug containers: an ephemeral container added to a running pod as the person. Off unless enabled; the image
+	// is one of PodDebugImages (the first is the default). An empty list allows no image (set to nothing; absent is
+	// the default).
+	PodDebugEnabled    bool
+	PodDebugImages     []string
+	PodDebugTimeoutSec int
 
 	// Postgres (shared audit log)
 	DatabaseURL string
@@ -367,6 +375,10 @@ func Load() Config {
 		NodeShellNamespace:  pkgconfig.GetEnv("NODE_SHELL_NAMESPACE", "kubeast-node-shell"),
 		NodeShellImages:     pkgconfig.LookupEnvList("NODE_SHELL_IMAGES", "docker.io/library/busybox:1.38.0"),
 		NodeShellTimeoutSec: pkgconfig.GetEnvInt("NODE_SHELL_TIMEOUT_SEC", 3600),
+
+		PodDebugEnabled:    pkgconfig.GetEnvBool("POD_DEBUG_ENABLED", false),
+		PodDebugImages:     pkgconfig.LookupEnvList("POD_DEBUG_IMAGES", "docker.io/library/busybox:1.38.0"),
+		PodDebugTimeoutSec: pkgconfig.GetEnvInt("POD_DEBUG_TIMEOUT_SEC", 3600),
 
 		DatabaseURL: pkgconfig.GetEnv("DATABASE_URL", "postgres://kubeast:password@localhost:5432/kubeast?sslmode=disable"),
 	}

@@ -5,7 +5,8 @@ import { InfoSection, InfoRow, StatusBadge, KeyValueTags, EventsSection, Th, Tx 
 import { fmtRel, fmtTs } from './detailFormat'
 import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
-import { useServerPods } from './useServerPods'
+import { podsCount, useServerPods } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { ResourceLink } from './ResourceLink'
 import { BindingSubjects } from './role-info/BindingSubjects'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
@@ -51,9 +52,10 @@ export default function ClusterRoleBindingInfo({ name, rawJson }: Props) {
   const saSubjects: Array<{ name: string; namespace: string }> = subjects
     .filter((s: any) => s?.kind === 'ServiceAccount' && s?.namespace && s?.name)
     .map((s: any) => ({ name: s.name, namespace: s.namespace }))
-  const { items: pagedBoundPods, total: boundTotal, nav: boundPodsNav } = useServerPods(
+  const boundPods = useServerPods(
     saSubjects.length > 0 ? { service_account: saSubjects.map((s) => `${s.namespace}/${s.name}`).join(',') } : null,
   )
+  const { items: pagedBoundPods, total: boundTotal, nav: boundPodsNav } = boundPods
 
   if (isLoading) return <p className="text-slate-400">{tr('common.loading', 'Loading...')}</p>
   // nothing below was read: the bindings, keys and versions come from the describe answer only
@@ -83,8 +85,9 @@ export default function ClusterRoleBindingInfo({ name, rawJson }: Props) {
       <BindingSubjects subjects={subjects} />
 
       {saSubjects.length > 0 && (
-        <InfoSection title="Bound Pods via ServiceAccount subjects ({{n}})" titleValues={{ n: boundTotal }}>
-          {boundTotal === 0 ? (
+        <InfoSection title="Bound Pods via ServiceAccount subjects ({{n}})" titleValues={{ n: podsCount({ unread: boundPods.unread, total: boundTotal }) }}>
+          <PodsReadNote pods={boundPods} list="Bound Pods" />
+          {boundPods.unread ? null : boundTotal === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pod uses any of the bound ServiceAccounts.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

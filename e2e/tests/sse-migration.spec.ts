@@ -24,7 +24,7 @@ async function expectLogsOf(page: Page, pod: string) {
   const ns = kubectl(`get pods -A --field-selector metadata.name=${pod} -o jsonpath='{.items[0].metadata.namespace}'`)
   const container = kubectl(`-n ${ns} get pod ${pod} -o jsonpath='{.spec.containers[0].name}'`)
   const last = kubectl(`-n ${ns} logs ${pod} -c ${container} --tail=20`).split('\n').map((l) => l.trim()).filter(Boolean).pop()
-  const area = page.locator('pre.whitespace-pre-wrap').first()
+  const area = page.getByTestId('pod-log-box')
   if (last) await expect(area).toContainText(last.slice(0, 60), { timeout: 15000 })
   else await expect(area).toContainText(/No logs available|로그가 없습니다/, { timeout: 15000 })
 }
@@ -52,10 +52,29 @@ function assertNoCriticalErrors(errors: string[]) {
   expect(critical, `unexpected critical errors:\n${critical.join('\n')}`).toEqual([])
 }
 
+// The pods whose first container (spec.containers[0], the one expectLogsOf reads) is running now: a finished or restarting
+// pod's log is not a stream to watch ("container is terminated"), and the cluster may hold such pods from earlier runs that this spec leaves alone.
+function runningPodNames(): Set<string> {
+  const out = kubectl(`get pods -A -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.spec.containers[0].name}{"|"}{range .status.containerStatuses[?(@.state.running)]}{.name}{","}{end}{"\\n"}{end}'`)
+  const names = out.split('\n').map((l) => l.split('|')).filter((p) => p.length === 3 && p[2].split(',').includes(p[1])).map((p) => p[0])
+  return new Set(names)
+}
+
+/** The first pod button of the page whose first container is running, or null. */
+async function firstRunningPod(page: Page) {
+  const pods = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)')
+  const running = runningPodNames()
+  const count = await pods.count()
+  for (let i = 0; i < count; i++) {
+    if (running.has(await podName(pods.nth(i)))) return pods.nth(i)
+  }
+  return null
+}
+
 async function openFirstPod(page: Page) {
   await page.waitForTimeout(2000)
-  const firstPod = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)').first()
-  if ((await firstPod.count()) === 0) return null
+  const firstPod = await firstRunningPod(page)
+  if (!firstPod) return null
   await firstPod.click()
   await expect(page.locator('button').filter({ has: page.locator('svg.lucide-x.w-5') }).first())
     .toBeVisible({ timeout: 10000 })
@@ -78,7 +97,7 @@ test.describe('SSE migration — Pod Logs', () => {
     // 모달의 Logs 탭은 default 활성. Container dropdown 이 보이고 + 로그 영역 mount.
     await expect(page.locator('text=/Container$|컨테이너/i').first()).toBeVisible({ timeout: 5000 })
     // 로그 영역 (font-mono pre) — the pod's own log arrived over the stream
-    await expect(page.locator('pre.whitespace-pre-wrap').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.getByTestId('pod-log-box')).toBeVisible({ timeout: 10000 })
     await expectLogsOf(page, await podName(opened!))
 
     await closeModal(page)
@@ -104,9 +123,11 @@ test.describe('SSE migration — Pod Logs', () => {
     }
 
     // 마지막으로 첫 Pod 한 번 더 열기 → its own log, not a stuck one from an earlier pod
-    await pods.first().click()
-    await expect(page.locator('pre.whitespace-pre-wrap').first()).toBeVisible({ timeout: 10000 })
-    await expectLogsOf(page, await podName(pods.first()))
+    const running = await firstRunningPod(page)
+    test.skip(!running, 'Running Pod 없음')
+    await running!.click()
+    await expect(page.getByTestId('pod-log-box')).toBeVisible({ timeout: 10000 })
+    await expectLogsOf(page, await podName(running!))
 
     // page error 0 — race / cleanup leak 검출
     assertNoCriticalErrors(errors)
@@ -120,7 +141,7 @@ test.describe('SSE migration — Pod Logs', () => {
     test.skip(!opened, 'Pod 없음')
 
     // 로그 영역 + Container 레이블 둘 다 보임 — the picker names the pod's first container
-    await expect(page.locator('pre.whitespace-pre-wrap').first()).toBeVisible({ timeout: 10000 })
+    await expect(page.getByTestId('pod-log-box')).toBeVisible({ timeout: 10000 })
     await expect(page.locator('text=/^Container$|^컨테이너$/i').first()).toBeVisible({ timeout: 3000 })
     const pod = await podName(opened!)
     const ns = kubectl(`get pods -A --field-selector metadata.name=${pod} -o jsonpath='{.items[0].metadata.namespace}'`)
@@ -150,10 +171,12 @@ test.describe('SSE migration — Pod Logs', () => {
     await page.waitForTimeout(2000)
     const pods = page.getByTestId('cluster-view-node').locator('button:has(svg.lucide-box)')
     await expect(pods.first()).toBeVisible({ timeout: 10000 })
-    await pods.first().click()
-    await expect(page.locator('pre.whitespace-pre-wrap').first()).toBeVisible({ timeout: 10000 })
+    const running = await firstRunningPod(page)
+    test.skip(!running, 'Running Pod 없음')
+    await running!.click()
+    await expect(page.getByTestId('pod-log-box')).toBeVisible({ timeout: 10000 })
     // the stream reconnected: the pod's own log again
-    await expectLogsOf(page, await podName(pods.first()))
+    await expectLogsOf(page, await podName(running!))
     await closeModal(page)
 
     assertNoCriticalErrors(errors)

@@ -11,6 +11,8 @@ import type { GPUMetricsData, GPUDeviceMetric } from '@/services/api'
 import { ListPager } from '@/components/ListPager'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { failureText } from '@/utils/failureText'
+import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
+import { prometheusNotRead } from '@/utils/aiContext/metricsNotRead'
 import { gpuPercentText, gpuRealtimeAverages, gpusReportingUtil, gpuSeriesPod, hostsByName } from '../gpuNumbers'
 
 // Hosts per page of the section (a host of 8 GPUs is about 250px): the dashboard scrolls, so a fixed count
@@ -31,11 +33,13 @@ interface Props {
 export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null, metrics, gpusByHost, gpuPodKeys, tr }: Props) {
   const hosts = useMemo(() => hostsByName(gpusByHost), [gpusByHost])
   const { items: pagedHosts, page, totalPages, total, setPage } = usePagedItems(hosts, REALTIME_HOSTS_PER_PAGE)
+  const notAnswering = !metricsAvailable && metricsFailure ? tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) }) : null
+  useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics'), notAnswering, failureText(metricsFailure)) : null)
   if (!metricsAvailable && metricsFailure) {
     return (
       <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-5" data-testid="gpu-realtime-not-answering">
         <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}</h2>
-        <p className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.notAnswering', 'Prometheus did not answer: {{reason}}', { reason: failureText(metricsFailure) })}</p>
+        <p className="text-xs text-slate-400">{notAnswering}</p>
       </div>
     )
   }

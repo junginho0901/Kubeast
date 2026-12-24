@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import * as dashboards from './dashboards-ui-support'
 
 // What the assistant's tools return is masked before it reaches the model:
 // a ConfigMap with a password and a connection string is planted, the chat is
@@ -184,6 +185,58 @@ test.describe('AI tool results are redacted', () => {
       expect(title).not.toContain(titlePw)
     } finally {
       await request.delete(`/api/v1/sessions/${id}`, { headers })
+    }
+  })
+
+  test('a credential written into a dashboard does not reach the model through dashboards_get, and the audit row counts it', async ({ page, request }) => {
+    test.setTimeout(240_000)
+    const off = await dashboards.moduleOff(request, token)
+    test.skip(!!off, off)
+    const planted = `fake-dash-token-${STAMP}`
+    const plantedLink = `fake-link-token-${STAMP}`
+    const plantedLabel = `fake-label-key-${STAMP}`
+    const title = `E2E redaction ${STAMP}`
+    const made = await dashboards.createDashboard(request, token, dashboards.dashboardOf(`e2e-redaction-${STAMP}`, title, {
+      time: { from: 'now-1h', to: 'now' },
+      links: [{ title: 'Runbook', url: `https://example.invalid/d?token=${plantedLink}` }],
+      panels: {
+        note: { kind: 'text', title: 'Note', options: { mode: 'markdown', content: 'made by the e2e spec', api_token: planted } },
+        up: { kind: 'stat', title: 'Up', queries: [{ refId: 'A', store: 'prometheus', expr: `up{api_key="${plantedLabel}"}` }] },
+      },
+      layout: { items: [{ panel: 'note', x: 0, y: 0, w: 12, h: 3 }, { panel: 'up', x: 0, y: 3, w: 6, h: 3 }] },
+    }))
+    withUndo(made.id, (i) => dashboards.removeDashboard(request, token, i))
+    try {
+      await page.goto(`/ai-chat?cluster=${dashboards.CLUSTER}`)
+      await page.waitForLoadState('networkidle')
+      const input = page.getByPlaceholder(PLACEHOLDER_RE)
+      const stream = await chatStream(page)
+      const created = await conversationMade(page)
+      await input.fill(`Read the dashboard ${made.id} with the dashboards_get tool and tell me its panels' options.`)
+      await page.getByRole('button', { name: SEND_RE }).click()
+      const sessionId = withUndo(await madeId(created), (i) => deleteConversation(page, i))
+      try {
+        await expect(input).toBeEnabled({ timeout: 120_000 })
+        const body = await stream.body
+        expect(body, 'the tool must have run').toContain('function_result')
+        expect(body).toContain('dashboards_get')
+        for (const value of [planted, plantedLink, plantedLabel]) expect(body).not.toContain(value)
+        for (const mask of ['<REDACTED:api_token>', '<REDACTED:token>', '<REDACTED:api_key>']) expect(body).toContain(mask)
+
+        const since = new Date(Date.now() - 180_000).toISOString()
+        const audit = await request.get('/api/v1/auth/admin/audit-logs', { headers: { Authorization: `Bearer ${token}` }, params: { action: 'ai.tool.call', since, limit: 50 } })
+        expect(audit.ok()).toBeTruthy()
+        const { items } = (await audit.json()) as { items: Array<Record<string, any>> }
+        const counted = items.filter((e) => {
+          const after = e.After ?? e.after ?? {}
+          return after.tool === 'dashboards_get' && after.session_id === sessionId && after.redacted && after.redacted.count >= 1
+        })
+        expect(counted.length, JSON.stringify(items.slice(0, 3))).toBeGreaterThanOrEqual(1)
+      } finally {
+        await deleteConversation(page, sessionId)
+      }
+    } finally {
+      await dashboards.removeDashboard(request, token, made.id)
     }
   })
 

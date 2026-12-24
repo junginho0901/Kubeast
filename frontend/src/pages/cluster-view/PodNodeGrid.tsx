@@ -428,7 +428,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <Server className="w-4 h-4 text-slate-400 shrink-0" />
           <h2 className="text-base font-medium text-ink break-all">{entry.label}</h2>
-          <span className="badge badge-neutral tabular-nums">
+          <span className="badge badge-neutral tabular-nums" data-testid="cluster-view-node-count">
             {tr('clusterView.nodePodsCount', '{{count}} Pods', { count })}
           </span>
           {statusBadges}
@@ -461,7 +461,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <Server className="w-4 h-4 text-slate-400 shrink-0" />
           <h2 className="text-base font-medium text-ink break-all">{entry.label}</h2>
-          <span className="badge badge-neutral tabular-nums">
+          <span className="badge badge-neutral tabular-nums" data-testid="cluster-view-node-count">
             {tr('clusterView.nodePodsCount', '{{count}} Pods', { count: pods ? list.length : entry.counts.total })}
           </span>
           {statusBadges}

@@ -12,7 +12,10 @@ import type { LogSearchLine } from '@/services/api/types'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { formatBytes, highlightParts, keepsLines, logSearchRead, rangeOptions } from '@/utils/logSearch'
-import { traceTemplates } from '@/utils/features'
+import { Link, useLocation } from 'react-router-dom'
+import { moduleOn, traceStoreEnabledFor, traceTemplates } from '@/utils/features'
+import { useTraceReadsServed } from '@/hooks/useTraceReadsServed'
+import { consoleLineTraceId, withTraceId } from '@/utils/signalLinks'
 import { fillTraceTemplate } from '@/utils/traceLinks'
 import { absoluteTitle, formatTime } from '@/utils/time'
 
@@ -46,9 +49,15 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
   const logqlAllowed = !!features?.logSearch?.logql
   const vl = features?.logSearch?.backend === 'victorialogs'
   const maxMinutes = features?.logSearch?.maxRangeMinutes || 1440
+  const location = useLocation()
   const traceUrl = traceTemplates(features)?.traceUrl
+  // With the dashboards module on and a trace store on this cluster, a line's trace opens in Kubeast's trace view
+  // (?trace=, over this screen, the cluster selected in the console); off, the configured trace backend as before.
   const traceHref = (l: LogSearchLine) =>
     l.traceId ? fillTraceTemplate(traceUrl, { traceId: l.traceId, cluster: currentCluster, namespace: l.namespace, pod: l.pod, container: l.container, service: l.service }) : null
+  // a grant the pool does not read traces for keeps the configured backend's link
+  const traceReadsServed = useTraceReadsServed(moduleOn(features, 'dashboards') && traceStoreEnabledFor(features, currentCluster))
+  const kubeastTraceId = (l: LogSearchLine) => consoleLineTraceId(features, currentCluster, l.traceId, traceReadsServed)
   const ranges = rangeOptions(maxMinutes)
   const defaultRange = ranges.includes(features?.logSearch?.defaultRangeMinutes ?? 60) ? (features?.logSearch?.defaultRangeMinutes ?? 60) : ranges[0]
 
@@ -66,6 +75,8 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
   const [logql, setLogql] = useState(false)
   const [query, setQuery] = useState('{}')
   const [effective, setEffective] = useState<string | undefined>()
+  // what the store said about the reads on screen: lines may be missing
+  const [warnings, setWarnings] = useState<string[]>([])
   const seq = useRef(0)
   // the read the lines on screen answer
   const linesRead = useRef<string | null>(null)
@@ -95,6 +106,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         setOldest(undefined)
         setBytes(0)
         setEffective(undefined)
+        setWarnings([])
       }
       try {
         const res =
@@ -115,6 +127,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         if (mine !== seq.current) return
         linesRead.current = s.read
         setEffective(res.effectiveQuery)
+        setWarnings((prev) => [...new Set([...(older ? prev : []), ...(res.warnings ?? [])])].slice(0, 5))
         setLines((prev) => (older ? [...prev, ...res.lines] : res.lines))
         setTruncated(res.truncated)
         setOldest(res.oldest)
@@ -276,6 +289,11 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
           {t('clusterView.logSearch.effective', 'Sent: {{query}}', { query: effective })}
         </p>
       )}
+      {warnings.length > 0 && !error && (
+        <p className="mt-1 text-xs text-notice-text-warning whitespace-pre-wrap" data-testid="logsearch-warnings">
+          {t('clusterView.logSearch.warnings', 'The store warned about this read:\n{{warnings}}', { warnings: warnings.join('\n') })}
+        </p>
+      )}
       <div
         data-testid="logsearch-output"
         // in the Tab order, so the keys scroll it inside a drawer or window, whose Tab cycle counts only controls and tabindex
@@ -296,6 +314,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
           <ul className="space-y-0.5">
             {lines.map((l, i) => {
               const href = traceHref(l)
+              const inKubeast = kubeastTraceId(l)
               return (
                 <li key={`${l.ts}-${i}`} data-testid="logsearch-line" className="flex gap-3">
                   <span className="shrink-0 text-slate-500 tabular-nums" title={absoluteTitle(l.ts)}>{formatTime(l.ts)}</span>
@@ -310,7 +329,17 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
                       ),
                     )}
                   </span>
-                  {href && (
+                  {inKubeast ? (
+                    <Link
+                      to={{ pathname: location.pathname, search: withTraceId(location.search, inKubeast), hash: location.hash }}
+                      data-testid="logsearch-line-trace"
+                      title={t('clusterView.logSearch.traceKubeastTitle', 'Open trace {{id}} in Kubeast', { id: inKubeast })}
+                      className="shrink-0 self-start ml-auto inline-flex items-center gap-1 text-primary-400 hover:text-primary-300"
+                    >
+                      <Waypoints className="w-3 h-3" />
+                      {t('clusterView.logSearch.trace', 'Trace')}
+                    </Link>
+                  ) : href && (
                     <a
                       href={href}
                       target="_blank"

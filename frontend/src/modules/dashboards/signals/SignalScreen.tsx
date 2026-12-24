@@ -1,0 +1,61 @@
+import { lazy, Suspense } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useAIContext } from '@/hooks/useAIContext'
+import { failureFields } from '@/utils/aiContext/readFailure'
+import { failureText } from '@/utils/failureText'
+import { useObsSources } from '@/hooks/useObsSources'
+import '../strings'
+import Drilldown from '../drilldown/Drilldown'
+import ProfilesView from '../profiles/ProfilesView'
+import { signalOn, type Screen } from './signalOn'
+import { TRACE_TABS } from './traceTabs'
+
+const Explore = lazy(() => import('../explore/ExplorePage'))
+
+// One signal's screen. It reads the cluster's sources once (the answers the console already holds); while they are not
+// in nothing is drawn, and with no source, or no right to read it, an address opened by hand gets one grey line.
+// The query screens are the Explore page held to the signal's store, so their reads, limits and AI context are Explore's;
+// Profiles is its own screen (profiles/ProfilesView): it reads nothing until a run.
+export default function SignalScreen({ screen }: { screen: Screen }) {
+  const sources = useObsSources(undefined, { metrics: screen === 'metrics' })
+  const state = screen === 'profiles' ? sources.profiles.state : screen === 'metrics' ? sources.metrics.state : screen === 'logs' ? sources.logs.state : sources.traces.state
+  // a source answer that has not come in draws nothing; one that failed says so, as the floating chat is told
+  if (state === 'unknown') return sources.readError !== undefined ? <SourcesFailed screen={screen} error={sources.readError} /> : null
+  if (!signalOn(sources, screen)) {
+    return <NoSource screen={screen} />
+  }
+  if (screen === 'profiles') return <ProfilesView />
+  return (
+    <Suspense fallback={null}>
+      <Explore
+        signal={screen}
+        presets={screen === 'traces' && sources.traces.metricsQuery ? TRACE_TABS : undefined}
+        drilldown={(screen !== 'traces' || sources.traces.metricsQuery) ? <Drilldown screen={screen} /> : undefined}
+      />
+    </Suspense>
+  )
+}
+
+// The one grey line of a signal screen opened by address with no source (or no right) behind it; the floating chat is told the same.
+function NoSource({ screen }: { screen: Screen }) {
+  const { t } = useTranslation()
+  useAIContext({ source: 'base', summary: `${screen} · nothing to read on this cluster`, data: { screen, state: 'no_source' } }, [screen])
+  return (
+    <div className="mx-auto max-w-[1800px] p-6">
+      <p className="text-sm text-slate-400" data-testid="signal-off">{t(`dashboards.signal.${screen}Off`)}</p>
+    </div>
+  )
+}
+
+// A signal screen whose source read failed: the screen would stay empty for good, so it says why (the chat is told the same).
+function SourcesFailed({ screen, error }: { screen: Screen; error: unknown }) {
+  const { t } = useTranslation()
+  const reason = failureText(error)
+  useAIContext({ source: 'base', summary: `${screen} · the cluster's sources could not be read: ${reason}`, data: { screen, state: 'sources_failed', ...failureFields('sources', error) } }, [screen, error, reason])
+  return (
+    <div className="mx-auto max-w-[1800px] p-6">
+      <p role="alert" className="text-sm text-notice-text-failed" data-testid="signal-sources-failed">{t('dashboards.signal.sourcesFailed', { reason })}</p>
+    </div>
+  )
+}

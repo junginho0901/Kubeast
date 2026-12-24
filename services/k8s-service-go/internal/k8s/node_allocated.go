@@ -10,6 +10,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	resourcehelper "k8s.io/component-helpers/resource"
+
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // allocatedTotals adds up what kubectl describe node prints under "Allocated resources" (kubectl
@@ -122,7 +124,7 @@ func allocatedRows(node *corev1.Node, t *allocatedTotals) []map[string]string {
 // limited to them, or why the pods could not be read and no rows (kubectl prints "not authorized" there).
 func setAllocated(result map[string]interface{}, node *corev1.Node, t *allocatedTotals, err error, scope []string) {
 	if err != nil {
-		reason := err.Error()
+		reason := response.Public(err)
 		if reason == "" {
 			reason = "pods could not be listed: " + string(apierrors.ReasonForError(err))
 		}

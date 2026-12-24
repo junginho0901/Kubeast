@@ -9,8 +9,10 @@ import { focusChat, focusOrigin, returnFocus, shortcutStep } from './focusReturn
 import { FLOATING_SESSION_KEY } from '@/services/floatingChatSession'
 import { useChatShortcut } from '@/hooks/useChatShortcut'
 import { useChatScrollVisibility } from '@/hooks/useChatScrollVisibility'
+import { listenForFloatingChatDraft } from '@/utils/floatingChatDraft'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { attachmentLimits } from '@/utils/features'
+import { useMenuWindowOpen } from '@/utils/narrowSidebar'
 
 const ANIM_MS = 200
 
@@ -66,13 +68,16 @@ export default function FloatingAIChat() {
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const openedFrom = useRef<HTMLElement | null>(null)
   const focusToggle = useRef(false)
-  const open = useCallback(() => {
+  const isOpenRef = useRef(false)
+  isOpenRef.current = isOpen
+  const open =useCallback(() => {
     openedFrom.current = focusOrigin(document)
     focusToggle.current = false
     setIsOpen(true)
   }, [])
   const close = useCallback(() => {
     setIsOpen(false)
+    setDraft(null)
     focusToggle.current = returnFocus(document, panelRef.current, openedFrom.current, toggleRef.current) === 'toggle'
     openedFrom.current = null
   }, [])
@@ -88,7 +93,15 @@ export default function FloatingAIChat() {
     const from = focusOrigin(document)
     if (focusChat(document, inputRef.current, panelRef.current) !== 'none') openedFrom.current = from
   }, [])
-  useChatShortcut(pageType !== 'ai-chat', () => {
+  // a screen outside the shell asks for the window with a draft in its input; each ask is a new object, so the same text twice is put in again
+  const [draft, setDraft] = useState<{ text: string } | null>(null)
+  useEffect(() => listenForFloatingChatDraft((text) => {
+    setDraft({ text })
+    if (!isOpenRef.current) open()
+  }), [open])
+  // the narrow window's menu is a modal window over the page: the shortcut would open the chat under its dim layer
+  const menuWindowOpen = useMenuWindowOpen()
+  useChatShortcut(pageType !== 'ai-chat' && !menuWindowOpen, () => {
     const step = shortcutStep(isOpen, document, panelRef.current)
     if (step === 'open') open()
     else if (step === 'close') close()
@@ -140,6 +153,7 @@ export default function FloatingAIChat() {
             sessionId={sessionId}
             onSessionIdChange={handleSessionIdChange}
             fileLimits={fileLimits}
+            draft={draft}
           />
         </Suspense>
       )}

@@ -4,7 +4,7 @@
 // MutatingWebhookConfiguration / ValidatingWebhookConfiguration /
 // ConfigMap / Secret.
 
-import { client } from './client'
+import { client, OF_WINDOW } from './client'
 import type {
   ConfigMapInfo,
   LeaseInfo,
@@ -27,7 +27,7 @@ export const configurationApi = {
   },
 
   describePriorityClass: async (name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/priorityclasses/${name}/describe`)
+    const { data } = await client.get(`/cluster/priorityclasses/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -44,7 +44,7 @@ export const configurationApi = {
   },
 
   describeRuntimeClass: async (name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/runtimeclasses/${name}/describe`)
+    const { data } = await client.get(`/cluster/runtimeclasses/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -68,7 +68,7 @@ export const configurationApi = {
   },
 
   describeLease: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/leases/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/leases/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -92,7 +92,7 @@ export const configurationApi = {
   },
 
   describeResourceQuota: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/resourcequotas/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/resourcequotas/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -116,12 +116,12 @@ export const configurationApi = {
   },
 
   describeLimitRange: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/limitranges/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/limitranges/${name}/describe`, OF_WINDOW)
     return data
   },
 
   listPodsViolatingLimitRange: async (namespace: string, name: string): Promise<Array<{ pod: string; namespace: string; container: string; field: string; actual: string; limit: string }>> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/limitranges/${name}/violations`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/limitranges/${name}/violations`, OF_WINDOW)
     return data
   },
 
@@ -137,7 +137,7 @@ export const configurationApi = {
   },
 
   describeValidatingAdmissionPolicy: async (name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/validatingadmissionpolicies/${name}/describe`)
+    const { data } = await client.get(`/cluster/validatingadmissionpolicies/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -147,7 +147,7 @@ export const configurationApi = {
   },
 
   describeMutatingAdmissionPolicy: async (name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/mutatingadmissionpolicies/${name}/describe`)
+    const { data } = await client.get(`/cluster/mutatingadmissionpolicies/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -160,7 +160,7 @@ export const configurationApi = {
   },
 
   describeMutatingWebhookConfiguration: async (name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/mutatingwebhookconfigurations/${name}/describe`)
+    const { data } = await client.get(`/cluster/mutatingwebhookconfigurations/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -177,7 +177,7 @@ export const configurationApi = {
   },
 
   describeValidatingWebhookConfiguration: async (name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/validatingwebhookconfigurations/${name}/describe`)
+    const { data } = await client.get(`/cluster/validatingwebhookconfigurations/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -201,7 +201,7 @@ export const configurationApi = {
   },
 
   describeConfigMap: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/configmaps/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/configmaps/${name}/describe`, OF_WINDOW)
     return data
   },
 
@@ -225,12 +225,12 @@ export const configurationApi = {
   },
 
   describeSecret: async (namespace: string, name: string): Promise<any> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/secrets/${name}/describe`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/secrets/${name}/describe`, OF_WINDOW)
     return data
   },
 
   getSecretYaml: async (namespace: string, name: string): Promise<{ yaml: string }> => {
-    const { data } = await client.get(`/cluster/namespaces/${namespace}/secrets/${name}/yaml`)
+    const { data } = await client.get(`/cluster/namespaces/${namespace}/secrets/${name}/yaml`, OF_WINDOW)
     return typeof data === 'string' ? { yaml: data } : data
   },
 

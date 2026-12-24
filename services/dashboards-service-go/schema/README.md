@@ -13,6 +13,8 @@ Point an editor at it to get completion and errors while writing a dashboard by 
 ]
 ```
 
+`dashboard.v1alpha1.cue` is the same schema in CUE (`cue vet -d '#Dashboard'`), written by the same command.
+
 `examples/web-red.json` is a complete dashboard: rate, errors and duration of one HTTP service, with its error logs.
 
 The schema checks shape. The server also checks rules that span fields, which a schema cannot say:
@@ -21,6 +23,7 @@ The schema checks shape. The server also checks rules that span fields, which a 
 - Variable names and query `refId`s within a panel are unique.
 - `refresh` is at least 10s, and threshold steps go up.
 - A `repeat` names a variable of the same dashboard.
+- A query's `exemplar` is on only for a Prometheus query (store `prometheus`, or none).
 
 After changing `internal/model`, regenerate the file from the module root:
 

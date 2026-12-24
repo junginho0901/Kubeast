@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -190,6 +191,14 @@ func TestLogQLSearchRefusals(t *testing.T) {
 	}
 }
 
+func TestALokiClusterInAVictoriaLogsInstallIsStillALokiAnswer(t *testing.T) {
+	for backend, want := range map[string]bool{"": true, "loki": true, "victorialogs": false} {
+		if isLokiAnswer(backend) != want {
+			t.Fatalf("backend %q: Loki answer = %v, want %v", backend, !want, want)
+		}
+	}
+}
+
 func TestLogLabelsStayInTheScope(t *testing.T) {
 	var paths []string
 	f := newLogSearchFixture(t, func(w http.ResponseWriter, r *http.Request) {
@@ -211,6 +220,9 @@ func TestLogLabelsStayInTheScope(t *testing.T) {
 	if w.Code != http.StatusOK || strings.Join(res.Values, ",") != "app,k8s_cluster_name,k8s_pod_name" || f.queries[0] != sel || paths[0] != "/loki/api/v1/labels" {
 		t.Fatalf("status %d %s sent %q %v", w.Code, w.Body, f.queries, paths)
 	}
+	if res.NamespaceLabel != "k8s_namespace_name" {
+		t.Fatalf("a Loki answer names the install's namespace label (and its service label, which this fixture's config leaves empty): %q %q", res.NamespaceLabel, res.ServiceLabel)
+	}
 
 	w = f.serve(f.h.LogLabelsAll, logSearchRequestAs("/api/v1/logsearch/labels?label=k8s_pod_name&since=6h", "self", "", podReader))
 	_ = json.Unmarshal(w.Body.Bytes(), &res)
@@ -229,6 +241,32 @@ func TestLogLabelsStayInTheScope(t *testing.T) {
 	w = f.serve(f.h.LogLabelsNamespace, logSearchRequestAs("/api/v1/namespaces/secret-team/logsearch/labels", "self", "secret-team", podReader))
 	if w.Code != http.StatusForbidden || len(paths) != 2 {
 		t.Fatalf("refused by the cluster: %d", w.Code)
+	}
+}
+
+func TestLogEstimateAnswersTheSizeWithTheScopeAddedAndAuditsNothing(t *testing.T) {
+	f := newLogSearchFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/loki/api/v1/index/stats" {
+			t.Errorf("read %s, not the index stats", r.URL.Path)
+		}
+		_, _ = w.Write([]byte(`{"streams":3,"chunks":4,"entries":1000,"bytes":2048}`))
+	})
+	w := f.serve(f.h.LogEstimateNamespace, logSearchRequestAs(logqlTarget("/api/v1/namespaces/apps/logsearch/estimate", `{app="web"}`, "&since=3h"), "self", "apps", podReader))
+	var out map[string]interface{}
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	want := `{k8s_cluster_name="kubeast", k8s_namespace_name="apps", app="web"}`
+	if w.Code != http.StatusOK || out["bytes"] != float64(2048) || out["streams"] != float64(3) || out["chunks"] != float64(4) || out["entries"] != float64(1000) || out["effectiveQuery"] != want {
+		t.Fatalf("status %d %s", w.Code, w.Body)
+	}
+	if len(f.store.rows) != 0 {
+		t.Fatalf("a size read wrote %d audit rows", len(f.store.rows))
+	}
+	if w = f.serve(f.h.LogEstimateNamespace, logSearchRequestAs("/api/v1/namespaces/apps/logsearch/estimate", "self", "apps", podReader)); w.Code != http.StatusBadRequest {
+		t.Fatalf("no q: %d %s", w.Code, w.Body)
+	}
+	f.h.logSearchCanI = func(context.Context, string) (bool, error) { return false, nil }
+	if w = f.serve(f.h.LogEstimateNamespace, logSearchRequestAs(logqlTarget("/api/v1/namespaces/apps/logsearch/estimate", `{app="web"}`, ""), "self", "apps", podReader)); w.Code != http.StatusForbidden {
+		t.Fatalf("a reader the cluster refuses pod logs: %d %s", w.Code, w.Body)
 	}
 }
 

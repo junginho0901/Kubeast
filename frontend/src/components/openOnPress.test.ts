@@ -125,6 +125,8 @@ const CONTROL_IN_ROW: Record<string, RegExp> = {
   '/src/pages/AdminUsers.tsx': /<input\s+type="checkbox"\s+checked=\{isChecked\}/,
   // the release's name links to the page the row's click goes to
   '/src/pages/helm/releases/ReleaseTable.tsx': /<Link to=\{to\}/,
+  // a dashboard table's one-click row: the ⋯ in the row opens the menu holding the same links, and takes the keys itself
+  '/src/modules/dashboards/panels/TablePanel.tsx': /<ValueMenuButton/,
 }
 
 // the elements `<tr …>…</tr>` (or `<th …>…</th>`) whose opening tag holds an onClick (or what `opens` names), read past

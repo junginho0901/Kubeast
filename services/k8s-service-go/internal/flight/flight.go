@@ -77,6 +77,17 @@ func (g *Group[T]) DoOr(ctx context.Context, key string, alone func() (T, error)
 	}
 }
 
+type waitersKey struct{}
+
+// WaitersOf is how many callers the read running on ctx answers: those who waited for it when it started, 1 for a read
+// that is not one of those (a caller's own, or ctx of no Group).
+func WaitersOf(ctx context.Context) int {
+	if n, ok := ctx.Value(waitersKey{}).(int); ok && n > 1 {
+		return n
+	}
+	return 1
+}
+
 // Waiting is how many callers of key wait for the read after the one under way.
 func (g *Group[T]) Waiting(key string) int {
 	g.mu.Lock()
@@ -107,6 +118,8 @@ func (g *Group[T]) finished(key string) {
 	st.next = nil
 	if next == nil {
 		delete(g.keys, key)
+	} else {
+		next.ctx = context.WithValue(next.ctx, waitersKey{}, next.waiters)
 	}
 	g.mu.Unlock()
 	if next != nil {

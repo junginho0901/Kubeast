@@ -50,6 +50,16 @@ spec:
                   key: client_secret
             {{- end }}
             {{- with include "kubeast.customCAGoEnv" . }}{{ . | trim | nindent 12 }}{{ end }}
+            {{- if .Values.auth.impersonation.enabled }}
+            - name: TARGET_RBAC_DIR
+              value: /etc/kubeast/target-rbac
+            {{- end }}
+            {{- if .Values.auth.clusterRegisterCodes.enabled }}
+            - name: CLUSTER_REGISTER_CODES_ENABLED
+              value: "true"
+            - name: CLUSTER_REGISTER_CODES_TTL_MINUTES
+              value: {{ include "kubeast.quoteNumber" .Values.auth.clusterRegisterCodes.ttlMinutes }}
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: kubeast-config
@@ -57,6 +67,11 @@ spec:
             - name: auth-keys
               mountPath: /app/.keys
               readOnly: true
+            {{- if .Values.auth.impersonation.enabled }}
+            - name: target-rbac
+              mountPath: /etc/kubeast/target-rbac
+              readOnly: true
+            {{- end }}
             {{- if .Values.audit.sinks }}
             - name: audit-sinks
               mountPath: /etc/kubeast/audit-sinks/sinks.yaml
@@ -100,6 +115,11 @@ spec:
           secret:
             secretName: {{ .Values.auth.signingKey.existingSecret | default "kubeast-auth-keys" }}
             defaultMode: {{ include "kubeast.secretMode" $ }}
+        {{- if .Values.auth.impersonation.enabled }}
+        - name: target-rbac
+          configMap:
+            name: kubeast-target-rbac
+        {{- end }}
         {{- if include "kubeast.googleGroups" . }}
         - name: google-groups
           secret:

@@ -39,7 +39,16 @@ export function searchShown(searched: Searched | null, query: string, read: { it
 // read is told with the reason and no count, over a read that listed nothing too, and with what that read left out; an
 // earlier one that could not be read gives no results to tell beside a new one.
 export function searchLayer(searched: Searched | null, typed: string, now: { namespace: string; types: string[]; read: ({ items: unknown[] } & Partial<SearchRead>) | undefined }) {
-  if (!typed.trim()) return null
+  if (!typed.trim()) {
+    // no expression yet: the toolbar still says which kinds failed or were cut, so the chat is told the same
+    const gaps = searchReadGaps(now.read)
+    if (Object.keys(gaps).length === 0) return null
+    return {
+      source: 'base' as const,
+      summary: `advanced search — no expression typed${searchReadGapsText(now.read)}`,
+      data: { namespace: now.namespace || undefined, selected_resource_types: now.types, ...gaps },
+    }
+  }
   const asked = { query: typed, namespace: now.namespace || undefined, selected_resource_types: now.types }
   const current = !!searched && searched.query === typed && searched.over === now.read
   if (searched && current && searched.unreadable !== undefined) {

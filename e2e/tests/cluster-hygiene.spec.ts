@@ -41,7 +41,7 @@ type Finding = { check: string; severity: string; kind: string; namespace?: stri
 async function report(request: APIRequestContext, admin: string) {
   const res = await request.get(`/api/v1/cluster/hygiene?cluster=${CLUSTER}`, { headers: bearer(admin) })
   expect(res.ok(), `hygiene: ${res.status()} ${await res.text()}`).toBeTruthy()
-  return (await res.json()) as { cluster: string; report: { checks: { id: string }[]; findings: Finding[]; collectors: unknown[]; excluded_namespaces: string[] } }
+  return (await res.json()) as { cluster: string; report: { checks: { id: string }[]; findings: Finding[]; collectors: unknown[]; excluded_namespaces: string[]; server_version: string; target_version: string } }
 }
 
 function shortLivedCert(dir: string): { crt: string; key: string } {

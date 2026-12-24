@@ -106,7 +106,7 @@ func (h *AuthHandler) AdminOIDCGroups(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		msg := truncate(err.Error(), 200)
 		h.writeAuditFailure(r, "admin.oidc.groups.read", &actor.UserID, &actor.Email, nil, &email, msg, nil)
-		response.Error(w, http.StatusBadGateway, "Google group lookup failed: "+msg)
+		response.Error(w, http.StatusBadGateway, "Google group lookup failed: "+truncate(response.Public(err), 200))
 		return
 	}
 	mapped := []string{}

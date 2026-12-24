@@ -15,6 +15,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
 )
 
 // Jaeger's query api_v3 over HTTP (tested with Jaeger 1.57). It has no
@@ -189,7 +190,7 @@ func proxyGet(ctx context.Context, host string, client *http.Client, svc logsear
 		return failed(err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	body, err := io.ReadAll(io.LimitReader(readroom.Body(ctx, resp.Body), limit+1))
 	if err != nil {
 		return failed(err)
 	}
@@ -280,7 +281,7 @@ func (q jaegerFilter) asked() string {
 	return out
 }
 
-func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope map[string]string, start, end time.Time, limit, spss int) (SearchResult, error) {
+func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope map[string][]string, start, end time.Time, limit, spss int) (SearchResult, error) {
 	q, err := parseJaegerFilter(query)
 	if err != nil {
 		return SearchResult{}, err
@@ -394,7 +395,7 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 }
 
 // trace reads a trace by ID (api_v3 takes no window for it).
-func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope map[string]string) (TraceResult, error) {
+func (j *jaeger) trace(ctx context.Context, p jaegerProxy, traceID string, scope map[string][]string) (TraceResult, error) {
 	res := TraceResult{TraceID: traceID, Spans: []Span{}}
 	answers, err := j.read(ctx, p, "/api/v3/traces/"+url.PathEscape(traceID), nil)
 	if err == ErrNotServed { // the store's own 404: an ID it does not hold

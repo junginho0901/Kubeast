@@ -4,6 +4,8 @@ import { ModalOverlay } from '@/components/ModalOverlay'
 import NodeShellTerminal from '@/components/NodeShellTerminal'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
+import { nodeShellOff } from '@/utils/features'
 import type { useNodeData } from './useNodeData'
 import { Tx } from '../DetailCommon'
 import { useDetailLabel } from '../useDetailLabel'
@@ -19,6 +21,8 @@ interface NodeActionsProps {
 export default function NodeActions({ name, tr, data }: NodeActionsProps) {
   const dl = useDetailLabel()
   const { has } = usePermission()
+  const features = useClusterFeatures().data
+  const maySeeShell = has('resource.node.shell') && !nodeShellOff(features)
   const {
     nodeDescribe,
     cordonMut,
@@ -64,7 +68,7 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
   return (
     <>
       {/* Action Buttons */}
-      {(has('resource.node.cordon') || has('resource.node.drain') || has('resource.node.shell')) && (
+      {(has('resource.node.cordon') || has('resource.node.drain') || maySeeShell) && (
         <div className="flex flex-wrap gap-2">
           {has('resource.node.cordon') && (
             <button
@@ -85,7 +89,7 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
               {isDrainMut ? tr('nodes.actions.draining', 'Draining...') : tr('nodes.actions.drain', 'Drain')}
             </button>
           )}
-          {has('resource.node.shell') && nodeShellSettings.isEnabled && (
+          {maySeeShell && nodeShellSettings.isEnabled && (
             <button
               onClick={() => setShowNodeShell(true)}
               disabled={!isLinuxNode}

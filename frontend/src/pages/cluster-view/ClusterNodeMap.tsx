@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { NodeEntry } from './hooks/useClusterDerived'
 import type { ClusterViewNode } from './hooks/useClusterPodsQuery'
-import { GAP, crossWidth, dotShape, focusSpokenCell, layoutMap, mapKey, mapNodeCount, mapSpeech, pointerFocusAfter, spokenAfter, traceDot, type MapSpoken } from './nodeMapLayout'
+import { GAP, layoutMap } from '@/utils/cellGrid'
+import { crossWidth, dotShape, focusSpokenCell, mapKey, mapNodeCount, mapSpeech, pointerFocusAfter, spokenAfter, traceDot, type MapSpoken } from './nodeMapLayout'
 import { nodeCordoned, nodeReadiness } from '@/utils/nodeStatus'
 
 // Every node at a glance: a cell per node in the boxes' order, a dot per pod in the cards' colour (errors first, then

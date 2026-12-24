@@ -3,17 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Bot, Loader2 } from 'lucide-react'
 
+import CustomDropdown from '@/components/CustomDropdown'
 import { api } from '@/services/api'
 import type { AlertIncidentDetail, AlertIncidentSummary, AlertInboxItem } from '@/services/api/alertInbox'
 import { useAIContext } from '@/hooks/useAIContext'
+import { incidentsLayer } from './incidentsLayer'
 import { canInvestigateAgain, investigateIncidentView, mergeTargets, sortIncidents } from '@/utils/alertIncidents'
 import { investigateErrorText } from '@/utils/investigateNow'
 import { severityClass } from '@/utils/investigationFormat'
 import { failureText } from '@/utils/failureText'
-import { RefreshFailure } from '@/components/RefreshFailure'
-import { failureOf } from '@/hooks/useRefresh'
-import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
-import { formatAge, utcTitle } from '@/utils/time'
+import { formatAge, formatTime, utcTitle } from '@/utils/time'
 import { openOnPress } from '@/components/openOnPress'
 
 // The incidents view of the Alerts inbox: alerts of the cluster grouped as one problem. The server groups them by a
@@ -35,25 +34,9 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
   const items = sortIncidents(data ?? [])
   const shown = items.filter((i) => showClosed || i.state === 'open')
 
-  // The screen says the failure when it has no row to show and an error; the chat is told the same, not a count of none.
-  // Rows held beside a failed re-read go with the failure. The layer has its own source: the inbox's screen data is the
-  // page's one `base`, and a second `base` is dropped.
-  useAIContext(error && shown.length === 0 ? {
-    source: 'IncidentList',
-    summary: `incidents: the read ${classifyReadFailure(error).refused ? 'was refused' : 'could not be made'}`,
-    data: { cluster, ...failureFields('incidents', error) },
-  } : data ? {
-    source: 'IncidentList',
-    summary: `incidents: ${items.filter((i) => i.state === 'open').length} open of ${items.length}`,
-    data: {
-      cluster,
-      incidents: items.slice(0, 50).map((i) => ({
-        title: i.title, state: i.state, alerts: i.alert_count, suggested: i.suggested_count || undefined,
-        top_severity: i.top_severity || undefined, first_at: i.first_at ?? undefined, last_at: i.last_at ?? undefined,
-      })),
-      ...(error ? failureFields('incidents', error) : {}),
-    },
-  } : null, [data, cluster, error, shown.length])
+  // with no earlier answer a failed read is the table's failure line; with one the rows stay and a line says the refresh failed
+  const refreshAt = error && data ? formatTime(new Date(errorUpdatedAt || Date.now()).toISOString()) : null
+  useAIContext(incidentsLayer({ cluster, items: data ? items : undefined, error }), [data, error, cluster])
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['alert-inbox'] })
 
@@ -66,8 +49,8 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
           {tr('alertIncidents.showClosed', 'Show closed')}
         </label>
       </div>
-      {error && shown.length > 0 && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} className="px-4" />}
-      <table className="w-full text-sm table-fixed">
+      {refreshAt && <p role="alert" className="px-4 pb-2 text-sm text-notice-text-failed break-words" data-testid="incident-refresh-failed">{tr('common.refreshFailed', 'Refresh failed at {{time}}: {{reason}}', { time: refreshAt, reason: failureText(error) })}</p>}
+      <table className="w-full text-sm table-fixed min-w-[640px]">
         <thead className="text-slate-400">
           <tr>
             <th className="text-left py-3 px-4">{tr('alertIncidents.col.incident', 'Incident')}</th>
@@ -86,7 +69,7 @@ export default function IncidentList({ cluster, onOpenAlert }: { cluster: string
             <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400"><span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{tr('common.loading', 'Loading…')}</span></td></tr>
           )}
           {!isLoading && shown.length === 0 && (
-            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid={error ? 'incident-read-error' : 'incident-empty'}>
+            <tr><td colSpan={5} className="py-10 px-4 text-center text-slate-400" data-testid="incident-empty">
               {error ? failureText(error) : tr('alertIncidents.empty', 'No incidents: no alerts have been grouped.')}
             </td></tr>
           )}
@@ -225,11 +208,17 @@ function IncidentDetail({ id, siblings, onOpenAlert, onChanged, tr }: {
         </button>
         {data.state === 'open' && targets.length > 0 && (
           <>
-            <select value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} className="h-8 rounded-lg border border-control bg-slate-900 px-2 text-xs text-ink" data-testid="incident-merge-select"
-              aria-label={tr('alertIncidents.mergeInto', 'Merge into')}>
-              <option value="">{tr('alertIncidents.mergeInto', 'Merge into')}</option>
-              {targets.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
-            </select>
+            <CustomDropdown
+              className="w-64 max-w-full"
+              size="sm"
+              wrap
+              placement="auto"
+              testId="incident-merge-select"
+              ariaLabel={tr('alertIncidents.mergeInto', 'Merge into')}
+              value={mergeInto}
+              onChange={setMergeInto}
+              options={[{ value: '', label: tr('alertIncidents.mergeInto', 'Merge into') }, ...targets.map((o) => ({ value: o.id, label: o.title }))]}
+            />
             <button type="button" className="btn-row" disabled={busy || !mergeInto} data-testid="incident-merge" onClick={() => merge.mutate(mergeInto)}>{tr('alertIncidents.merge', 'Merge')}</button>
           </>
         )}

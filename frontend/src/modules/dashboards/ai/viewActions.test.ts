@@ -1,0 +1,334 @@
+import { readFileSync } from 'node:fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeRender, fakeUnmount } from '@/testing/fakeHooks'
+
+const post = vi.hoisted(() => vi.fn())
+
+vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
+vi.mock('@/services/api/client', () => ({ client: { post } }))
+vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
+
+import { ADHOC_MAX, formatUrlFilter, layerFilters, parseUrlFilters, sendable, type AdhocFilter } from '../adhoc'
+import type { VariableTarget } from '../panels/valueFilters'
+import cases from './screenActions.cases.json'
+import { applyActions, REGISTERED, requestBody, VIEW_ACTIONS, type EditorDraft, type RequestInput, type ScreenAction } from './assist'
+import { applyViewActions, mergeRecord, NO_RECORD, undoOf, viewBody, type ViewScreen } from './viewActions'
+import { useViewActions, type ViewActionsInput } from './useViewActions'
+import { panelForm } from '../edit/draft'
+
+// The AI help's two actions on a dashboard's view, "add a filter" and "pick a variable": the cases the server runs too
+// (screenActions.cases.json `viewCases`), what a press sends, one undo that puts the view back, and no value in the
+// request's filter list or in what the floating chat is told.
+
+const targets: VariableTarget[] = cases.view.variables.map((v) => ({ name: v.name, label: v.label, value: v.value, options: v.options, fallback: v.value }))
+const screen = (over: Partial<ViewScreen> = {}): ViewScreen => ({ filters: [], base: [], targets, ...over })
+
+describe('the actions the view registers', () => {
+  it('are the ones the server knows, and the panel editor neither offers nor applies them', () => {
+    expect([...VIEW_ACTIONS]).toEqual(['add_filter', 'set_variable'])
+    expect(VIEW_ACTIONS.every((id) => REGISTERED.includes(id))).toBe(true)
+    const input = { task: 'adjust', text: 'x', panel: { kind: 'timeseries', title: '', unit: '', queries: [], thresholds: [], suggested: [], error: '', empty: false }, time: { from: 'now-1h', to: 'now' }, window: null, metrics: [], labels: [], answers: {}, dashboardId: 'd', tries: 0, lang: 'en' } as unknown as RequestInput
+    expect(requestBody(input).actions).not.toContain('add_filter')
+    expect(requestBody(input).actions).not.toContain('set_variable')
+    const draft: EditorDraft = { form: panelForm({ kind: 'timeseries', queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }] }), place: { section: 0, x: '0', y: '0', w: '6', h: '4' }, time: { from: 'now-1h', to: 'now' } }
+    const r = applyActions(draft, [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'web' } }], { suggested: [] })
+    expect(r.refused).toEqual([{ id: 'add_filter', reason: 'not_for_the_editor' }])
+    expect(JSON.stringify(r.draft)).toBe(JSON.stringify(draft))
+  })
+
+  it.each(cases.viewCases)('$action.id: ok $ok $reason', ({ action, ok, reason }) => {
+    const r = applyViewActions(screen(), [action as ScreenAction])
+    if (ok) {
+      expect(r.refused).toEqual([])
+      expect(r.changes).toHaveLength(1)
+    } else {
+      expect(r.refused).toEqual([{ id: action.id, reason }])
+      expect(r.changes).toEqual([])
+      expect(r.filters).toEqual([])
+      expect(r.variables).toEqual([])
+    }
+  })
+})
+
+describe('applying the actions to the view', () => {
+  it('adds a filter through setFilter, picks a variable value, and says each change', () => {
+    const r = applyViewActions(screen(), [
+      { id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } },
+      { id: 'set_variable', args: { name: 'env', value: 'dev' } },
+    ])
+    expect(r.filters).toEqual([{ key: 'namespace', operator: '=', value: 'api' }])
+    expect(r.variables).toEqual([{ name: 'env', before: ['prod'], after: ['dev'] }])
+    expect(r.changes).toEqual([{ kind: 'filter', key: 'namespace', operator: '=', value: 'api' }, { kind: 'variable', name: 'env', before: ['prod'], after: ['dev'] }])
+  })
+
+  it('goes through the filter checks: a filter already on, the opposite of a base filter and the eight at most', () => {
+    const on: AdhocFilter = { key: 'namespace', operator: '=', value: 'api' }
+    expect(applyViewActions(screen({ filters: [on] }), [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }]).changes).toEqual([])
+    const base: AdhocFilter = { key: 'namespace', operator: '=', value: 'web' }
+    expect(applyViewActions(screen({ base: [base] }), [{ id: 'add_filter', args: { key: 'namespace', op: '!=', value: 'web' } }]).refused).toEqual([{ id: 'add_filter', reason: 'filter_refused' }])
+    const full = Array.from({ length: ADHOC_MAX }, (_, i) => ({ key: `k${i}`, operator: '=', value: 'v' }))
+    const r = applyViewActions(screen({ filters: full }), [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }])
+    expect(r.refused).toEqual([{ id: 'add_filter', reason: 'filter_refused' }])
+    expect(r.filters).toBe(full)
+  })
+
+  it('a value outside the choices is refused whichever label or variable it is for, and a later good action still goes in', () => {
+    const r = applyViewActions(screen(), [
+      { id: 'add_filter', args: { key: 'namespace', op: '=', value: 'kube-system' } },
+      { id: 'set_variable', args: { name: 'env', value: 'staging' } },
+      { id: 'add_filter', args: { key: 'env', op: '!=', value: 'dev' } },
+    ])
+    expect(r.refused.map((x) => x.reason)).toEqual(['value_not_listed', 'value_not_listed'])
+    expect(r.filters).toEqual([{ key: 'env', operator: '!=', value: 'dev' }])
+  })
+
+  it('the filter the AI adds is the address entry a hand-added one is', () => {
+    const r = applyViewActions(screen(), [{ id: 'add_filter', args: { key: 'namespace', op: '!=', value: 'web' } }])
+    expect(r.filters.map(formatUrlFilter)).toEqual(['namespace|!=|web'])
+    expect(parseUrlFilters(r.filters.map(formatUrlFilter))).toEqual(r.filters)
+  })
+
+  it('the request carries the bar\'s choices and the filters\' keys and operators, no cluster and no filter value', () => {
+    const body = viewBody({ text: 'only api', screen: screen({ filters: [{ key: 'pod', operator: '=', value: 'secret-pod' }] }), dashboardId: 'd1', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+    expect(body.task).toBe('adjust_view')
+    expect(body.actions).toEqual(['add_filter', 'set_variable'])
+    expect(body.view.filters).toEqual([{ key: 'pod', operator: '=' }])
+    expect(body.view.variables[0]).toEqual({ name: 'ns', label: 'namespace', options: ['web', 'api'], value: ['web'] })
+    expect(JSON.stringify(body)).not.toContain('secret-pod')
+    expect(JSON.stringify(body)).not.toMatch(/"cluster"/)
+    // what the floating chat is told of the filters in effect stays key and operator
+    expect(JSON.stringify(layerFilters(sendable([{ key: 'namespace', operator: '=', value: 'api' }]).ok))).not.toContain('api')
+  })
+})
+
+describe('the request of a view press', () => {
+  it('has no panel, and the choices are cut to fit the server\'s request limit instead of the whole press being refused', () => {
+    const wide: VariableTarget[] = Array.from({ length: 6 }, (_, v) => ({ name: `v${v}`, label: `l${v}`, value: [], fallback: [], options: Array.from({ length: 200 }, (_, i) => `${'x'.repeat(200)}-${v}-${i}`) }))
+    const body = viewBody({ text: 'x', screen: screen({ targets: wide }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+    expect('panel' in body).toBe(false)
+    expect(JSON.stringify(body).length).toBeLessThan(60_000)
+    expect(body.view.variables.every((v) => v.options.length > 0)).toBe(true)
+  })
+
+  it('a later press that takes out the AI\'s own filter leaves nothing for an undo to bring back (namespace = web, then namespace != web)', () => {
+    const web = { key: 'namespace', operator: '=', value: 'web' }
+    const notWeb = { key: 'namespace', operator: '!=', value: 'web' }
+    const first = applyViewActions(screen(), [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'web' } }])
+    const second = applyViewActions(screen({ filters: first.filters }), [{ id: 'add_filter', args: { key: 'namespace', op: '!=', value: 'web' } }])
+    expect(second.removed).toEqual([web])
+    const rec = mergeRecord(mergeRecord(NO_RECORD, first), second)
+    expect(rec).toEqual({ added: [notWeb], removed: [], variables: [] })
+    expect(undoOf(rec, screen({ filters: second.filters }))).toEqual({ write: { filters: [] }, kept: 0 })
+  })
+
+  it('a filter the AI took out comes back only while the filter that took it out is still there, and within the limits', () => {
+    const human = { key: 'namespace', operator: '!=', value: 'web' }
+    const ai = { key: 'namespace', operator: '=', value: 'web' }
+    const other = { key: 'namespace', operator: '=', value: 'api' }
+    const rec = { added: [ai, other], removed: [human], variables: [] }
+    // the person took the AI's namespace = web off: the filter the AI took out stays out, and the other AI filter still goes
+    expect(undoOf(rec, screen({ filters: [other] }))).toEqual({ write: { filters: [] }, kept: 1 })
+    // both still there: both go, the person's filter comes back
+    expect(undoOf(rec, screen({ filters: [ai, other] }))).toEqual({ write: { filters: [human] }, kept: 0 })
+    // the eight at most hold on the way back: with a base filter counted, the filter does not return
+    const seven = Array.from({ length: ADHOC_MAX - 1 }, (_, i) => ({ key: `k${i}`, operator: '=', value: 'v' }))
+    const base = [{ key: 'b', operator: '=', value: 'v' }]
+    expect(undoOf({ added: [ai], removed: [human], variables: [] }, screen({ filters: [ai, ...seven], base })).write?.filters).toEqual(seven)
+    expect(undoOf({ added: [ai], removed: [human], variables: [] }, screen({ filters: [ai, ...seven] })).write?.filters).toEqual([...seven, human])
+  })
+
+  it('a large view is cut in linear time, picked values count in the size, and the request fits', () => {
+    const bigOf = (n: number): VariableTarget[] => Array.from({ length: n }, (_, v) => ({ name: `v${v}`, label: `l${v}`, value: [], fallback: [], options: Array.from({ length: 200 }, (_, i) => `${'x'.repeat(240)}-${v}-${i}`.slice(0, 250)) }))
+    const big = bigOf(20)
+    // linear: four times the variables take about four times as long, whatever the machine's speed (the best of five, after one warm-up)
+    const timeOf = (n: number): number => {
+      const targets = bigOf(n)
+      viewBody({ text: 'x', screen: screen({ targets }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+      let best = Infinity
+      for (let run = 0; run < 5; run++) {
+        const t0 = performance.now()
+        viewBody({ text: 'x', screen: screen({ targets }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+        best = Math.min(best, performance.now() - t0)
+      }
+      return best
+    }
+    const t10 = timeOf(10)
+    const t40 = timeOf(40)
+    console.info(`viewBody 10 variables: ${t10.toFixed(1)} ms, 40 variables: ${t40.toFixed(1)} ms`)
+    expect(t40 / Math.max(t10, 0.05)).toBeLessThan(8)
+    expect(t40).toBeLessThan(2000)
+    const body = viewBody({ text: 'x', screen: screen({ targets: big }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+    expect(JSON.stringify(body).length).toBeLessThan(60_000)
+    const picked: VariableTarget[] = [{ name: 'm', label: 'm', options: [], fallback: [], value: Array.from({ length: 200 }, (_, i) => `${'y'.repeat(250)}${i}`.slice(0, 256)) }]
+    expect(JSON.stringify(viewBody({ text: 'x', screen: screen({ targets: picked }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })).length).toBeLessThan(60_000)
+  })
+
+  it('records and undoes by what is still the AI\'s (the pure rule)', () => {
+    const s = screen({ filters: [{ key: 'namespace', operator: '=', value: 'api' }] })
+    const rec = { added: [{ key: 'namespace', operator: '=', value: 'api' }], removed: [{ key: 'namespace', operator: '!=', value: 'api' }], variables: [] }
+    expect(undoOf(rec, s)).toEqual({ write: { filters: [{ key: 'namespace', operator: '!=', value: 'api' }] }, kept: 0 })
+    // the person took the AI's filter off: nothing is left to undo, and nothing of the AI's comes back
+    expect(undoOf(rec, screen())).toEqual({ write: null, kept: 1 })
+  })
+})
+
+describe('the wiring', () => {
+  const dir = new URL('../', import.meta.url)
+  const page = readFileSync(new URL('DashboardViewPage.tsx', dir), 'utf8')
+  const actions = readFileSync(new URL('ai/viewActions.ts', dir), 'utf8')
+  const hook = readFileSync(new URL('ai/useViewActions.ts', dir), 'utf8')
+
+  it('the AI writes the filters and the variables through the functions a value menu uses, and only on the view, not while editing', () => {
+    // (the one write per answer and per undo is held on the mounted page: viewRouter.test.ts)
+    expect(page).toMatch(/viewAi\.explain && resolved && !editing && !preview/)
+    expect(actions).toMatch(/setFilter\(filters, f, true, screen\.base\)/)
+    // the answer's filters and the undo's restoring of a taken-out filter: both go through setFilter, never around it
+    expect(actions.match(/setFilter\(/g)).toHaveLength(2)
+  })
+
+  it('a press is one request that nothing but the person starts, and no value goes to the floating chat from here', () => {
+    expect(hook.match(/client\.post/g)).toHaveLength(1)
+    expect(hook).not.toMatch(/useEffect/)
+    expect(hook).not.toMatch(/useAIContext|setContext|layer/)
+  })
+})
+
+// ---- one press, applied at once, and one undo --------------------------------------------------------------------------
+
+const tick = () => new Promise((r) => setTimeout(r, 0))
+
+function page() {
+  const state = { filters: [] as AdhocFilter[], picked: { ns: ['web'], env: ['prod'] } as Record<string, string[]>, writes: 0 }
+  const input: ViewActionsInput = {
+    cluster: 'c1', dashboardId: 'd1', time: { from: 'now-1h', to: 'now' },
+    get screen() {
+      return screen({ filters: state.filters, targets: targets.map((t) => ({ ...t, value: state.picked[t.name] })) })
+    },
+    apply: (write) => {
+      if (write.filters) state.filters = write.filters
+      for (const [name, values] of Object.entries(write.variables ?? {})) state.picked[name] = values
+      state.writes += 1
+    },
+  } as ViewActionsInput
+  return { state, input }
+}
+
+beforeEach(() => {
+  fakeUnmount()
+  post.mockReset()
+})
+
+describe('a press and its undo', () => {
+  it('asks nothing until it is run, then applies the checked actions at once and one undo puts the filters and the variable back', async () => {
+    const { state, input } = page()
+    post.mockResolvedValue({ data: { say: 'ok', actions: [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }, { id: 'set_variable', args: { name: 'env', value: 'dev' } }], dropped: [] } })
+    const first = fakeRender(() => useViewActions(input))
+    await tick()
+    expect(post).not.toHaveBeenCalled()
+    await first.run('only api in dev')
+    expect(post).toHaveBeenCalledTimes(1)
+    const [path, body, config] = post.mock.calls[0]
+    expect(path).toBe('/ai/screen-assist')
+    expect(config.headers).toEqual({ 'X-Cluster-Name': 'c1' })
+    expect(body.task).toBe('adjust_view')
+    expect(state.filters).toEqual([{ key: 'namespace', operator: '=', value: 'api' }])
+    expect(state.picked.env).toEqual(['dev'])
+    const done = fakeRender(() => useViewActions(input))
+    expect(done.changes.map((c) => c.kind)).toEqual(['filter', 'variable'])
+    done.undo()
+    expect(state.filters).toEqual([])
+    expect(state.picked.env).toEqual(['prod'])
+    expect(state.picked.ns).toEqual(['web'])
+    expect(fakeRender(() => useViewActions(input)).changes).toEqual([])
+  })
+
+  it('a second press keeps the first "before": one undo goes back to the view before the AI touched it', async () => {
+    const { state, input } = page()
+    const hook = fakeRender(() => useViewActions(input))
+    post.mockResolvedValueOnce({ data: { say: 'a', actions: [{ id: 'set_variable', args: { name: 'env', value: 'dev' } }, { id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }], dropped: [] } })
+    await hook.run('one')
+    post.mockResolvedValueOnce({ data: { say: 'b', actions: [{ id: 'set_variable', args: { name: 'env', value: 'prod' } }, { id: 'add_filter', args: { key: 'namespace', op: '!=', value: 'web' } }], dropped: [] } })
+    await fakeRender(() => useViewActions(input)).run('two')
+    expect(state.filters).toHaveLength(2)
+    fakeRender(() => useViewActions(input)).undo()
+    expect(state.filters).toEqual([])
+    expect(state.picked.env).toEqual(['prod'])
+  })
+
+  it('an answer is one write, and so is its undo; the model\'s sentence and the tokens are kept for the screen', async () => {
+    const { state, input } = page()
+    post.mockResolvedValueOnce({ data: { say: 'Only api, in dev.', model: 'm', usage: { total_tokens: 5 }, actions: [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }, { id: 'set_variable', args: { name: 'env', value: 'dev' } }, { id: 'set_variable', args: { name: 'ns', value: 'api' } }], dropped: [] } })
+    await fakeRender(() => useViewActions(input)).run('x')
+    expect(state.writes).toBe(1)
+    const done = fakeRender(() => useViewActions(input))
+    expect(done.say).toBe('Only api, in dev.')
+    expect(done.model).toBe('m')
+    expect(done.usage).toEqual({ total_tokens: 5 })
+    done.undo()
+    expect(state.writes).toBe(2)
+  })
+
+  it('an undo leaves what the person changed after the AI: only entries still as the AI left them go back, and it says how many stayed', async () => {
+    const { state, input } = page()
+    post.mockResolvedValueOnce({ data: { say: 'ok', actions: [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }, { id: 'set_variable', args: { name: 'env', value: 'dev' } }, { id: 'set_variable', args: { name: 'ns', value: 'api' } }], dropped: [] } })
+    await fakeRender(() => useViewActions(input)).run('x')
+    // by hand: another filter in, env to dev -> qa
+    state.filters = [...state.filters, { key: 'pod', operator: '=', value: 'x' }]
+    state.picked.env = ['qa']
+    const before = fakeRender(() => useViewActions(input))
+    // the list shows what is still the AI's: the filter and ns, not env
+    expect(before.changes.map((c) => (c.kind === 'filter' ? `f:${c.key}` : `v:${c.name}`))).toEqual(['f:namespace', 'v:ns'])
+    before.undo()
+    expect(state.filters).toEqual([{ key: 'pod', operator: '=', value: 'x' }])
+    expect(state.picked).toEqual({ ns: ['web'], env: ['qa'] })
+    expect(fakeRender(() => useViewActions(input)).kept).toBe(1)
+  })
+
+  it('a variable the person changed while the answer was awaited is not overwritten, and is counted', async () => {
+    const { state, input } = page()
+    let release: (v: unknown) => void = () => {}
+    post.mockReturnValueOnce(new Promise((r) => { release = r }))
+    const run = fakeRender(() => useViewActions(input)).run('x')
+    state.picked.env = ['qa']
+    release({ data: { say: 'ok', actions: [{ id: 'set_variable', args: { name: 'env', value: 'dev' } }, { id: 'set_variable', args: { name: 'ns', value: 'api' } }], dropped: [] } })
+    await run
+    expect(state.picked).toEqual({ ns: ['api'], env: ['qa'] })
+    expect(fakeRender(() => useViewActions(input)).refused).toBe(1)
+  })
+
+  it('an action the screen refuses again, or one the server dropped, changes nothing and is counted', async () => {
+    const { state, input } = page()
+    post.mockResolvedValue({ data: { say: 'x', actions: [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'nowhere' } }], dropped: [{ id: 'set_variable', reason: 'value_not_listed' }] } })
+    await fakeRender(() => useViewActions(input)).run('x')
+    const done = fakeRender(() => useViewActions(input))
+    expect(state.writes).toBe(0)
+    expect(done.refused).toBe(2)
+    expect(done.changes).toEqual([])
+  })
+
+  it('an answer that is no readable object changes nothing, and a failed request says why', async () => {
+    const { state, input } = page()
+    post.mockResolvedValueOnce({ data: { say: '', actions: [], dropped: [], invalid: true } })
+    await fakeRender(() => useViewActions(input)).run('x')
+    expect(fakeRender(() => useViewActions(input)).unreadable).toBe(true)
+    post.mockRejectedValueOnce({ response: { data: { detail: 'permission required' } } })
+    await fakeRender(() => useViewActions(input)).run('y')
+    expect(fakeRender(() => useViewActions(input)).failure).toBe('permission required')
+    expect(state.writes).toBe(0)
+  })
+})
+
+describe('an undo with a filter of several values in the view', () => {
+  it('leaves a multi-value filter alone and takes off only the one the AI added', () => {
+    const several: AdhocFilter = { key: 'pod', operator: '=|', value: 'a', values: ['a', 'b'] }
+    const sameButOne: AdhocFilter = { key: 'pod', operator: '=|', value: 'a', values: ['a', 'c'] }
+    const first = applyViewActions(screen({ filters: [several] }), [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: cases.view.variables[0].options[0] } }])
+    const rec = mergeRecord(NO_RECORD, first)
+    const now = screen({ filters: first.filters })
+    const out = undoOf(rec, now)
+    expect(first.filters).toContainEqual(several)
+    expect(out.write?.filters ?? first.filters).toEqual([several])
+    // two filters that differ only in their values are not taken for one another
+    expect(undoOf(mergeRecord(NO_RECORD, { added: [several], removed: [], variables: [] }), screen({ filters: [sameButOne] })).kept).toBe(1)
+  })
+})

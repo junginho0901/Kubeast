@@ -8,7 +8,9 @@ import { AIMarkdown } from '@/components/AIMarkdown'
 import { InvestigationResultView } from '@/components/InvestigationResultView'
 import { ModalFrame } from '@/components/ModalFrame'
 import { ExternalHttpLink } from '@/components/ExternalHttpLink'
+import { ExploreLinksOf } from '@/components/ChatExploreLinks'
 import { modalButton } from '@/components/modalStyles'
+import { ChatAnswerClusterContext } from '@/contexts/ChatAnswerClusterContext'
 import { formatWhen } from '@/pages/admin/accessRequestFormat'
 import { duration, severityClass, skipReason, statusClass } from '@/utils/investigationFormat'
 import { reportLayer } from '@/utils/investigationResult'
@@ -58,6 +60,8 @@ export default function InvestigationReportModal({ id, load, onClose }: {
         </div>
       )}
       {data && (
+        // the object links of the report name objects of the cluster it was made for
+        <ChatAnswerClusterContext.Provider value={data.cluster || null}>
         <div className="space-y-5">
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-400" data-testid="investigation-meta">
             <span>{tr('investigations.meta.status', 'Status')}: <span className={`rounded-full border px-1.5 py-0.5 ${statusClass[data.status] ?? ''}`}>{tr(`investigations.status.${data.status}`, data.status)}</span></span>
@@ -82,7 +86,7 @@ export default function InvestigationReportModal({ id, load, onClose }: {
             <section>
               <h3 className="mb-2 text-xs font-semibold text-slate-400">{tr('investigations.section.report', 'Report')}</h3>
               <div className="prose prose-invert prose-sm max-w-none border-t border-hairline pt-3" data-testid="investigation-report">
-                <AIMarkdown>{data.report}</AIMarkdown>
+                <AIMarkdown objectLinks>{data.report}</AIMarkdown>
               </div>
             </section>
           )}
@@ -138,7 +142,10 @@ export default function InvestigationReportModal({ id, load, onClose }: {
                     <tr key={i} className="border-t border-hairline">
                       <td className="px-2 py-1 font-mono text-slate-400" data-testid="investigation-call-number">#{i + 1}</td>
                       <td className="px-2 py-1 text-slate-500">{c.step}</td>
-                      <td className="px-2 py-1 font-mono text-slate-200">{c.tool}</td>
+                      <td className="px-2 py-1 font-mono text-slate-200">
+                        {c.tool}
+                        <ExploreLinksOf call={c} compact />
+                      </td>
                       <td className="px-2 py-1 font-mono text-slate-400"><span className="block max-w-[420px] truncate" title={JSON.stringify(c.args)}>{JSON.stringify(c.args)}</span></td>
                       <td className={`px-2 py-1 text-right whitespace-nowrap ${c.error ? 'text-red-300' : 'text-slate-400'}`} title={c.error || undefined}>
                         {c.error ? tr('investigations.tool.error', 'refused') : tr('investigations.tool.chars', '{{n}} chars', { n: c.result_chars ?? 0 })}
@@ -151,6 +158,7 @@ export default function InvestigationReportModal({ id, load, onClose }: {
             )}
           </section>
         </div>
+        </ChatAnswerClusterContext.Provider>
       )}
     </ModalFrame>
   )

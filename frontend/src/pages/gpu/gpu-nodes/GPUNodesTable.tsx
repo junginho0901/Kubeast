@@ -138,7 +138,7 @@ export default function GPUNodesTable({
           <AdaptiveTableFillerRows count={rowsPerPage - pagedNodes.length} columnCount={8} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedNodes.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setCurrentPage(() => p)} />
+      <ListPager columnsId="gpu/nodes" currentPage={currentPage} totalPages={totalPages} total={sortedNodes.length} rowsPerPage={rowsPerPage} onPageChange={(p) => setCurrentPage(() => p)} />
     </div>
   )
 }

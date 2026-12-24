@@ -26,6 +26,8 @@ type Request struct {
 	Forward      bool
 	// HiddenNamespace is left out of a search across namespaces.
 	HiddenNamespace string
+	// Namespaces, with Namespace empty: the search reads these namespaces only (Config.scopeIn).
+	Namespaces []string
 }
 
 // MaxTextLength caps the search text.

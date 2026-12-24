@@ -126,7 +126,7 @@ func (h *Handler) auditSessionEnd(ctx context.Context, r *http.Request, targetTy
 	if code == "" && drain.Ended(ctx) {
 		code, why = drain.Code, "connection closed: server shutting down"
 	}
-	if code == "" && probe.IsLeaving(ctx) && (stream == "exec" || stream == "node-shell") {
+	if code == "" && probe.IsLeaving(ctx) && (stream == "exec" || stream == "node-shell" || stream == "attach" || stream == "pod-debug") {
 		code, why = probe.ShutdownReason, "connection closed: server shutting down"
 	}
 	if code == "" && stream == "node-shell" && errors.Is(context.Cause(ctx), nodeshells.ErrHeartbeatLost) {

@@ -91,7 +91,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: postgres:18.7-alpine3.24
+          value: postgres:18.7-alpine3.25
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: PGDATA, value: /var/lib/postgresql/data/pgdata}

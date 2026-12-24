@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 
 // Colour modes (DESIGN.md "Colour modes"): the Account page's Color mode puts default (deep navy), dark (grey) or
-// light (off-white) or contrast (near-black on white, 7:1) on <html data-color-mode>, keeps the choice in localStorage under kubeast.colorMode and sets it
+// light (off-white) on <html data-color-mode>, keeps the choice in localStorage under kubeast.colorMode and sets it
 // again before the first paint after a reload. Text on a surface (ink) follows the mode; white text on the sky stays
 // white; the sign-in page keeps the default navy in every mode.
 
 const KEY = 'kubeast.colorMode'
-const PAGE_BG = { default: 'rgb(13, 17, 25)', dark: 'rgb(20, 20, 20)', light: 'rgb(245, 247, 248)', contrast: 'rgb(255, 255, 255)' }
+const PAGE_BG = { default: 'rgb(13, 17, 25)', dark: 'rgb(20, 20, 20)', light: 'rgb(245, 247, 248)', hc: 'rgb(0, 0, 0)' }
 
 const htmlMode = (page: Page) => page.evaluate(() => document.documentElement.dataset.colorMode ?? null)
 const htmlBg = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
@@ -36,20 +36,16 @@ test.describe('Color mode', () => {
     await expect.poll(() => htmlBg(page)).toBe(PAGE_BG.light)
     await expect(page.getByTestId('color-mode-light')).toHaveAttribute('aria-checked', 'true')
 
-    await page.getByTestId('color-mode-contrast').click()
-    expect(await htmlMode(page)).toBe('contrast')
-    expect(await stored(page)).toBe('contrast')
-    await expect(page.getByTestId('color-mode-contrast')).toHaveAttribute('aria-checked', 'true')
-    await page.reload()
-    // set by public/color-mode.js before the app runs
-    expect(await htmlMode(page)).toBe('contrast')
-    await expect.poll(() => htmlBg(page)).toBe(PAGE_BG.contrast)
-    await expect(page.getByTestId('color-mode-contrast')).toHaveAttribute('aria-checked', 'true')
-
     await page.getByTestId('color-mode-default').click()
     expect(await htmlMode(page)).toBeNull()
-    expect(await stored(page)).toBeNull()
+    // Default is a choice too (stored), so a system asking for more contrast does not override it
+    expect(await stored(page)).toBe('default')
     await expect.poll(() => htmlBg(page)).toBe(PAGE_BG.default)
+
+    await page.getByTestId('color-mode-hc').click()
+    expect(await htmlMode(page)).toBe('hc')
+    expect(await stored(page)).toBe('hc')
+    await expect.poll(() => htmlBg(page)).toBe(PAGE_BG.hc)
   })
 
   test('text on a surface follows the mode, white on the sky stays white', async ({ page }) => {
@@ -61,17 +57,13 @@ test.describe('Color mode', () => {
     await expect.poll(() => colorOf(page, '[data-testid="color-mode-light"]')).toBe('rgb(255, 255, 255)')
     await page.getByTestId('color-mode-dark').click()
     await expect.poll(() => colorOf(page, 'main h1')).toBe('rgb(255, 255, 255)')
-    await page.getByTestId('color-mode-contrast').click()
-    // near-black on white, and the selected mode's text stays white on its sky
-    await expect.poll(() => colorOf(page, 'main h1')).toBe('rgb(1, 4, 9)')
-    await expect.poll(() => colorOf(page, '[data-testid="color-mode-contrast"]')).toBe('rgb(255, 255, 255)')
     await page.getByTestId('color-mode-default').click()
     await expect.poll(() => colorOf(page, 'main h1')).toBe('rgb(255, 255, 255)')
   })
 
   test('the sign-in page keeps the default navy in every mode', async ({ browser }) => {
     const cardBg: Record<string, string> = {}
-    for (const mode of ['default', 'dark', 'light', 'contrast']) {
+    for (const mode of ['default', 'dark', 'light', 'hc']) {
       const ctx = await browser.newContext()
       if (mode !== 'default') await ctx.addInitScript(([k, m]) => localStorage.setItem(k, m), [KEY, mode])
       const page = await ctx.newPage()
@@ -86,7 +78,20 @@ test.describe('Color mode', () => {
     }
     expect(cardBg.dark).toBe(cardBg.default)
     expect(cardBg.light).toBe(cardBg.default)
-    expect(cardBg.contrast).toBe(cardBg.default)
+    expect(cardBg.hc).toBe(cardBg.default)
+  })
+
+  test('with nothing chosen the system asking for more contrast gives High contrast, a choice still wins', async ({ browser }) => {
+    const ctx = await browser.newContext({ contrast: 'more' })
+    const page = await ctx.newPage()
+    await page.goto('/login')
+    await expect(page.locator('input[autocomplete="email"]').first()).toBeVisible()
+    expect(await htmlMode(page)).toBe('hc')
+    await page.evaluate((k) => localStorage.setItem(k, 'default'), KEY)
+    await page.reload()
+    await expect(page.locator('input[autocomplete="email"]').first()).toBeVisible()
+    expect(await htmlMode(page)).toBeNull()
+    await ctx.close()
   })
 
   test('the app sets the stored mode when public/color-mode.js did not run', async ({ browser }) => {

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { kitOn } from './kit-flag'
 
 // A pod that does not exist: the chat used to try the name in other namespaces and with other tools until
 // it gave up. Now the first miss comes back as not_found with similar names and the prompt says to search
@@ -39,6 +40,7 @@ async function ask(page: Page, made: string[]): Promise<{ reply: string; toolCal
 }
 
 test.describe('AI chat on a pod that does not exist', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test.setTimeout(8 * 60 * 1000)
 
   test('stops after a few tool calls and says the pod was not found', async ({ page }) => {

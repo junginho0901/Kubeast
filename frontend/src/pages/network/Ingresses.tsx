@@ -24,7 +24,7 @@ import {
 import { applyIngressWatchEvent } from './ingresses/ingressWatchNormalize'
 import { IngressFilters } from './ingresses/IngressFilters'
 import { IngressTable } from './ingresses/IngressTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -37,7 +37,7 @@ export default function Ingresses() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -50,6 +50,7 @@ export default function Ingresses() {
   })
 
   const { data: ingresses, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['network', 'ingresses', selectedNamespace],
     queryFn: rowsFirst(() => (
       selectedNamespace === 'all'
@@ -149,7 +150,7 @@ export default function Ingresses() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -163,7 +164,7 @@ export default function Ingresses() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(ingresses)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = ingresses.length
     const noAddress = ingresses.filter((i) => !i.addresses || i.addresses.length === 0).length
     const prefix = noAddress > 0 ? '⚠️ ' : ''
@@ -171,7 +172,7 @@ export default function Ingresses() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} Ingress: ${total}${noAddress ? ` (address unassigned ${noAddress})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total, no_address: noAddress },
         ...summarizeList(pagedIngresses as unknown as Record<string, unknown>[], {
           total: sortedIngresses.length,
@@ -190,7 +191,7 @@ export default function Ingresses() {
         }),
       },
     }
-  }, [ingresses, pagedIngresses, sortedIngresses.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [ingresses, pagedIngresses, sortedIngresses.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -225,7 +226,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('ingressesPage.title', 'Ingresses')}</h1>
@@ -262,6 +263,7 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('ingressesPage.searchPlaceholder', 'Search ingresses by name, namespace, class, host, backend, address or rule...')}
         allNamespacesLabel={tr('ingressesPage.allNamespaces', 'All namespaces')}

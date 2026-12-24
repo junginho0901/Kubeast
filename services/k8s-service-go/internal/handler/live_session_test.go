@@ -53,7 +53,7 @@ func bridgeHeld(t *testing.T, fake *fakeExecutor, lang string) (*websocket.Conn,
 		defer conn.Close()
 		held, end := context.WithCancelCause(context.Background())
 		endCh <- end
-		done <- streamShell(held, conn, readFrames(held, conn), &rest.Config{}, &url.URL{Path: "/x"}, nil, lang)
+		done <- streamShell(held, conn, readFrames(held, conn), &rest.Config{}, &url.URL{Path: "/x"}, nil, lang, shellFull)
 	}))
 	t.Cleanup(srv.Close)
 	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
@@ -128,7 +128,7 @@ func TestACanceledTerminalContextStaysACancel(t *testing.T) {
 		held, cancel := context.WithCancel(context.Background())
 		end = cancel
 		close(ready)
-		done <- streamShell(held, conn, readFrames(held, conn), &rest.Config{}, &url.URL{Path: "/x"}, nil, "")
+		done <- streamShell(held, conn, readFrames(held, conn), &rest.Config{}, &url.URL{Path: "/x"}, nil, "", shellFull)
 	}))
 	defer srv.Close()
 	c, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)

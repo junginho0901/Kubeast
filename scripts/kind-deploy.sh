@@ -51,6 +51,7 @@ IMAGES=(
   "ai-service:services/ai-service:"
   "frontend:frontend:"
   "model-config-controller-go:services/model-config-controller-go:"
+  "dashboards-service:services:dashboards-service-go/Dockerfile"
 )
 for entry in "${IMAGES[@]}"; do
   IFS=':' read -r name ctx dockerfile <<< "$entry"
@@ -92,9 +93,31 @@ kubectl apply -f "$ROOT/deploy/kind/fixtures.yaml" >/dev/null
 
 # 5. Install or upgrade from the chart. --wait fails loudly when a pod never becomes ready.
 echo "═══ helm upgrade --install ${RELEASE} (${NAMESPACE}) ═══"
+generations='{range .items[*]}{.metadata.name}{" "}{.metadata.generation}{" "}{.spec.template.spec.containers[*].image}{"\n"}{end}'
+before=$(kubectl -n "$NAMESPACE" get deploy -o jsonpath="$generations")
 helm upgrade --install "$RELEASE" "$ROOT/helm/kubeast" -n "$NAMESPACE" --create-namespace \
   -f "$VALUES" $( [[ -f "$LOCAL_VALUES" ]] && printf -- '-f %q' "$LOCAL_VALUES" ) \
   --set global.imageTag="$IMAGE_TAG" --wait --timeout 10m
+
+# 6. A rebuilt image keeps its tag, so a pod helm left in place still runs the old build: restart each Deployment on a kubeast image
+# that already existed and whose generation helm did not move (helm rolled the others, and a first install has none to restart).
+after=$(kubectl -n "$NAMESPACE" get deploy -o jsonpath="$generations")
+restarted=()
+while read -r deploy gen images; do
+  [[ $'\n'"$before" == *$'\n'"${deploy} ${gen} "* ]] || continue
+  for img in $images; do
+    if [[ "$img" == kubeast/*":${IMAGE_TAG}" ]]; then
+      kubectl -n "$NAMESPACE" rollout restart "deploy/${deploy}" >/dev/null
+      restarted+=("$deploy")
+      break
+    fi
+  done
+done <<EOF
+$after
+EOF
+for deploy in ${restarted[@]+"${restarted[@]}"}; do
+  kubectl -n "$NAMESPACE" rollout status "deploy/${deploy}" --timeout 10m
+done
 
 echo "═══ Done ═══"
 echo "  URL:   http://localhost:${KIND_HOST_PORT}"

@@ -14,6 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/drarow"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // ========== DeviceClasses (cluster-scoped) ==========
@@ -62,7 +63,7 @@ func (s *Service) DescribeDeviceClass(ctx context.Context, name string) (map[str
 
 	// the claims whose requests ask for this class, read here so the drawer does not list every claim itself
 	if claims, err := s.draClaims(ctx); err != nil {
-		result["used_by_error"] = err.Error()
+		result["used_by_error"] = response.Public(err)
 	} else {
 		result["used_by"] = drarow.UsedBy(name, claims)
 	}
@@ -152,7 +153,7 @@ func (s *Service) DescribeResourceClaim(ctx context.Context, namespace, name str
 		}
 	})
 	if err != nil {
-		result["using_pods_error"] = err.Error()
+		result["using_pods_error"] = response.Public(err)
 	} else {
 		result["using_pods"] = using
 	}
@@ -231,7 +232,7 @@ func (s *Service) DescribeResourceClaimTemplate(ctx context.Context, namespace, 
 		}
 	})
 	if err != nil {
-		result["related_claims_error"] = err.Error()
+		result["related_claims_error"] = response.Public(err)
 	} else {
 		result["related_claims"] = related
 	}

@@ -1,0 +1,39 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ChevronRight } from 'lucide-react'
+import type { GraphPath as Path, PathStep } from './graphPath'
+
+const MAX_SHOWN = 4
+
+// The path of the object the drawer shows, one line above the graph: its group, then its owners down to it. A step
+// opens that object's drawer; a path of more than MAX_SHOWN steps folds its middle into one button.
+export function PathBar({ path, onOpen }: { path: Path; onOpen: (step: PathStep) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const { steps } = path
+  const fold = !open && steps.length > MAX_SHOWN
+  const shown: (PathStep | null)[] = fold ? [steps[0], null, ...steps.slice(-2)] : steps
+  const sep = <ChevronRight className="h-3 w-3 shrink-0 text-slate-500" aria-hidden="true" />
+  return (
+    <nav aria-label={t('resourceGraph.path', 'Path')} className="shrink-0 flex flex-wrap items-center gap-1 border-b border-hairline bg-slate-800 px-5 py-1.5 text-xs text-slate-300" data-testid="graph-path">
+      {path.group && (
+        <>
+          <span className="text-slate-400" data-testid="graph-path-group">{t(`resourceGraph.groupBy.${path.group.by}`, path.group.by)}: {path.group.value}</span>
+          {sep}
+        </>
+      )}
+      {shown.map((s, i) => (
+        <span key={s ? `${s.kind}/${s.name}` : 'fold'} className="flex items-center gap-1 min-w-0">
+          {i > 0 && sep}
+          {s ? (
+            <button type="button" onClick={() => onOpen(s)} aria-current={i === shown.length - 1 ? 'location' : undefined} className="max-w-[16rem] truncate rounded px-1 py-0.5 hover:bg-slate-700 hover:text-ink aria-[current]:font-medium aria-[current]:text-ink" title={`${s.kind} ${s.name}`}>
+              <span className="text-slate-400">{s.kind}</span> {s.name}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setOpen(true)} className="rounded px-1 py-0.5 hover:bg-slate-700" aria-label={t('resourceGraph.pathMore', { defaultValue: '{{n}} more', n: steps.length - 3 })} data-testid="graph-path-fold">…</button>
+          )}
+        </span>
+      ))}
+    </nav>
+  )
+}

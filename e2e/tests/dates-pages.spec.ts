@@ -76,7 +76,7 @@ test.describe('Dates and pages', () => {
       const rows = page.locator('main tbody').first().locator('tr')
       await expect(rows.first()).toBeVisible({ timeout: 15_000 })
       await page.getByTestId('page-size-select').click()
-      await page.getByRole('button', { name: /^25$/ }).click()
+      await page.getByRole('option', { name: /^25$/ }).click()
       const total = Number(kubectl('get replicasets -A --no-headers | wc -l'))
       await expect(rows).toHaveCount(Math.min(25, total))
       // another list, after a reload: the same choice

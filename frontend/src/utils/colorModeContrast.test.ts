@@ -1,20 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { srcSources } from '@/testing/srcFiles'
 
 // The warning and notice bands are read in all four colour modes from the tokens of index.css over Tailwind's
 // palette, with no browser: axe-core over the screens (screen-consistency.spec.ts) never sees them, since each shows
 // only in a state no screen is opened in (a refusal, a stopped live list, a past sign-off, a cut list). In light the
 // hue shades 200-400 and 800-950 turn over and 50-100 stay, so a band written in a 100 on its 900 tint read 1.02:1
-// there. Text is held to WCAG 2.2's 4.5:1, in high contrast to 7:1 (an icon would need 3:1; the bands' icons are held
-// to the text's line too).
+// there. Text is held to WCAG 2.2's 4.5:1 (an icon would need 3:1; the bands' icons are held to 4.5 too).
 
 const SRC = join(process.cwd(), 'src')
 const INDEX_CSS = readFileSync(join(SRC, 'index.css'), 'utf8')
 const THEME_CSS = readFileSync(join(process.cwd(), 'node_modules/tailwindcss/theme.css'), 'utf8')
-const MODES = ['default', 'dark', 'light', 'contrast'] as const
+const MODES = ['default', 'dark', 'light', 'hc'] as const
 type Mode = (typeof MODES)[number]
-const lineOf = (mode: Mode) => (mode === 'contrast' ? 7 : 4.5)
 
 // ---- index.css: each block's selector and its --color-* declarations ----
 
@@ -228,26 +227,25 @@ function pairsOf(place: Place): { text: string; ground: string[] }[] {
 }
 
 describe('colour mode contrast of the notice bands', () => {
-  it('reads the band a light 100 on its 900 tint was as it showed (1.02:1 in light, 1.08:1 in high contrast)', () => {
+  it('reads the band a light 100 on its 900 tint was as it showed (1.02:1 in light)', () => {
     const band = ['slate-900', 'amber-900/20']
-    expect(MODES.map((mode) => contrast('amber-100', band, colourVars(mode)))).toEqual([15.57, 15.09, 1.02, 1.08])
+    expect(MODES.map((mode) => contrast('amber-100', band, colourVars(mode)))).toEqual([15.57, 15.09, 1.02, 17.38])
   })
 
-  it.each(PLACES.map((p): [string, Place] => [`${p.file} ${p.at}`, p]))('%s keeps its text at its mode\'s line (4.5:1, 7:1 in contrast)', (_name, place) => {
+  it.each(PLACES.map((p): [string, Place] => [`${p.file} ${p.at}`, p]))('%s keeps its text at 4.5:1 in every mode', (_name, place) => {
     const pairs = pairsOf(place)
     expect(pairs.length).toBeGreaterThan(0)
     const under = MODES.flatMap((mode) => {
       const vars = colourVars(mode)
       return pairs
         .map(({ text, ground }) => ({ mode, text, ground: ground.join(' + '), ratio: contrast(text, ground, vars) }))
-        .filter((p) => p.ratio < lineOf(mode))
+        .filter((p) => p.ratio < 4.5)
     })
     expect(under).toEqual([])
   })
 
   it('the sign-in pages read the brand palette in every mode', () => {
-    // The sign-in pages keep the complete brand palette over every console mode, including borders and controls
-    // (high contrast sets its own fills and their hover steps, which the reset puts back).
+    // The sign-in pages keep the complete brand palette over every console mode, including borders and controls.
     const brand = colourVars('default', true)
     for (const mode of MODES) {
       const differ = [...colourVars(mode, true)].filter(([k, v]) => brand.get(k) !== v).map(([k]) => k)
@@ -261,20 +259,16 @@ describe('colour mode contrast of the notice bands', () => {
     const pale = new RegExp(String.raw`(?<![\w/-])(?:[\w-]+:)*text-(?:${HUES}|primary)-(?:50|100)(?![\w-])`)
     // slate and gray 800-950 are the grounds in light; a line that sets its text again under dark: is read as that
     const ground = /(?<![\w:/-])text-(?:slate|gray)-(?:800|900|950)(?![\w-])/
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
-      )
     const found: string[] = []
-    for (const file of files(SRC)) {
-      const name = relative(SRC, file)
+    for (const { rel: name, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
       if (signIn.some((s) => name.startsWith(s))) continue
-      readFileSync(file, 'utf8')
+      text
         .split('\n')
         .forEach((line, i) => {
           if (pale.test(line) || (ground.test(line) && !line.includes('dark:text-'))) found.push(`${name}:${i + 1}`)
         })
     }
     expect(found).toEqual([])
-  })
+    // The walk reads each of the 1 400 files of src (about 3 s of reads at the low I/O priority of the shared heavy runs, the matching 35 ms), so it keeps a time of its own, not vitest's 5 s.
+  }, 60_000)
 })

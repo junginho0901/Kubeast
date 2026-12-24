@@ -1,0 +1,537 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
+
+import CustomDropdown from '@/components/CustomDropdown'
+import SuggestInput from '@/components/SuggestInput'
+import { useCluster } from '@/contexts/ClusterContext'
+import { useAIContext } from '@/hooks/useAIContext'
+import { isImeKey } from '@/utils/ime'
+import { useObsSources } from '@/hooks/useObsSources'
+import { classifyReadFailure } from '@/utils/aiContext/readFailure'
+import '../strings'
+import { profileApi, type ProfileFilter, type ProfileSeriesAnswer } from '../api'
+import { inputClass } from '../edit/formText'
+import { dashboardQueries } from '../queries'
+import { resolveRange } from '../timeRange'
+import FlameView from './FlameView'
+import RangeStrip from './RangeStrip'
+import { readProfilesAddress, writeProfilesAddress } from './address'
+import { profileFailure } from './failure'
+import { profilesLayer } from './layer'
+import { runWindows } from './runWindows'
+import { isSkippedTime, useShownZone, useZoneField, zoneLabel } from '../zoneTime'
+import { withLabelValue } from './split'
+import { FieldSelect, Toggle } from '../edit/controls'
+import { deleteFilterPreset, FILTER_PRESET_NAME_MAX, readFilterPresets, saveFilterPreset, type FilterPreset } from './filterPresets'
+import {
+  changedFunctions, diffTrees, functionRows, groupTree, invertTree, labelDraft, labelPairs, labelsWith, priorRange, rangeParams, sandwichOf, treeOfRender, typeParts, unitText, percent,
+  type RenderAnswer,
+} from './model'
+
+const DEFAULT_RANGE = { from: 'now-1h', to: 'now' }
+// the label lists are read after the person stops typing for this long, and kept this long
+export const LABEL_DEBOUNCE_MS = 250
+export const LABEL_STALE_MS = 60_000
+const READ_STALE_MS = 60_000
+
+type View = 'table' | 'flame' | 'both'
+
+/** `value` after it has stood still for `ms`: what a read of a typed word waits for. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setV(value), ms)
+    return () => window.clearTimeout(timer)
+  }, [value, ms])
+  return v
+}
+
+interface Applied {
+  nowMs: number
+  filter: ProfileFilter
+  a: { fromMs: number; toMs: number }
+  b: { fromMs: number; toMs: number } | null
+  // the second profile of a comparison of two values of one label (b is then the first range again); unset: the second range's
+  bFilter?: ProfileFilter
+  // the label and the two values that bFilter and filter were read with: what the screen and the chat say was compared
+  values?: { by: string; a: string; b: string }
+}
+
+interface SplitRun {
+  filter: ProfileFilter
+  by: string
+  win: { fromMs: number; toMs: number }
+}
+
+// a failed read's status as the layer says it (403 for a refusal)
+function classifiedStatus(err: unknown): number | undefined {
+  const f = classifyReadFailure(err)
+  return f.refused ? 403 : f.status
+}
+
+// the type list's failure as the layer says it: the answer's status and the server's reason, which the screen shows too
+function typesFailure(err: unknown): { status?: number; reason: string } {
+  return { status: classifiedStatus(err), reason: classifyReadFailure(err).reason }
+}
+
+// The Profiles screen: one profile type of the cluster's store over a range as a table, a flame graph or both, searchable,
+// by self or total time, turned upside down or grouped by package, with a function's sandwich, and compared with a
+// second range. Nothing is read until Run: the type list on opening, then one render (two to compare) per Run; the label
+// completions wait 250 ms after the last key and are kept a minute.
+export default function ProfilesView() {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  // a link or a reload names the screen's choices (nothing is read until Run)
+  const [fromAddress] = useState(() => readProfilesAddress(params))
+  const { currentCluster: cluster } = useCluster()
+  const obs = useObsSources()
+  const choices = obs.profiles.choices
+  const [source, setSource] = useState(fromAddress.source)
+  // a store an address names counts only while the cluster lists it; any other is the default
+  const sourceListed = choices.some((c) => c.name === source)
+  const store = (sourceListed ? source : '') || choices.find((c) => c.default)?.name || choices[0]?.name || ''
+  const sourceArg = choices.length > 1 ? store : undefined
+  const range = { from: params.get('from') ?? DEFAULT_RANGE.from, to: params.get('to') ?? DEFAULT_RANGE.to }
+  const [nowMs] = useState(() => Date.now())
+  const resolved = resolveRange(range, nowMs, params.get('tz') ?? '')
+  const typesRange = resolved ? rangeParams(resolved.fromMs, resolved.toMs) : null
+
+  const types = useQuery({
+    queryKey: ['dashboards', 'profiles', 'types', cluster, sourceArg ?? '', typesRange?.start, typesRange?.end],
+    queryFn: () => dashboardQueries.run(() => profileApi.types(cluster as string, typesRange as { start: string; end: string }, sourceArg)),
+    enabled: !!cluster && !!typesRange,
+    staleTime: LABEL_STALE_MS,
+    retry: false,
+  })
+
+  const [type, setType] = useState(fromAddress.type)
+  const typeList = types.data?.types ?? []
+  const typeListed = typeList.some((x) => x.id === type)
+  const chosenType = (typeListed ? type : '') || (typeList.find((x) => x.id.startsWith('process_cpu:'))?.id ?? typeList[0]?.id ?? '')
+  // a link to the screen (a span's "Profiles for this span") names the service and pod to start from
+  const [service, setService] = useState(fromAddress.service)
+  const [pod, setPod] = useState(fromAddress.pod)
+  const [labelText, setLabelText] = useState('')
+  const [labels, setLabels] = useState<string[]>(fromAddress.labels)
+  // the named filters of this browser: saved from the fields above, and filling them again (Run is what reads)
+  const [presets, setPresets] = useState<FilterPreset[]>(() => readFilterPresets(window.localStorage))
+  const [presetName, setPresetName] = useState('')
+  const [presetProblem, setPresetProblem] = useState<'name' | 'empty' | 'full' | 'storage' | null>(null)
+  const savePreset = () => {
+    // a label typed and not yet added is part of the filter the person sees
+    const typed = labelsWith(labels, labelText)
+    const out = saveFilterPreset(window.localStorage, presetName, { service, pod, labels: typed })
+    if (out.ok) {
+      setLabels(typed)
+      if (labelPairs(labelText).bad.length === 0) setLabelText('')
+      setPresets(out.presets)
+      setPresetName('')
+      setPresetProblem(null)
+    } else setPresetProblem(out.why)
+  }
+  const applyPreset = (p: FilterPreset) => {
+    setService(p.service)
+    setPod(p.pod)
+    setLabels(p.labels)
+    setPresetProblem(null)
+  }
+  const [view, setView] = useState<View>(fromAddress.view)
+  const [valueMode, setValueMode] = useState<'self' | 'total'>(fromAddress.valueMode)
+  const [inverted, setInverted] = useState(fromAddress.inverted)
+  const [grouped, setGrouped] = useState(fromAddress.grouped)
+  const [search, setSearch] = useState(fromAddress.search)
+  const [compare, setCompare] = useState(fromAddress.compare)
+  const [bFrom, setBFrom] = useState(fromAddress.bFrom)
+  const [bTo, setBTo] = useState(fromAddress.bTo)
+  const zone = params.get('tz') ?? ''
+  useShownZone(zone)
+  const bFromField = useZoneField(bFrom, zone, setBFrom)
+  const bToField = useZoneField(bTo, zone, setBTo)
+  // a second range naming a time the page's clocks skip is not read
+  const bFromSkipped = compare && isSkippedTime(bFrom, zone)
+  const bToSkipped = compare && isSkippedTime(bTo, zone)
+  const [applied, setApplied] = useState<Applied | null>(null)
+  const [sandwich, setSandwich] = useState('')
+  // the split: the label, the read made when Split is pressed, and the two values picked to compare (read nothing until pressed)
+  const [splitBy, setSplitBy] = useState(fromAddress.splitBy)
+  const [labelsWanted, setLabelsWanted] = useState(false)
+  const [splitRun, setSplitRun] = useState<SplitRun | null>(null)
+  const [picked, setPicked] = useState<string[]>(fromAddress.valueA && fromAddress.valueB ? [fromAddress.valueA, fromAddress.valueB] : [])
+
+  // the choices are kept in the address as they change (the history entry is replaced, not added to)
+  // the typed words wait for a pause as the label completions do; a store or type the lists do not hold is left out once they are read
+  const addrService = useDebounced(service, LABEL_DEBOUNCE_MS)
+  const addrPod = useDebounced(pod, LABEL_DEBOUNCE_MS)
+  const addrSearch = useDebounced(search, LABEL_DEBOUNCE_MS)
+  const addrBFrom = useDebounced(bFrom, LABEL_DEBOUNCE_MS)
+  const addrBTo = useDebounced(bTo, LABEL_DEBOUNCE_MS)
+  const addrSplitBy = useDebounced(splitBy, LABEL_DEBOUNCE_MS)
+  const addrSource = choices.length === 0 || sourceListed ? source : ''
+  const addrType = typeList.length === 0 || typeListed ? type : ''
+  useEffect(() => {
+    const next = writeProfilesAddress(params, { source: addrSource, type: addrType, service: addrService, pod: addrPod, labels, view, valueMode, inverted, grouped, search: addrSearch, compare, bFrom: addrBFrom, bTo: addrBTo, splitBy: addrSplitBy, valueA: picked.length === 2 ? picked[0] : '', valueB: picked.length === 2 ? picked[1] : '' })
+    if (next.toString() !== params.toString()) setParams(next, { replace: true })
+  }, [params, setParams, addrSource, addrType, addrService, addrPod, labels, view, valueMode, inverted, grouped, addrSearch, compare, addrBFrom, addrBTo, addrSplitBy, picked])
+
+  const draft = labelDraft(useDebounced(labelText, LABEL_DEBOUNCE_MS))
+  const completingValue = draft.value !== null && draft.name !== ''
+  const completionOn = !!cluster && !!typesRange && draft.name !== '' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(draft.name)
+  const names = useQuery({
+    queryKey: ['dashboards', 'profiles', 'labels', cluster, sourceArg ?? '', typesRange?.start],
+    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, undefined, sourceArg)),
+    enabled: completionOn && !completingValue,
+    staleTime: LABEL_STALE_MS,
+    retry: false,
+  })
+  const values = useQuery({
+    queryKey: ['dashboards', 'profiles', 'labelValues', cluster, sourceArg ?? '', draft.name, typesRange?.start],
+    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, draft.name, sourceArg)),
+    enabled: completionOn && completingValue,
+    staleTime: LABEL_STALE_MS,
+    retry: false,
+  })
+  // the label names of the split box: read once when the box is first used, and kept a minute
+  const splitNames = useQuery({
+    queryKey: ['dashboards', 'profiles', 'labels', cluster, sourceArg ?? '', typesRange?.start],
+    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, undefined, sourceArg)),
+    enabled: !!cluster && !!typesRange && labelsWanted,
+    staleTime: LABEL_STALE_MS,
+    retry: false,
+  })
+  const series = useQuery<ProfileSeriesAnswer>({
+    queryKey: ['dashboards', 'profiles', 'series', cluster, splitRun?.filter, splitRun?.by, splitRun?.win],
+    queryFn: ({ signal }) => dashboardQueries.run(() => profileApi.series(cluster as string, (splitRun as SplitRun).filter, (splitRun as SplitRun).by, rangeParams((splitRun as SplitRun).win.fromMs, (splitRun as SplitRun).win.toMs), signal)),
+    enabled: !!cluster && !!splitRun,
+    staleTime: READ_STALE_MS,
+    retry: false,
+  })
+  const suggestions = useMemo(() => {
+    if (completingValue) return (values.data?.labels ?? []).filter((v) => v.startsWith(draft.value ?? '')).slice(0, 20).map((v) => `${draft.name}=${v}`)
+    return (names.data?.labels ?? []).filter((n) => n.startsWith(draft.name)).slice(0, 20)
+  }, [completingValue, values.data, names.data, draft.name, draft.value])
+
+  const aRead = useQuery({
+    queryKey: ['dashboards', 'profiles', 'render', cluster, applied?.filter, applied?.a],
+    queryFn: () => dashboardQueries.run(() => profileApi.render(cluster as string, (applied as Applied).filter, rangeParams((applied as Applied).a.fromMs, (applied as Applied).a.toMs))),
+    enabled: !!cluster && !!applied,
+    staleTime: READ_STALE_MS,
+    retry: false,
+  })
+  const bRead = useQuery({
+    queryKey: ['dashboards', 'profiles', 'render', cluster, applied?.bFilter ?? applied?.filter, applied?.b],
+    queryFn: () => dashboardQueries.run(() => profileApi.render(cluster as string, (applied as Applied).bFilter ?? (applied as Applied).filter, rangeParams((applied as Applied).b!.fromMs, (applied as Applied).b!.toMs))),
+    enabled: !!cluster && !!applied?.b,
+    staleTime: READ_STALE_MS,
+    retry: false,
+  })
+
+  const treeA = useMemo(() => (aRead.data ? treeOfRender(aRead.data) : null), [aRead.data])
+  const treeB = useMemo(() => (bRead.data ? treeOfRender(bRead.data) : null), [bRead.data])
+  const shaped = (tree: typeof treeA) => (tree ? (grouped ? groupTree(tree) : tree) : null)
+  const shownA = useMemo(() => shaped(treeA), [treeA, grouped]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shownB = useMemo(() => shaped(treeB), [treeB, grouped]) // eslint-disable-line react-hooks/exhaustive-deps
+  const diff = useMemo(() => (applied?.b && shownA && shownB ? diffTrees(shownA, shownB) : null), [applied?.b, shownA, shownB])
+  const flameTree = useMemo(() => {
+    const base = diff ? diff.tree : shownA
+    return base && inverted && !diff ? invertTree(base) : base
+  }, [diff, shownA, inverted])
+  const rows = useMemo(() => (shownA ? functionRows(shownA) : null), [shownA])
+  const bRows = useMemo(() => (shownB ? functionRows(shownB) : null), [shownB])
+  const sand = useMemo(() => (shownA && sandwich ? sandwichOf(shownA, sandwich) : null), [shownA, sandwich])
+  const units = aRead.data?.units
+
+  const filterNow = (): ProfileFilter => {
+    // a label typed and not yet added is part of the filter the person sees
+    const pairs = labelPairs(labelsWith(labels, labelText).join('\n')).ok
+    return { type: chosenType, ...(service.trim() ? { service: service.trim() } : {}), ...(pod.trim() ? { pod: pod.trim() } : {}), ...(pairs.length ? { labels: pairs } : {}), ...(sourceArg ? { source: sourceArg } : {}) }
+  }
+  const run = () => {
+    if (!chosenType) return
+    const now = Date.now()
+    // Enter in a range field runs before the field is left
+    const windows = runWindows({ range, tz: zone, compare, bFrom: bFromField.commit(), bTo: bToField.commit() }, now)
+    if (!windows.a || bFromSkipped || bToSkipped) return
+    setSandwich('')
+    setApplied({ nowMs: now, filter: filterNow(), a: windows.a, b: windows.b })
+    if (labelText && labelPairs(labelText).bad.length === 0) addLabel()
+  }
+  // Split: one read of the profile by the chosen label over the first range (pressed, never on its own)
+  const split = () => {
+    if (!chosenType || !splitBy) return
+    const win = runWindows({ range, tz: params.get('tz') ?? '', compare: false, bFrom: '', bTo: '' }, Date.now()).a
+    if (!win) return
+    setPicked([])
+    setSplitRun({ filter: filterNow(), by: splitBy, win })
+  }
+  const pick = (value: string) => setPicked((p) => (p.includes(value) ? p.filter((v) => v !== value) : [...p.slice(-1), value]))
+  // Compare the two: the same range read twice, with the label set to each value. A comparison of values and one of
+  // ranges are not made together, so the range comparison is turned off.
+  const compareValues = () => {
+    if (!chosenType || !splitBy || picked.length !== 2) return
+    const win = (splitRun?.by === splitBy ? splitRun.win : null) ?? runWindows({ range, tz: params.get('tz') ?? '', compare: false, bFrom: '', bTo: '' }, Date.now()).a
+    if (!win) return
+    const base = splitRun?.by === splitBy ? splitRun.filter : filterNow()
+    setCompare(false)
+    setSandwich('')
+    setApplied({ nowMs: Date.now(), filter: withLabelValue(base, splitBy, picked[0]), bFilter: withLabelValue(base, splitBy, picked[1]), values: { by: splitBy, a: picked[0], b: picked[1] }, a: win, b: win })
+  }
+  const toggleCompare = () => {
+    if (!compare && resolved && !bFrom) {
+      const p = priorRange(resolved.fromMs, resolved.toMs)
+      setBFrom(new Date(p.fromMs).toISOString())
+      setBTo(new Date(p.toMs).toISOString())
+    }
+    setCompare(!compare)
+  }
+  const addLabel = () => {
+    setLabels(labelsWith(labels, labelText))
+    setLabelText('')
+  }
+
+  const bCompareBad = compare && !!applied && !applied.b
+  const failed = aRead.isError || bRead.isError
+  const failure = profileFailure([aRead.error, bRead.error]) ?? ''
+  const reading = aRead.isFetching || bRead.isFetching
+
+  // names and states only to the floating chat, never a number
+  const top = (rows?.rows ?? []).slice(0, 5).map((r) => r.name)
+  const typesFail = types.isError ? typesFailure(types.error) : null
+  const runFail = failed ? { status: classifiedStatus(aRead.isError ? aRead.error : bRead.error), reason: failure } : undefined
+  const valueCompare = !!applied?.b && !!applied.bFilter
+  const changed = useMemo(() => (applied?.b && rows && bRows && shownA && shownB ? changedFunctions(rows.rows, shownA.total, bRows.rows, shownB.total) : undefined), [applied?.b, rows, bRows, shownA, shownB])
+  const splitItems = series.data?.items ?? []
+  const splitState = !splitRun ? undefined
+    : series.isError ? 'failed' as const
+      : !series.data ? 'reading' as const
+        : series.data.noTotals ? 'no_totals' as const
+          : splitItems.length === 0 ? 'empty' as const : 'ok' as const
+  const splitFail = series.isError ? { status: classifiedStatus(series.error), reason: profileFailure([series.error]) ?? '' } : undefined
+  const layerState = profilesLayer({
+    applied: !!applied, cluster, type: applied?.filter.type ?? '', typeName: typeParts(applied?.filter.type ?? '').name, compare: !!applied?.b,
+    reading, failed, failure: runFail, rangeBad: !resolved, compareBad: bCompareBad, hasData: !!aRead.data, hasTree: !!shownA, cut: !!aRead.data?.cut, functions: rows?.all ?? 0, top,
+    types: typesFail ? { failed: typesFail } : types.data && typeList.length === 0 ? { none: true } : undefined,
+    compareBy: valueCompare ? 'value' : 'range', compareValues: valueCompare ? applied?.values : undefined, changed,
+    split: splitState && splitRun ? { by: splitRun.by, state: splitState, failed: splitFail, count: splitItems.length, more: splitItems.length > 0 && (series.data?.more ?? 0) > 0, picked } : undefined,
+  })
+  useAIContext(layerState, [layerState.summary, JSON.stringify(layerState.data.failed ?? null), top.join('\n'), cluster, types.error, JSON.stringify([layerState.data.split ?? null, layerState.data.grew ?? null, layerState.data.shrank ?? null, layerState.data.compare_values ?? null])])
+
+  const answer: RenderAnswer | undefined = aRead.data
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-6" data-testid="profiles-screen">
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run() }}>
+        {choices.length > 1 && (
+          <div className="flex flex-col gap-1 text-xs font-semibold text-ink">
+            <span>{t('dashboards.profiles.store')}</span>
+            <CustomDropdown
+              size="sm"
+              className="w-44"
+              value={store}
+              onChange={(v) => { setSource(v); setType('') }}
+              options={choices.map((c) => ({ value: c.name, label: c.displayName || c.name }))}
+              ariaLabel={t('dashboards.profiles.store')}
+              testId="profiles-store"
+            />
+          </div>
+        )}
+        <div className="flex flex-col gap-1 text-xs font-semibold text-ink">
+          <span>{t('dashboards.profiles.type')}</span>
+          <CustomDropdown
+            size="sm"
+            className="w-64"
+            value={chosenType}
+            onChange={setType}
+            options={typeList.map((x) => ({ value: x.id, label: `${x.name || typeParts(x.id).name}${x.sampleType ? ` · ${x.sampleType}` : ''}` }))}
+            ariaLabel={t('dashboards.profiles.type')}
+            testId="profiles-type"
+          />
+        </div>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+          {t('dashboards.profiles.service')}
+          <input className={inputClass} value={service} maxLength={200} onChange={(e) => setService(e.target.value)} data-testid="profiles-service" />
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+          {t('dashboards.profiles.pod')}
+          <input className={inputClass} value={pod} maxLength={200} onChange={(e) => setPod(e.target.value)} data-testid="profiles-pod" />
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
+          {t('dashboards.profiles.label')}
+          <SuggestInput className={inputClass} aria-label={t('dashboards.profiles.label')} suggestions={suggestions} listTestId="profiles-label-options" value={labelText} maxLength={200} onChange={setLabelText} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) { e.preventDefault(); addLabel() } }} placeholder="name=value" data-testid="profiles-label" />
+        </label>
+        <button type="button" className="btn-row" onClick={addLabel} data-testid="profiles-label-add">{t('dashboards.profiles.addLabel')}</button>
+        <button type="submit" className="btn btn-secondary" disabled={!chosenType || !resolved || bFromSkipped || bToSkipped} data-testid="profiles-run">{t('dashboards.profiles.run')}</button>
+      </form>
+      {labels.length > 0 && (
+        <ul className="flex flex-wrap gap-2 text-xs" data-testid="profiles-labels">
+          {labels.map((l) => <li key={l}><button type="button" className="btn-row" onClick={() => setLabels(labels.filter((x) => x !== l))} aria-label={t('dashboards.profiles.removeLabel', { label: l })}>{l} ×</button></li>)}
+        </ul>
+      )}
+      <section className="flex flex-wrap items-end gap-2 text-xs" aria-label={t('dashboards.profiles.presets.title')} data-testid="profiles-presets">
+        <label className="flex flex-col gap-1 font-semibold text-ink">
+          {t('dashboards.profiles.presets.name')}
+          <input className={inputClass} value={presetName} maxLength={FILTER_PRESET_NAME_MAX} onChange={(e) => setPresetName(e.target.value)} data-testid="profiles-preset-name" />
+        </label>
+        <button type="button" className="btn-row" onClick={savePreset} data-testid="profiles-preset-save">{t('dashboards.profiles.presets.save')}</button>
+        {presets.length > 0 && (
+          <ul className="flex flex-wrap gap-2" data-testid="profiles-preset-list">
+            {presets.map((p) => (
+              <li key={p.name} className="flex items-center gap-1">
+                <button type="button" className="btn-row" title={[p.service && `service=${p.service}`, p.pod && `pod=${p.pod}`, ...p.labels].filter(Boolean).join(' · ')} onClick={() => applyPreset(p)} data-testid="profiles-preset-apply">{p.name}</button>
+                <button type="button" className="btn-row-danger" onClick={() => setPresets(deleteFilterPreset(window.localStorage, p.name))} aria-label={t('dashboards.profiles.presets.delete', { name: p.name })} data-testid="profiles-preset-delete">×</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {presetProblem && <span role="alert" className="text-notice-text-failed" data-testid="profiles-preset-problem">{t(`dashboards.profiles.presets.refused.${presetProblem}`)}</span>}
+      </section>
+      <section className="flex flex-col gap-2 text-xs" aria-label={t('dashboards.profiles.splitBy')} data-testid="profiles-split">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex min-w-40 flex-col gap-1 font-semibold text-ink" onFocusCapture={() => setLabelsWanted(true)}>
+            {t('dashboards.profiles.splitBy')}
+            <FieldSelect
+              ariaLabel={t('dashboards.profiles.splitBy')}
+              value={splitBy}
+              onChange={(v) => { setSplitBy(v); setSplitRun(null); setPicked([]) }}
+              options={[{ value: '', label: '' }, ...Array.from(new Set([...(splitNames.data?.labels ?? []), ...(splitBy ? [splitBy] : [])])).map((n) => ({ value: n, label: n }))]}
+              testId="profiles-split-by"
+            />
+          </div>
+          <button type="button" className="btn-row" disabled={!chosenType || !splitBy || !resolved} onClick={split} data-testid="profiles-split-run">{t('dashboards.profiles.split')}</button>
+          <button type="button" className="btn-row" disabled={!chosenType || !splitBy || picked.length !== 2 || !resolved} onClick={compareValues} data-testid="profiles-split-compare">{t('dashboards.profiles.compareValues')}</button>
+          {splitBy && picked.length !== 2 && <span className="text-slate-400" data-testid="profiles-pick-two">{t('dashboards.profiles.pickTwo')}</span>}
+          {splitBy && picked.length > 0 && <span className="text-slate-400" data-testid="profiles-picked">{picked.map((v) => `${splitBy}=${v}`).join(' · ')}</span>}
+        </div>
+        {splitNames.isFetching && !splitNames.data && <p className="text-slate-400" data-testid="profiles-split-names-reading">{t('dashboards.profiles.reading')}</p>}
+        {splitNames.isError && <p role="alert" className="text-notice-text-failed" data-testid="profiles-split-names-failed">{t('dashboards.profiles.failed', { reason: profileFailure([splitNames.error]) ?? '' })}</p>}
+        {splitNames.data?.truncated && <p className="text-slate-400" data-testid="profiles-split-names-cut">{t('dashboards.profiles.namesCut', { count: splitNames.data.labels.length })}</p>}
+        {splitRun && !series.data && !series.isError && <p className="text-slate-400" data-testid="profiles-split-reading">{t('dashboards.profiles.reading')}</p>}
+        {series.isError && <p role="alert" className="text-notice-text-failed" data-testid="profiles-split-failed">{t('dashboards.profiles.failed', { reason: splitFail?.reason ?? '' })}</p>}
+        {splitRun && series.data && splitItems.length === 0 && <p className="text-slate-400" data-testid="profiles-split-empty">{t('dashboards.profiles.empty')}</p>}
+        {series.data?.noTotals && <p className="text-slate-400" data-testid="profiles-split-no-totals">{t('dashboards.profiles.splitNoTotals')}</p>}
+        {splitItems.length > 0 && (
+          <ul className="flex flex-col gap-1" data-testid="profiles-split-list" data-list-bounded="at most 50 values of one read">
+            {splitItems.map((it) => (
+              <li key={it.value}>
+                <div className="flex items-center gap-2">
+                  <Toggle on={picked.includes(it.value)} disabled={it.value === ''} onChange={() => pick(it.value)} testId="profiles-split-pick">
+                    <span className="[overflow-wrap:anywhere]">{it.value === '' ? t('dashboards.profiles.splitNoValue', { by: splitRun?.by ?? splitBy, defaultValue: '(no {{by}})' }) : it.value}</span>
+                  </Toggle>
+                  {!series.data?.noTotals && <span className="tabular-nums text-slate-400">{it.pct}%</span>}
+                </div>
+              </li>
+            ))}
+            {(series.data?.more ?? 0) > 0 && <li className="text-slate-400" data-testid="profiles-split-cut">{t('dashboards.profiles.splitCut', { count: splitItems.length })}</li>}
+          </ul>
+        )}
+      </section>
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <fieldset className="flex items-center gap-1" data-testid="profiles-view">
+          <legend className="sr-only">{t('dashboards.profiles.view')}</legend>
+          {(['table', 'flame', 'both'] as View[]).map((v) => <button key={v} type="button" className={view === v ? 'btn-row ring-1 ring-primary-500' : 'btn-row'} aria-pressed={view === v} onClick={() => setView(v)} data-testid={`profiles-view-${v}`}>{t(`dashboards.profiles.view_${v}`)}</button>)}
+        </fieldset>
+        <fieldset className="flex items-center gap-1" data-testid="profiles-value">
+          <legend className="sr-only">{t('dashboards.profiles.value')}</legend>
+          {(['total', 'self'] as const).map((v) => <button key={v} type="button" className={valueMode === v ? 'btn-row ring-1 ring-primary-500' : 'btn-row'} aria-pressed={valueMode === v} onClick={() => setValueMode(v)} data-testid={`profiles-value-${v}`}>{t(`dashboards.profiles.value_${v}`)}</button>)}
+        </fieldset>
+        <Toggle on={inverted} onChange={setInverted} testId="profiles-invert">{t('dashboards.profiles.invert')}</Toggle>
+        <Toggle on={grouped} onChange={setGrouped} testId="profiles-group">{t('dashboards.profiles.group')}</Toggle>
+        <Toggle on={compare} onChange={toggleCompare} testId="profiles-compare">{t('dashboards.profiles.compare')}</Toggle>
+        <input type="search" className={`${inputClass} w-44`} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('dashboards.profiles.search')} placeholder={t('dashboards.profiles.search')} data-testid="profiles-search" />
+      </div>
+      {resolved && (
+        <RangeStrip
+          fromMs={resolved.fromMs}
+          toMs={resolved.toMs}
+          picked={compare && bFrom && bTo ? { fromMs: Date.parse(bFrom), toMs: Date.parse(bTo) } : null}
+          onPick={(win) => { setBFrom(new Date(win.fromMs).toISOString()); setBTo(new Date(win.toMs).toISOString()); setCompare(true) }}
+        />
+      )}
+      {compare && (
+        <div className="flex flex-wrap items-end gap-2 text-xs" data-testid="profiles-b-range">
+          <label className="flex flex-col gap-1 font-semibold text-ink">{t('dashboards.profiles.bFrom')}<input className={inputClass} {...bFromField.input} aria-invalid={bFromSkipped} data-testid="profiles-b-from" /></label>
+          <label className="flex flex-col gap-1 font-semibold text-ink">{t('dashboards.profiles.bTo')}<input className={inputClass} {...bToField.input} aria-invalid={bToSkipped} data-testid="profiles-b-to" /></label>
+          {(bFromSkipped || bToSkipped) && <span role="status" className="text-notice-text-failed" data-testid="profiles-b-problem">{t('dashboards.view.problem.skipped', { zone: zoneLabel(zone, Date.now(), t('dashboards.view.zoneBrowser')) })}</span>}
+          <span className="text-slate-400">{valueCompare && applied?.values ? t('dashboards.profiles.compareNoteValue', { value: `${applied.values.by}=${applied.values.b}`, other: `${applied.values.by}=${applied.values.a}`, defaultValue: "Each function's share of its own profile is compared with {{other}}. Red: more in {{value}}. Blue: less." }) : t('dashboards.profiles.compareNote')}</span>
+        </div>
+      )}
+      {types.isError && <p role="alert" className="text-sm text-notice-text-failed" data-testid="profiles-types-failed">{t('dashboards.profiles.typesFailed', { reason: typesFail?.reason })}</p>}
+      {types.data && typeList.length === 0 && <p className="text-sm text-slate-400" data-testid="profiles-no-types">{t('dashboards.profiles.noTypes')}</p>}
+      {bCompareBad && <p role="alert" className="text-sm text-notice-text-failed" data-testid="profiles-b-bad">{t('dashboards.profiles.bBad')}</p>}
+      {!resolved && <p role="alert" className="text-sm text-notice-text-failed" data-testid="profiles-range-bad">{t('dashboards.profiles.rangeBad')}</p>}
+      {failed && <p role="alert" className="text-sm text-notice-text-failed" data-testid="profiles-failed">{t('dashboards.profiles.failed', { reason: failure })}</p>}
+      {reading && <p className="text-sm text-slate-400" data-testid="profiles-reading">{t('dashboards.profiles.reading')}</p>}
+      {applied && !reading && !failed && aRead.data && !shownA && <p className="text-sm text-slate-400" data-testid="profiles-empty">{t('dashboards.profiles.empty')}</p>}
+      {answer?.cut && <p className="text-xs text-slate-400" data-testid="profiles-cut">{t('dashboards.profiles.cut', { count: answer.levelsCut ?? 0 })}</p>}
+      {shownA && flameTree && !failed && (
+        <div className="flex flex-col gap-3">
+          {(view === 'flame' || view === 'both') && (
+            <FlameView tree={flameTree} units={units} search={search} valueMode={valueMode} diff={diff} compared={valueCompare ? applied?.values : undefined} onPick={setSandwich} />
+          )}
+          {(view === 'table' || view === 'both') && rows && (
+            <FunctionTable rows={rows.rows} all={rows.all} total={shownA.total} bRows={diff && bRows ? bRows.rows : null} bTotal={shownB?.total ?? 0} units={units} mode={valueMode} search={search} onPick={setSandwich} picked={sandwich} />
+          )}
+          {sand && (
+            <section className="flex flex-col gap-2" data-testid="profiles-sandwich">
+              <h2 className="text-sm font-semibold text-ink">{t('dashboards.profiles.sandwich', { name: sandwich, total: unitText(sand.total, units), self: unitText(sand.self, units) })}</h2>
+              <h3 className="text-xs text-slate-400">{t('dashboards.profiles.callers')}</h3>
+              <FlameView tree={sand.callers} units={units} search="" valueMode="total" testId="profiles-callers" />
+              <h3 className="text-xs text-slate-400">{t('dashboards.profiles.callees')}</h3>
+              <FlameView tree={sand.callees} units={units} search="" valueMode="total" testId="profiles-callees" />
+              <button type="button" className="btn-row self-start" onClick={() => setSandwich('')} data-testid="profiles-sandwich-close">{t('dashboards.profiles.closeSandwich')}</button>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FunctionTable({ rows, all, total, bRows, bTotal, units, mode, search, onPick, picked }: {
+  rows: { name: string; self: number; total: number }[]
+  all: number
+  total: number
+  bRows: { name: string; self: number; total: number }[] | null
+  bTotal: number
+  units?: string
+  mode: 'self' | 'total'
+  search: string
+  onPick: (name: string) => void
+  picked: string
+}) {
+  const { t } = useTranslation()
+  const needle = search.trim().toLowerCase()
+  const bByName = useMemo(() => new Map((bRows ?? []).map((r) => [r.name, r])), [bRows])
+  const sorted = useMemo(() => [...rows].sort((a, b) => (mode === 'self' ? b.self - a.self : b.total - a.total)), [rows, mode])
+  const shown = needle ? sorted.filter((r) => r.name.toLowerCase().includes(needle)) : sorted
+  return (
+    <div className="overflow-x-auto" data-testid="profiles-table" data-list-bounded="at most 500 functions of one read">
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-slate-400">
+          <tr>
+            <th className="py-1 pr-3">{t('dashboards.profiles.colFunction')}</th>
+            <th className="py-1 pr-3 text-right">{t('dashboards.profiles.colSelf')}</th>
+            <th className="py-1 pr-3 text-right">{t('dashboards.profiles.colTotal')}</th>
+            {bRows && <th className="py-1 text-right">{t('dashboards.profiles.colChange')}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((r) => {
+            const b = bByName.get(r.name)
+            const d = bRows ? (bTotal > 0 ? (b?.total ?? 0) / bTotal : 0) - (total > 0 ? r.total / total : 0) : 0
+            return (
+              <tr key={r.name} className={picked === r.name ? 'bg-slate-800/40' : undefined} data-testid="profiles-row">
+                <td className="py-1 pr-3"><button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => onPick(r.name)} data-testid="profiles-pick">{r.name}</button></td>
+                <td className="py-1 pr-3 text-right tabular-nums">{unitText(r.self, units)} · {percent(r.self, total)}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{unitText(r.total, units)} · {percent(r.total, total)}</td>
+                {bRows && <td className="py-1 text-right tabular-nums">{d >= 0 ? '+' : ''}{(d * 100).toFixed(2)}</td>}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {all > rows.length && <p className="mt-1 text-xs text-slate-400" data-testid="profiles-table-more">{t('dashboards.profiles.tableMore', { count: all - rows.length })}</p>}
+    </div>
+  )
+}

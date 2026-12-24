@@ -1,34 +1,10 @@
-import type { NetflowEnd, NetflowGroup } from '@/services/api/types'
+import type { NetflowGroup } from '@/services/api/types'
+import { flowIsSelf as isSelf, type FlowSelf } from '@/utils/netEnds'
 import type { NetpolCheckInitial, OtherKind } from './NetworkPolicyCheckModal'
 
 // Words and decisions for the drawer's "Recent flows" (NetworkFlows).
 
-export interface FlowSelf {
-  kind: string
-  namespace: string
-  name: string
-}
-
-// isSelf: this end is the pod, or one of the workload's pods, the drawer shows. Calico names a pod set
-// "<generateName>*", and the API server names such a pod generateName plus five random characters.
-export function isSelf(e: NetflowEnd, self: FlowSelf): boolean {
-  if (e.namespace !== self.namespace) return false
-  if (self.kind === 'Pod') {
-    if (e.pod === self.name) return true
-    const set = e.pod?.endsWith('*') ? e.pod.slice(0, -1) : ''
-    return set !== '' && self.name.length === set.length + 5 && self.name.startsWith(set)
-  }
-  return e.workload?.kind === self.kind && e.workload?.name === self.name
-}
-
-// endLabel names an end the shortest clear way: its workload or pod (with the namespace when it differs), or its address.
-export function endLabel(e: NetflowEnd, namespace: string): string {
-  const name = e.workload ? `${e.workload.kind}/${e.workload.name}` : e.pod
-  if (name) return e.namespace && e.namespace !== namespace ? `${e.namespace}/${name}` : name
-  if (e.namespace) return e.ip ? `${e.namespace} (${e.ip})` : e.namespace
-  if (e.names?.length) return e.ip ? `${e.names[0]} (${e.ip})` : e.names[0]
-  return e.ip || '-'
-}
+export { flowIsSelf as isSelf, flowEndLabel as endLabel, type FlowSelf } from '@/utils/netEnds'
 
 export function policyRefs(g: NetflowGroup): { allowed: string[]; denied: string[] } {
   const name = (p: { namespace?: string; name: string }) => (p.namespace ? `${p.namespace}/${p.name}` : p.name)

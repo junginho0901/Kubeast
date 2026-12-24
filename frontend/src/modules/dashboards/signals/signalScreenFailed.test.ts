@@ -1,0 +1,48 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import i18next from 'i18next'
+import { I18nextProvider, initReactI18next } from 'react-i18next'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+import en from './../locales/en.json'
+
+// A signal screen whose source answer has not come in draws nothing; one whose read failed says why, and the floating chat
+// is told the same.
+
+const seen = vi.hoisted(() => ({ layers: [] as unknown[], sources: {} as Record<string, unknown> }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: unknown) => { seen.layers.push(input ?? null) } }))
+vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => seen.sources }))
+vi.mock('../strings', () => ({}))
+vi.mock('../drilldown/Drilldown', () => ({ default: () => null }))
+vi.mock('../profiles/ProfilesView', () => ({ default: () => null }))
+vi.mock('../explore/ExplorePage', () => ({ default: () => null }))
+
+import SignalScreen from './SignalScreen'
+
+const i18n = i18next.createInstance()
+beforeAll(async () => {
+  await i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: { dashboards: (en as { dashboards: unknown }).dashboards } } }, interpolation: { escapeValue: false } })
+})
+
+const sources = (extra: Record<string, unknown>) => ({
+  profiles: { state: 'unknown' }, metrics: { state: 'unknown' }, logs: { state: 'unknown' }, traces: { state: 'unknown' }, ...extra,
+})
+const draw = (screen: 'metrics' | 'logs') => {
+  seen.layers.length = 0
+  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(SignalScreen, { screen })))
+}
+
+describe('a signal screen whose sources are not known', () => {
+  it('draws nothing and tells nothing while the answer has not come in', () => {
+    seen.sources = sources({})
+    expect(draw('metrics')).toBe('')
+    expect(seen.layers.every((l) => l === null)).toBe(true)
+  })
+  it('says why when the read failed, and tells the chat the same', () => {
+    seen.sources = sources({ readError: Object.assign(new Error('x'), { response: { status: 502, data: { detail: 'status read down' } } }) })
+    const html = draw('metrics')
+    expect(html).toContain('data-testid="signal-sources-failed"')
+    expect(html).toContain('status read down')
+    expect(seen.layers.at(-1)).toMatchObject({ data: { screen: 'metrics', state: 'sources_failed', sources_failed: { status: 502, reason: 'status read down' } } })
+  })
+})

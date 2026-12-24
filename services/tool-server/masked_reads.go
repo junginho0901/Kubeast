@@ -9,11 +9,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
@@ -79,6 +81,48 @@ func showsMask(results []json.RawMessage) bool {
 	return false
 }
 
+// beforeCut masks a text that is about to be cut short, which the answer's masking could then no longer know.
+func beforeCut(s string) string {
+	out, _ := redact.Text(s, redactOpts)
+	return out
+}
+
+// maskLogLines masks a log store's lines in place before they are cut or grouped. A private key printed over several
+// lines is followed through its stream in time order, whichever way the store lists them.
+func maskLogLines(ctx context.Context, lines []interface{}) {
+	rows := make([]map[string]interface{}, 0, len(lines))
+	for _, l := range lines {
+		if row, ok := l.(map[string]interface{}); ok {
+			rows = append(rows, row)
+		}
+	}
+	at := func(row map[string]interface{}) time.Time {
+		s, _ := row["ts"].(string)
+		t, _ := time.Parse(time.RFC3339Nano, s)
+		return t
+	}
+	if len(rows) > 1 && at(rows[0]).After(at(rows[len(rows)-1])) {
+		slices.Reverse(rows) // newest first: lines of one instant keep the order they were written in
+	}
+	slices.SortStableFunc(rows, func(a, b map[string]interface{}) int { return at(a).Compare(at(b)) })
+	keys := logKeys{}
+	for _, row := range rows {
+		text, ok := row["line"].(string)
+		if !ok {
+			continue
+		}
+		stream := fmt.Sprint(row["namespace"], "/", row["pod"], "/", row["container"])
+		if raw, began := keys.line(stream, []byte(text)); string(raw) != text {
+			if began {
+				countReadStats(ctx, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
+			}
+			row["line"] = string(raw)
+			continue
+		}
+		row["line"] = maskReadText(ctx, text)
+	}
+}
+
 var (
 	escapedPlaceholder = regexp.MustCompile(`\\u003c(REDACTED|(EMAIL|PHONE|RRN|CARD)_[0-9]+\\u003e)`)
 	jsonStringLiteral  = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
@@ -139,6 +183,79 @@ func runComputed(ctx context.Context, headers http.Header, args ...string) (stri
 	return runKubectl(ctx, headers, args...)
 }
 
+// maskColumns masks a table's cells under a column named for a credential: a custom resource's printer columns are
+// filled by the API server, under names the answer's masking does not see beside their values.
+// Kinds read together come as tables with a blank line between them, each with a header of its own.
+func maskColumns(ctx context.Context, tables string) string {
+	if !redactOpts.Enabled || redactOpts.Disabled["key_name"] {
+		return tables
+	}
+	parts := strings.Split(tables, "\n\n")
+	for i, part := range parts {
+		lines := strings.Split(part, "\n")
+		for j, line := range lines {
+			if !strings.HasPrefix(line, "Warning:") {
+				maskTable(ctx, lines[j:])
+				break
+			}
+		}
+		parts[i] = strings.Join(lines, "\n")
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// A printer column of these names holds the name of a Secret, unless a word of secretValueColumn stands before it.
+var (
+	secretNameColumn  = regexp.MustCompile(`(^|_|-)(secret|credentials?)$`)
+	secretValueColumn = regexp.MustCompile(`(client|api|app|shared|consumer|signing|webhook)[_-]?secret$`)
+)
+
+// maskTable masks the cells of one table, its header first. kubectl writes a header in capitals: a first line that is
+// not is a row, of a table printed without one.
+func maskTable(ctx context.Context, lines []string) {
+	starts := columnStart.FindAllStringIndex(lines[0], -1)
+	if len(starts) == 0 || lines[0] != strings.ToUpper(lines[0]) {
+		return
+	}
+	// from the last column to the first: a mask wider than its cell moves only what was already read
+	for c := len(starts) - 1; c >= 0; c-- {
+		from := starts[c][1] - 1
+		header := []rune(lines[0])[from:]
+		to := -1
+		if c+1 < len(starts) {
+			to = starts[c+1][1] - 1
+			header = header[:to-from]
+		}
+		name := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(string(header))), " ", "_")
+		if secretNameColumn.MatchString(name) && !secretValueColumn.MatchString(name) {
+			continue
+		}
+		for i := 1; i < len(lines); i++ {
+			line := []rune(lines[i])
+			if len(line) <= from {
+				continue
+			}
+			end := len(line)
+			if to >= 0 && to < end {
+				end = to
+			}
+			value := strings.TrimSpace(string(line[from:end]))
+			if value == "" || value == "<none>" || !redact.HoldsCredential(name, value) {
+				continue
+			}
+			mask := "<REDACTED>"
+			if to >= 0 {
+				mask += strings.Repeat(" ", max(2, to-from-len(mask)))
+			}
+			lines[i] = string(line[:from]) + mask + string(line[end:])
+			countReadStats(ctx, redact.Stats{Count: 1, Kinds: map[string]int{"key_name": 1}})
+		}
+	}
+}
+
+// columnStart: the start of a column of kubectl's table, the line's start or what follows two or more spaces.
+var columnStart = regexp.MustCompile(`(^|\s{2,})\S`)
+
 type computedOutputKey struct{}
 
 // withComputedOutput marks a kubectl run whose output kubectl computes from the objects (a table of columns, a
@@ -156,8 +273,73 @@ func computedOutput(ctx context.Context) bool {
 const keyBlockLines = 200
 
 // logKeys follows a private key block through a log read line by line, where the rules that see one line at a time
-// know its first line only: by container, the lines of an open block that are still masked.
-type logKeys map[string]int
+// know its first line only: by container, the block that is open.
+type logKeys map[string]*keyBlock
+
+type keyBlock struct {
+	lines int // the lines the block still covers
+	// what stands around the body in the block's lines (a time, the fields of a log record), digits as one 0: the
+	// block's short last line has the same
+	before, after []byte
+	seen          bool // a line of the body came
+	// mention: words follow the BEGIN mark on its line, so it may only be named; then a line is masked only when it
+	// holds a part of a key. Otherwise every line up to END or keyBlockLines is, however the body is folded.
+	mention bool
+}
+
+// nextField: `name=` as a log record's next field is written.
+var nextField = regexp.MustCompile(`^[ \t]+[A-Za-z_][A-Za-z0-9_.\-]*=`)
+
+// onlyNamed: a space and more words follow the mark that starts at raw, past any closing quote or bracket. The
+// record's next field behind a closing quote is no such word: there the mark was a whole value.
+func onlyNamed(raw []byte) bool {
+	const end = "PRIVATE KEY-----"
+	after := raw[bytes.Index(raw, []byte(end))+len(end):]
+	rest := bytes.TrimLeft(after, "\"'`)]}")
+	if quoted := bytes.ContainsAny(after[:len(after)-len(rest)], "\"'`"); quoted && nextField.Match(rest) {
+		return false
+	}
+	return len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t') && len(bytes.TrimSpace(rest)) > 0
+}
+
+var (
+	// a body line, as base64 or as JSON may write its / and +
+	base64Run = regexp.MustCompile(`(?:[A-Za-z0-9+/]|\\/|\\u002[BbFf]){40,}={0,2}`)
+	// the body's last line can be short
+	shortRun     = regexp.MustCompile(`(?:[A-Za-z0-9+/]|\\/|\\u002[BbFf]){16,}={0,2}`)
+	bareBodyLine = regexp.MustCompile(`^\s*(\d{4}-\d\d-\d\dT\S+Z\s+)?([A-Za-z0-9+/]+={0,2}|(Proc-Type|DEK-Info): .*)?\s*$`)
+	lastBase64   = regexp.MustCompile(`[A-Za-z0-9+/]+={0,2}`)
+	digitRun     = regexp.MustCompile(`[0-9]+`)
+)
+
+func aroundBody(b []byte) []byte { return digitRun.ReplaceAll(b, []byte("0")) }
+
+// body: the line holds a part of the key. A line of a block that only mentions the mark does not.
+func (b *keyBlock) body(raw []byte) bool {
+	if at := base64Run.FindIndex(raw); at != nil {
+		b.before, b.after, b.seen = aroundBody(raw[:at[0]]), aroundBody(raw[at[1]:]), true
+		return true
+	}
+	// before the body, only the headers an encrypted key puts there: a one-word line is the log's own
+	if !b.seen {
+		return bytes.Contains(raw, []byte("Proc-Type: ")) || bytes.Contains(raw, []byte("DEK-Info: "))
+	}
+	if bareBodyLine.Match(raw) {
+		return true
+	}
+	// the last line behind words that change from line to line
+	for _, run := range shortRun.FindAll(raw, -1) {
+		if bytes.ContainsAny(run, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") && bytes.ContainsAny(run, "abcdefghijklmnopqrstuvwxyz") {
+			return true
+		}
+	}
+	for _, at := range lastBase64.FindAllIndex(raw, -1) {
+		if bytes.Equal(aroundBody(raw[:at[0]]), b.before) && bytes.Equal(aroundBody(raw[at[1]:]), b.after) {
+			return true
+		}
+	}
+	return false
+}
 
 // line gives raw, or the placeholder for a line of a key block; began says a block started here.
 func (k logKeys) line(container string, raw []byte) (out []byte, began bool) {
@@ -169,15 +351,24 @@ func (k logKeys) line(container string, raw []byte) (out []byte, began bool) {
 		i := bytes.Index(raw, []byte(mark))
 		return i >= 0 && bytes.Contains(raw[i:], []byte("PRIVATE KEY-----"))
 	}
-	if k[container] > 0 {
-		k[container]--
-		if has("-----END ") {
+	if open := k[container]; open != nil {
+		open.lines--
+		end := has("-----END ")
+		if end || open.lines <= 0 {
 			delete(k, container)
 		}
-		return []byte(placeholder), false
+		if end || !open.mention || open.body(raw) {
+			return []byte(placeholder), false
+		}
+		return raw, false
 	}
 	if has("-----BEGIN ") && !has("-----END ") {
-		k[container] = keyBlockLines
+		at := bytes.Index(raw, []byte("-----BEGIN "))
+		k[container] = &keyBlock{lines: keyBlockLines, mention: onlyNamed(raw[at:])}
+		// the mark with no body behind it tells nothing, and the line is often the one that says what failed
+		if !base64Run.Match(raw[at:]) {
+			return raw, true
+		}
 		return []byte(placeholder), true
 	}
 	return raw, false

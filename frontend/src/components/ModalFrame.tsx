@@ -7,7 +7,7 @@ import { ModalOverlay } from './ModalOverlay'
 // button, the body, and a footer with the buttons on the right. Width comes from the size (sm =
 // one or two fields, md = a form, lg = an editor or a checkbox grid); height
 // follows the content.
-const WIDTH = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-4xl' } as const
+const WIDTH = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-4xl', full: 'max-w-[calc(100vw-2rem)]' } as const
 
 interface ModalFrameProps {
   title: ReactNode

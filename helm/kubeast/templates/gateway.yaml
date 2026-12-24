@@ -1,5 +1,6 @@
 {{- $accessLog := include "kubeast.gatewayAccessLog" . -}}
 {{- $moduleLocations := include "kubeast.moduleLocations" . -}}
+{{- $moduleUpstreams := include "kubeast.moduleUpstreams" . -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -37,6 +38,11 @@ data:
         server k8s-service-stream:8002;
     }
 {{- end }}
+{{- if $moduleUpstreams }}
+  # The turned-on modules' read paths' upstreams, with keepalive (kubeast.moduleUpstreams).
+  module-upstreams.conf: |
+    {{- trimSuffix "\n" (trimPrefix "\n" $moduleUpstreams) | nindent 4 }}
+{{- end }}
 {{- if $moduleLocations }}
   # The turned-on modules' locations, from their contracts' api (kubeast.moduleLocations).
   module-locations.conf: |
@@ -61,7 +67,7 @@ spec:
       labels:
         app: gateway
       annotations:
-        checksum/nginx-config: {{ print (include "kubeast.gatewayNginxConf" .) (toJson .Values.gateway.trustedProxies) $accessLog $moduleLocations | sha256sum }}
+        checksum/nginx-config: {{ print (include "kubeast.gatewayNginxConf" .) (toJson .Values.gateway.trustedProxies) $accessLog $moduleLocations $moduleUpstreams | sha256sum }}
         {{- with omit (default dict .Values.podAnnotations.gateway) "checksum/nginx-config" }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -97,6 +103,11 @@ spec:
               mountPath: /etc/nginx/conf.d/kubeast/streams.conf
               subPath: streams.conf
             {{- end }}
+            {{- if $moduleUpstreams }}
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/kubeast/module-upstreams.conf
+              subPath: module-upstreams.conf
+            {{- end }}
             {{- if $moduleLocations }}
             - name: nginx-config
               mountPath: /etc/nginx/conf.d/kubeast/server/module-locations.conf
@@ -131,7 +142,7 @@ spec:
     - port: 8000
       targetPort: 8000
       {{- if and (eq .Values.gateway.service.type "NodePort") .Values.gateway.service.nodePort }}
-      nodePort: {{ .Values.gateway.service.nodePort }}
+      nodePort: {{ include "kubeast.number" .Values.gateway.service.nodePort }}
       {{- end }}
   selector:
     app: gateway

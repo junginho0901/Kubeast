@@ -2,17 +2,16 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAIContext } from '@/hooks/useAIContext'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { summarizeKPI } from '@/utils/aiContext/summarizeKPI'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { forbiddenResourceFromUrl } from '@/utils/forbiddenResource'
-import { failureFields } from '@/utils/aiContext/readFailure'
 import { isForbiddenError } from '@/services/api'
-import { RefreshFailure } from '@/components/RefreshFailure'
-import { failureOf } from '@/hooks/useRefresh'
 import { nodeReadiness } from '@/utils/nodeStatus'
 import { devicePluginState, gpuHolderPods, gpuNodeCounts, gpuRealtimeAverages, gpusReportingUtil } from './gpuNumbers'
 import type { GPUDevicePlugin } from '@/services/api'
 import { RefreshCw } from 'lucide-react'
+import { RefreshFailure } from '@/components/RefreshFailure'
 
 import { useGPUDashboardData } from './gpu-dashboard/useGPUDashboardData'
 import { GPUDashboardLoading, GPUDashboardError, GPUDashboardEmpty } from './gpu-dashboard/GPUDashboardStates'
@@ -42,18 +41,21 @@ export default function GPUDashboard() {
     isLoading,
     isError,
     error,
-    errorUpdatedAt,
+    readAgainFailed,
     refetch,
   } = useGPUDashboardData()
 
-  // A refusal, or a read that failed with nothing held, is all the screen shows. A read that fails after a good one (it
-  // reads every 30 s) leaves the values on screen beside its refresh failure, as the lists do.
-  const failedWhole = isError && (!data || isForbiddenError(error))
+  // what the screen says when the read failed; the floating chat is told the same, with the reason
+  // a failed read again keeps the numbers already read (the failure line says it); a refusal (heldRead takes the numbers down) or a first read that failed replaces the page
+  const unread = isError && (!data || isForbiddenError(error))
+  const forbiddenText = isError && isForbiddenError(error)
+    ? t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/gpu/dashboard'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
+    : undefined
+  const failedText = tr('gpuDashboardPage.error', 'Failed to load GPU data. The cluster may be temporarily unreachable.')
+
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
-    if (failedWhole) {
-      return { source: 'base' as const, summary: `GPU dashboard · the read ${isForbiddenError(error) ? 'was refused' : 'failed'}`, data: failureFields('dashboard', error) }
-    }
+    if (unread) return { source: 'base' as const, summary: forbiddenText ?? failedText, data: failureFields('', error) }
     if (!data) return null
     const plugins: GPUDevicePlugin[] = data.device_plugins ?? []
     const averages = metrics ? gpuRealtimeAverages(metrics) : undefined
@@ -134,19 +136,16 @@ export default function GPUDashboard() {
         ...(interpretations.length > 0 ? { interpretations } : {}),
       },
     }
-  }, [data, metrics, allocationRate, failedWhole, error])
+  }, [data, metrics, allocationRate, unread, error, forbiddenText, failedText])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
   if (isLoading) return <GPUDashboardLoading />
-  if (failedWhole) {
-    const forbidden = isForbiddenError(error)
-      ? t('common.forbiddenEmpty', { resource: forbiddenResourceFromUrl('/cluster/gpu/dashboard'), defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
-      : undefined
-    return <GPUDashboardError tr={tr} onRefetch={() => refetch()} forbidden={forbidden} />
+  if (unread) {
+    return <GPUDashboardError tr={tr} onRefetch={() => refetch()} forbidden={forbiddenText} />
   }
   // empty only without GPUs and without pods asking for one (pods can wait for GPU nodes that are not there yet)
-  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0)) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} />
+  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0)) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} />
 
   const { ready: nodeReadyCount, notReady: nodeNotReadyCount } = gpuNodeCounts(data.gpu_nodes)
   const gpuPodKeys = gpuHolderPods(data)
@@ -172,7 +171,7 @@ export default function GPUDashboard() {
         </button>
       </div>
 
-      {isError && <RefreshFailure failure={failureOf(error, errorUpdatedAt)} />}
+      <RefreshFailure failure={readAgainFailed} />
 
       <SummaryCardsRow
         data={data}

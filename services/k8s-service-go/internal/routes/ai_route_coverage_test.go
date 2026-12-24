@@ -10,7 +10,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/handler"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/ws"
 )
 
@@ -31,7 +30,7 @@ var mainGoRoute = regexp.MustCompile(`\br\.Get\("([^"]+)"`)
 func k8sServiceGETRoutes(t *testing.T) map[string]bool {
 	t.Helper()
 	r := chi.NewRouter()
-	Register(r, &handler.Handler{}, ws.NewMultiplexer(nil))
+	Register(r, moduleOnHandler(), ws.NewMultiplexer(nil))
 	got := map[string]bool{}
 	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		if method == http.MethodGet {

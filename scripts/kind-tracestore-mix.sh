@@ -592,7 +592,7 @@ case "${1:-}" in
     check "${2:-all}"
     ;;
   down)
-    kubeast_helm -f "$ROOT/deploy/kind/tracing-values.yaml"
+    kubeast_helm -f "$ROOT/deploy/kind/tracing-values.yaml" --set-json 'features.clusterStoreAllowedHosts=[]'
     store_kubectl delete namespace tracing-b victoriatraces "$SEED_NS" --ignore-not-found
     store_kubectl -n victoriatraces delete rolebinding,role kubeast:viewer-proxy --ignore-not-found 2>/dev/null || true
     ;;

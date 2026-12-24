@@ -29,6 +29,7 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { useAIContext } from '@/hooks/useAIContext'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 import { optimizationRowTarget } from '@/utils/detailTargets'
 import { aiEnabled } from '@/utils/features'
 import { useConfirm } from '@/services/confirm'
@@ -62,6 +63,8 @@ interface Props {
   table?: OptimizationResponse
   isTableLoading: boolean
   tableError?: string
+  // the error behind tableError (its status tells a refusal from a failure)
+  tableErrorSource?: unknown
 
   // Streaming state
   isStreaming: boolean
@@ -104,6 +107,7 @@ export function OptimizationModal({
   table,
   isTableLoading,
   tableError,
+  tableErrorSource,
   isStreaming,
   copied,
   copyFailed,
@@ -177,10 +181,22 @@ export function OptimizationModal({
   const dropdownRef = useRef<HTMLDivElement>(null)
   useDismiss(isDropdownOpen, dropdownRef, setIsDropdownOpen)
 
-  useAIContext(open && table ? {
+  // the table did not come: the window says so with the reason (below), and so does the floating chat
+  const tableRefused = !!tableErrorSource && classifyReadFailure(tableErrorSource).refused === true
+  const tableHeadline = tableRefused
+    ? tr('dashboard.optimization.tableRefused', 'You may not read the table')
+    : tr('dashboard.optimization.tableError', 'Failed to load the table')
+  useAIContext(open && tableError && !(isTableLoading && !table) ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})`,
+    summary: `resource optimization — ${tableHeadline}: ${tableError}`,
+    data: tableErrorSource ? failureFields('', tableErrorSource) : { failed: { status: undefined, reason: tableError } },
+  } : null, [open, tableError, tableErrorSource, tableHeadline, isTableLoading, table])
+
+  useAIContext(open && table && !tableError ? {
+    source: 'OptimizationModal',
+    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}`,
     data: {
+      ...(table.store_refused ? { store_refused: true } : {}),
       totals: table.totals,
       resize_kinds: table.resize_kinds,
       rows: table.rows.slice(0, 30).map((r) => ({
@@ -192,7 +208,7 @@ export function OptimizationModal({
       })),
       ai_suggestion: answerContent ? answerContent.slice(0, 2000) : undefined,
     },
-  } : null, [open, table, answerContent])
+  } : null, [open, table, tableError, answerContent])
 
   if (!open) return null
 
@@ -409,6 +425,11 @@ export function OptimizationModal({
                 {sourceLabel(table)}
               </span>
             )}
+            {table?.store_refused && (
+              <span className="text-xs text-slate-300" data-testid="optimization-store-refused">
+                {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
+              </span>
+            )}
             {table && table.source !== 'none' && table.rows.length > 0 && (
               <span className="text-xs text-slate-300" data-testid="optimization-totals">
                 {tr('dashboard.optimization.totals', 'Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}', {
@@ -471,10 +492,10 @@ export function OptimizationModal({
                 {tr('dashboard.optimization.tableLoading', 'Computing the table...')}
               </div>
             ) : tableError ? (
-              <div className="flex items-start gap-3 p-4" data-testid="optimization-table-error">
+              <div className="flex items-start gap-3 p-4" data-testid={tableRefused ? 'optimization-table-refused' : 'optimization-table-error'}>
                 <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-100">{tr('dashboard.optimization.tableError', 'Failed to load the table')}</p>
+                  <p className="text-sm font-medium text-slate-100">{tableHeadline}</p>
                   <p className="text-xs text-slate-400 mt-1 wrap-break-word">{tableError}</p>
                 </div>
               </div>

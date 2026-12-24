@@ -25,9 +25,8 @@ func (metricsRegistry) Default(context.Context) (cluster.ID, error) { return "c1
 
 const metricsBreakerFails = 5
 
-func metricsHandler(t *testing.T, apiServer string) *Handler {
-	t.Helper()
-	blob := fmt.Sprintf(`apiVersion: v1
+func kubeconfigOf(apiServer string) string {
+	return fmt.Sprintf(`apiVersion: v1
 kind: Config
 clusters:
 - name: test
@@ -44,7 +43,11 @@ users:
   user:
     token: fake-token
 `, apiServer)
-	svc, err := k8s.NewService(context.Background(), metricsRegistry{blob: blob}, false, nil, k8s.ServiceOptions{BreakerFails: metricsBreakerFails})
+}
+
+func metricsHandler(t *testing.T, apiServer string) *Handler {
+	t.Helper()
+	svc, err := k8s.NewService(context.Background(), metricsRegistry{blob: kubeconfigOf(apiServer)}, false, nil, k8s.ServiceOptions{BreakerFails: metricsBreakerFails})
 	if err != nil {
 		t.Fatal(err)
 	}

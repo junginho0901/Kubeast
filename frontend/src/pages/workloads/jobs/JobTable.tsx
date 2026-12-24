@@ -21,6 +21,7 @@ import {
 } from './jobHelpers'
 import { Trans } from 'react-i18next'
 import { openOnPress } from '@/components/openOnPress'
+import { BulkCell, BulkHeadCell, type BulkColumn } from '@/components/bulk/BulkCheck'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
 
@@ -51,6 +52,8 @@ interface Props {
   firstRowRef: RefObject<HTMLTableRowElement | null>
   openDetail: (args: OpenDetailArgs) => void
   tr: (key: string, fallback: string, options?: Record<string, any>) => string
+  /** the check column of a bulk choice; none for a person who may do no bulk action */
+  bulk?: BulkColumn<JobInfo> | null
 }
 
 export function JobTable({
@@ -73,7 +76,9 @@ export function JobTable({
   firstRowRef,
   openDetail,
   tr,
+  bulk,
 }: Props) {
+  const columns = (showNamespaceColumn ? 8 : 7) + (bulk ? 1 : 0)
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
       setSortKey(key)
@@ -101,7 +106,8 @@ export function JobTable({
         <table className="w-full text-sm min-w-[1260px] table-fixed">
           <thead ref={theadRef} className="text-slate-400">
             <tr>
-              {showNamespaceColumn && <th className="col-low text-left py-3 px-4 w-[140px]">{tr('jobs.table.namespace', 'Namespace')}</th>}
+              {bulk && <BulkHeadCell column={bulk} />}
+              {showNamespaceColumn && <th data-col="namespace" className="col-low text-left py-3 px-4 w-[140px]">{tr('jobs.table.namespace', 'Namespace')}</th>}
               <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>{tr('jobs.table.name', 'Name')}{renderSortIcon('name')}</SortButton>
               </th>
@@ -138,6 +144,7 @@ export function JobTable({
                   rawJson: jobToWorkloadRawJson(job),
                 }))}
               >
+                {bulk && <BulkCell column={bulk} row={job} />}
                 {showNamespaceColumn && <td className="col-low py-3 px-4 text-xs font-mono" title={job.namespace}>{job.namespace}</td>}
                 <td className="py-3 px-4 font-medium text-ink"><span className="block truncate">{job.name}</span></td>
                 <td className="py-3 px-4 text-xs font-mono">
@@ -154,7 +161,7 @@ export function JobTable({
             ))}
             {isLoading && (
               <tr>
-                <td colSpan={showNamespaceColumn ? 8 : 7} className="py-10 px-4 text-center text-slate-400">
+                <td colSpan={columns} className="py-10 px-4 text-center text-slate-400">
                   <div className="inline-flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     
@@ -165,14 +172,14 @@ export function JobTable({
             )}
 
             {sortedJobsLength === 0 && !isLoading && (
-              <TableEmptyRow colSpan={showNamespaceColumn ? 8 : 7} resource="jobs" searching={searching} />
+              <TableEmptyRow colSpan={columns} resource="jobs" searching={searching} />
             )}
           </tbody>
-            <AdaptiveTableFillerRows count={rowsPerPage - pagedJobs.length} columnCount={7 + (showNamespaceColumn ? 1 : 0)} />
+            <AdaptiveTableFillerRows count={rowsPerPage - pagedJobs.length} columnCount={columns} />
         </table>
       </div>
 
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedJobsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/jobs" currentPage={currentPage} totalPages={totalPages} total={sortedJobsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

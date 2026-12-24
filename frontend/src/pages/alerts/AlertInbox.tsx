@@ -2,11 +2,12 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { BellOff, BellRing, Bot, Check, ExternalLink, FileSearch, Loader2, RefreshCw, Search, UserCheck } from 'lucide-react'
+import { BellOff, BellRing, Bot, Check, ExternalLink, FileSearch, Loader2, RefreshCw, Route, Search, UserCheck } from 'lucide-react'
 
 import { api } from '@/services/api'
 import type { AlertInboxDetail, AlertInboxItem, AlertInboxMarks } from '@/services/api/alertInbox'
 import { useCluster } from '@/contexts/ClusterContext'
+import { clusterLabel, useKnownClusters } from '@/hooks/useKnownClusters'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
@@ -23,11 +24,14 @@ import { PastInvestigations } from './PastInvestigations'
 import { AlertLabels } from './AlertLabels'
 import IncidentList from './IncidentList'
 import SilenceList from './SilenceList'
+import RoutingTab from './RoutingTab'
 import SilenceModal from './SilenceModal'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
 import { useDashboardLink } from '@/hooks/useDashboardLink'
 import { useModuleSlots } from '@/modules/ModuleSlotsContext'
+import { useModulesOn } from '@/modules/useModulesOn'
+import { MODULES, alertPanels, alertScreenTabs, enabledModules } from '@/modules/registry'
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
@@ -36,6 +40,7 @@ import { severityClass, skipReason, statusClass as investigationClass } from '@/
 import { investigateErrorText, investigateNowView } from '@/utils/investigateNow'
 import { formatAge, formatTime, utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { keepSameRead } from '@/utils/keepSameRead'
@@ -72,9 +77,17 @@ export default function AlertInbox() {
   const { open: openDetail } = useResourceDetail()
   const { has, clusterNamespaces } = usePermission()
   const queryClient = useQueryClient()
+  // tabs a module on adds beside Incidents and Silences: shown for whoever reads the cluster without a namespace limit,
+  // as the Alerts menu line; the tab's code is fetched and its read made only once it is pressed
+  const modulesOnHere = useModulesOn()
+  const screenTabs = clusterNamespaces?.length ? [] : alertScreenTabs(enabledModules(MODULES, modulesOnHere.names))
+  const [screenTab, setScreenTab] = useState<string | null>(null)
+  const activeScreenTab = screenTabs.find((x) => x.id === screenTab) ?? null
   const [status, setStatus] = useState('')
   const [showSilences, setShowSilences] = useState(false)
   const [showIncidents, setShowIncidents] = useState(false)
+  // the read-only Routing tab, beside Silences: the same condition (the alert store is on for this cluster)
+  const [showRouting, setShowRouting] = useState(false)
   const [newSilence, setNewSilence] = useState(false)
   const [severity, setSeverity] = useState('')
   const [mine, setMine] = useState(false)
@@ -111,16 +124,16 @@ export default function AlertInbox() {
     enabled: inbox === 'on',
   })
   const storeOn = alertStoreEnabledFor(features.data, currentCluster)
-  // the store's silences, like the alerts, are read by users who can read the cluster without a namespace limit; the
-  // server refuses the others (403), so they get no Silences tab
-  const storeReadable = storeOn && has('resource.pod.read') && !clusterNamespaces?.length
   // without the inbox the page is the store's silences
   const inboxOff = inbox === 'off' || inbox === 'aiOff'
-  const silencesShown = showSilences || inboxOff
+  // every read of the alert store (alerts, silences, routing) asks the whole cluster's pods (resource.pod.read): a grant limited to namespaces has no Silences or Routing tab
+  const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')
+  const routingShown = showRouting && storeReadable && !activeScreenTab
+  const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown
   // the incidents view needs the inbox (and so AI and the webhook) on; with the inbox off it has no button and no view
-  const incidentsShown = showIncidents && !inboxOff && !showSilences
-  const listHidden = silencesShown || incidentsShown
-  const silencesFetching = useIsFetching({ queryKey: ['alert-inbox', 'silences'] }) > 0
+  const incidentsShown = showIncidents && !inboxOff && !showSilences && !activeScreenTab && !routingShown
+  const listHidden = silencesShown || incidentsShown || routingShown || !!activeScreenTab
+  const silencesFetching = useIsFetching({ queryKey: ['alert-inbox', routingShown ? 'routing' : 'silences'] }) > 0
   // making and ending silences: the store takes writes (features.alertStore.silences) and the user holds resource.alert.silence
   const silenceWith = storeOn && features.data?.alertStore?.silences && has('resource.alert.silence')
     ? { maxHours: features.data.alertStore.silenceMaxHours ?? 168, clusterLabel: features.data.alertStore.clusterLabel ?? 'cluster' }
@@ -157,6 +170,9 @@ export default function AlertInbox() {
   const storeFailed = storeQuery.isError && !storeLimited(storeQuery.error)
     ? { reason: failureText(storeQuery.error), shownFrom: store ? storeQuery.dataUpdatedAt : null }
     : null
+  const storeFailedTold = storeFailed
+    ? { reason: storeFailed.reason, shown_from: storeFailed.shownFrom !== null ? new Date(storeFailed.shownFrom).toISOString() : undefined }
+    : undefined
   const cut = storeCut(store)
   const { rows, limit: shownLimit } = inboxPage(data, rowsPerPage)
   const total = data?.total ?? 0
@@ -167,6 +183,8 @@ export default function AlertInbox() {
   const totalPages = Math.max(1, Math.ceil(total / shown.limit))
   const severities = severityChoices(data?.severities, severity)
   const forbidden = (error as { response?: { status?: number } } | null)?.response?.status === 403
+  // with the inbox off the page is the store's silences: a person the store's reads are not for is told so, not shown an empty page
+  const storeForbidden = storeOn && !storeReadable
   const forbiddenText = tr('alertInbox.forbidden', 'Alerts cover the whole cluster: they are shown to users who can read this cluster without a namespace limit.')
   // A refused read is told to the floating chat in the notice's words with the server's reason, and never as a count:
   // with no answer before it that is the whole layer, after one the rows are that answer's.
@@ -183,7 +201,7 @@ export default function AlertInbox() {
   const silencesRefused = inboxOff && storeOn && !storeReadable
   useAIContext(inboxOff ? {
     summary: `no alert inbox — ${inbox === 'aiOff' ? 'AI(ai.enabled)' : 'alert investigation (features.alertInvestigation.enabled)'} is off, so no alerts come in${silencesRefused ? `. ${forbiddenText}` : ''}`,
-    data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled', silences: silencesRefused ? 'refused' : undefined },
+    data: { cluster: currentCluster, inbox_off: inbox === 'aiOff' ? 'ai.enabled' : 'features.alertInvestigation.enabled', silences: silencesRefused ? 'refused' : undefined, ...(storeForbidden ? { refused: forbiddenText } : {}) },
   } : data ? {
     summary: `alerts: ${total} (firing ${counts.firing}, stale ${counts.stale}, resolved ${counts.resolved})${shown.status ? ` — ${shown.status} only` : ''}`,
     data: {
@@ -196,9 +214,7 @@ export default function AlertInbox() {
       // the store refused the last read (the request limit): "live" is what it last said, or left out; when it is read again
       alert_store_limited: limitedUntil !== null ? { read_again_at: new Date(limitedUntil).toISOString() } : undefined,
       // the last read of the store failed: "live" is what it said at shown_from, or left out
-      alert_store_failed: storeFailed
-        ? { reason: storeFailed.reason, shown_from: storeFailed.shownFrom !== null ? new Date(storeFailed.shownFrom).toISOString() : undefined }
-        : undefined,
+      alert_store_failed: storeFailedTold,
       items: rows.map((r) => ({
         alertname: r.alertname, severity: r.severity, namespace: r.namespace || undefined, status: r.status,
         live: liveStateOf(r, store) ?? undefined, summary: r.summary || undefined, starts_at: r.starts_at,
@@ -207,17 +223,24 @@ export default function AlertInbox() {
         investigation_skip: r.investigation?.status === 'skipped' ? r.investigation.skip_reason || undefined : undefined,
       })),
     },
-  } : refusedReason !== null ? {
-    summary: forbiddenText,
-    data: { cluster: currentCluster, refused: refusedReason },
-  } : null, [inbox, data, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, forbiddenText, silencesRefused])
+  } : error ? {
+    // no answer to the list read: the page's notices of the store (cut, limited, failed) show beside the refusal or failure either way
+    summary: forbidden ? forbiddenText : `alerts: the list could not be read (${failureText(error)})`,
+    data: {
+      cluster: currentCluster,
+      ...failureFields('', error),
+      alert_store_cut: cut ?? undefined,
+      alert_store_limited: limitedUntil !== null ? { read_again_at: new Date(limitedUntil).toISOString() } : undefined,
+      alert_store_failed: storeFailedTold,
+    },
+  } : null, [inbox, data, store, currentCluster, limitedUntil, storeFailed?.reason, storeFailed?.shownFrom, refusedReason, error, cut?.listed, cut?.total, forbidden, forbiddenText, storeForbidden])
 
   const statusLabel = (s: string) => tr(`alertInbox.status.${s}`, s)
   const tab = (value: string, label: string, count: number) => (
     <button
       key={value || 'all'}
       type="button"
-      onClick={() => { setStatus(value); setShowSilences(false); setShowIncidents(false) }}
+      onClick={() => { setStatus(value); setShowSilences(false); setShowIncidents(false); setShowRouting(false); setScreenTab(null) }}
       data-testid={`alert-tab-${value || 'all'}`}
       className={`h-10 rounded-lg border px-3 text-sm ${!listHidden && status === value ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
     >
@@ -226,7 +249,7 @@ export default function AlertInbox() {
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('alertInbox.title', 'Alerts')}</h1>
@@ -234,8 +257,8 @@ export default function AlertInbox() {
             {tr('alertInbox.subtitle', 'Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.')}
           </p>
         </div>
-        <button type="button" onClick={() => void (inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch())} className="btn btn-primary flex items-center gap-2">
-          <RefreshCw className={`w-4 h-4 ${(inboxOff ? silencesFetching : isFetching) ? 'animate-spin' : ''}`} /> {tr('alertInbox.refresh', 'Refresh')}
+        <button type="button" onClick={() => void (routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch())} className="btn btn-primary flex items-center gap-2">
+          <RefreshCw className={`w-4 h-4 ${(routingShown || inboxOff ? silencesFetching : isFetching) ? 'animate-spin' : ''}`} /> {tr('alertInbox.refresh', 'Refresh')}
         </button>
       </div>
 
@@ -247,24 +270,24 @@ export default function AlertInbox() {
         </div>
       )}
       <RefreshFailure failure={!forbidden && rows.length ? failureOf(error, errorUpdatedAt) : null} />
-      {forbidden && (
+      {(forbidden || (inboxOff && storeForbidden)) && (
         <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-inbox-forbidden">
           {forbiddenText}
         </div>
       )}
-      {cut && !silencesShown && (
+      {cut && !silencesShown && !routingShown && (
         <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200">
           {tr('alertInbox.storeCut', 'The alert store sent the first {{listed}} of its {{total}} alerts for this cluster (its limit, alertStore.maxAlerts): for an alert not among them, what Alertmanager says now is not shown.', cut)}
         </div>
       )}
 
-      {limitedSeconds !== null && !silencesShown && (
+      {limitedSeconds !== null && !silencesShown && !routingShown && (
         <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-store-limited">
           {tr('alertInbox.storeLimited', 'Alertmanager\'s state could not be read for now (request limit). Reading again in {{seconds}} s.', { seconds: limitedSeconds })}
         </div>
       )}
 
-      {storeFailed && !silencesShown && (
+      {storeFailed && !silencesShown && !routingShown && (
         <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-store-failed">
           {storeFailed.shownFrom !== null
             ? tr('alertInbox.storeFailedShown', 'Alertmanager\'s state could not be read: {{reason}}. What it said at {{time}} is shown.', { reason: storeFailed.reason, time: formatTime(storeFailed.shownFrom) })
@@ -294,7 +317,7 @@ export default function AlertInbox() {
             {tab('', tr('alertInbox.status.all', 'All'), counts.firing + counts.stale + counts.resolved)}
             <button
               type="button"
-              onClick={() => { setShowIncidents(true); setShowSilences(false) }}
+              onClick={() => { setShowIncidents(true); setShowSilences(false); setShowRouting(false); setScreenTab(null) }}
               data-testid="alert-tab-incidents"
               className={`h-10 rounded-lg border px-3 text-sm ${incidentsShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
             >
@@ -305,13 +328,36 @@ export default function AlertInbox() {
         {storeReadable && (
           <button
             type="button"
-            onClick={() => { setShowSilences(true); setShowIncidents(false) }}
+            onClick={() => { setShowSilences(true); setShowIncidents(false); setShowRouting(false); setScreenTab(null) }}
             data-testid="alert-tab-silences"
             className={`h-10 inline-flex items-center gap-1 rounded-lg border px-3 text-sm ${silencesShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
           >
             <BellOff className="w-4 h-4" /> {tr('alertInbox.silence.tab', 'Silences')}
           </button>
         )}
+        {storeReadable && (
+          <button
+            type="button"
+            onClick={() => { setShowRouting(true); setShowSilences(false); setShowIncidents(false); setScreenTab(null) }}
+            data-testid="alert-tab-routing"
+            aria-pressed={routingShown}
+            className={`h-10 inline-flex items-center gap-1 rounded-lg border px-3 text-sm ${routingShown ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+          >
+            <Route className="w-4 h-4" /> {tr('alertInbox.routing.tab', 'Routing')}
+          </button>
+        )}
+        {screenTabs.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            onClick={() => setScreenTab(x.id)}
+            data-testid={x.testId}
+            aria-pressed={activeScreenTab?.id === x.id}
+            className={`h-10 rounded-lg border px-3 text-sm ${activeScreenTab?.id === x.id ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-700 text-slate-300 hover:border-slate-500'}`}
+          >
+            {tr(x.label, x.defaultLabel)}
+          </button>
+        ))}
         <div className={`w-40 ${listHidden ? 'hidden' : ''}`}>
           <CustomDropdown
             label={tr('alertInbox.filter.severity', 'Severity')}
@@ -336,12 +382,13 @@ export default function AlertInbox() {
       </div>
 
       {silencesShown && storeReadable && <SilenceList canExpire={!!silenceWith} />}
-      {silencesShown && storeOn && !storeReadable && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-silences-forbidden">
-          {forbiddenText}
-        </div>
-      )}
+      {routingShown && <RoutingTab key={currentCluster} />}
       {incidentsShown && <IncidentList cluster={currentCluster} onOpenAlert={open} />}
+      {activeScreenTab && (
+        <Suspense fallback={<div className="py-6 text-center text-slate-500">{tr('common.loading', 'Loading…')}</div>}>
+          <activeScreenTab.panel />
+        </Suspense>
+      )}
       <div ref={containerRef} className={`card flex-1 min-h-0 flex flex-col ${listHidden ? 'hidden' : ''}`}>
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
           <table className="w-full text-sm min-w-[820px] table-fixed" data-testid="alert-inbox-table">
@@ -432,7 +479,7 @@ export default function AlertInbox() {
             <AdaptiveTableFillerRows count={rowsPerPage - rows.length} columnCount={COLUMNS} />
           </table>
         </div>
-        <ListPager currentPage={shown.page} totalPages={totalPages} total={total} counted={counted} rowsPerPage={shown.limit} onPageChange={setPage} />
+        <ListPager columnsId="alerts" currentPage={shown.page} totalPages={totalPages} total={total} counted={counted} rowsPerPage={shown.limit} onPageChange={setPage} />
       </div>
 
       {newSilence && silenceWith && <SilenceModal initial={{}} maxHours={silenceWith.maxHours} onClose={() => setNewSilence(false)} />}
@@ -453,6 +500,9 @@ function Marks({ item, tr }: { item: Pick<AlertInboxItem, 'acknowledged' | 'assi
   )
 }
 
+// by alert: the note of a window left by its own Switch button, read by the window drawn after it
+const keptNotes = new Map<string, string>()
+
 function AlertDetailModal({ id, store, silenceWith, onClose }: {
   id: string
   // the page's alert store read: whether the cluster has one, its answer, whether it failed
@@ -466,13 +516,19 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const queryClient = useQueryClient()
   const { open: openDetail } = useResourceDetail()
   const { currentCluster, setCurrentCluster } = useCluster()
-  const [note, setNote] = useState<string | null>(null)
+  const clusters = useKnownClusters()
+  // a note typed before a switch of cluster, which draws the screen again
+  const [note, setNote] = useState<string | null>(() => keptNotes.get(id) ?? null)
+  useEffect(() => { keptNotes.delete(id) }, [id])
   const [reportOpen, setReportOpen] = useState(false)
   const [pastOpen, setPastOpen] = useState<string | null>(null)
   const [silenceOpen, setSilenceOpen] = useState(false)
   const dashboardLinkShown = useDashboardLink()
   // tabs a module on registers for this window; none is registered yet, so the window draws no tab row
   const extraTabs = useModuleSlots().alertTabs
+  const modulesOn = useModulesOn()
+  // panels a module on draws in the Details, above the handling section (none with the module off)
+  const extraPanels = alertPanels(enabledModules(MODULES, modulesOn.names))
   const [tab, setTab] = useState('')
   const activeExtra = extraTabs.find((x) => x.id === tab)
   const activeTab = activeExtra ? tab : ''
@@ -516,6 +572,8 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   // The window opens by ?alert= on whatever cluster the console is on. A silence and the object are asked of the selected
   // one, so for an alert of another cluster neither is offered until that cluster is selected.
   const elsewhere = !!data?.cluster && !!currentCluster && data.cluster !== currentCluster
+  // a cluster taken out of the list has no switch to offer: the picker would move to another one
+  const registered = !clusters || clusters.some((c) => c.id === data?.cluster)
   const noteValue = note ?? data?.note ?? ''
 
   useAIContext(data ? {
@@ -526,6 +584,8 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
       // why "live" is missing: the store's list was cut before this alert, not answered yet, failed, or no store
       live_unknown: liveUnknown ?? undefined,
       alert_store_cut: cut ?? undefined,
+      // the past investigations section says it could not read them
+      past_investigations_unreadable: data.past_investigations === null ? true : undefined,
       labels: data.labels, annotations: data.annotations, starts_at: data.starts_at, resolved_at: data.resolved_at ?? undefined,
       received_count: data.received_count, last_received_at: data.last_received_at, acknowledged: data.acknowledged,
       assignee: data.assignee || undefined, done: data.done, note: data.note || undefined, investigation: data.investigation?.status,
@@ -538,7 +598,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
         shown: now.show, note: nowNote || undefined,
       } : undefined,
     },
-  } : null, [data, liveState, liveUnknown, cut?.listed, cut?.total, skip?.text, nowNote])
+  } : null, [data, liveState, liveUnknown, cut?.listed, cut?.total, skip?.text, nowNote, data?.past_investigations === null])
 
   const failed = save.error as { response?: { status?: number } } | null
   return (
@@ -612,14 +672,28 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
             )}
             {elsewhere && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="alert-other-cluster">
-                <span>{tr('alertInbox.otherCluster', 'This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.', { cluster: data.cluster, selected: currentCluster })}</span>
-                <button type="button" onClick={() => setCurrentCluster(data.cluster)} className="btn btn-secondary" data-testid="alert-switch-cluster">
-                  {tr('alertInbox.switchCluster', 'Switch to {{cluster}}', { cluster: data.cluster })}
-                </button>
+                {registered ? (
+                  <>
+                    <span>{tr('alertInbox.otherCluster', 'This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.', { cluster: clusterLabel(clusters, data.cluster), selected: clusterLabel(clusters, currentCluster) })}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (note !== null) keptNotes.set(id, note)
+                        setCurrentCluster(data.cluster)
+                      }}
+                      className="btn btn-secondary"
+                      data-testid="alert-switch-cluster"
+                    >
+                      {tr('alertInbox.switchCluster', 'Switch to {{cluster}}', { cluster: clusterLabel(clusters, data.cluster) })}
+                    </button>
+                  </>
+                ) : (
+                  <span>{tr('alertInbox.goneCluster', 'This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.', { cluster: data.cluster })}</span>
+                )}
               </div>
             )}
             <div className="flex flex-wrap gap-4 text-xs">
-              {target && !elsewhere && (
+              {target && !elsewhere && !!currentCluster && (
                 <button type="button" onClick={() => openDetail(target)} className="inline-flex items-center gap-1 text-primary-300 hover:underline" data-testid="alert-detail-object">
                   <ExternalLink className="w-3.5 h-3.5" /> {target.kind}/{target.name}
                 </button>
@@ -632,6 +706,10 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 </Link>
               )}
             </div>
+
+            {extraPanels.map(({ id: panelId, panel: Panel }) => (
+              <Suspense key={panelId} fallback={null}><Panel alert={data} /></Suspense>
+            ))}
 
             <section data-testid="alert-handling-section">
               <h3 className="mb-1 text-xs font-semibold text-slate-400">{tr('alertInbox.section.handling', 'Handling')}</h3>

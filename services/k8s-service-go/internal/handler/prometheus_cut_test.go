@@ -114,7 +114,7 @@ func (d *discardWriter) Header() http.Header {
 func (d *discardWriter) Write(b []byte) (int, error) { return len(b), nil }
 func (d *discardWriter) WriteHeader(code int)        { d.code = code }
 
-type cutAnswer struct {
+type consoleCut struct {
 	Available bool `json:"available"`
 	Results   []struct {
 		Metric map[string]interface{} `json:"metric"`
@@ -148,7 +148,7 @@ func TestTheConsoleReadsARangeOfThousandsOfSeriesInBoundedMemory(t *testing.T) {
 		if d.code != http.StatusOK || w.Code != http.StatusOK {
 			t.Fatalf("%d series: %d %.200s", n, w.Code, w.Body.String())
 		}
-		var a cutAnswer
+		var a consoleCut
 		if err := json.Unmarshal(w.Body.Bytes(), &a); err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +176,7 @@ func TestTheConsolesInstantRangeVectorIsHeldAsTypedSamples(t *testing.T) {
 	if d.code != http.StatusOK || w.Code != http.StatusOK || total > 64<<20 {
 		t.Fatalf("%d, %d MiB allocated: %.200s", w.Code, total>>20, w.Body.String())
 	}
-	var a cutAnswer
+	var a consoleCut
 	if err := json.Unmarshal(w.Body.Bytes(), &a); err != nil || len(a.Results) != 200 || len(a.Results[0].Points) != 1250 {
 		t.Fatalf("%v, %d series", err, len(a.Results))
 	}
@@ -202,6 +202,134 @@ func TestTheConsolesRangeIsHeldAsTypedSamples(t *testing.T) {
 	t.Logf("range, 200 series of 1 250 samples: %d MiB allocated (TotalAlloc %d bytes)", total>>20, total)
 	if d.code != http.StatusOK || total > 64<<20 {
 		t.Fatalf("%d, %d MiB allocated", d.code, total>>20)
+	}
+}
+
+// A range answer the decoder takes (250 200 points, under the query pool's bound) is refused by the console with the
+// 422 and its own words, and 200 series of 1 250 points (250 000) go through.
+func TestTheConsoleRefusesARangeAnswerPastItsSampleBudget(t *testing.T) {
+	const target = "/x?start=1764140000&end=1764158750&step=15&query=up"
+	h, _ := cutStoreAt(t, cutProxyRange, 200, 1251)
+	w := consoleGet(h, h.PrometheusQueryRange, target)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "250,000 samples") {
+		t.Fatalf("%d %.200s, want the 422 naming 250,000 samples", w.Code, w.Body.String())
+	}
+	h, _ = cutStoreAt(t, cutProxyRange, 200, 1250)
+	if w := consoleGet(h, h.PrometheusQueryRange, target); w.Code != http.StatusOK {
+		t.Fatalf("%d %.200s, want 200 at the budget", w.Code, w.Body.String())
+	}
+}
+
+func consoleGetFrom(h *Handler, serve http.HandlerFunc, target, origin string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, target+"&cluster=c1", nil)
+	req.Header.Set(QueryOriginHeader, origin)
+	req = req.WithContext(auth.WithPayload(req.Context(), auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}))
+	h.ClusterMiddleware(serve).ServeHTTP(rec, req)
+	return rec
+}
+
+// A dashboard read that reaches the console's routes (the query pool off) is held to the decoder's bound and not to
+// the console's 250,000: 200 series of 1 251 points answer 200 and 300 series are cut with "more". The console's own
+// screens, and the AI, keep the 422 on the same answer.
+func TestADashboardReadOnTheConsoleRoutesIsNotHeldToTheConsolesSampleBudget(t *testing.T) {
+	const target = "/x?start=1764140000&end=1764158750&step=15&query=up"
+	h, _ := cutStoreAt(t, cutProxyRange, 200, 1251)
+	for _, origin := range []string{"dashboard/timeseries", "explore/metrics", "editor/stat"} {
+		if w := consoleGetFrom(h, h.PrometheusQueryRange, target, origin); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "250,000 samples") {
+			t.Fatalf("%s with the module off: %d %.200s, want the console's 422", origin, w.Code, w.Body.String())
+		}
+	}
+	h.SetModulesOn("dashboards")
+	for _, origin := range []string{"dashboard/timeseries", "explore/metrics", "editor/stat"} {
+		if w := consoleGetFrom(h, h.PrometheusQueryRange, target, origin); w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %.200s, want 200", origin, w.Code, w.Body.String())
+		}
+	}
+	for _, origin := range []string{"", "ai", "other/none", "console/x"} {
+		if w := consoleGetFrom(h, h.PrometheusQueryRange, target, origin); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "250,000 samples") {
+			t.Fatalf("%q: %d %.200s, want the console's 422", origin, w.Code, w.Body.String())
+		}
+	}
+	h, _ = cutStoreAt(t, cutProxyRange, 300, 1251)
+	h.SetModulesOn("dashboards")
+	w := consoleGetFrom(h, h.PrometheusQueryRange, target, "dashboard/timeseries")
+	var a consoleCut
+	if err := json.Unmarshal(w.Body.Bytes(), &a); err != nil || w.Code != http.StatusOK || len(a.Results) != 200 || a.More == nil || *a.More != 100 {
+		t.Fatalf("%d %v, %d series, more %v", w.Code, err, len(a.Results), a.More)
+	}
+}
+
+// An answer past the decoder's bound is a 422 for a dashboard read too, in the decoder's words.
+func TestADashboardReadPastTheDecodersBoundIsStillRefused(t *testing.T) {
+	const target = "/x?start=1764140000&end=1764158750&step=15&query=up"
+	h, _ := cutStoreAt(t, cutProxyRange, 200, 2501)
+	h.SetModulesOn("dashboards")
+	w := consoleGetFrom(h, h.PrometheusQueryRange, target, "dashboard/timeseries")
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "500,000 samples") {
+		t.Fatalf("%d %.200s, want the 422 naming 500,000 samples", w.Code, w.Body.String())
+	}
+}
+
+// An answer past the decoder's bound is the console's 422 in the console's words when the module is off, whatever origin
+// the read says (promCutError).
+func TestADashboardReadPastTheDecodersBoundWithTheModuleOffIsTheConsoles422(t *testing.T) {
+	const target = "/x?start=1764140000&end=1764158750&step=15&query=up"
+	h, _ := cutStoreAt(t, cutProxyRange, 200, 2501)
+	w := consoleGetFrom(h, h.PrometheusQueryRange, target, "dashboard/timeseries")
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "250,000 samples") || strings.Contains(w.Body.String(), "500,000") {
+		t.Fatalf("%d %.200s, want the console's 422 naming 250,000 samples", w.Code, w.Body.String())
+	}
+}
+
+// An instant read of a dashboard, Explore or the editor is held to the decoder's bound as a range read is: 200 series
+// of 1 251 samples answer 200 with the module on and the 422 of 250,000 with it off or without such an origin.
+func TestAnInstantDashboardReadIsNotHeldToTheConsolesSampleBudget(t *testing.T) {
+	const target = "/x?query=x%5B2d%5D&time=1764140000"
+	h, _ := cutStoreAt(t, cutProxyInstant, 200, 1251)
+	if w := consoleGetFrom(h, h.PrometheusQuery, target, "dashboard/stat"); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "250,000 samples") {
+		t.Fatalf("module off: %d %.200s, want the console's 422", w.Code, w.Body.String())
+	}
+	h.SetModulesOn("dashboards")
+	for _, origin := range []string{"dashboard/stat", "explore/metrics", "editor/stat"} {
+		if w := consoleGetFrom(h, h.PrometheusQuery, target, origin); w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %.200s, want 200", origin, w.Code, w.Body.String())
+		}
+	}
+	for _, origin := range []string{"", "ai", "other/none"} {
+		if w := consoleGetFrom(h, h.PrometheusQuery, target, origin); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "250,000 samples") {
+			t.Fatalf("%q: %d %.200s, want the console's 422", origin, w.Code, w.Body.String())
+		}
+	}
+}
+
+// A dashboard read near the decoder's bound (200 series of 2 500 samples = 500,000) is held as typed samples: it
+// allocates under 160 MiB where one map a sample took several times that.
+func TestADashboardReadNearTheDecodersBoundIsHeldInBoundedMemory(t *testing.T) {
+	if testing.Short() {
+		t.Skip("allocates tens of MiB")
+	}
+	const target = "/x?start=1764140000&end=1764158750&step=15&query=up"
+	h, _ := cutStoreAt(t, cutProxyRange, 200, 2500)
+	h.SetModulesOn("dashboards")
+	var w *httptest.ResponseRecorder
+	total := allocatedBy(func() { w = consoleGetFrom(h, h.PrometheusQueryRange, target, "dashboard/timeseries") })
+	t.Logf("range, 200 series of 2 500 samples: %d MiB allocated (TotalAlloc %d bytes)", total>>20, total)
+	if w.Code != http.StatusOK || total > 160<<20 {
+		t.Fatalf("%d, %d MiB allocated: %.200s", w.Code, total>>20, w.Body.String())
+	}
+}
+
+// An instant read with a time is cut at 200 series as one without is: the rest are counted as "more".
+func TestTheConsolesInstantReadAtATimeIsCutAtItsSeries(t *testing.T) {
+	h, _ := cutStoreAt(t, cutProxyInstant, 300, 1)
+	w := consoleGet(h, h.PrometheusQuery, "/x?query=x%5B2d%5D&time=1764140000")
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %.200s", w.Code, w.Body.String())
+	}
+	var a consoleCut
+	if err := json.Unmarshal(w.Body.Bytes(), &a); err != nil || len(a.Results) != 200 || a.More == nil || *a.More != 100 {
+		t.Fatalf("%v, %d series, more %v", err, len(a.Results), a.More)
 	}
 }
 
@@ -296,7 +424,7 @@ func TestTheConsolesStreamedCutKeepsWhatTheWholeAnswersCutKept(t *testing.T) {
 		store.set(`{"status":"success","data":{"resultType":"matrix","result":[` + strings.Join(parts, ",") + `]}}`)
 		order, wantMore := cutOracle(keys)
 		w := consoleGet(h, h.PrometheusQueryRange, fmt.Sprintf("/x?start=1764140000&end=1764140000&step=1&query=q%d", round))
-		var got cutAnswer
+		var got consoleCut
 		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != 200 {
 			t.Fatalf("round %d: %d %v %s", round, w.Code, err, w.Body.String())
 		}

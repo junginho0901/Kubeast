@@ -14,6 +14,7 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/internalauth"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // validateKubeconfigStatic runs the checks that need no network: valid YAML
@@ -66,6 +67,23 @@ type probeRefused struct{ detail string }
 
 func (e probeRefused) Error() string { return e.detail }
 
+// probeUnreachable: the call to k8s-service itself failed. Its text names k8s-service's address, which the audit row keeps
+// and shownProbeError leaves out of what a registrar reads.
+type probeUnreachable struct{ err error }
+
+func (e probeUnreachable) Error() string { return "k8s-service unreachable: " + e.err.Error() }
+func (e probeUnreachable) Unwrap() error { return e.err }
+
+// shownProbeError is a probe's failure as the registrar reads it: why k8s-service did not answer, not where it is. What
+// k8s-service relays of the cluster's own answer is the registrar's to read as it is.
+func shownProbeError(err error) string {
+	var down probeUnreachable
+	if errors.As(err, &down) {
+		return "k8s-service unreachable: " + response.Public(down.err)
+	}
+	return err.Error()
+}
+
 func callProbe(r *http.Request, cfg config.Config, path string, body []byte) (probeResult, error) {
 	base := strings.TrimRight(cfg.K8sServiceURL, "/")
 	if base == "" {
@@ -82,7 +100,7 @@ func callProbe(r *http.Request, cfg config.Config, path string, body []byte) (pr
 	internalauth.Set(req, cfg.InternalAPIToken)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return probeResult{}, fmt.Errorf("k8s-service unreachable: %w", err)
+		return probeResult{}, probeUnreachable{err}
 	}
 	defer resp.Body.Close()
 	var out struct {

@@ -14,8 +14,9 @@ from starlette.applications import Starlette
 from starlette.routing import Route
 
 from app import mcp_server
-from app.security import TokenPayload
+from app.security import OAUTH_TOKEN_MARKER, TokenPayload
 from app.services.audit_writer import AuditUnavailable
+from tests.module_tools_on import modules_off, modules_on  # noqa: F401
 
 @pytest.mark.asyncio
 async def test_list_clusters_says_the_trace_and_log_store_as_the_chat_does(fakes, monkeypatch):
@@ -742,3 +743,212 @@ async def test_namespace_scoped_grant_reaches_the_tools_k8s_service_narrows(fake
         other = await call(client, "tok-scoped", "tools/call", {"name": "timeline", "arguments": {"cluster": "self", "namespace": "db"}})
         assert other.json()["result"]["isError"] is True and "outside your grant" in other.json()["result"]["content"][0]["text"]
     assert [c[1] for c in FakeToolServer.calls] == ["timeline", "gpu", "get_cluster_overview"]
+
+
+MODULE_READS = ["dashboards_analysis", "dashboards_get", "dashboards_panel_query", "dashboards_panel_state", "dashboards_profiles",
+                "dashboards_search", "dashboards_signal_links", "dashboards_version_get", "dashboards_versions"]
+TOKENS["tok-dash"] = TokenPayload(user_id="u-dash", role="member", email="d@example.com",
+                                  matrix={"self": ("ai.tool.*", "ai.mcp.use", "resource.*.read", "resource.dashboard.read", "resource.dashboard.write")})
+TOKENS["tok-nodash"] = TokenPayload(user_id="u-nd", role="member", email="n@example.com", matrix={"self": ("ai.tool.*", "ai.mcp.use", "resource.pod.read")})
+
+
+@pytest.mark.asyncio
+async def test_a_turned_on_modules_reads_are_listed_called_as_the_caller_and_audited(fakes, modules_on, monkeypatch):
+    from app.services.ai import module_ai_tools
+
+    sent = []
+
+    async def fake_call(tool, args, *, authorization, cluster, numbers=None, approved=False, statuses=None, readable=None):
+        sent.append((tool.name, dict(args), authorization, cluster, approved))
+        # a key of one cluster reads that cluster's dashboards and no other's
+        assert readable is not None and readable("self") and not readable("other")
+        if statuses is not None:
+            statuses.append(200)
+        return '{"items":[]}', {"count": 0}
+
+    monkeypatch.setattr(module_ai_tools, "call", fake_call)
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        names = tool_names(await call(client, "tok-dash", "tools/list"))
+        assert set(MODULE_READS) <= set(names)
+        # a module's writes stay with the chat
+        assert not {"dashboards_create", "dashboards_patch", "dashboards_import_grafana"} & set(names)
+        # a token that holds the key but not what the dashboards route asks is not offered them
+        assert not set(MODULE_READS[:2]) & set(tool_names(await call(client, "tok-nodash", "tools/list")))
+        res = await call(client, "tok-dash", "tools/call", {"name": "dashboards_search", "arguments": {"cluster": "self", "q": "web"}})
+        assert res.status_code == 200 and res.json()["result"]["content"][0]["text"] == '{"items":[]}'
+        refused = await call(client, "tok-nodash", "tools/call", {"name": "dashboards_search", "arguments": {"cluster": "self"}})
+        assert refused.json()["result"]["isError"] is True
+        # a write of the module is not a tool here
+        assert (await call(client, "tok-dash", "tools/call", {"name": "dashboards_create", "arguments": {"cluster": "self"}})).json()["result"]["isError"] is True
+    assert sent == [("dashboards_search", {"cluster": "self", "q": "web"}, "Bearer tok-dash", "self", False)]
+    assert FakeToolServer.calls == []
+    rows = fakes["audit"]
+    assert rows[0]["after"]["tool"] == "dashboards_search" and rows[0]["after"]["write"] is False and rows[0].get("result") in (None, "success")
+
+
+OAUTH_DASH_TOKEN = f"{OAUTH_TOKEN_MARKER}.tok-dash"
+TOKENS[OAUTH_DASH_TOKEN] = TOKENS["tok-dash"]
+_ALL = ("ai.tool.*", "ai.mcp.use", "resource.*.read", "resource.dashboard.read")
+TOKENS["tok-dash-all"] = TokenPayload(user_id="u-all", role="member", email="a@example.com", permissions=_ALL, matrix={"*": _ALL})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("why", ["scope", "module", "global"])
+async def test_a_global_key_is_held_to_no_cluster_and_a_scope_refusal_is_told_from_the_modules(fakes, modules_on, monkeypatch, why):
+    from app.services.ai import module_ai_tools
+
+    async def fake_call(tool, args, *, authorization, cluster, numbers=None, approved=False, statuses=None, readable=None):
+        # ai.mcp.use everywhere: nothing to check, so no read of a dashboard's scope is made for it
+        assert (readable is None) == (why == "global")
+        statuses.append(404)
+        if why == "scope":
+            assert module_ai_tools.refused({"cluster": "other"}, readable)
+        # the module's 404 for a dashboard that is not there reads word for word as the refusal made here
+        return json.dumps({"status": "not_found", "message": module_ai_tools.NOT_FOUND}), None
+
+    monkeypatch.setattr(module_ai_tools, "call", fake_call)
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        token = "tok-dash-all" if why == "global" else "tok-dash"
+        res = await call(client, token, "tools/call", {"name": "dashboards_get", "arguments": {"cluster": "self", "id": "d1"}})
+        assert res.json()["result"]["isError"] is True
+    (row,) = [r for r in fakes["audit"] if r.get("result") == "failure"]
+    assert row["error"] == ("answered as not found: no ai.mcp.use on the dashboard's cluster" if why == "scope" else "module answered 404")
+
+
+@pytest.mark.asyncio
+async def test_a_token_made_for_an_oauth_grant_is_offered_no_module_tool_and_cannot_call_one(fakes, modules_on, monkeypatch):
+    from app.services.ai import module_ai_tools
+
+    sent = []
+
+    async def fake_call(tool, args, *, authorization, cluster, numbers=None, approved=False, statuses=None):
+        sent.append(tool.name)
+        return "{}", None
+
+    monkeypatch.setattr(module_ai_tools, "call", fake_call)
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        # the same permissions as a key's token: the module's tools are listed for it and not for the grant's token
+        assert set(MODULE_READS) <= set(tool_names(await call(client, "tok-dash", "tools/list")))
+        names = tool_names(await call(client, OAUTH_DASH_TOKEN, "tools/list"))
+        assert not set(MODULE_READS) & set(names)
+        assert "k8s_get_pod_logs" in names
+        refused = await call(client, OAUTH_DASH_TOKEN, "tools/call", {"name": "dashboards_search", "arguments": {"cluster": "self"}})
+        assert refused.json()["result"]["isError"] is True
+        assert "unknown tool" in refused.json()["result"]["content"][0]["text"]
+    assert sent == []
+
+
+@pytest.mark.asyncio
+async def test_the_per_cluster_list_offers_a_token_made_for_an_oauth_grant_no_module_tool(fakes, modules_on, monkeypatch):
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+
+    class Res:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"items": [{"id": "self", "display_name": "self", "mode": "self"}]}
+
+    async def get(url, **kwargs):
+        return Res()
+
+    async def fetch_features(k8s_client, cluster):
+        return {"prometheus": {"enabled": True}, "profileStore": {"enabled": True, "clusters": ["self"]}}
+
+    monkeypatch.setattr(server._clusters, "get", get)
+    monkeypatch.setattr(mcp_server.feature_gate, "fetch_features", fetch_features)
+    async with running_app(server) as client:
+        listed = {}
+        for token in ("tok-dash", OAUTH_DASH_TOKEN):
+            res = await call(client, token, "tools/call", {"name": "list_clusters", "arguments": {}})
+            listed[token] = json.loads(res.json()["result"]["content"][0]["text"])["clusters"][0]["tools"]
+    assert set(MODULE_READS) <= set(listed["tok-dash"])
+    assert not set(MODULE_READS) & set(listed[OAUTH_DASH_TOKEN])
+    assert "k8s_get_pod_logs" in listed[OAUTH_DASH_TOKEN]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [403, 404, 500])
+async def test_a_modules_refusal_is_an_error_answer_and_a_failed_audit_row(fakes, modules_on, monkeypatch, status):
+    from app.services.ai import module_ai_tools
+
+    async def fake_call(tool, args, *, authorization, cluster, numbers=None, approved=False, statuses=None, readable=None):
+        if statuses is not None:
+            statuses.append(status)
+        return '{"status":"refused","message":"no"}', None
+
+    monkeypatch.setattr(module_ai_tools, "call", fake_call)
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        res = await call(client, "tok-dash", "tools/call", {"name": "dashboards_get", "arguments": {"cluster": "self", "id": "x"}})
+    assert res.json()["result"]["isError"] is True
+    row = fakes["audit"][-1]
+    assert row["after"]["tool"] == "dashboards_get" and row.get("result") == "failure" and str(status) in row.get("error", "")
+
+
+@pytest.mark.asyncio
+async def test_with_the_module_off_the_mcp_server_has_none_of_its_tools(fakes, modules_off):
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        assert not set(MODULE_READS) & set(tool_names(await call(client, "tok-dash", "tools/list")))
+        res = await call(client, "tok-dash", "tools/call", {"name": "dashboards_search", "arguments": {"cluster": "self"}})
+        assert res.json()["result"]["isError"] is True and "unknown tool" in res.json()["result"]["content"][0]["text"]
+
+
+@pytest.mark.asyncio
+async def test_module_on_adds_nine_reads_to_the_list_and_nothing_else_and_off_is_the_list_without_them(fakes, monkeypatch):
+    """AG-4 count: the dashboards module's MCP reads are nine (the six of int4 and dashboards_panel_state,
+    dashboards_analysis and dashboards_profiles), the rest of the list is the console's; off, the list is what it was before the module."""
+    from tests.module_tools_on import forget, turn_on
+
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        monkeypatch.delenv("MODULE_AI_TOOLS", raising=False)
+        monkeypatch.delenv("MODULES_ON", raising=False)
+        forget()
+        off = tool_names(await call(client, "tok-dash", "tools/list"))
+        turn_on(monkeypatch)
+        on = tool_names(await call(client, "tok-dash", "tools/list"))
+        monkeypatch.delenv("MODULE_AI_TOOLS", raising=False)
+        monkeypatch.delenv("MODULES_ON", raising=False)
+        forget()
+    assert sorted(set(on) - set(off)) == MODULE_READS and len(MODULE_READS) == 9
+    assert set(off) <= set(on) and not any(n.startswith("dashboards_") for n in off)
+
+
+@pytest.mark.asyncio
+async def test_a_person_may_start_ten_pool_reading_calls_a_minute_over_mcp_and_the_eleventh_reads_nothing(fakes, modules_on, monkeypatch):
+    from app.services.ai import module_ai_tools
+
+    sent = []
+
+    async def fake_call(tool, args, *, authorization, cluster, numbers=None, approved=False, statuses=None, readable=None):
+        sent.append(tool.name)
+        if statuses is not None:
+            statuses.append(200)
+        return "{}", None
+
+    clock = [1000.0]
+    monkeypatch.setattr(module_ai_tools, "call", fake_call)
+    monkeypatch.setattr(mcp_server.mcp_limits, "LIMIT", mcp_server.mcp_limits.FanOutLimit(10, now=lambda: clock[0]))
+    args = {"cluster": "self", "id": "00000000-0000-4000-8000-000000000001"}
+    server = mcp_server.KubeastMCPServer(tool_server_url="http://tools")
+    async with running_app(server) as client:
+        for _ in range(10):
+            res = await call(client, "tok-dash", "tools/call", {"name": "dashboards_panel_state", "arguments": args})
+            assert res.json()["result"].get("isError") in (None, False)
+        # another tool of the same person is not held by it, the same tool of another person neither
+        assert (await call(client, "tok-dash", "tools/call", {"name": "dashboards_get", "arguments": args})).json()["result"].get("isError") in (None, False)
+        refused = await call(client, "tok-dash", "tools/call", {"name": "dashboards_analysis", "arguments": {**args, "panel": "p"}})
+        assert refused.json()["result"]["isError"] is True and "rate limited" in refused.json()["result"]["content"][0]["text"]
+        clock[0] += 61
+        again = await call(client, "tok-dash", "tools/call", {"name": "dashboards_analysis", "arguments": {**args, "panel": "p"}})
+        assert again.json()["result"].get("isError") in (None, False)
+    assert sent.count("dashboards_panel_state") == 10 and sent.count("dashboards_analysis") == 1
+    row = [r for r in fakes["audit"] if r.get("error") == "rate_limited"]
+    assert len(row) == 1 and row[0]["result"] == "failure" and row[0]["after"]["tool"] == "dashboards_analysis"

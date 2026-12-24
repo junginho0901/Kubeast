@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { forbiddenLabels, forgetRefusedElsewhere, recordForbidden, resetForbidden } from './forbiddenStore'
+import { forbiddenLabels, forgetRefusedAt, forgetRefusedElsewhere, isListForbidden, recordForbidden, resetForbidden } from './forbiddenStore'
 
 // Codex QA Q11: a namespace the page refused, then one it may read — the list shows its rows and the banner still
 // said "no permission to view ConfigMap". A refusal in a namespace goes when the page reads the kind where it now is.
@@ -41,6 +41,34 @@ describe('forbiddenStore', () => {
     recordForbidden('/cluster/namespaces/a/configmaps')
     forgetRefusedElsewhere('/cluster/namespaces/b/configmaps', 'b')
     recordForbidden('/cluster/namespaces/b/configmaps')
+    expect(forbiddenLabels()).toEqual(['ConfigMap'])
+  })
+
+  it('forgets a refusal when a read of the same address answers', () => {
+    recordForbidden('/cluster/namespaces/a/configmaps?limit=50')
+    expect(isListForbidden('configmaps')).toBe(true)
+    forgetRefusedAt('/cluster/namespaces/a/configmaps')
+    expect(forbiddenLabels()).toEqual([])
+    expect(isListForbidden('configmaps')).toBe(false)
+  })
+
+  it('keeps the refusals of other addresses of the kind: another namespace, a description, a YAML', () => {
+    recordForbidden('/cluster/namespaces/a/configmaps')
+    recordForbidden('/cluster/namespaces/b/configmaps')
+    recordForbidden('/cluster/namespaces/a/configmaps/web/describe')
+    recordForbidden('/cluster/namespaces/a/configmaps/web/yaml')
+    forgetRefusedAt('/cluster/namespaces/a/configmaps')
+    expect(forbiddenLabels()).toEqual(['ConfigMap'])
+    expect(isListForbidden('configmaps')).toBe(true)
+    forgetRefusedAt('/cluster/namespaces/b/configmaps')
+    forgetRefusedAt('/cluster/namespaces/a/configmaps/web/describe')
+    forgetRefusedAt('/cluster/namespaces/a/configmaps/web/yaml')
+    expect(forbiddenLabels()).toEqual([])
+  })
+
+  it('a read of another namespace does not clear it', () => {
+    recordForbidden('/cluster/namespaces/a/configmaps')
+    forgetRefusedAt('/cluster/namespaces/b/configmaps')
     expect(forbiddenLabels()).toEqual(['ConfigMap'])
   })
 })

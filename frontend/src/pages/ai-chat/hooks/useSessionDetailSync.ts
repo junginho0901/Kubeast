@@ -45,6 +45,7 @@ export const dbMessageToMessage = (msg: SessionDetail['messages'][number]): Mess
   content: msg.content,
   toolCalls: msg.tool_calls || undefined,
   usage: msg.usage ?? null,
+  createdAt: msg.created_at || undefined,
 })
 
 export function useSessionDetailSync({

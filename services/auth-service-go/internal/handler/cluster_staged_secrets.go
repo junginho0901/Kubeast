@@ -108,15 +108,36 @@ func putBackAll(ctx context.Context, staged []*stagedSecret) (changed bool, left
 	return changed, strings.Join(stays, ", ")
 }
 
+// failedPatchAsked is what the failure row of an update says was asked: which header credentials changed and, when the
+// patch held label names, that it did, never a name's value.
+func failedPatchAsked(promAuth, logSearchAuth, traceStoreAuth string, labelNames bool) interface{} {
+	if promAuth == "" && logSearchAuth == "" && traceStoreAuth == "" {
+		if labelNames {
+			return map[string]string{"label_names": "asked"}
+		}
+		return nil
+	}
+	m := map[string]string{"prometheus_auth": promAuth, "log_search_auth": logSearchAuth, "trace_store_auth": traceStoreAuth}
+	if labelNames {
+		m["label_names"] = "asked"
+	}
+	return m
+}
+
 // failClusterChange answers a clusters row change that did not commit. The registry has put back the Secrets it wrote;
 // what it could not undo (cluster.PutBackError) is named in the audit row and in the answer. The answer is 404 for a
 // row gone, 500 with the store's reason for a Secret not written and 500 for the database.
 func (h *ClustersHandler) failClusterChange(w http.ResponseWriter, r *http.Request, payload auth.TokenPayload, id cluster.ID, before, after interface{}, staged []*stagedSecret, err error) {
+	h.failClusterChangeAs("admin.cluster.update", w, r, payload, id, before, after, staged, err)
+}
+
+// failClusterChangeAs is failClusterChange for the change an action names (a store's change is its own).
+func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWriter, r *http.Request, payload auth.TokenPayload, id cluster.ID, before, after interface{}, staged []*stagedSecret, err error) {
 	var notUndone *cluster.PutBackError
 	if errors.As(err, &notUndone) {
 		slog.Error("cluster: secrets written for a change that did not commit were not all put back", "id", id, "left", notUndone.Left)
 	}
-	h.audit(r, "admin.cluster.update", payload, string(id), before, after, err)
+	h.audit(r, action, payload, string(id), before, after, err)
 	var storeFailed bool
 	for _, s := range staged {
 		if s.err != nil {
@@ -128,6 +149,16 @@ func (h *ClustersHandler) failClusterChange(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusInternalServerError, response.Public(err))
 	case errors.Is(err, cluster.ErrNotFound):
 		response.Error(w, http.StatusNotFound, "Cluster not found")
+	case errors.Is(err, cluster.ErrStoreNotFound):
+		response.Error(w, http.StatusNotFound, "Store not found")
+	case errors.Is(err, cluster.ErrStoreExists):
+		response.Error(w, http.StatusConflict, "A store of this signal already has that name")
+	case errors.Is(err, cluster.ErrStoreSecretInUse):
+		response.Error(w, http.StatusConflict, "That Secret name is already used by a store")
+	case errors.Is(err, cluster.ErrStoreChanged):
+		response.Error(w, http.StatusConflict, "The store changed while you were editing it; read it again and retry")
+	case errors.Is(err, cluster.ErrTooManyStores):
+		response.Error(w, http.StatusBadRequest, err.Error())
 	case notUndone != nil:
 		slog.Error("internal error", "method", r.Method, "path", r.URL.Path, "err", err)
 		response.Error(w, http.StatusInternalServerError, "internal server error; "+response.Public(errors.New(notUndone.Left)))

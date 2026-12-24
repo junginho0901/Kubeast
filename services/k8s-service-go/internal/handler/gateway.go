@@ -1,6 +1,10 @@
 package handler
 
-import "strings"
+import (
+	"strings"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+)
 
 // Gateway API handler set. Per-kind HTTP handlers live in sibling files in
 // this package:
@@ -15,6 +19,10 @@ import "strings"
 // isGatewayAPINotAvailable checks if the error indicates Gateway API CRDs are not installed.
 func isGatewayAPINotAvailable(err error) bool {
 	if err == nil {
+		return false
+	}
+	// a refusal is no missing CRD, whatever its text ends with (an RBAC refusal names a ClusterRole "not found")
+	if apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) {
 		return false
 	}
 	msg := err.Error()

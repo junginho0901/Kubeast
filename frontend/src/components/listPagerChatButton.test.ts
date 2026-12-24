@@ -9,7 +9,9 @@ import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import { ListPager } from './ListPager'
 import { ToggleButton } from './FloatingAIChat/ToggleButton'
+import pagerSrc from './ListPager.tsx?raw'
 import layoutSrc from './Layout.tsx?raw'
+import shellSrc from './SidebarShell.tsx?raw'
 import pageSizeSrc from './PageSizeSelect.tsx?raw'
 import clusterViewSrc from '@/pages/cluster-view/PodNodeGrid.tsx?raw'
 import gpuPodsCardSrc from '@/pages/gpu/gpupods/GPUPodsCharts.tsx?raw'
@@ -84,6 +86,14 @@ describe('the floating chat button and a list footer on a page', () => {
     expect(gpuPodsCardSrc).not.toContain('endsPage')
   })
 
+  // the left side holds the choice and the range, and nothing else to press: the chat button rests over its end (below)
+  it('the Columns button is with the page buttons, not beside the rows-per-page choice', () => {
+    // read from the source: the button is drawn once the table is found, which a static render has none of
+    const [left, right] = pagerSrc.split('list-pager-pages \'')
+    expect(right).toContain('<ColumnsMenu ')
+    expect(left).not.toContain('<ColumnsMenu ')
+  })
+
   // The detail drawer open (min-[1348px]): the button sits left of the drawer, over the footer's left part — the
   // rows-per-page choice and the range — not its page buttons; at the narrowest such screen it stays clear of the choice.
   it('with the detail drawer open, the button stays clear of the rows-per-page choice', () => {
@@ -94,7 +104,7 @@ describe('the floating chat button and a list footer on a page', () => {
     const buttonLeft = screen - offset - step(button, 'w')
     // the choice's right edge from the screen's left: the sidebar, main's padding, the footer's, the label (12 px type:
     // a Hangul letter 1 em, any other at most 0.7 em; the wider of en and ko), the gap and the dropdown
-    const sidebar = Number(/<div className="pl-(\d+)">/.exec(layoutSrc)?.[1]) * 4
+    const sidebar = Number(/\? '' : 'pl-(\d+)'/.exec(shellSrc)?.[1]) * 4
     const main = Number(/\? '' : 'p-(\d+)'/.exec(layoutSrc)?.[1]) * 4
     const footer = step(/<div class="([^"]*)" data-testid="list-pager"/.exec(pager())?.[1] ?? '', 'px')
     const label = Math.max(...[en.common.pageSize.label, ko.common.pageSize.label].map((s) => [...s].reduce((w, c) => w + (/[가-힣]/.test(c) ? 12 : 12 * 0.7), 0)))

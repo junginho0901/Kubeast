@@ -260,3 +260,44 @@ func TestPlacesTakenAndGivenBackAtOnceLeaveNothingHeld(t *testing.T) {
 		t.Fatalf("%d accounts still hold places after every release", c.Accounts())
 	}
 }
+
+// TryN takes all of its places or none: with 2 places left of an account's cap a request for 3 takes nothing and the
+// count stays where it was, whichever cap refuses.
+func TestTryNTakesAllOrNone(t *testing.T) {
+	caps := NewWithServerCap(0, 5, 6)
+	first, refusal := caps.TryN("u1", FollowedLog, 3)
+	if refusal != Taken || len(first) != 3 || caps.Open("u1", FollowedLog) != 3 {
+		t.Fatalf("first: %d releases, %v, open %d", len(first), refusal, caps.Open("u1", FollowedLog))
+	}
+	if got, r := caps.TryN("u1", FollowedLog, 3); r != ByAccount || got != nil || caps.Open("u1", FollowedLog) != 3 || caps.Total() != 3 {
+		t.Fatalf("past the account's cap: %v %v open %d total %d, want none taken", got, r, caps.Open("u1", FollowedLog), caps.Total())
+	}
+	if _, r := caps.TryN("u2", FollowedLog, 4); r != ByServer || caps.Total() != 3 || caps.Open("u2", FollowedLog) != 0 {
+		t.Fatalf("past the server's cap: %v total %d open %d, want none taken", r, caps.Total(), caps.Open("u2", FollowedLog))
+	}
+	if refused := caps.Refused(FollowedLog); refused != 1 {
+		t.Fatalf("%d account refusals, want 1", refused)
+	}
+	if refused := caps.ServerRefused(FollowedLog); refused != 1 {
+		t.Fatalf("%d server refusals, want 1", refused)
+	}
+	first[0]()
+	first[0]() // once only
+	if caps.Open("u1", FollowedLog) != 2 || caps.Total() != 2 {
+		t.Fatalf("after one place given back twice: open %d total %d, want 2", caps.Open("u1", FollowedLog), caps.Total())
+	}
+	if _, r := caps.TryN("u1", FollowedLog, 3); r != Taken {
+		t.Fatalf("with 2 held of 5, 3 more: %v, want taken", r)
+	}
+}
+
+func TestTryNOfNothingAndOfANilCaps(t *testing.T) {
+	var none *Caps
+	if rel, r := none.TryN("u1", FollowedLog, 3); r != Taken || len(rel) != 3 {
+		t.Fatalf("nil caps: %d releases, %v", len(rel), r)
+	}
+	caps := New(0, 1)
+	if rel, r := caps.TryN("u1", FollowedLog, 0); r != Taken || len(rel) != 0 || caps.Total() != 0 {
+		t.Fatalf("0 places: %d releases, %v, total %d", len(rel), r, caps.Total())
+	}
+}

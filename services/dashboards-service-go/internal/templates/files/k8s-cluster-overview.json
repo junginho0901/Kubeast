@@ -1,0 +1,249 @@
+{
+  "id": "k8s-cluster-overview",
+  "title": "Kubernetes cluster overview",
+  "description": "Nodes, pods and containers of one cluster at a glance, from kube-state-metrics and the kubelet's container metrics.",
+  "tags": [
+    "template",
+    "kubernetes"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "k8s-cluster-overview",
+      "title": "Kubernetes cluster overview",
+      "description": "Nodes, pods and containers of one cluster at a glance, from kube-state-metrics and the kubelet's container metrics.",
+      "tags": [
+        "template:k8s-cluster-overview"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        }
+      ],
+      "panels": {
+        "nodes-ready": {
+          "title": "Nodes ready",
+          "kind": "stat",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
+              "instant": true
+            }
+          ],
+          "description": "Nodes whose Ready condition is true.",
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "nodes-notready": {
+          "title": "Nodes not ready",
+          "kind": "stat",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"false\"})",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "state-ok"
+                },
+                {
+                  "value": 1,
+                  "color": "state-crit"
+                }
+              ]
+            }
+          }
+        },
+        "pods-running": {
+          "title": "Pods running",
+          "kind": "stat",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum(kube_pod_status_phase{phase=\"Running\"})",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "pods-pending": {
+          "title": "Pods pending or failed",
+          "kind": "stat",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum(kube_pod_status_phase{phase=~\"Pending|Failed\"})",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "state-ok"
+                },
+                {
+                  "value": 1,
+                  "color": "state-warn"
+                },
+                {
+                  "value": 10,
+                  "color": "state-crit"
+                }
+              ]
+            }
+          }
+        },
+        "cpu-ns": {
+          "title": "CPU used by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\"}[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "mem-ns": {
+          "title": "Memory in use by namespace",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\"})",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "pods-phase": {
+          "title": "Pods by phase",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (phase) (kube_pod_status_phase)",
+              "legend": "{{phase}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "restarts": {
+          "title": "Container restarts",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (namespace) (increase(kube_pod_container_status_restarts_total[$__rate_interval]))",
+              "legend": "{{namespace}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "nodes-ready",
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          },
+          {
+            "panel": "nodes-notready",
+            "x": 6,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          },
+          {
+            "panel": "pods-running",
+            "x": 12,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          },
+          {
+            "panel": "pods-pending",
+            "x": 18,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          },
+          {
+            "panel": "cpu-ns",
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "mem-ns",
+            "x": 12,
+            "y": 4,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "pods-phase",
+            "x": 0,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "restarts",
+            "x": 12,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

@@ -163,7 +163,7 @@ func TestPodPage_LabelSelectorAsLabelsSet(t *testing.T) {
 		row("b", "db-0", nil),
 	}
 	page := buildPodPage(rows, PodPageQuery{LabelSelector: labels.SelectorFromSet(labels.Set{"app": "web"}), Limit: 50}, time.Now())
-	if got := names(page); !reflect.DeepEqual(got, []string{"a/web-1"}) || page.Stats.Total != 3 {
+	if got := names(page); !reflect.DeepEqual(got, []string{"a/web-1"}) || page.Stats.Total != 1 {
 		t.Fatalf("app=web = %v (summary over %d)", got, page.Stats.Total)
 	}
 }

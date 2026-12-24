@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, isForbiddenError } from '@/services/api'
 import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, ObjectUnreadable } from './DetailCommon'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { formatAge, formatTime } from '@/utils/time'
@@ -156,7 +158,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
   useResourceDetailOverlay({ kind: crKind, name, namespace, describe })
 
   // Peer instances — same CRD's other instances (exclude self).
-  const { data: allInstances } = useQuery({
+  const { data: allInstances, error: peersError } = useQuery({
     queryKey: ['cri-peer', group, version, plural],
     queryFn: () => api.getCustomResourceInstances(group, version, plural),
     enabled: !!group && !!version && !!plural,
@@ -332,11 +334,12 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
       <EventsSection title={tr('crInstanceInfo.events', 'Events')} events={describe?.events} error={describe?.events_error} loading={isLoading} />
 
       {plural && (
-        <InfoSection title="Peer instances ({{n}})" titleValues={{ n: peerInstances.length }}>
+        <InfoSection title="Peer instances ({{n}})" titleValues={{ n: podsCount({ unread: !Array.isArray(allInstances), total: peerInstances.length }) }}>
+          <PodsReadNote pods={{ unread: !Array.isArray(allInstances), error: peersError }} list="Peer instances" />
           {Array.isArray(allInstances) && !followsPeers && (
             <p className="mb-2 text-xs text-slate-400">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
           )}
-          {peerInstances.length === 0 ? (
+          {!Array.isArray(allInstances) ? null : peerInstances.length === 0 ? (
             <p className="text-xs text-slate-400"><Tx text="No other instance of {{kind}} in the cluster." values={{ kind: crKind }} /></p>
           ) : (
             <div className="overflow-x-auto">

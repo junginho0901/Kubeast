@@ -196,7 +196,7 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
                     type="button"
                     data-testid={`access-request-open-${cluster.id}`}
                     onClick={() => open(cluster.id)}
-                    className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-500"
+                    className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover-shade"
                   >
                     {tr('accessRequests.mine.request', 'Request temporary access')}
                   </button>

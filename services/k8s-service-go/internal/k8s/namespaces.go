@@ -451,22 +451,24 @@ func editedStrings(current map[string]string, edited, opened map[string]interfac
 	return current
 }
 
-// ApplyNamespaceYAML applies labels/annotations from a YAML string to a namespace.
-// Protected keys with kubernetes.io/ and metadata.k8s.io/ prefixes are not modified.
-func (s *Service) ApplyNamespaceYAML(ctx context.Context, name, opened, yamlStr string) (map[string]interface{}, error) {
+// editedNamespace is the namespace as a save of the YAML would write it, and the namespace as it is now: its labels and
+// annotations as the text says. A save and its preview (PreviewNamespaceYAML) work it out here.
+func (s *Service) editedNamespace(ctx context.Context, name, opened, yamlStr string) (edited, live *corev1.Namespace, err error) {
 	ns, err := s.clientsetCtx(ctx).CoreV1().Namespaces().Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
-		return nil, fmt.Errorf("get namespace %s: %w", name, err)
+		return nil, nil, fmt.Errorf("get namespace %s: %w", name, err)
 	}
+
+	live = ns.DeepCopy()
 
 	parsed, err := editedObject(yamlStr)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	metadata, ok := parsed["metadata"].(map[string]interface{})
 	if !ok {
-		return nil, badInput("metadata not set: a Namespace's labels and annotations are written under metadata")
+		return nil, nil, badInput("metadata not set: a Namespace's labels and annotations are written under metadata")
 	}
 
 	openedMetadata, _ := openedObject(opened)["metadata"].(map[string]interface{})
@@ -476,6 +478,17 @@ func (s *Service) ApplyNamespaceYAML(ctx context.Context, name, opened, yamlStr 
 	}
 	ns.Labels = editedStrings(ns.Labels, stringsOf(metadata, "labels"), stringsOf(openedMetadata, "labels"))
 	ns.Annotations = editedStrings(ns.Annotations, stringsOf(metadata, "annotations"), stringsOf(openedMetadata, "annotations"))
+
+	return ns, live, nil
+}
+
+// ApplyNamespaceYAML applies labels/annotations from a YAML string to a namespace.
+// Protected keys with kubernetes.io/ and metadata.k8s.io/ prefixes are not modified.
+func (s *Service) ApplyNamespaceYAML(ctx context.Context, name, opened, yamlStr string) (map[string]interface{}, error) {
+	ns, _, err := s.editedNamespace(ctx, name, opened, yamlStr)
+	if err != nil {
+		return nil, err
+	}
 
 	updated, err := s.clientsetCtx(ctx).CoreV1().Namespaces().Update(ctx, ns, metav1.UpdateOptions{})
 	if err != nil {

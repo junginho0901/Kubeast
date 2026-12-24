@@ -74,6 +74,7 @@ export KUBECONFIG=$PWD/.kubeconfig-kind      # so specs that call kubectl see on
 export E2E_USER_EMAIL=admin E2E_USER_PASSWORD="$(kubectl -n kubeast get secret kubeast-secrets -o jsonpath='{.data.DEFAULT_ADMIN_PASSWORD}' | base64 -d)"
 cd e2e && npx playwright test                 # all
 npx playwright test cluster-hygiene.spec.ts   # one spec
+E2E_MODULES_ON=dashboards npx playwright test # also the screens of the named modules (comma-separated; `sidebar.ts`)
 ```
 
 Specs and scripts that sign in through the API read the sign-in token from the session cookie of the answer's `Set-Cookie` header (`e2e/tests/session-token.ts`, `scripts/session-token.awk`): `POST /api/v1/auth/login` and `/refresh` give no token in their body. The cookie is named by `AUTH_COOKIE_NAME`, `kubeast.token` when unset, and is read as `__Host-<name>` or `<name>`. An API key's exchange (`POST /api/v1/auth/token`) still answers `access_token`.
@@ -81,6 +82,8 @@ Specs and scripts that sign in through the API read the sign-in token from the s
 After every project that depends on the sign-in (also when a test failed, also for one spec), `tests/refusals.teardown.ts` reads the logs of the k8s-service, k8s-service-stream, tool-server and ai-service pods since the run started, and a restarted container's run before, and fails with the lines when one says `cluster request with no person refused` (k8s-service) or `kubectl not run` (tool-server, for the kubectl run of a chat, MCP or alert investigation tool call; ai-service also logs a chat's as the tool's error): a read refused for want of a person may show only as a blank on screen. Pods replaced during the run (a rollout, the fault and rollout projects) are read only from their start. It reads the install's logs, not this run's alone: run nothing else on the dev install meanwhile.
 
 Each spec checks its prerequisites. If one is missing, the spec skips rather than failing and records the reason.
+
+What a run has turned on is told to the specs from outside the product, by a flag the run script sets to `1`, never by the product's own answer (`e2e/tests/kit-flag.ts`). With the flag at `1`, a spec whose feature the product reports as off fails. With no flag and the feature on, the spec runs. With neither, it skips and says why the flag is not `1`. The flags are `E2E_DASHBOARDS`, `E2E_TRACING`, `E2E_ALERTS`, `E2E_CILIUM`, `E2E_RETINA`, `E2E_CALICO`, `E2E_OIDC_MOCK`, `E2E_KEYCLOAK`, `E2E_PROFILES`, `E2E_TEMPORARY`, `E2E_MCP_OAUTH`, `E2E_REGISTER_CODES`, `E2E_CUSTOM_CA`, `E2E_STREAMS` and `E2E_TARGET_STACK`. `E2E_AI_MODEL=1` says a model that answers is registered: the specs that wait for a real model answer (AI Chat, the floating chat, the chat approval cards) run only with it and skip with "needs a real model answer (E2E_AI_MODEL=1)" otherwise. Part of a test that needs something the run sets up (not a whole test) is left out with its reason on the report when the flag is not `1`, and fails when it is: `E2E_TEST2_CRDS` (the VPA 1.8 CRD of `scripts/kind-test2-crds.sh`), `E2E_POLICY_REPORTS` (the PolicyReport CRD on the second cluster), `E2E_IN_PLACE_RESIZE` (Kubernetes 1.35 or later with in-place resize on), `E2E_PROMETHEUS` (Prometheus on for `self`), `E2E_AUDIT_OVER_EXPORT` (more audit rows than one CSV holds). `E2E_PROFILES=1` is set after `scripts/kind-profiles.sh up`.
 
 - **Second cluster `default`** — created with `scripts/add-kind-cluster.sh default --addons`. It is a kind cluster with no `kubeast` namespace. It has:
   - metrics-server, kube-state-metrics, node-exporter and a small Prometheus
@@ -98,7 +101,7 @@ Each spec checks its prerequisites. If one is missing, the spec skips rather tha
 - For the audit sink and session recording specs, use the S3 stand-in, Mailpit and webhook receiver from `deploy/kind/devtools.yaml`. Enable the sinks and `sessionRecording.enabled` in the dev values.
 - A reset removes all of the data above, so create it again.
 
-The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 × 900 in all four colour modes. It opens each sidebar screen, `/account` and the first drawer of every kind. It runs axe-core with the WCAG 2.2 A and AA tags (in high contrast the rules `color-contrast`, `color-contrast-enhanced` and `link-in-text-block` only, 7:1 for text) and measures the target size of each control (24 × 24 CSS px, SC 2.5.8).
+The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 × 900 in all four colour modes. It opens each sidebar screen, `/account` and the first drawer of every kind. It runs axe-core with the WCAG 2.2 A and AA tags (and `color-contrast-enhanced`, 7:1, in High contrast) and measures the target size of each control (24 × 24 CSS px, SC 2.5.8).
 
 Run `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`. Set `E2E_A11Y_WRITE=1` to write the baseline. Without a baseline the run only reports findings. With one, a finding absent from `e2e/guard/a11y-baseline.json` fails unless `e2e/guard/a11y-exempt.json` lists it with a reason.
 
@@ -122,7 +125,7 @@ The harder cases of `scripts/ai-eval.py` need faults and services that call each
   - The first `up` refuses when the Docker VM has less memory available than the sum of the render's memory limits (about 6.7 GiB). The lighter fallback, Online Boutique, is described at the top of the script.
   - A line a service both prints and sends over OTLP is in Loki twice.
   - With metrics on, `up` also puts the demo's alert rules (`deploy/kind/otel-demo-rules.json`: error rate, 95th percentile latency, restarts) into that Prometheus, and `down` takes them out. Their alerts carry `kubeast_eval="otel-demo"`, the only ones that Prometheus sends to Alertmanager, which posts them to the webhook for `default`. An older dev install needs `deploy/kind/second-cluster.yaml` applied again first.
-- Behind a TLS-inspecting proxy, set `CHAOS_NODE_HOOK` or `OTELDEMO_NODE_HOOK` as for `CILIUM_NODE_HOOK`: a command that gets the cluster name, run before the images are pulled.
+- Behind a TLS-inspecting proxy, set `CHAOS_NODE_HOOK`, `OTELDEMO_NODE_HOOK` or `TARGET_NODE_HOOK` (`scripts/kind-target-stack.sh`) as for `CILIUM_NODE_HOOK`: a command that gets the cluster name, run before the images are pulled.
 - The case fields, the run order and the twenty-two cases of `evals/ai-hard/` are in [evals/ai/README.md](../evals/ai/README.md) "Hard cases".
 - `scripts/ai-eval.py --alerts` runs the cases that carry an `alert` through the alert investigation instead of the chat and scores the report ([evals/ai/README.md](../evals/ai/README.md) "The alert path").
   - The alert comes through the second cluster's Alertmanager when the case's test rule is loaded there, and is posted to the webhook in Alertmanager's form otherwise (`--alert-source auto`, the default; `real` runs only the rule, `synthetic` always posts). The twenty-two cases of `evals/ai-hard/` have no test rule yet, so they are posted.
@@ -169,7 +172,7 @@ npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
 npm run lint:boundaries   # shell, shared code and modules: a crossing not in eslint-boundaries-suppressions.json
 npm run test     # vitest
-npm run check:contrast   # colour token pairs in the four colour modes against WCAG 2.2 (scripts/token-pairs.json)
+npm run check:contrast   # colour token pairs in the four colour modes against WCAG 2.2, 7:1 text in High contrast (scripts/token-pairs.json)
 npm run check:colours    # colours written by hand in src (scripts/hand-colours-exempt.json lets some through, with why)
 npm run check:bundle     # after vite build: gzip sizes of dist against scripts/bundle-budget.json
 ```

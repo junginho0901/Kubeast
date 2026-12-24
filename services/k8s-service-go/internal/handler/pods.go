@@ -10,11 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/flight"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
@@ -45,6 +47,26 @@ func (h *Handler) GetPodPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if q.Sort != "" && !slices.Contains(k8s.PodSortKeys, q.Sort) {
 		response.Error(w, http.StatusBadRequest, "sort must be one of "+strings.Join(k8s.PodSortKeys, ", "))
+		return
+	}
+	if raw := queryParam(r, "namespaces", ""); raw != "" {
+		if q.Namespace != "" {
+			response.Error(w, http.StatusBadRequest, "namespace and namespaces cannot both be given")
+			return
+		}
+		names, msg := podNamespaceList(raw)
+		if msg != "" {
+			response.Error(w, http.StatusBadRequest, msg)
+			return
+		}
+		if len(names) == 1 {
+			q.Namespace = names[0]
+		} else {
+			q.Namespaces = names
+		}
+	}
+	if q.State = queryParam(r, "state", ""); q.State != "" && !slices.Contains(k8s.PodStateNames, q.State) {
+		response.Error(w, http.StatusBadRequest, "state must be one of "+strings.Join(k8s.PodStateNames, ", "))
 		return
 	}
 	if owner := queryParam(r, "owner", ""); owner != "" {
@@ -102,6 +124,30 @@ func (h *Handler) GetPodPage(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, err := h.svc.GetPodPageJSON(r.Context(), q)
 	h.writePodAnswer(w, r, raw, err)
+}
+
+// podNamespaceList is ?namespaces=a,b as the page takes it: names of namespaces, no repeat, sorted so the same choice in
+// another order is one answer, at most k8s.MaxPodNamespaces. A text that is not that is the message of a 400.
+func podNamespaceList(raw string) ([]string, string) {
+	seen := map[string]bool{}
+	var names []string
+	for _, n := range splitList(raw) {
+		if msg := validation.IsDNS1123Label(n); len(msg) > 0 {
+			return nil, fmt.Sprintf("namespaces: %q is not a namespace name", n)
+		}
+		if !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return nil, "namespaces needs at least one namespace"
+	}
+	if len(names) > k8s.MaxPodNamespaces {
+		return nil, fmt.Sprintf("namespaces takes at most %d namespaces", k8s.MaxPodNamespaces)
+	}
+	slices.Sort(names)
+	return names, ""
 }
 
 // GetPodNodeSummary handles GET /api/v1/pods/nodes: the Cluster View node
@@ -208,14 +254,26 @@ func (h *Handler) GetPodLogs(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	container := queryParam(r, "container", "")
 	tailLines := queryParamInt(r, "tail_lines", 100)
-	data, err := h.svc.GetPodLogs(ctx, namespace, name, container, int64(tailLines))
+	previous := queryParam(r, "previous", "") == "1"
+	sinceSeconds, serr := sinceSecondsParam(r)
+	if serr != "" {
+		response.Error(w, http.StatusBadRequest, serr)
+		return
+	}
+	timestamps := queryParam(r, "timestamps", "") == "true"
+	data, err := h.svc.GetPodLogsRead(ctx, namespace, name, container, int64(tailLines), previous, k8s.PodLogRead{SinceSeconds: int64(sinceSeconds), Timestamps: timestamps})
 
 	// after payload — container + tail_lines (logs 본문은 audit 에 저장 X — DB
 	// 폭증 + 자체 logs 가 audit 데이터 라 순환 문제).
-	after, _ := json.Marshal(map[string]interface{}{
+	payload := map[string]interface{}{
 		"container":  container,
 		"tail_lines": tailLines,
-	})
+		"previous":   previous,
+	}
+	if sinceSeconds > 0 {
+		payload["since_seconds"] = sinceSeconds
+	}
+	after, _ := json.Marshal(payload)
 	if werr := h.recordAuditWithPayload(r, "k8s.pod.logs.read", "pod", name, namespace, err, nil, after); werr != nil {
 		h.refuseUnaudited(w, r, werr)
 		return
@@ -251,13 +309,40 @@ func (h *Handler) DeletePod(w http.ResponseWriter, r *http.Request) {
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "pod_name")
 	force := queryParamBool(r, "force", false)
-	err := h.svc.DeletePod(ctx, namespace, name, force)
-	h.recordAudit(r, "k8s.pod.delete", "pod", name, namespace, err)
+	// created (unix seconds): a bulk delete names the pod it was shown, so one of the same name made since (a StatefulSet's
+	// pod comes back under its name) is not deleted by a request sent again after no answer
+	created := queryParamInt(r, "created", 0)
+	// a value that is no whole number reads as none, and a delete with no condition is not what was asked
+	if _, bad := strconv.Atoi(r.URL.Query().Get("created")); created < 0 || (r.URL.Query().Get("created") != "" && bad != nil) {
+		response.Error(w, http.StatusBadRequest, "created must be a creation time in unix seconds")
+		return
+	}
+	// a forced delete is for a Terminating pod only: the server says no (409) to any other, whatever the screen sent
+	err := h.svc.DeletePodChecked(ctx, namespace, name, force, int64(created))
+	// a forced delete says so in the row; the plain one's row is as it was
+	var after json.RawMessage
+	if force {
+		after = json.RawMessage(`{"force":true}`)
+	}
+	h.recordAuditWithPayload(r, "k8s.pod.delete", "pod", name, namespace, err, nil, after)
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
 	response.JSON(w, http.StatusOK, map[string]interface{}{"deleted": true})
+}
+
+// sinceSecondsParam is how far back a log read goes: since_seconds from 1 to a week (604800), 0 when it is not given; a
+// value outside that is the text of a 400.
+func sinceSecondsParam(r *http.Request) (int, string) {
+	if r.URL.Query().Get("since_seconds") == "" {
+		return 0, ""
+	}
+	n := queryParamInt(r, "since_seconds", -1)
+	if n < 1 || n > maxLogSinceSeconds {
+		return 0, fmt.Sprintf("since_seconds must be a whole number from 1 to %d", maxLogSinceSeconds)
+	}
+	return n, ""
 }
 
 // PodLogsSSE handles GET /api/v1/namespaces/{namespace}/pods/{name}/logs/stream
@@ -291,6 +376,11 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 	tailLines := queryParamInt(r, "tail_lines", 100)
 	// A reconnecting EventSource names the last line it got: go on after it instead of the tail again.
 	from, resumed := parseLogLineID(r.Header.Get("Last-Event-ID"))
+	sinceSeconds, serr := sinceSecondsParam(r)
+	if serr != "" {
+		response.Error(w, http.StatusBadRequest, serr)
+		return
+	}
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -300,10 +390,15 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 	read := map[string]interface{}{"container": container, "follow": true}
 	tail, since := int64(tailLines), time.Time{}
 	if resumed {
+		// since_seconds is not asked again: the lines go on after the last one the browser got
 		read["resume_from"] = from.String()
 		tail, since = 0, from.at.Truncate(time.Second)
 	} else {
 		read["tail_lines"] = tailLines
+		if sinceSeconds > 0 {
+			read["since_seconds"] = sinceSeconds
+			since = time.Now().Add(-time.Duration(sinceSeconds) * time.Second).Truncate(time.Second)
+		}
 	}
 	after, _ := json.Marshal(read)
 	releasePlace, ok := h.takeFollowedLog(w, r, func(err error) {
@@ -362,7 +457,7 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 			continue // the browser got it before it reconnected
 		}
 		// SSE 메시지 = 한 로그 줄. data: prefix + 빈 줄로 종료.
-		frame := "data: " + line + "\n\n"
+		frame := "data: " + escapeSSE(line) + "\n\n"
 		if numbered {
 			frame = "id: " + id.String() + "\n" + frame
 		}
@@ -373,11 +468,32 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 	}
 
-	if err := scanner.Err(); err != nil && ctx.Err() == nil {
-		slog.Warn("pod logs sse scanner error", "err", err)
+	scanErr := scanner.Err()
+	if scanErr != nil && ctx.Err() == nil {
+		slog.Warn("pod logs sse scanner error", "err", scanErr)
 	}
 	if sayStreamEnded(ctx, w, flusher) {
 		h.auditSessionEnd(ctx, r, "pod", name, namespace, "pod-logs")
+	} else if ctx.Err() == nil {
+		if errors.Is(scanErr, bufio.ErrTooLong) {
+			// a line over 1 MiB is the log's own stop: it cannot be read past it, and opening it again reads that line again
+			fmt.Fprint(w, "event: error\ndata: a line is longer than 1 MiB; the log stops there\n\n")
+			fmt.Fprint(w, "event: finish\ndata: {\"reason\":\"line_too_long\"}\n\n")
+			flusher.Flush()
+		} else {
+			// A stream that ended, or broke (the API server went away), is the container's end only if one read of the pod
+			// says so, said once as a stream the browser should not open again. With the program running it closes with
+			// no word and is opened again, from the last line it got; with the pod not theirs to read it is opened again slowly.
+			state, _ := h.podLogState(ctx, namespace, name, container, 0)
+			switch state {
+			case podOver:
+				fmt.Fprint(w, "event: finish\ndata: {\"reason\":\"ended\"}\n\n")
+				flusher.Flush()
+			case podUnread:
+				fmt.Fprintf(w, "retry: %d\n\n", slowRetryMs)
+				flusher.Flush()
+			}
+		}
 	}
 	slog.Info("pod logs sse ended", "namespace", namespace, "pod", name)
 }
@@ -426,11 +542,12 @@ func (h *Handler) retryStreamPodLogs(ctx context.Context, w http.ResponseWriter,
 	return nil, fmt.Errorf("max retries reached")
 }
 
-// escapeSSE — SSE data 라인 안에 줄바꿈 / 캐리지 리턴이 끼면 메시지 경계가
-// 깨지므로 단순 escape. 실제 로그 줄은 bufio.Scanner 가 split 한 거라 안전.
-// error 텍스트 같은 곳에서만 필요.
+// escapeSSE is a text made safe to be one message's data: a carriage return is a line end in an event stream, like a line
+// feed, so a log line holding one (a progress bar written with \r, or a line written to look like another message) would
+// cut the message or start one of its own. It leaves as the visible character ␍, where a line feed becomes a space. Every
+// stream of log lines — a pod's, a workload's pods merged and a file's — and the texts of errors are made safe by this.
 func escapeSSE(s string) string {
-	s = strings.ReplaceAll(s, "\r", "")
+	s = strings.ReplaceAll(s, "\r", "\u240d")
 	s = strings.ReplaceAll(s, "\n", " ")
 	return s
 }

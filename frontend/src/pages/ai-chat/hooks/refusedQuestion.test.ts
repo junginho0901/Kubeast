@@ -200,3 +200,27 @@ describe('AI Chat: a question the server refuses goes back in the input', () => 
     expect(sent.input).toBe('')
   })
 })
+
+describe('AI Chat: a first question whose conversation was still being made when the screen went', () => {
+  it('is back in the input of the screen drawn again, once', () => {
+    let input = QUESTION
+    const draw = () => fakeRender(() => useChatHandlers({
+      input,
+      setInput: (next: string | ((now: string) => string)) => { input = typeof next === 'function' ? next(input) : next },
+      selectedSessionId: null, setSelectedSessionId: () => {}, setViewSessionId: () => {}, setStoppedSessionId: () => {},
+      setPendingFinalSyncSessionId: () => {}, setPinnedSessions: () => {}, upsertSessionAtFront: () => {}, setMessages: () => {},
+      // react-query calls none of these once the screen that asked is gone
+      createSessionMutation: { mutate: () => {} }, isStreaming: false, t,
+    } as never))
+    void draw().handleSend()
+    draw()
+    expect(input).toBe('')
+    fakeUnmount()
+    draw()
+    expect(input).toBe(QUESTION)
+    fakeUnmount()
+    input = ''
+    draw()
+    expect(input).toBe('')
+  })
+})

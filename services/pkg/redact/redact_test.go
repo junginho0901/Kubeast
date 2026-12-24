@@ -252,6 +252,24 @@ func TestPII_OffByDefault_OnWhenAsked(t *testing.T) {
 	}
 }
 
+// A number an earlier answer's text already holds is not given to another address.
+func TestPII_UnnumberedEmailsStartPastThoseHeld(t *testing.T) {
+	o := on()
+	o.PII = true
+	out, _ := Text("earlier <EMAIL_1> wrote; now carol@example.com", o)
+	if out != "earlier <EMAIL_1> wrote; now <EMAIL_2>" {
+		t.Errorf("%q", out)
+	}
+}
+
+// The name of a Secret and of its namespace, as a StorageClass gives them, stay.
+func TestASecretsNamespaceAndNameStay(t *testing.T) {
+	in := `{"parameters":{"csi.storage.k8s.io/provisioner-secret-name":"csi-creds","csi.storage.k8s.io/provisioner-secret-namespace":"kube-system"}}`
+	if out, _, ok := JSON(in, on()); !ok || out != in {
+		t.Errorf("%q", out)
+	}
+}
+
 func TestDisabledRules_AndOff(t *testing.T) {
 	in := "password: p\nredis://u:pw@h/0"
 	o := on()

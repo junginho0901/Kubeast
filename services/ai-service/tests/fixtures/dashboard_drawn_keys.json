@@ -1,0 +1,12 @@
+{
+  "override": [
+    "unit", "decimals", "displayName", "min", "max", "noValue", "thresholds", "color", "links",
+    "custom.fillBelowTo", "custom.lineWidth", "custom.fillOpacity", "custom.lineStyle", "custom.showPoints", "custom.pointSize", "custom.drawStyle",
+    "custom.lineInterpolation", "custom.spanNulls", "custom.stacking", "custom.hideFrom", "custom.transform", "custom.axisPlacement", "custom.axisSoftMin"
+  ],
+  "custom": [
+    "drawStyle", "lineWidth", "fillOpacity", "showPoints", "spanNulls", "lineInterpolation", "stacking", "axisSoftMin", "axisSoftMax", "axisPlacement",
+    "scaleDistribution", "thresholdsStyle", "pointSize", "lineStyle", "axisLabel", "barAlignment", "axisCenteredZero", "showValues", "fillBelowTo",
+    "axisWidth", "axisGridShow", "axisBorderShow", "axisColorMode", "barWidthFactor"
+  ]
+}

@@ -190,7 +190,7 @@ func TestPodStats_EachPodInOneCard(t *testing.T) {
 		return byKey[a].Namespace+"/"+byKey[a].Name < byKey[b].Namespace+"/"+byKey[b].Name
 	})
 	rng.Shuffle(len(rows), func(a, b int) { rows[a], rows[b] = rows[b], rows[a] }) // the store's order is a map's
-	got := buildPodPage(rows, PodPageQuery{Search: "team-01", Limit: 10}, time.Now())
+	got := buildPodPage(rows, PodPageQuery{Limit: 10}, time.Now())
 	if sum := podCardSum(got.Stats); sum != len(pods) {
 		t.Errorf("the cards add up to %d of %d pods: %+v", sum, len(pods), got.Stats)
 	}
@@ -383,8 +383,9 @@ func TestBuildPodPage_SearchSortAndCut(t *testing.T) {
 		if n := names(got); !reflect.DeepEqual(n, c.want) || got.Total != c.tot {
 			t.Errorf("%+v: got %v (total %d), want %v (total %d)", c.q, n, got.Total, c.want, c.tot)
 		}
-		if got.Stats.Total != 5 {
-			t.Errorf("%+v: stats over %d rows, want the 5 of the namespace choice", c.q, got.Stats.Total)
+		// the cards count the rows the namespaces and the search kept: a press of a card leaves as many rows as its number
+		if got.Stats.Total != c.tot {
+			t.Errorf("%+v: stats over %d rows, want the %d the search kept", c.q, got.Stats.Total, c.tot)
 		}
 	}
 }

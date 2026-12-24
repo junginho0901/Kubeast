@@ -8,6 +8,7 @@ import { MessageBubble } from './MessageBubble'
 import { useAIChat } from './AIChatContext'
 import { dbMessageToMessage } from './hooks/useSessionDetailSync'
 import type { SessionDetail } from '@/services/api/types'
+import { ChatSessionClusterContext } from '@/contexts/ChatSessionClusterContext'
 import { hiddenEarlier, prependEarlier } from '@/services/sessionMessages'
 import { useStickToBottom } from '@/hooks/useStickToBottom'
 import { useEarlierMessages } from '@/hooks/useEarlierMessages'
@@ -62,7 +63,8 @@ export function MessagesList({ sessionDetail, copyResult, onCopy, onDownloadJson
     <div className="relative flex-1 min-h-0 flex flex-col">
       <div ref={ref} className="flex-1 overflow-y-auto" data-testid="chat-messages">
         <EarlierMessages hidden={hiddenEarlier(sessionDetail, messages)} loading={earlier.loading} error={earlier.error} onLoad={earlier.load} />
-        {messages.map((message, idx) => (
+        <ChatSessionClusterContext.Provider value={sessionDetail?.cluster_id || null}>
+          {messages.map((message, idx) => (
           <Fragment key={`${selectedSessionId ?? 'new'}:${idx - above}`}>
             {idx === dividerAt && (
               <div role="separator" className="flex items-center gap-3 px-5 py-1 text-[11px] text-slate-400" data-testid="chat-summary-divider">
@@ -81,7 +83,8 @@ export function MessagesList({ sessionDetail, copyResult, onCopy, onDownloadJson
               sessionId={selectedSessionId}
             />
           </Fragment>
-        ))}
+          ))}
+        </ChatSessionClusterContext.Provider>
         <div ref={messagesEndRef} />
       </div>
       {!atBottom && <JumpToLatest onClick={() => scrollToBottom()} />}

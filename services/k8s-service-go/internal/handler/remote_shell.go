@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -77,16 +80,22 @@ func commandURL(cs kubernetes.Interface, namespace, pod, container string, argv 
 		}, scheme.ParameterCodec).URL()
 }
 
-// attachURL is the attach subresource URL of the pod on cs's cluster.
+// attachURL is the attach subresource URL of the pod on cs's cluster, with the input and the terminal a shell has.
 func attachURL(cs kubernetes.Interface, namespace, pod, container string) *url.URL {
+	return attachURLFor(cs, namespace, pod, container, true, true)
+}
+
+// attachURLFor is attachURL for a program the pod already runs: stdin and tty are what its container opened, as
+// kubectl attach asks for them.
+func attachURLFor(cs kubernetes.Interface, namespace, pod, container string, stdin, tty bool) *url.URL {
 	return cs.CoreV1().RESTClient().Post().
 		Resource("pods").Namespace(namespace).Name(pod).SubResource("attach").
 		VersionedParams(&corev1.PodAttachOptions{
 			Container: container,
-			Stdin:     true,
+			Stdin:     stdin,
 			Stdout:    true,
 			Stderr:    true,
-			TTY:       true,
+			TTY:       tty,
 		}, scheme.ParameterCodec).URL()
 }
 
@@ -225,6 +234,62 @@ func serverRestartNotice(lang string) string {
 	return "\r\n[Kubeast] This terminal was closed: the server is restarting. Open the terminal again.\r\n"
 }
 
+// shellOptions is what the bridge does beyond carrying the browser's keys. Each caller writes every field: a shell
+// the bridge started may be told to draw its prompt and to end, a program that was already running must not be typed
+// to by the bridge at all.
+type shellOptions struct {
+	// firstEnter types one Enter when the stream opens, so a shell draws its prompt.
+	firstEnter bool
+	// hangup types Ctrl-C, Ctrl-D, Ctrl-D when the browser goes away, so a shell the bridge started ends. Off, the
+	// stream is only closed and nothing is sent.
+	hangup bool
+	// stdin passes the browser's keys on. Off, the keys are read and dropped.
+	stdin bool
+	// tty asks the stream for a terminal.
+	tty bool
+	// bounded keeps the program from waiting on the browser. Output goes through a queue of at most
+	// boundedQueueBytes that a writer of its own sends with a short deadline each (boundedWriteWait); a browser
+	// that cannot keep up gets its window closed (close code tooSlowCloseCode, reason tooSlowReason) and the pod's
+	// stream is let go, so the program's output is read at the program's pace. Off, a slow browser holds the
+	// stream's read until the socket's pong wait ends (60 s): fine for a shell the bridge started, not for a
+	// program that was running before.
+	bounded bool
+	// ended, when set, is raised when the program (not the browser, the server or a slow reader) ended the stream.
+	ended *atomic.Bool
+	// unsent, when set, is raised when output was left in the queue that the window did not take.
+	unsent *atomic.Bool
+}
+
+const (
+	tooSlowCloseCode = 4430
+	tooSlowReason    = "reader_too_slow"
+	programEndReason = "program_ended"
+	outputCutReason  = "output_cut"
+)
+
+// Memory of the bounded queues (attach windows only; the other terminals write straight to the socket).
+//   - boundedQueueBytes: one window, the most a browser may be behind by. A window that reads, however slowly, is cut
+//     only past it or when one write is not taken for boundedWriteWait, not for one big output. 16 MiB takes the 8 MiB of a
+//     `cat` of a large file with room.
+//   - boundedServerBytes: all windows of one server together. k8s-service runs with a 512 MiB limit when the terminals have
+//     a server of their own (768 MiB otherwise), a Go limit of 85 % of it (435 MiB), of which the terminals at their cap of
+//     443 already take about 165 MiB (0.37 MiB each) and the watches and lists the rest. 64 MiB is a seventh of that limit
+//     and a quarter of what is left after the terminals: four windows can be full at once, no more. Past it the window that is
+//     furthest behind is cut (the one asking for more when it is that one), so a hog goes before a window that keeps up.
+//     The total counts the windows that are not cut: a cut window's share leaves it at once, and its frames still in memory
+//     are thrown away by its drain, within about a second (the close frame's write wait), outside the total.
+//   - boundedFlushMax: how long the output left in a window's queue when the program ended is sent to a window that takes it.
+var (
+	boundedQueueBytes  int64 = 16 << 20
+	boundedServerBytes int64 = 64 << 20
+	boundedFlushMax          = 60 * time.Second
+)
+
+// boundedWriteWait is how long one write may wait for a browser; a variable so a test can shorten it.
+var boundedWriteWait = 5 * time.Second
+
+var errReaderTooSlow = errors.New("the browser could not keep up with the program's output")
+
 func hangUp(w io.Writer, pause time.Duration) {
 	for i, key := range shellHangup {
 		if i > 0 {
@@ -254,7 +319,7 @@ func hangUp(w io.Writer, pause time.Duration) {
 // browser going away: the shell is hung up, not left running in the container.
 // A server that starts leaving with a drain first says, on the terminal, when it
 // will close (drain.Warning).
-func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cfg *rest.Config, u *url.URL, rec *recording.Session, lang string) error {
+func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cfg *rest.Config, u *url.URL, rec *recording.Session, lang string, opts shellOptions) error {
 	exec, err := newShellExecutor(cfg, u)
 	if err != nil {
 		return err
@@ -266,6 +331,12 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 	defer cancel()
 
 	out := &shellWriter{conn: conn, rec: rec}
+	if opts.bounded {
+		out.q = newOutQueue()
+		out.register()
+		go out.drain()
+		defer out.finish(opts.unsent)
+	}
 	go func() {
 		warned, closeAt := drain.Warning(held)
 		for {
@@ -282,6 +353,7 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 					return
 				}
 				_, _ = out.channel(shellStderr).Write([]byte(notice))
+				out.flush(2 * time.Second) // the line goes out before the socket closes
 				_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(closeCode, reason), time.Now().Add(time.Second))
 				_ = conn.Close()
 				return
@@ -293,22 +365,37 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 			return err
 		}
 	}
-	stdinR, stdinW := io.Pipe()
+	var left atomic.Bool // the browser went away (its frames ended), as against the program or the server ending
+	var stdin io.Reader  // nil, not a typed nil, where the stream takes no input
+	var stdinR *io.PipeReader
+	var stdinW *io.PipeWriter
+	if opts.stdin {
+		stdinR, stdinW = io.Pipe()
+		stdin = stdinR
+	}
 	streamDone := make(chan struct{})
 	go func() {
 		defer cancel()
-		defer stdinW.Close()
+		if stdinW != nil {
+			defer stdinW.Close()
+		}
 		// A first Enter draws the prompt.
-		if _, err := stdinW.Write([]byte("\r")); err != nil {
-			return
+		if opts.firstEnter && stdinW != nil {
+			if _, err := stdinW.Write([]byte("\r")); err != nil {
+				return
+			}
 		}
 		for data := range in {
-			if len(data) == 0 {
+			if len(data) == 0 || stdinW == nil {
 				continue
 			}
 			if _, err := stdinW.Write(data); err != nil {
 				return
 			}
+		}
+		left.Store(true)
+		if !opts.hangup || stdinW == nil {
+			return // the browser went away: the stream is closed and the program is sent nothing
 		}
 		go hangUp(stdinW, pause)
 		select {
@@ -318,30 +405,290 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 	}()
 
 	err = exec.StreamWithContext(ctx, remotecommand.StreamOptions{
-		Stdin:  stdinR,
+		Stdin:  stdin,
 		Stdout: out.channel(shellStdout),
 		Stderr: out.channel(shellStderr),
-		Tty:    true,
+		Tty:    opts.tty,
 	})
 	close(streamDone)
-	_ = stdinR.Close()
+	if stdinR != nil {
+		_ = stdinR.Close()
+	}
+	if out.q != nil && out.q.cut.Load() {
+		if out.q.why.Load() != cutGone { // a browser that left is no cut and no news
+			slog.Warn("terminal closed: the browser could not keep up with the output", "after_bytes", out.q.sent.Load(), "stalled", out.q.why.Load() == cutStalled)
+		}
+		return nil // the window was closed with tooSlowCloseCode; the program was left as it was
+	}
 	var exit utilexec.CodeExitError
 	if errors.As(err, &exit) {
 		_, _ = out.channel(shellError).Write([]byte(exit.Error()))
+		if opts.ended != nil && !left.Load() {
+			opts.ended.Store(true)
+		}
 		return nil
 	}
 	if _, _, _, ended := serverEnded(held, ""); ended {
 		return nil
 	}
+	if left.Load() && (err == nil || ctx.Err() != nil || errors.Is(err, context.Canceled)) {
+		return nil // the window closed and the stream was let go: not a failure
+	}
+	if err == nil && opts.ended != nil {
+		opts.ended.Store(true)
+	}
 	return err
 }
 
 // shellWriter serialises writes to one WebSocket (gorilla allows a single
-// concurrent writer) and hands out per-channel writers.
+// concurrent writer) and hands out per-channel writers. With q set (shellOptions.bounded) a write never waits for the
+// browser: it joins a queue that drain sends.
 type shellWriter struct {
 	mu   sync.Mutex
 	conn *websocket.Conn
 	rec  *recording.Session // nil: not recorded
+	q    *outQueue
+}
+
+// outQueue holds frames not yet sent to the browser, as a list that takes memory only for what is in it (an idle window
+// holds none), and counts them against its window and its server.
+type outQueue struct {
+	mu     sync.Mutex
+	frames [][]byte
+	head   int
+	signal chan struct{}
+	queued atomic.Int64
+	sent   atomic.Int64
+	cut    atomic.Bool
+	// charged and closed are kept under mu (and nothing else is locked or written to a socket while mu is held):
+	// charged is this window's share of boundedQueues.total; closed is set once, when the window is cut or leaves,
+	// and takes the share out of the total at that moment, so a cut window's frames no longer count against the server.
+	charged int64
+	closed  bool
+	// why: cutOverflow, cutStalled (the browser did not take a write in time) or cutGone (it went away: not a cut at all)
+	why  atomic.Int32
+	done chan struct{}
+	stop chan struct{}
+	once sync.Once
+}
+
+const (
+	cutOverflow int32 = iota + 1
+	cutStalled
+	cutGone
+)
+
+func newOutQueue() *outQueue {
+	return &outQueue{signal: make(chan struct{}, 1), done: make(chan struct{}), stop: make(chan struct{})}
+}
+
+func (q *outQueue) push(frame []byte) {
+	q.mu.Lock()
+	q.frames = append(q.frames, frame)
+	q.mu.Unlock()
+	select {
+	case q.signal <- struct{}{}:
+	default:
+	}
+}
+
+func (q *outQueue) pop() ([]byte, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.head >= len(q.frames) {
+		q.frames, q.head = nil, 0
+		return nil, false
+	}
+	f := q.frames[q.head]
+	q.frames[q.head] = nil
+	q.head++
+	if q.head >= 1024 && q.head*2 >= len(q.frames) {
+		q.frames = append([][]byte(nil), q.frames[q.head:]...)
+		q.head = 0
+	}
+	return f, true
+}
+
+// boundedQueues is every window's queue of this server: the total they hold and who holds how much.
+var boundedQueues = struct {
+	mu    sync.Mutex
+	all   map[*shellWriter]struct{}
+	total atomic.Int64
+}{all: map[*shellWriter]struct{}{}}
+
+func (w *shellWriter) register() {
+	boundedQueues.mu.Lock()
+	boundedQueues.all[w] = struct{}{}
+	boundedQueues.mu.Unlock()
+}
+
+// unregister takes the window out and gives back what its queue still holds in the server's total.
+func (w *shellWriter) unregister() {
+	boundedQueues.mu.Lock()
+	delete(boundedQueues.all, w)
+	boundedQueues.mu.Unlock()
+	w.q.mu.Lock()
+	w.q.uncountLocked()
+	w.q.queued.Store(0)
+	w.q.mu.Unlock()
+}
+
+// uncountLocked takes what the window still holds out of the server's total, once. Called with q.mu held.
+func (q *outQueue) uncountLocked() {
+	if !q.closed {
+		q.closed = true
+		boundedQueues.total.Add(-q.charged)
+		q.charged = 0
+	}
+}
+
+// charge adds n to the window and to the server's total. A window that is cut or gone takes nothing (ok false); one
+// over its own limit takes nothing and is reported over.
+func (w *shellWriter) charge(n int64) (total int64, ok, over bool) {
+	q := w.q
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return 0, false, false
+	}
+	if q.queued.Load()+n > boundedQueueBytes {
+		return 0, false, true
+	}
+	q.queued.Add(n)
+	q.charged += n
+	return boundedQueues.total.Add(n), true, false
+}
+
+// shedOverBudget, when the windows of this server together hold more than its budget, marks the one that holds the
+// most (not a cut one) cut, which takes its share out of the total. The check of the total and the mark are made
+// under boundedQueues.mu, so two writers that saw the same total do not both cut: the second sees what the first took
+// out. Its socket is closed by the caller, outside the lock. victim is nil when nothing was cut by this call.
+func shedOverBudget() (victim *shellWriter) {
+	boundedQueues.mu.Lock()
+	defer boundedQueues.mu.Unlock()
+	if boundedQueues.total.Load() <= boundedServerBytes {
+		return nil
+	}
+	var worst *shellWriter
+	var most int64
+	for w := range boundedQueues.all {
+		if n := w.q.queued.Load(); n > most && !w.q.cut.Load() {
+			worst, most = w, n
+		}
+	}
+	if worst != nil && worst.markCut(cutOverflow) {
+		return worst
+	}
+	return nil
+}
+
+// release is n frames' bytes sent or dropped: always out of the window, and out of the server's total only while the
+// window still counts there (a cut or gone window's share left the total already).
+func (w *shellWriter) release(n int64) {
+	q := w.q
+	q.mu.Lock()
+	// a window that finished while this frame was being given back already holds nothing (unregister set it to 0)
+	if q.queued.Add(-n) < 0 {
+		q.queued.Store(0)
+	}
+	if !q.closed {
+		q.charged -= n
+		boundedQueues.total.Add(-n)
+	}
+	q.mu.Unlock()
+}
+
+// cutNow closes the window with the too-slow reason, once. The pod's stream is let go by the write that finds it cut.
+func (w *shellWriter) cutNow(why int32) {
+	if w.markCut(why) {
+		w.closeOut(why)
+	}
+}
+
+// markCut marks the window cut, once, and takes its share out of the server's total at that moment. It reports
+// whether this call did it; that caller closes the socket (closeOut), which may wait on the window's own write.
+func (w *shellWriter) markCut(why int32) (did bool) {
+	w.q.once.Do(func() {
+		w.q.why.Store(why)
+		w.q.mu.Lock()
+		w.q.cut.Store(true)
+		w.q.uncountLocked()
+		w.q.mu.Unlock()
+		did = true
+	})
+	return did
+}
+
+func (w *shellWriter) closeOut(why int32) {
+	if why != cutGone {
+		_ = w.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(tooSlowCloseCode, tooSlowReason), time.Now().Add(time.Second))
+	}
+	_ = w.conn.Close()
+}
+
+// drain sends the queued frames, each within boundedWriteWait; a frame the browser does not take in that time cuts the window.
+func (w *shellWriter) drain() {
+	defer close(w.q.done)
+	for {
+		frame, ok := w.q.pop()
+		if !ok {
+			select {
+			case <-w.q.signal:
+				continue
+			case <-w.q.stop:
+				return
+			}
+		}
+		if w.q.cut.Load() {
+			w.release(int64(len(frame)))
+			continue
+		}
+		_ = w.conn.SetWriteDeadline(time.Now().Add(boundedWriteWait))
+		w.mu.Lock()
+		err := w.conn.WriteMessage(websocket.BinaryMessage, frame)
+		w.mu.Unlock()
+		w.release(int64(len(frame)))
+		if err != nil {
+			// a write the browser did not take in time is a stalled window; any other error is a browser that left
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				w.cutNow(cutStalled)
+			} else {
+				w.cutNow(cutGone)
+			}
+			continue
+		}
+		w.q.sent.Add(int64(len(frame)))
+	}
+}
+
+// flush waits, up to wait, for the queued frames to be sent. A window that takes nothing is cut by drain's own write
+// limit long before; one that takes them, however slowly, is let finish.
+func (w *shellWriter) flush(wait time.Duration) {
+	if w.q == nil {
+		return
+	}
+	for end := time.Now().Add(wait); w.q.queued.Load() > 0 && !w.q.cut.Load() && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// finish sends what the program left in the queue (to a window that takes it), ends the queue and gives its memory back.
+// unsent is raised when output was left unsent.
+func (w *shellWriter) finish(unsent *atomic.Bool) {
+	w.flush(boundedFlushMax)
+	if w.q.queued.Load() > 0 && unsent != nil {
+		unsent.Store(true)
+	}
+	close(w.q.stop)
+	select {
+	case <-w.q.done:
+	case <-time.After(boundedWriteWait):
+		w.cutNow(cutStalled)
+	}
+	// the writer's per-frame deadline must not outlive it: a later write (an error line) gets its own
+	_ = w.conn.SetWriteDeadline(time.Time{})
+	w.unregister()
 }
 
 func (w *shellWriter) channel(ch byte) io.Writer { return &channelWriter{w: w, ch: ch} }
@@ -355,6 +702,40 @@ func (c *channelWriter) Write(p []byte) (int, error) {
 	frame := make([]byte, len(p)+1)
 	frame[0] = c.ch
 	copy(frame[1:], p)
+	if q := c.w.q; q != nil {
+		if q.cut.Load() {
+			return 0, errReaderTooSlow
+		}
+		// what the person sees is recorded whether or not the browser takes it
+		if c.ch == shellStdout || c.ch == shellStderr {
+			c.w.rec.Output(p)
+		}
+		total, ok, over := c.w.charge(int64(len(frame)))
+		if !ok {
+			if over {
+				c.w.cutNow(cutOverflow)
+			}
+			return 0, errReaderTooSlow
+		}
+		if total > boundedServerBytes {
+			// all the windows of this server hold too much: the one furthest behind goes, which may be this one
+			if victim := shedOverBudget(); victim != nil {
+				if victim == c.w {
+					victim.closeOut(cutOverflow)
+					c.w.release(int64(len(frame)))
+					return 0, errReaderTooSlow
+				}
+				// another window's close frame can wait up to a second for a write of its own drain: not here
+				go victim.closeOut(cutOverflow)
+			}
+			if q.cut.Load() {
+				c.w.release(int64(len(frame)))
+				return 0, errReaderTooSlow
+			}
+		}
+		q.push(frame)
+		return len(p), nil
+	}
 	c.w.mu.Lock()
 	defer c.w.mu.Unlock()
 	if err := c.w.conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {

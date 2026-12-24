@@ -3,7 +3,8 @@
 // through pods/exec; this lists the files, reads the last lines, or follows
 // one file over Server-Sent Events.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useStickyScroll } from '@/components/logs/useStickyScroll'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, Radio } from 'lucide-react'
@@ -180,10 +181,12 @@ export function LogFilesView({ namespace, pod, container, size = 'md', leading }
     }
   }, [follow, path, lines, container, namespace, pod, currentCluster, t, setStreamNote])
 
-  // The newest lines are at the end: keep them in view, as the container output does.
-  useEffect(() => {
-    if (outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight
-  }, [streamText, follow, content.data])
+  // The newest lines are at the end, kept in view only while the box is at its end: scrolling up stops it, and it goes on
+  // when the box is at its end again (a box the person has moved is never pulled down by each line).
+  const [paused, setPaused] = useState(false)
+  const pause = useCallback(() => setPaused(true), [])
+  const resume = useCallback(() => setPaused(false), [])
+  useStickyScroll(outputRef, `${streamText.length}:${follow}:${content.data?.content?.length ?? 0}`, { paused, pause, resume })
 
   const sm = size === 'sm'
   const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm'

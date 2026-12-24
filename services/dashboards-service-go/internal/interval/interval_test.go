@@ -127,6 +127,19 @@ func TestPrometheus_OneHourPanel(t *testing.T) {
 	}
 }
 
+// A panel's max data points above the store's 11 000 points never makes the step finer than the range over 11 000.
+func TestPrometheus_MaxDataPointsAreHeldToTheStoresLimit(t *testing.T) {
+	to := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	q := Query{From: to.Add(-30 * 24 * time.Hour), To: to, MaxDataPoints: 1000000, ScrapeInterval: "15s"}
+	step, err := q.Step()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := int64(q.To.Sub(q.From) / step); got > safeResolution {
+		t.Errorf("%d points at step %s, want at most %d", got, step, safeResolution)
+	}
+}
+
 func TestPrometheus_BadMinStep(t *testing.T) {
 	q := Query{From: time.Unix(0, 0), To: time.Unix(3600, 0), MaxDataPoints: 500, MinStep: "abc"}
 	if _, err := q.Step(); err == nil {

@@ -19,7 +19,9 @@ import (
 
 	authorizationv1 "k8s.io/api/authorization/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
 
 	"github.com/junginho0901/kubeast/services/pkg/accesstrail"
@@ -212,12 +214,68 @@ func TestTheSharedListReaderReadsAsKubeastCacheAndNamesNoPerson(t *testing.T) {
 	if _, err := s.dynamicCtx(reader).Resource(gvr).Namespace("shop").List(reader, metav1.ListOptions{}); err == nil {
 		t.Error("the dynamic client read with the reader's context")
 	}
+	if _, err := s.listDynamicCtx(reader).Resource(gvr).Namespace("shop").List(reader, metav1.ListOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.listDynamicCtx(alice).Resource(gvr).Namespace("shop").List(alice, metav1.ListOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{
+		overviewCacheUser + " GET /apis/apps/v1/namespaces/shop/deployments",
+		"alice@example.com GET /apis/apps/v1/namespaces/shop/deployments",
 		overviewCacheUser + " GET /apis/apps/v1/namespaces/shop/deployments",
 		"alice@example.com GET /apis/apps/v1/namespaces/shop/deployments",
 	}
 	if got := api.requests(); !slices.Equal(got, want) {
 		t.Fatalf("sent %q, want %q", got, want)
+	}
+	// the list-only client sends nothing but a list: every other call is refused before it goes out
+	res := s.listDynamicCtx(reader).Resource(gvr)
+	obj := &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "x"}}}
+	refused := map[string]error{}
+	_, refused["get"] = res.Namespace("shop").Get(reader, "x", metav1.GetOptions{})
+	_, refused["watch"] = res.Namespace("shop").Watch(reader, metav1.ListOptions{})
+	refused["delete"] = res.Namespace("shop").Delete(reader, "x", metav1.DeleteOptions{})
+	refused["deletecollection"] = res.Namespace("shop").DeleteCollection(reader, metav1.DeleteOptions{}, metav1.ListOptions{})
+	_, refused["patch"] = res.Namespace("shop").Patch(reader, "x", types.MergePatchType, []byte(`{}`), metav1.PatchOptions{})
+	_, refused["create"] = res.Namespace("shop").Create(reader, obj, metav1.CreateOptions{})
+	_, refused["update"] = res.Namespace("shop").Update(reader, obj, metav1.UpdateOptions{})
+	_, refused["updatestatus"] = res.UpdateStatus(reader, obj, metav1.UpdateOptions{})
+	_, refused["apply"] = res.Apply(reader, "x", obj, metav1.ApplyOptions{})
+	_, refused["applystatus"] = res.ApplyStatus(reader, "x", obj, metav1.ApplyOptions{})
+	for what, err := range refused {
+		if !errors.Is(err, errListOnly) {
+			t.Errorf("%s through the list-only client gave %v", what, err)
+		}
+	}
+	if got := api.requests(); !slices.Equal(got, want) {
+		t.Fatalf("after the refused calls sent %q, want %q", got, want)
+	}
+	// a client that is not there refuses a list too, and falls back to nothing
+	if _, err := (listOnlyDynamic{}).Resource(gvr).List(reader, metav1.ListOptions{}); !errors.Is(err, errListOnly) {
+		t.Errorf("an empty list-only client listed: %v", err)
+	}
+}
+
+// A cluster whose bundle has no list-only dynamic client lets no one into a shared list read.
+func TestASharedListNeedsTheListOnlyDynamicClient(t *testing.T) {
+	api := &listAccessAPI{allow: func(string, authorizationv1.ResourceAttributes) (bool, int) { return true, 0 }}
+	s := listAccessService(t, api, true, ServiceOptions{})
+	alice := personOn("a", auth.TokenPayload{UserID: "u-a", Email: "alice@example.com"})
+	if got := s.SharedListAccess(alice, "apps", "deployments", "shop"); got != "" {
+		t.Fatalf("with the client: %q", got)
+	}
+	s.bundleForCtx(alice).listDynamic = nil
+	if got := s.SharedListAccess(alice, "apps", "deployments", "shop"); got != ListNoIdentity {
+		t.Errorf("without the client: %q, want %q", got, ListNoIdentity)
+	}
+	reader := s.SharedListReader(alice)
+	gvr := schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}
+	if _, err := s.listDynamicCtx(reader).Resource(gvr).List(reader, metav1.ListOptions{}); !errors.Is(err, errListOnly) {
+		t.Errorf("a reader without the client listed: %v", err)
+	}
+	if got := api.requests(); len(got) > 1 {
+		t.Errorf("sent %q", got)
 	}
 }
 
@@ -285,11 +343,14 @@ func identUses(t *testing.T, dir string, names ...string) map[string]map[string]
 // One function changes whom a request reads the cluster as, and only the shared list reads call it: the mark it puts
 // on a context is read by the clientset of the cluster alone, and the kubeast:cache clientset is taken by nothing else.
 func TestOnlyTheSharedListReadsReadAsKubeastCache(t *testing.T) {
-	inK8s := identUses(t, ".", "readsAsCacheKey", "readsAsCache", "listClient", "SharedListReader")
+	inK8s := identUses(t, ".", "readsAsCacheKey", "readsAsCache", "listClient", "listDynamic", "listDynamicCtx", "listOnlyDynamic", "SharedListReader")
 	wantK8s := map[string]map[string]int{
 		"readsAsCacheKey": {"SharedListReader": 1, "readsAsCache": 1},
-		"readsAsCache":    {"clientsetCtx": 1},
+		"readsAsCache":    {"clientsetCtx": 1, "listDynamicCtx": 1},
 		"listClient":      {"type clientBundle": 1, "buildClientBundle": 1, "sharedListAccess": 1, "clientsetCtx": 1},
+		"listDynamic":     {"type clientBundle": 1, "buildClientBundle": 1, "sharedListAccess": 1, "listDynamicCtx": 2},
+		"listDynamicCtx":  {"ListResources": 1, "GetVPAs": 1, "GetAllVPAs": 1},
+		"listOnlyDynamic": {"buildClientBundle": 1, "listDynamicCtx": 1},
 	}
 	for name, want := range wantK8s {
 		if got := inK8s[name]; !maps.Equal(got, want) {

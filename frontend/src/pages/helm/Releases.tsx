@@ -6,7 +6,7 @@ import { api, type HelmReleaseSummary } from '@/services/api'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useHelmWatchList } from '@/services/useHelmWatchList'
 import { useCluster } from '@/contexts/ClusterContext'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { inNamespaces, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import {
   sortReleases,
   type SortKey,
@@ -27,9 +27,9 @@ export default function HelmReleasesPage() {
   const { currentCluster } = useCluster()
   const cluster = currentCluster || 'default'
   // the namespace sits in the address (?namespace=), as on the other list pages
-  const [namespaceParam, setNamespaceParam] = useNamespaceParam()
+  // two or more read the one stream of every namespace and the rows are cut to them here
+  const [namespaceParam, setNamespaceParam, chosenNamespaces] = useNamespaceParam()
   const namespace = namespaceParam === 'all' ? '' : namespaceParam
-  const setNamespace = (ns: string) => setNamespaceParam(ns || 'all')
   const [q, setQ] = useState<string>('')
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -98,7 +98,10 @@ export default function HelmReleasesPage() {
     onResync: readAgain,
   })
 
-  const items: HelmReleaseSummary[] = useMemo(() => data ?? [], [data])
+  const items: HelmReleaseSummary[] = useMemo(
+    () => inNamespaces(data ?? [], chosenNamespaces, (r) => r.namespace) ?? [],
+    [data, chosenNamespaces],
+  )
 
   // Client-side name filtering only — the server already narrows by
   // namespace which is the big cardinality reducer. Keeping the text
@@ -154,10 +157,10 @@ export default function HelmReleasesPage() {
   })
   const namespaces = useMemo(() => {
     const set = new Set<string>((namespaceList ?? []).map((n) => n.name))
-    for (const r of items) set.add(r.namespace)
-    if (namespace) set.add(namespace)
+    for (const r of data ?? []) set.add(r.namespace)
+    for (const n of chosenNamespaces) set.add(n)
     return Array.from(set).sort()
-  }, [namespaceList, items, namespace])
+  }, [namespaceList, data, chosenNamespaces])
 
   const handleSort = (key: NonNullable<SortKey>) => {
     if (sortKey !== key) {
@@ -187,7 +190,7 @@ export default function HelmReleasesPage() {
   // an out-of-range page after the result set shrinks.
   useEffect(() => {
     setCurrentPage(1)
-  }, [q, namespace])
+  }, [q, namespace, chosenNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -206,12 +209,12 @@ export default function HelmReleasesPage() {
     sortedCount: sorted.length,
     currentPage,
     rowsPerPage,
-    namespace,
+    namespace: chosenNamespaces.length > 1 ? chosenNamespaces.join(',') : namespace,
     searchQuery: q,
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{t('helmReleases.title')}</h1>
@@ -232,8 +235,8 @@ export default function HelmReleasesPage() {
       <ReleaseFilters
         searchQuery={q}
         onSearchChange={setQ}
-        namespace={namespace}
-        onNamespaceChange={setNamespace}
+        selectedNamespaces={chosenNamespaces}
+        onNamespaceChange={setNamespaceParam}
         namespaces={namespaces}
       />
 

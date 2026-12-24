@@ -65,16 +65,21 @@ describe('VolumeAttachments floating chat layer', () => {
 // A failed Refresh leaves the list's query failed with its rows: the screen says so once, in the Refresh failure line
 // under the header, and the table's line about a list it could not read is for a list with no rows yet.
 describe('VolumeAttachments read failure', () => {
-  function failed(rows: unknown[] | undefined): string {
+  function failed(rows: unknown[] | undefined, error: Error = new Error('k8s-service unreachable')): string {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
     if (rows) client.setQueryData(['storage', 'volumeattachments'], rows)
     const query = client.getQueryCache().build(client, { queryKey: ['storage', 'volumeattachments'] })
-    query.setState({ ...query.state, status: 'error', error: new Error('k8s-service unreachable'), errorUpdatedAt: Date.now(), fetchStatus: 'idle' })
+    query.setState({ ...query.state, status: 'error', error, errorUpdatedAt: Date.now(), fetchStatus: 'idle' })
     return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client }, createElement(VolumeAttachments)))))
   }
 
   it('is not said again above the rows of a list whose Refresh failed', () => {
     expect(failed([healthy])).not.toContain('volumeattachments-read-failed')
+  })
+
+  it('is not said for a list that was refused: the banner and the table say no permission', () => {
+    const refused = Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } })
+    expect(failed(undefined, refused)).not.toContain('volumeattachments-read-failed')
   })
 
   it('is said for a list that could not be read at all', () => {

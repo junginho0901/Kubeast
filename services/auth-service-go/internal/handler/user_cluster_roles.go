@@ -176,7 +176,7 @@ func (h *AuthHandler) SetUserClusterRole(w http.ResponseWriter, r *http.Request)
 	setErr := h.repo.SetUserClusterRoleEndingTokens(r.Context(), userID, clusterID, role.ID, namespaces)
 	h.auditClusterRole(r, "user.cluster_role.set", payload, userID, target.Email, clusterID, after, setErr)
 	if setErr != nil {
-		response.Error(w, http.StatusInternalServerError, setErr.Error())
+		response.InternalError(w, r, setErr)
 		return
 	}
 	// A direct grant is permanent: an approved access request behind the old
@@ -209,7 +209,7 @@ func (h *AuthHandler) DeleteUserClusterRole(w http.ResponseWriter, r *http.Reque
 	existed, delErr := h.repo.DeleteUserClusterRoleEndingTokens(r.Context(), userID, clusterID)
 	h.auditClusterRole(r, "user.cluster_role.unset", payload, userID, target.Email, clusterID, nil, delErr)
 	if delErr != nil {
-		response.Error(w, http.StatusInternalServerError, delErr.Error())
+		response.InternalError(w, r, delErr)
 		return
 	}
 	if existed {

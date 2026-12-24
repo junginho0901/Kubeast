@@ -6,6 +6,8 @@ import { openOnPress } from '@/components/openOnPress'
 import { ConditionsTable, EventsSection, InfoSection, InfoRow, KeyValueTags, NoneText, StatusBadge, SummaryBadge, Th, Tx } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { useNamespacePodTable } from './useNamespacePodTable'
+import { podsCount } from './useServerPods'
+import { PodsReadNote } from './PodsReadNote'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { usePagination } from './usePagination'
 import { backendPodNames, patternFitsOneQuery, podNamesPattern } from './serviceBackend'
@@ -379,11 +381,10 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
       )}
 
       {matchingEnabled && (
-        <InfoSection title="Matching Pods ({{n}})" titleValues={{ n: matchingPods.total }}>
+        <InfoSection title="Matching Pods ({{n}})" titleValues={{ n: podsCount(matchingPods) }}>
           {matchingPods.note}
-          {matchingPods.loading ? (
-            <p className="text-xs text-slate-400"><Tx>Loading...</Tx></p>
-          ) : matchingPods.total === 0 ? (
+          <PodsReadNote pods={matchingPods} list="Matching Pods" />
+          {matchingPods.unread ? null : matchingPods.total === 0 ? (
             <p className="text-xs text-slate-400"><Tx>No pods match this selector.</Tx></p>
           ) : (
             <div className="overflow-x-auto">

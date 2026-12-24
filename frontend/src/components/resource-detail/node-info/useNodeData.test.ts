@@ -24,7 +24,9 @@ function layerOf(pods: unknown[]) {
   return told.mock.lastCall?.[0] as { data: Record<string, any> }
 }
 
-beforeEach(() => told.mockClear())
+beforeEach(() => {
+  told.mockClear()
+})
 
 // The table shows ten pods a page, in the order they came: a crashing pod on a later page is still on this node.
 describe('what a Node window tells the floating chat of its pods', () => {

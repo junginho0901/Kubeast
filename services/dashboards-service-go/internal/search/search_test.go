@@ -59,13 +59,29 @@ func TestSearch_AsGrafana(t *testing.T) {
 			}
 			q.Folders = append(q.Folders, f)
 		}
-		var got []string
+		var got, all []string
 		for _, d := range Search(ds, q) {
+			all = append(all, d.Metadata.Name)
 			if !differs(d.Metadata.Name) {
 				got = append(got, d.Metadata.Name)
 			}
 		}
 		want := slices.DeleteFunc(slices.Clone(c.Want), differs)
+		// A text of two words or more also finds a title that holds every word in any order (the third difference from
+		// Grafana): such a text finds all Grafana finds and, besides, only titles that hold each of its words.
+		if words := Words(c.Text); words != nil {
+			got = slices.DeleteFunc(got, func(uid string) bool {
+				if slices.Contains(want, uid) {
+					return false
+				}
+				for _, w := range words {
+					if !matchPhrase(strings.ToLower(title[uid]), w) {
+						t.Errorf("Search(%+v) found %q, which holds neither the text nor every word", c.Text, title[uid])
+					}
+				}
+				return true
+			})
+		}
 		// Grafana leaves the order of equal titles open: the same dashboards,
 		// and the same titles in the same order.
 		lower := func(uids []string) []string {
@@ -79,7 +95,7 @@ func TestSearch_AsGrafana(t *testing.T) {
 			t.Errorf("Search(%+v)\n got  %v\n want %v", q, got, want)
 		}
 		for _, d := range ds {
-			if Match(d, q) != slices.Contains(got, d.Metadata.Name) && !differs(d.Metadata.Name) {
+			if Match(d, q) != slices.Contains(all, d.Metadata.Name) && !differs(d.Metadata.Name) {
 				t.Errorf("Match(%s, %+v) = %v, Search disagrees", d.Metadata.Name, q, Match(d, q))
 			}
 		}
@@ -112,8 +128,12 @@ func TestSearch_LineBreak(t *testing.T) {
 			t.Errorf("%q does not find %q", text, d.Metadata.Title)
 		}
 	}
-	if Match(d, Query{Text: "line break"}) {
-		t.Errorf("a space finds a line break")
+	// the text as typed does not cross the break, but its two words are both in the title
+	if !Match(d, Query{Text: "line break"}) || !Match(d, Query{Text: "break line"}) {
+		t.Errorf("the words of a text are not found across a line break")
+	}
+	if Match(d, Query{Text: "line other"}) {
+		t.Errorf("a word that is not in the title finds it")
 	}
 }
 

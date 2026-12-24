@@ -72,6 +72,7 @@ export KUBECONFIG=$PWD/.kubeconfig-kind      # kubectl을 부르는 스펙이 de
 export E2E_USER_EMAIL=admin E2E_USER_PASSWORD="$(kubectl -n kubeast get secret kubeast-secrets -o jsonpath='{.data.DEFAULT_ADMIN_PASSWORD}' | base64 -d)"
 cd e2e && npx playwright test                 # 전체
 npx playwright test cluster-hygiene.spec.ts   # 스펙 하나
+E2E_MODULES_ON=dashboards npx playwright test # 이름을 준 모듈의 화면까지(쉼표로 구분, `sidebar.ts`)
 ```
 
 API로 로그인하는 스펙과 스크립트는 로그인 토큰을 답의 `Set-Cookie` 헤더에 든 세션 쿠키에서 읽습니다(`e2e/tests/session-token.ts`, `scripts/session-token.awk`). `POST /api/v1/auth/login`과 `/refresh`는 본문에 토큰을 주지 않습니다. 쿠키 이름은 `AUTH_COOKIE_NAME`(없으면 `kubeast.token`)이고 `__Host-<이름>`이나 `<이름>`으로 읽습니다. API 키 교환(`POST /api/v1/auth/token`)은 그대로 `access_token`을 답합니다.
@@ -81,6 +82,8 @@ API로 로그인하는 스펙과 스크립트는 로그인 토큰을 답의 `Set
 k8s-service에서 `cluster request with no person refused`가 나오거나 tool-server에서 `kubectl not run`이 나오면 해당 줄을 보여 주고 실패합니다. 후자는 채팅, MCP, 알림 조사 도구가 kubectl을 실행할 때 남기는 로그입니다. 채팅에서는 ai-service도 도구 오류를 기록합니다. 요청한 사람이 없어 읽기를 거절해도 화면에는 빈칸만 보일 수 있어 로그를 확인합니다. 설치 전체의 로그를 읽으므로 검사하는 동안에는 dev 설치에서 다른 작업을 실행하지 마세요.
 
 아래 전제 조건이 없으면 스펙은 사유를 남기고 건너뜁니다. 전제 조건 부족으로 건너뛴 스펙은 실패로 처리하지 않습니다.
+
+실행에서 무엇을 켰는지는 제품의 답이 아니라 실행 스크립트가 `1`로 두는 플래그로 스펙에 알립니다(`e2e/tests/kit-flag.ts`). 플래그가 `1`인데 제품이 그 기능이 꺼져 있다고 답하면 스펙은 실패합니다. 플래그가 없고 기능이 켜져 있으면 스펙이 돕니다. 둘 다 없으면 플래그가 `1`이 아니라는 사유를 남기고 건너뜁니다. 플래그는 `E2E_DASHBOARDS`, `E2E_TRACING`, `E2E_ALERTS`, `E2E_CILIUM`, `E2E_RETINA`, `E2E_CALICO`, `E2E_OIDC_MOCK`, `E2E_KEYCLOAK`, `E2E_PROFILES`, `E2E_TEMPORARY`, `E2E_MCP_OAUTH`, `E2E_REGISTER_CODES`, `E2E_CUSTOM_CA`, `E2E_STREAMS`, `E2E_TARGET_STACK`입니다. `E2E_AI_MODEL=1`은 답하는 모델이 등록되어 있다는 뜻입니다. 실제 모델 답을 기다리는 스펙(AI Chat, 플로팅 채팅, 채팅 승인 카드)은 이 플래그가 있을 때만 돌고, 없으면 "needs a real model answer (E2E_AI_MODEL=1)"로 건너뜁니다. 실행이 준비하는 것이 필요한 테스트의 일부분(테스트 전체가 아님)은 플래그가 `1`이 아니면 이유를 보고서에 남기고 건너뛰고, `1`이면 실패합니다. `E2E_TEST2_CRDS`(`scripts/kind-test2-crds.sh`의 VPA 1.8 CRD), `E2E_POLICY_REPORTS`(두 번째 클러스터의 PolicyReport CRD), `E2E_IN_PLACE_RESIZE`(Kubernetes 1.35 이상, in-place resize 켜짐), `E2E_PROMETHEUS`(`self`의 Prometheus 켜짐), `E2E_AUDIT_OVER_EXPORT`(CSV 한 개보다 많은 감사 행)가 있습니다. `E2E_PROFILES=1`은 `scripts/kind-profiles.sh up` 뒤에 설정합니다.
 
 - **두 번째 클러스터 `default`** — `scripts/add-kind-cluster.sh default --addons`로 만드는 kind 클러스터입니다. `kubeast` 네임스페이스는 없습니다.
   - metrics-server, kube-state-metrics, node-exporter, 작은 Prometheus가 있습니다.
@@ -97,7 +100,7 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 - **감사 싱크·세션 기록 스펙** — `deploy/kind/devtools.yaml`(S3 스탠드인, Mailpit, 웹훅 수신기)과 dev 값의 싱크 설정, `sessionRecording.enabled`가 필요합니다.
 - 리셋하면 위 데이터가 모두 사라지므로 다시 만드세요.
 
-`e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 네 가지 색 모드로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그로 axe-core를 실행하고(고대비에서는 `color-contrast`, `color-contrast-enhanced`, `link-in-text-block` 규칙만, 글자 7:1) 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
+`e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 네 가지 색 모드로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그(High contrast에서는 `color-contrast-enhanced`, 7:1 포함)로 axe-core를 실행하고(고대비에서는 `color-contrast`, `color-contrast-enhanced`, `link-in-text-block` 규칙만, 글자 7:1) 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
 
 `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`로 실행하세요. `e2e/guard/a11y-baseline.json`에 없는 결과가 나오면 `e2e/guard/a11y-exempt.json`에 예외 사유가 있어야 통과합니다. `E2E_A11Y_WRITE=1`로 기준선을 기록할 수 있습니다. 기준선이 없으면 결과만 알립니다.
 
@@ -120,7 +123,7 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
   - 첫 `up`은 Docker VM의 사용 가능 메모리가 렌더의 메모리 limit 합(약 6.7 GiB)보다 적으면 거절합니다. 더 가벼운 대안인 Online Boutique는 스크립트 머리말에 적혀 있습니다.
   - 서비스가 출력도 하고 OTLP로도 보내는 줄은 Loki에 두 번 들어갑니다.
   - 지표를 보내면 `up`이 데모의 알림 규칙(`deploy/kind/otel-demo-rules.json`: 오류율, 95번째 백분위 지연, 재시작)을 Prometheus에 넣고 `down`이 제거합니다. 규칙에는 `kubeast_eval="otel-demo"`가 붙습니다. Prometheus가 Alertmanager로 보내는 알림은 이 규칙에서 만든 알림뿐이며, Alertmanager는 알림을 `default`의 웹훅으로 보냅니다. 예전 개발 설치에서는 `deploy/kind/second-cluster.yaml`을 먼저 다시 적용하세요.
-- TLS를 검사하는 프록시 뒤라면 `CILIUM_NODE_HOOK`처럼 `CHAOS_NODE_HOOK` 또는 `OTELDEMO_NODE_HOOK`을 설정하세요. 클러스터 이름을 받는 명령이며, 이미지를 받기 전에 실행됩니다.
+- TLS를 검사하는 프록시 뒤라면 `CILIUM_NODE_HOOK`처럼 `CHAOS_NODE_HOOK`, `OTELDEMO_NODE_HOOK`, `TARGET_NODE_HOOK`(`scripts/kind-target-stack.sh`)을 설정하세요. 클러스터 이름을 받는 명령이며, 이미지를 받기 전에 실행됩니다.
 - 문제 목록, 실행 순서, `evals/ai-hard/`의 문제 22개는 [evals/ai/README.md](../../evals/ai/README.md)의 "Hard cases"에 있습니다.
 - `scripts/ai-eval.py --alerts`는 `alert`가 있는 문제를 채팅 대신 알림 조사로 돌리고 보고서를 채점합니다([evals/ai/README.md](../../evals/ai/README.md)의 "The alert path").
   - 문제의 시험 규칙이 두 번째 클러스터의 Prometheus에 있으면 알림은 해당 Alertmanager를 거쳐 옵니다. 규칙이 없으면 러너가 Alertmanager 형식으로 웹훅에 직접 보냅니다(`--alert-source auto`, 기본값. `real`은 규칙으로만, `synthetic`은 늘 직접). `evals/ai-hard/`의 문제 22개에는 아직 시험 규칙이 없어 직접 보냅니다.
@@ -167,7 +170,7 @@ npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
 npm run lint:boundaries   # 틀 · 공용 코드 · 모듈 경계: eslint-boundaries-suppressions.json에 없는 넘나듦
 npm run test     # vitest
-npm run check:contrast   # 색 모드 넷에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
+npm run check:contrast   # 색 모드 넷(High contrast는 글자 7:1)에서 색 토큰 짝의 대비를 WCAG 2.2로 셈(scripts/token-pairs.json)
 npm run check:colours    # src에 손으로 쓴 색(scripts/hand-colours-exempt.json이 까닭과 함께 일부를 넘김)
 npm run check:bundle     # vite build 뒤: dist의 gzip 크기를 scripts/bundle-budget.json과 비교
 ```

@@ -1,33 +1,7 @@
 import type { NodeEntry } from './hooks/useClusterDerived'
 import type { ClusterViewNode } from './hooks/useClusterPodsQuery'
 
-// The node map's cells: as large as fits about TARGET_HEIGHT for all the nodes, never smaller than the busiest node's
-// dots need (a dot per pod, per × per in a cell), so no pod is left out.
-
-export const GAP = 2
-const MAX_CELL = 48
-const MIN_CELL = 12
-const TARGET_HEIGHT = 200
-
-export interface Layout {
-  cell: number
-  cols: number
-  per: number // dots per row inside a cell
-  dot: number
-  height: number
-}
-
-export function layoutMap(width: number, entries: NodeEntry[]): Layout {
-  const n = Math.max(entries.length, 1)
-  const maxPods = Math.max(1, ...entries.map((e) => e.counts.total))
-  const per = Math.ceil(Math.sqrt(maxPods))
-  const fit = Math.floor(Math.sqrt((width * TARGET_HEIGHT) / n)) - GAP
-  const cell = Math.min(Math.max(fit, MIN_CELL, per + 4), Math.max(MAX_CELL, per + 4))
-  const cols = Math.max(1, Math.floor((width + GAP) / (cell + GAP)))
-  const rows = Math.ceil(n / cols)
-  const dot = Math.max(1, Math.floor((cell - 4) / per))
-  return { cell, cols, per, dot, height: rows * (cell + GAP) - GAP }
-}
+// The node map's cells are laid out by utils/cellGrid.ts (shared with the dashboards' host map).
 
 // A pod's dot is told apart by its shape as well as its colour (WCAG 1.4.1): a square for a healthy pod, a triangle for a
 // warning, a cross for an error. A dot under DOT_SHAPE_MIN px is too small for a shape and stays a square.

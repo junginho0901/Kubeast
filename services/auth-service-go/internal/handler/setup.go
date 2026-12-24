@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/junginho0901/kubeast/services/auth-service-go/internal/config"
@@ -29,7 +30,12 @@ type SetupHandler struct {
 	registry   *cluster.PostgresRegistry
 	secrets    cluster.SecretWriter
 	auditStore audit.Store
+	// registerCodesReady answers GET /system/deployment-mode's cluster_register_codes; nil is false.
+	registerCodesReady func() bool
 }
+
+// SetRegisterCodesReady gives the setup handler the answer of the clusters handler (ClustersHandler.RegisterCodesReady).
+func (h *SetupHandler) SetRegisterCodesReady(f func() bool) { h.registerCodesReady = f }
 
 func NewSetupHandler(cfg config.Config, registry *cluster.PostgresRegistry, secrets cluster.SecretWriter, auditStore audit.Store) *SetupHandler {
 	return &SetupHandler{cfg: cfg, registry: registry, secrets: secrets, auditStore: auditStore}
@@ -124,7 +130,7 @@ func (h *SetupHandler) PostSetup(w http.ResponseWriter, r *http.Request) {
 		}
 		probe, verr := probeKubeconfig(r, h.cfg, *req.Kubeconfig)
 		if verr != nil {
-			response.Error(w, http.StatusBadRequest, "Connection failed: "+verr.Error())
+			response.Error(w, http.StatusBadRequest, "Connection failed: "+shownProbeError(verr))
 			return
 		}
 		_, regErr = h.registry.AddExternal(r.Context(), setupClusterDisplayName, *req.Kubeconfig, probe.Server, probe.UID, payload.Email, h.secrets)
@@ -145,13 +151,17 @@ func (h *SetupHandler) PostSetup(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusConflict, same.Error())
 			return
 		}
-		status := http.StatusInternalServerError
+		// Another first setup took the name between the check above and the row.
 		if errors.Is(regErr, cluster.ErrAlreadyExists) {
-			status = http.StatusConflict
-		} else if req.Mode == "in_cluster" {
-			status = http.StatusBadRequest
+			response.Error(w, http.StatusConflict, "Failed to register cluster: "+regErr.Error())
+			return
 		}
-		response.Error(w, status, "Failed to register cluster: "+regErr.Error())
+		if req.Mode != "in_cluster" {
+			response.InternalError(w, r, regErr)
+			return
+		}
+		slog.Warn("setup: in-cluster registration failed", "err", regErr)
+		response.Error(w, http.StatusBadRequest, inClusterRegisterFailure(regErr))
 		return
 	}
 
@@ -182,4 +192,9 @@ func (h *SetupHandler) RolloutStatus(w http.ResponseWriter, r *http.Request) {
 			},
 		},
 	})
+}
+
+// The wizard's in-cluster registration that failed says why, without the address of what it failed at (the log has the whole error).
+func inClusterRegisterFailure(err error) string {
+	return "Failed to register cluster: " + response.Public(err)
 }

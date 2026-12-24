@@ -13,12 +13,13 @@ import '@xyflow/react/dist/style.css'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Info, ShieldAlert } from 'lucide-react'
-import { api, ResourceGraphNode, type TrafficEnd, type TrafficLine, type TrafficResult } from '@/services/api'
+import { api, isForbiddenError, ResourceGraphNode, type TrafficEnd, type TrafficLine, type TrafficResult } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useConfirm } from '@/services/confirm'
 import NetworkPolicyCheckModal from '@/components/resource-detail/NetworkPolicyCheckModal'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
+import { failureText } from '@/utils/failureText'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -27,7 +28,6 @@ import { keepSameRead } from '@/utils/keepSameRead'
 import { useColorMode } from '@/utils/colorMode'
 import {
   ALL_EDGE_TYPES,
-  DEFAULT_KINDS,
   edgeLabel,
   edgeStroke,
   edgeStyles,
@@ -48,6 +48,11 @@ import { TrafficPanel } from './resource-graph/TrafficPanel'
 import { FlowFilterBar } from './resource-graph/FlowFilterBar'
 import { filterLines, flowFilterContext, parseChips } from './resource-graph/flowFilter'
 import { RoutedEdge } from './resource-graph/RoutedEdge'
+import { addressStep, readAddress, writeAddress } from './resource-graph/graphAddress'
+import { PathBar } from './resource-graph/PathBar'
+import { pathTo, type PathStep } from './resource-graph/graphPath'
+import { TimingsPanel } from './resource-graph/TimingsPanel'
+import { now, recordTiming } from './resource-graph/graphTimings'
 import { isPeer, lineColorFor, metricsFailure, openableEnd, pickedLine, trafficParams, trafficSources, type GraphView, type LineCheck, type TrafficSource } from './resource-graph/traffic'
 
 const edgeTypes = { routed: RoutedEdge }
@@ -97,31 +102,83 @@ export default function ResourceGraph() {
 
   // State
   const [searchParams, setSearchParams] = useSearchParams()
+  // The address holds the graph's choices (graphAddress.ts): read once as the page opens, then written whenever they
+  // change, as a replace so Back does not step through them. Every write goes through patchAddress, which builds on the
+  // address as the last write left it: React Router's functional form loses the first of two writes in one tick.
+  const addressRef = useRef(searchParams)
+  // the address as the router last gave it: only a change there replaces what the last write left in addressRef
+  const routerSeen = useRef(searchParams.toString())
+  if (routerSeen.current !== searchParams.toString()) {
+    routerSeen.current = searchParams.toString()
+    addressRef.current = searchParams
+  }
+  // what this page wrote and the router has not given back yet: an address that is none of them came from outside
+  const ownWrites = useRef<string[]>([])
+  const addressAdopted = useRef(searchParams.toString())
+  const patchAddress = useCallback((change: (prev: URLSearchParams) => URLSearchParams) => {
+    const next = change(addressRef.current)
+    if (next.toString() === addressRef.current.toString()) return
+    addressRef.current = next
+    ownWrites.current.push(next.toString())
+    setSearchParams(next, { replace: true })
+  }, [setSearchParams])
+  const [initial] = useState(() => readAddress(searchParams))
   // the flow filter chips, kept in the address (?flow=…, one per chip)
   const flowRaw = searchParams.getAll('flow').join('\n')
   const flowChips = useMemo(() => parseChips(flowRaw ? flowRaw.split('\n') : []), [flowRaw])
   const setFlowChips = useCallback((next: string[]) => {
-    setSearchParams((prev) => {
+    patchAddress((prev) => {
       const p = new URLSearchParams(prev)
       p.delete('flow')
       for (const c of next) p.append('flow', c)
       return p
-    }, { replace: true })
-  }, [setSearchParams])
-  // null until the user picks: then the namespaces in ?namespace= (the old topology links), else `default`.
-  const [pickedNamespaces, setPickedNamespaces] = useState<Set<string> | null>(() => {
-    const fromUrl = (searchParams.get('namespace') || '').split(',').filter(Boolean)
-    return fromUrl.length > 0 ? new Set(fromUrl) : null
-  })
+    })
+  }, [patchAddress])
+  // null until the user picks: then the namespaces in ?namespace= (also the old topology links), else `default`.
+  const [pickedNamespaces, setPickedNamespaces] = useState<Set<string> | null>(() => (initial.namespaces ? new Set(initial.namespaces) : null))
   // closed on a narrow screen, where it would cover the graph
   const [legendOpen, setLegendOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768)
   const [isNsDropdownOpen, setIsNsDropdownOpen] = useState(false)
-  const [kindFilters, setKindFilters] = useState<Set<string>>(new Set(DEFAULT_KINDS))
-  const [edgeTypeFilters, setEdgeTypeFilters] = useState<Set<string>>(new Set(ALL_EDGE_TYPES))
+  const [kindFilters, setKindFilters] = useState<Set<string>>(() => initial.kinds)
+  const [edgeTypeFilters, setEdgeTypeFilters] = useState<Set<string>>(() => initial.edges)
   const [showFilters, setShowFilters] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [groupBy, setGroupBy] = useState<GroupBy>('none')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'issues'>('all')
+  const [searchQuery, setSearchQuery] = useState(initial.q)
+  const [groupBy, setGroupBy] = useState<GroupBy>(initial.groupBy)
+  const [statusFilter, setStatusFilter] = useState<'all' | 'issues'>(initial.issues ? 'issues' : 'all')
+  // Show related: Issues or the search keeps the boxes joined to what it found (related.ts)
+  const [related, setRelated] = useState(initial.related)
+  const [timingsOpen, setTimingsOpen] = useState(false)
+  const flowInstance = useRef<{ fitView(options: { nodes: { id: string }[]; duration?: number; maxZoom?: number }): unknown } | null>(null)
+  useEffect(() => {
+    patchAddress((prev) => writeAddress(prev, {
+      namespaces: pickedNamespaces ? [...pickedNamespaces] : null,
+      groupBy,
+      issues: statusFilter === 'issues',
+      q: searchQuery,
+      related,
+      kinds: kindFilters,
+      edges: edgeTypeFilters,
+    }))
+  }, [patchAddress, pickedNamespaces, groupBy, statusFilter, searchQuery, related, kindFilters, edgeTypeFilters])
+  // An address from outside while the page is open (a link in the drawer, the chat, the command window, Back or
+  // Forward, a bookmark) is taken into the page's choices. The address this page wrote itself comes back once and is
+  // let by, so the two never chase each other.
+  const addressNow = searchParams.toString()
+  useEffect(() => {
+    const step = addressStep(ownWrites.current, addressAdopted.current, addressNow)
+    ownWrites.current = step.own
+    addressAdopted.current = step.adopted
+    if (!step.adopt) return
+    const a = readAddress(new URLSearchParams(addressNow))
+    const sameSet = (x: Set<string> | null, y: Set<string> | null) => (x === null || y === null ? x === y : x.size === y.size && [...x].every((v) => y.has(v)))
+    setPickedNamespaces((prev) => { const next = a.namespaces ? new Set(a.namespaces) : null; return sameSet(prev, next) ? prev : next })
+    setGroupBy(a.groupBy)
+    setStatusFilter(a.issues ? 'issues' : 'all')
+    setSearchQuery(a.q)
+    setRelated(a.related)
+    setKindFilters((prev) => (sameSet(prev, a.kinds) ? prev : a.kinds))
+    setEdgeTypeFilters((prev) => (sameSet(prev, a.edges) ? prev : a.edges))
+  }, [addressNow])
   // Traffic lines (off until switched on): the sources this cluster has and the user may read
   const { currentCluster } = useCluster()
   const features = useClusterFeatures().data
@@ -164,10 +221,12 @@ export default function ResourceGraph() {
   const confirm = useConfirm()
 
   // Data fetching
-  const { data: namespaces } = useQuery({
+  const { data: namespaces, error: namespacesError } = useQuery({
     queryKey: ['namespaces'],
     queryFn: () => api.getNamespaces(),
   })
+  // the namespace list that could not be read leaves no namespace chosen and nothing read: the page says why (a refusal is the banner's)
+  const namespacesFailed = namespacesError && !namespaces && !isForbiddenError(namespacesError) ? failureText(namespacesError) : null
 
   const selectedNamespaces = useMemo(
     () => pickedNamespaces ?? new Set(namespaces?.some((ns) => ns.name === 'default') ? ['default'] : []),
@@ -193,7 +252,12 @@ export default function ResourceGraph() {
   const graphKey = ['resource-graph', nsArray, groupPods, serverGroupBy, expanded]
   const { data: graphData, isLoading, error: graphError, refetch: refetchGraph } = useQuery({
     queryKey: graphKey,
-    queryFn: () => api.getResourceGraph(nsArray, { groupPods, groupBy: serverGroupBy, expand: expanded }),
+    queryFn: async () => {
+      const t0 = now()
+      const read = await api.getResourceGraph(nsArray, { groupPods, groupBy: serverGroupBy, expand: expanded })
+      recordTiming('read', now() - t0, { nodes: read.nodes?.length ?? 0, edges: read.edges?.length ?? 0 })
+      return read
+    },
     enabled: hasSelection,
     placeholderData: keepSameRead(graphKey, [2, 3, 4]),
   })
@@ -216,9 +280,19 @@ export default function ResourceGraph() {
   // the server's own reason when it wrote one, not the client's "status code" text
   const graphErrorDetail = (graphError as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   const graphErrorReason = typeof graphErrorDetail === 'string' && graphErrorDetail.trim() ? graphErrorDetail.trim() : ''
-  const forbiddenKinds = graphData?.forbidden_kinds ?? []
   // a first read that was refused (403) or did not answer; a graph held from an earlier read stays on screen
   const graphRefused = !!graphError && !graphData && !!classifyReadFailure(graphError).refused
+  // what the screen says when the graph could not be read and none is held; the floating chat is told the same
+  const graphErrorText = graphError && !graphData
+    ? graphRefused
+      ? t('common.forbiddenEmpty', { resource: 'Resource Graph', defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
+      : graphErrorCode && graphErrorReason
+      ? t('common.loadErrorEmptyReason', { resource: 'Resource Graph', code: graphErrorCode, reason: graphErrorReason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
+      : graphErrorCode
+      ? t('common.loadErrorEmpty', { resource: 'Resource Graph', code: graphErrorCode, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
+      : t('common.loadErrorEmptyNetwork', { resource: 'Resource Graph', defaultValue: 'Could not load {{resource}} (no response from the server).' })
+    : null
+  const forbiddenKinds = graphData?.forbidden_kinds ?? []
 
   // Read once when switched on, and on refresh: a Relay read is recorded in the audit log.
   const trafficQuery = useQuery({
@@ -240,7 +314,7 @@ export default function ResourceGraph() {
   const trafficErrorText = trafficError ? trafficError.response?.data?.detail ?? trafficError.response?.data?.error ?? trafficError.message : undefined
 
   // 플로팅 AI 위젯용 스냅샷
-  const { nodes: laidNodes, edges: laidEdges, onNodesChange, onEdgesChange, layoutReady, selfLoops, routed, shown } = useResourceGraphLayout({
+  const { nodes: laidNodes, edges: laidEdges, onNodesChange, onEdgesChange, layoutReady, selfLoops, routed, shown, related: relatedDrawn, canResetLayout, resetLayout, onNodeDragStop } = useResourceGraphLayout({
     graphData,
     kindFilters,
     edgeTypeFilters,
@@ -250,18 +324,19 @@ export default function ResourceGraph() {
     view,
     traffic: lines,
     colorMode,
+    cluster: currentCluster,
+    related,
   })
+  // Show related works while Issues or a search is on
+  const relatedOn = related && (statusFilter === 'issues' || !!searchQuery)
   // the header and the floating chat count the same: the boxes and lines drawn of the graph's (graphTotals)
   const totals = useMemo(() => graphTotals(graphData), [graphData])
 
   // visible_items: 화면에 그려진 노드 중 (1) 검색·필터 통과 + (2) 문제 있는 것 우선,
   // 토큰 한도 안에서 30 개 cap. 사용자가 그래프에 보이는 박스에 대해 묻기 위함.
   const aiSnapshot = useMemo(() => {
-    if (!graphData) {
-      return graphError
-        ? { source: 'base' as const, summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · the read ${graphRefused ? 'was refused' : 'could not be made'}`, data: failureFields('graph', graphError) }
-        : null
-    }
+    if (graphErrorText) return { source: 'base' as const, summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · ${graphErrorText}`, data: { filters: { namespaces: nsArray }, ...failureFields('', graphError) } }
+    if (!graphData) return namespacesFailed ? { source: 'base' as const, summary: `resource graph · namespaces not read: ${namespacesFailed}`, data: failureFields('namespaces', namespacesError) } : null
     const totalNodes = totals.nodes
     const totalEdges = totals.edges
     const byKind: Record<string, number> = {}
@@ -272,20 +347,19 @@ export default function ResourceGraph() {
     // 사용자가 화면에서 적용 중인 필터를 그대로 LLM 컨텍스트에도 반영
     const allNodes = graphData.nodes ?? []
     const q = (searchQuery || '').trim().toLowerCase()
-    const filteredNodes = allNodes.filter((n) => {
+    // with Show related on, the boxes drawn: what matched and what its lines join (the layout hook holds both)
+    const drawnRelated = relatedOn ? relatedDrawn : undefined
+    const filteredNodes = drawnRelated ? allNodes.filter((n) => drawnRelated.ids.has(n.id)) : allNodes.filter((n) => {
       if (kindFilters.size > 0 && !kindFilters.has(n.kind)) return false
       if (q && !(n.name?.toLowerCase().includes(q) || n.namespace?.toLowerCase().includes(q) || n.members?.some((m) => m.toLowerCase().includes(q)))) return false
       if (statusFilter === 'issues' && !isIssueNode(n)) return false
       return true
     })
 
-    // 문제 있는 노드(Issues 필터와 같은 상태)를 앞쪽으로 정렬 → 상위 30개
+    // 문제 있는 노드(Issues 필터와 같은 상태)를 앞쪽으로 정렬 → 상위 30개; the boxes that matched come before the related ones
     const isProblem = (n: { status?: string; health?: string }) => isIssueNode(n)
-    const sorted = [...filteredNodes].sort((a, b) => {
-      const ap = isProblem(a) ? 0 : 1
-      const bp = isProblem(b) ? 0 : 1
-      return ap - bp
-    })
+    const rank = (n: ResourceGraphNode) => (drawnRelated && !drawnRelated.matched.has(n.id) ? 2 : 0) + (isProblem(n) ? 0 : 1)
+    const sorted = [...filteredNodes].sort((a, b) => rank(a) - rank(b))
     const TOP_N = 30
     const visibleItems = sorted.slice(0, TOP_N).map((n) => (n.group ? {
       kind: n.kind,
@@ -312,7 +386,7 @@ export default function ResourceGraph() {
 
     return {
       source: 'base' as const,
-      summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
+      summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${drawnRelated ? `, matched ${drawnRelated.counts.matched}, shown with related ${drawnRelated.counts.shown}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
       data: {
         forbidden_kinds: refusedKinds.length ? refusedKinds : undefined,
         filters: {
@@ -322,6 +396,7 @@ export default function ResourceGraph() {
           search: searchQuery || undefined,
           group_by: groupBy,
           status_filter: statusFilter,
+          related: relatedOn || undefined,
           ...(traffic ? flowFilterContext(flowChips) : {}),
         },
         stats: { total_nodes: totalNodes, total_edges: totalEdges, shown_nodes: shown.nodes, shown_edges: shown.edges, by_kind: byKind, filtered_total: filteredNodes.length, problematic: problematicCount, pod_groups: podCounts.groups || undefined },
@@ -332,12 +407,13 @@ export default function ResourceGraph() {
         prometheus_not_answering: metricsDown ?? undefined,
       },
     }
-  }, [graphData, graphError, graphRefused, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
+  }, [graphData, graphError, graphErrorText, namespacesFailed, namespacesError, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, relatedOn, relatedDrawn, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
 
   useAIContext(aiSnapshot, [aiSnapshot])
-  // the box whose drawer is open keeps its lines lit (a stand-in by the end it stands for)
+  // the box whose drawer is open: in the Traffic view it keeps its lines lit (a stand-in by the end it stands for), in
+  // every view it has a ring
   const drawerNode = useMemo(() => {
-    if (!routed || !drawerTarget) return undefined
+    if (!drawerTarget) return undefined
     const t = drawerTarget
     return laidNodes.find((n) => {
       const raw = n.data?.raw as ResourceGraphNode | undefined
@@ -345,13 +421,27 @@ export default function ResourceGraph() {
       if (isPeer(raw)) return raw.end.kind === t.kind && raw.end.name === t.name && raw.end.namespace === t.namespace
       return raw.kind === t.kind && raw.name === t.name && (raw.namespace || undefined) === (t.namespace || undefined)
     })?.id
-  }, [routed, drawerTarget, laidNodes])
+  }, [drawerTarget, laidNodes])
   const focus = !routed ? null
     : hoverEdge ? { edge: hoverEdge }
       : hoverNode ? { node: hoverNode }
         : picked ? { edge: picked.id }
           : drawerNode ? { node: drawerNode } : null
-  const { nodes, edges } = useMemo(() => focusLines(laidNodes, laidEdges, focus), [laidNodes, laidEdges, focus?.edge, focus?.node]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { nodes: focused, edges } = useMemo(() => focusLines(laidNodes, laidEdges, focus), [laidNodes, laidEdges, focus?.edge, focus?.node]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the box the drawer shows has a ring, also with no lines on screen (the structure view)
+  const nodes = useMemo(
+    () => (drawerNode ? focused.map((n) => (n.id === drawerNode ? { ...n, style: { ...n.style, boxShadow: '0 0 0 3px var(--color-primary-bright)' } } : n)) : focused),
+    [focused, drawerNode],
+  )
+  // the path of that object, from its group down: a step opens that object and brings its box into view
+  const graphPath = useMemo(
+    () => (drawerTarget && graphData ? pathTo(drawerTarget, graphData.nodes ?? [], graphData.edges ?? [], groupBy) : null),
+    [drawerTarget, graphData, groupBy],
+  )
+  const openPathStep = useCallback((step: PathStep) => {
+    openDetail({ kind: step.kind, name: step.name, namespace: step.namespace || undefined })
+    if (step.id) void flowInstance.current?.fitView({ nodes: [{ id: step.id }], duration: 300, maxZoom: 1 })
+  }, [openDetail])
   const glance = useGlance(nodes)
 
   // Interactions
@@ -453,7 +543,7 @@ export default function ResourceGraph() {
   const nodeCount = totals.nodes
 
   return (
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 64px)' }}>
+    <div className="flex flex-col" style={{ height: 'calc(100vh - 64px - var(--app-bar-h, 0px))' }}>
       <ResourceGraphHeader
         shown={shown}
         totals={totals}
@@ -478,6 +568,15 @@ export default function ResourceGraph() {
         podCounts={podCounts}
         groupPods={groupPods && expanded.length === 0 ? 'grouped' : groupPods ? 'some' : 'all'}
         setGroupPods={(on) => void setGrouping(on)}
+        expandedGroups={groupPods ? expanded.length : 0}
+        collapseGroups={() => setExpanded([])}
+        related={related}
+        setRelated={setRelated}
+        relatedCounts={relatedOn ? relatedDrawn?.counts : undefined}
+        canResetLayout={canResetLayout}
+        resetLayout={resetLayout}
+        timingsOpen={timingsOpen}
+        toggleTimings={() => setTimingsOpen((v) => !v)}
         extra={(sources.length > 0 && source) || metricsDown ? (
           <TrafficControls
             view={view}
@@ -500,8 +599,11 @@ export default function ResourceGraph() {
         <FlowFilterBar chips={flowChips.map((c) => c.text)} setChips={setFlowChips} />
       )}
 
+      {graphPath && graphPath.steps.length > 0 && <PathBar path={graphPath} onOpen={openPathStep} />}
+
       {/* Graph */}
       <div className="flex-1 relative" style={{ minHeight: 0 }}>
+        {timingsOpen && <TimingsPanel onClose={() => setTimingsOpen(false)} />}
         {!hasSelection ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400">
             <div className="w-full max-w-lg px-5 py-6 text-center">
@@ -529,6 +631,11 @@ export default function ResourceGraph() {
                   <div className="text-slate-500 mt-1 whitespace-pre-line">{t('resourceGraph.featureInteractionDesc')}</div>
                 </div>
               </div>
+              {namespacesFailed && (
+                <p className="mb-3 text-sm text-notice-text-failed break-words" data-testid="resource-graph-namespaces-failed">
+                  {t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: namespacesFailed })}
+                </p>
+              )}
               <p className="text-sm text-slate-500">
                 {t('resourceGraph.selectNamespaceHint')}
               </p>
@@ -538,13 +645,7 @@ export default function ResourceGraph() {
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid={graphRefused ? 'resource-graph-refused' : 'resource-graph-error'}>
             <Info className="w-12 h-12 mb-3" />
             <p className="text-sm">
-              {graphRefused
-                ? t('common.forbiddenEmpty', { resource: 'Resource Graph', defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
-                : graphErrorCode && graphErrorReason
-                ? t('common.loadErrorEmptyReason', { resource: 'Resource Graph', code: graphErrorCode, reason: graphErrorReason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
-                : graphErrorCode
-                ? t('common.loadErrorEmpty', { resource: 'Resource Graph', code: graphErrorCode, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
-                : t('common.loadErrorEmptyNetwork', { resource: 'Resource Graph', defaultValue: 'Could not load {{resource}} (no response from the server).' })}
+              {graphErrorText}
             </p>
             <button
               type="button"
@@ -557,6 +658,11 @@ export default function ResourceGraph() {
         ) : isLoading || !layoutReady || (view !== 'structure' && trafficQuery.isLoading) ? (
           <div className="w-full h-full flex items-center justify-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
+          </div>
+        ) : relatedOn && relatedDrawn && relatedDrawn.counts.matched === 0 ? (
+          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid="related-none">
+            <Info className="w-12 h-12 mb-3" />
+            <p className="text-sm">{t('resourceGraph.noMatch', 'Nothing matched, so there is nothing to show with related boxes.')}</p>
           </div>
         ) : view === 'traffic' && nodes.length === 0 ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400" data-testid="traffic-empty">
@@ -585,6 +691,8 @@ export default function ResourceGraph() {
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
+              onNodeDragStop={onNodeDragStop}
+              onInit={(instance) => { flowInstance.current = instance }}
               onNodeClick={onNodeClick}
               onEdgeClick={onEdgeClick}
               onEdgeMouseEnter={onEdgeMouseEnter}
@@ -608,6 +716,7 @@ export default function ResourceGraph() {
               {/* bottom centre: the legend holds the bottom-left corner and the traffic panel the right edge */}
               <Controls position="bottom-center" orientation="horizontal" className="bg-slate-800! border-control! rounded-lg! [&>button]:bg-slate-800! [&>button]:border-hairline! [&>button]:text-ink! [&>button:hover]:bg-slate-700!" />
               <MiniMap
+                className="max-md:hidden!"
                 nodeColor={node => {
                   const raw = node.data?.raw as ResourceGraphNode | undefined
                   return raw ? nodeColor(raw, colorMode) :'var(--color-slate-500)'

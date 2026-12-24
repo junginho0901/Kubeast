@@ -1,0 +1,65 @@
+{
+  "note": "The playbooks and their steps as the screen and services/ai-service/app/services/ai/guided.py both hold them; reads = the queries the server reads for the step (at most 4); the first step of each is drawn by the screen from the alert window's reads and has no entry here.",
+  "maxStepReads": 4,
+  "playbooks": {
+    "latency": {
+      "percentiles": 3,
+      "pressure": 4
+    },
+    "errors": {
+      "rates": 3,
+      "restarts": 3
+    },
+    "saturation": {
+      "cpu": 4,
+      "memory": 3
+    },
+    "workload": {
+      "replicas": 3,
+      "pods": 3
+    }
+  },
+  "podNames": {
+    "api-5d9c8b7f6d-x2x4k": "api",
+    "db-0": "db",
+    "node-exporter-x7k2p": "node-exporter",
+    "api-gateway-x7k2p": "api-gateway",
+    "kafka-ui-6c8d9f7b5-xk2pq": "kafka-ui",
+    "web-front-7c9d6bf5b8-bx2xk": "web-front"
+  },
+  "selection": [
+    {
+      "workload": "api",
+      "matches": [
+        "api-5d9c8b7f6d-x2x4k",
+        "api-0",
+        "api-x7k2p"
+      ],
+      "rejects": [
+        "api-gateway-x7k2p",
+        "api-gateway-5d9c8b7f6d-x2x4k",
+        "api-v2-5d9c8b7f6d-x2x4k",
+        "api-gateway-0"
+      ]
+    },
+    {
+      "workload": "node",
+      "matches": [
+        "node-x7k2p"
+      ],
+      "rejects": [
+        "node-exporter-x7k2p"
+      ]
+    },
+    {
+      "workload": "kafka",
+      "matches": [
+        "kafka-0",
+        "kafka-6c8d9f7b5-xk2pq"
+      ],
+      "rejects": [
+        "kafka-ui-6c8d9f7b5-xk2pq"
+      ]
+    }
+  ]
+}

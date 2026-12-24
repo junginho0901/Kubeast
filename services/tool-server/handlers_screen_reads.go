@@ -251,12 +251,19 @@ func handleStorageSummary(ctx context.Context, args map[string]interface{}, head
 		}
 		kept = append(kept, claim)
 	}
+	note := "usage is the kubelet's view through Prometheus and is absent where it is not scraped or the volume's driver reports none."
+	if slices.ContainsFunc(kept, func(claim interface{}) bool {
+		m, _ := claim.(map[string]interface{})
+		return m["usage_blocked"] == true
+	}) {
+		note = "usage is not read: this metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix)."
+	}
 	sortByStatus(kept, pvcStatusRank)
 	reply := map[string]interface{}{
 		"namespace":         namespaceOrAll(namespace),
 		"pvc_status_counts": statusCountsOf(kept),
 		"pvcs":              kept,
-		"note":              "usage is the kubelet's view through Prometheus and is absent where it is not scraped or the volume's driver reports none. topology is every claim and volume this user may read, whatever namespace was asked.",
+		"note":              note + " topology is every claim and volume this user may read, whatever namespace was asked.",
 	}
 	if namespace == "" && len(grant) > 0 {
 		reply["namespace"] = grant

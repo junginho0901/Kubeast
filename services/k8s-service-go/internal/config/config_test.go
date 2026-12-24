@@ -104,3 +104,31 @@ func TestModulesEnabledAreConsoleAndTheChartsModules(t *testing.T) {
 		t.Errorf("a Config made without Load gives %v, want [console]", got)
 	}
 }
+
+// A list of images set to nothing allows no image; only an absent variable gives the default.
+func TestImageListsSetToNothingAllowNone(t *testing.T) {
+	const def = "docker.io/library/busybox:1.38.0"
+	for _, key := range []string{"POD_DEBUG_IMAGES", "NODE_SHELL_IMAGES"} {
+		get := func() []string {
+			if key == "POD_DEBUG_IMAGES" {
+				return Load().PodDebugImages
+			}
+			return Load().NodeShellImages
+		}
+		for _, v := range []string{"", " , "} {
+			t.Setenv(key, v)
+			if got := get(); len(got) != 0 {
+				t.Errorf("%s=%q allows %v, want no image", key, v, got)
+			}
+		}
+		t.Setenv(key, "x")
+		os.Unsetenv(key)
+		if got := get(); len(got) != 1 || got[0] != def {
+			t.Errorf("%s absent = %v, want the default", key, got)
+		}
+		t.Setenv(key, "a:1, b:2")
+		if got := get(); len(got) != 2 || got[0] != "a:1" || got[1] != "b:2" {
+			t.Errorf("%s = %v", key, got)
+		}
+	}
+}

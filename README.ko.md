@@ -37,6 +37,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
 | 문서 | 내용 |
 | --- | --- |
 | [설치와 첫 설정](docs/ko/getting-started.md) | 설치 방법 3가지 · 제거 · 첫 접속 · 클러스터 연결 · AI 켜기 |
+| [0.8.5에서 0.9.0으로 업그레이드](docs/ko/upgrade-0.9.0.md) | 대시보드 모듈(기본 꺼짐) · 켜는 법 · 데이터베이스 스키마 43에서 61 · 역할 · 되돌리기 |
 | [0.8.4에서 0.8.5로 업그레이드](docs/ko/upgrade-0.8.5.md) | 바꿀 값과 데이터베이스 변경 없음, AI Models 목록의 모델 이름, 롤백 방법 |
 | [0.8.3에서 0.8.4로 업그레이드](docs/ko/upgrade-0.8.4.md) | 저절로 바뀌는 것(Restart 키, Claude 구독 실행, 실시간 목록 소켓), 새 값, 공유 실시간 목록의 첫 행 켜기, 롤백 방법 |
 | [0.8.2에서 0.8.3으로 업그레이드](docs/ko/upgrade-0.8.3.md) | 업그레이드 전 확인 사항, 변경할 설정, 업그레이드 때 한 번만 실행하는 작업, 롤백 방법 |
@@ -51,8 +52,10 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
 | [AI·알림](docs/ko/ai-alerts.md) | MCP 서버 · 알림 → AI 조사 · Alerts 받은편지함 · 트레이스·알림 읽기 · AI 분석 평가 |
 | [보안·감사](docs/ko/security-audit.md) | API 키 · 접근 권한 검토 · 휴면 계정 잠금 · 감사 싱크 · 감사 로그 무결성 · 세션 기록 |
 | [입력 규칙](docs/ko/input-rules.md) | 각 서비스가 받는 입력과 검증 규칙 |
+| [대시보드](docs/ko/dashboards.md) | 대시보드 모듈 · Grafana 가져오기와 내보내기 · 패널 · Explore · AI 도구 · 질의 풀 · 신호 링크 · 한도 |
 | [운영 기능](docs/ko/operations.md) | 정책 보고서 · 클러스터 위생 점검 · Argo CD 가드 · 대시보드 빠른 작업 · 로그 파일 · 로그 검색 · 트레이스 링크 · 신뢰할 CA |
 | [클러스터 준비물](docs/ko/cluster-requirements.md) | 대상 클러스터에 필요한 RBAC·metrics-server·Prometheus·OpenCost 등과 확인 방법 |
+| [Target stack](docs/ko/target-stack.md) | 클러스터 연결을 쉽게: 명령줄 등록이나 창이 주는 RBAC로 등록하고, 연결을 점검하고, Kubeast가 가장 잘 읽는 도구를 준비하기 |
 | [SSO(OIDC) 설정](docs/ko/oidc.md) | Keycloak · Google · Entra ID · Okta 연결 |
 | [아키텍처](docs/ko/architecture.md) | 서비스 구성 · 컨테이너 이미지 · 자원 사용량 · 동시 사용자가 많을 때의 메모리 사용량 |
 | [코어와 모듈](docs/ko/core-and-modules.md) | 코어와 네 모듈(console · dashboards · deploy · ci)의 구성 · 구성 요소 간 규칙 · 아직 구현하지 않은 기능 |

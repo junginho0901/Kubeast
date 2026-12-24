@@ -65,7 +65,7 @@ describe("an approval card's result", () => {
 
   it('has an English and a Korean sentence for every key ai-service writes', () => {
     const block = (cat: unknown) => (cat as { aiChat: { approval: { result: Record<string, string> } } }).aiChat.approval.result
-    expect(Object.keys(block(en)).sort()).toEqual(['audit_unavailable', 'interrupted', 'late_executed', 'late_failed'])
+    expect(Object.keys(block(en)).sort()).toEqual(['audit_unavailable', 'interrupted', 'late_executed', 'late_failed', 'superseded'])
     expect(Object.keys(block(ko)).sort()).toEqual(Object.keys(block(en)).sort())
   })
 })

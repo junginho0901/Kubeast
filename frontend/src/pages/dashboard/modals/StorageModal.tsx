@@ -14,6 +14,7 @@ import { ListPager } from '@/components/ListPager'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { buildResourceLink } from '@/utils/resourceLink'
+import { classifyReadFailure, failureFields } from '@/utils/aiContext/readFailure'
 
 import { formatBytes } from '../utils'
 import { failureText } from '@/utils/failureText'
@@ -50,6 +51,8 @@ interface Props {
   isLoadingStorageTopology: boolean
   isStorageTopologyError: boolean
   storageTopologyError: unknown
+  // the PVC and PV lists that were not read (null while their rows show)
+  listErrors?: { pvcs: unknown; pvs: unknown }
 }
 
 export function StorageModal({
@@ -73,6 +76,7 @@ export function StorageModal({
   isLoadingStorageTopology,
   isStorageTopologyError,
   storageTopologyError,
+  listErrors,
 }: Props) {
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, options?: Record<string, any>) =>
@@ -85,20 +89,38 @@ export function StorageModal({
   useDismiss(isDropdownOpen, dropdownRef, setIsDropdownOpen)
 
   const pvTab = activeTab === 'pvs'
-  useAIContext(open && !isLoading ? {
+  // the active tab's list that could not be read, said as the window says it (below)
+  const listError = !isLoading && activeTab !== 'topology' ? (pvTab ? listErrors?.pvs : listErrors?.pvcs) ?? null : null
+  const topologyError = activeTab === 'topology' && !isLoadingStorageTopology && isStorageTopologyError ? storageTopologyError : null
+  const unreadError = listError ?? topologyError
+  // a list that did not read is told as that wherever its count would be, never as 0 of them
+  const pvcsUnread = listErrors?.pvcs ?? null
+  const pvsUnread = listErrors?.pvs ?? null
+  const otherFailure = {
+    ...(pvcsUnread && !(listError && !pvTab) ? failureFields('pvcs', pvcsUnread) : {}),
+    ...(pvsUnread && !(listError && pvTab) ? failureFields('pvs', pvsUnread) : {}),
+  }
+  const unreadText = unreadError ? storageFailureText(tr, activeTab === 'topology' ? 'topology' : pvTab ? 'PVs' : 'PVCs', unreadError) : null
+  useAIContext(open && unreadError ? {
     source: 'StorageModal',
-    summary: `storage analysis — PVC: ${sortedPVCs.length}, PV: ${sortedPVs.length} (${activeTab} tab${namespaceFilter !== 'all' ? `, ${namespaceFilter}` : ''})`,
+    summary: `storage analysis — ${unreadText} (${activeTab} tab)`,
+    data: { filters: { tab: activeTab, namespace: namespaceFilter }, ...failureFields('', unreadError), ...otherFailure },
+  } : null, [open, unreadError, unreadText, activeTab, namespaceFilter, pvcsUnread, pvsUnread])
+  useAIContext(open && !isLoading && !unreadError ? {
+    source: 'StorageModal',
+    summary: `storage analysis — PVC: ${pvcsUnread ? 'not read' : sortedPVCs.length}, PV: ${pvsUnread ? 'not read' : sortedPVs.length} (${activeTab} tab${namespaceFilter !== 'all' ? `, ${namespaceFilter}` : ''})`,
     data: {
       filters: { tab: activeTab, namespace: namespaceFilter, search: searchQuery || undefined },
-      pvc_status_counts: pvcStatusCounts,
-      pv_status_counts: pvStatusCounts,
+      ...(pvcsUnread ? {} : { pvc_status_counts: pvcStatusCounts }),
+      ...(pvsUnread ? {} : { pv_status_counts: pvStatusCounts }),
+      ...otherFailure,
       visible_items: (pvTab ? sortedPVs : sortedPVCs).slice(0, 30).map((v) => ({
         kind: pvTab ? 'PersistentVolume' : 'PersistentVolumeClaim', name: v.name, namespace: v.namespace, status: v.status,
         capacity: v.capacity, storage_class: v.storage_class, claim: v.claim_ref ?? v.volume_name,
         _link: buildResourceLink(pvTab ? 'PersistentVolume' : 'PersistentVolumeClaim', v.namespace, v.name),
       })),
     },
-  } : null, [open, isLoading, sortedPVCs, sortedPVs, activeTab, namespaceFilter, searchQuery, pvcStatusCounts, pvStatusCounts])
+  } : null, [open, isLoading, unreadError, sortedPVCs, sortedPVs, activeTab, namespaceFilter, searchQuery, pvcStatusCounts, pvStatusCounts, pvcsUnread, pvsUnread])
 
   // the tab's list a page at a time; another tab, search or namespace, or the window opened again, starts at the first
   const [page, setPage] = useState(1)
@@ -137,10 +159,10 @@ export function StorageModal({
 
           <div className="flex flex-wrap items-center gap-2 mb-4">
             <span className="badge badge-neutral">
-              {tr('dashboard.storage.pvcCount', 'PVC {{count}}', { count: sortedPVCs.length })}
+              {tr('dashboard.storage.pvcCount', 'PVC {{count}}', { count: pvcsUnread ? empty : sortedPVCs.length })}
             </span>
             <span className="badge badge-neutral">
-              {tr('dashboard.storage.pvCount', 'PV {{count}}', { count: sortedPVs.length })}
+              {tr('dashboard.storage.pvCount', 'PV {{count}}', { count: pvsUnread ? empty : sortedPVs.length })}
             </span>
             {Object.entries(pvcStatusCounts).map(([status, count]) => (
               <span
@@ -268,12 +290,22 @@ export function StorageModal({
                 {tr('dashboard.storage.loading', 'Loading storage data...')}
               </p>
             </div>
+          ) : listError ? (
+            <div className="text-center py-12 text-sm text-red-300 break-words" role="alert" data-testid={`storage-${activeTab}-${classifyReadFailure(listError).refused ? 'refused' : 'failed'}`}>
+              {unreadText}
+            </div>
           ) : activeTab === 'pvcs' ? (
             sortedPVCs.length === 0 ? (
               <div className="text-center py-12">
                 <p className="text-slate-400">{searchQuery.trim() ? tr('common.noSearchResults', 'No results found.') : tr('dashboard.storage.noPVC', 'No PVCs to display')}</p>
               </div>
             ) : (
+              <>
+              {sortedPVCs.some((p: any) => p.usage_blocked) && (
+                <p className="mb-2 text-xs text-slate-400" data-testid="pvc-usage-blocked">
+                  {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
+                </p>
+              )}
               <div className="divide-y divide-slate-700 rounded-lg border border-slate-700 overflow-hidden">
                 {shown.rows.map((pvc: any) => {
                   const status = String(pvc?.status ?? 'Unknown')
@@ -334,6 +366,7 @@ export function StorageModal({
                   )
                 })}
               </div>
+              </>
             )
           ) : activeTab === 'pvs' ? (
             sortedPVs.length === 0 ? (
@@ -452,4 +485,12 @@ export function StorageModal({
       </div>
     </ModalOverlay>
   )
+}
+
+// What the window says when a list could not be read or was refused (kinds stay English in every locale).
+function storageFailureText(tr: (key: string, fallback: string, options?: Record<string, unknown>) => string, what: string, error: unknown): string {
+  const f = classifyReadFailure(error)
+  return f.refused
+    ? tr('dashboard.storage.listRefused', 'You may not read the {{what}}: {{reason}}', { what, reason: f.reason })
+    : tr('dashboard.storage.listFailed', 'Could not read the {{what}}: {{reason}}', { what, reason: f.reason })
 }

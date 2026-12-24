@@ -2,8 +2,11 @@ package grafana
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"sort"
 	"strings"
@@ -56,35 +59,86 @@ type cpanel struct {
 	queries  []bool // per query: its spec held a legacy string
 	trans    []bool // per transformation: its id came from the v2 group
 	header   obj    // a row's own keys, stashed if the row is folded away
+	hint     *layoutHint
 }
 
 type v2conv struct {
-	beta     bool
-	elements map[string]obj
-	used     map[string]bool
-	aliased  map[string]bool
-	nextRow  int
-	root     map[string]any
-	own      map[string]string
-	alias    []pathAlias
-	adjusted []Finding
-	unsupp   []Finding
+	beta      bool
+	elements  map[string]obj
+	used      map[string]bool
+	aliased   map[string]bool
+	nextRow   int
+	root      map[string]any
+	own       map[string]string
+	alias     []pathAlias
+	adjusted  []Finding
+	unsupp    []Finding
+	ctx       context.Context
+	err       error                  // why the conversion stopped: ctx's error, or a *TooLargeError
+	written   int                    // the bytes of the elements written out, once per layout item that places one
+	pathBytes int                    // the bytes of the report's paths held (keep)
+	hints     map[string]*layoutHint // classic path of a row or panel → what it also was in the v2 file
+	secShow   *model.ShowRule        // the show rule the last section() call read
 }
 
-func (c *v2conv) mark(path, how string) { c.own[path] = how }
-func (c *v2conv) to(from, to string)    { c.alias = append(c.alias, pathAlias{from, to}) }
+// wrote counts an element written out once more; past model.MaxStoredBytes the conversion stops with a *TooLargeError.
+func (c *v2conv) wrote(n int) {
+	c.written += n
+	if c.err == nil && c.written > model.MaxStoredBytes {
+		c.err = &TooLargeError{Bytes: c.written, Max: model.MaxStoredBytes}
+	}
+}
+
+// stopped says whether the conversion is to stop, its context being done; the reason is kept in err.
+func (c *v2conv) stopped() bool {
+	if c.err == nil {
+		c.err = c.ctx.Err()
+	}
+	return c.err != nil
+}
+
+// maxPathBytes is the most the paths of a conversion's report may hold: each level of a nested layout makes every path
+// under it longer, so a small file could otherwise keep hundreds of MB of them.
+const maxPathBytes = 8 << 20
+
+// keep counts the bytes of a path about to be held; false once the conversion is past maxPathBytes (or stopped), and
+// nothing more is to be held.
+func (c *v2conv) keep(n int) bool {
+	c.pathBytes += n
+	if c.err == nil && c.pathBytes > maxPathBytes {
+		c.err = &TooLargeError{Bytes: c.pathBytes, Max: maxPathBytes, Paths: true}
+	}
+	return c.err == nil
+}
+
+func (c *v2conv) mark(path, how string) {
+	if c.keep(len(path)) {
+		c.own[path] = how
+	}
+}
+func (c *v2conv) to(from, to string) {
+	if c.keep(len(from) + len(to)) {
+		c.alias = append(c.alias, pathAlias{from, to})
+	}
+}
 func (c *v2conv) adjust(path, why string) {
-	c.adjusted = append(c.adjusted, Finding{Path: path, Reason: why})
+	if c.keep(len(path)) {
+		c.adjusted = append(c.adjusted, Finding{Path: path, Reason: why})
+	}
 }
 func (c *v2conv) unsupport(path, why string) {
-	c.unsupp = append(c.unsupp, Finding{Path: path, Reason: why})
+	if c.keep(len(path)) {
+		c.unsupp = append(c.unsupp, Finding{Path: path, Reason: why})
+	}
 }
 
 // stash keeps a v2 value the classic dashboard has no place for.
 func (c *v2conv) stash(path string, raw json.RawMessage) {
 	key := "v2:" + path
-	c.root[key] = raw
-	c.to(path, key)
+	if c.keep(len(key)) {
+		c.root[key] = raw
+		c.to(path, key)
+	}
 }
 
 func (c *v2conv) markWrappers(path string, ks ...string) {
@@ -94,13 +148,21 @@ func (c *v2conv) markWrappers(path string, ks ...string) {
 }
 
 // importV2 imports a v2 or v2beta1 dashboard resource.
-func importV2(envelope obj, raw []byte, beta bool) (*model.Dashboard, *Report, error) {
+func importV2(ctx context.Context, envelope obj, raw []byte, beta bool) (*model.Dashboard, *Report, error) {
+	// such a file is refused at the end all the same (the source is kept in the document): refuse it before converting
+	if model.JSONDepth(raw) > model.MaxJSONDepth {
+		return nil, nil, errors.New("it " + model.DepthMessage)
+	}
 	spec, ok := asObj(envelope["spec"])
 	if !ok {
 		return nil, nil, ErrNoPanels
 	}
 	c := newV2conv(beta)
+	c.ctx = ctx
 	classic := c.dashboard(spec)
+	if c.err != nil {
+		return nil, nil, c.err
+	}
 	for k := range envelope {
 		if k != "spec" {
 			c.mark(k, "dropped")
@@ -109,14 +171,18 @@ func importV2(envelope obj, raw []byte, beta bool) (*model.Dashboard, *Report, e
 	c.mark("spec", "mapped")
 
 	var root obj
-	b, err := json.Marshal(classic)
+	b, err := marshalPlain(classic)
 	if err != nil || json.Unmarshal(b, &root) != nil {
 		return nil, nil, ErrNotJSON
 	}
-	im := &importer{rep: &Report{accounted: map[string]string{}}, dsVars: map[string]string{}, names: map[string]bool{}}
+	im := newImporter(ctx)
+	im.hints = c.hints
 	d := im.dashboard(root)
+	if im.err != nil {
+		return nil, nil, im.err
+	}
 
-	rep := &Report{Panels: im.rep.Panels, accounted: c.own, alias: c.alias, classic: im.rep.accounted}
+	rep := &Report{Panels: im.rep.Panels, accounted: c.own, alias: c.alias, classic: im.rep.accounted, untitled: im.rep.untitled}
 	for _, p := range im.rep.Preserved {
 		rep.Preserved = append(rep.Preserved, rep.fromClassicAll(p)...)
 	}
@@ -145,7 +211,7 @@ func importV2(envelope obj, raw []byte, beta bool) (*model.Dashboard, *Report, e
 
 func newV2conv(beta bool) *v2conv {
 	return &v2conv{beta: beta, elements: map[string]obj{}, used: map[string]bool{}, aliased: map[string]bool{},
-		root: map[string]any{}, own: map[string]string{}}
+		root: map[string]any{}, own: map[string]string{}, ctx: context.Background(), hints: map[string]*layoutHint{}}
 }
 
 func translate(r *Report, fs []Finding) []Finding {
@@ -227,7 +293,7 @@ func (c *v2conv) dashboard(spec obj) map[string]any {
 		if !c.used[name] {
 			p := "spec.elements." + name
 			c.stash(p, elements[name])
-			c.unsupport(p, "element not placed in the layout: kept, not shown (Grafana does not show it either)")
+			c.unsupport(elementPath(name), "element not placed in the layout: kept, not shown (Grafana does not show it either)")
 		}
 	}
 	return c.root
@@ -565,6 +631,7 @@ func (c *v2conv) layoutTop(l obj, path string) []*cpanel {
 		ps, _ := c.rowsLayout(spec, sp, 0)
 		return ps
 	case "AutoGridLayout":
+		c.hints[rootHint] = &layoutHint{auto: autoGridOf(spec)}
 		return c.autoGrid(spec, sp, 0)
 	case "TabsLayout":
 		ps, _ := c.tabsLayout(spec, sp, 0)
@@ -633,6 +700,7 @@ func (c *v2conv) gridItem(it obj, ip string, offset int) (*cpanel, int) {
 	s := c.itemWrapper(it, ip)
 	name := c.elementRef(s, ip)
 	x, y, w, h := intOf(s["x"]), intOf(s["y"])+offset, intOf(s["width"]), intOf(s["height"])
+	var show *model.ShowRule
 	extra := map[string]any{}
 	for k, v := range s {
 		switch k {
@@ -661,7 +729,11 @@ func (c *v2conv) gridItem(it obj, ip string, offset int) (*cpanel, int) {
 				// v2 only: not a classic panel key, which Grafana would read
 				// back as an old panel option
 				c.stash(ip+".spec."+k, v)
-				c.unsupport(ip+".spec."+k, what+" is kept but not applied")
+				if k == "conditionalRendering" {
+					show = c.conditional(ip+".spec."+k, v)
+				} else {
+					c.unsupport(ip+".spec."+k, what+" is kept but not applied")
+				}
 				continue
 			}
 			extra[k] = v
@@ -670,6 +742,9 @@ func (c *v2conv) gridItem(it obj, ip string, offset int) (*cpanel, int) {
 	p := c.panelFor(name, ip, x, y, w, h, extra)
 	if p != nil {
 		p.grid = true
+		if show != nil {
+			p.hint = &layoutHint{show: show}
+		}
 	}
 	return p, y + h
 }
@@ -705,6 +780,7 @@ func (c *v2conv) autoGrid(spec obj, sp string, offset int) []*cpanel {
 		ip := fmt.Sprintf("%s.items[%d]", sp, n)
 		s := c.itemWrapper(it, ip)
 		name := c.elementRef(s, ip)
+		var show *model.ShowRule
 		extra := map[string]any{}
 		for k, v := range s {
 			switch k {
@@ -727,13 +803,20 @@ func (c *v2conv) autoGrid(spec obj, sp string, offset int) []*cpanel {
 			default:
 				if what, ok := v2SectionOnly[k]; ok {
 					c.stash(ip+".spec."+k, v)
-					c.unsupport(ip+".spec."+k, what+" is kept but not applied")
+					if k == "conditionalRendering" {
+						show = c.conditional(ip+".spec."+k, v)
+					} else {
+						c.unsupport(ip+".spec."+k, what+" is kept but not applied")
+					}
 					continue
 				}
 				extra[k] = v
 			}
 		}
 		if p := c.panelFor(name, ip, x, y, width, height, extra); p != nil {
+			if show != nil {
+				p.hint = &layoutHint{show: show}
+			}
 			ps = append(ps, p)
 		}
 		x += width
@@ -772,6 +855,7 @@ func (c *v2conv) newRow(src string, y int, header obj, withGrid bool) *cpanel {
 func (c *v2conv) section(s obj, sp string, drawn bool, own ...string) (title json.RawMessage, repeat json.RawMessage, extra map[string]any) {
 	known := keys(own...)
 	extra = map[string]any{}
+	c.secShow = nil
 	for k, v := range s {
 		switch {
 		case k == "layout" || known[k]:
@@ -798,7 +882,11 @@ func (c *v2conv) section(s obj, sp string, drawn bool, own ...string) (title jso
 			}
 		default:
 			if what, ok := v2SectionOnly[k]; ok {
-				c.unsupport(sp+"."+k, what+" is kept but not applied")
+				if k == "conditionalRendering" && drawn {
+					c.secShow = c.conditional(sp+"."+k, v)
+				} else {
+					c.unsupport(sp+"."+k, what+" is kept but not applied")
+				}
 			}
 			if drawn {
 				extra[k] = v
@@ -829,6 +917,7 @@ func (c *v2conv) rowItem(row obj, rp string, startY int) ([]*cpanel, int) {
 	c.mark(sp+".hideHeader", "mapped")
 	c.mark(sp+".collapse", "mapped")
 	title, repeat, extra := c.section(s, sp, !hidden, "hideHeader", "collapse")
+	show := c.secShow
 	lay, _ := asObj(s["layout"])
 	lp := sp + ".layout"
 	kind, lspec := c.layoutKind(lay, lp)
@@ -850,6 +939,12 @@ func (c *v2conv) rowItem(row obj, rp string, startY int) ([]*cpanel, int) {
 		}
 		for k, v := range extra {
 			p.m[k] = v
+		}
+		if show != nil || kind == "AutoGridLayout" {
+			p.hint = &layoutHint{show: show}
+			if kind == "AutoGridLayout" {
+				p.hint.auto = autoGridOf(lspec)
+			}
 		}
 		return p
 	}
@@ -892,6 +987,7 @@ func (c *v2conv) rowItem(row obj, rp string, startY int) ([]*cpanel, int) {
 			ps = append(ps, p)
 			cur++
 		}
+		c.unsupport(lp, "tabs inside a row are not kept nested: they join the single bar of tabs, and the rows after this row are placed in the last tab")
 		nested, _ := c.tabsLayout(lspec, lp+".spec", cur)
 		return append(ps, nested...), bottomOf(nested, cur)
 	case "GridLayout", "AutoGridLayout":
@@ -1030,6 +1126,7 @@ func (c *v2conv) tabItem(tab obj, tp string, startY int) ([]*cpanel, int) {
 	s := c.itemWrapper(tab, tp)
 	sp := tp + ".spec"
 	title, repeat, extra := c.section(s, sp, true)
+	show := c.secShow
 	header := obj{}
 	for _, k := range []string{"title", "repeat"} {
 		if v, ok := s[k]; ok {
@@ -1037,6 +1134,11 @@ func (c *v2conv) tabItem(tab obj, tp string, startY int) ([]*cpanel, int) {
 		}
 	}
 	p := c.newRow(tp, startY, header, true)
+	p.hint = &layoutHint{tab: true, show: show}
+	if tl, _ := asObj(s["layout"]); strOf(tl["kind"]) == "AutoGridLayout" {
+		ts, _ := asObj(tl["spec"])
+		p.hint.auto = autoGridOf(ts)
+	}
 	p.m["collapsed"] = false
 	if title != nil {
 		p.m["title"] = title
@@ -1047,7 +1149,7 @@ func (c *v2conv) tabItem(tab obj, tp string, startY int) ([]*cpanel, int) {
 	for k, v := range extra {
 		p.m[k] = v
 	}
-	c.adjust(tp, "tab shown as an expanded row: the model has no tabs yet, and Grafana converts tabs the same way")
+	c.adjust(tp, "tab kept as a tab row: its panels sit on the cells Grafana's own conversion gives them, under the tab's title")
 	ps := []*cpanel{p}
 	cur := startY + 1
 	lay, _ := asObj(s["layout"])
@@ -1058,6 +1160,8 @@ func (c *v2conv) tabItem(tab obj, tp string, startY int) ([]*cpanel, int) {
 		nested, _ := c.rowsLayout(lspec, lp+".spec", cur)
 		return append(ps, nested...), bottomOf(nested, cur)
 	case "TabsLayout":
+		// the model holds one bar of tabs: a tab inside a tab becomes a tab after it, in the same bar
+		c.unsupport(lp, "a tab inside a tab is not kept nested: its tabs join the bar of the outer tab")
 		nested, _ := c.tabsLayout(lspec, lp+".spec", cur)
 		return append(ps, nested...), bottomOf(nested, cur)
 	case "GridLayout":
@@ -1077,14 +1181,32 @@ func (c *v2conv) tabItem(tab obj, tp string, startY int) ([]*cpanel, int) {
 
 // ---- elements ----
 
+// elementPath is the report path of the element called name. Every query and field under it writes the path again, so
+// a long name is cut (model.ShortName) and told apart by a sum of the whole.
+func elementPath(name string) string {
+	short := model.ShortName(name)
+	if short != name {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(name))
+		short += fmt.Sprintf("~%08x", h.Sum32())
+	}
+	return "spec.elements." + short
+}
+
 // panelFor builds the classic panel of an element placed by a layout item.
 func (c *v2conv) panelFor(name, ip string, x, y, w, h int, extra map[string]any) *cpanel {
+	if c.stopped() {
+		return nil
+	}
 	el, ok := c.elements[name]
 	if !ok {
 		c.unsupport(ip+".spec.element.name", fmt.Sprintf("names no element (%q); nothing placed", name))
 		return nil
 	}
-	ep := "spec.elements." + name
+	if c.wrote(objSize(el)); c.err != nil {
+		return nil
+	}
+	ep := elementPath(name)
 	p := &cpanel{m: map[string]any{"gridPos": gridPos(x, y, w, h)}, elem: ep, item: ip}
 	for k, v := range extra {
 		p.m[k] = v
@@ -1350,6 +1472,9 @@ func (c *v2conv) vizConfig(raw json.RawMessage, vp string, p *cpanel, first bool
 
 // register maps a classic panel's path back to what it came from.
 func (c *v2conv) register(p *cpanel, path string) {
+	if p.hint != nil {
+		c.hints[path] = p.hint
+	}
 	if p.row {
 		c.to(p.src+".spec", path)
 		c.to(p.src+".spec.collapse", path+".collapsed")

@@ -6,6 +6,8 @@ import { openOnPress } from '@/components/openOnPress'
 import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
+import { podsCount } from '../useServerPods'
+import { PodsReadNote } from '../PodsReadNote'
 import { volumeAttachmentState } from '../netstoreDetail'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
@@ -98,13 +100,19 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
   const boundClaim = (pvDescribe?.bound_claim ?? pvDescribe?.claim_ref) as
     | { name?: string; namespace?: string }
     | undefined
-  const { data: pvcDescribe } = useQuery({
+  const { data: pvcDescribe, error: pvcError } = useQuery({
     queryKey: ['va-chain-pvc', boundClaim?.namespace, boundClaim?.name],
     queryFn: () => api.describePVC(boundClaim!.namespace!, boundClaim!.name!),
     enabled: !!boundClaim?.name && !!boundClaim?.namespace,
     staleTime: 30_000,
   })
   const chainPods = Array.isArray(pvcDescribe?.used_by_pods) ? pvcDescribe.used_by_pods : []
+  // the claim's describe was not read (on the way, failed or refused): no "0 pods", no "No pod currently mounts"
+  const chainUnread = !Array.isArray(pvcDescribe?.used_by_pods)
+  // the claim's describe answered but its pods were not listed (the server says why): that is a failure, not a wait
+  const podsNotListed = !!pvcDescribe && chainUnread
+    ? new Error(typeof pvcDescribe.used_by_pods_error === 'string' && pvcDescribe.used_by_pods_error ? pvcDescribe.used_by_pods_error : t('volumeattachments.podsNotListed', 'The pods of this claim were not listed'))
+    : null
   const { items: pagedChainPods, nav: chainPodsNav } = usePagination(chainPods, 10)
 
   return (
@@ -204,7 +212,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
       )}
 
       {boundClaim?.name && (
-        <InfoSection title="Bound chain — PV → PVC → Pods ({{n}})" titleValues={{ n: chainPods.length }}>
+        <InfoSection title="Bound chain — PV → PVC → Pods ({{n}})" titleValues={{ n: podsCount({ unread: chainUnread, total: chainPods.length }) }}>
           <div className="space-y-2 text-xs">
             <InfoRow
               label="PVC"
@@ -218,7 +226,8 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
                 </button>
               )}
             />
-            {chainPods.length === 0 ? (
+            <PodsReadNote pods={{ unread: chainUnread, error: pvcError ?? podsNotListed }} list="Pods" />
+            {chainUnread ? null : chainPods.length === 0 ? (
               <p className="text-xs text-slate-400"><Tx>No pod currently mounts this PVC.</Tx></p>
             ) : (
               <div className="overflow-x-auto">

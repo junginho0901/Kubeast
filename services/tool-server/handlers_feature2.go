@@ -338,6 +338,32 @@ func sumRows(rows []interface{}, totals interface{}) interface{} {
 	return summed
 }
 
+// costNotRead says what the cost read could not do, from the words of k8s-service's answer first and its code after:
+// the search for OpenCost that could not look says "could not check for OpenCost" (whatever code carries it), and only
+// an allocation read that failed after OpenCost was found says "opencost allocation request failed".
+func costNotRead(status int, body []byte) (string, bool, error) {
+	if status == http.StatusOK {
+		return "", false, nil
+	}
+	detail := detailOf(body)
+	var result map[string]interface{}
+	switch {
+	case strings.Contains(detail, "could not check for OpenCost"):
+		result = map[string]interface{}{"status": "check_failed", "feature": "cost", "reason": detail,
+			"hint": "The cluster could not be checked for OpenCost just now; this is not 'OpenCost is not installed'. Tell the user why, and do not say it is absent."}
+		if status == http.StatusForbidden {
+			result["hint"] = "The console's own read account was refused the Service list in this cluster, not the person you answer; this is not 'OpenCost is not installed'. Tell the user why, and do not say it is absent."
+		}
+	case strings.Contains(detail, "opencost allocation request failed") && (status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout || status == http.StatusNotFound):
+		result = map[string]interface{}{"status": "read_failed", "feature": "cost", "reason": detail,
+			"hint": "OpenCost was found but its allocation could not be read just now (not 'OpenCost is not installed'). Tell the user why, and do not say there are no costs."}
+	default:
+		return "", false, nil
+	}
+	out, err := marshalJSON(result)
+	return out, err == nil, err
+}
+
 func handleCost(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	window := argString(args, "window", costDefaultWin)
 	aggregate := argString(args, "aggregate", "namespace")
@@ -346,6 +372,9 @@ func handleCost(ctx context.Context, args map[string]interface{}, headers http.H
 	status, body, err := k8sServiceGet(ctx, headers, "/cost", q)
 	if err != nil {
 		return "", err
+	}
+	if out, ok, err := costNotRead(status, body); ok {
+		return out, err
 	}
 	reply, out, err := featureReply("cost", "No OpenCost is reachable in this cluster, so costs are unavailable here. Use optimization (requests vs usage) and get_pod_metrics for sizing without prices.", status, body)
 	if err != nil || out != "" {

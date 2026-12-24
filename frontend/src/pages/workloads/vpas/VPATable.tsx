@@ -99,7 +99,7 @@ export function VPATable({
           <thead ref={theadRef} className="text-slate-400">
             <tr>
               {showNamespaceColumn && (
-                <th className="col-low text-left py-3 px-4 w-[150px]">{tr('vpas.table.namespace', 'Namespace')}</th>
+                <th data-col="namespace" className="col-low text-left py-3 px-4 w-[150px]">{tr('vpas.table.namespace', 'Namespace')}</th>
               )}
               <th className="text-left py-3 px-4 w-[220px] cursor-pointer" {...sortHead('name')}>
                 <SortButton>
@@ -201,7 +201,7 @@ export function VPATable({
             <AdaptiveTableFillerRows count={rowsPerPage - pagedVPAs.length} columnCount={9 + (showNamespaceColumn ? 1 : 0)} />
         </table>
       </div>
-      <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedVPAsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+      <ListPager columnsId="workloads/vpas" currentPage={currentPage} totalPages={totalPages} total={sortedVPAsLength} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
     </div>
   )
 }

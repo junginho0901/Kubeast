@@ -102,6 +102,18 @@ WRITE_TOOL_NAMES: frozenset[str] = frozenset(
 )
 
 
+def is_write_tool(name: object) -> bool:
+    """A tool that changes something, so it waits for the user's approval: console's WRITE_TOOL_NAMES, and a turned-on
+    module's tool whose contract says it writes (app/services/ai/module_ai_tools.py)."""
+    if not isinstance(name, str):
+        return False
+    if name in WRITE_TOOL_NAMES:
+        return True
+    from app.services.ai import module_ai_tools
+
+    return module_ai_tools.is_write(name)
+
+
 def write_approval_required() -> bool:
     """AI_WRITE_APPROVAL (default on): write tools wait for the user's approval
     instead of running straight from the model's call. Off is for local dev only."""
@@ -118,4 +130,21 @@ def readonly_tool_filter(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     return [
         t for t in tools if t.get("function", {}).get("name") in READONLY_TOOL_NAMES
+    ]
+
+
+def floating_tool_filter(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The floating chat's tools: readonly_tool_filter's, and the reads of the turned-on modules
+    (app/services/ai/module_ai_tools.py), since what a screen of a module reads the chat beside it reads too. A module's
+    write stays out, and so does everything of a module that is off (module_ai_tools.get is None then). The
+    investigator keeps readonly_tool_filter: its tools do not grow with a module."""
+    from app.services.ai import module_ai_tools
+
+    def module_read(name: Any) -> bool:
+        tool = module_ai_tools.get(name)
+        return tool is not None and not tool.writes
+
+    return [
+        t for t in tools
+        if t.get("function", {}).get("name") in READONLY_TOOL_NAMES or module_read(t.get("function", {}).get("name"))
     ]

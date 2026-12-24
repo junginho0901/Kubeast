@@ -1,0 +1,25 @@
+# prometheus-community/kube-prometheus-stack 96.2.1 for a cluster Kubeast reads, release name kube-prometheus-stack.
+#   helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack --version 96.2.1 \
+#     -n monitoring --create-namespace -f deploy/examples/target-cluster/kube-prometheus-stack-values.yaml
+# Kubeast finds the operator's prometheus-operated Service (port 9090) by label in any namespace; name that Service in
+# viewerProxyServices so Read users can use it (monitoring/prometheus-operated:9090).
+# docs/target-stack.md#prometheus, docs/cluster-requirements.md §3.
+prometheus:
+  prometheusSpec:
+    # pick up ServiceMonitors and PodMonitors of other releases too, not only this release's
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    # the dashboards' exemplar points (cluster-requirements §3 "Exemplars")
+    enableFeatures:
+      - exemplar-storage
+    # Tempo's metrics-generator writes the service graph and span metrics here (tempo-values.yaml)
+    enableRemoteWriteReceiver: true
+kube-state-metrics:
+  prometheus:
+    monitor:
+      honorLabels: true
+# Kubeast does not read Grafana or this chart's Alertmanager; alert intake is cluster-requirements §13
+grafana:
+  enabled: false
+alertmanager:
+  enabled: false

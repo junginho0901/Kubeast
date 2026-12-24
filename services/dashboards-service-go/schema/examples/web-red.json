@@ -87,7 +87,7 @@
             "legend": "p50"
           }
         ],
-        "fieldDefaults": { "unit": "s", "color": { "mode": "fixed", "token": "series-2" } },
+        "fieldDefaults": { "unit": "s", "color": { "mode": "fixed", "token": "series-4" } },
         "overrides": [
           { "matcher": { "kind": "byRefId", "value": "A" }, "set": { "color": { "mode": "fixed", "token": "state-warn" } } }
         ]

@@ -12,8 +12,9 @@ import (
 )
 
 // cacheKeyMakers make a key that says who asked: each holds auth.TokenPayload.CacheIdentity, the identity and the
-// namespaces its grant is limited to.
-var cacheKeyMakers = map[string]bool{"clusterCacheKey": true, "IdentityCacheKey": true, "listCacheKey": true}
+// namespaces its grant is limited to. forAllKey (the handler's) holds no identity on purpose: it gives a key only once
+// the cluster let the caller list, asked as them, everything the answer is made from, so whoever holds it may see it.
+var cacheKeyMakers = map[string]bool{"clusterCacheKey": true, "IdentityCacheKey": true, "listCacheKey": true, "forAllKey": true}
 
 // Every answer put in the shared cache is put under a key one of cacheKeyMakers made. A new place that keeps an answer
 // under a key of its own, which another token could ask for, fails here.
@@ -44,7 +45,7 @@ func TestEveryKeyOfAnAnswerInTheCacheSaysWhoAsked(t *testing.T) {
 					}
 					found++
 					if key := types.ExprString(n.Args[1]); !made[key] {
-						t.Errorf("%s: an answer is kept under %s, which none of clusterCacheKey, IdentityCacheKey and listCacheKey made", path, key)
+						t.Errorf("%s: an answer is kept under %s, which none of clusterCacheKey, IdentityCacheKey, listCacheKey and forAllKey made", path, key)
 					}
 				}
 				return true

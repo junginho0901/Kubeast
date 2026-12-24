@@ -15,7 +15,9 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MutationObserver, onlineManager, QueryClient, QueryClientProvider, QueryObserver, type QueryFunction } from '@tanstack/react-query'
 import type { Member } from '@/services/api'
-import { everyUntilRefused, mutationDefaults, queryDefaults, REFUSED_ON_RETURN_MS, retryAsAsked, retryAsAskedDelay, unlessRefused, useAskRefusedOnAccessChange } from './queryDefaults'
+import { askRefusedOnReturn, everyUntilRefused, MISSED_ON_RETURN_MS, mutationDefaults, queryDefaults, readTimedOnReturn, REFUSED_ON_RETURN_MS, RETURN_SPREAD_MS, retryAsAsked, retryAsAskedDelay, unlessRefused, useAskRefusedOnAccessChange } from './queryDefaults'
+import { appQueryClient } from './refusedDown'
+import { client } from './api/client'
 
 // A read the cluster refused answers the same until the person's access changes. The app's defaults tried every read
 // once more a second later, so a refused node list went out twice each time a screen opened it.
@@ -45,9 +47,43 @@ describe('the app\'s query defaults', () => {
 describe('the app\'s write defaults', () => {
   afterEach(() => { onlineManager.setOnline(true) })
 
-  it('reach the app: main.tsx gives its client them', async () => {
+  it('are those of the app\'s client', () => {
+    expect(appQueryClient().getDefaultOptions().mutations).toEqual(mutationDefaults)
+  })
+
+  it('reach the app: main.tsx takes the client that has them', async () => {
     const { readFileSync } = await import('node:fs')
-    expect(readFileSync(new URL('../main.tsx', import.meta.url), 'utf8')).toContain('mutations: mutationDefaults,')
+    const main = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8')
+    expect(main).toContain('const queryClient = appQueryClient()')
+    expect(main).not.toContain('new QueryClient')
+  })
+
+  it('take a request that was answered as a connection, whatever the browser says', async () => {
+    const adapter = client.defaults.adapter
+    client.defaults.adapter = async (config) => ({ data: {}, status: 200, statusText: 'OK', headers: {}, config })
+    onlineManager.setOnline(false)
+    try {
+      await client.post('/anything')
+      // reads that waited for the browser's word run again
+      expect(onlineManager.isOnline()).toBe(true)
+    } finally {
+      client.defaults.adapter = adapter
+      onlineManager.setOnline(true)
+    }
+  })
+
+  it('take no connection from the late answer of a request sent before the browser went offline', async () => {
+    const adapter = client.defaults.adapter
+    client.defaults.adapter = async (config) => {
+      onlineManager.setOnline(false)
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    try {
+      await client.post('/anything')
+      expect(onlineManager.isOnline()).toBe(false)
+    } finally {
+      client.defaults.adapter = adapter
+    }
   })
 
   it('fail a write pressed offline at once, and send nothing when the connection is back', async () => {
@@ -173,6 +209,128 @@ describe('the person back on the tab', () => {
     expect({ answered: answered.mock.calls.length, failed: failed.mock.calls.length }).toEqual({ answered: 1, failed: 2 })
     stops.forEach((stop) => stop())
     client.unmount()
+  })
+})
+
+// A tab hidden pauses the timers of its reads, so what changed meanwhile shows only at the next tick. The tab shown
+// again reads a timed read whose data is 30 s old or more (and stale) once, RETURN_SPREAD_MS at most after the return,
+// and leaves a fresh one, a read with no timer and a function timer that answers false (a watch that answers).
+describe('the tab shown again after its timers paused', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  // the focus signal of TanStack Query, driven by the test: shown and hidden
+  const makeFocus = () => {
+    const listeners = new Set<(focused: boolean) => void>()
+    return {
+      subscribe: (listener: (focused: boolean) => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+      show: () => listeners.forEach((l) => l(true)),
+      hide: () => listeners.forEach((l) => l(false)),
+      count: () => listeners.size,
+    }
+  }
+  const setup = () => {
+    const client = new QueryClient({ defaultOptions: { queries: queryDefaults } })
+    const focus = makeFocus()
+    const undo = readTimedOnReturn(client, focus)
+    return { client, focus, undo }
+  }
+  const random = (value: number) => vi.spyOn(Math, 'random').mockReturnValue(value)
+  const reads = (...fns: Array<{ mock: { calls: unknown[] } }>) => fns.map((f) => f.mock.calls.length)
+
+  it('reads a timed read once more when its data is old, and no other', async () => {
+    const rnd = random(0)
+    const { client, focus, undo } = setup()
+    const timed = vi.fn(async () => ['pod-1'])
+    const none = vi.fn(async () => ['pod-1'])
+    const answering = vi.fn(async () => ['pod-1'])
+    const stops = [
+      new QueryObserver(client, { queryKey: ['timed'], queryFn: timed, refetchInterval: 120_000 }).subscribe(() => {}),
+      new QueryObserver(client, { queryKey: ['none'], queryFn: none }).subscribe(() => {}),
+      new QueryObserver(client, { queryKey: ['answering'], queryFn: answering, refetchInterval: () => false }).subscribe(() => {}),
+    ]
+    await vi.advanceTimersByTimeAsync(10_000)
+    focus.show()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS)
+    expect(reads(timed, none, answering), 'data 10 s old').toEqual([1, 1, 1])
+
+    await vi.advanceTimersByTimeAsync(MISSED_ON_RETURN_MS)
+    focus.show()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS)
+    expect(reads(timed, none, answering), 'data 40 s old: the timed read only, the function timer that says false is left').toEqual([2, 1, 1])
+    focus.show()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS)
+    expect(reads(timed), 'just read: not again').toEqual([2])
+    stops.forEach((stop) => stop())
+    undo()
+    rnd.mockRestore()
+  })
+
+  it('reads a function timer that answers a number, and a read not stale yet waits for its staleTime', async () => {
+    const rnd = random(0)
+    const { client, focus, undo } = setup()
+    const answering = vi.fn(async () => 1)
+    const fresh = vi.fn(async () => 1)
+    const stops = [
+      new QueryObserver(client, { queryKey: ['answering'], queryFn: answering, refetchInterval: () => 120_000 }).subscribe(() => {}),
+      new QueryObserver(client, { queryKey: ['fresh'], queryFn: fresh, refetchInterval: 120_000, staleTime: 90_000 }).subscribe(() => {}),
+    ]
+    await vi.advanceTimersByTimeAsync(40_000)
+    focus.show()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS)
+    expect(reads(answering, fresh), 'data 40 s old; the second is not stale until 90 s').toEqual([2, 1])
+    stops.forEach((stop) => stop())
+    undo()
+    rnd.mockRestore()
+  })
+
+  it('waits up to RETURN_SPREAD_MS after the return, and no longer', async () => {
+    const rnd = random(0.5)
+    const { client, focus, undo } = setup()
+    const timed = vi.fn(async () => 1)
+    const stop = new QueryObserver(client, { queryKey: ['timed'], queryFn: timed, refetchInterval: 120_000 }).subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(40_000)
+    focus.show()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS / 2 - 1)
+    expect(reads(timed), 'before its turn').toEqual([1])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(reads(timed), 'at its turn').toEqual([2])
+    stop()
+    undo()
+    rnd.mockRestore()
+  })
+
+  it('does not read when the tab is hidden again before its turn, and reads once for a tab shown several times', async () => {
+    const rnd = random(0.5)
+    const { client, focus, undo } = setup()
+    const timed = vi.fn(async () => 1)
+    const stop = new QueryObserver(client, { queryKey: ['timed'], queryFn: timed, refetchInterval: 120_000 }).subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(40_000)
+    focus.show()
+    await vi.advanceTimersByTimeAsync(1_000)
+    focus.hide()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS * 2)
+    expect(reads(timed), 'hidden before its turn').toEqual([1])
+
+    focus.show()
+    focus.show()
+    focus.show()
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS)
+    expect(reads(timed), 'shown three times').toEqual([2])
+    stop()
+    undo()
+    rnd.mockRestore()
+  })
+
+  it('leaves everything else on the return to TanStack Query: a read refused a minute before asks at once, and undoing stops the listener', async () => {
+    const rnd = random(0.5)
+    const { client, focus, undo } = setup()
+    expect(focus.count()).toBe(1)
+    expect(queryDefaults.refetchOnWindowFocus, 'no delay on the focus signal itself').toBe(askRefusedOnReturn)
+    undo()
+    expect(focus.count()).toBe(0)
+    client.clear()
+    rnd.mockRestore()
   })
 })
 

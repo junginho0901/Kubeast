@@ -64,6 +64,7 @@ GET /api/v1/clusterroles/{name}/describe cluster-object
 GET /api/v1/clusterroles/{name}/yaml cluster-object
 GET /api/v1/componentstatuses cluster-object
 GET /api/v1/configmaps/all narrowed
+GET /api/v1/connection-check whole-cluster
 GET /api/v1/cost narrowed
 GET /api/v1/cost/status no-objects
 GET /api/v1/crds cluster-object
@@ -85,6 +86,7 @@ GET /api/v1/gateway-policies/all narrowed
 GET /api/v1/gatewayclasses cluster-object
 GET /api/v1/gatewayclasses/{name}/describe cluster-object
 GET /api/v1/gateways/all narrowed
+GET /api/v1/gitops/{tool} narrowed
 GET /api/v1/gpu/dashboard narrowed
 GET /api/v1/gpu/metrics self-checked
 GET /api/v1/grpcroutes/all narrowed
@@ -111,6 +113,7 @@ GET /api/v1/jobs/all narrowed
 GET /api/v1/leases/all narrowed
 GET /api/v1/limitranges/all narrowed
 GET /api/v1/logsearch self-checked
+GET /api/v1/logsearch/estimate self-checked
 GET /api/v1/logsearch/labels self-checked
 GET /api/v1/logsearch/logql self-checked
 GET /api/v1/logsearch/patterns self-checked
@@ -181,6 +184,7 @@ GET /api/v1/namespaces/{namespace}/limitranges/{name}/describe path
 GET /api/v1/namespaces/{namespace}/limitranges/{name}/violations path
 GET /api/v1/namespaces/{namespace}/limitranges/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/logsearch path
+GET /api/v1/namespaces/{namespace}/logsearch/estimate path
 GET /api/v1/namespaces/{namespace}/logsearch/labels path
 GET /api/v1/namespaces/{namespace}/logsearch/logql path
 GET /api/v1/namespaces/{namespace}/logsearch/patterns path
@@ -197,6 +201,8 @@ GET /api/v1/namespaces/{namespace}/pdbs path
 GET /api/v1/namespaces/{namespace}/pdbs/{name}/describe path
 GET /api/v1/namespaces/{namespace}/pdbs/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/pods path
+GET /api/v1/namespaces/{namespace}/pods/{name}/attach/ws path
+GET /api/v1/namespaces/{namespace}/pods/{name}/debug/ws path
 GET /api/v1/namespaces/{namespace}/pods/{name}/describe path
 GET /api/v1/namespaces/{namespace}/pods/{name}/exec/ws path
 GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles path
@@ -230,6 +236,7 @@ GET /api/v1/namespaces/{namespace}/rolebindings/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/roles path
 GET /api/v1/namespaces/{namespace}/roles/{name}/describe path
 GET /api/v1/namespaces/{namespace}/roles/{name}/yaml path
+GET /api/v1/namespaces/{namespace}/route-check path
 GET /api/v1/namespaces/{namespace}/secrets path
 GET /api/v1/namespaces/{namespace}/secrets/{name}/describe path
 GET /api/v1/namespaces/{namespace}/secrets/{name}/yaml path
@@ -257,6 +264,7 @@ GET /api/v1/namespaces/{namespace}/traces/trace/{traceID} path
 GET /api/v1/namespaces/{namespace}/vpas path
 GET /api/v1/namespaces/{namespace}/vpas/{name}/describe path
 GET /api/v1/namespaces/{namespace}/vpas/{name}/yaml path
+GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream path
 GET /api/v1/namespaces/{namespace}/yaml path
 GET /api/v1/networkpolicies/all narrowed
 GET /api/v1/networkpolicies/check self-checked
@@ -276,7 +284,7 @@ GET /api/v1/pdbs/all narrowed
 GET /api/v1/pods/all narrowed
 GET /api/v1/pods/nodes query
 GET /api/v1/pods/on-node query
-GET /api/v1/pods/page query
+GET /api/v1/pods/page query-both
 GET /api/v1/policyreports/resource self-checked
 GET /api/v1/policyreports/results query
 GET /api/v1/policyreports/status no-objects
@@ -284,13 +292,21 @@ GET /api/v1/policyreports/summary query
 GET /api/v1/priorityclasses cluster-object
 GET /api/v1/priorityclasses/{name}/describe cluster-object
 GET /api/v1/priorityclasses/{name}/yaml cluster-object
+GET /api/v1/profiles/labels self-checked
+GET /api/v1/profiles/render self-checked
+GET /api/v1/profiles/series self-checked
+GET /api/v1/profiles/status no-objects
+GET /api/v1/profiles/top self-checked
+GET /api/v1/profiles/types self-checked
 GET /api/v1/prometheus/labels self-checked
 GET /api/v1/prometheus/metrics self-checked
 GET /api/v1/prometheus/query self-checked
+GET /api/v1/prometheus/query_exemplars self-checked
 GET /api/v1/prometheus/query_range self-checked
 GET /api/v1/prometheus/rules self-checked
 GET /api/v1/prometheus/status no-objects
 GET /api/v1/prometheus/targets self-checked
+GET /api/v1/prometheus/tsdb self-checked
 GET /api/v1/pvcs narrowed
 GET /api/v1/pvs cluster-object
 GET /api/v1/pvs/{name} cluster-object
@@ -330,6 +346,7 @@ GET /api/v1/traces/compare self-checked
 GET /api/v1/traces/metrics self-checked
 GET /api/v1/traces/search self-checked
 GET /api/v1/traces/tags self-checked
+GET /api/v1/traces/trace self-checked
 GET /api/v1/traces/trace/{traceID} self-checked
 GET /api/v1/validatingadmissionpolicies cluster-object
 GET /api/v1/validatingadmissionpolicies/{name}/describe cluster-object
@@ -360,6 +377,7 @@ POST /api/v1/namespaces/{namespace}/daemonsets/{name}/rollback path
 POST /api/v1/namespaces/{namespace}/deployments/{name}/restart path
 POST /api/v1/namespaces/{namespace}/deployments/{name}/rollback path
 POST /api/v1/namespaces/{namespace}/optimization/resize path
+POST /api/v1/namespaces/{namespace}/pods/{name}/evict path
 POST /api/v1/namespaces/{namespace}/statefulsets/{name}/restart path
 POST /api/v1/namespaces/{namespace}/statefulsets/{name}/rollback path
 POST /api/v1/namespaces/{namespace}/yaml/apply path
@@ -369,5 +387,6 @@ POST /api/v1/nodes/{name}/uncordon cluster-object
 POST /api/v1/nodes/{name}/yaml/apply cluster-object
 POST /api/v1/resources/yaml/apply resource-apply
 POST /api/v1/resources/yaml/create resource-create
+POST /api/v1/resources/yaml/preview resource-apply
 PUT /api/v1/helm/releases/{namespace}/{name}/values path
 PUT /api/v1/sharedwatch/off whole-cluster

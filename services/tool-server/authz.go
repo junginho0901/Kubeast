@@ -15,6 +15,7 @@ import (
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // errInvalidToken is what a caller is told of a token that did not validate, whatever the reason.
@@ -195,7 +196,9 @@ func authorizeToolCall(v tokenValidator, headers http.Header, tool, clusterID st
 	}
 	payload, err := v.Validate(token)
 	if errors.Is(err, auth.ErrSessionUnreadable) {
-		return auth.TokenPayload{}, http.StatusServiceUnavailable, err
+		// The check's own text names the auth service's address and the user; the caller reads the fixed words.
+		slog.Warn("tool call: session could not be checked", "err", response.Logged(err.Error()))
+		return auth.TokenPayload{}, http.StatusServiceUnavailable, fmt.Errorf("%w; try again", auth.ErrSessionUnreadable)
 	}
 	if err != nil {
 		// the text (a JWKS fetch error names auth-service's address) goes to the log, not to the caller

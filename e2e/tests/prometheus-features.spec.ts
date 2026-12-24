@@ -127,10 +127,43 @@ test.describe('AdminAudit — custom dropdown + 가로 스크롤', () => {
     await expect(table).toBeVisible({ timeout: 15000 })
     const box = await table.evaluate((t) => {
       const parent = t.parentElement as HTMLElement
-      return { overflowX: getComputedStyle(parent).overflowX, scrolls: parent.scrollWidth > parent.clientWidth, pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 }
+      return {
+        overflowX: getComputedStyle(parent).overflowX,
+        pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        scrolls: parent.scrollWidth > parent.clientWidth,
+        folded: parent.hasAttribute('data-fold'),
+        tableWidth: t.getBoundingClientRect().width,
+        boxWidth: parent.clientWidth,
+      }
     })
-    // the table scrolls inside its box, not the page
-    expect(box).toEqual({ overflowX: 'auto', scrolls: true, pageScrolls: false })
+    // the table keeps its own box and never moves the page; below 1024 px the body takes the full width, so the table either
+    // folds to fit its box (data-fold, nothing cut) or scrolls inside it
+    expect(box.overflowX).toBe('auto')
+    expect(box.pageScrolls).toBe(false)
+    if (!box.scrolls) {
+      expect(box.folded, 'a table that does not scroll was folded to its box').toBe(true)
+      expect(box.tableWidth, 'a folded table is not cut').toBeLessThanOrEqual(box.boxWidth + 1)
+    }
+  })
+
+  test('AdminAudit table — a table wider than its box scrolls inside the box and not the page', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 1024 })
+    await page.goto('/admin/audit')
+    const table = page.locator('main table').first()
+    await expect(table).toBeVisible({ timeout: 15000 })
+    // the fold of the table above leaves nothing to scroll at this width, so the table is made wider than any box here
+    const got = await table.evaluate((t) => {
+      t.style.setProperty('min-width', '2400px', 'important')
+      const parent = t.parentElement as HTMLElement
+      return {
+        overflowX: getComputedStyle(parent).overflowX,
+        scrolls: parent.scrollWidth > parent.clientWidth,
+        pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      }
+    })
+    expect(got.overflowX).toBe('auto')
+    expect(got.scrolls, 'the box scrolls').toBe(true)
+    expect(got.pageScrolls, 'the page does not move').toBe(false)
   })
 })
 

@@ -21,7 +21,7 @@ import {
 import { applyHTTPRouteWatchEvent } from './httproutes/httpRouteWatchNormalize'
 import { HTTPRouteFilters } from './httproutes/HTTPRouteFilters'
 import { HTTPRouteTable } from './httproutes/HTTPRouteTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
@@ -35,7 +35,7 @@ export default function HTTPRoutes() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
@@ -48,6 +48,7 @@ export default function HTTPRoutes() {
   })
 
   const { data: httpRoutes, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: ['gateway', 'httproutes', selectedNamespace],
     queryFn: () => (
       selectedNamespace === 'all'
@@ -156,7 +157,7 @@ export default function HTTPRoutes() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces])
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
@@ -170,7 +171,7 @@ export default function HTTPRoutes() {
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(httpRoutes)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = httpRoutes.length
     const unresolved = httpRoutes.filter((r) => r.resolved_refs === false).length
     const prefix = unresolved > 0 ? '⚠️ ' : ''
@@ -178,7 +179,7 @@ export default function HTTPRoutes() {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} HTTPRoute: ${total}${unresolved ? ` (unresolved references ${unresolved})` : ''}`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
         stats: { total, unresolved_refs: unresolved },
         ...summarizeList(pagedHTTPRoutes as unknown as Record<string, unknown>[], {
           total: sortedHTTPRoutes.length,
@@ -194,7 +195,7 @@ export default function HTTPRoutes() {
         }),
       },
     }
-  }, [httpRoutes, pagedHTTPRoutes, sortedHTTPRoutes.length, currentPage, rowsPerPage, selectedNamespace, searchQuery])
+  }, [httpRoutes, pagedHTTPRoutes, sortedHTTPRoutes.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -229,7 +230,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('httpRoutesPage.title', 'HTTPRoutes')}</h1>
@@ -266,6 +267,7 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('httpRoutesPage.searchPlaceholder', 'Search HTTPRoutes by name, namespace, hostname, status or count...')}
         allNamespacesLabel={tr('httpRoutesPage.allNamespaces', 'All namespaces')}

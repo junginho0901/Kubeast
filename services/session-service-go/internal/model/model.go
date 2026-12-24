@@ -95,6 +95,9 @@ type SessionDetailResponse struct {
 	Messages  []MessageResponse `json:"messages"`
 	// MessagesBefore counts the conversation's messages older than Messages, which holds the newest page.
 	MessagesBefore int `json:"messages_before"`
+	// ClusterID is the cluster the conversation was started on ("" for one started on none), where a chat graph's
+	// "Save as panel" saves its query.
+	ClusterID string `json:"cluster_id"`
 }
 
 // MessageResponse is a message in the session detail response.

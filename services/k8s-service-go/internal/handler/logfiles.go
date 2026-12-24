@@ -124,7 +124,7 @@ func classifyCommandError(err error, stderr string) *logFileError {
 	case apierrors.IsNotFound(err):
 		return &logFileError{http.StatusNotFound, "not_found", "pod or container not found"}
 	case apierrors.IsBadRequest(err):
-		return &logFileError{http.StatusBadRequest, "failed", err.Error()}
+		return &logFileError{http.StatusBadRequest, "failed", response.Public(err)}
 	case strings.Contains(lower, "executable file not found"),
 		errors.As(err, &exit) && (exit.Code == 126 || exit.Code == 127):
 		return &logFileError{http.StatusUnprocessableEntity, "tool_missing", "this container has no tail or ls, so its files cannot be read"}
@@ -140,7 +140,7 @@ func classifyCommandError(err error, stderr string) *logFileError {
 	case strings.Contains(lower, "forbidden"):
 		return &logFileError{http.StatusForbidden, "forbidden", "Kubernetes refused pods/exec for your account in this namespace"}
 	}
-	return &logFileError{statusForError(err), "failed", err.Error()}
+	return &logFileError{statusForError(err), "failed", response.Public(err)}
 }
 
 // ListLogFiles handles GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles?container=.

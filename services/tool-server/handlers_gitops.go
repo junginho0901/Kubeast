@@ -13,9 +13,12 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/junginho0901/kubeast/services/pkg/gitops"
 )
 
 const (
+	gitopsFluxDefault    = 20
 	argoApplicationsType = "applications.argoproj.io"
 	gitopsAppsDefault    = 50
 	gitopsAppsCap        = 100
@@ -25,6 +28,13 @@ const (
 )
 
 func handleGitopsStatus(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	switch tool := argString(args, "tool", "argocd"); tool {
+	case "argocd":
+	case "flux", "rollouts":
+		return handleGitopsKinds(ctx, args, headers, tool)
+	default:
+		return "", wrapBadRequest("tool must be argocd, flux or rollouts")
+	}
 	namespace := argString(args, "namespace", "")
 	name := argString(args, "name", "")
 	if name != "" && namespace == "" {
@@ -93,7 +103,7 @@ func handleGitopsStatus(ctx context.Context, args map[string]interface{}, header
 		if !ok {
 			continue
 		}
-		s := summarizeApplication(app)
+		s := gitops.SummarizeApplication(app)
 		if project != "" && fmt.Sprint(s["project"]) != project {
 			continue
 		}
@@ -125,9 +135,9 @@ func handleGitopsStatus(ctx context.Context, args map[string]interface{}, header
 		truncated = true
 	}
 	for _, a := range apps {
-		delete(a, "sync_status")
-		delete(a, "health_status")
-		delete(a, "problem")
+		for _, key := range []string{"sync_status", "health_status", "problem", "stage", "sync_stage", "health_stage"} {
+			delete(a, key)
+		}
 	}
 	out := map[string]interface{}{
 		"resource":           argoApplicationsType,
@@ -152,126 +162,157 @@ func handleGitopsStatus(ctx context.Context, args map[string]interface{}, header
 	return marshalJSON(out)
 }
 
-// summarizeApplication keeps the fields an operator reads first. The two
-// *_status keys and "problem" drive sorting and filtering and are removed
-// from the final output.
-func summarizeApplication(app map[string]interface{}) map[string]interface{} {
-	meta, _ := app["metadata"].(map[string]interface{})
-	spec, _ := app["spec"].(map[string]interface{})
-	status, _ := app["status"].(map[string]interface{})
-	out := map[string]interface{}{
-		"name":      meta["name"],
-		"namespace": meta["namespace"],
-		"project":   spec["project"],
-	}
-	if src, ok := spec["source"].(map[string]interface{}); ok {
-		out["source"] = sourceSummary(src)
-	}
-	if srcs, ok := spec["sources"].([]interface{}); ok && len(srcs) > 0 {
-		list := make([]map[string]interface{}, 0, len(srcs))
-		for _, s := range srcs {
-			if m, ok := s.(map[string]interface{}); ok {
-				list = append(list, sourceSummary(m))
-			}
-		}
-		out["sources"] = list
-	}
-	if dest, ok := spec["destination"].(map[string]interface{}); ok {
-		d := map[string]interface{}{}
-		for _, k := range []string{"server", "name", "namespace"} {
-			if v, ok := dest[k].(string); ok && v != "" {
-				d[k] = v
-			}
-		}
-		out["destination"] = d
-	}
-	if policy, ok := spec["syncPolicy"].(map[string]interface{}); ok {
-		if auto, ok := policy["automated"].(map[string]interface{}); ok {
-			out["automated"] = map[string]interface{}{"prune": auto["prune"] == true, "self_heal": auto["selfHeal"] == true}
-		}
-	}
-
-	sync, _ := status["sync"].(map[string]interface{})
-	health, _ := status["health"].(map[string]interface{})
-	syncStatus := stringOr(sync["status"], "Unknown")
-	healthStatus := stringOr(health["status"], "Unknown")
-	out["sync"] = map[string]interface{}{"status": syncStatus, "revision": shortRevision(sync["revision"])}
-	h := map[string]interface{}{"status": healthStatus}
-	if msg, _ := health["message"].(string); msg != "" {
-		h["message"] = msg
-	}
-	out["health"] = h
-	problem := syncStatus != "Synced" || healthStatus != "Healthy"
-
-	if op, ok := status["operationState"].(map[string]interface{}); ok {
-		o := map[string]interface{}{"phase": op["phase"]}
-		for k, key := range map[string]string{"message": "message", "startedAt": "started_at", "finishedAt": "finished_at", "retryCount": "retry_count"} {
-			if v := op[k]; v != nil && v != "" {
-				o[key] = v
-			}
-		}
-		if phase, _ := op["phase"].(string); phase == "Failed" || phase == "Error" {
-			problem = true
-		}
-		out["operation"] = o
-	}
-	if conds, ok := status["conditions"].([]interface{}); ok && len(conds) > 0 {
-		list := make([]map[string]interface{}, 0, gitopsConditionsCap)
-		for _, c := range conds {
-			m, _ := c.(map[string]interface{})
-			if t, _ := m["type"].(string); strings.HasSuffix(t, "Error") {
-				problem = true
-			}
-			if len(list) < gitopsConditionsCap {
-				list = append(list, map[string]interface{}{"type": m["type"], "message": m["message"]})
-			}
-		}
-		out["conditions"] = list
-		out["conditions_total"] = len(conds)
-	}
-	if resources, ok := status["resources"].([]interface{}); ok {
-		problems := make([]map[string]interface{}, 0)
-		for _, r := range resources {
-			m, _ := r.(map[string]interface{})
-			rs, _ := m["status"].(string)
-			rh, _ := m["health"].(map[string]interface{})
-			hs, _ := rh["status"].(string)
-			if (rs == "" || rs == "Synced") && (hs == "" || hs == "Healthy") {
-				continue
-			}
-			p := map[string]interface{}{"kind": m["kind"], "name": m["name"], "sync": rs, "health": hs}
-			if ns, _ := m["namespace"].(string); ns != "" {
-				p["namespace"] = ns
-			}
-			if msg, _ := rh["message"].(string); msg != "" {
-				p["message"] = msg
-			}
-			problems = append(problems, p)
-		}
-		out["resources"] = map[string]interface{}{"total": len(resources), "problems": len(problems)}
-		if len(problems) > 0 {
-			if len(problems) > gitopsResourcesCap {
-				problems = problems[:gitopsResourcesCap]
-				out["problem_resources_truncated"] = true
-			}
-			out["problem_resources"] = problems
-		}
-	}
-	if ra := status["reconciledAt"]; ra != nil {
-		out["reconciled_at"] = ra
-	}
-	out["sync_status"] = syncStatus
-	out["health_status"] = healthStatus
-	out["problem"] = problem
-	return out
+// gitopsKindTypes are the kinds each tool other than Argo CD reads, as kubectl names them.
+var gitopsKindTypes = map[string][]string{
+	"flux": {
+		"kustomizations.kustomize.toolkit.fluxcd.io", "helmreleases.helm.toolkit.fluxcd.io", "gitrepositories.source.toolkit.fluxcd.io",
+		"ocirepositories.source.toolkit.fluxcd.io", "helmrepositories.source.toolkit.fluxcd.io", "buckets.source.toolkit.fluxcd.io",
+	},
+	"rollouts": {"rollouts.argoproj.io"},
 }
 
-func sourceSummary(src map[string]interface{}) map[string]interface{} {
-	s := map[string]interface{}{}
-	for k, key := range map[string]string{"repoURL": "repo", "path": "path", "chart": "chart", "targetRevision": "target_revision"} {
-		if v, ok := src[k].(string); ok && v != "" {
-			s[key] = v
+// handleGitopsKinds is gitops_status for Flux and Argo Rollouts: the objects of each kind the cluster serves, summarised
+// as the GitOps screens summarise them (services/pkg/gitops), problems first, with counts by stage and, for a kind that
+// could not be read, why. Repository addresses are left out; a refused kind is named, never counted as none.
+func handleGitopsKinds(ctx context.Context, args map[string]interface{}, headers http.Header, tool string) (string, error) {
+	if argString(args, "name", "") != "" {
+		return "", wrapBadRequest("name applies to tool argocd only")
+	}
+	namespace := argString(args, "namespace", "")
+	targets := []string{namespace}
+	var scope interface{}
+	if granted := scopedNamespaces(ctx); namespace == "" && len(granted) > 0 {
+		targets, scope = granted, granted
+	}
+	var items []map[string]interface{}
+	var notes []string
+	var kindsRead []string
+	refusal := ""
+	notInstalled := 0
+	types := gitopsKindTypes[tool]
+	for _, typ := range types {
+		read := false
+		for _, target := range targets {
+			cmd, where, err := listArgs(ctx, map[string]interface{}{"resource_type": typ, "namespace": target})
+			if err != nil {
+				return "", err
+			}
+			if scope == nil {
+				scope = where
+			}
+			list, res, err := getJSONList(ctx, headers, cmd, typ, target)
+			if err != nil {
+				return "", err
+			}
+			if res != "" {
+				var failure map[string]interface{}
+				_ = json.Unmarshal([]byte(res), &failure)
+				if failure["status"] == "unknown_kind" {
+					notInstalled++
+					break
+				}
+				if refusal == "" {
+					refusal = res
+				}
+				notes = append(notes, fmt.Sprintf("%s in %s: not read, %v (%v)", typ, scopeLabel(target), failure["status"], failure["reason"]))
+				continue
+			}
+			read = true
+			for _, it := range itemsOf(list) {
+				if obj, ok := it.(map[string]interface{}); ok {
+					items = append(items, summarizeGitopsKind(tool, obj))
+				}
+			}
 		}
+		if read {
+			kindsRead = append(kindsRead, typ)
+		}
+	}
+	if notInstalled == len(types) {
+		return unavailableResult("gitops_status",
+			fmt.Sprintf("%s is not installed in this cluster (none of its kinds is served). Its objects live where the controller runs; call gitops_status on that cluster.", map[string]string{"flux": "Flux", "rollouts": "Argo Rollouts"}[tool]),
+			gitopsAlternative)
+	}
+	if len(kindsRead) == 0 {
+		return refusal, nil
+	}
+
+	stages := map[string]int{}
+	for _, it := range items {
+		stages[fmt.Sprint(it["stage"])]++
+	}
+	onlyProblems := argBool(args, "only_problems")
+	limit := argInt(args, "limit", gitopsFluxDefault)
+	if limit < 1 || limit > gitopsAppsCap {
+		limit = gitopsAppsCap
+	}
+	shown := make([]map[string]interface{}, 0, len(items))
+	for _, it := range items {
+		if onlyProblems && it["stage"] == gitops.StageOK {
+			continue
+		}
+		shown = append(shown, it)
+	}
+	sort.SliceStable(shown, func(i, j int) bool {
+		si, sj := gitopsStageRank(shown[i]["stage"]), gitopsStageRank(shown[j]["stage"])
+		if si != sj {
+			return si > sj
+		}
+		return fmt.Sprint(shown[i]["namespace"], "/", shown[i]["name"]) < fmt.Sprint(shown[j]["namespace"], "/", shown[j]["name"])
+	})
+	matched := len(shown)
+	truncated := false
+	if len(shown) > limit {
+		shown, truncated = shown[:limit], true
+	}
+	out := map[string]interface{}{
+		"tool":       tool,
+		"scope":      scope,
+		"kinds_read": kindsRead,
+		"total":      len(items),
+		"counts":     map[string]interface{}{"stage": stages},
+		"matched":    matched,
+		"items":      shown,
+	}
+	if truncated {
+		out["truncated"] = true
+	}
+	if len(notes) > 0 {
+		out["notes"] = notes
+	}
+	return marshalJSON(out)
+}
+
+func scopeLabel(namespace string) string {
+	if namespace == "" {
+		return "all namespaces"
+	}
+	return namespace
+}
+
+func gitopsStageRank(stage interface{}) int {
+	switch stage {
+	case gitops.StageCritical:
+		return 3
+	case gitops.StageWarning:
+		return 2
+	case gitops.StageUnknown:
+		return 1
+	}
+	return 0
+}
+
+// summarizeGitopsKind is one object as the chat reads it: the screens' summary without the repository address.
+func summarizeGitopsKind(tool string, obj map[string]interface{}) map[string]interface{} {
+	var s map[string]interface{}
+	if tool == "flux" {
+		s = gitops.SummarizeFlux(obj)
+	} else {
+		s = gitops.SummarizeRollout(obj)
+	}
+	delete(s, "problem")
+	if src, _ := s["source"].(string); strings.Contains(src, "://") || strings.Contains(src, "@") {
+		delete(s, "source")
 	}
 	return s
 }
@@ -281,12 +322,4 @@ func stringOr(v interface{}, def string) string {
 		return s
 	}
 	return def
-}
-
-func shortRevision(v interface{}) string {
-	s, _ := v.(string)
-	if len(s) > 8 && !strings.ContainsAny(s, "./") {
-		return s[:8]
-	}
-	return s
 }

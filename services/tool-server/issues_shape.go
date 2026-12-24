@@ -530,7 +530,8 @@ func compactView(out map[string]interface{}) {
 		out["changed_near"] = near[:shapeCompactNear]
 	}
 	if m := rowText(out, "message"); utf8.RuneCountInString(m) > shapeQuoteChars/2 {
-		out["message"] = string([]rune(m)[:shapeQuoteChars/2]) + "…"
+		r := []rune(beforeCut(m))
+		out["message"] = string(r[:min(len(r), shapeQuoteChars/2)]) + "…"
 	}
 }
 
@@ -547,7 +548,8 @@ func splitKey(key string) (kind, ns, name string) {
 
 func quoteText(s string) string {
 	if utf8.RuneCountInString(s) > shapeQuoteChars {
-		return string([]rune(s)[:shapeQuoteChars]) + "…"
+		r := []rune(beforeCut(s))
+		return string(r[:min(len(r), shapeQuoteChars)]) + "…"
 	}
 	return s
 }

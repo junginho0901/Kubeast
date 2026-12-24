@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -30,6 +32,16 @@ func (h *Handler) traceStoreFeature(ctx context.Context) map[string]interface{} 
 	if kind := h.traceStore.Kind(ctx, string(id)); kind == traces.BackendJaeger || kind == traces.BackendVictoriaTraces {
 		out["backend"] = kind
 	}
+	// The cluster's registered stores, by name; absent for a cluster that registered none, so its answer is as before.
+	// nodeGraph says a node graph can be drawn from the cluster's traces (features.callGraph).
+	// With the dashboards module off the list is not shown: only that module's pickers read it.
+	if stores := h.traceStore.Stores(ctx, string(id)); len(stores) > 0 && h.ModuleOn("dashboards") {
+		list := make([]map[string]interface{}, 0, len(stores))
+		for _, s := range stores {
+			list = append(list, storeFeature(s.Name, s.DisplayName, s.Kind, s.Default, s.Shared, s.Install, h.cfg.CallGraphEnabled))
+		}
+		out["stores"] = list
+	}
 	return out
 }
 
@@ -42,11 +54,16 @@ func (h *Handler) traceKind(ctx context.Context, id string) string {
 }
 
 func (h *Handler) openTraceDoor(w http.ResponseWriter, r *http.Request, namespace, action string, prepare func() error, after func() json.RawMessage) bool {
+	return h.openTraceDoorIn(w, r, namespace, action, prepare, after, nil)
+}
+
+// openTraceDoorIn is openTraceDoor with the query pool's part of the door (nil: none), as a log read's.
+func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namespace, action string, prepare func() error, after func() json.RawMessage, pool *logDoorPool) bool {
 	var limit int
 	if h.traceStore != nil {
 		limit = h.traceStore.Config().PerUserPerMinute
 	}
-	return h.openReadDoor(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after)
+	return h.openReadDoorIn(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after, pool)
 }
 
 // traceWindow reads start/end (RFC 3339) or since and checks them; optional
@@ -93,8 +110,10 @@ func traceReadStatus(err error) int {
 		return http.StatusBadRequest // the store could not run the query: the caller's to fix
 	case errors.Is(err, traces.ErrServiceRefused):
 		return http.StatusForbidden
-	case errors.Is(err, traces.ErrNotServed), errors.Is(err, traces.ErrNotFound), errors.Is(err, traces.ErrNotConfigured):
+	case errors.Is(err, traces.ErrNotServed), errors.Is(err, traces.ErrNotFound), errors.Is(err, traces.ErrNotConfigured), errors.Is(err, traces.ErrMetricsNotServed):
 		return http.StatusNotFound
+	case errors.Is(err, traces.ErrNamesUnreadable):
+		return http.StatusServiceUnavailable
 	case errors.Is(err, traces.ErrTimeout):
 		return http.StatusGatewayTimeout
 	}
@@ -129,12 +148,26 @@ func traceAudit(kind, query, effective string, start, end time.Time, counts map[
 
 // traceRead runs one audited trace read: the door, the read, the audit row, the answer.
 func (h *Handler) traceRead(w http.ResponseWriter, r *http.Request, namespace, kind string, prepare func() error, read func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error)) {
+	h.traceReadIn(w, r, namespace, kind, prepare, read, nil)
+}
+
+// traceReadIn is traceRead with the query pool's options (p, nil: none): with NamespaceScope a grant limited to
+// namespaces reads the spans of those of them the cluster lets it read pod logs in (traces.Scope.Namespaces, every
+// filter asking one of them), and a read made for a dashboard the person may read takes the pool's log minute and its
+// row is folded, as a log read's (QueryPool.forLogRead). Its row names those namespaces; nil answers as before.
+func (h *Handler) traceReadIn(w http.ResponseWriter, r *http.Request, namespace, kind string, prepare func() error, read func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error), p *QueryPool) {
 	id, _ := cluster.FromContext(r.Context())
 	query := r.URL.Query().Get("q")
 	var start, end time.Time
 	var effective string
 	var counts map[string]interface{}
-	after := func() json.RawMessage { return traceAudit(kind, query, effective, start, end, counts) }
+	var scoped []string
+	after := func() json.RawMessage {
+		if len(scoped) > 0 {
+			counts = withNamespaces(counts, scoped)
+		}
+		return traceAudit(kind, query, effective, start, end, counts)
+	}
 	wrapped := func() error {
 		var err error
 		if start, end, err = h.traceWindow(r, kind == "trace"); err != nil {
@@ -142,12 +175,29 @@ func (h *Handler) traceRead(w http.ResponseWriter, r *http.Request, namespace, k
 		}
 		return prepare()
 	}
-	if !h.openTraceDoor(w, r, namespace, "k8s.traces.query", wrapped, after) {
+	payload, _ := auth.FromContext(r.Context())
+	door := p.door(func(ns []string) { scoped = ns }, func() logRead {
+		where := scoped
+		if namespace != "" {
+			where = []string{namespace}
+		}
+		target := query
+		if kind == "trace" {
+			target = chi.URLParam(r, "traceID") + r.URL.Query().Get("id")
+		}
+		return logRead{person: payload.UserID, cluster: string(id), route: "traces " + kind, namespaces: where, query: target,
+			start: start, end: end, limit: queryParamInt(r, "limit", 0)}
+	})
+	if !h.openTraceDoorIn(w, r, namespace, "k8s.traces.query", wrapped, after, door) {
 		return
 	}
-	out, eff, c, rerr := read(traces.Scope{Cluster: string(id), Namespace: namespace}, start, end)
+	out, eff, c, rerr := read(traces.Scope{Cluster: string(id), Namespace: namespace, Namespaces: scoped}, start, end)
 	effective, counts = eff, c
-	if werr := h.recordAuditWithPayload(r, "k8s.traces.query", "namespace", namespace, namespace, rerr, nil, after()); werr != nil {
+	outcome := "200"
+	if rerr != nil {
+		outcome = strconv.Itoa(traceReadStatus(rerr))
+	}
+	if werr := h.recordLogRead(r, p, door.readOf(), outcome, "k8s.traces.query", auditNamespace(namespace, scoped), rerr, after()); werr != nil {
 		h.refuseUnaudited(w, r, werr)
 		return
 	}
@@ -183,10 +233,16 @@ func (h *Handler) TraceSearchAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveTraceSearch(w http.ResponseWriter, r *http.Request, namespace string) {
-	h.traceRead(w, r, namespace, "search", func() error { return needQuery(r) }, func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+	h.serveTraceSearchIn(w, r, namespace, nil)
+}
+
+// serveTraceSearchIn is serveTraceSearch with the query pool's options (p, nil: none).
+func (h *Handler) serveTraceSearchIn(w http.ResponseWriter, r *http.Request, namespace string, p *QueryPool) {
+	h.traceReadIn(w, r, namespace, "search", func() error { return needQuery(r) }, func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
 		res, err := h.traceStore.Search(r.Context(), sc, r.URL.Query().Get("q"), start, end, queryParamInt(r, "limit", 0), queryParamInt(r, "spss", 0))
+		res.Namespaces = sc.Namespaces
 		return res, res.EffectiveQuery, map[string]interface{}{"traces": len(res.Traces)}, err
-	})
+	}, p)
 }
 
 // TraceMetricsNamespace / TraceMetricsAll handle GET …/traces/metrics (TraceQL metrics, ?step= seconds).
@@ -198,11 +254,21 @@ func (h *Handler) TraceMetricsAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveTraceMetrics(w http.ResponseWriter, r *http.Request, namespace string) {
-	h.traceRead(w, r, namespace, "metrics", func() error { return needQuery(r) }, func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+	h.serveTraceMetricsIn(w, r, namespace, nil)
+}
+
+// serveTraceMetricsIn is serveTraceMetrics with the query pool's options (p, nil: none): on the pool a store that
+// serves no TraceQL metrics is said so in those words (traces.ErrMetricsNotServed).
+func (h *Handler) serveTraceMetricsIn(w http.ResponseWriter, r *http.Request, namespace string, p *QueryPool) {
+	h.traceReadIn(w, r, namespace, "metrics", func() error { return needQuery(r) }, func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
 		step := time.Duration(queryParamInt(r, "step", 0)) * time.Second
 		res, err := h.traceStore.Metrics(r.Context(), sc, r.URL.Query().Get("q"), start, end, step)
+		id, _ := cluster.FromContext(r.Context())
+		if p != nil && h.traceKind(r.Context(), string(id)) == traces.BackendTempo && traces.MetricsNotServed(err) {
+			err = traces.ErrMetricsNotServed
+		}
 		return res, res.EffectiveQuery, map[string]interface{}{"series": len(res.Series)}, err
-	})
+	}, p)
 }
 
 // TraceCompareNamespace / TraceCompareAll handle GET …/traces/compare.
@@ -227,12 +293,47 @@ func (h *Handler) TraceGetNamespace(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) TraceGetAll(w http.ResponseWriter, r *http.Request) { h.serveTraceGet(w, r, "") }
 
+// TraceGetByQuery handles GET /api/v1/traces/trace?id=<traceID>: TraceGetAll with the ID in the query, the path the
+// dashboards' traces panel reads through the gateway's /api/v1/obs/ (whose locations are whole paths), on the query pool
+// and, with the pool off, here.
+func (h *Handler) TraceGetByQuery(w http.ResponseWriter, r *http.Request) {
+	h.serveTraceGetIn(w, r, "", r.URL.Query().Get("id"), nil)
+}
+
 func (h *Handler) serveTraceGet(w http.ResponseWriter, r *http.Request, namespace string) {
-	traceID := chi.URLParam(r, "traceID")
-	h.traceRead(w, r, namespace, "trace", func() error { return traces.CheckTraceID(traceID) }, func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
-		res, err := h.traceStore.Trace(r.Context(), sc, traceID, start, end)
-		return res, "", map[string]interface{}{"trace_id": traceID, "spans": len(res.Spans), "hidden": res.Hidden}, err
-	})
+	h.serveTraceGetIn(w, r, namespace, chi.URLParam(r, "traceID"), nil)
+}
+
+// serveTraceGetIn is serveTraceGet of traceID with the query pool's options (p, nil: none): on the pool the answer's
+// span attributes are held to poolTraceAttributeBytes (traces.TraceResult.HoldAttributes).
+func (h *Handler) serveTraceGetIn(w http.ResponseWriter, r *http.Request, namespace, traceID string, p *QueryPool) {
+	// ?spans= asks for more of a long trace than the 300 of the default (at most traces.MaxTraceSpansAsked); anything else is a 400
+	spans := traces.MaxTraceSpans
+	var spansErr error
+	if v := r.URL.Query().Get("spans"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			spansErr = fmt.Errorf("%w: spans is a number from 1 to %d", traces.ErrInvalidRequest, traces.MaxTraceSpansAsked)
+		} else if spansErr = traces.CheckSpanCount(n); spansErr == nil {
+			spans = n
+		}
+	}
+	h.traceReadIn(w, r, namespace, "trace", func() error {
+		if err := traces.CheckTraceID(traceID); err != nil {
+			return err
+		}
+		return spansErr
+	}, func(sc traces.Scope, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+		res, err := h.traceStore.TraceSpans(r.Context(), sc, traceID, start, end, spans)
+		counts := map[string]interface{}{"trace_id": traceID, "spans": len(res.Spans), "hidden": res.Hidden}
+		if p != nil && err == nil {
+			res.HoldAttributes(poolTraceValueBytes, poolTraceAttributeBytes)
+			if res.AttributesCut > 0 {
+				counts["attributes_cut"] = res.AttributesCut
+			}
+		}
+		return res, "", counts, err
+	}, p)
 }
 
 // TraceTagsNamespace / TraceTagsAll handle GET …/traces/tags: attribute names

@@ -83,7 +83,7 @@ const CARDS: Record<string, RegExp> = {
   Error: /^(Error|오류)$/, Restarted: /^(Restarted|재시작 이력)$/, Completed: /^(Completed|완료)$/,
 }
 const card = async (page: Page, label: RegExp) =>
-  Number(await page.locator('main').getByText(label, { exact: true }).locator('xpath=parent::div[count(*)=2]/*[2]').innerText())
+  Number(await page.locator('main').getByText(label, { exact: true }).locator('xpath=parent::*[self::div or self::button][count(*)=2]/*[2]').innerText())
 const screenCards = async (page: Page) => {
   const out: Record<string, number> = {}
   for (const [name, label] of Object.entries(CARDS)) out[name] = await card(page, label)
@@ -109,8 +109,8 @@ const wantCards = (ns: string) => {
 const cardSum = (c: Record<string, number>) => c.Ready + c['Not ready'] + c.Pending + c.Terminating + c.Error + c.Completed
 
 const screenRows = (page: Page) => page.locator('table tbody tr.cursor-pointer').evaluateAll((trs) => Object.fromEntries(trs.map((tr) => {
-  const cells = [...(tr as HTMLTableRowElement).cells].map((td) => td.innerText.trim())
-  return [cells[0], { ready: cells[1], status: cells[2] }]
+  const [, name, ready, status] = [...(tr as HTMLTableRowElement).cells].map((td) => td.innerText.trim()) // the first cell is the check box
+  return [name, { ready, status }]
 })))
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
@@ -157,7 +157,7 @@ test.describe('Pods being deleted', () => {
     expect(cards).toEqual({ Total: 9, Ready: 1, 'Not ready': 1, Pending: 1, Terminating: 3, Error: 2, Restarted: 0, Completed: 1 })
     expect(cardSum(cards)).toBe(cards.Total)
     // a pod being deleted is drawn as a warning, the colour Cluster View gives it
-    await expect(page.locator('table tbody tr.cursor-pointer').filter({ hasText: 'term-ready' }).locator('td').nth(2).locator('.badge')).toHaveClass(/badge-warning/)
+    await expect(page.locator('table tbody tr.cursor-pointer').filter({ hasText: 'term-ready' }).locator('td').nth(3).locator('.badge')).toHaveClass(/badge-warning/)
     await expect(page.getByText('Terminating: 3', { exact: true })).toHaveCount(1) // Top status reasons
 
     // one more deleted while the page is open: within a poll it leaves Ready for Terminating

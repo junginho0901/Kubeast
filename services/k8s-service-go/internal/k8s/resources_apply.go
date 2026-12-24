@@ -124,9 +124,51 @@ func YAMLSecretMasks(yamlStr string) []string {
 }
 
 func (s *Service) applyResourceYAML(ctx context.Context, resourceType, namespace, name, opened, yamlStr string, prepare func(object, before map[string]interface{})) (map[string]interface{}, error) {
-	match, err := s.resolveResourceMatch(ctx, resourceType)
+	plan, err := s.planApply(ctx, resourceType, namespace, opened, yamlStr, prepare)
 	if err != nil {
 		return nil, err
+	}
+	gvr, ns := plan.gvr, plan.namespace
+	patched, err := s.patchPlanned(ctx, plan, name, metav1.PatchOptions{FieldManager: "k8s-service"})
+	if err != nil {
+		return nil, fmt.Errorf("patch %s %s: %w", resourceType, name, err)
+	}
+
+	s.dropCached(ctx, yamlCacheKey(gvr.GroupResource(), ns, name))
+
+	// kubectl apply's "unchanged": the object is at the version the window held, so this patch wrote nothing. A version
+	// that moved may be another writer's, so that reads as updated.
+	unchanged := plan.sentVersion != "" && patched.GetResourceVersion() == plan.sentVersion
+	message := fmt.Sprintf("%s %s updated", resourceType, name)
+	if unchanged {
+		message = fmt.Sprintf("%s %s unchanged", resourceType, name)
+	}
+	return map[string]interface{}{
+		"name":        patched.GetName(),
+		"namespace":   patched.GetNamespace(),
+		"kind":        patched.GetKind(),
+		"api_version": patched.GetAPIVersion(),
+		"message":     message,
+		"unchanged":   unchanged,
+	}, nil
+}
+
+// applyPlan is what a save of a YAML window sends: the resource, the patch, and the texts it was worked out from. A save
+// and its preview (PreviewEditedYAML) build it here, so the preview shows the patch the save would send.
+type applyPlan struct {
+	gvr         schema.GroupVersionResource
+	namespace   string
+	patchType   types.PatchType
+	patchData   []byte
+	sentVersion string
+	object      map[string]interface{}
+	before      map[string]interface{}
+}
+
+func (s *Service) planApply(ctx context.Context, resourceType, namespace, opened, yamlStr string, prepare func(object, before map[string]interface{})) (applyPlan, error) {
+	match, err := s.resolveResourceMatch(ctx, resourceType)
+	if err != nil {
+		return applyPlan{}, err
 	}
 	gvr := match.gvr
 	gvk := gvr.GroupVersion().WithKind(match.kind)
@@ -140,7 +182,7 @@ func (s *Service) applyResourceYAML(ctx context.Context, resourceType, namespace
 	// an emptied window would go as a patch of nothing and answer "updated"
 	object, err := editedObject(yamlStr)
 	if err != nil {
-		return nil, err
+		return applyPlan{}, err
 	}
 	before := openedObject(opened)
 	// the version the window was opened at: a patch the API server took without a write leaves it as it was
@@ -154,44 +196,24 @@ func (s *Service) applyResourceYAML(ctx context.Context, resourceType, namespace
 	if before != nil && len(object) > 0 {
 		patchType, patchData, err = editedPatch(gvk, before, object)
 		if err != nil {
-			return nil, err
+			return applyPlan{}, err
 		}
 	} else {
 		// A window left with no object in it takes nothing out: a difference would name every line.
 		patchType = patchTypeOf(gvk)
 		patchData, err = json.Marshal(object)
 		if err != nil {
-			return nil, badInput("the YAML has a field whose name is not text")
+			return applyPlan{}, badInput("the YAML has a field whose name is not text")
 		}
 	}
+	return applyPlan{gvr: gvr, namespace: ns, patchType: patchType, patchData: patchData, sentVersion: sentVersion, object: object, before: before}, nil
+}
 
-	var patched *unstructured.Unstructured
-	if ns != "" {
-		patched, err = s.dynamicCtx(ctx).Resource(gvr).Namespace(ns).Patch(ctx, name, patchType, patchData, metav1.PatchOptions{FieldManager: "k8s-service"})
-	} else {
-		patched, err = s.dynamicCtx(ctx).Resource(gvr).Patch(ctx, name, patchType, patchData, metav1.PatchOptions{FieldManager: "k8s-service"})
+func (s *Service) patchPlanned(ctx context.Context, plan applyPlan, name string, options metav1.PatchOptions) (*unstructured.Unstructured, error) {
+	if plan.namespace != "" {
+		return s.dynamicCtx(ctx).Resource(plan.gvr).Namespace(plan.namespace).Patch(ctx, name, plan.patchType, plan.patchData, options)
 	}
-	if err != nil {
-		return nil, fmt.Errorf("patch %s %s: %w", resourceType, name, err)
-	}
-
-	s.dropCached(ctx, yamlCacheKey(gvr.GroupResource(), ns, name))
-
-	// kubectl apply's "unchanged": the object is at the version the window held, so this patch wrote nothing. A version
-	// that moved may be another writer's, so that reads as updated.
-	unchanged := sentVersion != "" && patched.GetResourceVersion() == sentVersion
-	message := fmt.Sprintf("%s %s updated", resourceType, name)
-	if unchanged {
-		message = fmt.Sprintf("%s %s unchanged", resourceType, name)
-	}
-	return map[string]interface{}{
-		"name":        patched.GetName(),
-		"namespace":   patched.GetNamespace(),
-		"kind":        patched.GetKind(),
-		"api_version": patched.GetAPIVersion(),
-		"message":     message,
-		"unchanged":   unchanged,
-	}, nil
+	return s.dynamicCtx(ctx).Resource(plan.gvr).Patch(ctx, name, plan.patchType, plan.patchData, options)
 }
 
 // resolveCreateNamespace 는 Create-from-YAML 시점의 namespace 결정 규칙을 캡슐화.

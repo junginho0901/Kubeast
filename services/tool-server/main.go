@@ -322,7 +322,7 @@ func buildToolRegistry() map[string]ToolDefinition {
 	})
 	register(ToolDefinition{
 		Name:        "gitops_status",
-		Description: "Argo CD Applications in this cluster: sync, health, last operation, error conditions, out-of-sync resources",
+		Description: "GitOps status in this cluster: Argo CD Applications (sync, health, last operation, error conditions, out-of-sync resources), Flux objects or Argo Rollouts (tool)",
 		Handler:     handleGitopsStatus,
 	})
 	register(ToolDefinition{

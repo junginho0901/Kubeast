@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"regexp"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +21,10 @@ import (
 
 // ErrNotConfigured is a search on a cluster with no log store.
 var ErrNotConfigured = errors.New("log search is not configured for this cluster")
+
+// ErrNamesUnreadable is a read refused because the cluster's settings, which may hold its own label names, could not
+// be read: it is not read with the installation's names instead.
+var ErrNamesUnreadable = errors.New("the cluster's settings could not be read or its client could not be made")
 
 // Searcher runs searches for the configured clusters and keeps the per-user
 // rate limit (per k8s-service replica).
@@ -34,6 +42,9 @@ type Searcher struct {
 	// deployment-wide one.
 	OwnStore         func(ctx context.Context, id string) *Store
 	OwnStoreClusters func(ctx context.Context) []string
+	// OwnStores lists every log store a cluster registered, by name (nil = the cluster has none). When it is set and
+	// the cluster has stores, they answer before OwnStore does: a read names one with WithSource, else the default.
+	OwnStores func(ctx context.Context, id string) []NamedStore
 
 	// ProxyClient and ProxyAllowed read a store that is a Service in its
 	// cluster (Store.Service) through that cluster's API server as the person
@@ -42,6 +53,17 @@ type Searcher struct {
 	// Service store is not read without both.
 	ProxyClient  func(ctx context.Context) (host string, client *http.Client, err error)
 	ProxyAllowed func(ctx context.Context, namespace, name string) (bool, error)
+
+	// Names returns the log label names cluster id's reads use in place of the install's (nil = the install's); they
+	// apply to every store of the cluster of the kind they name. nil = no cluster has any.
+	Names func(ctx context.Context, id string) *cluster.LogNames
+	// NamesUnreadable says cluster id's settings could not be read, so whether it has names is not known: its reads
+	// are refused (ErrNamesUnreadable). nil = never.
+	NamesUnreadable func(ctx context.Context, id string) bool
+	// SharedRefusal says why a read of cluster id's store at an address (the install's or a registered one) is refused:
+	// the store is read by other clusters and this read names no cluster in it (no value, or no label to carry it);
+	// nil error = read it. The hook itself nil = never.
+	SharedRefusal func(ctx context.Context, id string, store Store) error
 
 	// Clusters lists every registered cluster: with Config.Service each of
 	// them that names no store of its own has log search in that Service.
@@ -53,7 +75,11 @@ type Searcher struct {
 	mu    sync.Mutex
 	users map[string]*rate.Limiter
 
-	placesMu  sync.Mutex
+	placesMu sync.Mutex
+
+	// collided are the names already warned about (cluster and names), so a read logs them once per process.
+	collided sync.Map
+
 	places    map[string]*limits.Slots // cluster ID → its reads through the API server
 	urlPlaces map[string]*limits.Slots // store URL → its reads, with URLConcurrency
 }
@@ -87,10 +113,98 @@ func (s *Searcher) Kind(ctx context.Context, id string) string {
 
 // ConfigOf is the configuration cluster id's store is read with: its kind's label names.
 func (s *Searcher) ConfigOf(ctx context.Context, id string) Config {
-	if s.Kind(ctx, id) == cluster.LogStoreKindVictoriaLogs {
+	if store, _, ok := s.resolve(ctx, id); ok {
+		return s.cfgOf(store)
+	}
+	if s.cfg.Backend == cluster.LogStoreKindVictoriaLogs {
 		return s.vl.cfg
 	}
 	return s.lcfg
+}
+
+// cfgOf is the configuration a read of store is made with: its kind's, with the cluster's own label names when it has
+// them (resolve set them). Without names it is the shared value itself.
+func (s *Searcher) cfgOf(store Store) Config {
+	c := s.lcfg
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		c = s.vl.cfg
+	}
+	if store.labels != nil {
+		c.Labels = *store.labels
+	}
+	return c
+}
+
+// lokiOf is the reader of a Loki store with the cluster's label names: the shared one without names, else a copy of it
+// (the HTTP clients are shared) whose configuration has them.
+func (s *Searcher) lokiOf(store Store) *loki {
+	if store.labels == nil {
+		return s.store
+	}
+	l := *s.store
+	l.cfg.Labels = *store.labels
+	return &l
+}
+
+// vlOf is lokiOf for a VictoriaLogs store.
+func (s *Searcher) vlOf(store Store) *vlogs {
+	if store.labels == nil {
+		return s.vl
+	}
+	v := *s.vl
+	v.cfg.Labels = *store.labels
+	inner := *v.l
+	inner.cfg.Labels = *store.labels
+	v.l = &inner
+	return &v
+}
+
+// namesFor is the label names cluster id's reads of a store of kind use when they are not the install's: nil without
+// names for that kind, or when they are the install's.
+func (s *Searcher) namesFor(ctx context.Context, id, kind string) *Labels {
+	if s.Names == nil {
+		return nil
+	}
+	names := s.Names(ctx, id)
+	if names == nil || names.Kind != kind {
+		return nil
+	}
+	base := s.lcfg
+	if kind == cluster.LogStoreKindVictoriaLogs {
+		base = s.vl.cfg
+	}
+	if why := base.namesCollide(names); why != "" {
+		inMetadata := "unset"
+		if names.PodInMetadata != nil {
+			inMetadata = strconv.FormatBool(*names.PodInMetadata)
+		}
+		key := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s", id, names.Kind, names.Cluster, names.Namespace, names.Pod, names.Container, names.Service, inMetadata, why)
+		if _, seen := s.collided.LoadOrStore(key, true); !seen {
+			slog.Warn("cluster log label names not used", "cluster", id, "reason", why)
+		}
+	}
+	eff := base.withNames(names).Labels
+	if eff == base.Labels {
+		return nil
+	}
+	return &eff
+}
+
+// NamesIgnored says why the label names cluster id has saved for its log store are not the ones its reads use ("" when
+// they are, or it has none): they would make two labels one with the installation's.
+func (s *Searcher) NamesIgnored(ctx context.Context, id string) string {
+	if s.Names == nil {
+		return ""
+	}
+	names := s.Names(ctx, id)
+	if names == nil || names.Kind != s.Kind(ctx, id) {
+		return ""
+	}
+	base := s.lcfg
+	if names.Kind == cluster.LogStoreKindVictoriaLogs {
+		base = s.vl.cfg
+	}
+	return base.namesCollide(names)
 }
 
 // backendTag is the kind a read's answer names: only where the cluster's store is VictoriaLogs or the deployment's default is.
@@ -116,15 +230,68 @@ func (s *Searcher) resolve(ctx context.Context, id string) (Store, string, bool)
 	if ok && store.Kind == "" {
 		store.Kind = s.cfg.Backend
 	}
+	if ok {
+		store.labels = s.namesFor(ctx, id, store.Kind)
+	}
 	return store, value, ok
 }
 
+// readStore is resolve for a read: a cluster whose settings could not be read (NamesUnreadable) is refused, not read
+// by the installation's names; a cluster with no store is ErrNotConfigured.
+func (s *Searcher) readStore(ctx context.Context, id string) (Store, string, error) {
+	if s.NamesUnreadable != nil && s.NamesUnreadable(ctx, id) {
+		return Store{}, "", ErrNamesUnreadable
+	}
+	store, value, ok := s.resolve(ctx, id)
+	if !ok {
+		return Store{}, "", ErrNotConfigured
+	}
+	// A store at an address (the install's or a registered one) is asked about when this cluster's reads of it carry no
+	// cluster matcher: no value, or no label name to put it in (the install's, or the cluster's own names).
+	if s.SharedRefusal != nil && store.URL != "" && store.Service == nil {
+		if named := value != "" && s.cfgOf(store).Labels.Cluster != ""; !named {
+			if err := s.SharedRefusal(ctx, id, store); err != nil {
+				return Store{}, "", err
+			}
+		}
+	}
+	return store, value, nil
+}
+
 func (s *Searcher) pick(ctx context.Context, id string) (Store, string, bool) {
-	if s.OwnStore != nil {
+	var own []NamedStore
+	if s.OwnStores != nil {
+		own = s.OwnStores(ctx, id)
+	}
+	if sourceOf(ctx) == cluster.InstallStoreName {
+		return s.installStore(id)
+	}
+	if len(own) > 0 {
+		if n, ok, _ := s.pickOwn(ctx, own, s.installOf(id)); ok {
+			return s.readsOf(id, n.Store), n.Store.ClusterLabel, true
+		}
+		if sourceOf(ctx) != "" {
+			return Store{}, "", false
+		}
+	} else if s.OwnStore != nil {
 		if own := s.OwnStore(ctx, id); own != nil {
 			return s.readsOf(id, *own), own.ClusterLabel, true
 		}
 	}
+	if store, value, ok := s.installStore(id); ok {
+		return store, value, true
+	}
+	return Store{}, "", false
+}
+
+// installOf reports whether the install-wide store (the chart's) reads cluster id's logs.
+func (s *Searcher) installOf(id string) bool {
+	_, _, ok := s.installStore(id)
+	return ok
+}
+
+// installStore is the chart's store for cluster id: its URL for the clusters it lists, else its Service.
+func (s *Searcher) installStore(id string) (Store, string, bool) {
 	if value, ok := s.cfg.Clusters[id]; ok && s.cfg.URL != "" {
 		return s.readsOf(id, s.cfg.global()), value, true
 	}
@@ -227,17 +394,17 @@ func (s *Searcher) Allow(user string) bool {
 
 // Search runs a normalized request on its cluster's streams.
 func (s *Searcher) Search(ctx context.Context, req Request) (Result, error) {
-	store, value, ok := s.resolve(ctx, req.Cluster)
-	if !ok {
-		return Result{}, ErrNotConfigured
+	store, value, err := s.readStore(ctx, req.Cluster)
+	if err != nil {
+		return Result{}, err
 	}
 	if store.Kind == cluster.LogStoreKindVictoriaLogs {
-		res, err := s.vl.search(ctx, req, store, value)
+		res, err := s.vlOf(store).search(ctx, req, store, value)
 		res.HiddenNamespace = req.HiddenNamespace
 		res.Backend = s.backendTag(store.Kind)
 		return res, err
 	}
-	res, err := s.store.search(ctx, req, store, value)
+	res, err := s.lokiOf(store).search(ctx, req, store, value)
 	res.HiddenNamespace = req.HiddenNamespace
 	res.Backend = s.backendTag(store.Kind)
 	return res, err
@@ -257,28 +424,43 @@ type QueryRequest struct {
 	// without it one is refused with ErrNotLogQuery.
 	Metric bool
 	Step   time.Duration
+	// Sources asks a Loki for categorized labels, so each line gives the answer its FieldSources.
+	Sources bool
+	// Instant, with Metric, reads a metric query at End alone (/loki/api/v1/query, Result.ResultType "vector"); a
+	// log query is refused (ErrNotMetricQuery, or the store's 400).
+	Instant bool
 	// HiddenNamespace is left out of a query across namespaces.
 	HiddenNamespace string
+	// Namespaces, with Namespace empty: the query reads these namespaces only (a grant limited to them, scopeIn).
+	Namespaces []string
 }
 
 // Query adds the matchers of a structured search (scope) to every stream
 // selector of req.Query, then runs it. The query actually sent comes back as
 // Result.EffectiveQuery.
 func (s *Searcher) Query(ctx context.Context, req QueryRequest) (Result, error) {
-	store, value, ok := s.resolve(ctx, req.Cluster)
-	if !ok {
-		return Result{}, ErrNotConfigured
-	}
-	if store.Kind == cluster.LogStoreKindVictoriaLogs {
-		res, err := s.vl.query(ctx, req, store, value)
-		res.Backend = s.backendTag(store.Kind)
-		return res, err
-	}
-	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
+	store, value, err := s.readStore(ctx, req.Cluster)
 	if err != nil {
 		return Result{}, err
 	}
-	res, err := s.store.rangeQuery(ctx, store, effective, req.Start, req.End, req.Limit, req.Forward, req.Step, req.Metric)
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		res, err := s.vlOf(store).query(ctx, req, store, value)
+		res.Backend = s.backendTag(store.Kind)
+		return res, err
+	}
+	effective, err := InjectMatchers(req.Query, s.cfgOf(store).scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace))
+	if err != nil {
+		return Result{}, err
+	}
+	if err := checkRanges(effective, s.cfg.MaxRangeSelector); err != nil {
+		return Result{}, err
+	}
+	var res Result
+	if req.Metric && req.Instant {
+		res, err = s.lokiOf(store).instantQuery(ctx, store, effective, req.End, req.Limit)
+	} else {
+		res, err = s.lokiOf(store).rangeQuery(ctx, store, effective, req.Start, req.End, req.Limit, req.Forward, req.Step, req.Metric, req.Sources)
+	}
 	res.EffectiveQuery = effective
 	res.Backend = s.backendTag(store.Kind)
 	return res, err
@@ -306,6 +488,35 @@ func (c Config) scope(value, namespace, hidden string) []Matcher {
 	return m
 }
 
+// scopeIn is scope for a read of the namespaces of a grant limited to them (the dashboards' query pool, decision
+// D-2): with namespace empty and namespaces given, the namespace label's matcher is = for one and =~ "a|b" for more —
+// Loki anchors a regex matcher at both ends and each name is quoted, so it matches exactly those — kept with the
+// query's own matchers on that label (AND), as every injected matcher is. Otherwise it is scope.
+func (c Config) scopeIn(value, namespace string, namespaces []string, hidden string) []Matcher {
+	if namespace != "" || len(namespaces) == 0 {
+		return c.scope(value, namespace, hidden)
+	}
+	names := append([]string(nil), namespaces...)
+	sort.Strings(names)
+	var m []Matcher
+	if c.Labels.Cluster != "" && value != "" {
+		m = append(m, Matcher{Name: c.Labels.Cluster, Value: value})
+	}
+	if len(names) == 1 {
+		m = append(m, Matcher{Name: c.Labels.Namespace, Value: names[0]})
+	} else {
+		quoted := make([]string, len(names))
+		for i, n := range names {
+			quoted[i] = regexp.QuoteMeta(n)
+		}
+		m = append(m, Matcher{Name: c.Labels.Namespace, Value: strings.Join(quoted, "|"), Regex: true})
+	}
+	if hidden != "" {
+		m = append(m, Matcher{Name: c.Labels.Namespace, Value: hidden, Not: true})
+	}
+	return m
+}
+
 // LabelsRequest asks for the label names (Label empty) or one label's values
 // on a cluster's streams (one namespace's, when Namespace is set).
 type LabelsRequest struct {
@@ -316,28 +527,30 @@ type LabelsRequest struct {
 	End       time.Time
 	// HiddenNamespace is left out of a read across namespaces.
 	HiddenNamespace string
+	// Namespaces, with Namespace empty: the read is of these namespaces' streams only (scopeIn).
+	Namespaces []string
 }
 
 // Labels lists label names or values on the streams of req's cluster and
 // namespace only: the store is asked with the same selector a structured
 // search starts from.
 func (s *Searcher) Labels(ctx context.Context, req LabelsRequest) (LabelsResult, error) {
-	store, value, ok := s.resolve(ctx, req.Cluster)
-	if !ok {
-		return LabelsResult{}, ErrNotConfigured
+	store, value, err := s.readStore(ctx, req.Cluster)
+	if err != nil {
+		return LabelsResult{}, err
 	}
 	if store.Kind == cluster.LogStoreKindVictoriaLogs {
-		if err := s.vl.cfg.CheckLabelName(req.Label); err != nil {
+		if err := s.cfgOf(store).CheckLabelName(req.Label); err != nil {
 			return LabelsResult{}, err
 		}
-		res, err := s.vl.labels(ctx, store, req, value)
+		res, err := s.vlOf(store).labels(ctx, store, req, value)
 		res.Backend = s.backendTag(store.Kind)
 		return res, err
 	}
-	if err := s.lcfg.CheckLabelName(req.Label); err != nil {
+	if err := s.cfgOf(store).CheckLabelName(req.Label); err != nil {
 		return LabelsResult{}, err
 	}
-	res, err := s.store.labels(ctx, store, req.Label, s.lcfg.LogQL(Request{Namespace: req.Namespace, HiddenNamespace: req.HiddenNamespace}, value), req.Start, req.End)
+	res, err := s.lokiOf(store).labels(ctx, store, req.Label, s.cfgOf(store).LogQL(Request{Namespace: req.Namespace, Namespaces: req.Namespaces, HiddenNamespace: req.HiddenNamespace}, value), req.Start, req.End)
 	res.Backend = s.backendTag(store.Kind)
 	return res, err
 }
@@ -353,20 +566,20 @@ func CheckLabelName(name string) error {
 // Patterns runs req.Query (a stream selector) on the store's pattern
 // ingester with the cluster and namespace matchers added.
 func (s *Searcher) Patterns(ctx context.Context, req QueryRequest) (PatternsResult, error) {
-	store, value, ok := s.resolve(ctx, req.Cluster)
-	if !ok {
-		return PatternsResult{}, ErrNotConfigured
-	}
-	if store.Kind == cluster.LogStoreKindVictoriaLogs {
-		res, err := s.vl.patterns(ctx, store, req, value)
-		res.Backend = s.backendTag(store.Kind)
-		return res, err
-	}
-	effective, err := InjectMatchers(req.Query, s.lcfg.scope(value, req.Namespace, req.HiddenNamespace))
+	store, value, err := s.readStore(ctx, req.Cluster)
 	if err != nil {
 		return PatternsResult{}, err
 	}
-	res, err := s.store.patterns(ctx, store, effective, req.Start, req.End)
+	if store.Kind == cluster.LogStoreKindVictoriaLogs {
+		res, err := s.vlOf(store).patterns(ctx, store, req, value)
+		res.Backend = s.backendTag(store.Kind)
+		return res, err
+	}
+	effective, err := InjectMatchers(req.Query, s.cfgOf(store).scopeIn(value, req.Namespace, req.Namespaces, req.HiddenNamespace))
+	if err != nil {
+		return PatternsResult{}, err
+	}
+	res, err := s.lokiOf(store).patterns(ctx, store, effective, req.Start, req.End)
 	res.EffectiveQuery = effective
 	res.Backend = s.backendTag(store.Kind)
 	return res, err
@@ -383,13 +596,21 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 		}
 	}
 	source := "global"
-	if s.OwnStore != nil && s.OwnStore(ctx, id) != nil {
+	var own []NamedStore
+	if s.OwnStores != nil {
+		own = s.OwnStores(ctx, id)
+	}
+	if len(own) > 0 {
+		if _, picked, _ := s.pickOwn(ctx, own, s.installOf(id)); picked {
+			source = "cluster"
+		}
+	} else if s.OwnStore != nil && s.OwnStore(ctx, id) != nil {
 		source = "cluster"
 	}
 	if store.Kind == cluster.LogStoreKindVictoriaLogs {
-		return s.vl.status(ctx, store, value, source)
+		return s.vlOf(store).status(ctx, store, value, source)
 	}
-	err := s.store.health(ctx, store)
+	err := s.lokiOf(store).health(ctx, store)
 	out := map[string]interface{}{
 		"available":     err == nil,
 		"source":        source,
@@ -397,7 +618,7 @@ func (s *Searcher) Status(ctx context.Context, id string) map[string]interface{}
 		"auth":          store.AuthHeader != "",
 		"tenant":        store.Tenant,
 		"cluster_label": value,
-		"label_name":    s.lcfg.Labels.Cluster,
+		"label_name":    s.cfgOf(store).Labels.Cluster,
 	}
 	if t := s.backendTag(store.Kind); t != "" {
 		out["backend"] = t

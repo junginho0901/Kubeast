@@ -1,0 +1,147 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router-dom'
+
+import CustomDropdown from '@/components/CustomDropdown'
+import { usePermission } from '@/hooks/usePermission'
+import { formatTime } from '../zoneTime'
+import { traceApi } from '../api'
+import { inputClass } from '../edit/formText'
+import { dashboardQueries } from '../queries'
+import { withTrace } from '../traces/traceParam'
+import { errorText } from '../variableState'
+import {
+  deleteFunnel, emptyStep, FUNNEL_SAVED_MAX, FUNNEL_SPSS, FUNNEL_STEPS_MAX, FUNNEL_STEPS_MIN, FUNNEL_TRACES, funnelOf, funnelQuery, savedFunnels, saveFunnel, stepProblem, type FunnelStep,
+} from './funnel'
+
+interface Props {
+  cluster: string
+  fromMs: number
+  toMs: number
+  namespace?: string
+}
+
+const ms = (v: number | null): string => (v === null ? '—' : `${Math.round(v)} ms`)
+
+/** Closed it reads nothing; a press of Run makes one trace search. */
+export default function TraceFunnel({ cluster, fromMs, toMs, namespace }: Props) {
+  const { t } = useTranslation()
+  const { search } = useLocation()
+  const [open, setOpen] = useState(false)
+  const [steps, setSteps] = useState<FunnelStep[]>(() => [emptyStep(), emptyStep()])
+  const [ran, setRan] = useState<{ steps: FunnelStep[]; run: number; fromMs: number; toMs: number } | null>(null)
+  const [name, setName] = useState('')
+  const [saved, setSaved] = useState(() => savedFunnels(window.localStorage, cluster))
+  const [saveFailed, setSaveFailed] = useState(false)
+  const problem = stepProblem(steps)
+  const read = useQuery({
+    // the key holds what the answer depends on; `run` alone counts from 1 again on a reopened screen
+    queryKey: ['dashboards', 'funnel', cluster, namespace ?? '', ran && funnelQuery(ran.steps), ran?.fromMs, ran?.toMs, ran?.run],
+    queryFn: ({ signal }) => dashboardQueries.run(() => traceApi.search(cluster, funnelQuery(ran!.steps),{ start: new Date(ran!.fromMs).toISOString(), end: new Date(ran!.toMs).toISOString(), limit: FUNNEL_TRACES, spss: FUNNEL_SPSS }, signal, undefined, namespace)),
+    enabled: !!ran,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  })
+  const limit = read.data?.limit ?? FUNNEL_TRACES
+  const funnel = ran && read.data ? funnelOf(ran.steps, read.data.traces ?? [], limit) : null
+  // a namespace filter or grant keeps the other namespaces' spans out of the search (the server adds it to every spanset)
+  const { namespacesOn } = usePermission()
+  // of a grant's namespaces the server searches those whose pod logs may be read, and its answer names them
+  const limited = namespace ? [namespace] : (read.data?.namespaces ?? namespacesOn(cluster) ?? [])
+  const unseen = (i: number) => limited.length > 0 && funnel?.rows[i]?.traces === 0
+  const set = (i: number, key: keyof FunnelStep, value: string) => setSteps((s) => s.map((step, j) => (j === i ? { ...step, [key]: value } : step)))
+  const save = () => {
+    const ok = saveFunnel(window.localStorage, cluster, name, steps)
+    setSaveFailed(!ok)
+    if (ok) setSaved(savedFunnels(window.localStorage, cluster))
+  }
+  const named = saved.find((f) => f.name === name)
+  const columns: { key: keyof FunnelStep; label: string }[] = [
+    { key: 'service', label: t('dashboards.funnel.service') },
+    { key: 'name', label: t('dashboards.funnel.name') },
+    { key: 'filter', label: t('dashboards.funnel.filter') },
+  ]
+  return (
+    <div className="flex flex-col gap-2" data-testid="trace-funnel">
+      <button type="button" className="btn-row self-start" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="trace-funnel-toggle">{t('dashboards.funnel.title')}</button>
+      {open && (
+        <>
+          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (!problem) setRan({ steps, run: (ran?.run ?? 0) + 1, fromMs, toMs }) }}>
+            <ol className="flex list-none flex-col gap-2">
+              {steps.map((step, i) => (
+                <li key={i} className="flex flex-wrap items-end gap-2" data-testid="trace-funnel-step">
+                  <span className="w-6 pb-2 text-right text-xs text-slate-400">{i + 1}</span>
+                  {columns.map((c) => (
+                    <label key={c.key} className="flex min-w-40 flex-1 flex-col gap-1 text-xs font-semibold text-ink">
+                      {c.label}
+                      <input type="text" className={inputClass} maxLength={200} value={step[c.key]} onChange={(e) => set(i, c.key, e.target.value)} data-testid={`trace-funnel-${c.key}`} />
+                    </label>
+                  ))}
+                  <button type="button" className="btn-row-danger" disabled={steps.length <= FUNNEL_STEPS_MIN} onClick={() => setSteps((s) => s.filter((_, j) => j !== i))} aria-label={t('dashboards.funnel.remove', { step: i + 1 })} data-testid="trace-funnel-remove">×</button>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="btn-row" disabled={steps.length >= FUNNEL_STEPS_MAX} onClick={() => setSteps((s) => [...s, emptyStep()])} data-testid="trace-funnel-add">{t('dashboards.funnel.add')}</button>
+              <button type="submit" className="btn btn-secondary" disabled={!!problem} data-testid="trace-funnel-run">{t('dashboards.funnel.run')}</button>
+              {problem && problem !== 'incomplete' && <span className="text-xs text-notice-text-warning" data-testid="trace-funnel-problem">{t(`dashboards.funnel.problem.${problem}`)}</span>}
+            </div>
+          </form>
+          <div className="flex flex-wrap items-center gap-2">
+            {saved.length > 0 && (
+              <CustomDropdown
+                size="sm"
+                className="w-56"
+                value={named?.name ?? ''}
+                onChange={(v) => { const f = saved.find((x) => x.name === v); if (f) { setName(f.name); setSteps(f.steps) } }}
+                options={[{ value: '', label: t('dashboards.funnel.saved') }, ...saved.map((f) => ({ value: f.name, label: f.name }))]}
+                ariaLabel={t('dashboards.funnel.saved')}
+                testId="trace-funnel-saved"
+              />
+            )}
+            <input type="text" className={`${inputClass} w-48`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('dashboards.funnel.saveName')} aria-label={t('dashboards.funnel.saveName')} data-testid="trace-funnel-save-name" />
+            <button type="button" className="btn-row" disabled={!name.trim()} onClick={save} data-testid="trace-funnel-save">{t('dashboards.funnel.save')}</button>
+            {named && <button type="button" className="btn-row-danger" onClick={() => { deleteFunnel(window.localStorage, cluster, named.name); setSaved(savedFunnels(window.localStorage, cluster)); setName('') }} data-testid="trace-funnel-delete">{t('dashboards.funnel.delete')}</button>}
+            {saveFailed && <span role="alert" className="text-xs text-notice-text-failed" data-testid="trace-funnel-save-failed">{saved.length >= FUNNEL_SAVED_MAX && !named ? t('dashboards.funnel.saveFull', { max: FUNNEL_SAVED_MAX }) : t('dashboards.funnel.saveFailed')}</span>}
+          </div>
+          {read.isFetching && <p className="text-sm text-slate-400" role="status">{t('dashboards.funnel.reading')}</p>}
+          {read.isError && <p role="alert" className="text-sm text-notice-text-failed" data-testid="trace-funnel-failed">{t('dashboards.funnel.failed', { reason: errorText(read.error) })}</p>}
+          {funnel && ran && (
+            <div className="flex flex-col gap-1" data-testid="trace-funnel-result">
+              <p className="text-xs text-slate-400" data-testid="trace-funnel-basis">{t('dashboards.funnel.basis', { sample: funnel.sample, limit })}{` ${t('dashboards.funnel.range', { from: formatTime(ran.fromMs), to: formatTime(ran.toMs) })}`}{funnel.atLimit ? ` ${t('dashboards.funnel.atLimit')}` : ''}{funnel.clipped > 0 ? ` ${t('dashboards.funnel.clipped', { traces: funnel.clipped, spss: FUNNEL_SPSS })}` : ''}</p>
+              {limited.length > 0 && <p className="text-xs text-notice-text-warning" data-testid="trace-funnel-limited">{t('dashboards.funnel.limited', { namespaces: limited.join(', ') })}</p>}
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-slate-400">
+                  <tr>
+                    <th scope="col" className="py-1 pr-3">{t('dashboards.funnel.colStep')}</th>
+                    <th scope="col" className="py-1 pr-3 text-right">{t('dashboards.funnel.colTraces')}</th>
+                    <th scope="col" className="py-1 pr-3 text-right">{t('dashboards.funnel.colShare')}</th>
+                    <th scope="col" className="py-1 pr-3 text-right">{t('dashboards.funnel.colMedian')}</th>
+                    <th scope="col" className="py-1 pr-3 text-right">p90</th>
+                    <th scope="col" className="py-1">{t(limited.length > 0 ? 'dashboards.funnel.colNotSeen' : 'dashboards.funnel.colDropped')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {funnel.rows.map((r, i) => (
+                    <tr key={i} className="border-t border-slate-700" data-testid="trace-funnel-row">
+                      <td className="py-1 pr-3 [overflow-wrap:anywhere]">{`${i + 1}. ${ran.steps[i].service} ${ran.steps[i].name}`}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{unseen(i) ? t('dashboards.funnel.unseen') : r.traces}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{!unseen(i) && i > 0 && funnel.rows[i - 1].traces > 0 ?`${Math.round((r.traces / funnel.rows[i - 1].traces) * 100)}%` : '—'}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{ms(r.medianMs)}</td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{ms(r.p90Ms)}</td>
+                      <td className="py-1">
+                        {(unseen(i + 1) ? [] : r.dropped).map((id) => <Link key={id} to={{ search: withTrace(search, id, cluster) }} className="mr-2 font-mono text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="trace-funnel-example">{id.slice(0, 8)}</Link>)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

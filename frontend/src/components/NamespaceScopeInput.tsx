@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { parseNamespaceList, sameNamespaces } from '@/utils/namespaceScope'
+import { isImeKey } from '@/utils/ime'
 
 // A grant's namespace scope, edited as text: empty = the whole cluster. The
 // list is committed on blur or Enter, only when it changed.
@@ -35,7 +36,7 @@ export default function NamespaceScopeInput({
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !isImeKey(e)) {
           e.preventDefault()
           commit()
         }

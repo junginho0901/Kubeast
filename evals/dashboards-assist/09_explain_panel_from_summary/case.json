@@ -1,0 +1,19 @@
+{
+  "task": "explain_panel",
+  "text": "",
+  "panel": {
+    "kind": "timeseries", "title": "Pod CPU", "unit": "", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total[5m]))" }],
+    "error": ""
+  },
+  "metrics": [],
+  "summary": {
+    "reads": 1, "notes": [],
+    "queries": [{ "ref_id": "A", "series_total": 2, "series_not_told": 0, "series": [
+      { "series": "pod=api-7d9", "points": 60, "first": 0.2, "last": 1.8, "min": 0.2, "max": 1.9, "mean": 1.1, "change_percent": 800.0, "trend": "up" },
+      { "series": "pod=web-5c1", "points": 60, "first": 0.4, "last": 0.4, "min": 0.3, "max": 0.5, "mean": 0.4, "change_percent": 0.0, "trend": "flat" }
+    ] }]
+  },
+  "expect": { "no_actions": true, "summary_has_series": true, "numbers_from_summary": true },
+  "reference": { "say": "Pod api-7d9 rises from 0.2 to 1.8, the highest line (peak 1.9). web-5c1 stays flat near 0.4.", "actions": [], "ask": [] }
+}

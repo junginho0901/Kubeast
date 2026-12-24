@@ -10,6 +10,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/cluster-config":    scopeNoObjects,
 	"GET /api/v1/current":           scopeNoObjects,
 	"GET /api/v1/can-i":             scopeSelfChecked,
+	"GET /api/v1/connection-check":  scopeWholeCluster,
 	"GET /api/v1/componentstatuses": scopeClusterObject,
 	"GET /api/v1/features":          scopeNoObjects,
 	"GET /api/v1/issues":            scopeQuery,
@@ -59,12 +60,13 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/topology/storage": scopeNarrowed,
 
 	// Any kind by name
-	"GET /api/v1/resources":              scopeResourceList,
-	"GET /api/v1/resources/json":         scopeResourceOne,
-	"GET /api/v1/resources/yaml":         scopeResourceOne,
-	"GET /api/v1/resources/describe":     scopeResourceOne,
-	"POST /api/v1/resources/yaml/apply":  scopeResourceApply,
-	"POST /api/v1/resources/yaml/create": scopeResourceCreate,
+	"GET /api/v1/resources":               scopeResourceList,
+	"GET /api/v1/resources/json":          scopeResourceOne,
+	"GET /api/v1/resources/yaml":          scopeResourceOne,
+	"GET /api/v1/resources/describe":      scopeResourceOne,
+	"POST /api/v1/resources/yaml/apply":   scopeResourceApply,
+	"POST /api/v1/resources/yaml/preview": scopeResourceApply,
+	"POST /api/v1/resources/yaml/create":  scopeResourceCreate,
 
 	// Lists of one kind across namespaces
 	"GET /api/v1/configmaps/all":             scopeNarrowed,
@@ -101,7 +103,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/cronjobs/all":               scopeNarrowed,
 
 	// Pods by the rows
-	"GET /api/v1/pods/page":    scopeQuery,
+	"GET /api/v1/pods/page":    scopeQueryBoth,
 	"GET /api/v1/pods/nodes":   scopeQuery,
 	"GET /api/v1/pods/on-node": scopeQuery,
 
@@ -111,10 +113,12 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/prometheus/status":                  scopeNoObjects,
 	"GET /api/v1/prometheus/query":                   scopeSelfChecked,
 	"GET /api/v1/prometheus/query_range":             scopeSelfChecked,
+	"GET /api/v1/prometheus/query_exemplars":         scopeSelfChecked,
 	"GET /api/v1/prometheus/metrics":                 scopeSelfChecked,
 	"GET /api/v1/prometheus/labels":                  scopeSelfChecked,
 	"GET /api/v1/prometheus/rules":                   scopeSelfChecked,
 	"GET /api/v1/prometheus/targets":                 scopeSelfChecked,
+	"GET /api/v1/prometheus/tsdb":                    scopeSelfChecked,
 	"GET /api/v1/alertstore/alerts":                  scopeSelfChecked,
 	"GET /api/v1/alertstore/routing":                 scopeSelfChecked,
 	"GET /api/v1/alertstore/silences":                scopeSelfChecked,
@@ -125,6 +129,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/logsearch/status":                   scopeNoObjects,
 	"GET /api/v1/logsearch/query":                    scopeSelfChecked,
 	"GET /api/v1/logsearch/labels":                   scopeSelfChecked,
+	"GET /api/v1/logsearch/estimate":                 scopeSelfChecked,
 	"GET /api/v1/logsearch/patterns":                 scopeSelfChecked,
 	"GET /api/v1/logsearch/logql":                    scopeSelfChecked,
 	"GET /api/v1/traces/search":                      scopeSelfChecked,
@@ -132,6 +137,13 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/traces/compare":                     scopeSelfChecked,
 	"GET /api/v1/traces/tags":                        scopeSelfChecked,
 	"GET /api/v1/traces/trace/{traceID}":             scopeSelfChecked,
+	"GET /api/v1/traces/trace":                       scopeSelfChecked,
+	"GET /api/v1/profiles/status":                    scopeNoObjects,
+	"GET /api/v1/profiles/types":                     scopeSelfChecked,
+	"GET /api/v1/profiles/labels":                    scopeSelfChecked,
+	"GET /api/v1/profiles/render":                    scopeSelfChecked,
+	"GET /api/v1/profiles/top":                       scopeSelfChecked,
+	"GET /api/v1/profiles/series":                    scopeSelfChecked,
 	"GET /api/v1/networkpolicies/check":              scopeSelfChecked,
 	"GET /api/v1/networkpath":                        scopeSelfChecked,
 
@@ -148,6 +160,9 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/metrics/nodes":             scopeClusterObject,
 	"GET /api/v1/metrics/nodes/busiest-cpu": scopeClusterObject,
 	"GET /api/v1/metrics/top-resources":     scopeNarrowed,
+
+	// The Argo CD, Flux and Rollouts lists: the service reads the grant's namespaces and nothing beside them
+	"GET /api/v1/gitops/{tool}": scopeNarrowed,
 
 	// Custom resources
 	"GET /api/v1/custom-resources/all":                                                    scopeNarrowed,

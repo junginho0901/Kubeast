@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -55,12 +56,12 @@ type v2Res struct {
 }
 
 func (r *v2Res) marshal() ([]byte, error) {
-	return json.MarshalIndent(map[string]any{
+	return marshalIndentPlain(map[string]any{
 		"apiVersion": r.apiVersion,
 		"kind":       "Dashboard",
 		"metadata":   map[string]string{"name": r.name},
 		"spec":       r.spec,
-	}, "", "  ")
+	})
 }
 
 // v2Resource is the v2 resource of d: its v2 file, or its classic export
@@ -76,7 +77,7 @@ func v2Resource(d *model.Dashboard, inlineLibrary bool) (*v2Res, *ExportReport, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("the source v2 file no longer imports: %w", err)
 	}
-	if !sameModel(d, again) {
+	if !unchangedSince(d, again) {
 		return patchedV2(d, again, d.Source.Raw)
 	}
 	var root struct {
@@ -168,6 +169,12 @@ func convertedV2(d *model.Dashboard, inlineLibrary bool) (*v2Res, *ExportReport,
 	if err != nil {
 		return nil, nil, err
 	}
+	for _, qs := range questionChips(d) {
+		if len(qs) > 0 {
+			rep.Adjusted = append(rep.Adjusted, Finding{Path: "spec.questions", Reason: "a v2 file has no place for question chips, so they stay in the console"})
+			break
+		}
+	}
 	ds := exportDataSources(d)
 	spec, err := ConvertV2(classic, ds)
 	if err != nil {
@@ -223,4 +230,36 @@ func sameModel(a, b *model.Dashboard) bool {
 	ab, err1 := json.Marshal(ac)
 	bb, err2 := json.Marshal(bc)
 	return err1 == nil && err2 == nil && string(ab) == string(bb)
+}
+
+// unchangedSince says whether d is what its import gave (imported), as an export writes it: the metadata only Kubeast
+// keeps (id, version, folder, scope, name) left out, and the kept values compared by content, since a stored dashboard
+// comes back from the database with the keys of each JSON object in the database's order.
+func unchangedSince(d, imported *model.Dashboard) bool {
+	ac, bc := *d, *imported
+	for _, c := range []*model.Dashboard{&ac, &bc} {
+		c.Source = nil
+		c.Metadata.ID, c.Metadata.Version, c.Metadata.Folder, c.Metadata.Name = "", 0, "", ""
+		c.Metadata.Scope = model.Scope{}
+	}
+	return sameJSON(ac, bc)
+}
+
+// sameJSON says whether a and b are the same JSON value: objects compared key by key whatever the order of their keys,
+// numbers by their text.
+func sameJSON(a, b any) bool {
+	av, err1 := jsonValue(a)
+	bv, err2 := jsonValue(b)
+	return err1 == nil && err2 == nil && reflect.DeepEqual(av, bv)
+}
+
+func jsonValue(v any) (any, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var out any
+	return out, dec.Decode(&out)
 }

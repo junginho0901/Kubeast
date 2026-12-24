@@ -13,7 +13,7 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 - 어떻게 확인하는지
 - 예시
 
-예시 파일은 [`deploy/examples/target-cluster/`](../../deploy/examples/target-cluster/)에 있습니다.
+예시 파일은 [`deploy/examples/target-cluster/`](../../deploy/examples/target-cluster/)에 있습니다. [Target stack](target-stack.md)은 이 예시를 Kubeast가 가장 잘 읽는 도구 한 벌로 묶고, 클러스터를 등록하는 방법은 [설치와 첫 설정](getting-started.md#connect-your-cluster-세-가지-방법)에 있습니다.
 
 "대상 클러스터"는 Kubeast가 관리하는 클러스터이며, 여기에는 Kubeast가 설치된 클러스터 자신도 포함됩니다. Kubeast를 설치할 클러스터의 조건은 §15에서 확인하세요.
 
@@ -33,6 +33,8 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 | 노드 셸 | privileged 모드 파드 허용과 이미지 — §9 | `nodeShell.enabled`(끔) | 파드 생성 실패 |
 | 컨테이너 안 로그 파일 | 이미지 안의 `ls`·`tail`, exec 권한 — §10 | `features.logFiles.enabled`(끔) | 422 "볼 수 없음" |
 | 로그 검색 | 로그를 Loki로 보내는 수집기, `pods/log` 읽기 권한. Loki Service를 API 서버를 거쳐 조회할 때는 해당 `services/proxy`의 `get` 권한도 필요 — §14 | `features.logSearch.enabled`(끔) | 검색이 보이지 않고 API는 404 |
+| 대시보드 모듈(패널, 변수, Explore) | PromQL에는 Prometheus와 지표 수집기 — §3, LogQL에는 로그 저장소와 `pods/log` 읽기 권한 — §14. `modules.dashboards.queryPool.namespaceScope`를 켜면 객체의 네임스페이스를 담은 네임스페이스 라벨 — §3 "네임스페이스 라벨". 패널은 콘솔의 그래프와 로그 검색처럼 여는 사람으로 읽으며, 클러스터에서 더 읽는 것은 없음 | `modules.dashboards.enabled`(끔) | 패널이 이 클러스터에 읽을 Prometheus가 없다고, 또는 읽기가 실패하거나 거절된 까닭을 알림 |
+| 대시보드의 exemplar 점(질의의 Exemplars) | `--enable-feature=exemplar-storage`로 띄운 Prometheus, trace ID를 단 exemplar를 내는 앱이나 수집기, OpenMetrics 형식 수집 또는 exemplar를 싣는 remote write — §3 "Exemplar". 패널의 다른 읽기처럼 그 사람으로 읽음 | `modules.dashboards.signalLinks` 모드가 off가 아니고 `kinds.exemplarToTrace`가 false가 아님(끔) | 패널이 점을 그리지 않음. 질의 보기에서 읽지 않은 까닭을 알림. API가 없는 저장소(VictoriaMetrics)는 읽지 못했다는 안내 |
 | AI 알림 읽기 | 알림에 클러스터 레이블(기본 `cluster`)을 붙이는 Alertmanager 또는 Grafana 알림 — §14 끝 | `features.alertStore.enabled`(끔) | `alerts_list` 도구가 빠지고 API는 404 |
 | AI 트레이스 읽기 | 스팬을 Tempo · Jaeger · VictoriaTraces로 보내는 수집기(리소스 속성 `k8s.cluster.name`·`k8s.namespace.name`), `pods/log` 읽기 권한 — §14 끝 | `features.traceStore.enabled`(끔) | `traces_*` 도구가 빠지고 API는 404 |
 | 위생·업그레이드 점검의 폐기 API 항목 | API 서버 `/metrics` 읽기 권한 — §11 | `features.hygiene.enabled`(켬) | 폐기 API 항목만 "수집 실패"로 표시 |
@@ -62,6 +64,9 @@ Kubeast는 로그인한 사람의 신원으로(impersonation) 클러스터에 �
 | 커스텀 역할 그룹 `kubeast:role:<이름>`, Namespace 범위 부여 | 커스텀 역할이나 Namespace 범위로 권한을 부여할 때 사용합니다. 목록은 리소스 종류별 `watch`로 갱신합니다. list만 허용되고 watch는 거부되면 화면을 열었을 때 읽은 값을 유지하고 상단에 안내합니다. 상세 창이 열려 있는 동안 갱신하는 대상은 워크로드·HPA의 이벤트, Node의 파드, Namespace 서랍의 그 Namespace(Namespace 한정 부여는 Namespace watch가 거절되므로 빼고), 파드 RBAC 탭의 바인딩과 역할, CRD나 고른 Kind의 커스텀 리소스입니다. 커스텀 리소스는 항목 하나짜리 `list` 뒤에 `watch`하며 객체 자체는 브라우저로 보내지 않습니다 | `auth.impersonation.customRoles` → `templates/impersonation-custom-roles.yaml` |
 | Read의 Prometheus·OpenCost·Loki 프록시 GET | Read 역할이 비용과 그래프를 볼 때, Loki Service에서 로그를 검색할 때(§14) | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
 | Admin의 `nodes/proxy` get — AI 도구 `nodes_stats_summary`·`nodes_log` | API 서버 프록시를 거쳐 노드의 kubelet stats summary를 읽고 로그를 질의할 때 필요합니다. `kubeast:admin`(cluster-admin)에는 이미 들어 있고, 커스텀 역할로 Admin 도구를 쓰려면 역할에 `admin.nodes.read`를, 역할 그룹에 `nodes` get + `nodes/proxy` get을 넣어야 합니다. `nodes_log`에는 kubelet 설정 `enableSystemLogHandler: true` + `enableSystemLogQuery: true`(NodeLogQuery, 1.36 GA)도 필요하며, 꺼져 있으면 도구가 unavailable을 반환합니다. kind는 기본값에서 query가 꺼져 있습니다 | 차트 `impersonation-rbac`(cluster-admin) · kubelet 설정 |
+| `pods/ephemeralcontainers`의 `patch`와 `pods/attach`의 `create` | Pod 드로어의 **Debug**가 사람 자격으로 파드에 컨테이너를 더한 뒤 attach로 셸을 엽니다(둘째 권한이 없으면 아무것도 더하지 않습니다)([Debug 컨테이너](features.md#debug-컨테이너)). Kubeast 키는 `resource.pod.debug`입니다. 기본 `edit` 역할에는 없고(cluster-admin에는 있음) 디버그해야 할 그룹의 역할에 따로 묶어야 합니다. 없으면 창이 클러스터의 말 그대로 무엇이 없는지 보여 줍니다 | 클러스터 자체의 RBAC |
+| `pods/eviction`의 `create` | Pod 드로어와 Cluster View의 **Evict**는 사람 자격으로 eviction을 보냅니다([Pod 지우기](features.md#pod-지우기-delete-evict-force-delete)). 허용하지 않는 클러스터는 403으로 답하고, Evict만 클러스터의 말과 함께 닫히며 Delete는 그대로 됩니다. Kubeast 키는 `resource.pod.delete`입니다. Kubernetes 기본 `edit` 역할에 들어 있고 차트가 Write 그룹 `kubeast:operator`를 `edit`에 묶으므로, 사용자 정의 역할만 이 규칙을 더해야 합니다 | 클러스터 자체의 RBAC (Kubeast의 `kubeast:operator` 그룹은 기본 `edit`에 묶임) |
+| `pods/attach`의 `create` | Pod 드로어의 **Attach**는 사람 자격으로 떠 있는 프로그램의 터미널에 붙습니다([Attach](features.md#attach-떠-있는-프로그램의-터미널)). Kubeast 키는 `resource.pod.exec`입니다. 기본 `edit` 역할에 있습니다 | 클러스터 자체의 RBAC (Kubeast의 `kubeast:operator` 그룹은 기본 `edit`에 묶임) |
 | 로그 파일 Namespace의 `pods/exec` | 로그 파일 보기를 켤 때(§10) | `features.logFiles` → `templates/logfiles-rbac.yaml` |
 | 알림 조사 신원 `kubeast:investigator` — impersonate 허용 + 읽기 전용 ClusterRole(get·list·watch, Secret·exec·프록시·쓰기 없음) | 알림 → AI 조사를 켤 때 필요합니다. Kubeast는 사람 대신 이 신원으로 읽기 도구를 실행합니다. 조사에서 CRD(Kyverno PolicyReport·Argo Rollout 등)도 읽어야 하면 `features.alertInvestigation.extraRules`에 읽기 규칙을 추가합니다. get·list·watch 외의 동사, `apiGroups "*"`, Secret·exec·프록시·토큰은 렌더 단계에서 거부합니다 | `features.alertInvestigation` → `templates/impersonation-investigator.yaml`(impersonation이 꺼져 있으면 렌더 실패) |
 | FlowSchema `kubeast-cache`와 `kubeast`(API Priority and Fairness, Kubernetes 1.29 이상) | 클러스터 API 서버가 Kubeast의 요청을 다른 사용자의 요청 사이 어디에 두는지. 없으면 클러스터 자체 FlowSchema가 사람의 요청과 `kubeast:cache`의 요청을 `global-default` 수준에 둡니다. API 서버 기본 한도에서 자리는 약 49개이고, 목록 하나는 그 네임스페이스에 객체가 몇 개 없어도 자리 8개까지로 세며, 거기서 15초 기다린 요청은 429를 받습니다(client-go는 `Retry-After` 뒤에 읽기를 다시 보냄). 있으면 모두를 위해 한 번 읽는 `kubeast:cache`는 기본으로 파드 서비스 계정의 수준인 `workload-low`(자리 약 245개)로 가고 네임스페이스마다 흐름 하나입니다. 사람은 `priorityLevel`이 다른 수준을 적지 않으면 `global-default`에 남고 `flow_schema="kubeast"`로 따로 셉니다. 클러스터에 있는 수준을 적으세요. API 서버는 없는 수준을 가리키는 FlowSchema를 무시합니다. 만들려면 `flowschemas.flowcontrol.apiserver.k8s.io`의 `create`가 필요합니다. 확인: `kubectl get flowschema kubeast-cache kubeast -o jsonpath='{range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Dangling")].status}{"\n"}{end}'`(`False`면 수준이 있음), 그다음 `kubectl get --raw /metrics \| grep 'flow_schema="kubeast'`. 값을 끄거나 앞 버전으로 되돌린 뒤 클러스터에서 떼어 내려면 `kubectl delete flowschema kubeast-cache kubeast`입니다. 설치 클러스터의 것은 `helm upgrade`나 `helm rollback`이 지웁니다 | `multicluster.flowSchemas`(끔) → `templates/flowschemas.yaml`(`auth.impersonation.enabled`가 꺼져 있으면 렌더가 멈춤) |
@@ -76,7 +81,8 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
 
 사용자 없이 보내는 요청. Kubeast가 직접 수행하는 읽기 작업은 클러스터 감사 로그에 Kubeast 신원으로 기록됩니다.
 
-- `Impersonate-User` 헤더 없이 서버 버전과 상태를 확인하고 API 디스커버리를 조회합니다. 디스커버리는 클러스터마다 한 번 조회해 모든 사용자가 함께 씁니다. 대상은 `/version`, `/api`, `/apis`, `/api/v1`, `/apis/<group>/<version>`의 `GET`입니다. 클러스터 서버 URL에 경로가 있으면 그 뒤에 붙입니다. 별도로 연결을 확인할 때(클러스터 등록, 새 kubeconfig, 연결 테스트)는 UID를 얻으려고 자격 증명 자체의 권한으로 `kube-system` Namespace를 읽습니다(§1).
+- `Impersonate-User` 헤더 없이 서버 버전과 상태를 확인하고 API 디스커버리를 조회합니다. 디스커버리는 클러스터마다 한 번 조회해 모든 사용자가 함께 씁니다. 대상은 `/version`, `/api`, `/apis`, `/api/v1`, `/apis/<group>/<version>`의 `GET`입니다. 클러스터 서버 URL에 경로가 있으면 그 뒤에 붙입니다. 별도로 연결을 확인할 때(클러스터 등록, 새 kubeconfig, 연결 테스트)는 UID를 얻으려고 자격 증명 자체의 권한으로 `kube-system` Namespace를 읽습니다(§1). 점검 화면(Admin → Clusters → Check)도 같은 Namespace를 읽고 `SelfSubjectReview`를 한 번 보내 자격 증명이 누구인지 클러스터에 묻습니다. 역시 자격 증명 자체의 권한이며 클러스터의 상태는 바꾸지 않습니다.
+- Admin → Clusters → Check를 연 관리자의 신원으로: Read · Write · Admin 그룹, `kubeast:cache`, 자격 증명이 무엇을 할 수 있는지 묻는 `SubjectAccessReview`(효과가 없는 질문이며, `subjectaccessreviews`의 `create`가 필요한데 `kubeast:admin`의 cluster-admin에 있습니다), 저장소 Service 네임스페이스의 `kubeast:viewer-proxy` Role과 FlowSchema 읽기, 그리고 Prometheus · OpenCost · Loki · Tempo를 각 화면이 읽는 것과 같은 방식으로 읽습니다.
 - 고정 신원 `kubeast:cache`는 §1의 `view` 권한으로 다음을 읽습니다.
   - 개요 informer에 쓰는 데이터와 목록을 볼 수 있는 사용자들이 공유하는 데이터입니다. 공유 대상은 객체 이벤트, 타임라인과 이벤트 API의 네임스페이스 또는 클러스터 전체 이벤트, 타임라인 롤아웃의 Deployment · ReplicaSet · ControllerRevision, 노드의 파드입니다.
   - Kubeast가 실행 중인 클러스터를 식별할 때는 `kube-system` UID를 읽습니다. `metrics.k8s.io` 그룹을 확인하거나 Prometheus·OpenCost Service를 찾을 때도 같은 신원을 사용합니다.
@@ -85,7 +91,7 @@ Kubeast는 이메일 주소의 소유자를 확인할 수 없습니다. `admin.u
 - `features.sharedWatch.namespaced`(alpha, 기본 꺼짐)까지 켜면 네임스페이스 범위 리소스의 실시간 목록도 공유합니다. 사용자가 목록을 열어 둔 동안 `kubeast:cache` 신원으로 항목 하나짜리 목록을 읽고 watch를 엽니다. watch 하나를 공유하는 단위는 종류 · 네임스페이스 · k8s-service 파드입니다. 모든 네임스페이스를 조회하는 목록은 클러스터 전체를 범위로 삼습니다.
   - 읽기 권한은 `view`와 `kubeast:cluster-reader`에서 받습니다. endpointslices, resourceclaims, resourceclaimtemplates는 예외로, 클러스터의 `view`에 포함된 종류만 읽습니다.
   - 공유 신원으로 읽을 수 없는 종류는 해당 범위에서 사용자별 watch를 열고 5분 뒤에 공유를 다시 시도합니다. 사용자의 `list` · `watch` 권한은 사용자 본인으로 확인합니다. 조회 범위는 목록과 같습니다(지정한 네임스페이스 또는 모든 네임스페이스). 개인 watch에 필요한 기존 권한이면 충분합니다.
-- `features.sharedWatch.listReads`(alpha, 기본 꺼짐)까지 켜면 실시간 목록이 watch를 공유하는 종류는 전체 목록 조회도 `kubeast:cache`로 공유합니다. 여러 사용자가 동시에 요청한 같은 목록을 k8s-service 파드마다 한 번 읽습니다. 화면에서 지정한 네임스페이스나 클러스터 전체를 해당 watch와 같은 권한으로 조회합니다. 공유 계정이 읽을 수 없는 목록은 이 기능을 껐을 때처럼 사용자별로 읽습니다. 해당 범위의 `list` 권한은 사용자 본인의 신원으로 확인하므로 개별 조회에 쓰던 권한이면 충분합니다. `features.sharedWatch.firstRows`(alpha, 기본 꺼짐)는 같은 조회를 실시간 목록의 소켓으로 보내며 대상 클러스터에 더 필요한 것은 없습니다.
+- `features.sharedWatch.listReads`(alpha, 기본 꺼짐)까지 켜면 실시간 목록이 watch를 공유하는 종류는 전체 목록 조회도 `kubeast:cache`로 공유합니다. 여러 사용자가 동시에 요청한 같은 목록을 k8s-service 파드마다 한 번 읽습니다. 화면에서 지정한 네임스페이스나 클러스터 전체를 해당 watch와 같은 권한으로 조회하며, Gateway API · DRA · VPA 종류도 같습니다(그 종류의 watch는 위에 적힌 것입니다). 공유 계정이 읽을 수 없는 목록은 이 기능을 껐을 때처럼 사용자별로 읽습니다. 해당 범위의 `list` 권한은 사용자 본인의 신원으로 확인하므로 개별 조회에 쓰던 권한이면 충분합니다. `features.sharedWatch.firstRows`(alpha, 기본 꺼짐)는 같은 조회를 실시간 목록의 소켓으로 보내며 대상 클러스터에 더 필요한 것은 없습니다.
 - 사용자 본인으로 요청을 보내는 설치(`auth.impersonation.enabled`, 기본값)에서는 각 k8s-service 파드가 권한 확인 답을 보관하는 클러스터마다 `kubeast:cache` 신원으로 RoleBinding, ClusterRoleBinding, Role, ClusterRole도 list·watch합니다. 10분 동안 쓰지 않으면 멈춥니다. 관리자가 바인딩이나 롤을 지우면 그것이 덮는 보관 답을 기본 화면과 공유 읽기 모두에서 즉시 지웁니다. `kubeast:cluster-reader` 롤은 v0.7.4부터 이 읽기를 허용합니다. `kubeast:cache`가 읽을 수 없거나 watch가 아직 따라잡지 못했으면 이전처럼 답을 최대 1분 보관하고, 공유 첫 행은 보내지 않으며(각 사용자의 본인 읽기가 답함), `kubeast_grant_watch_up` 게이지가 0이 되고 로그 한 줄을 남긴 뒤 5분 뒤 다시 시도합니다. 이 객체 밖에서 준 권한(인가 웹훅, Node authorizer)은 보관한 답이 유지되는 동안(최대 1분) 반영되며, 클러스터가 자체 웹훅 답을 더 오래 보관할 수 있습니다(kube-apiserver 기본 5분). 확인은 `kubectl --context <cluster> auth can-i watch rolebindings -A --as=kubeast:cache --as-group=kubeast:viewer`로 하고(`yes`여야 함) `clusterrolebindings`, `roles`, `clusterroles`도 같게 합니다. v0.7.4 이전의 `impersonation-rbac.yaml`을 넣은 대상 클러스터는 파일을 다시 넣어야 합니다.
 
 나머지 요청에는 로그인한 사용자의 신원이 필요합니다. 신원을 확인할 수 없으면 요청을 보내지 않으며 kubectl 도구도 실행하지 않습니다.
@@ -132,10 +138,14 @@ scripts/render-target-rbac.sh -f values.yaml -f cluster-b-values.yaml | kubectl 
 # OCI 차트로 설치했다면: KUBEAST_CHART=oci://<레지스트리>/kubeast scripts/render-target-rbac.sh --version <버전> -f ...
 ```
 
+**credential(`credential.yaml`)**: 위 RBAC는 Kubeast의 신원이 무엇을 할 수 있는지를 정하고, credential은 IAM 대신 토큰 kubeconfig로 등록할 때 그 신원 자체입니다. `kube-system`과 클러스터 범위의 객체 넷입니다: ServiceAccount `kubeast`, Secret `kubeast-token`(type `kubernetes.io/service-account-token`, 적용할 때는 비어 있고 클러스터가 토큰을 채웁니다), ClusterRole `kubeast-impersonator`에 묶는 ClusterRoleBinding `kubeast-impersonator-sa`, 그리고 `auth.impersonation.customRoles`가 있으면 `kubeast-impersonator-custom-roles-sa`. 비밀 값은 없고 RBAC와 같은 차트 값으로 렌더합니다. 차트는 이것을 ConfigMap `kubeast-target-rbac`(키 `rbac.yaml`, `credential.yaml`)에 두고 auth-service가 `GET /api/v1/clusters/target-rbac`로 내줍니다. 이것이 Register cluster의 **Prepare the cluster** 패널에 나오는 글이며, 명령줄 등록은 이를 대신 적용합니다. `scripts/render-target-rbac.sh`는 RBAC만 렌더하고 credential은 렌더하지 않습니다. 토큰 kubeconfig로 손으로 등록할 때 필요합니다: RBAC와 credential을 적용하고, `kubeast-token`에서 토큰을 읽어 kubeconfig를 만드세요. 아래 access entry가 신원인 EKS와, 이미 kubeconfig가 있는 경우에는 필요 없습니다. 토큰은 만료가 없고 이 신원은 impersonate만 할 수 있지만 그 안에 `kubeast:admin`으로 행동하는 것이 들어 있으므로, 관리자 kubeconfig처럼 다루세요. Docker Compose에는 ConfigMap이 없고, 패널이 그렇게 알려 줍니다.
+
 EKS: 다음 두 가지가 필요합니다.
 
 - Kubeast 파드의 IRSA 롤이 대상 롤을 AssumeRole합니다([설치와 첫 설정 — 클러스터 연결](getting-started.md#3-로그인-후-클러스터-연결-connect-your-cluster)).
 - 대상 클러스터의 **access entry가 그 롤을 Kubernetes 그룹 `kubeast:impersonator`에 매핑**해야 합니다(`kubernetesGroups`).
+
+**노트북에서 등록 코드로**(`auth.clusterRegisterCodes.enabled`, 기본 꺼짐): Register cluster → CLI가 일회용 코드를 만들고, `kubeast-cluster-add.sh`(프런트 이미지의 정적 파일, `/downloads/kubeast-cluster-add.sh`로 나감)를 내려받아 `--url`·`--context`와, 프로세스 목록에 보이지 않도록 환경 변수 `KUBEAST_REGISTER_CODE`에 담은 코드로 실행하는 명령 한 줄을 보여 줍니다. 평문 `http://` 주소는 localhost와 127.0.0.1만 받습니다. 스크립트는 bash·kubectl·curl이 필요하고, kubeconfig의 신원이 ClusterRoleBinding을 만들 수 있어야(cluster-admin) 하며 이를 먼저 확인합니다. 바꾸기 전에 컨텍스트와 서버를 보여 주고 물어봅니다(`--yes`는 질문을 건너뛰고, `--dry-run`은 YAML만 출력하고 아무것도 적용하지 않습니다). 클러스터에 없는 Namespace의 Role과 RoleBinding은 빼고 적용하며 이름을 알려 줍니다. `--dry-run` 출력에는 그대로 들어 있습니다. 코드로 읽는 설치 글(`GET /api/v1/clusters/register-code/target-rbac`, Register cluster가 보여 주는 글)에서 이 문서의 RBAC와 자격을 적용합니다. `kube-system`의 ServiceAccount `kubeast`와 Secret `kubeast-token`(type `kubernetes.io/service-account-token`), ClusterRole `kubeast-impersonator`에 묶는 ClusterRoleBinding `kubeast-impersonator-sa`, `auth.impersonation.customRoles`가 있으면 `kubeast-impersonator-custom-roles-sa`입니다. 클러스터가 토큰을 채울 때까지 30초까지 기다린 뒤 서버 주소·CA(`--flatten`)·그 토큰으로 kubeconfig를 만들어 코드와 함께 Kubeast에 보냅니다. 토큰은 만료가 없습니다(Argo CD의 `cluster add`와 같음). 갱신하려면 Kubeast가 클러스터에 써야 하기 때문입니다. 이 신원은 impersonate만 할 수 있고 다른 권한은 없지만 `kubeast:admin`으로 행세할 수 있으므로, 다른 등록 방식에서 붙여 넣는 kubeconfig와 힘이 같습니다. kubeconfig를 받는 경로는 로그인 없이 코드만 받으므로 스크립트가 만드는 모양, 곧 CA가 있는 https 서버 하나와 토큰 사용자 하나만 받습니다. exec 플러그인(EKS)·auth provider·클라이언트 인증서·사용자 이름과 비밀번호가 든 kubeconfig는 거절하며, 그런 경우는 Register cluster에 kubeconfig를 붙여 넣으세요. 코드 하나가 받는 kubeconfig는 최대 세 번입니다(등록이 실패하면 같은 코드가 다시 받을 수 있으며, 네 번째는 410으로 거절합니다). 등록이 끝났거나 만료된 코드의 상태 조회는 상태만 답하고, Read 프록시 텍스트는 `?part=read_proxy_yaml`에만 있습니다. 클러스터 id가 `register-code`·`register-codes`·`validate`·`target-rbac`(`/api/v1/clusters` 아래 고정 경로의 이름)이 되는 표시 이름은 400으로 거절합니다. `--remove`는 설치 텍스트가 붙이는 `app.kubernetes.io/part-of=kubeast` 라벨이 있는 객체만 지우고, 같은 이름이어도 라벨이 없으면 두고 그렇다고 알립니다. 같은 클러스터를 이 방식으로 등록한 다른 Kubeast 설치도 같은 ServiceAccount·토큰·바인딩을 쓰므로 `--remove`는 그쪽 접근도 끊으며, 객체마다 `app.kubernetes.io/instance` 값을 출력합니다. 받기 세 번을 다 쓰고 실패한 코드는 `expired`로 읽히고, Read 프록시 텍스트는 코드가 끝난 뒤 최대 10분까지만 줍니다. Kubeast는 붙여 넣은 kubeconfig에 하는 검사도 하고 그 안의 서버 주소로 연결하며(kind 클러스터의 `127.0.0.1`은 Kubeast가 닿을 수 없으니 `--server <Kubeast가 닿는 주소>`를 넘기세요), 같은 관리자가 열어 둔 창이 클러스터를 등록합니다. 그 뒤 스크립트가 등록 중에 찾은 메트릭·로그·트레이스 Service의 Read 프록시 Role과 RoleBinding을 적용합니다(Admin → Clusters → Check가 보여 주는 글과 같음). `--remove`는 스크립트가 만든 것을 지우고 RBAC를 지우는 명령을 출력합니다.
 
 확인
 
@@ -149,6 +159,12 @@ kubectl --context <cluster> auth can-i impersonate users/system:kube-controller-
 kubectl --context <cluster> auth can-i get pods --subresource=log -A --as=kubeast:investigator --as-group=kubeast:investigator # yes
 kubectl --context <cluster> auth can-i get secrets -A --as=kubeast:investigator --as-group=kubeast:investigator                  # no
 ```
+
+**Admin → Clusters → Check**가 이 질문을 대신 물어 줍니다. 클러스터의 행에서 열며 `admin.clusters.create` 또는 `admin.clusters.update`가 필요합니다.
+버튼을 누른 관리자의 신원으로 클러스터의 권한 판정에 `SubjectAccessReview`를 보냅니다: Read · Write · Admin, `kubeast:cache`의 RBAC 객체 `watch`, 알림 조사자의 읽기 둘, 탐색이 찾은 각 Service(Prometheus · OpenCost · Loki Service)에 대한 Read 그룹의 `services/proxy` `get`, 자격 증명이 가장해야 하는 사용자 지정 역할 그룹(최대 20개).
+관리자에게 그 클러스터의 `subjectaccessreviews` `create`가 없어 물을 수 없는 줄은 `unchecked`이고 위의 `kubectl auth can-i` 줄을 직접 치도록 보여 줍니다.
+자격 증명의 신원(`SelfSubjectReview`), metrics-server · Prometheus · OpenCost · 로그 저장소 · 트레이스 저장소가 답하는지, Kubeast가 읽는 레이블 이름이 저장소에 있는 것과 같은지도 읽고, 줄을 고치는 values 조각이나 YAML을 보여 줍니다. 이름이 읽는 것과 다르면 검색이 붙이는 네임스페이스 조건 없이도 이름을 찾아 보고(클러스터를 가진 스트림의 레이블 이름, 흔한 이름의 고정 목록으로 몇 번 읽기), 이 클러스터에만 맞는 이름을 저장하자고 제안합니다(Use for this cluster, Admin → Clusters → Edit → Label names). **경고:** 네임스페이스 레이블(Logs·Traces·Profiles)은 네임스페이스로 제한된 읽기의 범위이자 node shell 줄을 숨기는 기준이기도 합니다. 값이 네임스페이스 이름인 레이블만 지정하십시오. 컨테이너 이름처럼 다른 값을 담은 레이블을 지정하면 한 네임스페이스로 제한된 사람이 같은 값을 가진 다른 네임스페이스의 줄을 읽을 수 있고, node shell 권한이 없는 사람에게 node shell 네임스페이스의 줄이 더는 숨겨지지 않습니다. 이름 저장에는 `admin.clusters.update`가 필요하며 저장마다 `admin.cluster.update` 감사 행이 남습니다.
+한 번 누르면 API 서버에 약 27회, 많아야 약 50회 요청을 보내고, 답은 그것을 받은 파드에서 클러스터·관리자별로 30초 동안 유지됩니다.
 
 그룹별 읽기 권한 확인 (`auth.impersonation.sharedReadChecks.enabled`, 기본 꺼짐. compose에서는 `SHARED_READ_CHECKS`).
 
@@ -250,6 +266,15 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
   - 로그 저장소(§14)도 같은 방식으로 연결합니다.
 - 이름이나 레이블이 달라 자동 발견으로 찾지 못하는 설치라면, Service에 `kubeast.io/prometheus=true`를 붙이거나 Service를 직접 지정하세요.
 
+### 지표 저장소 여러 개
+
+클러스터는 저장소 API(`/api/v1/clusters/{id}/stores`)로 지표 저장소(`signal: metrics`, 종류 `prometheus`)를 여러 개 등록할 수 있고, 그중 하나가 기본입니다. 기본 저장소의 주소 · 헤더 · 테넌트 · 클러스터 값은 클러스터의 옛 Prometheus 칸과 같이 갱신됩니다. Prometheus URL이나 Service를 지정해 둔 클러스터는 DB 이주(00049) 때 그 값으로 기본 저장소가 만들어지고, 롤백하면 옛 칸을 그대로 읽습니다.
+
+- 대시보드 모듈의 질의 풀은 질의가 `source=`로 가리킨 저장소(클러스터 저장소 이름, 없으면 기본)를 읽습니다. 클러스터에 없는 이름이면 가진 이름을 알려 주는 404이고, 다른 저장소가 대신 답하지 않습니다.
+- 콘솔 그래프 · AI 원인 조사 · 콘솔 채팅 · MCP 콘솔 도구는 요청에 뭐가 와도 늘 기본 저장소를 읽습니다.
+- 저장소마다 자기 헤더와 테넌트로 읽습니다. API 서버 프록시 뒤 주소는 헤더가 필요 없고, 외부 주소는 기본 저장소처럼 그 클러스터의 `resource.pod.read`가 필요합니다.
+- 저장소를 등록해도 백그라운드 읽기는 늘지 않습니다. 이름을 부른 읽기가 있을 때만 저장소에 묻고, 한도(풀의 사람당 분당 읽기, 신호당 `maxPerSignal`)는 모든 저장소에 같습니다.
+
 ### VictoriaMetrics
 
 VictoriaMetrics는 Prometheus 질의 API를 제공하므로 화면과 AI 도구에서 같은 질의를 씁니다. v1.157.0 단일 서버 구성과 클러스터 구성에서 2번 클러스터 Prometheus와 값이 같은지 확인했습니다. 두 저장소는 아래 항목에서 동작이 다릅니다.
@@ -269,6 +294,7 @@ VictoriaMetrics는 Prometheus 질의 API를 제공하므로 화면과 AI 도구�
   - vmselect는 그 API가 없어 400 `unsupported path requested`를 돌려줍니다.
   - 빈 목록과 400인 경우 모두 `up` 지표로 대신합니다.
 - 메타데이터(AI `prometheus_metrics`의 타입·설명): v1.137부터 기본으로 저장합니다(`-enableMetadata`). 메모리에만 저장하므로 재시작하면 다시 쌓일 때까지 이름만 보입니다.
+- 공유 저장소에는 클러스터마다 값이 필요합니다: 등록된 클러스터 둘 이상이 같은 주소와 테넌트를 읽으면(설치 전체 `features.prometheus.url` 포함) 그 안에 클러스터 레이블 값이 없는 클러스터는 읽지 않습니다. 읽기는 409("이 저장소는 다른 클러스터와 공유되는데 이 클러스터의 값이 없음")로 답하고, 그렇게 저장하면 400이며, 관리 → 클러스터 → Check의 Prometheus 줄이 빨갛게 바뀝니다. 값 없이 읽는 클러스터가 있는 주소에 다른 클러스터를 저장하는 것도 그 클러스터 이름을 알려 주는 400입니다(주소 비교 방식은 [여러 클러스터가 읽는 지표·로그 저장소](operations.md#여러-클러스터가-읽는-지표로그-저장소)). 클러스터 하나만 읽는 저장소는 값이 필요 없습니다. 클러스터 안 Service로 지정한 저장소는 그 클러스터의 API 서버로 읽으므로 세지 않습니다. Service로 지정한 지표 저장소에는 클러스터 값과 테넌트를 둘 수 없습니다. API 서버를 거치는 질의에는 적용되지 않기 때문입니다. 그렇게 저장하면 400이고, 전에 그렇게 저장한 등록은 두 값 없이 읽고, 질의 답에 경고가 붙으며 Check 줄은 노란색입니다. 그 클러스터에서 네임스페이스로 제한된 사람은 409입니다. 여러 클러스터를 담는 저장소(예: 클러스터 안의 Thanos Query)는 URL과 클러스터 값으로 지정하고, 이 클러스터의 시리즈만 담는 Service라면 값과 테넌트를 비우세요.
 - 클러스터 레이블 주입: 여러 클러스터가 함께 쓰는 저장소라면 Kubeast가 Prometheus 파서로 `cluster="<값>"`을 넣습니다.
   - 그래서 MetricsQL 전용 문법(`WITH`, `[d]` 없는 `rate(x)` 등)은 400으로 거부됩니다.
   - 클러스터 하나만 담은 저장소(레이블 값 없음)에는 질의를 그대로 보내므로 MetricsQL도 쓸 수 있습니다.
@@ -331,7 +357,35 @@ AI 도구가 추가로 읽는 경로: Prometheus 찾기 도구는 질의와 같�
 - `/api/v1/label/__name__/values`·`/api/v1/labels`·`/api/v1/label/<이름>/values` — `start`·`end`는 늘 최근 1시간처럼 지정하고, 여러 클러스터가 쓰는 저장소면 `match[]`에 클러스터 레이블을 넣습니다.
 - `/api/v1/metadata` — 없으면 이름만 씁니다.
 - `/api/v1/rules` — VictoriaMetrics는 조회 쪽에 `-vmalert.proxyURL`이 있을 때만 읽습니다. 없으면 "이 저장소는 규칙을 주지 않는다"고 안내합니다(위 VictoriaMetrics 절 참고).
+- `/api/v1/status/tsdb` — 대시보드 검사기의 "가장 무거운 지표 이름"(누를 때만 읽고 5분 보관). 클러스터 전용 저장소이고 권한이 클러스터 전체인 사람에게만 줍니다. 여러 클러스터가 쓰는 저장소는 다른 클러스터의 이름이 보이므로 읽지 않습니다. 등록한 클러스터 값이나 테넌트가 질의에 적용되지 않는 Service도 읽지 않습니다.
 - `/api/v1/targets` — 클러스터 전용 저장소일 때만 읽습니다. 여러 클러스터가 쓰는 저장소, 목록이 빈 저장소, 그 API가 없는 저장소는 `up` 지표로 대신합니다.
+
+### 네임스페이스 라벨 (대시보드 질의 풀의 `namespaceScope`)
+
+권한의 네임스페이스로 한정된 읽기는 네임스페이스 라벨(`features.prometheus.namespaceLabel`, 기본 `namespace`)이 그 네임스페이스인 시리즈만 읽습니다. 이것은 그 라벨이 시리즈가 말하는 객체의 네임스페이스일 때만 지켜집니다. 다른 네임스페이스 객체의 지표를 내보내는 수집기를 `honor_labels: false`(Prometheus 기본)로 긁으면 `namespace`에는 수집기 자신의 네임스페이스가, `exported_namespace`에는 객체의 네임스페이스가 들어갑니다. ingress-nginx 컨트롤러(`nginx_ingress_controller_requests{namespace="ingress-nginx", exported_namespace="shop", ingress=…, host=…}`), cert-manager, blackbox exporter, `honorLabels: true` 없이 설치한 kube-state-metrics가 그렇습니다.
+
+- 그런 수집기의 네임스페이스를 받은 권한은 그 시리즈로 모든 네임스페이스의 객체를 읽습니다. 네임스페이스로 한정된 권한에는 수집기의 네임스페이스(`ingress-nginx`, `monitoring` 등)를 주지 않거나, `features.prometheus.exportedNamespaceLabel: exported_namespace`를 정하세요. 그러면 `exported_namespace`가 권한의 네임스페이스이거나 없는 매처가 하나 더 들어가, 다른 네임스페이스 객체에 대한 수집기 시리즈를 읽지 않습니다.
+- 반대로 `honor_labels: true`로 긁는 Pod는 자기 `namespace` 라벨을 씁니다. 그 Pod가 다른 네임스페이스로 단 시리즈는 그 네임스페이스의 권한이 읽습니다. `honor_labels: true`는 kube-state-metrics처럼 객체의 네임스페이스를 쓰는 대상에만 쓰세요.
+
+prom-label-proxy와 OpenShift 모니터링도 같은 전제로 질의를 네임스페이스에 묶습니다.
+
+### Exemplar (대시보드의 exemplar 점)
+
+대시보드의 time series 패널은 Exemplars를 켠 질의의 exemplar를 트레이스를 여는 점으로 그립니다. 클러스터의 신호 연결이 켜져 있을 때만입니다([대시보드 — Exemplar](dashboards.md#exemplar)). 질의 풀은 패널의 범위로 `/api/v1/query_exemplars`를 그 사람으로 읽고, 다른 읽기처럼 한정된 권한의 네임스페이스에 묶습니다. 대상 쪽에는 세 가지가 있어야 합니다.
+
+- **Prometheus의 exemplar 저장**: `--enable-feature=exemplar-storage`로 띄웁니다. Prometheus 3에서도 아직 기능 플래그입니다. `storage.exemplars.max_exemplars`개(기본 100 000)를 메모리와 WAL에 둡니다. trace ID만 든 exemplar는 하나에 약 100바이트입니다. kube-prometheus-stack은 `prometheus.prometheusSpec.enableFeatures: [exemplar-storage]`로, prometheus-community/prometheus 차트는 `server.extraFlags`로 켭니다(차트 값에서 확인, 여기서 돌려 보지 않음).
+- **exemplar를 내는 것**: Prometheus나 OpenTelemetry 클라이언트가 히스토그램·카운터 표본에 trace ID를 붙이는 앱, 또는 스팬에서 지표를 만들며 exemplar를 붙이는 수집기입니다. OpenTelemetry Collector의 span metrics 커넥터, Tempo의 metrics-generator(`span-metrics`)가 그렇습니다. Kubeast는 exemplar 레이블 `trace_id`, `traceID`, `traceId`, `TraceID`에서 16자리나 32자리 16진수인 trace ID를 읽습니다.
+- **OpenMetrics 수집, 또는 exemplar를 싣는 remote write**: Prometheus는 OpenMetrics 텍스트 형식으로 답하는 대상에서 exemplar를 받고, 기본으로 그 형식을 먼저 묻습니다(`scrape_protocols`). 옛 텍스트 형식으로 답하는 대상은 exemplar를 보내지 않습니다. remote write로 보내는 쪽은 `send_exemplars: true`를 정합니다.
+
+하나가 없을 때 보이는 모습: 신호 연결이 꺼져 있으면 패널은 점을 그리지 않고 "질의 보기"가 까닭을 말합니다. 플래그가 없거나 그 범위에 exemplar가 없는 Prometheus는 아무것도 주지 않아 패널도 그리지 않습니다. VictoriaMetrics는 이 API를 주지 않으므로 패널이 exemplar를 읽지 못했다고 말합니다("not served by this metrics store"). 개발 스택의 예는 `deploy/kind/second-cluster.yaml`(플래그)와 `deploy/kind/tracing-tempo.yaml`(exemplar를 실은 span metrics)입니다.
+
+exemplar가 있는 지표로 확인합니다.
+
+```bash
+kubectl --context <cluster> get --raw "/api/v1/namespaces/monitoring/services/prometheus-server:9090/proxy/api/v1/query_exemplars?query=<metric>&start=$(($(date +%s)-3600))&end=$(date +%s)"
+```
+
+`data`에 trace ID 레이블을 단 `exemplars`가 있으면 패널이 그 점을 그립니다.
 
 ### 예시
 
@@ -365,7 +419,8 @@ Read 사용자에게도 조회를 허용하려면 §1의 `viewerProxyServices`�
 
 - 찾는 방법: Kubeast는 `opencost`·`kubecost`·`monitoring`·`cost` Namespace에서 이름에 `opencost`가 들어가고 포트가 9003인 Service를 찾은 뒤 `/healthz`로 확인합니다.
   - Service를 찾으면 그 결과를 10분 동안 기억합니다. 찾지 못했을 때는 5분입니다.
-  - Prometheus Service(§3)와 같은 규칙으로 API 서버 프록시를 거쳐 읽습니다. 리다이렉트는 해당 프록시 경로 안에서만 따라갑니다. OpenCost가 직접 401·403을 반환하면 Kubeast는 502를 반환합니다.
+  - Prometheus Service(§3)와 같은 규칙으로 API 서버 프록시를 거쳐 읽습니다. 리다이렉트는 해당 프록시 경로 안에서만 따라갑니다. OpenCost가 직접 401·403을 반환하면(`/healthz`에서도) Kubeast는 502를 반환합니다.
+  - 찾아보지 못한 경우(Service 목록 조회가 실패·시간 초과·거절되었거나 `/healthz`가 응답하지 않음)는 "설치 안 됨"이 아닙니다. 화면, Admin → Clusters → Check, AI 모두 확인하지 못했다고 말하고 30초 뒤에 다시 찾습니다. 거절된 목록 조회는 사람이 아니라 콘솔의 읽기 계정의 것입니다.
 - 조건: OpenCost는 자신이 내보내는 가격·클러스터 지표를 할당 계산에 씁니다. 그래서 OpenCost가 Prometheus를 읽을 수 있어야 하고 Prometheus도 OpenCost의 `/metrics`를 수집해야 합니다.
 - 예시: [`opencost-values.yaml`](../../deploy/examples/target-cluster/opencost-values.yaml)은 OpenCost가 §3 예시의 Prometheus를 읽도록 설정한 값 파일입니다.
 
@@ -421,6 +476,7 @@ CRD가 없으면 Kubeast는 빈 목록과 함께 "설치 안 됨"(`X-Kubeast-Not
 | --- | --- |
 | VerticalPodAutoscalers | `autoscaling.k8s.io/v1` CRD. 추천값은 VPA recommender가 채웁니다. MinReplicas·OOMSeconds 열과 startup boost·OOM·메모리 집계 필드는 vertical-pod-autoscaler 1.7.0 이상의 CRD(`vpa-v1-crd-gen.yaml`)가 있어야 하고, 그보다 옛 CRD면 "-"로 보입니다 |
 | Gateway API | `gateway.networking.k8s.io/v1` CRD(GatewayClass·Gateway·HTTPRoute 등)와 구현체 |
+| 단계별 점검의 Routes 단계 | 한 번 누르면 본인 권한으로 알림 네임스페이스의 Service·HTTPRoute(Gateway API가 있을 때)·Ingress `list`, 같은 이름의 Deployment·StatefulSet·DaemonSet `get`, IngressClass `list`(워크로드의 Ingress가 있을 때만), 그 네임스페이스의 Gateway 최대 3개와 GatewayClass 최대 3개 `get`을 읽습니다. 본인 역할이 읽을 수 없는 종류는 알림과 함께 빠집니다. `kubeast:cluster-reader`와 `view` 롤이 이미 허용합니다. |
 | Gateway 정책 | 라벨 `gateway.networking.k8s.io/policy`가 붙은 CRD(GEP-713), 또는 기본 목록 — BackendTLSPolicy, Envoy Gateway(`gateway.envoyproxy.io`의 BackendTraffic·ClientTraffic·Security·EnvoyPatch·EnvoyExtension Policy), Istio(AuthorizationPolicy·RequestAuthentication·PeerAuthentication·Telemetry·WasmPlugin·EnvoyFilter·DestinationRule). 읽기 그룹은 Gateway API 자체 정책 종류를 `kubeast:cluster-reader`로 읽습니다. 다른 구현체의 종류는 그 설치본의 `aggregate-to-view` ClusterRole이나 커스텀 역할이 있어야 하며, 없으면 화면에 거절로 표시됩니다. 기본 목록은 Envoy Gateway 1.5와 Istio 1.28의 CRD에서 읽었고, Envoy Gateway 1.10.0도 같은 다섯 종류입니다. Istio 1.32에 새로 생긴 TrafficExtension(`extensions.istio.io`)은 목록에 없으므로 `gatewayApi.policyKinds`에 `extensions.istio.io/trafficextensions`를 더하세요. kgateway의 TrafficPolicy·ListenerPolicy·BackendConfigPolicy(`gateway.kgateway.dev`)는 GEP-713 라벨이 붙어 있어(kgateway 2.5.2) 값 없이 찾습니다. 대상 열은 `targetRefs`(또는 `targetRef`)와 `targetSelectors`를 읽습니다. `targetSelectors`는 Envoy Gateway·kgateway가 종류 하나의 객체를 라벨로 선택하는 필드입니다. 대상은 객체 종류와 kubectl 형식의 라벨 셀렉터로 표시합니다. 모든 Namespace가 대상이면 앞에 `*/`를 붙입니다. Namespace 셀렉터로 범위를 지정했다면 셀렉터와 `/`를 앞에 붙입니다 |
 | Admission Policies | ValidatingAdmissionPolicy(`admissionregistration.k8s.io/v1`), MutatingAdmissionPolicy(`admissionregistration.k8s.io/v1`) — 이 API를 제공하지 않는 클러스터는 "설치 안 됨". Read 그룹은 `kubeast:cluster-reader`로 정책과 바인딩을 읽습니다. 이 권한은 2026-10-22에 추가되었고 `view`에는 없으므로, 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요 |
 | Ingress 드로어 지연 | 지표를 켠 ingress-nginx 컨트롤러(차트 값 `controller.metrics.enabled`·`controller.metrics.serviceMonitor.enabled`, `controller.metrics.serviceMonitor.additionalLabels`에 kube-prometheus-stack이 고르는 라벨)와 §3의 `nginx_ingress_controller_*` 지표 수집. Ingress의 Namespace는 ingress-nginx 자체 대시보드처럼 `exported_namespace`에서 읽으므로, `honorLabels: true`로 수집하면 지연이 비어 보입니다. ingress-nginx는 2026년 3월에 은퇴했습니다. 저장소가 보관되어 새 릴리스와 보안 수정이 더 없으므로, 이미 쓰는 클러스터를 위한 것입니다 |
@@ -585,17 +641,17 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
   - Grafana `k8s-monitoring` 차트(4.6)는 기본값으로 `namespace`·`container`는 스트림 라벨로 두고 `pod`는 structured metadata로 씁니다. 스트림 셀렉터는 structured metadata를 읽지 못합니다. `features.logSearch.labels.podInMetadata: true`(기본 꺼짐)로 두면 Pod·워크로드 검색이 셀렉터 뒤에서 Pod를 맞춥니다 — `{…} | pod="…"`. 워크로드를 준 좁히기(`anomaly_rank`)의 로그 점검은 여전히 셀렉터 안에서 맞춥니다.
 - 클러스터 라벨: Loki 하나에 여러 클러스터의 로그를 넣는다면 클러스터마다 다른 `k8s.cluster.name`(수집기의 resource 프로세서)을 붙이고, 그 값을 `features.logSearch.clusters`에 Kubeast 클러스터 ID와 짝지어 적으세요.
   - 여기에 적지 않은 클러스터에서는 검색을 쓸 수 없습니다.
-- 클러스터별 저장소: 다른 Loki에 로그를 보내는 클러스터는 Admin → Clusters → 편집에서 주소·인증·테넌트·레이블 값을 지정하세요(주소 조건은 §3). 클러스터별 설정이 `features.logSearch.url`보다 우선합니다.
+- 클러스터별 저장소: 다른 Loki에 로그를 보내는 클러스터는 Admin → Clusters → 편집에서 주소·인증·테넌트·레이블 값을 지정하세요(주소 조건은 §3). 대시보드 모듈을 켠 설치에서는 Admin → Clusters → 저장소에서 신호마다 저장소를 더 추가하고, 고치고, 지우고, 기본으로 정하고, 로그 저장소의 연결을 확인할 수 있습니다. 클러스터별 설정이 `features.logSearch.url`보다 우선합니다.
   - 레이블 값이 없는 저장소에는 해당 클러스터의 로그만 있다고 간주합니다. 클러스터 레이블 값을 지정했을 때만 클러스터 매처를 추가합니다.
-  - 여러 클러스터가 함께 쓰는 저장소에는 클러스터마다 레이블 값이나 테넌트가 있어야 합니다. 없으면 한 클러스터의 검색이 다른 클러스터의 로그 줄까지 읽습니다.
-  - 라벨 이름은 설치 전체에서 공유하므로 저장소별 수집기도 같은 라벨 이름을 사용해야 합니다.
+  - 여러 클러스터가 함께 쓰는 저장소에는 클러스터마다 레이블 값이나 테넌트가 있어야 합니다. 없으면 한 클러스터의 검색이 다른 클러스터의 로그 줄까지 읽습니다. 같은 주소와 테넌트를 다른 클러스터도 읽는 등록 로그 저장소에서 레이블 값이 없는 클러스터는 거절합니다: 저장은 400(저장소의 `cluster_value`, 클러스터의 `log_search_cluster_label`)이고, 이미 그렇게 저장된 읽기는 값을 넣을 때까지 409입니다. 로그 저장소의 Check 줄도 이유와 함께 빨갛게 바뀝니다.
+  - 라벨 이름은 설치 전체의 값이거나, 수집기가 다른 이름을 쓰는 클러스터에서는 그 클러스터의 Admin → Clusters → Edit → Label names에 저장한 값입니다(클러스터 자체 저장소와 설치 저장소에 똑같이 적용됩니다). 클러스터의 설정을 읽을 수 없는 동안(데이터베이스나 kubeconfig Secret이 답하지 않을 때, 또는 kubeconfig로 클라이언트를 만들 수 없을 때로, 이때는 고칠 때까지 계속되며 원인은 k8s-service 로그에 남습니다)에는 그 클러스터의 로그 · 트레이스 · 프로파일 읽기가 설치의 이름으로 읽지 않고 503으로 답합니다. 저장한 지표 클러스터 레이블이 네임스페이스 레이블이면 쓰이지 않으며, Check 줄과 로그가 이를 알려 줍니다.
   - 아래 네트워크 정책에 저장소의 호스트와 포트도 추가하세요.
 - API 서버 경유: 대상 클러스터 안에 있는 Loki Service는 주소 대신 `namespace/service:port[/path]`로 지정할 수 있습니다. API 서버가 TLS로 연결한다면 이름 앞에 `https:`를 붙이세요(예: `loki/https:loki-gateway:443`). 클러스터 하나에 적용하려면 Admin → Clusters → 편집의 **또는 클러스터 안 Service**(`PATCH`의 `log_search_service`), 저장소를 지정하지 않은 모든 클러스터에 적용하려면 `features.logSearch.service`를 사용하세요. 적용 순서는 클러스터 주소, 클러스터 Service, `features.logSearch.url`(클러스터가 이 설정에 지정된 경우), `features.logSearch.service`입니다.
   - Kubeast는 검색하는 사용자의 신원으로 클러스터 API 서버의 `/api/v1/namespaces/<namespace>/services/<[https:]service:port>/proxy<path>/loki/api/v1/…`를 읽으며 테넌트 헤더(`X-Scope-OrgID`)를 추가합니다. API 서버는 `Authorization` 헤더를 전달하지 않습니다. 인증이 필요한 Loki는 주소를 지정해야 하며 Service와 인증 정보를 함께 지정하면 설정이 거부됩니다.
   - 권한: `get pods/log`와 함께 Loki Namespace에서 이름이 `<service>:<port>`(TLS는 `https:<service>:<port>`)인 `services/proxy`의 `get` 권한이 필요합니다. `edit`·`cluster-admin`에는 이미 포함돼 있습니다. Read 그룹에 허용하려면 `viewerProxyServices`에 Service를 지정하고(`{namespace: loki, service: loki, port: 3100}`, TLS면 `https: true`) 대상 클러스터에 템플릿을 렌더해 적용하세요(§1). Namespace 범위 부여에는 이 바인딩이 없어 검색이 거부됩니다. Kubeast는 읽기 전에 클러스터에 권한을 확인하고 k8s-service 파드마다 최대 1분간 결과를 보관합니다. 확인: `kubectl auth can-i get services/loki:3100 --subresource=proxy -n loki --as=<user> --as-group=kubeast:viewer`.
   - 네트워크: API 서버가 Loki 파드의 포트에 닿아야 합니다. kind와 EKS VPC CNI는 닿습니다(EKS는 제어부 보안 그룹 → 파드 포트). 오버레이 CNI는 안 닿을 수 있고, Loki Namespace의 NetworkPolicy가 API 서버를 막으면 읽기마다 시간이 다 됩니다. k8s-service는 API 서버에만 닿으므로 `features.logSearch.egressCIDRs`는 필요 없습니다. `features.clusterStoreAllowedHosts`(§3)는 걸리지 않습니다. API 서버는 그 Service의 파드로만 보냅니다.
   - 동시 요청: API 서버는 이 조회를 장시간 요청으로 처리하므로 자체 요청 수 제한과 60초 시간 제한을 적용하지 않습니다. 대신 Kubeast가 동시 요청을 제한합니다. 클러스터 저장소 하나에 k8s-service 파드 하나가 보내는 조회는 최대 `features.logSearch.proxy.concurrency`개(8)입니다. 클러스터 전체 한도는 이 값에 k8s-service 파드 수를 곱한 수입니다.
-    - `features.logSearch.proxy.queueSeconds`(10초) 안에 조회를 시작할 수 없으면 `Retry-After` 헤더와 함께 503("this cluster's log store is busy: …")을 반환합니다. AI 로그 도구에는 `busy`로 표시됩니다. `features.logSearch.timeout`은 대기를 마치고 자리를 확보한 시점부터 계산합니다.
+    - `features.logSearch.proxy.queueSeconds`(10초)는 저장소 Service 접근 확인과 자리 대기를 합친 시간입니다. 그 안에 확인이 끝나지 않거나 조회를 시작할 수 없으면 `Retry-After` 헤더와 함께 503("this cluster's log store is busy: …")을 반환합니다. AI 로그 도구에는 `busy`로 표시됩니다. `features.logSearch.timeout`은 대기를 마치고 자리를 확보한 시점부터 계산합니다.
     - 편집 창의 연결 확인은 기다리지 않습니다. 자리가 없으면 저장소에 요청을 보내지 않고 `available: false`, `busy: true`를 반환합니다.
   - Loki의 `limits_config.query_timeout`은 `features.logSearch.timeout`보다 조금 길게 지정하세요(기본 15초면 30초). 이 시간을 넘긴 응답을 기다리는 호출자는 없습니다.
   - 대상 클러스터의 감사 로그에는 읽기 요청마다 사용자 이름과 요청 경로가 기록됩니다. 요청 경로에는 질의와 검색어가 포함됩니다.
@@ -612,7 +668,7 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
 - AI 트레이스 읽기(`features.traceStore`를 쓸 때): Kubeast는 Tempo의 다음 경로를 읽기만 합니다. 모두 GET이므로 Grafana 데이터소스 프록시로도 읽을 수 있습니다.
   - `/api/search`·`/api/v2/traces/<id>`·`/api/v2/search/tags`·`/api/v2/search/tag/<t>/values`·`/api/metrics/query_range`
   - 검색 답은 저장소가 먼저 준 트레이스입니다. Tempo·Jaeger·VictoriaTraces 모두 Kubeast가 묻는 방식으로는 최신을 약속하지 않아서, 답이 한도만큼 차면 더 새 것이 빠졌을 수 있습니다.
-  - 스팬의 **리소스 속성**에 클러스터 값(`k8s.cluster.name` — 수집기의 resource 프로세서)과 네임스페이스(`k8s.namespace.name` — `k8sattributes`)가 있어야 클러스터와 Namespace별로 거를 수 있습니다(값 = `features.traceStore.clusters`).
+  - 스팬의 **리소스 속성**에 클러스터 값(`k8s.cluster.name` — 수집기의 resource 프로세서)과 네임스페이스(`k8s.namespace.name` — `k8sattributes`)가 있어야 클러스터와 Namespace별로 거를 수 있습니다(값 = `features.traceStore.clusters`). 스팬이 다른 이름으로 가졌다면 그 클러스터의 Edit → Label names → Traces에 저장합니다. 그 클러스터의 설정을 읽을 수 없는 동안에는 트레이스 읽기가 설치의 이름으로 읽지 않고 503으로 답합니다(자세한 것은 위 로그 검색 항목).
   - TraceQL 지표(`traces_metrics`)는 Tempo 3.x에서 기본으로 제공됩니다. 2.x에서는 metrics-generator `local-blocks`가 필요합니다.
   - 지표에서는 Tempo `query_frontend.query_end_cutoff`(기본 30초)와 step만큼 최근 구간이 빠집니다. 이 값은 `/status/config`에서 확인할 수 있습니다.
   - 읽기 권한은 로그 검색과 같이 사용자 신원의 `get pods/log`입니다.
@@ -627,7 +683,7 @@ Loki가 반환하는 패턴은 최근 3시간 데이터 중 조회 구간에서 
   - **VictoriaTraces**(`features.traceStore.backend: victoriatraces` 또는 클러스터의 `victoriatraces+` 값, 알파, v0.13.0에서만 시험함): Kubeast는 VictoriaTraces의 Tempo 호환 API(VictoriaTraces에서는 실험 기능)로 읽습니다. Tempo와 같은 GET 경로 다섯 개를 `/select/tempo` 아래에서 읽습니다. 바탕 주소(`http://victoria-traces:10428`)를 적으면 경로는 붙습니다.
     VictoriaTraces는 `victoriatraces+`로 등록합니다. `tempo+…/select/tempo`로 등록하면 VictoriaTraces 전용 검사(`||` 거절 · 검색 답을 범위에 대조)가 꺼집니다.
     테넌트는 `AccountID` 또는 `AccountID:ProjectID`(숫자, 4294967295 이하)이고 `AccountID` · `ProjectID` 머리글로 보내며 `X-Scope-OrgID`는 보내지 않습니다. VictoriaTraces는 테넌트별 권한 검사를 하지 않으므로 테넌트는 울타리가 아니고, 울타리는 TraceQL 질의 안의 클러스터 · 네임스페이스 거름입니다.
-    `||`가 든 TraceQL 질의는 저장소에 보내지 않고 400으로 거절합니다(v0.13.0은 `||` 결과가 틀립니다). 조건마다 검색을 따로 하세요. 저장소가 어떤 TraceQL 함수를 받는지는 저장소에 달렸고, 저장소가 거절한 지표 질의는 미리 좁히기의 트레이스 검사에서 저장소의 글과 함께 못 함으로 적힙니다.
+    `||`가 든 TraceQL 질의는 저장소에 보내지 않고 400으로 거절합니다(v0.13.0은 `||` 결과가 틀립니다). 조건마다 검색을 따로 하세요. 그래서 여러 네임스페이스로 제한된 사람의 지표 질의는 거절합니다. 그 범위에는 `||`가 필요하고, 숫자는 받은 뒤에 네임스페이스로 거를 수 없습니다. 저장소가 어떤 TraceQL 함수를 받는지는 저장소에 달렸고, 저장소가 거절한 지표 질의는 미리 좁히기의 트레이스 검사에서 저장소의 글과 함께 못 함으로 적힙니다.
     스팬에는 Tempo와 같이 클러스터와 네임스페이스가 리소스 속성으로 있어야 합니다. 검색 답은 다시 확인합니다: 클러스터나 네임스페이스 속성이 요청한 값과 다른 스팬은 버리고 숨김으로 셉니다.
 - AI 알림 읽기(`features.alertStore`를 쓸 때): Kubeast는 알림 저장소의 `/api/v2/alerts`(매처 `filter`)와 `/api/v2/silences`를 GET으로 읽습니다.
   - 무음 쓰기를 켜면 아래 항목의 요청이 더해집니다.
@@ -686,7 +742,7 @@ service:
   - 앞머리는 소문자 `loki+` 또는 `victorialogs+` 정확히 둘뿐이고, 그 뒤 글은 앞머리 없는 값이 통과하는 검사를 그대로 통과해야 합니다. 앞머리 뒤가 비었거나 앞머리가 두 번이면 거절합니다. 편집 창은 앞머리를 뗀 값과 옆의 고르기 칸을 보입니다.
   - 앞머리 없는 값은 설치의 종류(`features.logSearch.backend`)입니다. 지금 저장된 값에는 앞머리가 없으므로 이주는 없고, 앞머리를 쓰지 않는 설치는 읽기 · 요청 · 답이 전과 같습니다.
   - 앞머리는 쓰이는 값에서 셉니다. 클러스터의 주소, 없으면 그 Service, 없으면 설치 자체 값(`features.logSearch.url`, `features.logSearch.service`)이며, 설치 자체 값은 `features.logSearch.backend`의 종류를 따르고 앞머리를 달 수 없습니다.
-  - 칸의 뜻은 설치가 아니라 그 클러스터 저장소의 종류를 따릅니다. VictoriaLogs 클러스터의 테넌트는 `AccountID` 또는 `AccountID:ProjectID`이고 Loki 클러스터의 테넌트는 테넌트 이름입니다. 클러스터를 검색하는 레이블 이름은 VictoriaLogs면 점 든 OpenTelemetry 이름, Loki면 `k8s_cluster_name`, `k8s_namespace_name`, `k8s_pod_name`, `k8s_container_name`, `service_name`이고, `features.logSearch.labels`는 설치 자체 종류의 이름일 뿐입니다(다른 종류의 이름은 기본값이므로, 수집기가 다른 이름을 보내면 이름으로 읽지 못합니다. 그 종류를 설치 종류로 두십시오). `queryMaxBytes`는 저장소가 Loki인 클러스터에만 묻습니다. 주소 · Service · 테넌트 저장은 저장 뒤의 값 종류로 검사하므로, 클러스터를 `loki+`로 바꾸면서 `12:34` 같은 테넌트가 남아 있으면 테넌트를 바꾸기 전까지 거절됩니다.
+  - 칸의 뜻은 설치가 아니라 그 클러스터 저장소의 종류를 따릅니다. VictoriaLogs 클러스터의 테넌트는 `AccountID` 또는 `AccountID:ProjectID`이고 Loki 클러스터의 테넌트는 테넌트 이름입니다. 클러스터를 검색하는 레이블 이름은 VictoriaLogs면 점 든 OpenTelemetry 이름, Loki면 `k8s_cluster_name`, `k8s_namespace_name`, `k8s_pod_name`, `k8s_container_name`, `service_name`이고, `features.logSearch.labels`는 설치 자체 종류의 이름일 뿐입니다(다른 종류의 이름은 기본값입니다. 그 종류로 다른 이름을 보내는 수집기의 클러스터는 Edit → Label names → Logs에 그 종류와 함께 저장합니다). `queryMaxBytes`는 저장소가 Loki인 클러스터에만 묻습니다. 주소 · Service · 테넌트 저장은 저장 뒤의 값 종류로 검사하므로, 클러스터를 `loki+`로 바꾸면서 `12:34` 같은 테넌트가 남아 있으면 테넌트를 바꾸기 전까지 거절됩니다.
   - 직접 쓴 질의는 그 클러스터 저장소의 언어입니다. 검색 화면의 질의 칸은 고른 클러스터에 따라 LogQL 또는 LogsQL이라 적고, 다른 언어 질의는 저장소가 오류로 답합니다. 두 언어는 서로 번역하지 않으며, 여러 클러스터를 한 번에 읽는 검색은 없습니다.
   - 종류를 바꾸면 다음 검색부터 읽고, 화면과 AI 도구 설명은 1분 안팎에 따라옵니다.
 
@@ -694,6 +750,7 @@ service:
   - 레이블 이름은 VictoriaLogs가 그대로 두는 점 든 OpenTelemetry 이름입니다: `k8s.cluster.name`, `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `service.name`. `features.logSearch.labels`를 이 이름으로 맞춥니다.
   - 클러스터와 네임스페이스 칸은 스트림 칸이어야 합니다. OTLP로 받으면 리소스 속성이 모두 스트림 칸이 됩니다. `/insert/jsonline`이면 `_stream_fields`에 적습니다.
   - 스트림 칸이 아니면 범위 거름이 아무것도 찾지 못해 읽기가 비어 나오고, 로그 검색 상태의 `missing_fields`에 그 칸이 나옵니다.
+  - 파드 칸은 스트림 칸이 아니어도 됩니다(`/insert/jsonline`에서 `_stream_fields`에 넣지 않았을 때): `features.logSearch.labels.podInMetadata`를 켜거나 그 클러스터의 Edit → Label names → Logs에서 Pod in structured metadata를 켜면 파드·워크로드 검색이 스트림 거름 뒤에서 칸 거름(`"k8s.pod.name":="…"`)으로 찾으므로 스트림 칸이든 아니든 찾습니다. 끄면 스트림 거름에 들어가므로 스트림 칸이어야 합니다.
 - 테넌트: `features.logSearch.tenant` 또는 클러스터 자체 값은 `AccountID` 또는 `AccountID:ProjectID`이고, 숫자(4294967295까지)입니다. 비우면 `0:0`을 읽습니다.
 - 인증: VictoriaLogs에는 자체 인증이 없습니다. vmauth 같은 앞단 프록시를 두고, 그 머리글(Basic 또는 Bearer)을 `features.logSearch.auth`로 Kubeast에 줍니다.
 - 읽기: `/select/logsql/query`, `stats_query_range`, `field_names`, `field_values`, `hits`를 읽고, 모두 범위를 `extra_stream_filters`로 겁니다. 하위 질의에도 걸립니다. 클러스터 하나만 담은 저장소의 상태 확인에는 범위가 없어 `extra_stream_filters`를 보내지 않습니다. 직접 쓴 질의에 `options(`가 있으면 거절합니다.
@@ -742,6 +799,8 @@ service:
 ### Kubeast 자체 Namespace에 누가 닿는가
 
 릴리스 네임스페이스에는 로그인에 서명할 때 쓰는 키(`kubeast-auth-keys`), 등록한 클러스터의 자격 증명(`cluster-kubeconfig-<id>`), 차트의 Secret이 있습니다. 이 자격 증명을 읽을 수 있는 사용자는 등록된 모든 클러스터에서 전역 관리자로 행동할 수 있습니다.
+
+데이터베이스의 응답을 잃은 등록은 감사에 `unknown`으로 남고 Secret은 지우지 않습니다. 행이 뒤에 저장될 수 있기 때문입니다. `<id>`가 Admin → Clusters에 없는 kubeconfig Secret은 남은 것입니다. `kubectl get secret -n <namespace> -o name | grep cluster-kubeconfig-`로 찾습니다. 같은 이름으로 다시 등록하면 덮어쓰고, 직접 지워도 됩니다. 삭제에서도 행을 지운 직후 데이터베이스가 실패하면 Secret이 남습니다(로그에 남습니다): `cluster-kubeconfig-<id>`와 저장소 Secret `cluster-prometheus-<id>`, `cluster-logsearch-<id>`, `cluster-tracestore-<id>`, `cluster-{prometheus,logsearch,tracestore,profilestore}-<id>--<name>`. Secret에 다른 kubeconfig가 들어갈 수 있는 경우가 하나 있습니다. 등록이 Secret을 쓰는 중에 데이터베이스 연결이 끊기고, 그 사이 같은 이름의 다른 등록이 저장된 뒤, 앞의 쓰기가 늦게 도착하는 경우입니다. 이때 로그에 다른 등록이 그 이름을 갖고 있다고 남습니다. Admin → Clusters → Edit에서 맞는 kubeconfig를 다시 붙여 넣습니다.
 
 - 설치 클러스터에서 받은 역할은 쿠버네티스 권한으로는 클러스터 전체에 적용됩니다. 차트는 Write 그룹인 `kubeast:operator`에 `edit` ClusterRole을 클러스터 전체 범위로 바인딩합니다. 따라서 Write 사용자는 모든 Namespace에서 Secret을 읽고 파드를 만들 수 있습니다. Admin 그룹인 `kubeast:admin`에는 `cluster-admin` 권한이 있습니다.
 - Kubeast 앱은 자체 Namespace에서 아래 작업을 전역 관리자(모든 클러스터의 `*` 권한)에게만 허용합니다. 설치 클러스터의 Write나 Admin 역할을 받았어도 전역 관리자가 아니면 화면, API, AI 도구, MCP에서 거부 사유와 함께 403을 반환합니다.
@@ -870,7 +929,8 @@ Resource Graph의 통신·둘 다 보기는 아래 두 출처 중 하나에서 �
 
   바꾼 뒤에는 §17처럼 에이전트를 다시 시작합니다.
 - Retina:
-  - 최근 흐름: Service로 가는 연결은 클라이언트에서 나갈 때 Service의 cluster IP로 보입니다(§16). 파드 바깥 주소로 가는 선이 아니라, 도착한 파드의 ingress에서 셉니다.
+  - 최근 흐름: Service로 가는 연결은 클라이언트에서 나갈 때 Service의 cluster IP로 보입니다(§16). 파드 바깥 주소로 가는 선이 아니라, 도착한 파드의 ingress에서 셉니다. Service가 넘기기 전에 차단된 연결은 그 Service로 가는 차단 선으로 그리고, 읽을 수 없는 네임스페이스의 Service면 알 수 없는 끝(unknown)으로 그립니다.
+  - Retina 1.3.3은 차단된 패킷의 포트를 두 바이트가 뒤바뀐 값으로 보냅니다(53이 13568로 옴). Kubeast는 받은 값을 그대로 보여 줍니다.
   - 지표: Retina는 워크로드 레이블을 비워 두므로 `labelsContext`에 `source_pod`·`destination_pod`를 더합니다(`deploy/kind/retina-values.yaml`). 그러면 Kubeast가 §16처럼 파드의 워크로드를 붙입니다.
   - 클라이언트에서 Service로 나가는 SYN은 지표에 도착지가 없어, 파드 바깥으로 나가는 것과 구별되지 않습니다. 파드 레이블만 있는 지표에서는 이름 없는 주소로 나가는 연결을 그리지 않고, 그래프가 그렇다고 알립니다. 최근 흐름에는 나옵니다.
 - 확인: Prometheus에서 `sum by (source_workload, destination_workload) (increase(hubble_tcp_flags_total{flag="SYN"}[1h]))`, 또는 Resource Graph → 통신.
@@ -952,6 +1012,60 @@ Resource Graph의 통신·둘 다 보기는 아래 두 출처 중 하나에서 �
 - 조회 횟수: 트레이스는 레이블 조회 1번과 질의 3번이 기본입니다. `features.callGraph.clientLatency`를 켜면 질의 4번, `ai.edgeGap`을 켜면 4번이 추가됩니다. 네트워크는 §18의 통신 선과 같습니다. 모두 켜면 최대 14번 조회하며 스위치가 꺼져 있으면 조회하지 않습니다.
 - 확인: Prometheus에서 `topk(10, sum by (client, server) (increase(traces_service_graph_request_total[1h])))`, 부른 쪽은 `count(traces_service_graph_request_client_seconds_bucket)`, 구간 차이는 `count(traces_service_graph_request_client_seconds_sum)`과 `count(traces_service_graph_request_server_seconds_sum)`.
 
+## 21. 프로파일 저장소 (Pyroscope)
+
+`features.profileStore.enabled`(기본 꺼짐)와 `modules.dashboards.enabled`를 켜면 대시보드 모듈이 Pyroscope(Grafana Pyroscope)의 HTTP API로 연속 프로파일을 읽습니다. 프로파일 종류, 레이블 이름과 값, 범위별 플레임 그래프, 그 상위 함수, 레이블로 나누어 보기(Split)입니다. 저장소는 선택 사항입니다. 저장소가 없는 클러스터에는 프로파일 화면과 AI 도구가 없고 모든 프로파일 경로가 404입니다.
+
+- **있어야 하는 것**: Kubeast 파드가 `http(s)`로 닿는 Pyroscope. 클러스터의 프로파일이 들어 있고 클러스터 레이블(기본 `cluster`), 네임스페이스 레이블(`namespace`), 서비스 레이블(`service_name`)이 붙어 있어야 합니다. 이름은 차트의 `features.profileStore.labels`로 지정하며, 프로파일이 다른 이름을 쓰는 클러스터는 Edit → Label names → Profiles에 자기 이름을 저장합니다. 지표 저장소의 클러스터 레이블(`features.prometheus.clusterLabel`)도 같은 곳(Metrics)에서 클러스터마다 정할 수 있습니다. 프로파일 에이전트(Grafana Alloy `pyroscope.scrape`·`pyroscope.ebpf`, 또는 Pyroscope SDK)가 보내는 프로파일에 클러스터 레이블을 붙여야 하며 Kubeast가 붙이지 않습니다.
+- **Kubeast가 찾는 방법**: 차트의 `url`과 `clusters`(Kubeast 클러스터 ID: 클러스터 레이블 값), 둘 다 비면 Admin → Clusters에서 클러스터가 직접 등록한 저장소(프로파일 저장소를 그곳에서 등록할 수 있게 된 뒤). 저장소가 여럿이면 `?source=`로 하나를 지정하고, 클러스터에 없는 이름은 다른 저장소로 바꾸지 않고 404입니다.
+- **클러스터로 묶는 방법**: 모든 읽기의 셀렉터는 클러스터 레이블로 시작하고, 네임스페이스로 한정된 권한이면 그 네임스페이스만 담은 네임스페이스 레이블이 붙습니다. 호출자의 조건(`service`, `pod`, `label=이름=값`)은 다른 레이블의 일치 조건뿐이며 클러스터·네임스페이스·서비스 레이블을 일치시키면 400입니다. 여러 클러스터의 프로파일을 담은 저장소는 프로파일에 클러스터 레이블이 붙어 있을 때만 안전하게 함께 쓸 수 있습니다. 네임스페이스로 한정된 권한의 네임스페이스 경계(`modules.dashboards.queryPool.namespaceScope`)는 수집기가 네임스페이스 레이블을 붙이고 앱이 저장소에 직접 보낼 수 없을 때에만 성립합니다. 레이블은 보낸 쪽이 적은 값이므로, 다른 네임스페이스의 앱이 SDK로 `namespace=shop`을 붙여 보내면 `shop`만 가진 사람에게 보입니다. 클러스터 고유의 레이블 이름(Edit → Label names → Profiles)은 로그 검색과 같게 읽으며, 그 클러스터의 설정을 읽을 수 없는 동안에는 프로파일 읽기가 설치의 이름으로 읽지 않고 503으로 답합니다(자세한 것은 로그 검색 항목).
+- **보내는 요청**: `POST /querier.v1.QuerierService/ProfileTypes`, `LabelNames`, `LabelValues`(JSON, 레이블은 `matchers`)와 플레임 그래프용 `GET /pyroscope/render?query=&from=&until=&format=json&maxNodes=`, 레이블로 나누어 보기용 `SelectSeries`(`limit` 51, Pyroscope는 1.9부터 `limit`을 읽으며, 저장소가 51개를 모두 주면 아무것으로도 묶지 않은 읽기를 한 번 더 합니다). `auth.existingSecret`(키 `authorization`)의 `Authorization`과, `tenant`가 있으면 `X-Scope-OrgID`를 보냅니다. 상태 경로는 `GET /ready`를 부릅니다. 1.9 미만 저장소는 시험하지 않았습니다. 코드대로라면 `limit`을 무시하는 저장소는 모든 값을 답하므로 Kubeast가 큰 50개만 보이고 나머지는 `more`로 세며(`limit`이 생기기 전과 같음), 16 MiB를 넘는 답은 오류입니다. 그 필드를 400으로 거절하는 저장소에는 Kubeast도 400으로, 다른 오류면 502로 답하고 나누어 보기가 그것을 보여 주며, 404면 몫 없이 레이블의 값만 보여 줍니다.
+- **한도**: 범위 최대 `maxRange`(24h), 저장소에 요청하는 노드 `maxNodes`(2048), 서비스 전체에서 사람당 1분 `perUserPerMinute`(20)회, 사람이 읽을 수 있는 대시보드를 위한 읽기는 로그·트레이스 읽기와 함께 쓰는 질의 풀의 1분. 256 KiB를 넘는 플레임 그래프는 가장 깊은 단계부터 잘립니다(`cut`).
+- **읽을 수 있는 사람**: `resource.pod.read`가 있고 클러스터가 요청한 네임스페이스의 파드 로그 읽기를 허용하는 사람(로그 읽기와 같은 규칙). `render`와 `top`은 감사 행 `k8s.profiles.query`를 남깁니다.
+- **확인**: `curl -s "$URL/pyroscope/render?query=process_cpu:cpu:nanoseconds:cpu:nanoseconds%7Bcluster%3D%22<값>%22%7D&from=now-1h&format=json" | head -c 300`이 `flamebearer`를 답하고, `curl -s -X POST -H 'Content-Type: application/json' -d '{}' "$URL/querier.v1.QuerierService/ProfileTypes"`가 종류를 나열합니다.
+
+## 22. App map: 영역과 노드
+
+App map의 **Zones and nodes** 탭([대시보드](dashboards.md#app-map))은 연결이 영역을 건너는지 같은 영역에 머무는지 그립니다.
+
+- **있어야 하는 것**: 연결을 위한 Hubble Relay(§16) 또는 Network Flow Monitor(§19). Hubble에서 끝점의 영역은 그 Pod가 도는 노드의 레이블 `topology.kubernetes.io/zone`이므로 노드에 이 레이블이 있어야 합니다(관리형 Kubernetes는 모두 달아 줍니다. 직접 운영하는 노드는 달아야 합니다). Network Flow Monitor는 영역을 직접 알려 줍니다.
+- **읽는 것**: flows 경로는 `nodes=1`로 볼 수 있는 네임스페이스의 Pod 끝점마다 노드 이름을 달아 주고, 화면은 노드 목록을 분당 최대 한 번(`GET /api/v1/cluster/nodes`) 사람 자격으로 읽습니다. 그래서 `nodes`의 `list` 권한이 필요하며 `kubeast:cluster-reader`(Read, Write, Admin)에 있습니다.
+- **없을 때 보이는 모습**: 노드를 볼 수 없는 사람(네임스페이스 한정 권한)이나 레이블이 없는 노드는 영역을 알 수 없는 연결이 됩니다. 점선과 "zone not known"으로 그려 따로 세며, 영역에 머문다고도 건넌다고도 하지 않습니다. 노드 읽기가 실패하면 이유를 말하고 이미 읽은 연결은 그대로 둡니다.
+
+## 23. GitOps 화면 (Argo CD, Flux, Argo Rollouts)
+
+GitOps 화면([GitOps 화면](features.md#gitops-화면))은 클러스터에 있을 수도 없을 수도 있는 CRD의 객체를 나열합니다. 사람 자격으로 읽으므로 클러스터 RBAC이 정하는데, 기본 `kubeast:viewer` 그룹(Read: `view`와 `kubeast:cluster-reader`)에는 이 그룹들의 규칙이 없습니다. 그래서 Read 사용자는 역할이 허용해 주기 전까지 화면에서 종류별로 클러스터의 거절 글을 봅니다.
+
+- **필요한 것**(`list`와 `watch` 규칙 하나, 행을 누르면 열리는 드로어에는 `get`도): `argoproj.io`의 `applications`(Argo CD)와 `rollouts`(Argo Rollouts), `kustomize.toolkit.fluxcd.io`의 `kustomizations`, `helm.toolkit.fluxcd.io`의 `helmreleases`, `source.toolkit.fluxcd.io`의 `gitrepositories`, `ocirepositories`, `helmrepositories`, `buckets`. `list`가 쪽을 읽고 `watch`는 객체 300개 이하의 목록을 최신으로 유지합니다. 연 화면의 도구만 읽습니다.
+- **없을 때 보이는 모습**: CRD가 없는 종류는 설치되지 않음으로, 클러스터가 거절(403)한 종류는 클러스터의 말과 함께 거절됨으로 보이고 그 도구의 다른 종류는 그대로 나옵니다. 네임스페이스 한정 권한은 그 네임스페이스만 읽고 그렇게 알립니다.
+- **허용하는 법**: 이 규칙을 가진 ClusterRole을 만들어 이 화면을 봐야 할 그룹에 묶습니다. 모든 Read 사용자에게는 그룹 `kubeast:viewer`에 ClusterRoleBinding으로 묶습니다. 일부에게만 줄 때는 사용자 정의 역할(`auth.impersonation.customRoles`을 쓰고, Admin → Roles에서 같은 이름의 역할을 만들어 화면의 키 `menu.cluster`와 `resource.objects.read`를 줍니다)을 쓰고, 렌더 결과를 등록한 모든 클러스터에 적용합니다.
+
+```yaml
+# ClusterRole: 등록한 클러스터마다 적용
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeast-gitops-reader
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications, rollouts]
+    verbs: [get, list, watch]
+  - apiGroups: [kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io, source.toolkit.fluxcd.io]
+    resources: [kustomizations, helmreleases, gitrepositories, ocirepositories, helmrepositories, buckets]
+    verbs: [get, list, watch]
+```
+
+```yaml
+# values: 그룹 kubeast:role:gitops-reader를 위 ClusterRole에 묶음
+auth:
+  impersonation:
+    customRoles:
+      - name: gitops-reader
+        clusterRoles: [kubeast-gitops-reader]
+```
+
+쓰지 않는 도구의 그룹은 ClusterRole에서 빼세요. Kubeast는 이 객체에 아무것도 쓰지 않습니다.
+
 ## 검증한 버전 (2026-10-13)
 
 | 구성 | 버전 | 검증 방법 |
@@ -971,6 +1085,7 @@ Resource Graph의 통신·둘 다 보기는 아래 두 출처 중 하나에서 �
 | Cilium(Hubble Relay) | 1.20.5 | 10-24, 기본 CNI 없이 만든 별도 kind 클러스터(`scripts/kind-cilium.sh`, Relay TLS 켬). Read 사용자로 `proxy` 모드에서 읽었습니다 — client → web 80 포트는 FORWARDED이고 `ingress_allowed_by`에 NetworkPolicy `web-only-client`가 있으며 응답이 합쳐졌고, stranger → web은 정책대로 ingress에서 `POLICY_DENIED`로 DROPPED였습니다. 네임스페이스가 정해진 사용자는 클러스터에서 403을 받고, 드로어의 "왜?"가 규칙을 알려 주며, MCP도 같은 묶음을 줍니다(e2e `network-flows.spec.ts`). 10-25: 같은 클러스터에서 §17 레이블로 켠 `drop` 지표를 Prometheus v3.15.0(`deploy/kind/cilium-prometheus.yaml`)이 수집합니다 — 드로어와 `network_drops`가 직접 질의와 같은 상대·사유·수를 주고, 네임스페이스가 정해진 사용자는 클러스터에서 403을 받습니다(e2e `network-drops.spec.ts`) |
 | Microsoft Retina(Hubble 컨트롤 플레인) | 1.3.3 | 10-25에 1.3.0으로 검증하고 11-28에 올려 11-29에 1.3.3으로 다시 돌렸습니다. kindnet kind 클러스터(`scripts/kind-retina.sh`, `deploy/kind/retina-values.yaml`). `proxy` 모드로 읽음: Deployment의 최근 흐름이 파드 이름으로 찾아지고 워크로드는 파드에서 붙음 · client → web은 Service cluster IP가 아니라 web의 ingress에서 센 선 하나 · 파드 레이블을 더한 지표 선이 web ingress의 SYN 직접 질의와 같음(e2e `network-retina.spec.ts`). 그곳(kindnet)에서는 정책 차단이 차단으로 오지 않음 |
 | Calico(Goldmane·Whisker) | 3.33.0(Tigera 운영자 1.44.0) | 10-25, control plane + worker kind 클러스터(`scripts/kind-calico.sh`), Whisker는 워커. 위 정책이 없으면 API 서버 프록시가 시간 초과, 있으면 `proxy` 모드로 읽음: client → web은 NetworkPolicy `web-only-client`가 허용 · stranger → web은 web에서 거부 · Pod 드로어는 그 묶음 · Resource Graph 선에 stranger → web 차단 · 다른 네임스페이스 파드는 여전히 Whisker에 못 닿음(e2e `network-calico.spec.ts`) |
+| [target-stack.md](target-stack.md)의 구성 | 차트 metrics-server 3.14.0 · kube-prometheus-stack 96.2.1 · OpenCost 2.5.35 · Loki 22.0.1 · OpenTelemetry Collector 0.184.3 · Tempo 3.2.2 | 12-19, 예시 values로 kind 클러스터 하나(`scripts/kind-target-stack.sh`), API 서버 프록시로 읽음: cAdvisor·kube-state-metrics·node-exporter 개수가 Prometheus 직접 질의와 같음 · 로그가 `k8s_cluster_name`으로 찾아짐 · 트레이스가 `k8s.cluster.name`으로 찾아짐 · Prometheus의 서비스 그래프 지표에 양쪽 네임스페이스가 있음(e2e `target-stack.spec.ts`). OpenCost는 설치만 했고 값은 대조하지 않음 |
 | GPU·DRA·VPA·Gateway API·ingress-nginx | — | 코드 기준이며 실제 클러스터에서는 검증하지 않았습니다 |
 
 kind 노드에서는 루트 파일시스템이 `mountpoint="/"`로 잡히지 않아 디스크 사용률이 표시되지 않습니다. local-path 볼륨에는 볼륨 통계가 없습니다. 실제 노드와 CSI 드라이버에서는 이 값이 나옵니다.

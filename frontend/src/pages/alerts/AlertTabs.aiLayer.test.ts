@@ -35,12 +35,12 @@ describe('the Silences tab, told to the floating chat', () => {
   const silences = () => createElement(SilenceList, { canExpire: false })
   it('says a read that did not answer failed, with its reason', () => {
     const { html, layer } = render(['alert-inbox', 'silences', 'c1'], 502, 'the store did not answer', silences())
-    expect(html).toContain('data-testid="silence-list-failed"')
-    expect(layer?.data?.silences_failed).toEqual({ status: 502, reason: 'the store did not answer' })
+    expect(html).toContain('data-testid="silence-failed"')
+    expect(layer?.data?.failed).toEqual({ status: 502, reason: 'the store did not answer' })
   })
   it('says a refused read was refused', () => {
     const { layer } = render(['alert-inbox', 'silences', 'c1'], 403, 'forbidden', silences())
-    expect(layer?.data?.silences_refused).toBe('forbidden')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
 })
 
@@ -48,12 +48,13 @@ describe('the Incidents tab, told to the floating chat', () => {
   const incidents = () => createElement(IncidentList, { cluster: 'c1', onOpenAlert: () => {} })
   it('says a read that did not answer failed, with its reason', () => {
     const { html, layer } = render(['alert-inbox', 'incidents', 'c1'], 502, 'the store did not answer', incidents())
-    expect(html).toContain('data-testid="incident-read-error"')
-    expect(layer?.data?.incidents_failed).toEqual({ status: 502, reason: 'the store did not answer' })
+    expect(html).toContain('data-testid="incident-empty"')
+    expect(html).toContain('the store did not answer')
+    expect(layer?.data?.failed).toEqual({ status: 502, reason: 'the store did not answer' })
   })
   it('says a refused read was refused', () => {
     const { layer } = render(['alert-inbox', 'incidents', 'c1'], 403, 'forbidden', incidents())
-    expect(layer?.data?.incidents_refused).toBe('forbidden')
+    expect(layer?.data?.refused).toBe('forbidden')
   })
 })
 
@@ -63,12 +64,12 @@ describe('the Silences and Incidents tabs read again after they were read', () =
   it('says the Incidents refresh failed beside the rows held', () => {
     const { html } = render(['alert-inbox', 'incidents', 'c1'], 502, 'the store did not answer', createElement(IncidentList, { cluster: 'c1', onOpenAlert: () => {} }), [INCIDENT])
     expect(html).toContain('payments down')
-    expect(html).toContain('data-testid="refresh-failed"')
+    expect(html).toContain('data-testid="incident-refresh-failed"')
   })
   it('says the Silences refresh failed beside the rows held', () => {
     const { html } = render(['alert-inbox', 'silences', 'c1'], 502, 'the store did not answer', createElement(SilenceList, { canExpire: false }), [SILENCE])
     expect(html).toContain('alertname=Down')
-    expect(html).toContain('data-testid="refresh-failed"')
+    expect(html).toContain('data-testid="silence-refresh-failed"')
   })
 })
 

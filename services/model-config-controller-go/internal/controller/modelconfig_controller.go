@@ -80,7 +80,7 @@ func (r *ModelConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	if err != nil {
 		r.recordSync(ctx, data.Name, "upsert", before, viewOf(data), err)
 		syncTotal.WithLabelValues("error", provider).Inc()
-		return r.patchErrorStatus(ctx, &modelConfig, err)
+		return r.patchErrorStatus(ctx, &modelConfig, databaseFailure(ctx, err))
 	}
 	if next := viewOf(data); changed(before, next) {
 		r.recordSync(ctx, data.Name, "upsert", before, next, nil)

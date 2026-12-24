@@ -12,7 +12,7 @@ import (
 // handleMetricsError: the API server's 503 or 504 for metrics.k8s.io is metrics-server not answering, not the cluster, so a 502, which the breaker does not count.
 func (h *Handler) handleMetricsError(w http.ResponseWriter, err error) {
 	if apierrors.IsServiceUnavailable(err) || apierrors.IsTimeout(err) || apierrors.IsServerTimeout(err) {
-		response.Error(w, http.StatusBadGateway, err.Error())
+		response.Error(w, http.StatusBadGateway, response.Public(err))
 		return
 	}
 	h.handleError(w, err)

@@ -18,16 +18,17 @@ export const topologyApi = {
 
   // Timeline
   // type (Normal, Warning) lists only those events, the newest of them; the counts stay the window's
-  getClusterTimeline: async (hours: number = 24, limit: number = 500, type?: string): Promise<TimelineResult> => {
+  // shared: a dashboard's annotations take one read made for everyone who may list what the timeline reads
+  getClusterTimeline: async (hours: number = 24, limit: number = 500, type?: string, shared?: boolean): Promise<TimelineResult> => {
     const { data } = await client.get('/cluster/timeline', {
-      params: { hours, limit, type },
+      params: { hours, limit, type, shared },
     })
     return data
   },
 
-  getNamespaceTimeline: async (namespace: string, hours: number = 24, limit: number = 500, type?: string): Promise<TimelineResult> => {
+  getNamespaceTimeline: async (namespace: string, hours: number = 24, limit: number = 500, type?: string, shared?: boolean): Promise<TimelineResult> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/timeline`, {
-      params: { hours, limit, type },
+      params: { hours, limit, type, shared },
     })
     return data
   },

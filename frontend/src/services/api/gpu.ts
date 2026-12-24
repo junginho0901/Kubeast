@@ -58,8 +58,9 @@ export const gpuApi = {
   },
 
   // Operator-opt-in feature flags, read once at app boot.
-  getClusterFeatures: async (): Promise<ClusterFeatures> => {
-    const { data } = await client.get('/cluster/features')
+  // A cluster of its own (one the dashboard draws, not the one selected) is named; none = the selected one, as before.
+  getClusterFeatures: async (cluster?: string): Promise<ClusterFeatures> => {
+    const { data } = await client.get('/cluster/features', cluster ? { params: { cluster } } : undefined)
     return data
   },
 

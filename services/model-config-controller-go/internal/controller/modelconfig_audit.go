@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/url"
 	"reflect"
 	"regexp"
 	"sort"
@@ -62,12 +63,43 @@ var keyVariable = regexp.MustCompile(`^(OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_
 const (
 	notAVariable  = "(not an allowed variable name)"
 	secretNameSet = "(set)"
+	notRecorded   = "(not recorded)"
 )
 
+// The key shapes ai-service keeps out of these rows: redact's provider_key, jwt
+// and aws_key patterns. This module does not import pkg, so they are copies,
+// held to pkg/redact by TestTheKeyShapesAreRedacts.
+var (
+	providerKey  = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_\-]{20,}|AIza[A-Za-z0-9_\-]{35}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|xox[abposr]-[A-Za-z0-9\-]{10,}|hf_[A-Za-z0-9]{30,})`)
+	jwtToken     = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b`)
+	awsAccessKey = regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)
+)
+
+// maskKeys is text with the keys of a published shape masked, as ai-service's _mask_keys does.
+func maskKeys(s string) string {
+	s = providerKey.ReplaceAllStringFunc(s, func(m string) string {
+		// a bare sk- run is a key only with an upper-case letter and a digit, which a name never has
+		if strings.HasPrefix(m, "sk-") && !(strings.ContainsAny(m, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") && strings.ContainsAny(m, "0123456789")) {
+			return m
+		}
+		return "<REDACTED:api_key>"
+	})
+	s = jwtToken.ReplaceAllString(s, notRecorded)
+	return awsAccessKey.ReplaceAllString(s, notRecorded)
+}
+
+// safeText is a name, model, provider or header name as a row keeps it.
+func safeText(s string) string {
+	if maskKeys(s) != s {
+		return notRecorded
+	}
+	return s
+}
+
 // rowOf is a view as a row is written: a key variable's name only when it is one
-// ai-service takes, and of a secret's name only that one is set. changed compares
-// views before this, so a change between two values a row does not show is still
-// a change.
+// ai-service takes, of a secret's name only that one is set, and no text holding
+// a key of a published shape. changed compares views before this, so a change
+// between two values a row does not show is still a change.
 func rowOf(v configView) configView {
 	out := maps.Clone(v)
 	for _, f := range []string{"api_key_env", "api_key_secret_key"} {
@@ -77,6 +109,46 @@ func rowOf(v configView) configView {
 	}
 	if s, _ := v["api_key_secret_name"].(string); s != "" {
 		out["api_key_secret_name"] = secretNameSet
+	}
+	if s, _ := v["base_url"].(string); s != "" {
+		if safeText(s) == s {
+			out["base_url"] = addressOnly(s)
+		} else {
+			out["base_url"] = notRecorded
+		}
+	}
+	for _, f := range []string{"provider", "model"} {
+		if s, ok := v[f].(string); ok {
+			out[f] = safeText(s)
+		}
+	}
+	if names, ok := v["extra_headers"].([]string); ok {
+		kept := make([]string, len(names))
+		for i, n := range names {
+			kept[i] = safeText(n)
+		}
+		sort.Strings(kept)
+		out["extra_headers"] = kept
+	}
+	return out
+}
+
+// addressOnly is an address without its user part, query and fragment, as ai-service's rows keep it.
+func addressOnly(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return notRecorded
+	}
+	if u.User == nil && u.RawQuery == "" && u.Fragment == "" {
+		return s
+	}
+	out := u.Scheme + "://"
+	if u.User != nil {
+		out += "***@"
+	}
+	out += u.Host + u.EscapedPath()
+	if u.RawQuery != "" {
+		out += "?***"
 	}
 	return out
 }
@@ -118,12 +190,12 @@ func (r *ModelConfigReconciler) recordSync(ctx context.Context, name, op string,
 	raw, _ := json.Marshal(body)
 	result, msg := "success", ""
 	if opErr != nil {
-		result, msg = "failure", opErr.Error()
+		result, msg = "failure", maskKeys(opErr.Error()) // an error may repeat a model or a host
 	}
 	if _, err := r.db.ExecContext(ctx, `INSERT INTO auth_audit_logs
   (service, action, actor_user_id, actor_email, target_type, target_id, after, result, error)
 VALUES ('ai', 'ai.model_config.sync', $1, $2, 'model_config', $3, $4, $5, NULLIF($6, ''))`,
-		auditActorID, auditActorEmail, name, raw, result, msg); err != nil {
+		auditActorID, auditActorEmail, safeText(name), raw, result, msg); err != nil {
 		slog.Error("model config audit write failed", "name", name, "op", op, "error", err)
 	}
 }

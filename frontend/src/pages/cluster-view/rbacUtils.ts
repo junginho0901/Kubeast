@@ -93,7 +93,7 @@ export const podRbacAIContext = (rbac: any, pod: { name: string; namespace: stri
   const name = rbac?.service_account?.name
   const count = (list: RbacBindingList) => (list.read ? list.all.length : '-')
   return {
-    source: 'PodRbacTab',
+    source: 'PodRbacTab', part: true,
     summary: `Pod ${pod.name} (${pod.namespace}) RBAC: ServiceAccount ${name ?? '-'}, RoleBinding ${count(roleBindings)}, ClusterRoleBinding ${count(clusterRoleBindings)}, ${permissions.length} permission rows${summary.incomplete ? ' (some could not be read)' : ''}`,
     data: {
       kind: 'Pod',

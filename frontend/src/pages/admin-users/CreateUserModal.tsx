@@ -35,7 +35,7 @@ interface Props {
   tr: (key: string, fallback: string, opts?: any) => string
 }
 
-const inputClass = 'w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600'
+const inputClass = 'w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400'
 
 export function CreateUserModal({
   open,

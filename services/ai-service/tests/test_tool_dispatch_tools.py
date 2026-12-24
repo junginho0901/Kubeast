@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.security import TokenPayload
 from app.services.ai import resolvers
 from app.services.ai.tool_dispatch import execute_function_with_context
 
@@ -16,6 +17,7 @@ from app.services.ai.tool_dispatch import execute_function_with_context
 def _service():
     service = SimpleNamespace()
     service.user_role = "admin"
+    service.token = TokenPayload(user_id="u", role="admin", permissions=("*",))
     service._is_tool_allowed = MagicMock(return_value=True)
     service._call_tool_server = AsyncMock(return_value='{"ok": true}')
     service.k8s_service = MagicMock()
@@ -252,6 +254,20 @@ async def test_query_and_diff_tools_pass_declared_arguments_only():
     service._call_tool_server.reset_mock()
     await execute_function_with_context(service, "k8s_diff", {"resource_manifest": {"kind": "ConfigMap"}}, _ctx())
     service._call_tool_server.assert_awaited_once_with("k8s_diff", {"resource_manifest": {"kind": "ConfigMap"}})
+
+
+@pytest.mark.asyncio
+async def test_gitops_status_passes_its_tool_choice():
+    service = _service()
+    await execute_function_with_context(service, "gitops_status", {"tool": "flux", "only_problems": True, "bogus": 1}, _ctx())
+    service._call_tool_server.assert_awaited_once_with("gitops_status", {"tool": "flux", "only_problems": True})
+
+
+def test_gitops_status_offers_the_tool_choice_in_its_definition():
+    from app.services.ai.tools import K8S_READONLY_TOOLS as TOOLS
+
+    definition = next(t["function"] for t in TOOLS if t["function"]["name"] == "gitops_status")
+    assert definition["parameters"]["properties"]["tool"]["enum"] == ["argocd", "flux", "rollouts"]
 
 
 @pytest.mark.asyncio

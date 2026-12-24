@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.security import TokenPayload
 from app.services.ai import formatters
 from app.services.ai.tool_dispatch import execute_function_with_context
 
@@ -23,7 +24,8 @@ LONG = "x" * 30000
 
 
 def plain_service(options=None):
-    return SimpleNamespace(user_role="admin", options=options or {}, _is_tool_allowed=MagicMock(return_value=True),
+    return SimpleNamespace(user_role="admin", token=TokenPayload(user_id="u", role="admin", permissions=("*",)),
+                           options=options or {}, _is_tool_allowed=MagicMock(return_value=True),
                            _call_tool_server=AsyncMock(return_value='{"issues": []}'), k8s_service=MagicMock())
 
 
@@ -35,7 +37,7 @@ async def record(service_of) -> dict:
         ctx = SimpleNamespace(state={}, cache={})
         await execute_function_with_context(service, "issues", dict(args), ctx)
         (name, sent), _ = service._call_tool_server.await_args
-        out["calls"].append({"args": args, "name": name, "sent": sent, "cache_keys": sorted(ctx.cache)})
+        out["calls"].append({"args": args, "name": name, "sent": sent, "cache_keys": sorted(key.split("|grant=")[0] for key in ctx.cache)})
     from app.services.ai import limits
 
     for options in ({}, {"tool_result_chars": 9000}, {"tool_result_chars": "12000"}):

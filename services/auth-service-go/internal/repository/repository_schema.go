@@ -71,6 +71,22 @@ var ReadAIToolPermissions = []string{
 	"ai.tool.alerts_inbox",
 }
 
+// ModuleReadAIToolPermissions are the ai.tool.* keys of the modules' read tools (the aiTools of
+// helm/kubeast/files/modules/*.yaml that do not write, which ai-service offers in the chat while their module is on —
+// its tests/test_read_tool_lists.py holds the two lists the same). The Read role has them; the investigator does not
+// (no module tool in an investigation yet).
+var ModuleReadAIToolPermissions = []string{
+	"ai.tool.dashboards_search",
+	"ai.tool.dashboards_get",
+	"ai.tool.dashboards_signal_links",
+	"ai.tool.dashboards_versions",
+	"ai.tool.dashboards_version_get",
+	"ai.tool.dashboards_panel_query",
+	"ai.tool.dashboards_profiles",
+	"ai.tool.dashboards_panel_state",
+	"ai.tool.dashboards_analysis",
+}
+
 // InvestigatorPermissions is what the alert investigator's token carries: the
 // read tools, what k8s-service asks for a list or detail, and resource.pod.read,
 // which it asks before it searches the log store (the cluster itself still
@@ -104,7 +120,7 @@ func (r *Repository) SeedSystemRoles(ctx context.Context) error {
 		// comes entirely from per-cluster grants. (Read/Write/Admin below are the
 		// roles assignable per-cluster; only Admin is meaningful as a GLOBAL role.)
 		{"Member", "일반 사용자 (클러스터별 권한으로 접근)", nil},
-		{"Read", "읽기 전용", append([]string{
+		{"Read", "읽기 전용", append(append([]string{
 			"menu.workloads", "menu.network", "menu.storage", "menu.security",
 			"menu.cluster", "menu.gateway", "menu.gpu", "menu.helm",
 			"menu.configuration", "menu.dashboard",
@@ -115,7 +131,7 @@ func (r *Repository) SeedSystemRoles(ctx context.Context) error {
 			// tool shows what the user may already see, under the cluster's viewer
 			// RBAC; every write tool stays with Write.
 			"ai.mcp.use",
-		}, ReadAIToolPermissions...)},
+		}, ReadAIToolPermissions...), ModuleReadAIToolPermissions...)},
 		{"Write", "읽기/쓰기", []string{
 			"menu.*",
 			"resource.*.read", "resource.*.create", "resource.*.edit", "resource.*.delete",
@@ -130,6 +146,8 @@ func (r *Repository) SeedSystemRoles(ctx context.Context) error {
 			// production deletion.
 			"resource.helm.read", "resource.helm.rollback",
 			"resource.helm.upgrade", "resource.helm.test",
+			// The dashboards module's writes (Read reads them through resource.*.read).
+			"resource.dashboard.write",
 			"ai.tool.*",
 			// External AI agents (the MCP server) may act in this cluster as the user.
 			"ai.mcp.use",

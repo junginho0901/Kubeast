@@ -16,10 +16,14 @@ import { buildResourceLink } from '@/utils/resourceLink'
 import { parseAgeSeconds, type SortKey } from './statefulsets/statefulSetHelpers'
 import { StatefulSetFilters } from './statefulsets/StatefulSetFilters'
 import { StatefulSetTable } from './statefulsets/StatefulSetTable'
-import { useNamespaceParam } from '@/hooks/useNamespaceParam'
+import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { bulkScope, noReread, useBulkList, workloadTarget } from '../useBulkList'
+import { StatCards } from '@/components/StatCards'
+import { useStateParam } from '@/hooks/useStateParam'
+import { WORKLOAD_STATES, rowsInState, stateCounts, stateIds } from './stateCards'
 
 export default function StatefulSets() {
   const queryClient = useQueryClient()
@@ -29,9 +33,10 @@ export default function StatefulSets() {
   const { open: openDetail } = useResourceDetail()
 
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedNamespace, setSelectedNamespace] = useNamespaceParam()
+  const [selectedNamespace, setSelectedNamespace, selectedNamespaces] = useNamespaceParam()
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
+  const [stateFilter, setStateFilter] = useStateParam(stateIds(WORKLOAD_STATES))
   const [sortKey, setSortKey] = useState<SortKey>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const { has } = usePermission()
@@ -45,6 +50,7 @@ export default function StatefulSets() {
 
   const listQueryKey = ['workloads', 'statefulsets', selectedNamespace]
   const { data: statefulsets, isLoading } = useQuery({
+    select: namespaceSelect(selectedNamespaces),
     queryKey: listQueryKey,
     queryFn: rowsFirst(() => {
       if (selectedNamespace === 'all') return api.getAllStatefulSets(false)
@@ -69,30 +75,17 @@ export default function StatefulSets() {
     return items.filter((sts) => sts.name.toLowerCase().includes(q) || sts.namespace.toLowerCase().includes(q))
   }, [statefulsets, searchQuery])
 
+  // the cards count the searched rows before a state is applied; the filter a pressed card makes is the same function
   const summary = useMemo(() => {
-    const items = Array.isArray(filtered) ? filtered : []
-    const total = items.length
-    let healthy = 0
-    let idle = 0
-    let degraded = 0
-    let unavailable = 0
-    for (const item of items) {
-      const s = String(item.status || '').toLowerCase()
-      // backend workloads_formatters.go 는 "Healthy" / "Idle" (replicas=0) /
-      // "Degraded" / "Unavailable" 4 값을 보냄. Idle 은 사용자가 인지해야 할
-      // 비활성 상태이므로 별도 카드 (5 카드 layout, ReplicaSets/DaemonSets 와 동일).
-      if (s.includes('healthy')) healthy += 1
-      else if (s.includes('idle')) idle += 1
-      else if (s.includes('unavailable')) unavailable += 1
-      else degraded += 1
-    }
-    return { total, healthy, idle, degraded, unavailable }
+    const counts = stateCounts(filtered, WORKLOAD_STATES)
+    return { total: filtered.length, healthy: counts.healthy, idle: counts.idle, degraded: counts.degraded, unavailable: counts.unavailable }
   }, [filtered])
   const cards = countsOf(statefulsets, summary)
+  const stateRows = useMemo(() => rowsInState(filtered, WORKLOAD_STATES, stateFilter), [filtered, stateFilter])
 
   const sorted = useMemo(() => {
-    if (!sortKey) return filtered
-    const list = [...filtered]
+    if (!sortKey) return stateRows
+    const list = [...stateRows]
     const getValue = (sts: StatefulSetInfo): string | number => {
       switch (sortKey) {
         case 'name':
@@ -124,7 +117,7 @@ export default function StatefulSets() {
         : String(bv).localeCompare(String(av))
     })
     return list
-  }, [filtered, sortKey, sortDir])
+  }, [stateRows, sortKey, sortDir])
 
   const { containerRef: tableContainerRef, bodyRef: tableBodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({
     recalculationKey: sorted.length,
@@ -132,7 +125,7 @@ export default function StatefulSets() {
   const totalPages = Math.max(1, Math.ceil(sorted.length / rowsPerPage))
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, selectedNamespace])
+  }, [searchQuery, selectedNamespace, selectedNamespaces, stateFilter])
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
   }, [currentPage, totalPages])
@@ -142,20 +135,31 @@ export default function StatefulSets() {
     return sorted.slice(start, start + rowsPerPage)
   }, [sorted, currentPage, rowsPerPage])
 
+  const bulk = useBulkList<StatefulSetInfo>({
+    kind: 'StatefulSet',
+    scope: bulkScope(searchQuery.trim(), selectedNamespaces, stateFilter),
+    rows: sorted,
+    complete: Array.isArray(statefulsets),
+    pageRows: paged,
+    target: workloadTarget,
+    reread: noReread,
+  })
+
   // 플로팅 AI 위젯용 스냅샷
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(statefulsets)) return null
-    const nsLabel = selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
+    const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const unhealthy = summary.degraded + summary.unavailable
     const prefix = summary.unavailable > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
       summary: `${prefix}${nsLabel} StatefulSet: ${summary.total} (Healthy ${summary.healthy}${unhealthy ? `, problem ${unhealthy}` : ''})`,
       data: {
-        filters: { namespace: selectedNamespace, search: searchQuery || undefined },
+        filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined, state: stateFilter ?? undefined },
         stats: summary,
+        ...bulk.chat,
         ...summarizeList(paged as unknown as Record<string, unknown>[], {
-          total: filtered.length,
+          total: sorted.length,
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
@@ -171,7 +175,7 @@ export default function StatefulSets() {
         }),
       },
     }
-  }, [statefulsets, paged, filtered.length, currentPage, rowsPerPage, selectedNamespace, searchQuery, summary])
+  }, [statefulsets, paged, sorted.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, summary, stateFilter, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -208,7 +212,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('statefulsets.title', 'StatefulSets')}</h1>
@@ -243,37 +247,32 @@ spec:
         setSearchQuery={setSearchQuery}
         selectedNamespace={selectedNamespace}
         setSelectedNamespace={setSelectedNamespace}
+        selectedNamespaces={selectedNamespaces}
         namespaces={namespaces}
         searchPlaceholder={tr('statefulsets.searchPlaceholder', 'Search StatefulSets by name or namespace...')}
         allNamespacesLabel={tr('statefulsets.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs text-slate-400">{tr('statefulsets.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs text-emerald-300">{tr('statefulsets.stats.healthy', 'Healthy')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.healthy}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs text-slate-300">{tr('statefulsets.stats.idle', 'Idle')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.idle}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs text-amber-300">{tr('statefulsets.stats.degraded', 'Degraded')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.degraded}</p>
-        </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs text-red-300">{tr('statefulsets.stats.unavailable', 'Unavailable')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.unavailable}</p>
-        </div>
-      </div>
+      <StatCards
+        cards={[
+          { state: null, label: tr('statefulsets.stats.total', 'Total'), value: cards.total, labelClass: 'text-slate-400' },
+          { state: 'healthy', label: tr('statefulsets.stats.healthy', 'Healthy'), value: cards.healthy, labelClass: 'text-emerald-300' },
+          { state: 'idle', label: tr('statefulsets.stats.idle', 'Idle'), value: cards.idle, labelClass: 'text-slate-300' },
+          { state: 'degraded', label: tr('statefulsets.stats.degraded', 'Degraded'), value: cards.degraded, labelClass: 'text-amber-300' },
+          { state: 'unavailable', label: tr('statefulsets.stats.unavailable', 'Unavailable'), value: cards.unavailable, labelClass: 'text-red-300' },
+        ]}
+        active={stateFilter}
+        onPick={setStateFilter}
+        className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        testId="statefulsets-stat-cards"
+      />
+
+      {bulk.bar}
 
       <StatefulSetTable
+        bulk={bulk.column}
         paged={paged}
-        filteredLength={filtered.length}
+        filteredLength={sorted.length}
         isLoading={isLoading}
         showNamespaceColumn={showNamespaceColumn}
         sortKey={sortKey}
@@ -292,6 +291,8 @@ spec:
         openDetail={openDetail}
         tr={tr}
       />
+
+      {bulk.dialog}
 
       {createDialogOpen && (
         <ResourceYamlCreateDialog

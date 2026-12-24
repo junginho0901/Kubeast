@@ -85,8 +85,8 @@ func TestNetworkTrafficRelayRetina(t *testing.T) {
 		t.Fatalf("client -> web: %+v", res.Lines)
 	}
 	for _, l := range res.Lines {
-		if l.To.Outside != "" {
-			t.Fatalf("no line to an address outside the pods: %+v", l)
+		if l.To.Outside != "" || l.To.Kind == "Service" {
+			t.Fatalf("no line to an address outside the pods, nor to a Service's own: %+v", l)
 		}
 	}
 }

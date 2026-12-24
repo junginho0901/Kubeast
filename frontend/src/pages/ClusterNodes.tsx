@@ -10,6 +10,10 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
+import { useHeldRead } from '@/hooks/useHeldRead'
+import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
+import { nodeMetricsNotRead } from '@/utils/aiContext/metricsNotRead'
+import { nodeUsageOf } from './cluster-nodes/usageRead'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import {
@@ -23,6 +27,8 @@ import {
 import { useClusterNodesAISnapshot } from './cluster-nodes/useClusterNodesAISnapshot'
 import NodeTopUsageCard from './cluster-nodes/NodeTopUsageCard'
 import NodeTable from './cluster-nodes/NodeTable'
+
+const METRICS_KEY = ['cluster', 'node-metrics']
 
 export default function ClusterNodes() {
   const queryClient = useQueryClient()
@@ -59,13 +65,20 @@ export default function ClusterNodes() {
     },
   })
 
-  const { data: metrics, isLoading: isLoadingMetrics, isError: isMetricsError, error: metricsError } = useQuery({
-    queryKey: ['cluster', 'node-metrics'],
+  const metricsQuery = useQuery({
+    queryKey: METRICS_KEY,
     queryFn: () => api.getNodeMetrics(),
     enabled: metricsAvailable,
     // the answer that the cluster serves no metrics.k8s.io is not tried again, nor a refusal
     retry: (failureCount, error) => !isMetricsUnavailableError(error) && retryUnlessRefused(1)(failureCount, error),
   })
+
+  const { isLoading: isLoadingMetrics, isError: isMetricsError, error: metricsError } = metricsQuery
+  // a refusal after the usage was read takes it down and says refused; another failure keeps it with a failure line (heldRead)
+  const metricsRead = useHeldRead(metricsQuery, METRICS_KEY)
+  const metricsUnavailable = isMetricsUnavailableError(metricsError)
+  const { metrics, hasUsage, notRead: metricsNotRead } = nodeUsageOf({ data: metricsRead.data, refused: !!metricsRead.refused, notServed: metricsUnavailable })
+  useMetricsNotReadForChat(nodeMetricsNotRead(t, { refused: metricsRead.refused, failure: metricsRead.failure, error: metricsError, hasData: hasUsage, unavailable: metricsUnavailable }))
 
   const metricsMap = useMemo(() => {
     const map = new Map<string, NodeMetric>()
@@ -130,22 +143,21 @@ export default function ClusterNodes() {
     rowsPerPage,
     searchQuery,
     metricsMap,
+    metricsNotRead,
   })
 
   // the nodes are the list: their read failing is the Refresh failing. The usage columns come from metrics-server,
-  // which a cluster may not run; their read failing keeps the last usage and is not the list's failure
+  // which a cluster may not run: that read is the usage query's own (refreshList), so a refusal takes the usage down and
+  // another failure keeps it with a line on the card; neither is the list's failure
   const { refresh: handleRefresh, refreshing: isRefreshing, failure: refreshFailure } = useRefresh(async () => {
-    const [, metricsData] = await Promise.all([
+    await Promise.all([
       refreshList(queryClient, ['cluster', 'nodes'], () => api.getNodes(true)),
-      metricsAvailable ? api.getNodeMetrics().catch(() => null) : Promise.resolve(null),
+      metricsAvailable ? refreshList(queryClient, METRICS_KEY, () => api.getNodeMetrics()).catch(() => null) : null,
     ])
-    if (metricsData) {
-      queryClient.setQueryData(['cluster', 'node-metrics'], metricsData)
-    }
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('nodes.title', 'Nodes')}</h1>
@@ -193,6 +205,8 @@ export default function ClusterNodes() {
         metricsAvailable={metricsAvailable && !isMetricsUnavailableError(metricsError)}
         isLoadingMetrics={isLoadingMetrics}
         isMetricsError={isMetricsError}
+        refused={metricsRead.refused}
+        failure={metricsRead.failure}
         tr={tr}
       />
 

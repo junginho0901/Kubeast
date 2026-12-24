@@ -69,7 +69,7 @@ describe.each(KINDS)('the %s drawer\'s pod table', (kind) => {
     expect(whole.map((q) => q.queryKey.at(-1))).toEqual(whole.map(() => 'app=web,tier in (front)'))
     const getPods = vi.spyOn(api, 'getPods').mockResolvedValue([])
     await whole.at(-1).queryFn()
-    expect(getPods.mock.calls).toEqual([['ns', 'app=web,tier in (front)']])
+    expect(getPods.mock.calls).toEqual([['ns', 'app=web,tier in (front)', false, true]])
     getPods.mockRestore()
     const watches = seen.watches.filter((w) => w.path === '/api/v1/namespaces/ns/pods')
     expect(watches.map((w) => w.enabled)).toContain(true)

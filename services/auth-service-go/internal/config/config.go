@@ -91,11 +91,18 @@ type Config struct {
 	// an S3 sink (internal/auditchain).
 	AuditIntegrity AuditIntegrityConfig
 
+	// ClusterRegisterCodes: the one-time codes of the command-line cluster registration (handler/cluster_register_codes.go).
+	ClusterRegisterCodes ClusterRegisterCodesConfig
+
 	// APIKeys: long-lived credentials a user issues for automation, exchanged
 	// for short access tokens (handler/api_keys.go).
 	APIKeys APIKeysConfig
 	// OAuth: the MCP clients' sign-in (off by default).
 	OAuth OAuthConfig
+
+	// ClusterStoresMaxPerSignal: how many stores of one signal a cluster may have (CLUSTER_STORES_MAX_PER_SIGNAL, chart
+	// features.clusterStores.maxPerSignal, 1 to 10; another number is 5).
+	ClusterStoresMaxPerSignal int
 
 	// Audit sinks (internal/auditsink): the sinks file the chart renders from
 	// audit.sinks (empty = none) and where each sink's Secret is mounted.
@@ -113,6 +120,9 @@ type Config struct {
 	DockerKubeconfigPath string
 	K8sServiceHealthURL  string
 	K8sServiceURL        string
+	// TargetRBACDir holds the files the chart rendered for registering a cluster (rbac.yaml, credential.yaml,
+	// chart_version); empty where no chart ran, as in Docker Compose.
+	TargetRBACDir string
 	// InternalAPIToken is sent on calls to k8s-service's /internal routes
 	// (kubeconfig validate, bundle invalidate) — services/pkg/internalauth.
 	InternalAPIToken string
@@ -186,7 +196,7 @@ type OIDCConfig struct {
 // rest of the value) or is named in Mapping, "<group value>=<team name>" (a Google group email, an Entra group ID), is
 // a team. MaxGroups bounds the groups one sign-in brings as teams: past it no team is made and no membership added for
 // that sign-in, and the memberships of groups the provider no longer sends are still removed. Off by default; a team
-// only records who belongs together.
+// only decides who sees a dashboard shared with it.
 type TeamSyncConfig struct {
 	Enabled   bool
 	Prefix    string
@@ -275,6 +285,24 @@ func (c AuditIntegrityConfig) Validate() error {
 	}
 	if c.AnchorSink != "" && c.AnchorHours < 1 {
 		return fmt.Errorf("AUDIT_INTEGRITY_ANCHOR_HOURS must be at least 1 (got %d)", c.AnchorHours)
+	}
+	return nil
+}
+
+// ClusterRegisterCodesConfig: the one-time codes with which the command-line tool registers a cluster
+// (CLUSTER_REGISTER_CODES_ENABLED, off by default). A code stands for TTLMinutes.
+type ClusterRegisterCodesConfig struct {
+	Enabled    bool
+	TTLMinutes int
+}
+
+// Validate rejects a lifetime of a code that is not between 1 and 120 minutes.
+func (c ClusterRegisterCodesConfig) Validate() error {
+	if !c.Enabled {
+		return nil
+	}
+	if c.TTLMinutes < 1 || c.TTLMinutes > 120 {
+		return fmt.Errorf("CLUSTER_REGISTER_CODES_TTL_MINUTES must be between 1 and 120 (got %d)", c.TTLMinutes)
 	}
 	return nil
 }
@@ -391,12 +419,17 @@ func Load() Config {
 			AnchorSink:  pkgconfig.GetEnv("AUDIT_INTEGRITY_ANCHOR_SINK", ""),
 			AnchorHours: pkgconfig.GetEnvInt("AUDIT_INTEGRITY_ANCHOR_HOURS", 24),
 		},
+		ClusterRegisterCodes: ClusterRegisterCodesConfig{
+			Enabled:    pkgconfig.GetEnvBool("CLUSTER_REGISTER_CODES_ENABLED", false),
+			TTLMinutes: pkgconfig.GetEnvInt("CLUSTER_REGISTER_CODES_TTL_MINUTES", 15),
+		},
 		AuditSinksFile:      pkgconfig.GetEnv("AUDIT_SINKS_FILE", ""),
 		AuditSinkSecretsDir: pkgconfig.GetEnv("AUDIT_SINK_SECRETS_DIR", "/etc/kubeast/audit-sinks/secrets"),
 		APIKeys: APIKeysConfig{
 			Enabled: pkgconfig.GetEnvBool("API_KEYS_ENABLED", true),
 			MaxDays: pkgconfig.GetEnvInt("API_KEYS_MAX_DAYS", 90),
 		},
+		ClusterStoresMaxPerSignal: pkgconfig.GetEnvInt("CLUSTER_STORES_MAX_PER_SIGNAL", 5),
 		OAuth: OAuthConfig{
 			Enabled: pkgconfig.GetEnvBool("MCP_OAUTH_ENABLED", false),
 			Issuer:  strings.TrimRight(strings.TrimSpace(pkgconfig.GetEnv("MCP_OAUTH_ISSUER", "")), "/"),
@@ -455,6 +488,7 @@ func Load() Config {
 		DockerKubeconfigPath: pkgconfig.GetEnv("DOCKER_KUBECONFIG_PATH", "/kubeconfig/kubeconfig.yaml"),
 		K8sServiceHealthURL:  pkgconfig.GetEnv("K8S_SERVICE_HEALTH_URL", "http://k8s-service:8002/health"),
 		K8sServiceURL:        pkgconfig.GetEnv("K8S_SERVICE_URL", "http://k8s-service:8002"),
+		TargetRBACDir:        pkgconfig.GetEnv("TARGET_RBAC_DIR", ""),
 		InternalAPIToken:     pkgconfig.GetEnv(internalauth.Env, ""),
 		// Credential plugins a registered kubeconfig may name (checked before
 		// registration; k8s-service enforces the same list when it runs them).

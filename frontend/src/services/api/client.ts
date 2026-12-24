@@ -3,6 +3,7 @@
 // original services/api.ts so each domain can import a single
 // `client` rather than duplicating the axios setup.
 
+import { onlineManager } from '@tanstack/react-query'
 import axios from 'axios'
 import { CSRF_HEADER, handleUnauthorized } from '../auth'
 import { getCurrentClusterID } from '../clusterRef'
@@ -18,6 +19,21 @@ export const client = axios.create({
   timeout: 10000, // 10초 타임아웃 (백엔드 재시도 시간 고려)
 })
 
+// auth-service waits for k8s-service's probe of a cluster for up to 15 s (a 10 s probe and 5 s more) on every call that
+// dials the cluster (the tests, Register, Edit, the first setup): they wait past that, where the 10 s default ended an EKS
+// kubeconfig's call (its token is made by a command first) before the answer and the dialog fell to its failure branch.
+export const CLUSTER_PROBE_TIMEOUT_MS = 20_000
+
+// The addresses of one object's describe, YAML or JSON, by their whole shape: a last segment that a person named (a CRD's
+// plural `json`, in the address of that kind's list) is no window read.
+const WINDOW_READ_SHAPES = [
+  /^\/cluster\/(namespaces\/[^/]+\/)?[^/]+\/[^/]+\/(describe|yaml|json)$/,
+  /^\/cluster\/namespaces\/[^/]+\/(describe|yaml|json)$/,
+  /^\/cluster\/resources\/(describe|yaml|json)$/,
+  /^\/cluster\/custom-resources\/([^/]+\/){5}describe$/,
+]
+export const isWindowReadUrl = (url: string): boolean => WINDOW_READ_SHAPES.some((shape) => shape.test(url))
+
 client.interceptors.request.use((config) => {
   config.headers = config.headers ?? {}
   // Inject the selected cluster (step 09). An explicit cluster on the call wins;
@@ -25,6 +41,13 @@ client.interceptors.request.use((config) => {
   const cid = getCurrentClusterID()
   const params = (config.params ?? {}) as Record<string, unknown>
   config.sentUnder = { cluster: cid, namesCluster: params.cluster !== undefined }
+  config.sentOffline = !onlineManager.isOnline()
+  // A cluster read of one object's describe, YAML or JSON is its window's read whichever file makes the call.
+  if (config.ownsRefusal === undefined && config.listStatus === undefined && String(config.method || 'get').toLowerCase() === 'get' &&
+      isWindowReadUrl(String(config.url || ''))) {
+    config.ownsRefusal = OF_WINDOW.ownsRefusal
+    config.listStatus = OF_WINDOW.listStatus
+  }
   if (cid && params.cluster === undefined) {
     config.params = { ...params, cluster: cid }
   }
@@ -36,10 +59,18 @@ declare module 'axios' {
     // false on a read beside a screen's list (the GPU metrics next to the GPU lists, a drawer's Prometheus sums): its
     // answer, failure or refusal is not the list's, so it does not go into the list status or forbidden state of its API segment
     listStatus?: false
+    // true on a read whose window says its own refusal (Admin → Clusters → Check): its 403 is not sent to the banner
+    // that tells the page it may not read this kind on the selected cluster
+    ownsRefusal?: true
     // set by the client as the request goes out: the cluster selected then, and whether the call named a cluster of its own
     sentUnder?: { cluster: string; namesCluster: boolean }
+    // set by the client as the request goes out: the browser said it was offline then
+    sentOffline?: boolean
   }
 }
+
+/** For a read of one object (its describe, YAML or JSON, what hangs on it): its refusal and failure are its window's to say, not those of the list of its kind. */
+export const OF_WINDOW = { ownsRefusal: true as const, listStatus: false as const }
 
 // The services whose answers are not a cluster's: they take the cluster the client adds and answer the same.
 const CLUSTER_FREE_PATHS = ['/auth/', '/clusters', '/sessions', '/ai/', '/system/', '/audit/']
@@ -74,13 +105,23 @@ const dispatchListStatus = (detail: ListStatusDetail) => {
 
 client.interceptors.response.use(
   (response) => {
+    // A browser that says it is offline while requests are answered would keep the reads waiting. Only a request sent
+    // since it said so tells: the late answer of one sent before would run the reads into a network that is down.
+    if (response.config.sentOffline && !onlineManager.isOnline()) onlineManager.setOnline(true)
     if (leftBehind(response.config)) return Promise.reject(new axios.CanceledError(CLUSTER_LEFT, response.config, response.request))
     // A cluster read that answered: "not installed" when the server says the
     // cluster does not serve the kind, otherwise it clears an earlier failure.
     if (isListRead(response.config)) {
       const url = String(response.config.url)
       const cluster = response.config.sentUnder?.cluster
-      dispatchListStatus(response.headers?.['x-kubeast-not-installed'] ? { url, state: 'notInstalled', cluster } : { url, state: 'ok', cluster })
+      const params = response.config.params
+      dispatchListStatus(response.headers?.['x-kubeast-not-installed'] ? { url, state: 'notInstalled', cluster, params } : { url, state: 'ok', cluster, params })
+    } else if (response.config?.listStatus === false && String(response.config.method || 'get').toLowerCase() === 'get' && String(response.config.url || '').startsWith('/cluster/')) {
+      // A read beside a list answers no list's status, but it answers the refusal of its own address.
+      const detail: ReadAnsweredDetail = { url: String(response.config.url), cluster: response.config.sentUnder?.cluster, params: response.config.params }
+      try {
+        window.dispatchEvent(new CustomEvent(READ_ANSWERED_EVENT, { detail }))
+      } catch { /* non-browser */ }
     }
     return response
   },
@@ -102,8 +143,8 @@ client.interceptors.response.use(
     // cover that kind. Pages render an empty list in that case; the banner in
     // Layout listens for this event so the page says "no permission" instead of
     // "nothing here". A read saying `listStatus: false` is named in the banner but refuses no list (`list: false`).
-    if (status === 403 && String(error?.config?.method || 'get').toLowerCase() === 'get' && url.startsWith('/cluster/')) {
-      const detail: ForbiddenDetail = { url, detail: error?.response?.data?.detail, list: isListRead(error?.config), cluster }
+    if (status === 403 && !error?.config?.ownsRefusal && String(error?.config?.method || 'get').toLowerCase() === 'get' && url.startsWith('/cluster/')) {
+      const detail: ForbiddenDetail = { url, detail: error?.response?.data?.detail, list: isListRead(error?.config), cluster, params: error?.config?.params }
       try {
         window.dispatchEvent(new CustomEvent(FORBIDDEN_EVENT, { detail }))
       } catch { /* non-browser */ }
@@ -124,11 +165,15 @@ client.interceptors.response.use(
 /** Dispatched on window for every 403 on a GET /cluster/... request (detail: ForbiddenDetail). */
 export const FORBIDDEN_EVENT = 'kubeast:forbidden'
 /** `list` is false for a read saying `listStatus: false`: its refusal is not the list's. `cluster`: the one selected when the request went out. */
-export type ForbiddenDetail = { url: string; detail?: unknown; list: boolean; cluster?: string }
+export type ForbiddenDetail = { url: string; detail?: unknown; list: boolean; cluster?: string; params?: Record<string, unknown> }
 
 /** Dispatched on window for every GET /cluster/... outcome other than 403 (a read saying `listStatus: false` aside): ok, not installed, failed (5xx / network). */
 export const LIST_STATUS_EVENT = 'kubeast:list-status'
-export type ListStatusDetail = { url: string; state: 'ok' | 'notInstalled' | 'error'; code?: number; reason?: string; cluster?: string }
+export type ListStatusDetail = { url: string; state: 'ok' | 'notInstalled' | 'error'; code?: number; reason?: string; cluster?: string; params?: Record<string, unknown> }
+
+/** Dispatched for an answered GET /cluster/... read that says `listStatus: false`: it clears the refusal of its own address, nothing else. */
+export const READ_ANSWERED_EVENT = 'kubeast:read-answered'
+export type ReadAnsweredDetail = { url: string; cluster?: string; params?: Record<string, unknown> }
 
 const METRICS_UNAVAILABLE = 'metrics_unavailable'
 

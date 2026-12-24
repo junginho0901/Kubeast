@@ -53,6 +53,8 @@ func firstRowsServer(t *testing.T, api http.HandlerFunc) (*httptest.Server, *han
 	RegisterStorage(shared, h)
 	RegisterSecurity(shared, h)
 	RegisterConfiguration(shared, h)
+	RegisterGateway(shared, h)
+	RegisterGPU(shared, h)
 	RegisterCustomResources(shared, h)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)

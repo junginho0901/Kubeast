@@ -326,6 +326,8 @@ type v2GridItemSpec struct {
 	Height  int64            `json:"height"`
 	Element v2ElementRef     `json:"element"`
 	Repeat  *v2RepeatOptions `json:"repeat,omitempty"`
+	// Kubeast's show rule as Grafana's conditional rendering group
+	ConditionalRendering any `json:"conditionalRendering,omitempty"`
 }
 
 type v2ElementRef struct {
@@ -341,7 +343,7 @@ type v2RepeatOptions struct {
 }
 
 type v2RowsLayoutSpec struct {
-	Rows []v2Kind[v2RowSpec] `json:"rows"`
+	Rows []v2Kind[v2RowOut] `json:"rows"`
 }
 
 type v2RowSpec struct {

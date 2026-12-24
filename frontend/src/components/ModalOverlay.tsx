@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { LayerContext } from '@/hooks/menuLayer'
 import { useModalStackEntry } from '@/hooks/useModalStack'
 import { firstFocus, keepTabIn, markDialog } from '@/utils/focusables'
 
@@ -58,7 +59,7 @@ export function ModalOverlay({ children, onClose, closeOnOverlayClick = true, zI
         }
       }}
     >
-      {children}
+      <LayerContext.Provider value={zIndex}>{children}</LayerContext.Provider>
     </div>,
     document.body
   )

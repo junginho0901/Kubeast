@@ -9,7 +9,9 @@ import type { ExportOutcome } from './exportToolCalls'
 import { ActionFailure } from '@/components/ActionFailure'
 import { truncateToolResultsInContent } from './messageContent'
 import { ApprovalCard } from './ApprovalCard'
-import { ChatCharts } from '@/components/ChatChart'
+import { ChatDashboardPlans } from '@/components/DashboardPlanTable'
+import { ChatCalls, ChatCharts } from '@/components/ChatChart'
+import { ChatExploreLinks } from '@/components/ChatExploreLinks'
 import { ChatAnswerMarkdown } from '@/components/ChatAnswerMarkdown'
 import { maskValuesOf } from '@/services/maskValues'
 import { UserQuestion } from '@/components/ChatAttachments/UserQuestion'
@@ -81,7 +83,10 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
                     <ChatAnswerMarkdown content={truncateToolResultsInContent(message.content)} values={message.maskValues ?? maskValuesOf(message.id)} />
                   </ChatAnswerClusterContext.Provider>
                 )}
-                {message.role === 'assistant' && <ChatCharts toolCalls={message.toolCalls} />}
+                {message.role === 'assistant' && <ChatCharts toolCalls={message.toolCalls} capturedAt={message.createdAt} />}
+                {message.role === 'assistant' && <ChatCalls toolCalls={message.toolCalls} capturedAt={message.createdAt} />}
+                {message.role === 'assistant' && <ChatExploreLinks toolCalls={message.toolCalls} />}
+                {message.role === 'assistant' && <ChatDashboardPlans toolCalls={message.toolCalls} />}
                 {message.role === 'assistant' &&
                   (message.toolCalls || [])
                     .filter((tc: any) => tc && tc.approval_id)
@@ -93,6 +98,7 @@ export const MessageBubble = memo(function MessageBubble({ message, idx, copyRes
                         args={tc.args}
                         cluster={tc.cluster}
                         initialStatus={tc.approval_status}
+                        plan={tc.plan}
                       />
                     ))}
                 {hasToolCalls && isWaitingForAnswer && (

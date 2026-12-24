@@ -5,14 +5,12 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/hexops/gotextdiff"
-	"github.com/hexops/gotextdiff/myers"
-	"github.com/hexops/gotextdiff/span"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/release"
 	"helm.sh/helm/v3/pkg/storage/driver"
 	"sigs.k8s.io/yaml"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/textdiff"
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
 
@@ -153,8 +151,7 @@ func notePrunes(cfg *action.Configuration) (*action.Configuration, *prunedRevisi
 // helper means future diff-format changes (context lines, colour hints)
 // land everywhere at once.
 func unifiedDiff(fromLabel, toLabel, fromText, toText string) string {
-	edits := myers.ComputeEdits(span.URIFromPath(fromLabel), fromText, toText)
-	return fmt.Sprint(gotextdiff.ToUnified(fromLabel, toLabel, fromText, edits))
+	return textdiff.Unified(fromLabel, toLabel, fromText, toText)
 }
 
 // maskedDiff is unifiedDiff of the two texts masked first (Secret documents

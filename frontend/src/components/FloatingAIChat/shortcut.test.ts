@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import i18next from 'i18next'
@@ -7,6 +5,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
+import { srcSources } from '@/testing/srcFiles'
 import { ToggleButton } from './ToggleButton'
 import { focusChat, focusOrigin, returnFocus, shortcutStep } from './focusReturn'
 import indexSrc from './index.tsx?raw'
@@ -98,22 +97,14 @@ describe('the floating chat shortcut is wired where the button is', () => {
   })
 
   it('is listened for only by the floating chat', () => {
-    const src = join(process.cwd(), 'src')
-    const callers: string[] = []
-    const walk = (dir: string) => {
-      for (const e of readdirSync(dir, { withFileTypes: true })) {
-        const p = join(dir, e.name)
-        if (e.isDirectory()) walk(p)
-        else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) && /\b(useChatShortcut|listenForChatShortcut)\(/.test(readFileSync(p, 'utf8'))) callers.push(relative(src, p))
-      }
-    }
-    walk(src)
+    const callers = srcSources().filter((f) => /\.tsx?$/.test(f.rel) && /\b(useChatShortcut|listenForChatShortcut)\(/.test(f.text)).map((f) => f.rel)
     expect(callers.sort()).toEqual(['components/FloatingAIChat/index.tsx', 'hooks/useChatShortcut.ts'])
   })
 
   it('opens, closes or brings the focus in through the button’s and the window’s own paths, and not on the AI Chat page', () => {
-    const wiring = indexSrc.slice(indexSrc.indexOf("useChatShortcut(pageType !== 'ai-chat', () => {"))
-    expect(wiring).toMatch(/^useChatShortcut\(pageType !== 'ai-chat', \(\) => \{\s+const step = shortcutStep\(isOpen, document, panelRef\.current\)\s+if \(step === 'open'\) open\(\)\s+else if \(step === 'close'\) close\(\)\s+else focusIn\(\)\s+\}\)/)
+    // off on the AI Chat page and while the narrow window's menu is open over the page (SidebarShell)
+    const wiring = indexSrc.slice(indexSrc.indexOf("useChatShortcut(pageType !== 'ai-chat' && !menuWindowOpen, () => {"))
+    expect(wiring).toMatch(/^useChatShortcut\(pageType !== 'ai-chat' && !menuWindowOpen, \(\) => \{\s+const step = shortcutStep\(isOpen, document, panelRef\.current\)\s+if \(step === 'open'\) open\(\)\s+else if \(step === 'close'\) close\(\)\s+else focusIn\(\)\s+\}\)/)
     const focusIn = indexSrc.slice(indexSrc.indexOf('const focusIn = useCallback'), indexSrc.indexOf('useChatShortcut('))
     expect(focusIn, 'what had the focus is where closing gives it back, once the chat took it').toMatch(/const from = focusOrigin\(document\)\s+if \(focusChat\(document, inputRef\.current, panelRef\.current\) !== 'none'\) openedFrom\.current = from/)
     expect(indexSrc).toContain('<ToggleButton onClick={open}')

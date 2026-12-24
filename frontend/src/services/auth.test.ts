@@ -1,5 +1,4 @@
-import fs from 'node:fs'
-import path from 'node:path'
+import { srcSources } from '@/testing/srcFiles'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Only a sign-out the person asked for ends the sign-in on the server; the one the app makes after a refused request
@@ -18,6 +17,8 @@ function storage(): Storage {
     setItem: (k: string, v: string) => void values.set(k, v),
   }
 }
+
+const layout = Object.values(import.meta.glob('../components/Layout.tsx', { eager: true, query: '?raw', import: 'default' }))[0] as string
 
 let calls: string[] = []
 let assigned: string[] = []
@@ -48,6 +49,32 @@ describe('who ends the sign-in on the server', () => {
     expect(calls).toEqual(['/api/v1/auth/logout'])
   })
 
+  it('asks before the menu signs out a tab that holds a draft, and not otherwise', async () => {
+    const { askBeforeSignOut } = await import('./auth')
+    let asked = 0
+    const no = async () => { asked += 1; return false }
+    window.sessionStorage.setItem('kubeast.other', 'kept')
+    expect([await askBeforeSignOut('u1', no), asked]).toEqual([true, 0])
+    window.sessionStorage.setItem('kubeast.dashboards.draft.d-2', JSON.stringify({ owner: 'u0' }))
+    expect([await askBeforeSignOut('u1', no), asked]).toEqual([true, 0])
+    expect([await askBeforeSignOut(undefined, no), asked]).toEqual([false, 1])
+    window.sessionStorage.setItem('kubeast.dashboards.draft.view.d-3', JSON.stringify({ owner: 'u1' }))
+    expect([await askBeforeSignOut('u1', no), asked]).toEqual([false, 2])
+    expect(layout).toContain('askBeforeSignOut(me?.id, () => confirm(')
+  })
+
+  it('a sign-out the person asked for drops the drafts kept in the tab, a session that only ended keeps them', async () => {
+    const { logoutSession } = await import('./auth')
+    const tab = window.sessionStorage
+    tab.setItem('kubeast.dashboards.draft.view.d-1', 'typed')
+    tab.setItem('kubeast.dashboards.draft.d-2', 'typed')
+    tab.setItem('kubeast.other', 'kept')
+    await logoutSession({ asked: false })
+    expect(tab.getItem('kubeast.dashboards.draft.d-2')).toBe('typed')
+    await logoutSession({ asked: true })
+    expect([tab.getItem('kubeast.dashboards.draft.view.d-1'), tab.getItem('kubeast.dashboards.draft.d-2'), tab.getItem('kubeast.other')]).toEqual([null, null, 'kept'])
+  })
+
   it('a sign-out named by nothing is one the person asked for, as the server reads a request without the flag', async () => {
     const { logoutSession } = await import('./auth')
     await logoutSession()
@@ -76,7 +103,6 @@ describe('who ends the sign-in on the server', () => {
 // of one's own password reset are the person's; the role-updated window follows a change that already ended the
 // account's tokens.
 describe('every sign-out in the screens says whether the person asked', () => {
-  const src = path.resolve(__dirname, '..')
   const decided: Record<string, string[]> = {
     'components/Layout.tsx': ['logoutSession({ asked: true })'],
     'components/PendingApproval.tsx': ['logoutSession({ asked: true })'],
@@ -85,19 +111,11 @@ describe('every sign-out in the screens says whether the person asked', () => {
     'services/auth.ts': ['logoutSession({ asked: false })'],
   }
 
-  function sources(dir: string): string[] {
-    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-      const full = path.join(dir, e.name)
-      if (e.isDirectory()) return sources(full)
-      return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [full] : []
-    })
-  }
-
   it('names each call as decided, and no call leaves it out', () => {
     const found: Record<string, string[]> = {}
-    for (const file of sources(src)) {
-      const calls = fs.readFileSync(file, 'utf8').match(/logoutSession\([^)]*\)/g)?.filter((c) => !c.startsWith('logoutSession({ asked }')) ?? []
-      if (calls.length) found[path.relative(src, file)] = calls
+    for (const file of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
+      const calls = file.text.match(/logoutSession\([^)]*\)/g)?.filter((c) => !c.startsWith('logoutSession({ asked }')) ?? []
+      if (calls.length) found[file.rel] = calls
     }
     expect(found).toEqual(decided)
   })

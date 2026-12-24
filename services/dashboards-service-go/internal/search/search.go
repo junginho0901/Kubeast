@@ -5,10 +5,12 @@
 //
 // The rules are read from Grafana 13.3.0 (the search service and its unified
 // search index, bleve v2.5.7) and written anew; the tests hold them to what
-// Grafana 13.3.0 answers. Two differ on purpose: a title with a line break is
+// Grafana 13.3.0 answers. Three differ on purpose: a title with a line break is
 // searched across it (Grafana's whole-title match stops at a line break, so it
-// finds such a title only by a single word), and a long text is searched as
-// any other (Grafana fails a text too large for its index's automaton).
+// finds such a title only by a single word), a long text is searched as
+// any other (Grafana fails a text too large for its index's automaton), and a
+// text of two words or more also finds a title that holds every word in any
+// order (Words).
 //
 // Grafana does not search by the metrics a dashboard reads; here Query.Metrics
 // does, with the names Metrics finds.
@@ -31,7 +33,66 @@ type Query struct {
 
 // Match says whether q finds d.
 func Match(d *model.Dashboard, q Query) bool {
-	return q.finds(d, strings.ToLower(d.Metadata.Title))
+	return q.finds(d, TitleKey(d.Metadata.Title))
+}
+
+// TitleKey is a title as the text is looked for in it: in lower case. A store that searches in SQL keeps it beside
+// the title and matches LikePattern against it.
+func TitleKey(title string) string { return strings.ToLower(title) }
+
+// LikePattern is the text of a search as a SQL LIKE pattern (escape character \) over TitleKey that finds what
+// Match finds: the text in lower case anywhere, * any run of characters, ? any one, %, _ and \ themselves.
+func LikePattern(text string) string {
+	var b strings.Builder
+	b.WriteByte('%')
+	for _, r := range strings.ToLower(text) {
+		switch r {
+		case '*':
+			b.WriteByte('%')
+		case '?':
+			b.WriteByte('_')
+		case '%', '_', '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('%')
+	return b.String()
+}
+
+// MaxWords is how many words of a text are looked for apart.
+const MaxWords = 8
+
+// Words are the words of a text when it has two or more, at most MaxWords: a title that holds every one of them, in
+// any order, is found as well as one that holds the text as it was typed. Nil for a text of one word or none.
+func Words(text string) []string {
+	w := strings.Fields(text)
+	if len(w) < 2 {
+		return nil
+	}
+	return w[:min(len(w), MaxWords)]
+}
+
+// Patterns is what a SQL search by title binds as one text[]: nothing for no text, else the text's LikePattern and, for a
+// text of two words or more, the LikePattern of each word (Words). TitleSQL is the condition that reads it.
+func Patterns(text string) []string {
+	if text == "" {
+		return []string{}
+	}
+	out := []string{LikePattern(text)}
+	for _, w := range Words(text) {
+		out = append(out, LikePattern(w))
+	}
+	return out
+}
+
+// TitleSQL is the condition on column of the text[] bound at param (Patterns) that finds what Match finds: no text, the
+// text as typed, or every word of it.
+func TitleSQL(column, param string) string {
+	a := "(" + param + "::text[])"
+	return "(cardinality(" + a + ") = 0 OR " + column + " LIKE " + a + "[1] ESCAPE '\\' OR (cardinality(" + a + ") > 1 AND " + column + " LIKE ALL(" + a + "[2:])))"
 }
 
 func (q Query) finds(d *model.Dashboard, title string) bool {
@@ -76,13 +137,24 @@ func Search(ds []*model.Dashboard, q Query) []*model.Dashboard {
 	return out
 }
 
-// matchText is Grafana's title search: the text in lower case as the wildcard
+// matchText is Grafana's title search, and a title that holds every word of a text of two or more as well: the text in lower case as the wildcard
 // *text* over the whole title in lower case, * any run of characters, ? any
 // one, every other character itself.
 func matchText(title, text string) bool {
-	if text == "" {
+	if text == "" || matchPhrase(title, text) {
 		return true
 	}
+	words := Words(text)
+	for _, w := range words {
+		if !matchPhrase(title, w) {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+// matchPhrase is the text as one wildcard run over the title.
+func matchPhrase(title, text string) bool {
 	t := []rune(title)
 	p := []rune("*" + strings.ToLower(text) + "*")
 	ti, pi := 0, 0

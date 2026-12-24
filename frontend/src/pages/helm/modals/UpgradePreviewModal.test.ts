@@ -27,7 +27,9 @@ beforeAll(async () => {
     lng: 'en', fallbackLng: 'en', resources: { en: { translation: en }, ko: { translation: ko } }, interpolation: { escapeValue: false },
   })
 })
-beforeEach(() => aiContext.mockClear())
+beforeEach(() => {
+  aiContext.mockClear()
+})
 
 const preview = (fields: Partial<HelmUpgradeResponse>): HelmUpgradeResponse => ({ dryRun: true, fromRevision: 3, chartVersion: '1.0.0', ...fields })
 

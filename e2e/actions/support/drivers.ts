@@ -372,13 +372,13 @@ def('user-add', 'auth-service:POST:/admin/users', 'admin/users', async (page) =>
   await d.locator('input[type="text"], input:not([type])').first().fill('QA user')
   await d.locator('input[type="email"], input[name="email"], input[placeholder*="@"]').first().fill(USER_EMAIL)
   await d.locator('input[type="password"]').first().fill(USER_PASSWORD)
-  // "Select role" is the shared CustomDropdown (trigger data-testid=create-user-role, options = buttons)
+  // "Select role" is the shared CustomDropdown (trigger data-testid=create-user-role, options = role="option" buttons)
   const roleSel = d.locator('select').last()
   if (await roleSel.count()) await roleSel.selectOption({ label: 'MEMBER' }).catch(() => roleSel.selectOption({ index: 1 }))
   else {
     await d.locator('[data-testid="create-user-role"]').click()
     await sleep(300)
-    const member = d.getByRole('button', { name: /^member$/i })
+    const member = d.getByRole('option', { name: /^member$/i })
     if (await member.count()) await member.first().click()
     else await d.locator('[data-testid="create-user-role"] ~ * button, [data-testid="create-user-role"] + * button').last().click()
   }

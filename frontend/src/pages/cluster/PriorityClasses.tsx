@@ -206,7 +206,7 @@ description: "Sample priority class"
 `
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] gap-4">
+    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('priorityClasses.title', 'PriorityClasses')}</h1>
@@ -347,7 +347,7 @@ description: "Sample priority class"
               <AdaptiveTableFillerRows count={rowsPerPage - pagedPCs.length} columnCount={5} />
           </table>
         </div>
-        <ListPager currentPage={currentPage} totalPages={totalPages} total={sortedPCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
+        <ListPager columnsId="cluster/priority-classes" currentPage={currentPage} totalPages={totalPages} total={sortedPCs.length} rowsPerPage={rowsPerPage} onPageChange={setCurrentPage} />
       </div>
 
       {createDialogOpen && (

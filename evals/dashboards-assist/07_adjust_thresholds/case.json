@@ -1,0 +1,12 @@
+{
+  "task": "adjust",
+  "text": "yellow above 70 percent and red above 90 percent",
+  "panel": {
+    "kind": "gauge", "title": "CPU", "unit": "percent", "thresholds": [], "suggested": [], "empty": false,
+    "queries": [{ "ref_id": "A", "store": "prometheus", "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))" }],
+    "error": ""
+  },
+  "metrics": [],
+  "expect": { "actions": [{ "id": "set_thresholds", "steps_values": [70, 90] }] },
+  "reference": { "say": "Green, then yellow from 70 and red from 90.", "actions": [{ "id": "set_thresholds", "args": { "steps": [{ "color": "state-ok" }, { "value": 70, "color": "state-warn" }, { "value": 90, "color": "state-crit" }] } }], "ask": [] }
+}

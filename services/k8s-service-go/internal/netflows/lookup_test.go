@@ -109,6 +109,15 @@ func TestFillNamesWorkloadsAndServiceAddresses(t *testing.T) {
 	}
 }
 
+// A flow that carries a Service's address without its name gets the name another flow's Service led to.
+func TestFillNamesAServiceAddressWithoutItsName(t *testing.T) {
+	flows := []Flow{{Destination: End{IP: retinaDNSIP, Service: "kube-system/kube-dns"}}, {Destination: End{IP: retinaDNSIP}}}
+	fill(context.Background(), retinaLookup(), flows)
+	if d := flows[1].Destination; !d.ServiceAddress || d.Service != "kube-system/kube-dns" {
+		t.Fatalf("%+v", d)
+	}
+}
+
 // Cilium's flows name the workloads and the backend pod, so a read of them looks nothing up.
 func TestFillAsksNothingOfCiliumFlows(t *testing.T) {
 	flows := readFixture(t, "getflows-web.bin")
@@ -185,5 +194,65 @@ func TestQueryRetinaWorkload(t *testing.T) {
 	req.Lookup = nil
 	if res, err = s.Query(context.Background(), client, srv.URL+getFlowsPath, req, retinaNow); err != nil || len(res.Flows) != 0 {
 		t.Fatalf("without the lookup no flow names the workload: %d %v", len(res.Flows), err)
+	}
+}
+
+// nodeLookup is fakeLookup that also says the nodes of a namespace's pods.
+type nodeLookup struct {
+	*fakeLookup
+	nodes map[string]map[string]string
+}
+
+func (n nodeLookup) PodNodes(_ context.Context, ns string) (map[string]string, error) {
+	n.asked = append(n.asked, "nodes "+ns)
+	return n.nodes[ns], nil
+}
+
+func TestFillNodesNamesPodEndsAndAsksOncePerNamespace(t *testing.T) {
+	l := nodeLookup{fakeLookup: &fakeLookup{}, nodes: map[string]map[string]string{"shop": {"web-1": "node-a", "web-2": "node-b"}}}
+	flows := []Flow{
+		{Source: End{Namespace: "shop", Pod: "web-1"}, Destination: End{Namespace: "shop", Pod: "web-2"}},
+		{Source: End{Namespace: "shop", Pod: "web-1"}, Destination: End{IP: "10.0.0.1"}},
+		{Source: End{Namespace: "shop", Pod: "gone"}, Destination: End{Namespace: "shop", Pod: "web-1", Node: "kept"}},
+	}
+	fillNodes(context.Background(), l, flows)
+	if flows[0].Source.Node != "node-a" || flows[0].Destination.Node != "node-b" || flows[1].Source.Node != "node-a" || flows[1].Destination.Node != "" {
+		t.Fatalf("%+v", flows)
+	}
+	if flows[2].Source.Node != "" || flows[2].Destination.Node != "kept" {
+		t.Fatalf("a pod not found has none, a node already there stays: %+v", flows[2])
+	}
+}
+
+// A lookup that cannot say nodes leaves the flows as they were.
+func TestFillNodesWithoutANodeLookupChangesNothing(t *testing.T) {
+	flows := []Flow{{Source: End{Namespace: "shop", Pod: "web-1"}}}
+	before := fmt.Sprintf("%+v", flows)
+	fillNodes(context.Background(), retinaLookup(), flows)
+	fillNodes(context.Background(), nil, flows)
+	if fmt.Sprintf("%+v", flows) != before {
+		t.Fatalf("%+v", flows)
+	}
+}
+
+// A hidden peer (the scope redacted it) is no pod end any more, so no node is looked up for it.
+func TestKeepNodesSkipHiddenPeers(t *testing.T) {
+	now := time.Date(2026, 11, 7, 4, 0, 0, 0, time.UTC)
+	s := testStore()
+	l := nodeLookup{fakeLookup: &fakeLookup{}, nodes: map[string]map[string]string{"shop": {"api-1": "node-a"}, "ops": {"db-1": "node-z"}}}
+	req := Request{Namespace: "shop", Scope: []string{"shop"}, Nodes: true, Lookup: l}
+	if err := s.Normalize(&req); err != nil {
+		t.Fatal(err)
+	}
+	flow := Flow{Time: now.Add(-time.Minute), Verdict: "FORWARDED", Source: End{Namespace: "shop", Pod: "api-1"}, Destination: End{Namespace: "ops", Pod: "db-1", IP: "10.0.0.9"}}
+	res := s.keep(context.Background(), req, []Flow{flow}, now, false)
+	if got := res.Flows[0]; got.Source.Node != "node-a" || got.Destination.Node != "" || got.Destination.Pod != "" {
+		t.Fatalf("%+v", got)
+	}
+	// without Nodes the same read names no node
+	req.Nodes = false
+	res = s.keep(context.Background(), req, []Flow{flow}, now, false)
+	if res.Flows[0].Source.Node != "" {
+		t.Fatalf("no nodes unless asked: %+v", res.Flows[0])
 	}
 }

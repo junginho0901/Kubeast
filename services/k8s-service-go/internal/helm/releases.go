@@ -267,7 +267,7 @@ func (s *Service) ListManifests(ctx context.Context) ([]k8s.HelmManifest, error)
 	out, err := []k8s.HelmManifest(nil), errSDKRead
 	if cs, ok := secretsClient(cfg); ok && lister.StateMask != action.ListSuperseded {
 		if err := cfg.KubeClient.IsReachable(); err != nil {
-			return nil, fmt.Errorf("list releases: %w", err)
+			return nil, Refusal(fmt.Errorf("list releases: %w", err))
 		}
 		out, err = newestManifests(context.WithoutCancel(ctx), cs, lister.StateMask)
 	}
@@ -281,7 +281,7 @@ func (s *Service) ListManifests(ctx context.Context) ([]k8s.HelmManifest, error)
 func listedManifests(lister *action.List) ([]k8s.HelmManifest, error) {
 	releases, err := lister.Run()
 	if err != nil {
-		return nil, fmt.Errorf("list releases: %w", err)
+		return nil, Refusal(fmt.Errorf("list releases: %w", err))
 	}
 	out := make([]k8s.HelmManifest, 0, len(releases))
 	for _, r := range releases {

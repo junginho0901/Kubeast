@@ -21,7 +21,7 @@ import { sidebarScreens } from './sidebar-screens'
 //   (list-guard.ts; Access review's tabs once listed 500 accounts down the page and Admin → Users' footer sat two
 //   screens down), also on the Silences tab and test2's GPU screens.
 
-const MODES = ['default', 'dark', 'light', 'contrast'] as const
+const MODES = ['default', 'dark', 'light', 'hc'] as const
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
 const LIST_EXEMPTIONS = readExemptions(JSON.parse(readFileSync(join(__dirname, 'list-guard-exempt.json'), 'utf8')))
 
@@ -40,7 +40,8 @@ async function screens(page: Page) {
 }
 
 async function setMode(page: Page, mode: string) {
-  await page.evaluate((m) => (m === 'default' ? localStorage.removeItem('kubeast.colorMode') : localStorage.setItem('kubeast.colorMode', m)), mode)
+  // the app's own way: a chosen mode is stored, the default too (utils/colorMode.ts)
+  await page.evaluate((m) => localStorage.setItem('kubeast.colorMode', m), mode)
 }
 
 async function open(page: Page, path: string, mode: string) {
@@ -49,11 +50,11 @@ async function open(page: Page, path: string, mode: string) {
   expect(await page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')).toBe(mode)
 }
 
-// texts below the contrast WCAG asks for, as "where: text (fg on bg, ratio)". High contrast also runs
-// color-contrast-enhanced (7:1, 4.5:1 for large text), which axe leaves off unless a rule id asks for it: `ran` counts
-// the results that name it, so a rule that did not run cannot pass in silence.
-async function lowContrast(page: Page, where: string, include?: string, mode = 'default', ran?: { enhanced: number }) {
-  const builder = new AxeBuilder({ page }).withRules(mode === 'contrast' ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast'])
+// texts below the contrast WCAG asks for, as "where: text (fg on bg, ratio)"
+async function lowContrast(page: Page, where: string, include?: string, ran?: { enhanced: number }) {
+  // High contrast is held to SC 1.4.6 (7:1, large text 4.5:1): axe's enhanced rule
+  const enhanced = (await page.evaluate(() => document.documentElement.dataset.colorMode)) === 'hc'
+  const builder = new AxeBuilder({ page }).withRules(enhanced ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast'])
   const result = await (include ? builder.include(include) : builder).analyze()
   if (ran) ran.enhanced += [...result.passes, ...result.violations, ...result.incomplete].filter((r) => r.id === 'color-contrast-enhanced').length
   return result.violations.flatMap((v) => v.nodes.map((n) => {
@@ -191,6 +192,33 @@ test.describe('every screen in every colour mode', () => {
     expect(await listsAt(page, '/alerts', 'Silences tab')).toEqual([])
   })
 
+  test('at 1440×900 the Routing tab keeps the list rule and its text is readable in each mode', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const found: string[] = []
+    // localStorage is the app's origin's: a page of it is open before the first mode is stored
+    await page.goto('/?cluster=self')
+    for (const mode of MODES) {
+      await setMode(page, mode)
+      await open(page, '/alerts', mode)
+      // the kind kit has the alert store on (features.alertStore): the tab comes once /cluster/features has answered
+      const tab = page.getByTestId('alert-tab-routing')
+      await expect(tab).toBeVisible({ timeout: 20_000 })
+      await tab.click()
+      await expect(page.getByTestId('routing-tab')).toBeVisible()
+      await expect(page.getByTestId('routing-tree')).toBeVisible({ timeout: 15_000 })
+      found.push(...await listsAt(page, '/alerts', `Routing tab (${mode})`))
+      found.push(...await lowContrast(page, `Routing tab (${mode})`, '[data-testid="routing-tab"]'))
+      // and the answer of a test: its routes, the store's decision, the inhibit rules and silences
+      await page.getByTestId('routing-test-alertname').fill('RoutingTabProbe')
+      await page.getByTestId('routing-test-labels').fill('kubeast_e2e=store')
+      await page.getByTestId('routing-test-run').click()
+      await expect(page.getByTestId('routing-explain')).toBeVisible({ timeout: 15_000 })
+      found.push(...await lowContrast(page, `Routing tab test (${mode})`, '[data-testid="routing-tab"]'))
+    }
+    expect(found).toEqual([])
+  })
+
   test('at 1440×900 the GPU screens on test2 keep the list rule', async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -243,9 +271,9 @@ test.describe('every screen in every colour mode', () => {
           if (!jobLooks.has(job)) jobLooks.set(job, new Map())
           jobLooks.get(job)!.set(b.look, `${path} "${b.text.slice(0, 30)}"`)
         }
-        unreadable.push(...(await lowContrast(page, path, undefined, mode, ran)))
+        unreadable.push(...(await lowContrast(page, path, undefined, ran)))
       }
-      if (mode === 'contrast') expect(ran.enhanced, 'color-contrast-enhanced ran on the screens').toBeGreaterThan(0)
+      if (mode === 'hc') expect(ran.enhanced, 'color-contrast-enhanced ran on the screens').toBeGreaterThan(0)
       expect(notPrimary, 'header buttons that are not btn-primary').toEqual([])
       expect([...headerLooks.keys()], `header buttons by background / text: ${[...headerLooks.values()].join(', ')}`).toHaveLength(1)
       for (const [job, byLook] of jobLooks) {
@@ -314,8 +342,8 @@ test.describe('every screen in every colour mode', () => {
         await expect(bubble.getByText('NAME READY STATUS')).toBeVisible()
         await expect(bubble.locator('table th').first()).toHaveText('NAME')
         const ran = { enhanced: 0 }
-        expect(await lowContrast(page, `${mode} answer`, 'main', mode, ran)).toEqual([])
-        if (mode === 'contrast') expect(ran.enhanced, 'color-contrast-enhanced ran on the answer').toBeGreaterThan(0)
+        expect(await lowContrast(page, `${mode} answer`, 'main', ran)).toEqual([])
+        if (mode === 'hc') expect(ran.enhanced, 'color-contrast-enhanced ran on the answer').toBeGreaterThan(0)
       } finally {
         await dropSession(page, sessionId)
       }

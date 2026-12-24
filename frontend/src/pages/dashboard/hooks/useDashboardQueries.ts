@@ -9,6 +9,7 @@
 // selected — those are passed in as plain booleans so the hook stays
 // pure (no UI state of its own).
 
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -66,13 +67,17 @@ export function useDashboardQueries({
   // what the cluster refused of the top pods and nodes since this page opened
   const topRefusals = useRef<TopRefusals>({ ck })
 
-  const { data: overview, isLoading, isError: isOverviewError, error: overviewError } = useQuery({
+  const overviewQuery = useQuery({
     queryKey: ['cluster-overview', ck],
     queryFn: () => api.getClusterOverview(false), // 자동 갱신은 캐시 사용
     // k8s-service answers from its informer store (no API listing per poll); a refused read is not asked again
     staleTime: 10000,
     refetchInterval: everyUntilRefused(15000),
   })
+  const { isLoading, isError: isOverviewError, error: overviewError } = overviewQuery
+  // a refusal after numbers were read takes them down; another failure keeps them with a failure line
+  const overviewRead = useHeldRead(overviewQuery, ['cluster-overview', ck])
+  const overview = overviewRead.data
 
   // 네임스페이스 목록
   const { data: namespaces, isLoading: isLoadingNamespaces, error: namespacesError } = useQuery({
@@ -165,7 +170,7 @@ export function useDashboardQueries({
   })
 
   // 전체 PV 목록 (스토리지 분석용)
-  const { data: allPVs, isLoading: isLoadingPVs } = useQuery({
+  const { data: allPVs, isLoading: isLoadingPVs, error: pvsError } = useQuery({
     queryKey: ['all-pvs', ck],
     queryFn: () => api.getPVs(),
     enabled: isStorageModalOpen,
@@ -235,8 +240,10 @@ export function useDashboardQueries({
 
   return {
     overview,
-    isOverviewError,
-    overviewError,
+    // a read again that fails while the last answer is held keeps the numbers: the page's failure line says it
+    isOverviewError: isOverviewError && !overview,
+    overviewError: isOverviewError && !overview ? overviewError : undefined,
+    overviewReadAgainFailed: overviewRead.failure,
     isLoading,
     namespaces,
     isLoadingNamespaces,
@@ -282,6 +289,8 @@ export function useDashboardQueries({
       pvcs: Array.isArray(allPVCs) ? null : pvcsError,
       nodes: Array.isArray(modalNodes) ? null : modalNodesError,
     } satisfies Record<ResourceType, unknown>,
+    // the Storage window's lists that were not read (none while their rows show)
+    storageListErrors: { pvcs: Array.isArray(allPVCs) ? null : pvcsError, pvs: Array.isArray(allPVs) ? null : pvsError },
     metricsUnavailable,
   }
 }

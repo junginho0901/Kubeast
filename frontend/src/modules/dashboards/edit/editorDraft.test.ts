@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
+
+const FULL = { id: 'u1', permissions_matrix: { c1: ['resource.dashboard.read', 'resource.dashboard.write', 'ai.tool.dashboards_create'] } }
+const ai = vi.hoisted(() => ({ state: 'on' as string, modules: ['dashboards'] as string[], me: null as unknown }))
+
+vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-router-dom', () => ({ Link: 'a', useNavigate: () => vi.fn() }))
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({
+    data: ai.me,
+    isFetched: true,
+  }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn(), getQueriesData: () => [] }),
+}))
+vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [] }) }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => ai.state }))
+vi.mock('@/services/clusterRef', () => ({ getCurrentClusterID: () => 'c1' }))
+vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: ai.modules, known: true }) }))
+vi.mock('@/services/confirm', () => ({ useConfirm: () => vi.fn() }))
+vi.mock('@/services/api', () => ({ api: { me: vi.fn() } }))
+vi.mock('../api', () => ({ dashboardsApi: { temporaryLimits: vi.fn() } }))
+vi.mock('./LayoutEditor', () => ({ default: () => null }))
+vi.mock('./PanelEditor', () => ({ default: () => null }))
+vi.mock('./VariablesEditor', () => ({ default: () => null }))
+vi.mock('./SettingsEditor', () => ({ default: () => null }))
+vi.mock('../ai/draft/DraftBox', () => ({ default: () => null }))
+
+import type { DashboardEnvelope } from '../model'
+import DraftBox from '../ai/draft/DraftBox'
+import DashboardEditor from './DashboardEditor'
+import LayoutEditor from './LayoutEditor'
+
+// The new-dashboard screen's AI box in the editor: drawn above the tabs while the dashboard has no panel, "put into the
+// editor" is one AI change (one Undo), and the Save dialog says where the document came from and keeps the card in the
+// version's message. Nothing here saves.
+
+type El = { type: unknown; props: Record<string, unknown> }
+const call = (el: El, handler: string, ...args: unknown[]) => (el.props[handler] as (...a: unknown[]) => unknown)(...args)
+const store = new Map<string, string>()
+const sessionStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }
+beforeEach(() => {
+  store.clear()
+  ai.state = 'on'
+  ai.modules = ['dashboards']
+  ai.me = FULL
+  vi.stubGlobal('window', { sessionStorage, addEventListener: () => undefined, removeEventListener: () => undefined })
+})
+afterEach(() => {
+  fakeUnmount()
+  vi.unstubAllGlobals()
+})
+
+const draw = () => fakeRender(() => DashboardEditor({ envelope: null }))
+const byId = (tree: unknown, id: string) => elementsOf(tree, (p) => p['data-testid'] === id)[0] as El | undefined
+const one = (tree: unknown, type: unknown) => elementsOf(tree, (_p, t) => t === type)[0] as El | undefined
+const order = (tree: unknown) => elementsOf(tree, () => true)
+
+const drafted: DashboardEnvelope = {
+  dashboard: {
+    apiVersion: 'kubeast.io/dashboards/v1alpha1', kind: 'Dashboard',
+    metadata: { name: 'nodes', title: 'Nodes', scope: { cluster: 'c1' } },
+    spec: {
+      time: { from: 'now-6h', to: 'now' },
+      panels: { a: { kind: 'stat', title: 'A', queries: [] }, b: { kind: 'stat', title: 'B', queries: [] } },
+      layout: { items: [{ panel: 'a', x: 0, y: 0, w: 12, h: 4 }, { panel: 'b', x: 12, y: 0, w: 12, h: 4 }] },
+    },
+  },
+  visibility: 'private', owner_user_id: '', created_at: '2026-12-13T00:00:00Z', updated_at: '2026-12-13T00:00:00Z',
+}
+
+describe('the start buttons of a new dashboard with no panel', () => {
+  it('are the two ways Templates and Grafana JSON on the layout tab of a new dashboard', () => {
+    call(byId(draw(), 'editor-tab-layout')!, 'onClick')
+    const tree = draw()
+    expect(byId(tree, 'editor-start-templates')).toBeDefined()
+    expect(byId(tree, 'editor-start-import')).toBeDefined()
+  })
+
+  it('are not there for a person who may not change dashboards (a grant limited to namespaces)', () => {
+    ai.me = { ...FULL, cluster_namespaces: { c1: ['prod'] } }
+    call(byId(draw(), 'editor-tab-layout')!, 'onClick')
+    expect(byId(draw(), 'editor-start')).toBeUndefined()
+  })
+
+  it('are not there for a dashboard that is stored', () => {
+    const tree = fakeRender(() => DashboardEditor({ envelope: { ...drafted, dashboard: { ...drafted.dashboard, spec: { ...drafted.dashboard.spec, panels: {}, layout: { items: [] } } } } }))
+    expect(byId(tree, 'editor-start')).toBeUndefined()
+  })
+
+  it('are not there once the new dashboard has a panel', () => {
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    expect(byId(draw(), 'editor-start')).toBeUndefined()
+  })
+})
+
+describe('the AI box on a new dashboard', () => {
+  it('is drawn above the tabs', () => {
+    const tree = draw()
+    const all = order(tree)
+    const box = one(tree, DraftBox)
+    const tabs = all.find((e) => e.props.role === 'tablist')
+    expect(box).toBeDefined()
+    expect(all.indexOf(box!)).toBeLessThan(all.indexOf(tabs!))
+  })
+
+  it.each([['AI off', 'off', ['dashboards']], ['the module off', 'on', []]])('is not drawn with %s', (_n, state, modules) => {
+    ai.state = state
+    ai.modules = modules
+    expect(one(draw(), DraftBox)).toBeUndefined()
+  })
+
+  it('puts the draft in as one AI change, which one Undo takes out and the box comes back', () => {
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    const tree = draw()
+    expect(byId(tree, 'editor-tab-layout')!.props['aria-selected']).toBe(true)
+    expect(Object.keys(one(tree, LayoutEditor)!.props.panels as object)).toEqual(['a', 'b'])
+    expect(byId(tree, 'editor-undo')!.props['data-by']).toBe('ai')
+    expect(one(tree, DraftBox)).toBeUndefined()
+    expect(byId(tree, 'ai-draft-loaded')).toBeDefined()
+    call(byId(tree, 'editor-undo')!, 'onClick')
+    const back = draw()
+    expect(one(back, DraftBox)).toBeDefined()
+    expect(byId(back, 'ai-draft-loaded')).toBeUndefined()
+  })
+
+  it('says in the Save dialog where the document came from and fills the message once', () => {
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    call(byId(draw(), 'editor-save')!, 'onClick')
+    const tree = draw()
+    expect(byId(tree, 'save-ai-draft')).toBeDefined()
+    expect(byId(tree, 'editor-message')!.props.value).toBe('dashboards.ai.draft.saveMessage')
+  })
+
+  it('keeps the card id in the tab draft and a restored tab draft still names it in the Save dialog', () => {
+    call(one(draw(), DraftBox)!, 'onUse', drafted, '00000000-e2e-draft-0001')
+    draw()
+    const kept = [...store.entries()].filter(([k]) => k.startsWith('kubeast.dashboards.draft.'))
+    expect(kept).toHaveLength(1)
+    expect(JSON.parse(kept[0][1]).ai).toBe('00000000-e2e-draft-0001')
+
+    // the page came back from a reload: a new editor reads that draft and has the card in its Save dialog
+    fakeUnmount()
+    call(byId(draw(), 'editor-save')!, 'onClick')
+    const dialog = draw()
+    expect(byId(dialog, 'save-ai-draft')).toBeDefined()
+    expect(byId(dialog, 'editor-message')!.props.value).toBe('dashboards.ai.draft.saveMessage')
+  })
+
+  it('a tab draft with no card id gives no AI line in the Save dialog', () => {
+    store.set('kubeast.dashboards.draft.new', JSON.stringify({ v: 1, base: 0, doc: drafted.dashboard, visibility: 'private' }))
+    call(byId(draw(), 'editor-save')!, 'onClick')
+    expect(byId(draw(), 'save-ai-draft')).toBeUndefined()
+  })
+})

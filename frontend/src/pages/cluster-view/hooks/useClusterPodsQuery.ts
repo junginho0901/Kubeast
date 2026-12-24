@@ -4,6 +4,8 @@ import type { PodNodeSummary } from '@/services/api'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { unlessRefused } from '@/services/queryDefaults'
+import type { RefreshFailed } from '@/hooks/useRefresh'
+import { useHeldRead } from '@/hooks/useHeldRead'
 
 // The namespaces, the nodes and the node map: how many pods each node has and their colours, counted by k8s-service
 // (pods_nodes.go) so the page never holds every pod of a large cluster. Each node box fetches and watches its own
@@ -39,7 +41,7 @@ export function useClusterPodsQuery({ selectedNamespace, search }: Params) {
 
   const params = { namespace: selectedNamespace === 'all' ? undefined : selectedNamespace, q: search || undefined }
   const key = ['cluster-view', 'nodes', params]
-  const { data: summary, isLoading, error: summaryError, errorUpdatedAt: summaryErrorAt, refetch: readSummaryAgain } = useQuery({
+  const summaryQuery = useQuery({
     queryKey: key,
     queryFn: async () => {
       const prev = queryClient.getQueryData<PodNodeSummary>(key)
@@ -56,11 +58,18 @@ export function useClusterPodsQuery({ selectedNamespace, search }: Params) {
     },
   })
 
-  const { data: nodes, error: nodesError, refetch: readNodesAgain } = useQuery({
+  const nodesQuery = useQuery({
     queryKey: NODE_LIST_KEY,
     queryFn: () => api.getNodes(false),
     select: slimNodes,
   })
+  // after an answer was held, a refusal takes it down and says refused; another failure keeps it with a failure line that keeps its first time (heldRead)
+  const summaryRead = useHeldRead(summaryQuery, key)
+  const nodesRead = useHeldRead(nodesQuery, NODE_LIST_KEY)
+  const summary = summaryRead.data
+  const nodes = nodesRead.data
+  const { isLoading, isError: summaryFailed, error: summaryError, refetch: refetchSummary } = summaryQuery
+  const { isError: nodesFailed, error: nodesError, refetch: refetchNodes } = nodesQuery
   // only once the list was read: a grant the cluster refuses nodes is not asked again by a watch
   useKubeWatchList({
     enabled: Array.isArray(nodes),
@@ -70,5 +79,9 @@ export function useClusterPodsQuery({ selectedNamespace, search }: Params) {
     gatherEveryMs: LIST_GATHER_MS,
   })
 
-  return { namespaces, summary, nodes, nodesError, readNodesAgain, isLoading, summaryError, summaryErrorAt, readSummaryAgain }
+  // the map's read failed and none is held: the page says so, never "No pods found"
+  // a first read that failed is not read again by itself: the page offers one (retry); a read again that fails while the last answer is held keeps the boxes and the page says so
+  const retry = () => { void refetchSummary(); if (!nodes) void refetchNodes() }
+  const readAgainFailed: RefreshFailed | null = summaryRead.failure ?? nodesRead.failure
+  return { namespaces, summary, nodes, isLoading, summaryReadError: summaryFailed && !summary ? summaryError : null, nodesReadError: nodesFailed && !nodes ? nodesError : null, retry, readAgainFailed }
 }

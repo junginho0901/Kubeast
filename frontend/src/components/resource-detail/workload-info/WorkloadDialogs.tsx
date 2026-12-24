@@ -6,6 +6,7 @@ import { fmtRel } from '../detailFormat'
 import { Tx } from '../DetailCommon'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import RevisionDiffPanel from './RevisionDiffPanel'
+import { ListReadFailure } from '../DescribeFailure'
 
 interface TriggerToast {
   type: 'success' | 'error'
@@ -26,6 +27,8 @@ interface Props {
   setRollbackDialogOpen: (open: boolean) => void
   rollbackMut: { isPending: boolean; mutate: (revision: number) => void; error?: unknown }
   revisions: any
+  // the revisions read failed or was refused
+  revisionsError?: unknown
   selectedRevision: number | null
   setSelectedRevision: (revision: number | null) => void
 }
@@ -42,6 +45,7 @@ export default function WorkloadDialogs({
   setRollbackDialogOpen,
   rollbackMut,
   revisions,
+  revisionsError,
   selectedRevision,
   setSelectedRevision,
 }: Props) {
@@ -101,7 +105,9 @@ export default function WorkloadDialogs({
             <h3 className="text-lg font-semibold text-ink mb-3">{tr('rollback.title', 'Rollback')}</h3>
             <div className={diffOn ? 'min-h-0 flex-1 overflow-y-auto' : undefined} data-testid="rollback-body">
             <p className="text-sm text-slate-400 mb-4">{tr('rollback.selectRevision', 'Select a revision to rollback to')}</p>
-            {!revisions ? (
+            {!revisions && revisionsError ? (
+              <ListReadFailure error={revisionsError} list="Revisions" />
+            ) : !revisions ? (
               <p className="text-xs text-slate-400 py-4 text-center"><Tx>Loading...</Tx></p>
             ) : revisions.length === 0 ? (
               <p className="text-xs text-slate-400 py-4 text-center"><Tx>No revisions found</Tx></p>

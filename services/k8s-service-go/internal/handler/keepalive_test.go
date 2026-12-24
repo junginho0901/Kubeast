@@ -308,23 +308,34 @@ func TestAQuietFollowedLogSaysItIsAlive(t *testing.T) {
 
 // A log that keeps printing needs no keepalive: the comment is written only after a quiet period.
 func TestAFlowingFollowedLogHasNoKeepalive(t *testing.T) {
-	withKeepalive(t, 100*time.Millisecond, time.Second)
+	// a period a busy machine does not stall for, and lines that outlast it: one comes every 5 ms or more
+	withKeepalive(t, time.Second, time.Second)
 	var ended atomic.Bool
 	var version atomic.Int32
 	h, _ := liveHandler(t, logAPI(&ended), &version)
-	got := rawLines(t, func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.PodLogsSSE(w, withLogFileContext(r, "apps", "resource.pod.read"))
-	}, "/x?container=app", 400*time.Millisecond)
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/x?container=app", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	const want = 300
 	lines := 0
-	for _, l := range got {
-		if l == ": keepalive" {
-			t.Fatalf("a keepalive among flowing lines: %q", got)
+	for sc := bufio.NewScanner(resp.Body); lines < want && sc.Scan(); {
+		if sc.Text() == ": keepalive" {
+			t.Fatalf("a keepalive among flowing lines, after %d of them", lines)
 		}
-		if strings.HasPrefix(l, "data: ") {
+		if strings.HasPrefix(sc.Text(), "data: ") {
 			lines++
 		}
 	}
-	if lines < 20 {
-		t.Fatalf("lines in 400 ms = %d, want the log flowing", lines)
+	if lines < want {
+		t.Fatalf("lines = %d, want %d: the log stopped flowing", lines, want)
 	}
 }

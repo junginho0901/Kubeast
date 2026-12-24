@@ -73,9 +73,14 @@ type BusyError struct {
 	Places     int
 	RetryAfter time.Duration
 	URL        bool
+	// Check says the access check on the Service did not end in the time (no place was waited for)
+	Check bool
 }
 
 func (e *BusyError) Error() string {
+	if e.Check {
+		return fmt.Sprintf("this cluster's log store is busy: the access check on its Service did not end within %s; try again in a moment", e.RetryAfter)
+	}
 	if e.URL {
 		return fmt.Sprintf("the log store is busy: %d reads of it are running from this server; try again in a moment or narrow the search", e.Places)
 	}
@@ -124,23 +129,35 @@ type serviceReads struct {
 }
 
 // get asks svc for path through the API server as the person in ctx, once the
-// cluster lets them read it and one of the cluster's places is theirs: up to
-// queue waiting for it, or not at all without wait. The read has timeout from
+// cluster lets them read it and one of the cluster's places is theirs: the
+// access check and the wait for a place take up to queue together (busy past
+// it), or no wait at all without wait. The read has timeout from
 // the place taken, and closing the answer's body ends it and gives the place
 // back. An answer of the API server itself comes back as a ServiceError.
 func (r *serviceReads) getWith(ctx context.Context, svc ServiceRef, headers map[string]string, path string, params url.Values, wait bool) (*http.Response, error) {
 	if r == nil || r.client == nil || r.allowed == nil {
 		return nil, errServiceReadsOff
 	}
-	allowed, err := r.allowed(ctx, svc.Namespace, svc.ProxyName())
+	// the access check and the wait for a place share one bound, the queue: the read's own time starts at its place
+	wctx, stopWaiting := context.WithTimeout(ctx, r.queue)
+	allowed, err := r.allowed(wctx, svc.Namespace, svc.ProxyName())
 	if err != nil {
+		stopWaiting()
+		if ctx.Err() == nil && errors.Is(wctx.Err(), context.DeadlineExceeded) {
+			return nil, &BusyError{Places: r.places.Cap(), RetryAfter: r.queue, Check: true}
+		}
 		return nil, fmt.Errorf("access check on the log store's Service: %w", err)
 	}
 	if !allowed {
+		stopWaiting()
 		return nil, &ServiceError{Service: svc, Status: http.StatusForbidden}
 	}
-	release, err := r.take(ctx, wait)
+	release, err := r.take(wctx, wait)
+	stopWaiting()
 	if err != nil {
+		if ctx.Err() == nil && errors.Is(wctx.Err(), context.DeadlineExceeded) {
+			return nil, &BusyError{Places: r.places.Cap(), RetryAfter: r.queue}
+		}
 		return nil, err
 	}
 	rctx, cancel := context.WithTimeout(ctx, r.timeout)

@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // C1: AI tool permissions are decided per cluster. A user with the Write role
 // (ai.tool.*) on `test2` and only Read on `self` gets tool calls on both — the
@@ -42,6 +43,7 @@ async function chatReply(page: Page, cluster: string, made: string[]): Promise<s
 }
 
 test.describe('AI tool permissions are per cluster (C1)', () => {
+  test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
   test.setTimeout(10 * 60 * 1000)
 
   test('Write on test2 and Read on self both get tool calls; on self only read tools are ever called', async ({ browser, request }) => {

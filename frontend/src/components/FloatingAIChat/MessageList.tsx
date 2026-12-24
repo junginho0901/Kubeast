@@ -3,7 +3,8 @@ import { Check, Copy, X } from 'lucide-react'
 import { copyText } from '@/utils/clipboard'
 import { useTranslation } from 'react-i18next'
 import { stripToolDetails } from '@/services/chatTextUtils'
-import { ChatCharts } from '@/components/ChatChart'
+import { ChatCalls, ChatCharts } from '@/components/ChatChart'
+import { ChatExploreLinks } from '@/components/ChatExploreLinks'
 import { AnswerFeedback } from '@/components/AnswerFeedback'
 import { onToolBlockKey } from '@/utils/toolBlockKeys'
 import { fallbackText, type TurnUsage } from '@/utils/turnUsage'
@@ -29,6 +30,8 @@ export interface DisplayMessage {
   maskValues?: MaskValues | null
   // a saved answer's turn usage (messages.usage): the fallback line reads it
   usage?: TurnUsage | null
+  // a saved message's time: the moment its graphs and reads were captured
+  createdAt?: string
 }
 
 interface MessageListProps {
@@ -77,7 +80,7 @@ export function MessageList({ messages, emptyExtras, sessionId }: MessageListPro
       ) : (
         <Fragment key={position}>
           <MessageBubble role={msg.role} content={msg.content} pending={msg.pending} queued={msg.queued} toolCalls={msg.toolCalls}
-            values={msg.maskValues ?? maskValuesOf(msg.id)} usage={msg.usage} id={msg.id} sessionId={sessionId} />
+            values={msg.maskValues ?? maskValuesOf(msg.id)} usage={msg.usage} id={msg.id} sessionId={sessionId} createdAt={msg.createdAt} />
           {/* the error itself is not saved: once this page is read again, this is what is left of it */}
           {msg.failed && messages[position + 1]?.role !== 'error' && (
             <div className="rounded-md border border-red-700/50 bg-red-900/20 px-3 py-2 text-xs text-red-300" data-testid="floating-answer-failed">
@@ -100,10 +103,11 @@ interface MessageBubbleProps {
   usage?: TurnUsage | null
   id?: number
   sessionId?: string | null
+  createdAt?: string
 }
 
 // memo: while an answer comes the list is drawn every few milliseconds, and the bubbles above it have not changed.
-const MessageBubble = memo(function MessageBubble({ role, content, pending, queued, toolCalls, values, usage, id, sessionId }: MessageBubbleProps) {
+const MessageBubble = memo(function MessageBubble({ role, content, pending, queued, toolCalls, values, usage, id, sessionId, createdAt }: MessageBubbleProps) {
   const { t } = useTranslation()
   if (role === 'user') {
     return (
@@ -123,7 +127,9 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
             <ChatAnswerClusterContext.Provider value={answerCluster(toolCalls)}>
               <ChatAnswerMarkdown content={content} values={values} />
             </ChatAnswerClusterContext.Provider>
-            <ChatCharts toolCalls={toolCalls} />
+            <ChatCharts toolCalls={toolCalls} capturedAt={createdAt} />
+            <ChatCalls toolCalls={toolCalls} capturedAt={createdAt} />
+            <ChatExploreLinks toolCalls={toolCalls} />
             {!pending && fallbackText(t, usage) && (
               <p className="not-prose mt-2 text-[11px] text-slate-400" data-testid="floating-fallback">{fallbackText(t, usage)}</p>
             )}

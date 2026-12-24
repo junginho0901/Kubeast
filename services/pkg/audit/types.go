@@ -17,12 +17,17 @@ const (
 	ServiceHelm  = "helm"
 	ServiceAI    = "ai"
 	ServiceAdmin = "admin"
+
+	// ServiceDashboards is dashboards-service's, the dashboards module.
+	ServiceDashboards = "dashboards"
 )
 
 // Result values for Record.Result.
 const (
 	ResultSuccess = "success"
 	ResultFailure = "failure"
+	// ResultUnknown: the action may or may not have taken effect (its answer was lost and could not be read back).
+	ResultUnknown = "unknown"
 )
 
 // Record is the canonical audit-log entry written by any service.
@@ -54,8 +59,8 @@ type Record struct {
 	After  json.RawMessage
 
 	// Result
-	Result string // ResultSuccess | ResultFailure. Empty defaults to success on write.
-	Error  string // populated only when Result == ResultFailure
+	Result string // ResultSuccess | ResultFailure | ResultUnknown. Empty defaults to success on write.
+	Error  string // populated only when Result is not ResultSuccess
 
 	// HTTP context
 	RequestIP string
@@ -79,7 +84,7 @@ type Filter struct {
 	TargetID   string
 	Cluster    string
 	Namespace  string
-	Result     string // ResultSuccess | ResultFailure
+	Result     string // ResultSuccess | ResultFailure | ResultUnknown
 	Since      time.Time
 	Until      time.Time
 	// AsOf keeps the rows with id <= AsOf: pages read with the MaxID of the

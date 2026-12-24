@@ -282,9 +282,9 @@ async def test_a_restart_by_the_restart_key_alone_gets_its_card(rows):
 @pytest.mark.asyncio
 async def test_mcp_lists_pod_exec_only_for_who_holds_the_permission(mcp, monkeypatch):
     payload = _token(WRITE_ROLE)
-    assert "k8s_execute_command" not in mcp_server._tools_allowed_in(payload, CLUSTER)
-    assert "k8s_rollout" in mcp_server._tools_allowed_in(payload, CLUSTER)
-    assert "k8s_execute_command" in mcp_server._tools_allowed_in(_token(EXEC_ROLE), CLUSTER)
+    assert "k8s_execute_command" not in mcp_server._tools_allowed_in(payload, CLUSTER, "tok")
+    assert "k8s_rollout" in mcp_server._tools_allowed_in(payload, CLUSTER, "tok")
+    assert "k8s_execute_command" in mcp_server._tools_allowed_in(_token(EXEC_ROLE), CLUSTER, "tok")
     assert "k8s_execute_command" not in mcp_server._write_tools_anywhere(payload)
     assert "k8s_execute_command" in mcp_server._write_tools_anywhere(_token(EXEC_ROLE))
     assert "k8s_execute_command" in mcp_server._write_tools_anywhere(_admin())
@@ -1039,7 +1039,7 @@ def test_only_what_is_missing_is_named():
 
 def test_mcp_offers_each_cluster_what_may_be_called_there(mcp):
     token = TokenPayload(user_id="u1", role="member", matrix={CLUSTER: TOOLS_ONLY, "prod": ("ai.mcp.use", "ai.tool.*", LISTS_AND_DETAILS, "resource.pod.read", "resource.*.delete")})
-    alpha, prod = mcp_server._tools_allowed_in(token, CLUSTER), mcp_server._tools_allowed_in(token, "prod")
+    alpha, prod = mcp_server._tools_allowed_in(token, CLUSTER, "tok"), mcp_server._tools_allowed_in(token, "prod", "tok")
     assert "k8s_get_resources" not in alpha and "k8s_get_resources" in prod
     assert "k8s_get_pod_logs" not in alpha and "k8s_get_pod_logs" in prod
     assert "k8s_delete_resource" not in alpha and "k8s_delete_resource" in prod

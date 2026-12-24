@@ -112,8 +112,27 @@ test.describe('external Prometheus source', () => {
     expect(other.results).toEqual(viaExternal.results)
   })
 
+  // A store the second cluster reads at the same address needs this cluster's value too: saving without it is a 400, with it the
+  // cluster reads again.
+  test('a store another cluster reads at the same address is refused without this cluster\'s value', async ({ request }) => {
+    const patchSecond = (body: object) =>
+      request.patch(`/api/v1/clusters/${SECOND}`, { headers: bearer(admin), data: body, failOnStatusCode: false })
+    const named = await patchSecond({ prometheus_url: plainURL, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'none' } })
+    expect(named.status(), await named.text()).toBe(200)
+    try {
+      const bare = await patch(request, admin, { prometheus_url: plainURL, prometheus_cluster_label: '', prometheus_auth: { type: 'none' } })
+      expect(bare.status(), await bare.text()).toBe(400)
+      expect(await bare.text()).toContain('prometheus_cluster_label')
+      const own = await patch(request, admin, { prometheus_url: plainURL, prometheus_cluster_label: 'kubeast-a', prometheus_auth: { type: 'none' } })
+      expect(own.status(), await own.text()).toBe(200)
+    } finally {
+      await patchSecond({ prometheus_url: '', prometheus_cluster_label: '', prometheus_auth: { type: 'none' } })
+    }
+  })
+
   test('a wrong password shows in the status; the right one works and never reaches the audit row', async ({ request }) => {
-    const bad = await patch(request, admin, { prometheus_url: authURL, prometheus_auth: { type: 'basic', username: 'kubeast', password: 'wrong' } })
+    // the test before leaves this cluster's label at 'kubeast-a' (the value the second cluster's save needed): the store holds this cluster's series under kubeast-b, so say so
+    const bad = await patch(request, admin, { prometheus_url: authURL, prometheus_cluster_label: 'kubeast-b', prometheus_auth: { type: 'basic', username: 'kubeast', password: 'wrong' } })
     expect(bad.status(), await bad.text()).toBe(200)
     const badStatus = await status(request, admin, SELF)
     expect(badStatus.available).toBe(false)
@@ -144,7 +163,7 @@ test.describe('external Prometheus source', () => {
     await expect(row.getByTestId('cluster-prometheus-external')).toHaveAttribute('title', authURL)
     await row.getByRole('button', { name: /Edit|편집/ }).click()
     await expect(page.getByTestId('edit-prometheus-url')).toHaveValue(authURL)
-    await expect(page.getByTestId('edit-prometheus-auth')).toHaveValue('keep')
+    await expect(page.getByTestId('edit-prometheus-auth')).toHaveText(/Set — kept unless changed|설정됨/)
     await page.getByTestId('edit-prometheus-check').click()
     await expect(page.getByTestId('edit-prometheus-status')).toContainText(/OK|정상/, { timeout: 20000 })
     await expect(page.getByTestId('edit-submit')).toBeDisabled()

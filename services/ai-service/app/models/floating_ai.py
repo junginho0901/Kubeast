@@ -16,6 +16,9 @@ class VisibleDataLayer(BaseModel):
     source: str  # "base" | "ResourceDetailDrawer" | "YamlEditor" 등
     summary: str  # LLM 이 먼저 읽는 한 줄 요약
     data: Optional[Dict[str, Any]] = None  # 집계/top N/차트 통계 등 구조화된 데이터
+    # what the layer is on the screen: "window" (a modal or drawer), "part" (a tab or table of the page) or "notice".
+    # A request without it (an older console) is read as before: every overlay is a window.
+    kind: Optional[str] = None
 
 
 class PageContextPayload(BaseModel):

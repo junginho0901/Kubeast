@@ -87,6 +87,13 @@ type Info struct {
 	TraceStoreAuthHeader   string
 	TraceStoreTenant       string
 	TraceStoreClusterValue string
+
+	// LabelNames is the clusters row's label_names as stored (nil = the install's names): the label and attribute
+	// names this cluster's reads use. ParseLabelNames checks it before anything reads a name from it.
+	LabelNames string
+	// SecretUnreadable: a Secret a header is read from could not be read, so that header is empty here; a caller that
+	// keeps this Info reads it again later.
+	SecretUnreadable bool
 }
 
 // Registry is the source of truth for the set of managed clusters.

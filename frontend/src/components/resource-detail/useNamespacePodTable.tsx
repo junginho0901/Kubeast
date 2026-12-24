@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/services/api'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { api, isForbiddenError } from '@/services/api'
 import type { PodInfo, PodListRow, PodPage } from '@/services/api'
 import { podPagePollEvery } from '@/services/podPageRead'
+import { noteRead } from '@/services/refusedDown'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { applyPodWatchEvent } from '@/pages/workloads/pods/podWatchNormalize'
 import { Tx } from './DetailCommon'
-import { drawerPodsKey, pagerNav, useServerPodPage, type ServerPodFilter } from './useServerPods'
+import { drawerPodsKey, drawerPodsRead, pagerNav, useServerPodPage, type ServerPodFilter } from './useServerPods'
 import { PodPageNotFiltered, isClientError, podPageApplied, podTableNote, podTableReadEvery, podTableReadsPages, podTableReadsWhole, podTableShows } from './namespacePodTable'
 
 const PAGE_SIZE = 10
+
+// The tables whose pods were refused and have not been read since, per client: a refusal stays until a pod read answers.
+// A 502 or a wait after the 403 is no word that the person may read the pods again.
+const refusedTables = new WeakMap<QueryClient, Set<string>>()
 
 export type PodTableRow = PodListRow | PodInfo
 
@@ -33,6 +38,12 @@ export function useNamespacePodTable(options: {
   items: PodTableRow[]
   total: number
   loading: boolean
+  /** No pods were read (on its way, failed or refused with nothing held): `total` is no count then (`podsCount`, `PodsReadNote`). */
+  unread: boolean
+  /** The failure of the read the table stands on, with or without rows held from before. */
+  error: unknown
+  /** The pods were refused (403) by the page read or the whole read, and no pod read has answered since. */
+  refused: boolean
   nav: ReactNode
   note: ReactNode
   // what the rows shown come from: every kept row of the whole read, or the server's page
@@ -44,6 +55,8 @@ export function useNamespacePodTable(options: {
   const bySelector = selector !== undefined
   const serverFilter: ServerPodFilter | null = enabled ? { namespace, ...options.filter } : null
   const tableKey = JSON.stringify(serverFilter)
+  // the page read and the whole read are one read of these pods: a refusal of either leaves no rows of the other
+  noteRead(queryKey, drawerPodsRead(serverFilter))
   const [page, setPage] = useState(1)
   useEffect(() => setPage(1), [tableKey])
 
@@ -73,7 +86,7 @@ export function useNamespacePodTable(options: {
 
   const whole = useQuery({
     queryKey,
-    queryFn: () => (selector === undefined ? api.getPods(namespace) : api.getPods(namespace, selector)),
+    queryFn: () => (selector === undefined ? api.getPods(namespace, undefined, false, true) : api.getPods(namespace, selector, false, true)),
     enabled: readsWhole,
     staleTime,
   })
@@ -99,9 +112,11 @@ export function useNamespacePodTable(options: {
   const total = kept ? kept.length : (pageRows?.total ?? 0)
   const items: PodTableRow[] = kept ? kept.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : (pageRows?.items ?? [])
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  // a page that failed holds no total: the table stays on its page and says why, it does not go back to the first
+  const rowsRead = kept !== undefined || pageRows !== undefined
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages)
-  }, [page, totalPages])
+    if (rowsRead && page > totalPages) setPage(totalPages)
+  }, [rowsRead, page, totalPages])
 
   const every = pages && pageRows ? podPagePollEvery(pageRows) : false
   const noteText = podTableNote(options.filter.owner, bySelector)
@@ -112,5 +127,14 @@ export function useNamespacePodTable(options: {
   ) : null
   // with no page rows to show: waiting for the page, or for the whole read when that is the way
   const loading = enabled && whole.data === undefined && pageRows === undefined && (readsWhole ? !whole.isError : !pageQuery.isError)
-  return { items, total, loading, nav: pagerNav(page, PAGE_SIZE, total, setPage), note, whole: kept, page: kept ? undefined : pageRows }
+  const unread = enabled && whole.data === undefined && pageRows === undefined
+  // a page read the server refused or could not answer is asked the old way (the whole read) only for a client error or an unfiltered answer; its failure is the table's otherwise
+  const error = enabled ? (readsWhole || notFiltered ? whole.error : pageQuery.error) : null
+  const refusedSet = refusedTables.get(client) ?? refusedTables.set(client, new Set()).get(client)!
+  const forbiddenNow = enabled && (isForbiddenError(pageQuery.error) || isForbiddenError(whole.error))
+  const answeredNow = pageRows !== undefined || whole.data !== undefined
+  if (forbiddenNow) refusedSet.add(tableKey)
+  else if (answeredNow) refusedSet.delete(tableKey)
+  const refusedStill = enabled && (forbiddenNow || (!answeredNow && !!(pageQuery.error || whole.error) && refusedSet.has(tableKey)))
+  return { items, total, loading, unread, error, refused: refusedStill, nav: pagerNav(page, PAGE_SIZE, total, setPage), note, whole: kept, page: kept ? undefined : pageRows }
 }

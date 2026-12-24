@@ -110,8 +110,9 @@ func (s *Service) MayReadPodLogs(ctx context.Context, namespace string) (bool, e
 // LogStoreClusters lists the registered clusters that name their own log
 // store, by URL or by Service (features.logSearch.clusters lists the rest).
 func (s *Service) LogStoreClusters(ctx context.Context) []string {
+	withStores := s.clustersWithStores(ctx, cluster.SignalLogs)
 	return s.registeredClusters(ctx, func(info cluster.Info) bool {
-		return strings.TrimSpace(info.LogSearchURL) != "" || strings.TrimSpace(info.LogSearchService) != ""
+		return strings.TrimSpace(info.LogSearchURL) != "" || strings.TrimSpace(info.LogSearchService) != "" || withStores[info.ID]
 	})
 }
 

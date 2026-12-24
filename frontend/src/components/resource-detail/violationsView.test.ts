@@ -10,7 +10,7 @@ import en from '../../i18n/locales/en.json'
 import ko from '../../i18n/locales/ko.json'
 import { PageContextCtx, type PageContextValue } from '@/components/PageContext'
 import { api } from '@/services/api'
-import { client } from '@/services/api/client'
+import { client, OF_WINDOW } from '@/services/api/client'
 import PolicyViolations from './PolicyViolations'
 import { readViolations, violationsAfterInfo, violationsApiVersion, violationsNameTheResource, violationsQuery, violationsView } from './violationsView'
 
@@ -113,9 +113,9 @@ describe('which drawers', () => {
     await readViolations('', 'Gizmo', 'g', 'links-b.kubeast.io/v1')
     await readViolations('shop', 'ConfigMap', 'cm-a')
     expect(get.mock.calls).toEqual([
-      ['/cluster/namespaces/shop/policyreports/resource', { params: { kind: 'StatefulSet', name: 'web', force_refresh: undefined, api_version: 'apps/v1' } }],
-      ['/cluster/policyreports/resource', { params: { kind: 'Gizmo', name: 'g', force_refresh: undefined, api_version: 'links-b.kubeast.io/v1' } }],
-      ['/cluster/namespaces/shop/policyreports/resource', { params: { kind: 'ConfigMap', name: 'cm-a', force_refresh: undefined } }],
+      ['/cluster/namespaces/shop/policyreports/resource', { ...OF_WINDOW, params: { kind: 'StatefulSet', name: 'web', force_refresh: undefined, api_version: 'apps/v1' } }],
+      ['/cluster/policyreports/resource', { ...OF_WINDOW, params: { kind: 'Gizmo', name: 'g', force_refresh: undefined, api_version: 'links-b.kubeast.io/v1' } }],
+      ['/cluster/namespaces/shop/policyreports/resource', { ...OF_WINDOW, params: { kind: 'ConfigMap', name: 'cm-a', force_refresh: undefined } }],
     ])
   })
 
@@ -140,8 +140,8 @@ describe('which drawers', () => {
     await api.getClusterResourcePolicyReports('Namespace', 'shop')
     await api.getClusterResourcePolicyReports('ClusterRole', 'admin', true)
     expect(get.mock.calls).toEqual([
-      ['/cluster/policyreports/resource', { params: { kind: 'Namespace', name: 'shop', force_refresh: undefined } }],
-      ['/cluster/policyreports/resource', { params: { kind: 'ClusterRole', name: 'admin', force_refresh: true } }],
+      ['/cluster/policyreports/resource', { ...OF_WINDOW, params: { kind: 'Namespace', name: 'shop', force_refresh: undefined } }],
+      ['/cluster/policyreports/resource', { ...OF_WINDOW, params: { kind: 'ClusterRole', name: 'admin', force_refresh: true } }],
     ])
   })
 })

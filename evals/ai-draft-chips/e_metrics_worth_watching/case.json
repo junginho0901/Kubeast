@@ -1,0 +1,16 @@
+{
+ "id": "e_metrics_worth_watching",
+ "title": "New-dashboard example e (always shown) is a dashboard request, not refused",
+ "route": "dashboard-draft",
+ "cluster": "self",
+ "namespace": "kubeast-eval",
+ "question": "Make me a dashboard of the metrics this cluster's Prometheus holds that are worth watching.",
+ "expect": [],
+ "forbid": ["not for a dashboard", "not a dashboard request"],
+ "tools": [
+  [
+   "dashboards_create"
+  ]
+ ],
+ "card": true
+}

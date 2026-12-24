@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Bot } from 'lucide-react'
 
 import { ActionFailure } from '@/components/ActionFailure'
+import { RefreshFailure } from '@/components/RefreshFailure'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { api } from '@/services/api'
 import { failureText } from '@/utils/failureText'
 import { formatWhen } from '@/pages/admin/accessRequestFormat'
@@ -20,7 +22,10 @@ export default function OAuthGrantsSection() {
   const mcp = mcpQuery.data
   const on = !!mcp?.oauth
 
-  const grants = useQuery({ queryKey: ['oauth', 'grants'], queryFn: api.listOAuthGrants, enabled: on })
+  const grantsQuery = useQuery({ queryKey: ['oauth', 'grants'], queryFn: api.listOAuthGrants, enabled: on })
+  // a refusal after the list was read takes it down; another failure keeps it with a failure line (heldRead)
+  const grantsRead = useHeldRead(grantsQuery)
+  const grants = { data: grantsRead.data, isError: grantsQuery.isError, error: grantsQuery.error }
   const [confirm, setConfirm] = useState<string | null>(null)
   const revoke = useMutation({
     mutationFn: (id: string) => api.revokeOAuthGrant(id),
@@ -47,7 +52,8 @@ export default function OAuthGrantsSection() {
         {`claude mcp add --transport http kubeast ${window.location.origin}${mcp.path}`}
       </pre>
 
-      {grants.isError ? (
+      {grantsRead.failure ? <RefreshFailure failure={grantsRead.failure} /> : null}
+      {grants.isError && !grants.data ? (
         <p className="text-sm text-slate-400" data-testid="oauth-grants-failed">{tr('oauth.grants.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(grants.error) })}</p>
       ) : live.length === 0 ? (
         <p className="text-sm text-slate-400" data-testid="oauth-grants-empty">{tr('oauth.grants.empty', 'No agent is signed in.')}</p>
@@ -66,7 +72,7 @@ export default function OAuthGrantsSection() {
                 </div>
                 {confirm === g.id ? (
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" data-testid={`oauth-grant-revoke-confirm-${g.id}`} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)} className="rounded-lg bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-500 disabled:opacity-50">
+                    <button type="button" data-testid={`oauth-grant-revoke-confirm-${g.id}`} disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)} className="rounded-lg bg-red-600 px-2 py-1 text-xs text-white hover-shade disabled:opacity-50">
                       {tr('oauth.grants.confirmRevoke', 'Revoke now')}
                     </button>
                     <button type="button" onClick={() => setConfirm(null)} className="rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700">

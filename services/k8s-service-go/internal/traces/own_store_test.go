@@ -134,6 +134,22 @@ func TestVictoriaTracesIsNotSentAnOr(t *testing.T) {
 	}
 }
 
+func TestVictoriaTracesMetricsOfSeveralNamespacesAreNotSent(t *testing.T) {
+	vt, seen := recordingStore(t, func(string) string { return `{"series":[]}` })
+	s := ownStoreWith(t, installConfig(vt.URL), map[string]*Place{
+		"vt": {Kind: BackendVictoriaTraces, URL: vt.URL, Registered: true, ClusterValue: "x"},
+	})
+	ctx := context.Background()
+	two := Scope{Cluster: "vt", Namespaces: []string{"shop", "billing"}}
+	_, err := s.Metrics(ctx, two, `{} | rate()`, winStart, winEnd, time.Minute)
+	if !errors.Is(err, ErrInvalidTraceQL) || !strings.Contains(err.Error(), "several namespaces") || len(*seen) != 0 {
+		t.Fatalf("%v, %d requests", err, len(*seen))
+	}
+	if _, err := s.Metrics(ctx, Scope{Cluster: "vt", Namespaces: []string{"shop"}}, `{} | rate()`, winStart, winEnd, time.Minute); err != nil || len(*seen) != 1 {
+		t.Fatalf("one namespace: %v, %d requests", err, len(*seen))
+	}
+}
+
 func TestContainsOr(t *testing.T) {
 	for q, want := range map[string]bool{
 		`{ a = 1 || b = 2 }`:      true,
@@ -216,6 +232,18 @@ func TestVictoriaTracesTraceByIDKeepsOnlyTheScopesSpans(t *testing.T) {
 	}
 	if (*seen)[0].path != "/select/tempo/api/v2/traces/"+traceA {
 		t.Fatal((*seen)[0].path)
+	}
+}
+
+func TestATraceTheStoreMarksPartialSaysSo(t *testing.T) {
+	for status, want := range map[string]bool{`"PARTIAL"`: true, `1`: true, `"COMPLETE"`: false, `0`: false} {
+		body := `{"status":` + status + `,"trace":{"resourceSpans":[{"resource":{"attributes":[{"key":"k8s.cluster.name","value":{"stringValue":"x"}}]},"scopeSpans":[{"spans":[{"spanId":"AAAAAAAAAAE=","name":"a","startTimeUnixNano":"1","endTimeUnixNano":"2"}]}]}]}}`
+		srv, _ := recordingStore(t, func(string) string { return body })
+		s := ownStoreWith(t, installConfig(srv.URL), map[string]*Place{"tp": {Kind: BackendTempo, URL: srv.URL, Registered: true, ClusterValue: "x"}})
+		res, err := s.Trace(context.Background(), Scope{Cluster: "tp"}, traceA, time.Time{}, time.Time{})
+		if err != nil || res.Partial != want {
+			t.Fatalf("%s: partial %v, %v", status, res.Partial, err)
+		}
 	}
 }
 

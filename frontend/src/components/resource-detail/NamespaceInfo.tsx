@@ -11,6 +11,7 @@ import { useDrawerFollowsObject } from './useDrawerFollowsObject'
 import { usePermission } from '@/hooks/usePermission'
 import { namespacePodBadge, namespacePodsLayer } from './namespacePods'
 import { ResourceLink } from './ResourceLink'
+import { PodsReadNote } from './PodsReadNote'
 import { usePrometheusQueries } from '@/hooks/usePrometheusQuery'
 import { PrometheusSection, MetricCard } from './PrometheusMetrics'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -76,7 +77,7 @@ export default function NamespaceInfo({ name }: Props) {
     const { notRunning, byPhase, byStatus, items: podItems } = namespacePodsLayer(podsArr, name)
     const events = desc?.events ?? []
     const prefix = notRunning > 0 || (desc?.status && !/active/i.test(desc.status)) ? '⚠️ ' : ''
-    const summary = `${prefix}Namespace ${name} — Pod: ${podsArr.length}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${rqArr.length}, LR ${lrArr.length}, events ${events.length}`
+    const summary = `${prefix}Namespace ${name} — Pod: ${Array.isArray(nsPods) ? podsArr.length : '?'}${notRunning ? ` (NotRunning ${notRunning})` : ''}, RQ ${Array.isArray(resourceQuotas) ? rqArr.length : '?'}, LR ${Array.isArray(limitRanges) ? lrArr.length : '?'}, events ${events.length}`
 
     return {
       source: 'NamespaceInfo' as const,
@@ -87,8 +88,9 @@ export default function NamespaceInfo({ name }: Props) {
         _link: buildResourceLink('Namespace', undefined, name),
         status: desc?.status,
         conditions: desc?.conditions?.slice(0, 6),
-        pods_total: podsArr.length,
-        pods_not_running: notRunning,
+        // a list not read (on its way or failed) is no "0"
+        pods_total: Array.isArray(nsPods) ? podsArr.length : null,
+        pods_not_running: Array.isArray(nsPods) ? notRunning : null,
         pods_by_phase: byPhase,
         pods_by_status: byStatus,
         pods: podItems,
@@ -97,9 +99,9 @@ export default function NamespaceInfo({ name }: Props) {
           .map((rq) => ({ name: rq.name, hard: rq.hard, used: rq.used })),
         limit_ranges: (lrArr as Array<{ name: string }>).slice(0, 5).map((l) => ({ name: l.name })),
         // a list that could not be read is not an empty one
-        ...(podsError && !Array.isArray(nsPods) ? { pods_total: null, pods_error: failureText(podsError) } : {}),
-        ...(quotasError && !Array.isArray(resourceQuotas) ? { resource_quotas_error: failureText(quotasError) } : {}),
-        ...(limitRangesError && !Array.isArray(limitRanges) ? { limit_ranges_error: failureText(limitRangesError) } : {}),
+        ...(podsError ? { pods_error: failureText(podsError) } : {}),
+        ...(quotasError ? { resource_quotas_error: failureText(quotasError) } : {}),
+        ...(limitRangesError ? { limit_ranges_error: failureText(limitRangesError) } : {}),
         recent_events: events.slice(0, 10),
       },
     }
@@ -181,9 +183,9 @@ export default function NamespaceInfo({ name }: Props) {
         <SummaryBadge label="Status" value={nsDescribe.status || '-'} color={nsDescribe.status === 'Active' ? 'green' : 'amber'} />
         <SummaryBadge label="Labels" value={Object.keys(nsDescribe.labels || {}).length} />
         <SummaryBadge label="Annotations" value={Object.keys(nsDescribe.annotations || {}).length} />
-        <SummaryBadge label="Quotas" value={Array.isArray(resourceQuotas) ? resourceQuotas.length : quotasError ? '—' : 0} />
-        <SummaryBadge label="LimitRanges" value={Array.isArray(limitRanges) ? limitRanges.length : limitRangesError ? '—' : 0} />
-        <SummaryBadge label="Pods" value={Array.isArray(nsPods) ? nsPods.length : podsError ? '—' : 0} />
+        <SummaryBadge label="Quotas" value={Array.isArray(resourceQuotas) ? resourceQuotas.length : '—'} />
+        <SummaryBadge label="LimitRanges" value={Array.isArray(limitRanges) ? limitRanges.length : '—'} />
+        <SummaryBadge label="Pods" value={Array.isArray(nsPods) ? nsPods.length : '—'} />
       </div>
 
       {/* Basic Info */}
@@ -322,7 +324,8 @@ export default function NamespaceInfo({ name }: Props) {
               </div>
             ))}
           </div>
-        ) : quotasError ? <ListReadFailure error={quotasError} list="ResourceQuotas" /> : <NoneText />}
+        ) : Array.isArray(resourceQuotas) ? <NoneText /> : <PodsReadNote pods={{ unread: true, error: quotasError }} list="ResourceQuotas" />}
+        {Array.isArray(resourceQuotas) && quotasError ? <ListReadFailure error={quotasError} list="ResourceQuotas" /> : null}
       </InfoSection>
 
       {/* Limit Ranges */}
@@ -354,7 +357,8 @@ export default function NamespaceInfo({ name }: Props) {
               </div>
             ))}
           </div>
-        ) : limitRangesError ? <ListReadFailure error={limitRangesError} list="LimitRanges" /> : <NoneText />}
+        ) : Array.isArray(limitRanges) ? <NoneText /> : <PodsReadNote pods={{ unread: true, error: limitRangesError }} list="LimitRanges" />}
+        {Array.isArray(limitRanges) && limitRangesError ? <ListReadFailure error={limitRangesError} list="LimitRanges" /> : null}
       </InfoSection>
 
       {/* Pods */}
@@ -423,7 +427,8 @@ export default function NamespaceInfo({ name }: Props) {
               </div>
             </div>
           </div>
-        ) : podsError ? <ListReadFailure error={podsError} list="Pods" /> : <NoneText />}
+        ) : Array.isArray(nsPods) ? <NoneText /> : <PodsReadNote pods={{ unread: true, error: podsError }} list="Pods" />}
+        {Array.isArray(nsPods) && podsError ? <ListReadFailure error={podsError} list="Pods" /> : null}
       </InfoSection>
 
       {/* Events */}

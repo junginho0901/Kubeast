@@ -579,6 +579,22 @@ def install_loop(monkeypatch, service, audits):
 
 
 @pytest.mark.asyncio
+async def test_the_row_of_a_read_the_cache_answered_says_so(monkeypatch):
+    class Kept(FakeService):
+        async def _execute_function_with_context(self, name, args, ctx):
+            self.answered_from_cache = bool(self.executed)  # as dispatch says of the second of two equal reads
+            return await super()._execute_function_with_context(name, args, ctx)
+
+    read = {"resource_type": "pods", "namespace": "apps"}
+    service = Kept([completion(calls=[tool_call("c1", "k8s_get_resources", read), tool_call("c2", "k8s_get_resources", read)]),
+                    completion(content="## Summary\nok")])
+    audits = []
+    install_loop(monkeypatch, service, audits)
+    await runner.investigate(cfg(max_steps=5), row())
+    assert [a["after"].get("cached") for a in audits if a["action"] == "ai.tool.call"] == [None, True]
+
+
+@pytest.mark.asyncio
 async def test_investigate_reads_with_tools_then_reports(monkeypatch):
     service = FakeService([
         completion(calls=[tool_call("c1", "k8s_get_resources", {"resource_type": "pods", "namespace": "apps"}),

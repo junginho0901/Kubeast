@@ -13,6 +13,7 @@ var WriteBodies = map[string]bool{
 	"POST /api/v1/nodes/{name}/yaml/apply":                             true,
 	"POST /api/v1/resources/yaml/apply":                                true,
 	"POST /api/v1/resources/yaml/create":                               true,
+	"POST /api/v1/resources/yaml/preview":                              true,
 	"POST /api/v1/alertstore/silences":                                 true,
 	"POST /api/v1/helm/releases/{namespace}/{name}/diff":               true,
 	"POST /api/v1/helm/releases/{namespace}/{name}/rollback":           true,

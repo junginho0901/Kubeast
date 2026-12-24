@@ -8,6 +8,9 @@
 
 import { Monitor, RefreshCw, XCircle } from 'lucide-react'
 
+import { RefreshFailure } from '@/components/RefreshFailure'
+import type { RefreshFailed } from '@/hooks/useRefresh'
+
 function SkeletonCard() {
   return (
     <div className="animate-pulse motion-reduce:animate-none rounded-xl border border-slate-700/50 bg-slate-800/50 p-5">
@@ -63,7 +66,7 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
       </div>
       <div className="flex flex-col items-center justify-center rounded-xl border border-slate-700 bg-slate-800/30 px-6 py-16 text-center">
         <XCircle className="mb-4 h-8 w-8 text-red-400" />
-        <p className="text-sm text-red-300" data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-error'}>
+        <p className="text-sm text-red-300" data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-failed'}>
           {forbidden ?? tr('gpuDashboardPage.error', 'Failed to load GPU data. The cluster may be temporarily unreachable.')}
         </p>
         <button
@@ -77,7 +80,8 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
   )
 }
 
-export function GPUDashboardEmpty({ tr, onRefetch }: ErrorEmptyProps) {
+// `failure`: a Refresh that failed after the empty answer was read (the answer stays, the line says the Refresh did not come)
+export function GPUDashboardEmpty({ tr, onRefetch, failure = null }: ErrorEmptyProps & { failure?: RefreshFailed | null }) {
   return (
     <div className="space-y-4">
       <div className="page-head items-center">
@@ -97,6 +101,7 @@ export function GPUDashboardEmpty({ tr, onRefetch }: ErrorEmptyProps) {
           {tr('common.refresh', 'Refresh')}
         </button>
       </div>
+      <RefreshFailure failure={failure} />
       <div className="flex flex-col items-center justify-center rounded-xl border border-slate-700/50 bg-slate-800/30 px-6 py-16 text-center">
         <Monitor className="mb-4 h-8 w-8 text-slate-500" />
         <p className="text-sm text-slate-400">

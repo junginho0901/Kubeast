@@ -9,7 +9,7 @@ import (
 // The audit actions the admin AI-usage view adds up, one source each. Rows of
 // different sources are never merged, also when their key is the same.
 const (
-	AIUsageChat          = "chat"          // ai.chat.complete: chat turns and Optimization explanations
+	AIUsageChat          = "chat"          // ai.chat.complete: chat turns, Optimization explanations and screen-assist requests (phase screen_assist)
 	AIUsageInvestigation = "investigation" // ai.investigation.run: alert investigations
 )
 

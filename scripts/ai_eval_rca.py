@@ -102,6 +102,7 @@ _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?。])\s+|\n+")
 # Where a sentence's clauses part: ';', ',', while, but, and, though, and Korean -고, -지만, -며.
 _CLAUSE_BREAK = re.compile(r"[;,]|\s(?:while|whereas|but|and|although|though)\s|(?<=[가-힣])(?:고|지만|으며|며)\s", re.I)
+_KIND_LINE = re.compile(r"^\W*cause kind\W*:\s*(.+)$", re.I)
 _BULLET = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
 
 _KIND_ALIASES = {
@@ -682,6 +683,7 @@ def score_text(report: str, truth: dict) -> dict:
     ruled_out = {i: False for i in range(len(truth_causes))}
     said = {i: set() for i in range(len(truth_causes))}
     extra_objects, decoys_named, decoys_ruled_out, suspects = set(), set(), set(), set()
+    orphan_kinds = set()
     for sentence in _sentences(text):
         objects = {n for n in _text_names(sentence) if in_truth(n) or other_object(n)}
         spans = sorted((m.start(), m.end(), n) for n in objects for m in _name_at(n).finditer(sentence))
@@ -732,6 +734,11 @@ def score_text(report: str, truth: dict) -> dict:
             if live or not here:  # a clause whose every object is ruled out says nothing of a cause's kind
                 live_by_clause.append((cs, ce, causes_here))
         if not places:
+            m = _KIND_LINE.match(sentence)
+            if m:  # a "Cause kind: X" line apart from the sentence naming the cause: read below if the section has one cause
+                value = cleared_text[m.start(1):]  # same places as the sentence, with the words that clear a kind blanked
+                first = re.split(r"[\s(,;]+", value.strip().strip("`*_ .").lower(), maxsplit=1)[0].strip("`*_ .")
+                orphan_kinds |= {first} if first in KIND_WORDS else {k for _, _, k in _kind_spans(value)}
             continue
         words = _blank(cleared_text, {n for n in objects if own_name(n)})
         for cs, ce, here in live_by_clause:
@@ -742,6 +749,9 @@ def score_text(report: str, truth: dict) -> dict:
                 for i in _whom(cs + m.start(), here, places):
                     if config_cause(i):
                         said[i].add("config_change")
+    named_causes = [i for i in named_as if named_as[i]]
+    if len(named_causes) == 1 and not extra_objects:
+        said[named_causes[0]] |= orphan_kinds
     causes, extras = [], len(extra_objects)
     for i, tc in enumerate(truth_causes):
         own = {tc["kind"], *(tc.get("accept_kinds") or [])}

@@ -110,6 +110,7 @@ export function DashboardBody() {
     overview,
     isOverviewError,
     overviewError,
+    overviewReadAgainFailed,
     isLoading,
     namespaces,
     isLoadingNamespaces,
@@ -147,6 +148,7 @@ export function DashboardBody() {
     modalNodes,
     isLoadingNodes,
     windowListErrors,
+    storageListErrors,
     metricsUnavailable,
   } = useDashboardQueries({
     selectedResourceType,
@@ -416,7 +418,7 @@ export function DashboardBody() {
   // 차트에서 항상 전체 상태를 보여주기 위해 고정 목록 사용
   const POD_PHASES = ['Running', 'Succeeded', 'Failed', 'Pending', 'Unknown']
 
-  // A refused overview (403: the user's cluster identity may not list namespaces) shows no number at all — 0 would read as an empty cluster;
+  // A refused overview (403: the user's cluster identity may not list namespaces, now or on a read again) shows no number at all — 0 would read as an empty cluster;
   // so does a kind that identity may not list (null, named in `refused`).
   const count = (n?: number | null) => (isOverviewError || n === null ? '—' : n || 0)
   const refusedTitle = (resource: string, kind: string) =>
@@ -499,7 +501,7 @@ export function DashboardBody() {
         isRefreshing={isRefreshing}
         onRefresh={handleRefresh}
       />
-      <RefreshFailure failure={refreshFailure} />
+      <RefreshFailure failure={refreshFailure ?? overviewReadAgainFailed} />
 
       <StatsGrid stats={stats} onStatClick={handleStatClick} />
 
@@ -554,6 +556,7 @@ export function DashboardBody() {
         setIsDropdownOpen={setIsOptimizationNamespaceDropdownOpen}
         table={optimizationTable}
         isTableLoading={isLoadingOptimizationTable}
+        tableErrorSource={optimizationTableError}
         tableError={optimizationTableError ? ((optimizationTableError as any)?.response?.data?.detail || (optimizationTableError as Error).message) : undefined}
         isStreaming={isOptimizationStreaming}
         copied={optimizationCopied}
@@ -612,6 +615,7 @@ export function DashboardBody() {
         isLoadingStorageTopology={isLoadingStorageTopology}
         isStorageTopologyError={isStorageTopologyError}
         storageTopologyError={storageTopologyError}
+        listErrors={storageListErrors}
       />
 
       <ResourceModal

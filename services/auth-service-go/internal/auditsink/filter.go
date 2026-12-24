@@ -15,7 +15,8 @@ type Sink interface {
 
 // Filter picks the events a sink receives. Actions are patterns in the
 // permission syntax ("k8s.*.delete", "admin.*", "*"); results are
-// success/failure. Empty lists match everything.
+// success/failure/unknown, and failure takes unknown too: an alert on failures
+// does not miss an action whose outcome was lost. Empty lists match everything.
 type Filter struct {
 	Actions []string `yaml:"actions"`
 	Results []string `yaml:"results"`
@@ -23,8 +24,8 @@ type Filter struct {
 
 func (f Filter) validate() error {
 	for _, r := range f.Results {
-		if r != "success" && r != "failure" {
-			return fmt.Errorf("filter.results: %q is not success or failure", r)
+		if r != "success" && r != "failure" && r != "unknown" {
+			return fmt.Errorf("filter.results: %q is not success, failure or unknown", r)
 		}
 	}
 	for _, a := range f.Actions {
@@ -42,7 +43,7 @@ func (f Filter) Match(e Event) bool {
 	if len(f.Results) > 0 {
 		ok := false
 		for _, r := range f.Results {
-			if r == e.Result {
+			if r == e.Result || r == "failure" && e.Result == "unknown" {
 				ok = true
 				break
 			}

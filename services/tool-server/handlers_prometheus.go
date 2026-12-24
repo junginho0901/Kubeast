@@ -27,7 +27,21 @@ const (
 	promAnnotationCap  = 300
 	rulesAlternative   = "This metrics store does not serve rules (for VictoriaMetrics the query side needs -vmalert.proxyURL). If the store records alert state, prometheus_query on ALERTS{alertstate=\"firing\"} shows what fires; otherwise say the rules are not available here."
 	targetsUpHintShort = "Health comes from the up series (1 = the last scrape worked); this store has no targets API or is shared by several clusters."
+	promPartialHint    = "The store answered only in part (see warnings), so a name that is not listed may still exist. Do not say it is missing."
 )
+
+// sayPartial puts the store's warnings in a names result. The hint of an empty answer said the name is absent, so it goes.
+func sayPartial(result map[string]interface{}, warnings []string, found int) {
+	if len(warnings) == 0 {
+		return
+	}
+	result["warnings"] = warnings
+	hint := promPartialHint
+	if said, ok := result["hint"].(string); ok && found > 0 {
+		hint += " " + said
+	}
+	result["hint"] = hint
+}
 
 // promFeatureGet calls one k8s-service Prometheus path and decodes the reply,
 // or returns the result the model gets when Prometheus is missing or refuses.
@@ -96,6 +110,7 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 		Total     int                      `json:"total"`
 		Truncated bool                     `json:"truncated"`
 		Unlisted  *unlistedNames           `json:"unlisted"`
+		Warnings  []string                 `json:"warnings"`
 	}
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/metrics", q, promAlternative, &reply); done {
 		return out, err
@@ -113,11 +128,13 @@ func handlePrometheusMetrics(ctx context.Context, args map[string]interface{}, h
 			result["unlisted"] = u
 		}
 		// a cut list is long and the model reads the front of it: the counts of what is not listed come before the names
-		return marshalOrdered(result, []string{"pattern", "total", "truncated", "unlisted", "hint"}, []string{"metrics"})
+		sayPartial(result, reply.Warnings, reply.Total)
+		return marshalOrdered(result, []string{"pattern", "total", "truncated", "warnings", "unlisted", "hint"}, []string{"metrics"})
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = fmt.Sprintf("Only %d of %d names are listed. Narrow the pattern before choosing one.", len(reply.Metrics), reply.Total)
 	}
+	sayPartial(result, reply.Warnings, reply.Total)
 	return marshalJSON(result)
 }
 
@@ -179,6 +196,7 @@ func handlePrometheusLabels(ctx context.Context, args map[string]interface{}, he
 		Values    []string `json:"values"`
 		Truncated bool     `json:"truncated"`
 		Since     string   `json:"since"`
+		Warnings  []string `json:"warnings"`
 	}
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/labels", q, promAlternative, &reply); done {
 		return out, err
@@ -199,6 +217,7 @@ func handlePrometheusLabels(ctx context.Context, args map[string]interface{}, he
 		result["truncated"] = true
 		result["hint"] = "The list is cut. Add a matcher to the selector to narrow it before relying on it."
 	}
+	sayPartial(result, reply.Warnings, found)
 	cut, window := "", ""
 	if reply.Truncated {
 		unit := "names"
@@ -245,7 +264,8 @@ func handlePrometheusRules(ctx context.Context, args map[string]interface{}, hea
 		if ann, ok := r["annotations"].(map[string]interface{}); ok {
 			for k, v := range ann {
 				if s, ok := v.(string); ok && len(s) > promAnnotationCap {
-					ann[k] = s[:promAnnotationCap] + "…"
+					s = beforeCut(s)
+					ann[k] = s[:min(len(s), promAnnotationCap)] + "…"
 				}
 			}
 		}

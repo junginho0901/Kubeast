@@ -1,0 +1,267 @@
+// The transformations that keep, cut, order or rename what a table holds (Grafana ids organize, filterFieldsByName,
+// filterByRefId, filterByValue, limit, sortBy, renameByRegex, convertFieldType, formatString, noop).
+
+import { formatMoment } from './momentFormat'
+import { stringToJsRegex, testRe } from './pattern'
+import { fieldName, isNumber, rowCount, takeRows, madeFrom, pointCells, type Field, type FieldType, type Table } from './types'
+
+type Opts = Record<string, unknown>
+export type Op = (tables: Table[], o: Opts) => Table[]
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+
+function regex(p: string): RegExp | null {
+  try {
+    return new RegExp(p)
+  } catch {
+    return null
+  }
+}
+
+const rename = (f: Field, name: string): Field => ({ ...f, displayName: name })
+
+export const organize: Op = (tables, o) => {
+  const exclude = rec(o.excludeByName)
+  const index = rec(o.indexByName)
+  const names = rec(o.renameByName)
+  return tables.map((t) => {
+    const kept = t.fields.filter((f) => exclude[fieldName(f)] !== true)
+    const order = (f: Field, i: number): number => (typeof index[fieldName(f)] === 'number' ? (index[fieldName(f)] as number) : 1e6 + i)
+    const sorted = kept.map((f, i) => ({ f, k: order(f, i) })).sort((a, b) => a.k - b.k).map((x) => x.f)
+    return { ...t, fields: sorted.map((f) => (str(names[fieldName(f)]) ? rename(f, str(names[fieldName(f)])) : f)) }
+  })
+}
+
+export const filterFieldsByName: Op = (tables, o) => {
+  const side = (v: unknown) => {
+    const m = rec(v)
+    const names = list(m.names).filter((x): x is string => typeof x === 'string')
+    const pattern = str(m.pattern)
+    return { names: new Set(names), re: pattern ? stringToJsRegex(pattern) : null, has: names.length > 0 || pattern !== '' }
+  }
+  const inc = side(o.include)
+  const exc = side(o.exclude)
+  const hit = (s: ReturnType<typeof side>, f: Field) => s.names.has(fieldName(f)) || (s.re ? testRe(s.re, fieldName(f)) : false)
+  return tables.map((t) => ({ ...t, fields: t.fields.filter((f) => (!inc.has || hit(inc, f)) && !(exc.has && hit(exc, f))) }))
+}
+
+export const filterByRefId: Op = (tables, o) => {
+  const pattern = str(rec(o.include).pattern ?? o.include)
+  const re = pattern ? stringToJsRegex(pattern) : null
+  return re ? tables.filter((t) => testRe(re, t.refId ?? '')) : tables
+}
+
+type Match = (v: unknown) => boolean
+
+const MATCHERS = new Set(['isNull', 'isNotNull', 'equal', 'notEqual', 'greater', 'greaterOrEqual', 'lower', 'lowerOrEqual', 'between', 'range', 'substring', 'notSubstring', 'regex'])
+
+/** Whether every condition of a filter by value is one this can carry out: another would empty the table. */
+export const canFilterByValue = (o: Record<string, unknown>): boolean => list(o.filters).every((f) => MATCHERS.has(str(rec(rec(f).config).id)))
+
+function matcher(id: string, opts: Record<string, unknown>): Match {
+  const num = (v: unknown) => (typeof v === 'number' ? v : Number(v))
+  const value = opts.value
+  switch (id) {
+    case 'isNull': return (v) => v === null || v === undefined
+    case 'isNotNull': return (v) => v !== null && v !== undefined
+    case 'equal': return (v) => v === value || (v !== null && v !== undefined && String(v) === String(value))
+    case 'notEqual': return (v) => !(v === value || (v !== null && v !== undefined && String(v) === String(value)))
+    case 'greater': return (v) => isNumber(v) && v > num(value)
+    case 'greaterOrEqual': return (v) => isNumber(v) && v >= num(value)
+    case 'lower': return (v) => isNumber(v) && v < num(value)
+    case 'lowerOrEqual': return (v) => isNumber(v) && v <= num(value)
+    // Grafana's between leaves both ends out
+    case 'between': return (v) => isNumber(v) && v > num(opts.from) && v < num(opts.to)
+    case 'range': return (v) => isNumber(v) && v >= num(opts.from) && v <= num(opts.to)
+    case 'substring': return (v) => String(v ?? '').includes(String(value ?? ''))
+    case 'notSubstring': return (v) => !String(v ?? '').includes(String(value ?? ''))
+    case 'regex': {
+      const re = regex(String(value ?? ''))
+      return (v) => (re ? re.test(String(v ?? '')) : false)
+    }
+    default: return () => false
+  }
+}
+
+export const filterByValue: Op = (tables, o) => {
+  const filters = list(o.filters).map(rec)
+  if (filters.length === 0) return tables
+  const include = o.type !== 'exclude'
+  const all = o.match === 'all'
+  return tables.map((t) => {
+    const tests = filters.flatMap((f) => {
+      const field = t.fields.find((x) => fieldName(x) === str(f.fieldName))
+      const cfg = rec(f.config)
+      return field ? [{ field, m: matcher(str(cfg.id), rec(cfg.options)) }] : []
+    })
+    if (tests.length === 0) return t
+    const keep: number[] = []
+    for (let i = 0; i < rowCount(t); i++) {
+      const hits = tests.map((x) => x.m(x.field.values[i]))
+      const matched = all ? hits.every(Boolean) : hits.some(Boolean)
+      if (matched === include) keep.push(i)
+    }
+    return takeRows(t, keep)
+  })
+}
+
+export const limit: Op = (tables, o) => {
+  const raw = typeof o.limitField === 'number' ? o.limitField : Number(o.limitField ?? 10)
+  const n = Number.isFinite(raw) ? Math.trunc(raw) : 10
+  return tables.map((t) => {
+    const rows = rowCount(t)
+    const idx = Array.from({ length: rows }, (_, i) => i)
+    return takeRows(t, n >= 0 ? idx.slice(0, n) : idx.slice(Math.max(0, rows + n)))
+  })
+}
+
+function compare(a: unknown, b: unknown): number {
+  if (a === null || a === undefined) return b === null || b === undefined ? 0 : 1
+  if (b === null || b === undefined) return -1
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return String(a).localeCompare(String(b))
+}
+
+export const sortBy: Op = (tables, o) => {
+  const keys = list(o.sort).map(rec)
+  return tables.map((t) => {
+    const cols = keys.flatMap((k) => {
+      const field = t.fields.find((f) => fieldName(f) === str(k.field))
+      return field ? [{ field, desc: k.desc === true }] : []
+    })
+    if (cols.length === 0) return t
+    const idx = Array.from({ length: rowCount(t) }, (_, i) => i)
+    idx.sort((a, b) => {
+      for (const c of cols) {
+        const d = compare(c.field.values[a], c.field.values[b])
+        if (d !== 0) return c.desc ? -d : d
+      }
+      return a - b
+    })
+    return takeRows(t, idx)
+  })
+}
+
+export const renameByRegex: Op = (tables, o) => {
+  // as Grafana: the defaults are (.*) and $1, a text that does not begin with a slash matches the whole name, one flag set as the user wrote it
+  const re = stringToJsRegex(typeof o.regex === 'string' ? o.regex : '(.*)')
+  if (!re) return tables
+  const pattern = typeof o.renamePattern === 'string' ? o.renamePattern : '$1'
+  return tables.map((t) => ({ ...t, fields: t.fields.map((f) => (testRe(re, fieldName(f)) ? rename(f, fieldName(f).replace(re, pattern)) : f)) }))
+}
+
+function convert(value: unknown, to: FieldType): unknown {
+  if (value === null || value === undefined) return null
+  switch (to) {
+    case 'number': {
+      const n = typeof value === 'number' ? value : Number(value)
+      return Number.isFinite(n) ? n : null
+    }
+    case 'string': return String(value)
+    case 'boolean': return typeof value === 'string' ? !['', 'false', '0'].includes(value.toLowerCase()) : Boolean(value)
+    case 'time': {
+      if (typeof value === 'number') return value
+      const ms = Date.parse(String(value))
+      return Number.isNaN(ms) ? null : ms
+    }
+    default: return value
+  }
+}
+
+export const convertFieldType: Op = (tables, o) => {
+  const conversions = list(o.conversions).map(rec)
+  return tables.map((t) => ({
+    ...t,
+    fields: t.fields.map((f) => {
+      const c = conversions.find((x) => str(x.targetField) === fieldName(f))
+      const to = c ? (str(c.destinationType) as FieldType) : undefined
+      if (!to || !['number', 'string', 'boolean', 'time'].includes(to)) return f
+      return madeFrom({ ...f, type: to, values: f.values.map((v) => convert(v, to)) }, [f])
+    }),
+  }))
+}
+
+export const formatString: Op = (tables, o) => {
+  const name = str(o.stringField)
+  const fmt = str(o.outputFormat)
+  return tables.map((t) => ({
+    ...t,
+    fields: t.fields.map((f) => {
+      if (fieldName(f) !== name) return f
+      const values = f.values.map((v) => {
+        const s = String(v ?? '')
+        switch (fmt) {
+          case 'Upper Case': return s.toUpperCase()
+          case 'Lower Case': return s.toLowerCase()
+          case 'Trim': return s.trim()
+          default: return s
+        }
+      })
+      return { ...f, type: 'string' as const, values }
+    }),
+  }))
+}
+
+export const noop: Op = (tables) => tables
+
+/** order: the fields in the order of indexByName; the others after, as they were (rename drops it, organize does both). */
+export const order: Op = (tables, o) => organize(tables, { indexByName: o.indexByName })
+
+/** rename: the names renameByName gives. */
+export const renameFields: Op = (tables, o) => organize(tables, { renameByName: o.renameByName })
+
+/** formatTime: the time field named is written as text in the output format (moment's tokens), the others stay. */
+export const formatTime: Op = (tables, o) => {
+  const name = str(o.timeField)
+  // no option is Grafana's own default; an empty one writes empty text (read off Grafana 13.4)
+  const fmt = o.outputFormat === undefined ? 'YYYY-MM-DD HH:mm:ss' : str(o.outputFormat)
+  const zone = str(o.timezone)
+  if (!name) return tables
+  return tables.map((t) => ({
+    ...t,
+    fields: t.fields.map((f) => {
+      if (f.type !== 'time' || fieldName(f) !== name) return f
+      return { ...f, type: 'string' as const, values: f.values.map((v) => (typeof v === 'number' ? (fmt === '' ? '' : formatMoment(v, fmt, zone)) : 'Invalid date')) }
+    }),
+  }))
+}
+
+/** groupingToMatrix: a row for each value of the row field, a column for each value of the column field, the value field in the cells. */
+export const groupingToMatrix: Op = (tables, o) => tables.map((t) => {
+  const find = (n: string) => t.fields.find((f) => fieldName(f) === n)
+  const col = find(str(o.columnField) || 'Time')
+  const row = find(str(o.rowField) || 'Time')
+  const val = find(str(o.valueField) || 'Value')
+  if (!col || !row || !val) return t
+  const cols = [...new Set(col.values.map(String))]
+  const rowKeys: string[] = []
+  const rowValues = new Map<string, unknown>()
+  row.values.forEach((v) => {
+    const k = String(v)
+    if (!rowValues.has(k)) { rowValues.set(k, v); rowKeys.push(k) }
+  })
+  const cell = new Map<string, unknown>()
+  const cells = pointCells(val)
+  for (let i = 0; i < rowCount(t); i++) cell.set(`${String(row.values[i])}\u0000${String(col.values[i])}`, cells[i])
+  const fills: Record<string, unknown> = { zero: 0, null: null, true: true, false: false }
+  const empty = str(o.emptyValue) in fills ? fills[str(o.emptyValue)] : ''
+  return {
+    ...t,
+    fields: [
+      { name: `${fieldName(row)}\\${fieldName(col)}`, type: row.type, values: rowKeys.map((k) => rowValues.get(k)) },
+      ...cols.map((c) => ({ name: c, type: val.type, values: rowKeys.map((r) => (cell.has(`${r}\u0000${c}`) ? cell.get(`${r}\u0000${c}`) : empty)) })),
+    ],
+  }
+})
+
+/** rowsToFields: the rows of a name field and a value field become fields, one row each. */
+export const rowsToFields: Op = (tables, o) => tables.map((t) => {
+  const maps = list(o.mappings).map(rec)
+  const nameField = t.fields.find((f) => maps.some((m) => str(m.fieldName) === fieldName(f) && str(m.handlerKey) === 'field.name')) ?? t.fields.find((f) => f.type === 'string')
+  const valueField = t.fields.find((f) => maps.some((m) => str(m.fieldName) === fieldName(f) && str(m.handlerKey) === 'field.value')) ?? t.fields.find((f) => f.type === 'number')
+  if (!nameField || !valueField) return t
+  const cells = pointCells(valueField)
+  return { ...t, fields: nameField.values.map((n, i) => ({ name: String(n), type: valueField.type, values: [cells[i]] })) }
+})

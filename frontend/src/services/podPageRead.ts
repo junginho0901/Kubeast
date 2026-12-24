@@ -2,9 +2,10 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { api, type PodListRow, type PodPage, type PodPageParams } from './api'
 
 // A poll sends the revision it holds: while no row it may see changed the server answers "unchanged" before it sorts anything, and the rows on hand stay.
-export async function readPodPageSince(client: QueryClient, key: QueryKey, params: PodPageParams): Promise<PodPage> {
+// `ofWindow`: a drawer's read, whose refusal and failure the drawer says itself and the Pods list behind it does not hear.
+export async function readPodPageSince(client: QueryClient, key: QueryKey, params: PodPageParams, ofWindow = false): Promise<PodPage> {
   const held = client.getQueryData<PodPage>(key)
-  const next = await api.getPodPage({ ...params, revision: held?.revision || undefined })
+  const next = await api.getPodPage({ ...params, revision: held?.revision || undefined }, ofWindow)
   return next.unchanged && held ? held : next
 }
 

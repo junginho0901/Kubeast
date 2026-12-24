@@ -10,7 +10,7 @@ vi.hoisted(() => {
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider, QueryObserver, type QueryFunction } from '@tanstack/react-query'
-import { queryDefaults } from '@/services/queryDefaults'
+import { queryDefaults, readTimedOnReturn, RETURN_SPREAD_MS } from '@/services/queryDefaults'
 import { usePrometheusQuery } from '@/hooks/usePrometheusQuery'
 import { useDashboardQueries } from './hooks/useDashboardQueries'
 
@@ -117,5 +117,27 @@ describe('a read on a timer the cluster refused', () => {
     expect(read).toHaveBeenCalledTimes(3)
     stop()
     client.unmount()
+  })
+
+  // the Dashboard's own read of the node list (function timer everyUntilRefused, staleTime 30 s) when the tab is shown
+  // again 45 s after its answer: read once more at the return's turn; one the cluster refused is not
+  it('nodes: an answered read is read once on the return of the tab, a refused one is not', async () => {
+    const rnd = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const client = clientOf()
+    const listeners = new Set<(focused: boolean) => void>()
+    const refusedClient = clientOf()
+    const focus = { subscribe: (l: (focused: boolean) => void) => { listeners.add(l); return () => { listeners.delete(l) } } }
+    const undo = [readTimedOnReturn(client, focus), readTimedOnReturn(refusedClient, focus)]
+    const options = optionsOf('nodes', 'c1', useDashboard)
+    const answered = answeredRead()
+    const refused = refusedRead()
+    const stops = [onScreen(client, options, answered).subscribe(() => {}), onScreen(refusedClient, options, refused).subscribe(() => {})]
+    await vi.advanceTimersByTimeAsync(45_000)
+    listeners.forEach((l) => l(true))
+    await vi.advanceTimersByTimeAsync(RETURN_SPREAD_MS)
+    expect({ answered: answered.mock.calls.length, refused: refused.mock.calls.length }).toEqual({ answered: 2, refused: 1 })
+    stops.forEach((stop) => stop())
+    undo.forEach((u) => u())
+    rnd.mockRestore()
   })
 })

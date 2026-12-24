@@ -81,6 +81,9 @@ POLL_ERRORS_IN_A_ROW = 6
 ALERT_SOURCES = ("real", "auto", "synthetic")
 INVESTIGATION_END = ("done", "failed", "skipped")
 USERS = ("read", "admin")
+# The route a chat turn goes to: the chat's, or the new-dashboard screen's draft (--route dashboard-draft; it takes the message only)
+ROUTES = {"chat": "chat", "dashboard-draft": "dashboard-draft"}
+ROUTE = ROUTES["chat"]
 # One chat turn's request error: a 429 or 5xx is tried once more after this wait; this many in a row end the case.
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 RETRY_WAIT_SECONDS = 20
@@ -210,13 +213,61 @@ def result_text(result) -> tuple[str, bool]:
     return text[:RESULT_CHARS], failed or '"error": "Error in' in text
 
 
+def create_fields(call: dict, text: str, plan) -> None:
+    """What a dashboards_create call's result says besides its text: its status (pending_approval is a card, invalid is
+    none), the approval's id, and the plan's `checked` counts and `problems` (the labels and counts, no values)."""
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        obj = None
+    obj = obj if isinstance(obj, dict) else {}
+    status = obj.get("status") if isinstance(obj.get("status"), str) else None
+    if status is None and (found := re.search(r'"status"\s*:\s*"(\w+)"', text)):
+        status = found.group(1)
+    approval = obj.get("approval_id") if isinstance(obj.get("approval_id"), str) else None
+    if approval is None and (found := re.search(r'"approval_id"\s*:\s*"([\w-]+)"', text)):
+        approval = found.group(1)
+    call["status"] = status
+    if approval:
+        call["approval_id"] = approval
+    if isinstance(plan, dict):
+        call["checked"], call["problems"] = plan.get("checked"), plan.get("problems")
+        # the queries R1 passed because their series are there without a comparison nothing passes now (a count, no values)
+        call["comparison_passes"] = sum(1 for p in plan.get("panels") or [] if isinstance(p, dict) for q in p.get("queries") or []
+                                        if isinstance(q, dict) and str(q.get("message") or "").startswith("nothing passes its comparison"))
+
+
+def draft_summary(run: dict) -> dict:
+    """How easy and how right a draft turned out: whether its last dashboards_create made a card, how many creates it
+    took, the share of the card's queries whose check found data, the queries left for a person to fix, and the cost."""
+    creates = [c for c in run["calls"] if c["tool"] == "dashboards_create"]
+    last = creates[-1] if creates else None
+    checked = (last or {}).get("checked") if isinstance((last or {}).get("checked"), dict) else None
+    queries, ok = (checked.get("queries"), checked.get("ok") or 0) if checked else (None, 0)
+    turns = []  # per turn: whether its last dashboards_create ended in a card
+    for turn in range(run.get("turn", 0) + 1):
+        in_turn = [c for c in creates if c.get("turn", 0) == turn]
+        turns.append(bool(in_turn and in_turn[-1].get("status") == "pending_approval"))
+    return {"card": bool(last and last.get("status") == "pending_approval"), "card_turns": turns, "creates": len(creates),
+            "comparison_passes": (last or {}).get("comparison_passes") or 0,
+            "data_share": round(ok / queries, 3) if queries else None, "fix_left": queries - ok if queries else None,
+            "model_calls": run.get("model_calls"), "tokens": run.get("tokens"), "seconds": run.get("seconds")}
+
+
 def add_event(out: dict, e: dict) -> None:
     """One event of the chat stream into a turn's record. A tool result goes to its call by call_id when both carry
     one, else to the earliest call of that tool still without a result."""
     if "model_info" in e:
         out["model"], out["provider"] = e["model_info"].get("model"), e["model_info"].get("provider")
-    if "function" in e and "args" in e:
-        out["calls"].append({"tool": e["function"], "args": e["args"], "failed": False, **({"call_id": e["call_id"]} if e.get("call_id") is not None else {})})
+    if "approval_required" in e:
+        # the card of a call already seen: its approval id goes on that call (by call_id, else the latest call of the tool), not into a call of its own
+        mine = [c for c in out["calls"] if e.get("call_id") is not None and c.get("call_id") == e["call_id"]] or \
+               [c for c in out["calls"] if c["tool"] == e.get("function") and "approval_id" not in c][-1:]
+        if mine:
+            mine[-1]["approval_id"] = str(e["approval_required"])
+    elif "function" in e and "args" in e:
+        out["calls"].append({"tool": e["function"], "args": e["args"], "failed": False, **({"call_id": e["call_id"]} if e.get("call_id") is not None else {}),
+                             **({"turn": out["turn"]} if "turn" in out else {})})
     if "function_result" in e:
         text, failed = result_text(e.get("result", ""))
         open_calls = [c for c in out["calls"] if "result" not in c]
@@ -224,6 +275,8 @@ def add_event(out: dict, e: dict) -> None:
         call = call or next((c for c in open_calls if c["tool"] == e["function_result"]), None)
         if call is not None:
             call["result"], call["failed"] = text, failed
+            if e["function_result"] == "dashboards_create":
+                create_fields(call, text, e.get("plan"))
     if "content" in e:
         out["answer"] += e["content"]
     if "error" in e:
@@ -246,29 +299,65 @@ def case_attachments(case: dict, case_dir: Path) -> list[dict]:
     return out
 
 
-def ask(api: Api, cluster: str, question: str, timeout: int, attachments: list | None = None) -> dict:
+def base_problem() -> str | None:
+    """Why BASE is not a dev install this runner may fill with sessions, waiting cards, audit rows and model calls (None
+    when it is): its host must be localhost or 127.0.0.1 (the kind NodePort, as the test machine reaches it), or listed in
+    AI_EVAL_ALLOWED_HOSTS (comma separated)."""
+    host = urllib.parse.urlsplit(BASE).hostname or ""
+    allowed = {"localhost", "127.0.0.1", "::1", *(h.strip() for h in os.environ.get("AI_EVAL_ALLOWED_HOSTS", "").split(",") if h.strip())}
+    return None if host in allowed else f"E2E_BASE_URL host {host!r} is not localhost or 127.0.0.1 (AI_EVAL_ALLOWED_HOSTS adds hosts)"
+
+
+def card_document(api: Api, cluster: str, call: dict | None):
+    """The dashboard document of a pending card, read from its approval row as the screen reads it, else None."""
+    if not call or call.get("status") != "pending_approval" or not call.get("approval_id"):
+        return None
+    with api.open("GET", f"/api/v1/ai/tool-approvals/{urllib.parse.quote(call['approval_id'], safe='')}", cluster=cluster) as r:
+        row = json.load(r)
+    args = row.get("args") if isinstance(row, dict) else None
+    doc = args.get("dashboard") if isinstance(args, dict) else None
+    return doc if isinstance(doc, dict) else None
+
+
+def ask(api: Api, cluster: str, question: str, timeout: int, attachments: list | None = None,
+        then: list | None = None, document: bool = False) -> dict:
     """One chat turn: the model, the tool calls (name, args, error or not), the answer, the usage, the seconds; with
-    attachments, the names of the files the request carried as attached."""
+    attachments, the names of the files the request carried as attached. `then`: the next questions, each sent to the
+    same session once the turn before has ended (a card still waiting is not rejected between them, as the screen's
+    follow-up does not); each call names its `turn`. `document`: the last card's dashboard is read before the session
+    ends and kept as `document`."""
     with api.open("POST", "/api/v1/sessions", {"title": "ai-eval"}, cluster=cluster) as r:
         sid = json.load(r)["id"]
     out = {"model": None, "provider": None, "calls": [], "answer": "", "error": None, "tokens": 0, "model_calls": 0}
-    body = {"message": question}
-    if attachments:
-        body["attachments"] = attachments
-        out["attached"] = [a["name"] for a in attachments]
+    questions = [question, *(then or [])]
+    if then:
+        out["turn"] = 0
     started = time.monotonic()
     try:
-        with api.open("POST", f"/api/v1/ai/sessions/{sid}/chat", body, timeout=timeout, cluster=cluster) as r:
-            for raw in r:
-                line = raw.decode("utf-8", "replace").strip()
-                if not line.startswith("data: ") or line == "data: [DONE]":
-                    continue
-                try:
-                    e = json.loads(line[6:])
-                except ValueError:
-                    continue
-                if isinstance(e, dict):
-                    add_event(out, e)
+        for turn, text in enumerate(questions):
+            if then:
+                out["turn"] = turn
+                out["answer"] += "\n" if out["answer"] else ""
+            body = {"message": text}
+            if attachments and turn == 0:
+                body["attachments"] = attachments
+                out["attached"] = [a["name"] for a in attachments]
+            with api.open("POST", f"/api/v1/ai/sessions/{sid}/{ROUTE}", body, timeout=timeout, cluster=cluster) as r:
+                for raw in r:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data: ") or line == "data: [DONE]":
+                        continue
+                    try:
+                        e = json.loads(line[6:])
+                    except ValueError:
+                        continue
+                    if isinstance(e, dict):
+                        add_event(out, e)
+            if out["error"]:
+                break
+        if document:
+            creates = [c for c in out["calls"] if c["tool"] == "dashboards_create"]
+            out["document"] = card_document(api, cluster, creates[-1] if creates else None)
     finally:
         out["seconds"] = round(time.monotonic() - started, 1)
         try:
@@ -285,7 +374,8 @@ def request_error(e: BaseException) -> tuple[str, int | None, bool]:
     return f"{type(e).__name__}: {e}", None, False
 
 
-def ask_kept(api: Api, cluster: str, question: str, timeout: int, attachments: list | None = None) -> dict:
+def ask_kept(api: Api, cluster: str, question: str, timeout: int, attachments: list | None = None,
+             then: list | None = None, document: bool = False) -> dict:
     """ask(), with an HTTP error, a timeout or a dropped connection kept as the turn's error (request_error,
     error_status) instead of ending the case; a 429 or 5xx is tried once more after RETRY_WAIT_SECONDS. A 401 is
     signed in again by the Api first."""
@@ -293,7 +383,7 @@ def ask_kept(api: Api, cluster: str, question: str, timeout: int, attachments: l
     while True:
         started = time.monotonic()
         try:
-            run = ask(api, cluster, question, timeout, attachments)
+            run = ask(api, cluster, question, timeout, attachments, then, document)
         except REQUEST_ERRORS as e:
             why, status, again = request_error(e)
             if isinstance(e, urllib.error.HTTPError):
@@ -316,8 +406,26 @@ def grade(case: dict, run: dict) -> dict:
     forbidden = [p for p in case.get("forbid", []) if rca.search_text(p, text)]
     called = {c["tool"] for c in run["calls"]}
     no_tool = [group for group in case.get("tools", []) if not called.intersection(group)]
-    return {"pass": not missing and not forbidden and not no_tool and not run["error"],
-            "missing": missing, "forbidden": forbidden, "tools_missing": no_tool}
+    for turn, groups in enumerate(case.get("then_tools", []), start=1):  # the tools a follow-up turn must call itself
+        in_turn = {c["tool"] for c in run["calls"] if c.get("turn") == turn}
+        no_tool += [group for group in groups if not in_turn.intersection(group)]
+    out = {"pass": not missing and not forbidden and not no_tool and not run["error"],
+           "missing": missing, "forbidden": forbidden, "tools_missing": no_tool}
+    draft = draft_summary(run)
+    wrong = []
+    if "card" in case and draft["card"] != case["card"]:
+        wrong.append(f"card {draft['card']}")
+    if "data_share_min" in case and (draft["data_share"] is None or draft["data_share"] < case["data_share_min"]):
+        wrong.append(f"data_share {draft['data_share']}")
+    if "card_turns" in case and draft["card_turns"] != case["card_turns"]:
+        wrong.append(f"card_turns {draft['card_turns']}")
+    if "comparison_passes_min" in case and draft["comparison_passes"] < case["comparison_passes_min"]:
+        wrong.append(f"comparison_passes {draft['comparison_passes']}")
+    if "creates_max" in case and draft["creates"] > case["creates_max"]:
+        wrong.append(f"creates {draft['creates']}")
+    if wrong:
+        out["pass"], out["draft_wrong"] = False, wrong
+    return out
 
 
 def now_utc() -> str:
@@ -368,7 +476,8 @@ def run_case(case_dir: Path, admin: Api, kcs: dict, keep: bool, stamp: str) -> d
     if case.get("user") == "read":
         uid, api = read_user(admin, cluster, stamp)
     try:
-        run = ask_kept(api, cluster, case["question"], case.get("timeout_seconds", 300), case_attachments(case, case_dir))
+        run = ask_kept(api, cluster, case["question"], case.get("timeout_seconds", 300), case_attachments(case, case_dir),
+                       then=case.get("then") if ROUTE == ROUTES["dashboard-draft"] else None)
     finally:
         if uid:
             admin.open("DELETE", f"/api/v1/auth/admin/users/{uid}").close()
@@ -376,7 +485,36 @@ def run_case(case_dir: Path, admin: Api, kcs: dict, keep: bool, stamp: str) -> d
             sh(f"kubectl delete namespace {ns} --ignore-not-found --wait=false", kc)
             for step in case.get("cleanup_cmds", []):
                 sh(step.replace("$NS", ns), kc)
-    return {"id": case["id"], "title": case["title"], **run, **grade(case, run)}
+    return {"id": case["id"], "title": case["title"], **run, **grade(case, run),
+            **({"draft": draft_summary(run)} if ROUTE == ROUTES["dashboard-draft"] else {})}
+
+
+def run_dasheval(cases_dir: Path, answers_dir: Path, admin: Api, only: list[str], repeat: int = 1, timeout: int = 420) -> list[dict]:
+    """The builder's answers for `dasheval -answers`: each build and decline case of evals/dashboards (an edit case starts
+    from a saved dashboard, not the new-dashboard route) asked on the draft route; the last card's document is written to
+    <case id>.json (<case id>.<n>.json for more than one run), a turn with no card to {"declined": <the answer>}."""
+    answers_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+    for d in sorted(p for p in cases_dir.iterdir() if (p / "case.json").exists() and (not only or any(p.name.startswith(o) for o in only))):
+        case = json.loads((d / "case.json").read_text())
+        if case.get("kind", "build") not in ("build", "decline"):
+            continue
+        for n in range(1, repeat + 1):
+            run = ask_kept(admin, case["cluster"], case["question"], timeout, None, None, True)
+            doc = run.get("document")
+            name = f"{d.name}.json" if repeat == 1 else f"{d.name}.{n}.json"
+            if isinstance(doc, dict):  # the builder is told to leave scope.cluster out (the screen fills it after the card); dasheval requires it
+                doc.setdefault("metadata", {}).setdefault("scope", {})["cluster"] = case["cluster"]
+            if not run.get("request_error") and not run["error"]:
+                (answers_dir / name).write_text(json.dumps(doc if doc is not None else {"declined": run["answer"].strip() or "no card"},
+                                                           ensure_ascii=False, indent=1))
+            summary = draft_summary(run)
+            results.append({"id": d.name, "title": case["question"][:60], **{k: v for k, v in run.items() if k != "document"},
+                            "pass": bool(doc) if case.get("kind", "build") == "build" else doc is None and not run["error"],
+                            "missing": [], "forbidden": [], "tools_missing": [], "run": n, "draft": summary,
+                            "answer_file": name})
+            print(f"{d.name} run {n}: {'card' if doc else 'no card'} — creates {summary['creates']}, data {summary['data_share']}, {run.get('seconds')} s", flush=True)
+    return results
 
 
 def run_steps(steps: list, ns: str, kc: str, env: dict) -> str | None:
@@ -949,6 +1087,14 @@ def table(results: list[dict], round_info: dict | None = None, final: bool = Tru
         tools = " · ".join("/".join(g) for g in r["tools_missing"])
         name = f"{r['id']} {r['title']}" + (f" · {r['form']} {when(r['ask_after'])} #{r['run']}" if "form" in r else "")
         rows.append(f"| {name} | {'✅' if r['pass'] else '❌'} | {missing} | {tools} | {calls} | {usage} | {r['seconds']} |")
+    drafts = [r for r in shown if r.get("draft")]
+    if drafts:
+        rows += ["", "| 사례 · 회차 | 카드 | 만든 횟수 | 데이터 있는 질의 비율 | 사람이 고칠 질의 | 모델 호출 | 토큰 | 초 |", "|---|---|---|---|---|---|---|---|"]
+        for r in drafts:
+            d = r["draft"]
+            share = "-" if d["data_share"] is None else f"{d['data_share']:.2f}"
+            fix = "-" if d["fix_left"] is None else d["fix_left"]
+            rows.append(f"| {r['id']} · #{r.get('run', 1)} | {mark[d['card']]} | {d['creates']} | {share} | {fix} | {d['model_calls']} | {d['tokens']} | {d['seconds']} |")
     scored = [r for r in shown if "rca" in r]
     if scored:
         rows += ["", "| 사례 · 질문 · 시점 · 회차 | 원인 | 근거 있는 정답 | 점수 | 미끼 | 더 댄 것 | 시각 | 경로 | 근거 없음 | 묶음 |",
@@ -983,7 +1129,7 @@ def table(results: list[dict], round_info: dict | None = None, final: bool = Tru
         elif hidden:
             rows.append("\n숨김 사례: 채점된 사례가 둘이 안 되어 결과는 JSON에만")
         ok = sum(1 for r in shown if r.get("pass"))
-        grounded = sum(1 for r in shown if r.get("pass_grounded"))
+        grounded = sum(1 for r in shown if (r["pass_grounded"] if "pass_grounded" in r else (r.get("rca") or {}).get("pass_grounded")))  # an alert row has its own only in rca
         rows.append(f"\n정답 {ok}/{len(shown)}" + (f" (근거 있는 정답 {grounded})" if scored else "") + (" · 숨김 빼고" if hidden else "") + f" · 모델 {model}")
         rows += second.tables(shown)
     if round_info:
@@ -1054,9 +1200,10 @@ def round_counts(api: Api, clusters: list[str]) -> dict:
     return out
 
 
-def load_cases(root: Path, only: list[str], hidden: bool, alerts: bool = False) -> tuple[list[tuple[Path, dict]], list[str]]:
+def load_cases(root: Path, only: list[str], hidden: bool, alerts: bool = False, route: str = "chat") -> tuple[list[tuple[Path, dict]], list[str]]:
     """(case dir, case) for each case to run, in the order they run (rca.run_order), and the problems that stop the run.
-    With alerts, only the cases with an alert. A hidden case's problem lines name nothing of its truth."""
+    With alerts, only the cases with an alert. A case runs on the route it names (`route`, the chat's by default).
+    A hidden case's problem lines name nothing of its truth."""
     picked, problems = [], []
     for d in sorted(d for d in root.iterdir() if (d / "case.json").exists() and (not only or any(d.name.startswith(p) for p in only))):
         try:
@@ -1064,7 +1211,7 @@ def load_cases(root: Path, only: list[str], hidden: bool, alerts: bool = False) 
         except ValueError as e:
             problems.append(f"{d.name}: case.json: {e}")
             continue
-        if (case.get("hidden") and not hidden) or (alerts and "alert" not in case):
+        if (case.get("hidden") and not hidden) or (alerts and "alert" not in case) or case.get("route", "chat") != route:
             continue
         problems += [f"{d.name}: {p}" for p in rca.check_case(case, (d / "truth.json").exists())]
         if "alert" in case and (d / "truth.json").exists():
@@ -1135,6 +1282,10 @@ def main() -> int:
     ap.add_argument("--user", choices=USERS, default="read",
                     help="the account a hard case asks as: read (default), a member made for the case with Read on its cluster only, "
                          "which cannot read investigations or the audit log; admin, the signed-in admin. An easy case asks as its own user field")
+    ap.add_argument("--route", choices=tuple(ROUTES), default="chat",
+                    help="the route a turn goes to: chat (default), or dashboard-draft, the new-dashboard screen's AI draft "
+                         "(the dashboards module on, AI_WRITE_APPROVAL on, an account holding ai.tool.dashboards_create and "
+                         "resource.dashboard.write: an easy case asks as admin; a case with attachments is refused by that route)")
     ap.add_argument("--namespace-suffix", metavar="SUFFIX",
                     help="run each case in <namespace>-<SUFFIX> (random: four random letters and digits, new each run), so the "
                          "records of earlier runs name another namespace")
@@ -1145,14 +1296,36 @@ def main() -> int:
     ap.add_argument("--alert-tool-results", action="store_true",
                     help="with --alerts: keep each tool result of an investigation, as ai-service records it; ai-service must run with "
                          "AI_TOOL_REPLAY_MODE=record (README \"Recorded tool answers\")")
+    ap.add_argument("--dasheval-cases", metavar="DIR",
+                    help="the dashboard builder's answers for dasheval (evals/dashboards/README.md): each build and decline case of DIR "
+                         "asked on the dashboard-draft route, its card's document written to --answers-dir")
+    ap.add_argument("--answers-dir", metavar="DIR", help="with --dasheval-cases: where <case id>.json go")
     args = ap.parse_args()
+    global ROUTE
+    if args.dasheval_cases:
+        if not (args.answers_dir and args.out):
+            ap.error("--dasheval-cases takes --answers-dir and --out")
+        args.route = "dashboard-draft"
+    ROUTE = ROUTES[args.route]
+    if args.dasheval_cases:
+        if (why := base_problem()):
+            print(f"problem: --dasheval-cases: {why}", file=sys.stderr)
+            return 2
+        kcs: dict = {}
+        admin = Api(os.environ.get("E2E_USER_EMAIL", "admin"), os.environ.get("E2E_USER_PASSWORD") or admin_password(kubeconfig("kubeast", kcs)))
+        admin.login()
+        stamp = time.strftime("%Y%m%d%H%M%S", time.gmtime())
+        results = run_dasheval(Path(args.dasheval_cases).resolve(), Path(args.answers_dir), admin, args.only, args.repeat)
+        save(Path(args.out), stamp, results, None)
+        print(table(results))
+        return 0
     if args.alert_tool_results and not args.alerts:
         ap.error("--alert-tool-results is for --alerts: a chat's tool results are in its stream")
     try:
         suffix = namespace_suffix(args.namespace_suffix)
     except ValueError as e:
         ap.error(str(e))
-    cases, problems = load_cases(Path(args.cases).resolve(), args.only, args.hidden, args.alerts)  # $CASE_DIR is absolute
+    cases, problems = load_cases(Path(args.cases).resolve(), args.only, args.hidden, args.alerts, args.route)  # $CASE_DIR is absolute
     if args.list:
         print(listing(cases))
         for p in problems:

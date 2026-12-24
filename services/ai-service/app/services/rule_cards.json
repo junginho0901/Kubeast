@@ -54,7 +54,7 @@
     "kind": "rollout",
     "title": "Rollout not progressing or a new revision failing",
     "alerts": ["KubeDeploymentRolloutStuck", "KubeDeploymentGenerationMismatch", "KubeDeploymentReplicasMismatch", "KubeStatefulSetUpdateNotRolledOut", "KubeStatefulSetReplicasMismatch", "KubeDaemonSetRolloutStuck"],
-    "terms": ["ProgressDeadlineExceeded"],
+    "terms": ["ProgressDeadlineExceeded", "ValidatingAdmissionPolicy"],
     "checks": [
       {"check": "The revisions: which image and template the new one brought and when it started", "tools": ["timeline"]},
       {"check": "New pods against old: whether only the new revision's pods fail or stay unready", "tools": ["k8s_get_resources", "k8s_describe_resource"]},
@@ -127,7 +127,7 @@
     "kind": "node",
     "title": "Node not ready, under pressure or out of capacity",
     "alerts": ["KubeNodeNotReady", "KubeNodeUnreachable", "KubeNodePressure", "KubeNodeReadinessFlapping", "KubeletDown", "NodeMemoryHighUtilization", "NodeFilesystemAlmostOutOfSpace"],
-    "terms": ["MemoryPressure", "DiskPressure", "PIDPressure", "NodeNotReady", "Evicted", "FailedScheduling"],
+    "terms": ["MemoryPressure", "DiskPressure", "PIDPressure", "NodeNotReady", "Evicted", "FailedScheduling", "ResourceClaim"],
     "checks": [
       {"check": "The node's conditions and when each last changed", "tools": ["k8s_describe_resource"]},
       {"check": "Whether the affected pods share that node", "tools": ["k8s_get_resources"]},

@@ -63,6 +63,22 @@ export function firstRowsEnabled(features?: ClusterFeatures | null): boolean {
   return features?.sharedWatch?.firstRows === true
 }
 
+// Chart features.traceStore for this cluster: Kubeast reads its traces itself. Unknown counts as off.
+export function traceStoreEnabledFor(features: ClusterFeatures | null | undefined, clusterId: string): boolean {
+  return features?.traceStore?.enabled === true && !!clusterId && (features.traceStore.clusters ?? []).includes(clusterId)
+}
+
+// Chart nodeShell.enabled off, as /cluster/features says it: the server refuses every node shell. Unknown (an older
+// server, or no answer yet) counts as on.
+export function nodeShellOff(features?: ClusterFeatures | null): boolean {
+  return features?.nodeShell?.enabled === false
+}
+
+// Chart modules.<name>.enabled, as /cluster/features names the modules on. Unknown counts as off.
+export function moduleOn(features: ClusterFeatures | null | undefined, name: string): boolean {
+  return (features?.modules?.enabled ?? []).includes(name)
+}
+
 // Chart features.alertInvestigation.enabled (with AI on): Admin → Investigations.
 // Unknown counts as off, as for cost.
 export function alertInvestigationEnabled(features?: ClusterFeatures | null): boolean {

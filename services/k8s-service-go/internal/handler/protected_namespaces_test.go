@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -169,6 +170,9 @@ func writesAndTerminalsIn(t *testing.T, ns string) []protectedCase {
 		{"POST", "/api/v1/resources/yaml/create", jsonBody(t, map[string]string{"yaml": yamlDoc("Namespace", "v1", ns, "")})},
 		{"POST", "/api/v1/resources/yaml/create", jsonBody(t, map[string]string{"namespace": inside, "yaml": yamlDoc("ConfigMap", "v1", "first", inside) + "---\n" + yamlDoc("Pod", "v1", "second", ns)})},
 		{"GET", "/api/v1/namespaces/" + ns + "/pods/p/exec/ws?command=/bin/sh", ""},
+		{"GET", "/api/v1/namespaces/" + ns + "/pods/p/attach/ws?container=c", ""},
+		{"GET", "/api/v1/namespaces/" + ns + "/pods/p/debug/ws?target=c", ""},
+		{"POST", "/api/v1/namespaces/" + ns + "/pods/p/evict", ""},
 		{"GET", "/api/v1/namespaces/" + ns + "/pods/p/logfiles", ""},
 		{"GET", "/api/v1/namespaces/" + ns + "/pods/p/logfiles/content?path=/var/log/app/a.log", ""},
 		{"GET", "/api/v1/namespaces/" + ns + "/pods/p/logfiles/stream?path=/var/log/app/a.log", ""},
@@ -210,6 +214,9 @@ func TestFeaturesNameWhereTheCallersWritesAreRefused(t *testing.T) {
 				Modules struct {
 					Enabled []string `json:"enabled"`
 				} `json:"modules"`
+				NodeShell *struct {
+					Enabled bool `json:"enabled"`
+				} `json:"nodeShell"`
 			}
 			if err := json.Unmarshal(w.Body.Bytes(), &answer); err != nil {
 				t.Fatal(err)
@@ -221,10 +228,24 @@ func TestFeaturesNameWhereTheCallersWritesAreRefused(t *testing.T) {
 			if !slices.Equal(answer.Modules.Enabled, []string{"console"}) {
 				t.Fatalf("modules.enabled = %v, want [console]", answer.Modules.Enabled)
 			}
+			if answer.NodeShell == nil || !answer.NodeShell.Enabled {
+				t.Fatalf("nodeShell = %v, want enabled", answer.NodeShell)
+			}
 			for _, call := range rig.api.calls {
 				t.Errorf("the answer asked the cluster: %s %s", call.method, call.path)
 			}
 		})
+	}
+}
+
+// The screens leave the node shell's button and settings out where the chart turned it off.
+func TestFeaturesSayTheNodeShellIsOff(t *testing.T) {
+	rig := newProtectedRig(t, writeOnCluster(), false)
+	h := handler.New(rig.svc, config.Config{}, &auditRows{})
+	w := httptest.NewRecorder()
+	h.GetClusterFeatures(w, httptest.NewRequest("GET", "/api/v1/cluster/features", nil))
+	if !strings.Contains(w.Body.String(), `"nodeShell":{"enabled":false}`) {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -439,18 +460,21 @@ func TestRoutesSayWhatTheyDo(t *testing.T) {
 	slices.Sort(logReads)
 	wantLogReads := []string{
 		"GET /api/v1/logsearch",
+		"GET /api/v1/logsearch/estimate",
 		"GET /api/v1/logsearch/labels",
 		"GET /api/v1/logsearch/logql",
 		"GET /api/v1/logsearch/patterns",
 		"GET /api/v1/logsearch/query",
 		"GET /api/v1/logsearch/status",
 		"GET /api/v1/namespaces/{namespace}/logsearch",
+		"GET /api/v1/namespaces/{namespace}/logsearch/estimate",
 		"GET /api/v1/namespaces/{namespace}/logsearch/labels",
 		"GET /api/v1/namespaces/{namespace}/logsearch/logql",
 		"GET /api/v1/namespaces/{namespace}/logsearch/patterns",
 		"GET /api/v1/namespaces/{namespace}/logsearch/query",
 		"GET /api/v1/namespaces/{namespace}/pods/{name}/logs",
 		"GET /api/v1/namespaces/{namespace}/pods/{name}/logs/stream",
+		"GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream",
 	}
 	if !slices.Equal(logReads, wantLogReads) {
 		t.Errorf("routes that read a pod's output:\n got %v\nwant %v", logReads, wantLogReads)
@@ -473,6 +497,8 @@ func TestRoutesSayWhatTheyDo(t *testing.T) {
 		t.Errorf("Secret reads:\n%s\nwant:\n%s", strings.Join(secretReads, "\n"), strings.Join(wantSecretReads, "\n"))
 	}
 	wantTerminals := []string{
+		"GET /api/v1/namespaces/{namespace}/pods/{name}/attach/ws",
+		"GET /api/v1/namespaces/{namespace}/pods/{name}/debug/ws",
 		"GET /api/v1/namespaces/{namespace}/pods/{name}/exec/ws",
 		"GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles",
 		"GET /api/v1/namespaces/{namespace}/pods/{name}/logfiles/content",
@@ -726,6 +752,7 @@ func TestANodeShellPodsLogIsForThoseHoldingTheNodeShell(t *testing.T) {
 	paths := []string{
 		"/api/v1/namespaces/" + nodeShellNS + "/pods/node-debugger-a/logs?container=debugger",
 		"/api/v1/namespaces/" + nodeShellNS + "/pods/node-debugger-a/logs/stream?container=debugger",
+		"/api/v1/namespaces/" + nodeShellNS + "/workloads/Deployment/node-debugger/logs/stream?container=debugger",
 	}
 	rig := newProtectedRig(t, writeOnCluster(), false)
 	for _, path := range paths {

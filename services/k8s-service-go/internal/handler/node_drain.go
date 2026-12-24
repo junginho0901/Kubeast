@@ -187,17 +187,21 @@ func (h *Handler) runDrain(parent context.Context, nodeName, drainID string) (st
 
 	h.drains.Progress(drainID, drains.Progress{Status: drains.StatusDraining})
 
+	// The row keeps the words a caller reads; the raw text goes to the log with the drain it belongs to.
+	logged := []any{"drain_id", drainID, "node", nodeName}
+	shown := func(err error) string { return response.PublicWith(err, logged...) }
+
 	clientset, err := h.svc.ClientsetFor(ctx)
 	if err != nil {
-		return drains.StatusError, fmt.Sprintf("cluster client: %v", err)
+		return drains.StatusError, fmt.Sprintf("cluster client: %s", shown(err))
 	}
 
 	// Step 1: Cordon
 	if err := h.drains.Ready(ctx); err != nil {
-		return drains.StatusError, fmt.Sprintf("not cordoned: %v", err)
+		return drains.StatusError, fmt.Sprintf("not cordoned: %s", shown(err))
 	}
 	if err := h.svc.CordonNode(ctx, nodeName); err != nil {
-		return drains.StatusError, fmt.Sprintf("cordon failed: %v", err)
+		return drains.StatusError, fmt.Sprintf("cordon failed: %s", shown(err))
 	}
 
 	// Step 2: List pods on node
@@ -205,7 +209,7 @@ func (h *Handler) runDrain(parent context.Context, nodeName, drainID string) (st
 		FieldSelector: fmt.Sprintf("spec.nodeName=%s", nodeName),
 	})
 	if err != nil {
-		return drains.StatusError, fmt.Sprintf("list pods failed: %v", err)
+		return drains.StatusError, fmt.Sprintf("list pods failed: %s", shown(err))
 	}
 
 	// Step 3: evict through the Eviction API so PodDisruptionBudgets are
@@ -224,7 +228,7 @@ func (h *Handler) runDrain(parent context.Context, nodeName, drainID string) (st
 	total, done := len(candidates), 0
 	h.drains.Progress(drainID, drains.Progress{PodsTotal: &total, PodsDone: &done})
 
-	if blocked := evictAll(ctx, clientset, candidates, h.drains.Ready); len(blocked) > 0 {
+	if blocked := evictAll(ctx, clientset, candidates, h.drains.Ready, logged...); len(blocked) > 0 {
 		slog.Warn("drain incomplete", "node", nodeName, "blocked", len(blocked))
 		return drains.StatusError, fmt.Sprintf("drain incomplete: %d of %d pods could not be evicted (node stays cordoned): %s",
 			len(blocked), len(candidates), strings.Join(blocked, "; "))
@@ -234,7 +238,7 @@ func (h *Handler) runDrain(parent context.Context, nodeName, drainID string) (st
 		h.drains.Progress(drainID, drains.Progress{PodsDone: &n})
 	}
 	if err := waitForPodsGone(ctx, clientset, candidates, gone); err != nil {
-		return drains.StatusError, fmt.Sprintf("drain incomplete: %v (node stays cordoned)", err)
+		return drains.StatusError, fmt.Sprintf("drain incomplete: %s (node stays cordoned)", shown(err))
 	}
 	return drains.StatusSuccess, fmt.Sprintf("drain completed, %d pods evicted", len(candidates))
 }
@@ -247,7 +251,7 @@ var evictRetryInterval = 5 * time.Second
 // held by a PDB does not starve the others) and returns "ns/name: reason" for
 // the ones that could not be evicted before the deadline. ready (nil: none)
 // is waited for before each eviction call.
-func evictAll(ctx context.Context, cs kubernetes.Interface, pods []corev1.Pod, ready func(context.Context) error) []string {
+func evictAll(ctx context.Context, cs kubernetes.Interface, pods []corev1.Pod, ready func(context.Context) error, logAttrs ...any) []string {
 	var (
 		mu      sync.Mutex
 		wg      sync.WaitGroup
@@ -259,7 +263,7 @@ func evictAll(ctx context.Context, cs kubernetes.Interface, pods []corev1.Pod, r
 			defer wg.Done()
 			if err := evictWithRetry(ctx, cs, pod, ready); err != nil {
 				mu.Lock()
-				blocked = append(blocked, fmt.Sprintf("%s/%s: %v", pod.Namespace, pod.Name, err))
+				blocked = append(blocked, fmt.Sprintf("%s/%s: %s", pod.Namespace, pod.Name, response.PublicWith(err, logAttrs...)))
 				mu.Unlock()
 			}
 		}(&pods[i])

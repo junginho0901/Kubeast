@@ -58,3 +58,25 @@ async def test_on_a_cause_question_is_sent_the_mode(monkeypatch):
         offered = {t["function"]["name"] for t in first["tools"]}
         assert len(offered) <= cause_mode.TOOL_LIMIT
         assert first["messages"][0]["content"] == prompts.cause_mode_message(offered)
+
+
+@pytest.mark.asyncio
+async def test_off_with_alert_routing_on_an_alert_question_is_sent_what_it_was(monkeypatch):
+    """The alert words change the tools only inside the mode: off, the first call does not depend on them."""
+    from app.services.ai import cause_mode
+
+    for name in V079_SWITCHES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AI_ALERT_ROUTING", "true")
+    monkeypatch.delenv(SWITCH, raising=False)
+    # the store serves its status: alerts_list is offered with `routing`, the case the new logic is for
+    from tests import test_v079_switches_off as stand_in
+
+    monkeypatch.setitem(stand_in.V078_FEATURES, "alertStore", {**stand_in.V078_FEATURES["alertStore"], "routing": True})
+    question = "why didn't the alert reach anyone?"
+    sent = await _first_call(monkeypatch, question, False)
+    (alerts_list,) = [t for t in sent["tools"] if t["function"]["name"] == "alerts_list"]
+    assert "routing" in alerts_list["function"]["parameters"]["properties"]
+    monkeypatch.setattr(cause_mode, "asks_about_alerts", lambda text: False)
+    monkeypatch.setattr(cause_mode, "ALERT_FIRST", ())
+    assert await _first_call(monkeypatch, question, False) == sent

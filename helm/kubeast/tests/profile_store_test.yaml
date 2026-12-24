@@ -1,0 +1,81 @@
+suite: Profile store — env, auth header Secret, egress, guards (the dashboards module's profile reads)
+templates:
+  - configmap.yaml
+  - modules/dashboards.yaml
+  - checks/upgrade-values.yaml
+  - deployment-*.yaml
+  - networkpolicy.yaml
+  - secret.yaml
+tests:
+  - it: is off by default — no profile store settings
+    asserts:
+      - notExists:
+          path: data.PROFILE_STORE_ENABLED
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+  - it: renders nothing with the module off, whatever the store says
+    set:
+      features.profileStore.enabled: true
+      features.profileStore.url: http://pyroscope.monitoring:4040
+      features.profileStore.clusters: {self: kind}
+      features.profileStore.auth.existingSecret: pyroscope-reader
+    asserts:
+      - notExists:
+          path: data.PROFILE_STORE_ENABLED
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROFILE_STORE_AUTH_HEADER}
+          any: true
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+  - it: with the module on renders the store, its labels, clusters, limits and the header
+    set:
+      modules.dashboards.enabled: true
+      features.profileStore.enabled: true
+      features.profileStore.url: http://pyroscope.monitoring:4040
+      features.profileStore.clusters: {self: kind}
+      features.profileStore.auth.existingSecret: pyroscope-reader
+      features.profileStore.maxNodes: 1024
+    asserts:
+      - equal:
+          path: data.PROFILE_STORE_URL
+          value: http://pyroscope.monitoring:4040
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.PROFILE_STORE_CLUSTERS
+          value: self=kind
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.PROFILE_STORE_MAX_NODES
+          value: "1024"
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PROFILE_STORE_AUTH_HEADER, valueFrom: {secretKeyRef: {name: pyroscope-reader, key: authorization}}}
+        template: deployment-k8s-service.yaml
+        documentSelector: {path: metadata.name, value: k8s-service}
+  - it: refuses a url that is not http(s) or a store with no cluster
+    set:
+      modules.dashboards.enabled: true
+      features.profileStore.enabled: true
+      features.profileStore.url: pyroscope:4040
+      features.profileStore.clusters: {self: kind}
+    asserts:
+      - failedTemplate:
+          errorPattern: features.profileStore needs url
+        template: modules/dashboards.yaml
+  - it: lets every cluster name its own store with no url and no clusters
+    set:
+      modules.dashboards.enabled: true
+      features.profileStore.enabled: true
+    asserts:
+      - equal:
+          path: data.PROFILE_STORE_CLUSTERS
+          value: ""
+        template: configmap.yaml
+        documentSelector: {path: metadata.name, value: kubeast-config}

@@ -12,6 +12,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/netdrops"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/nettraffic"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // callGraphNamespaceAttribute is the trace resource attribute a service graph metric's client_/server_ namespace labels
@@ -146,7 +147,7 @@ func (h *Handler) callsIn(r *http.Request, namespace string, graph map[string]in
 		t, err := h.trafficFromMetrics(ctx, src, []string{namespace}, scope, w)
 		switch {
 		case err != nil:
-			netState.Reason, netState.Detail = callgraph.ReasonFailed, err.Error()
+			netState.Reason, netState.Detail = callgraph.ReasonFailed, response.Public(err)
 		case !t.Available:
 			netState.Reason = t.Reason
 		default:
@@ -186,7 +187,7 @@ func (h *Handler) callGraphTraces(ctx context.Context, r *http.Request, src netd
 	}
 	labels, err := w.labels(ctx, src, callgraph.RequestsMetric, 200)
 	if err != nil {
-		state.Reason, state.Detail = callgraph.ReasonFailed, err.Error()
+		state.Reason, state.Detail = callgraph.ReasonFailed, response.Public(err)
 		return nil, state
 	}
 	shape, ok := callgraph.DetectShape(labels, callGraphNamespaceAttribute)
@@ -209,7 +210,7 @@ func (h *Handler) callGraphTraces(ctx context.Context, r *http.Request, src netd
 	for _, read := range reads {
 		answer, err := w.query(ctx, src, read.query)
 		if err != nil {
-			state.Reason, state.Detail = callgraph.ReasonFailed, err.Error()
+			state.Reason, state.Detail = callgraph.ReasonFailed, response.Public(err)
 			return nil, state
 		}
 		*read.into = callGraphSamples(answer)
@@ -238,7 +239,7 @@ func callGraphEdgeGap(ctx context.Context, src netdropsSource, w promWindow, q c
 	for i, query := range []string{q.Client, q.Server, q.ClientBefore, q.ServerBefore} {
 		answer, err := w.query(ctx, src, query)
 		if err != nil {
-			return &callgraph.ClientP90{Reason: callgraph.ReasonFailed, Detail: err.Error()}
+			return &callgraph.ClientP90{Reason: callgraph.ReasonFailed, Detail: response.Public(err)}
 		}
 		answers[i] = callGraphSamples(answer)
 	}
@@ -258,7 +259,7 @@ func callGraphClientP90(ctx context.Context, src netdropsSource, w promWindow, q
 	answer, err := w.query(ctx, src, query)
 	switch {
 	case err != nil:
-		return &callgraph.ClientP90{Reason: callgraph.ReasonFailed, Detail: err.Error()}
+		return &callgraph.ClientP90{Reason: callgraph.ReasonFailed, Detail: response.Public(err)}
 	case len(answer) == 0:
 		return &callgraph.ClientP90{Reason: callgraph.ReasonNoMetrics, Detail: callgraph.DetailNoClientSeconds}
 	}

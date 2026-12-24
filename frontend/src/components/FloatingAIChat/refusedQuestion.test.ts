@@ -3,6 +3,7 @@ import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 import type { AttachmentState } from '@/components/ChatAttachments/state'
 import type { AttachmentLimits } from '@/services/api/types'
 import type { PendingAttachment } from '@/services/chatAttachments'
+import { setCurrentClusterRef } from '@/services/clusterRef'
 import { floatingChatStreamManager } from '@/services/floatingChatStreamManager'
 
 // The floating chat when the server refuses a question (a 400 or a 413 for its files, any status but 401): the panel's
@@ -18,8 +19,13 @@ vi.mock('@tanstack/react-query', async (original) => ({
   ...(await original<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useQuery: () => ({ data: undefined, error: null }),
-  useMutation: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  useMutation: () => ({ mutateAsync: made.session, isPending: false, error: null }),
 }))
+const made = vi.hoisted(() => ({ session: vi.fn(), removed: vi.fn(async (_id: string) => {}) }))
+vi.mock('@/services/api', async (original) => {
+  const real = await original<typeof import('@/services/api')>()
+  return { ...real, api: { ...real.api, deleteSession: made.removed } }
+})
 vi.mock('@/hooks/useStickToBottom', () => ({ useStickToBottom: () => ({ ref: { current: null }, atBottom: true, scrollToBottom: vi.fn() }) }))
 vi.mock('@/hooks/useEarlierMessages', () => ({ useEarlierMessages: () => ({ loading: false, error: null, load: vi.fn() }) }))
 
@@ -142,6 +148,23 @@ describe('floating chat: a question the server refuses goes back in the input', 
       expect(files().latest()).toEqual([])
       expect(floatingChatStreamManager.getState()).toMatchObject({ status: 'error', errorKey: key, userMessage: QUESTION })
     })
+
+  it('a first question is not asked of a cluster switched to while the conversation was made', async () => {
+    const bodies = answering(() => new Response(sse({ content: 'x' }, '[DONE]')))
+    setCurrentClusterRef('kind-a')
+    made.session.mockImplementationOnce(async () => {
+      setCurrentClusterRef('kind-b')
+      return { id: 'made-1' }
+    })
+    const chosen = vi.fn()
+    const tree = fakeRender(() => ChatPanel({ onClose: () => {}, getSnapshot: () => ({}) as never, consumeContextChanged: () => false, visible: true, docked: false, sessionId: null, onSessionIdChange: chosen }))
+    const submit = elementsOf(tree, (_props, type) => type === InputArea)[0].props.onSubmit as (question: string) => Promise<unknown>
+    expect(await submit(QUESTION)).toBe(false)
+    expect(bodies()).toEqual([])
+    expect(chosen).not.toHaveBeenCalled()
+    expect(made.removed.mock.calls).toEqual([['made-1']])
+    setCurrentClusterRef('')
+  })
 
   it("the panel's submit does not answer false for a question the server took", async () => {
     answering(() => new Response(sse({ content: 'It ran out of memory.' }, '[DONE]')))

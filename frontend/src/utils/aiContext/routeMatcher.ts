@@ -96,6 +96,10 @@ const STATIC_MAP: Record<string, StaticEntry> = {
   '/custom-resources/instances':          { pageType: 'resource-list', resourceKind: 'CustomResource',                titleKey: 'nav.customInstances',         pageTitle: '커스텀 리소스 인스턴스' },
   '/custom-resources/groups':             { pageType: 'resource-list', resourceKind: 'CustomResourceDefinition',      titleKey: 'nav.customGroups',            pageTitle: '커스텀 리소스 정의' },
 
+  '/gitops/argocd':                       { pageType: 'gitops',                                           titleKey: 'nav.argocd',                  pageTitle: 'Argo CD' },
+  '/gitops/flux':                         { pageType: 'gitops',                                           titleKey: 'nav.flux',                    pageTitle: 'Flux' },
+  '/gitops/rollouts':                     { pageType: 'gitops',                                           titleKey: 'nav.rollouts',                pageTitle: 'Rollouts' },
+
   '/helm/releases':                       { pageType: 'helm-list',                                       titleKey: 'nav.helmReleases',            pageTitle: 'Releases' },
 
   '/monitoring':                          { pageType: 'monitoring',                                      titleKey: 'nav.monitoring',              pageTitle: '리소스 모니터링' },
@@ -106,6 +110,19 @@ const STATIC_MAP: Record<string, StaticEntry> = {
   '/account':                             { pageType: 'account',                                         titleKey: 'layout.account',              pageTitle: '설정' },
   '/cluster/hygiene':                     { pageType: 'cluster-hygiene',                                titleKey: 'nav.clusterHygiene',          pageTitle: 'Cluster Hygiene' },
   '/admin/investigations':                { pageType: 'investigations',                                  titleKey: 'nav.investigations',          pageTitle: 'Investigations' },
+
+  // the dashboards module's screens (modules/dashboards/contract.ts), drawn while the module is on
+  '/dashboards':                          { pageType: 'dashboards',                                      titleKey: 'nav.dashboards',              pageTitle: 'Dashboards' },
+  '/dashboards/new':                      { pageType: 'dashboard-new',                                   titleKey: 'nav.dashboards',              pageTitle: 'Dashboards' },
+  '/dashboards/import':                   { pageType: 'dashboards-import',                               titleKey: 'nav.dashboards',              pageTitle: 'Dashboards' },
+  '/explore':                            { pageType: 'explore',                                         titleKey: 'nav.explore',                 pageTitle: 'Explore' },
+  '/metrics':                            { pageType: 'metrics',                                         titleKey: 'nav.metrics',                 pageTitle: 'Metrics' },
+  '/logs':                               { pageType: 'logs',                                            titleKey: 'nav.logs',                    pageTitle: 'Logs' },
+  '/traces':                             { pageType: 'traces',                                          titleKey: 'nav.traces',                  pageTitle: 'Traces' },
+  '/profiles':                           { pageType: 'profiles',                                        titleKey: 'nav.profiles',                pageTitle: 'Profiles' },
+  '/coverage':                           { pageType: 'coverage',                                        titleKey: 'nav.coverage',                pageTitle: 'Coverage map' },
+  '/service-map':                        { pageType: 'service-map',                                     titleKey: 'nav.serviceMap',              pageTitle: 'Service map' },
+  '/app-map':                            { pageType: 'app-map',                                         titleKey: 'nav.appMap',                  pageTitle: 'App map' },
 }
 
 // 동적 경로 매처 (path param 포함)
@@ -125,6 +142,26 @@ const DYNAMIC_PATTERNS: Array<
   [
     /^\/admin\/[a-z-]+$/,
     () => ({ pageType: 'admin', pageTitle: '관리' }),
+  ],
+  [
+    // where a link to a Grafana dashboard leads: the address holds that dashboard's uid, so no stored dashboard is named
+    /^\/dashboards\/grafana\/[^/]+$/,
+    () => ({ pageType: 'dashboards', titleKey: 'nav.dashboards', pageTitle: 'Dashboards' }),
+  ],
+  [
+    // the preview of an AI draft: the address holds an approval's id, so no dashboard is named
+    /^\/dashboards\/preview\/[^/]+$/,
+    () => ({ pageType: 'dashboard-preview', titleKey: 'nav.dashboards', pageTitle: 'Dashboards' }),
+  ],
+  [
+    // one dashboard of the dashboards module, by its id
+    /^\/dashboards\/([^/]+)$/,
+    (m) => ({ pageType: 'dashboard-view', titleKey: 'nav.dashboards', pageTitle: 'Dashboards', resourceName: m[1] }),
+  ],
+  [
+    // one dashboard's editor and its version history
+    /^\/dashboards\/([^/]+)\/(edit|history)$/,
+    (m) => ({ pageType: `dashboard-${m[2]}`, titleKey: 'nav.dashboards', pageTitle: 'Dashboards', resourceName: m[1] }),
   ],
 ]
 

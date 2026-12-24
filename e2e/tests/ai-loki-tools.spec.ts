@@ -225,8 +225,8 @@ test.describe('AI LogQL tools', () => {
     expect(direct.labels.length).toBeGreaterThan(0)
     expect(direct.metric.length).toBeGreaterThan(0)
 
-    const nodeIP = second(`get node -o 'jsonpath={.items[0].status.addresses[?(@.type=="InternalIP")].address}'`)
-    const url = `http://${nodeIP}:31300/api/datasources/proxy/uid/loki`
+    const nodeName = second(`get node -o 'jsonpath={.items[0].metadata.name}'`)
+    const url = `http://${nodeName}:31300/api/datasources/proxy/uid/loki`
     const cleared = withUndo({ log_search_url: '', log_search_tenant: '', log_search_cluster_label: '', log_search_auth: { type: 'none' } }, (c) => request.patch(`/api/v1/clusters/${OTHER}`, { headers: bearer(admin), data: c, failOnStatusCode: false }))
     try {
       const res = await request.patch(`/api/v1/clusters/${OTHER}`, {

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	authorizationv1 "k8s.io/api/authorization/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/version"
@@ -330,6 +331,17 @@ func everyUserCallCarriesThePerson(t *testing.T, serverPath string) {
 		{name: "a read of the log store Service", person: []string{"/apis/authorization.k8s.io/v1/selfsubjectaccessreviews", "/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/labels"},
 			run: func(ctx context.Context) error {
 				_, err := logStoreServiceSearcher(t, s, time.Second).Labels(ctx, logsearch.LabelsRequest{Cluster: string(idc), Namespace: "shop", Start: time.Now().Add(-time.Hour), End: time.Now()})
+				return err
+			}},
+		{name: "the connection check's review of what a group may do", person: []string{"/apis/authorization.k8s.io/v1/subjectaccessreviews"},
+			run: func(ctx context.Context) error {
+				cs, err := s.ClientsetFor(ctx)
+				if err != nil {
+					return err
+				}
+				_, err = cs.AuthorizationV1().SubjectAccessReviews().Create(ctx, &authorizationv1.SubjectAccessReview{
+					Spec: authorizationv1.SubjectAccessReviewSpec{User: "check", Groups: []string{"kubeast:viewer"}, ResourceAttributes: &authorizationv1.ResourceAttributes{Verb: "list", Resource: "pods"}},
+				}, metav1.CreateOptions{})
 				return err
 			}},
 		{name: "/health", own: []string{"/version"}, run: func(context.Context) error { return s.HealthCheck(context.Background()) }},

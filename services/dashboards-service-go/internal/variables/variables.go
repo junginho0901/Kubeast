@@ -184,7 +184,7 @@ func (in *interp) reference(match, name, format, fieldPath string, depth int) st
 // valueOf is the variable's value (getValue) and, for text, its text
 // (getValueText).
 func (in *interp) valueOf(vr *Variable, depth int) (value, func() string) {
-	if vr.Kind == "constant" || vr.Kind == "textbox" {
+	if vr.Kind == "constant" || vr.Kind == "textbox" || vr.Kind == "date" {
 		s := ""
 		if len(vr.Value) > 0 {
 			s = vr.Value[0]

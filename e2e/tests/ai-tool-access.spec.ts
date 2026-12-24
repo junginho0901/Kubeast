@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { kitOn } from './kit-flag'
 
 // Each AI tool call names the identity it reached the cluster as — the impersonation user and groups the service
 // that called the cluster sent, the Kubeast role and scope behind them, read or write — in its audit row
@@ -157,6 +158,7 @@ test.describe('AI tool access trail', () => {
   })
 
   test('the chat shows the 🔐 line under the tool name, live and after a reload', async ({ page, request }) => {
+    test.skip(!kitOn('E2E_AI_MODEL'), 'needs a real model answer (E2E_AI_MODEL=1)')
     test.setTimeout(6 * 60 * 1000)
     const me = await (await request.get('/api/v1/auth/me', { headers: bearer(admin) })).json()
     const email = String(me.email ?? me.user?.email)

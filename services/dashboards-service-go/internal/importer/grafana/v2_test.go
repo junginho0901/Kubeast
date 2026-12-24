@@ -290,7 +290,9 @@ func TestV2_SameModelAsGrafanasV1(t *testing.T) {
 	}
 }
 
-func semantic(d *model.Dashboard) any { return strip(roundTrip(d)) }
+// semantic is d as its cells and rows say it: Grafana's own v1 conversion has no tabs, auto grids or show rules, so
+// those (which TestV2_NativeLayout holds) are left out of the comparison.
+func semantic(d *model.Dashboard) any { return strip(roundTrip(flat(d))) }
 
 func strip(v any) any {
 	switch x := v.(type) {

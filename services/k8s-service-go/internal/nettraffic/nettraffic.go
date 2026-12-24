@@ -72,7 +72,7 @@ func ParseNamespaces(s string) ([]string, error) {
 	return out, nil
 }
 
-// End is one end of a line: a workload or pod (Kind and Name; Kind is empty when the metric named it by a
+// End is one end of a line: a workload, pod or Service (Kind and Name; Kind is empty when the metric named it by a
 // single "namespace/name" that may be either), a namespace alone (a peer outside the reader's namespaces,
 // or a pod the source did not name), or something that is not a pod (Outside).
 type End struct {
@@ -157,7 +157,8 @@ type Result struct {
 var reserved = map[uint32]string{1: "host", 2: "world", 3: "unmanaged", 4: "health", 5: "init", 6: "remote-node",
 	7: "kube-apiserver", 8: "ingress", 9: "world", 10: "world"}
 
-// flowEnd is a connection end as a line end: the workload of a pod when Hubble named it, else the pod.
+// flowEnd is a connection end as a line end: the workload of a pod when Hubble named it, else the pod. A Service's
+// own address (a packet dropped before the Service sent it on) is the Service, not an end outside the pods.
 func flowEnd(e netflows.End, names map[string]string) End {
 	switch {
 	case e.Namespace != "" && e.Workload != nil && e.Workload.Name != "":
@@ -166,6 +167,10 @@ func flowEnd(e netflows.End, names map[string]string) End {
 		return End{Namespace: e.Namespace, Kind: "Pod", Name: e.Pod}
 	case e.Namespace != "":
 		return End{Namespace: e.Namespace}
+	case e.ServiceAddress:
+		if ns, name, ok := strings.Cut(e.Service, "/"); ok && ns != "" && name != "" {
+			return End{Namespace: ns, Kind: "Service", Name: name}
+		}
 	case e.IP == "" && len(e.Names) > 0: // named without an address: Calico's "public network", "private network"
 		return End{Outside: e.Names[0]}
 	}

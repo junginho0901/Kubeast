@@ -233,7 +233,7 @@ export default function ApiKeysSection() {
                     data-testid={`api-key-revoke-confirm-${k.id}`}
                     disabled={revoke.isPending}
                     onClick={() => revoke.mutate(k.id)}
-                    className="rounded-lg bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-500 disabled:opacity-50"
+                    className="rounded-lg bg-red-600 px-2 py-1 text-xs text-white hover-shade disabled:opacity-50"
                   >
                     {tr('apiKeys.confirmRevoke', 'Revoke now')}
                   </button>

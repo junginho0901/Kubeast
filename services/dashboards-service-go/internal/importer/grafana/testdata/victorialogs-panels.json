@@ -1,0 +1,21 @@
+{
+  "title": "VictoriaLogs panels", "uid": "vl-panels", "schemaVersion": 41,
+  "templating": {"list": [
+    {"name": "search", "type": "textbox", "query": "web"},
+    {"name": "ns", "type": "query", "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vl"}, "query": "k8s.namespace.name"}
+  ]},
+  "panels": [
+    {"id": 1, "type": "logs", "title": "Lines", "gridPos": {"x": 0, "y": 0, "w": 24, "h": 8},
+     "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vl"},
+     "targets": [{"refId": "A", "expr": "{\"k8s.namespace.name\"=\"shop\"} error", "queryType": "instant", "maxLines": 100}]},
+    {"id": 2, "type": "stat", "title": "Errors now", "gridPos": {"x": 0, "y": 8, "w": 8, "h": 8},
+     "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vl"},
+     "targets": [{"refId": "A", "expr": "{\"k8s.namespace.name\"=\"shop\"} error | stats count() errors", "queryType": "stats"}]},
+    {"id": 3, "type": "timeseries", "title": "Errors over time", "gridPos": {"x": 8, "y": 8, "w": 16, "h": 8},
+     "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vl"},
+     "targets": [{"refId": "A", "expr": "{\"k8s.namespace.name\"=\"shop\"} ~\"$search\" | stats by (k8s.pod.name) count() errors", "queryType": "statsRange", "legendFormat": "{{k8s.pod.name}}", "step": "1m"}]},
+    {"id": 4, "type": "timeseries", "title": "Hits", "gridPos": {"x": 0, "y": 16, "w": 24, "h": 8},
+     "datasource": {"type": "victoriametrics-logs-datasource", "uid": "vl"},
+     "targets": [{"refId": "A", "expr": "error", "queryType": "hits"}]}
+  ]
+}
