@@ -187,7 +187,7 @@ test.describe('Cluster View — number check', () => {
 
     // every namespace: the pods whose name or namespace has the text, out of the cluster's
     await page.getByRole('button', { name: NS, exact: true }).first().click()
-    await page.getByRole('button', { name: /All namespaces|전체 네임스페이스/ }).last().click()
+    await page.getByRole('menuitemcheckbox', { name: /^(All namespaces|전체 네임스페이스)$/ }).click()
     await search.fill('e2e-cv-')
     await expect.poll(async () => {
       const all = pods('-A')

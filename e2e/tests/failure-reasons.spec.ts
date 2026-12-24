@@ -58,7 +58,7 @@ test.describe("a refusal says the server's reason", () => {
     await page.goto('/?cluster=default')
     await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
     await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-    await page.getByRole('button', { name: 'kube-system', exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true }).click()
     await expect(page.getByTestId('optimization-table')).toBeVisible({ timeout: 20_000 })
     await page.getByRole('button', { name: /^Explain with AI$|^AI 설명$/ }).click()
     const line = page.getByTestId('optimization-stream-error')

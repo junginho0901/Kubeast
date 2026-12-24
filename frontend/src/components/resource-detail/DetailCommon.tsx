@@ -40,7 +40,7 @@ export function NoneText({ className = 'text-fg-neutral-muted text-xs' }: { clas
   return <span className={className}>{dl('None')}</span>
 }
 
-type SectionResultProps = Omit<ComponentProps<typeof ResultSection>, 'title' | 'tone'>
+type SectionResultProps = Omit<ComponentProps<typeof ResultSection>, 'title' | 'tone' | 'size' | 'icon'>
 
 // A drawer section's own state at the drawer's height: the read on its way, failed, or nothing to show.
 export function SectionLoading({ label, testId = 'section-loading', className = '' }: { label?: ReactNode; testId?: string; className?: string }) {

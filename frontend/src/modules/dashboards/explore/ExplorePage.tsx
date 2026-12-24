@@ -488,7 +488,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
         <ActionButton variant="brandSolid" size="small" className="w-full shrink-0" onClick={() => pressRun(source, store, draft, run)} data-testid="explore-run">
           <Play aria-hidden className="h-4 w-4" />
           {t('dashboards.explore.run')}
-          <kbd aria-hidden className="rounded-sm border border-current px-1 font-mono text-xs font-normal leading-4">Enter</kbd>
+          <kbd aria-hidden className="rounded-sm border border-current px-1 font-mono font-normal leading-4">Enter</kbd>
         </ActionButton>
         {size && <p className="text-xs text-fg-neutral-muted" data-testid="explore-size" data-heavy={size.heavy ? 'true' : undefined}>{costText(t, size)}</p>}
         <ExploreAssist

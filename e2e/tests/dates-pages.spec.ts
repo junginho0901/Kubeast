@@ -38,8 +38,8 @@ test.describe('Dates and pages', () => {
     await page.getByPlaceholder(/search|검색/i).first().fill(pod)
     const row = page.locator('main tbody tr').filter({ hasText: pod }).first()
     await expect(row).toBeVisible({ timeout: 15_000 })
-    const cells = (await row.locator('td').allInnerTexts()).map((s) => s.trim())
-    const shown = cells[await columnIndex(page, /^(Age|경과 시간)$/)]
+    // read through the locator, which waits: the search's answer replaces the rows that were on screen
+    const shown = (await row.locator('td').nth(await columnIndex(page, /^(Age|경과 시간)$/)).innerText()).trim()
     const after = ageColumn('')
     // read between two kubectl calls: equal to one of them (a unit boundary can fall in between)
     expect([before, after]).toContain(shown)

@@ -60,6 +60,8 @@ function answering(page: Page, path: RegExp, answer: (route: Route) => Promise<v
 async function openAIChat(page: Page) {
   await page.goto('/ai-chat?cluster=self')
   await page.waitForLoadState('networkidle')
+  // drawn before a test stops the page's clock: a paused clock draws nothing that is still to come
+  await expect(page.getByTestId('chat-input')).toBeVisible()
 }
 
 async function ask(page: Page, question = QUESTION) {

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { axeClean, commonChecks, edgedWords, noSideScroll, onTop } from './a11y-common'
 import { CLUSTER, bearer, login, moduleOff } from './dashboards-ui-support'
 import { skipUnlessKit } from './kit-flag'
+import { settled } from './contrast'
 
 // Keyboard, screen-reader and narrow-window checks outside the dashboards (steps 1, 3, 11, 16 and 18 of the 0.9.0 keyboard review).
 
@@ -138,7 +139,10 @@ test('step 18: the column menu, the YAML preview, Go to and the console lists pa
   await page.getByTestId('yaml-preview-open').click()
   await expect(page.getByTestId('yaml-preview-diff')).toBeVisible()
   for (const mode of ['dark', 'light', 'hc', 'default']) {
-    await page.evaluate((m) => { document.documentElement.dataset.colorMode = m }, mode)
+    // the way another tab's choice arrives: the page's colours and the editor's theme both follow
+    await page.evaluate((m) => { localStorage.setItem('kubeast.colorMode', m); window.dispatchEvent(new StorageEvent('storage', { key: 'kubeast.colorMode' })) }, mode)
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.colorMode ?? 'default')).toBe(mode)
+    await settled(page)
     await axeClean(page, `YAML preview ${mode}`)
   }
   await noSideScroll(page, 'YAML preview')

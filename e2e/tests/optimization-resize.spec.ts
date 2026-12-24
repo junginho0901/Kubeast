@@ -152,7 +152,7 @@ test.describe('optimization in-place resize', () => {
     await page.goto('/?cluster=default')
     await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
     await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-    await page.getByRole('button', { name: 'kube-system', exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true }).click()
     await expect(page.getByTestId('optimization-table')).toBeVisible({ timeout: 20000 })
     const buttons = page.getByTestId('optimization-resize')
     test.skip((await buttons.count()) === 0, 'no kube-system row with a recommendation that differs from its request')

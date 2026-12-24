@@ -95,7 +95,7 @@ test.describe("a list's Refresh reads the list once", () => {
       await expect(refresh, `${screen} shows its Refresh`).toBeVisible({ timeout: 20_000 })
       // the list drawn: its rows, or what it shows with none (Helm releases follows a stream that stays open, so the
       // page never goes network-idle)
-      const drawn = page.locator('table tbody:not([aria-hidden="true"]) tr').filter({ hasNotText: EN.common.loading })
+      const drawn = page.locator('table tbody:not([aria-hidden="true"]) tr:not(.skeleton-row)').filter({ hasNotText: EN.common.loading })
         .or(page.getByText(EN.helmReleases.empty.title, { exact: true }))
       await expect(drawn.first(), 'the list is drawn').toBeVisible({ timeout: 20_000 })
       const drawnAt = Date.now()

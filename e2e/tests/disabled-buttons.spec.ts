@@ -31,7 +31,10 @@ for (const mode of MODES_ALL) {
       for (const state of STATES.slice(1)) {
         if (state === 'aria-disabled' && kind.aria === false) continue
         const off = drawn[`fx-${i}-${state}`]
-        if (off.color === on.color && off.opacity === on.opacity) wrong.push(`${kind.name} ${state}: looks enabled (${off.color})`)
+        // a checkbox or radio draws no words: its state is in its ground and its line, so those have to change
+        if (/type="(checkbox|radio)"/.test(kind.html)) {
+          if (off.background === on.background && off.border === on.border && off.opacity === on.opacity) wrong.push(`${kind.name} ${state}: looks enabled (${off.background}, ${off.border})`)
+        } else if (off.color === on.color && off.opacity === on.opacity) wrong.push(`${kind.name} ${state}: looks enabled (${off.color})`)
         await page.locator(`#fx-${i}-${state}`).hover({ force: true })
         const over = await look(page, `fx-${i}-${state}`)
         if (JSON.stringify(over) !== JSON.stringify(off)) wrong.push(`${kind.name} ${state}: changes under the pointer ${JSON.stringify(off)} -> ${JSON.stringify(over)}`)

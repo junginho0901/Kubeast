@@ -114,13 +114,13 @@ export function SessionSidebar({
   return (
     <>
       <div className="w-64 bg-bg-layer-default border-r border-stroke-neutral-muted flex flex-col">
-        <div className={`p-4 border-b border-stroke-neutral-subtle space-y-2 flex flex-col justify-center transition-all motion-reduce:transition-none ${
+        <div className={`px-4 py-2 border-b border-stroke-neutral-subtle space-y-2 flex flex-col justify-center transition-all motion-reduce:transition-none ${
           isMultiSelectMode ? 'h-[160px]' : 'h-[100px]'
         }`}>
           <ActionButton
             variant="brandSolid"
             onClick={handleNewChat}
-            className="w-full"
+            className="w-full shrink-0"
             loading={createSessionMutation.isPending}
             prefixIcon={<Plus className="h-4 w-4" />}
           >
@@ -161,7 +161,7 @@ export function SessionSidebar({
             <LoadingSection size={24} label={t('aiChat.loading')} className="py-4" />
           ) : sessionsList.length > 0 ? (
             (() => {
-              // a card is as high as its title and message count (61 px), with 4 px between cards
+              // a card is 61 px high, its title and message count 12 px from its top and bottom, with 4 px between cards
               const cardHeight = 61
               const rowHeight = cardHeight + 4
               const totalRows = sessionsList.length + 1 // 마지막 행: 로딩/더보기
@@ -232,7 +232,7 @@ export function SessionSidebar({
                       </div>
                     ) : (
                       <ListItem
-                        className={`h-full ${isMultiSelectMode ? 'pl-9' : ''}`}
+                        className={`h-full py-[0.75rem] ${isMultiSelectMode ? 'pl-9' : ''}`}
                         align="top"
                         selected={isSelected}
                         onPress={() => handleSelectSession(session.id)}

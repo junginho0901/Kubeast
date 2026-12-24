@@ -1,3 +1,5 @@
+import { terminalContrast, type ColorMode } from '@/utils/colorMode'
+
 // The terminals' colours: SEED's dark palette (@seed-design/css 3.7.1), dark in every mode. xterm takes literal
 // colours, not CSS variables. High contrast keeps a black ground; minimumContrastRatio does the rest there.
 export function terminalTheme(highContrast = false) {
@@ -24,4 +26,11 @@ export function terminalTheme(highContrast = false) {
     brightCyan: '#b8d9fc',
     brightWhite: '#ffffff',
   }
+}
+
+/** A terminal left open takes the colours of the mode chosen since: xterm reads its theme again only when it is given a new one. */
+export function recolourTerminal(term: { options: { theme?: object; minimumContrastRatio?: number } } | null, mode: ColorMode): void {
+  if (!term) return
+  term.options.minimumContrastRatio = terminalContrast(mode)
+  term.options.theme = terminalTheme(mode === 'hc')
 }

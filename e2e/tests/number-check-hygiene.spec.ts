@@ -51,11 +51,17 @@ async function reportOf(page: Page): Promise<Report> {
   return (await res.json()).report
 }
 
-async function open(page: Page) {
+// Opens the screen and gives the report it read. A second read may differ: a namespace an earlier spec deletes without
+// waiting takes its findings with it.
+async function open(page: Page): Promise<Report> {
+  const read = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/cluster/hygiene', { timeout: 60_000 })
   await page.goto(`${HYGIENE.path}?cluster=${HYGIENE.cluster}`)
   await page.getByTestId('hygiene-cluster').click()
   await page.getByTestId(`hygiene-cluster-opt-${HYGIENE.cluster}`).click()
   await expect(page.getByTestId('hygiene-summary')).toBeVisible({ timeout: 60_000 })
+  const res = await read
+  expect(res.ok(), `hygiene: ${res.status()}`).toBeTruthy()
+  return (await res.json()).report
 }
 
 test.describe('Number check — Cluster hygiene', () => {
@@ -82,7 +88,7 @@ test.describe('Number check — Cluster hygiene', () => {
 
   test('a check counts what picking it lists, and its findings by their own severity', async ({ page }) => {
     test.setTimeout(180_000)
-    const rep = await reportOf(page)
+    const rep = await open(page)
     expect(rep.truncated ?? false, 'the report lists every finding').toBe(false)
     const mine = rep.findings.filter((f) => f.namespace === NS && f.check === 'tls.expiry')
     // what kubectl made: two expiring in five days (critical), one unreadable (warning), one exempt
@@ -96,7 +102,6 @@ test.describe('Number check — Cluster hygiene', () => {
       expect.soft(rep.checks.reduce((n, c) => n + (c.severities?.[s] ?? 0), 0), `the checks' ${s} findings = the ${s} card`).toBe(rep.counts[s])
     }
 
-    await open(page)
     // Findings (N) = every finding
     await expect.soft(page.getByTestId('hygiene-tab-findings'), 'the Findings tab').toContainText(`(${all})`)
     // the picker's "(N)" for tls.expiry is the rows it lists under All severities, exempt ones too
@@ -222,13 +227,12 @@ test.describe('Number check — Cluster hygiene', () => {
       kubectl('create -f -', JSON.stringify({ apiVersion: 'v1', kind: 'List', items: docs.slice(i, i + 500).map((d) => JSON.parse(d)) }))
     }
     expect(Number(kubectl(`get secrets -n ${NS} --field-selector type=kubernetes.io/tls --no-headers -o name | wc -l`)), 'the Secrets kubectl lists').toBe(MANY + 4)
-    const rep = await reportOf(page)
+    const rep = await open(page)
     const all = rep.counts.critical + rep.counts.warning + rep.counts.info + rep.counts.exempt
     expect({ truncated: rep.truncated, listed: rep.findings.length }, 'the report lists 5000').toEqual({ truncated: true, listed: 5000 })
     expect(rep.findings.filter((f) => f.namespace === NS).length, 'most of them listed').toBeGreaterThan(0)
     expect(all, 'all of them counted').toBeGreaterThanOrEqual(MANY + 4)
 
-    await open(page)
     await expect.soft(page.getByTestId('hygiene-tab-findings'), 'the Findings tab').toContainText(`(${all})`)
     await expect.soft(page.getByText(/findings are (shown|listed)|건만 (표시|목록)/), 'the note').toContainText(new RegExp(`5000 most severe of the ${all} findings|발견 ${all}건 중 심각한 순으로 5000건`))
     await expect.soft(page.getByTestId('hygiene-pager'), 'the rows listed').toContainText(pagerTotal(5000))

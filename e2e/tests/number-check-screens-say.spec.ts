@@ -212,7 +212,7 @@ test.describe('the screens say what they know', () => {
     await page.goto('/?cluster=default')
     await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
     await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-    await page.getByRole('button', { name: 'kube-system', exact: true }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'kube-system', exact: true }).click()
     const row = page.getByTestId('optimization-row').filter({ hasText: 'say-widget' })
     // what the server named is known once its answer has come
     await expect(row.getByTestId('optimization-resize-kind')).toHaveText(/^Not available for Widget: only .+ can be applied here\.$/, { timeout: 20_000 })
@@ -269,7 +269,7 @@ test.describe('the screens say what they know', () => {
     const body = await (await request.get('/api/v1/auth/permissions', { headers: bearer(admin) })).json()
     const categories: { permissions: { key: string; description: string }[] }[] = Array.isArray(body) ? body : body.categories ?? body.items
     const read = categories.flatMap((c) => c.permissions).find((p) => p.key === 'resource.*.read')
-    expect(read?.description).toMatch(/^Opens the lists and details of every kind\. Also opens Pod logs, .*The cluster's RBAC still decides what the role's group sees\.$/)
+    expect(read?.description).toMatch(/^Opens the lists and details of every kind, and Pod logs, .*The cluster's RBAC still decides what the role's group sees\.$/)
   })
 
   test('a refused cluster access change says why and changes nothing', async ({ browser, request }: { browser: Browser; request: APIRequestContext }) => {

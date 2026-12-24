@@ -400,7 +400,7 @@ export default function AdvancedSearch() {
 
       {/* The expression could not be read: why, in place of a count */}
       {!isLoadingResources && shown.state === 'unreadable' && (
-        <ResultSection size="small"
+        <ResultSection
           data-testid="search-unreadable"
           icon={<AlertTriangle className="text-fg-warning" />}
           title={t('advancedSearch.unreadable', 'The expression could not be read: {{reason}}', { reason: shown.reason })}
@@ -418,7 +418,7 @@ export default function AdvancedSearch() {
 
       {/* No resources selected */}
       {selectedResources.size === 0 && (
-        <ResultSection size="small" icon={<Search />} title={t('advancedSearch.noResources', 'Select resource types to search')} />
+        <ResultSection icon={<Search />} title={t('advancedSearch.noResources', 'Select resource types to search')} />
       )}
     </PageShell>
   )

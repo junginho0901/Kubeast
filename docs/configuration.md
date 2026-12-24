@@ -673,7 +673,7 @@ features:
                              # values, credential-looking command words and the last-applied annotation are masked before the comparison.
                              # Off: the route answers 404 and the screens show nothing new
   networkPath:
-    enabled: false           # (alpha) true: Cluster → Network Path in the sidebar and GET /api/v1/networkpath, which follows an Ingress,
+    enabled: false           # (alpha) true: Cluster → Network Path in the sidebar and GET /api/v1/cluster/networkpath, which follows an Ingress,
                              # Gateway, route or Service through Service, EndpointSlices, pods and NetworkPolicy from the objects the person
                              # can read (resource.networkpolicy.read and resource.objects.read). Nothing is sent or stored. Off: the route
                              # answers 404, /cluster/features does not name it and the sidebar has no entry

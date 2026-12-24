@@ -737,7 +737,7 @@ Network Path 화면(사이드바, Resource Graph 아래)은 패킷을 보내지 
 - 라우트 목록은 한 쪽씩 읽고(한 종류당 최대 2 000개), 갈래가 50개를 넘으면 읽기를 멈추며, Gateway와 Service 포트는 한 번의 추적에서 한 번씩만 읽습니다. Gateway의 라우트 목록이 잘리거나 라우트가 해석되지 않은 참조를 보고하면 안내가 붙고, 잘못된 참조의 백엔드만 막힙니다.
 - 라우트를 받는 리스너는 Gateway의 `status.listeners`로 읽습니다. Accepted·Programmed·ResolvedRefs가 False이거나 Conflicted가 True이면 그 리스너를 건너뛰고 라우트를 받는 다음 리스너를 봅니다. 받는 리스너가 하나도 없을 때만 컨트롤러의 이유와 함께 그 갈래가 끊기고(다른 리스너가 받으면 건너뛴 리스너를 메모로 알립니다), 컨트롤러가 아직 보고하지 않은 리스너는 알 수 없음입니다.
 - 레이블로 네임스페이스를 고르는 리스너는 라우트 네임스페이스의 레이블이 필요합니다. 읽을 수 없으면 끊김이 아니라 알 수 없음입니다.
-- `resource.networkpolicy.read`와 `resource.objects.read`가 필요하고 API는 `GET /api/v1/networkpath`입니다.
+- `resource.networkpolicy.read`와 `resource.objects.read`가 필요하고 API는 `GET /api/v1/cluster/networkpath`입니다.
 
 ### 네트워크 차단 (Hubble 지표)
 

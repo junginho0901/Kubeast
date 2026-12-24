@@ -97,34 +97,39 @@ test.describe('A delete says what it deleted', () => {
     }, at('e2e-ds-d'))
     await expect(page.getByTestId('delete-dialog-confirm'), 'the Delete window was for the first ConfigMap').toHaveCount(0)
     answer()
+    // one object is said by the snackbar; it leaves after 4 s, so it is read before the cluster is asked
+    await expect(page.getByTestId('deleted-objects')).toHaveText(`Deleted: ConfigMap/e2e-ds-c (${NS})`, { timeout: 20_000 })
     await expect.poll(gone('configmap/e2e-ds-c'), { timeout: 20_000 }).toBe(true)
-
-    const notice = page.getByTestId('yaml-created')
-    await expect(notice.locator('p')).toHaveText([`Deleted: ConfigMap/e2e-ds-c (${NS})`])
     await expect(page, 'the drawer stays on the other ConfigMap').toHaveURL(new RegExp(`detail=ConfigMap(%2F|/)${NS}(%2F|/)e2e-ds-d`))
     await expect(page.getByRole('button', { name: 'Delete ConfigMap', exact: true })).toHaveCount(1)
     expect(kubectl(`-n ${NS} get configmap e2e-ds-d -o name`)).toBe('configmap/e2e-ds-d')
   })
 
-  test('a pod deleted from Cluster View\'s menu is named deleted at the top of the page, until another page opens', async ({ page }) => {
-    // sleep ignores SIGTERM: no grace period, so the pod goes within the test's time
-    kubectl(`-n ${NS} run e2e-ds-pod --image=busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never --overrides='{"spec":{"terminationGracePeriodSeconds":0}}' -- sleep 3600`)
-    kubectl(`-n ${NS} wait --for=condition=Ready pod/e2e-ds-pod --timeout=120s`)
+  test('pods deleted from Cluster View\'s menu are named deleted at the top of the page, until another page opens', async ({ page }) => {
+    // two: one object is only said by the snackbar, two stay at the top of the page
+    const pods = ['e2e-ds-pod-a', 'e2e-ds-pod-b']
+    // sleep ignores SIGTERM: no grace period, so a pod goes within the test's time
+    for (const pod of pods) kubectl(`-n ${NS} run ${pod} --image=busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never --overrides='{"spec":{"terminationGracePeriodSeconds":0}}' -- sleep 3600`)
+    for (const pod of pods) kubectl(`-n ${NS} wait --for=condition=Ready pod/${pod} --timeout=120s`)
     await page.goto(`/cluster-view?cluster=${CLUSTER}`)
     await expect(page.getByTestId('cluster-view-map')).toBeVisible()
     await page.getByRole('button', { name: /All namespaces|전체 네임스페이스/ }).first().click()
     await page.getByRole('menuitemcheckbox', { name: NS, exact: true }).click()
-    const card = page.getByTestId('cluster-view-node').locator('button').filter({ hasText: 'e2e-ds-pod' })
-    await card.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
-    await page.getByTestId('pod-delete-dialog').getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(page.getByTestId('pod-delete-dialog')).toHaveCount(0, { timeout: 20_000 })
+    for (const pod of pods) {
+      await page.getByTestId('cluster-view-node').locator('button').filter({ hasText: pod }).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+      await page.getByTestId('pod-delete-dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+      await expect(page.getByTestId('pod-delete-dialog')).toHaveCount(0, { timeout: 20_000 })
+      // the first one alone is said by the snackbar
+      if (pod === pods[0]) await expect(page.getByTestId('deleted-objects')).toHaveText(`Deleted: Pod/${pod} (${NS})`)
+    }
 
     const notice = page.getByTestId('yaml-created')
+    const line = [`Deleted: ${pods.map((pod) => `Pod/${pod} (${NS})`).join(', ')}`]
     await expect(notice).toHaveCount(1)
-    await expect(notice.locator('p')).toHaveText([`Deleted: Pod/e2e-ds-pod (${NS})`])
-    await expect.poll(gone('pod/e2e-ds-pod'), { timeout: 20_000 }).toBe(true)
-    await expect(notice.locator('p')).toHaveText([`Deleted: Pod/e2e-ds-pod (${NS})`])
+    await expect(notice.locator('p')).toHaveText(line)
+    for (const pod of pods) await expect.poll(gone(`pod/${pod}`), { timeout: 20_000 }).toBe(true)
+    await expect(notice.locator('p')).toHaveText(line)
 
     await page.getByRole('link', { name: 'Overview', exact: true }).first().click()
     await expect(page).toHaveURL(/\/(\?|$)/)

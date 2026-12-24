@@ -402,7 +402,7 @@ export default function ClusterHygiene() {
             {!viewId && canExport && (
               <>
                 {(['csv', 'json'] as const).map((format) => (
-                  <ActionButton key={format} variant="brandSolid" hcPrimary size="small" onClick={() => download(format)} disabled={!live || !!downloading} loading={downloading === format} data-testid={`hygiene-export-${format}`}>
+                  <ActionButton key={format} variant="brandSolid" hcPrimary onClick={() => download(format)} disabled={!live || !!downloading} loading={downloading === format} data-testid={`hygiene-export-${format}`}>
                     <Download className="w-4 h-4" />
                     {downloading === format ? tr('common.downloading', 'Downloading…') : format.toUpperCase()}
                   </ActionButton>
@@ -411,7 +411,7 @@ export default function ClusterHygiene() {
             )}
             {/* the sign-off is a window, so the findings keep the screen's height */}
             {!viewId && canSignoff && (
-              <ActionButton variant="brandSolid" size="small" onClick={() => { setError(null); setSigning(true) }} disabled={!live} data-testid="hygiene-signoff-open">
+              <ActionButton variant="brandSolid" onClick={() => { setError(null); setSigning(true) }} disabled={!live} data-testid="hygiene-signoff-open">
                 <ShieldCheck className="w-4 h-4" /> {tr('clusterHygiene.signoff.button', 'Sign off')}
               </ActionButton>
             )}

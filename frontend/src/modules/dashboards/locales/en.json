@@ -3574,6 +3574,8 @@
         "noNamespace": "This graph has no namespace. Edit the panel and pick one.",
         "namespaceUnset": "The namespace \"{{namespace}}\" is a variable with no value yet.",
         "none": "No calls between services in this window.",
+        "noneRead": "No calls between services in what was read. A source was not read, see below.",
+        "nothingRead": "The calls between services were not read, see below.",
         "noFailing": "No call failed in this window.",
         "summary": "Service map: {{nodes}} services, {{edges}} calls",
         "more": "{{shown}} of {{total}} calls shown.",

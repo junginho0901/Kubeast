@@ -288,7 +288,7 @@ export function TraceWaterfall({ trace, cluster, renderSpanActions, maxSpans = W
             </span>
             <span />
           </div>
-          <ul ref={listRef} className={`${opened ? 'min-h-32 [@container(max-height:20rem)]:min-h-16' : 'min-h-16'} flex-1 overflow-auto`} data-list-bounded data-testid="trace-spans" data-drawn={virtual ? 'window' : 'all'} onKeyDown={onKeys}
+          <ul ref={listRef} className={`${opened ? 'min-h-32 [@container(max-height:20rem)]:min-h-16' : 'min-h-16'} flex-1 overflow-auto [overflow-anchor:none]`} data-list-bounded data-testid="trace-spans" data-drawn={virtual ? 'window' : 'all'} onKeyDown={onKeys}
             onScroll={virtual ? (e) => { setScrollTop(Math.min(e.currentTarget.scrollTop, maxScrollTop(shown.length, e.currentTarget.clientHeight || viewport))); setViewport(e.currentTarget.clientHeight || viewport) } : undefined}>
             {rowWindow && rowWindow.before > 0 && <li aria-hidden style={{ height: rowWindow.before }} data-testid="trace-rows-before" />}
             {(rowWindow ? shown.slice(rowWindow.first, rowWindow.last) : shown).map((row, k) => (

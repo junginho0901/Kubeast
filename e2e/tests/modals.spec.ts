@@ -210,13 +210,14 @@ test.describe('modal windows', () => {
       const row = page.locator('tr').filter({ hasText: name })
       // the list pages as many roles as fit the screen; a new role comes last
       expect(await turnToRow(page, 'roles-pager', row), `${name} on a page of Roles`).toBe(true)
-      await row.locator('button[title="Delete"]').click()
+      // by name, not [title]: the console's tooltip empties the title while the pointer or focus is on the button
+      await row.getByRole('button', { name: 'Delete', exact: true }).click()
       await expect(page.getByTestId('confirm-dialog')).toContainText(name)
       await page.keyboard.press('Escape')
       await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
       expect(await roleExists()).toBe(true)
 
-      await row.locator('button[title="Delete"]').click()
+      await row.getByRole('button', { name: 'Delete', exact: true }).click()
       await page.getByTestId('confirm-dialog-ok').click()
       await expect.poll(roleExists, { timeout: 10_000 }).toBe(false)
       expect(nativeDialogs).toBe(0)

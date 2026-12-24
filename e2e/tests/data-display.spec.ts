@@ -143,7 +143,9 @@ test.describe('data display matches the cluster', () => {
 
     await page.goto(`/cluster/nodes?cluster=${CLUSTER}`)
     await page.locator('tbody tr').filter({ hasText: node }).first().click()
-    await expect(page.getByText(`Runtime: ${runtime}`)).toBeVisible({ timeout: 15_000 })
+    // the System info row (InfoRow: label span, then value span)
+    await expect(page.locator('[data-detail-row]').filter({ has: page.getByText('Runtime', { exact: true }) }).locator('> span').nth(1))
+      .toHaveText(runtime, { timeout: 15_000 })
     if (podCIDR) await expect(page.getByText(podCIDR, { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Kube proxy/)).toHaveCount(0)
     const storage = page.locator('tr').filter({ hasText: 'ephemeral-storage' }).first()

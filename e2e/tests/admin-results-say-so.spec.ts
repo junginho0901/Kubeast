@@ -3,8 +3,8 @@ import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
 
-// What an admin press made or took away is said where it was pressed, as a Create from YAML's line is: a new account
-// and a new role are named under the page's header (the list may show them on another page), an API key just issued
+// What an admin press made or took away is said where it was pressed, as a Create from YAML's is: a new account
+// and a new role are named in the snackbar (the list may show them on another page), an API key just issued
 // is brought into view (it is shown only this once), a revoked key is named in its card, and the expiry field keeps
 // what was typed. Each object is of this run and removed after; a key is revoked by the test itself.
 
@@ -14,7 +14,7 @@ const run = () => `e2e-ar-${Date.now().toString(36)}`
 const created = (objects: string) => EN.yamlCreate.created.replace('{{objects}}', objects)
 
 test.describe('an admin press says what it made or took away', () => {
-  test('a new account is named under the header', async ({ page }) => {
+  test('a new account is named in the snackbar', async ({ page }) => {
     const name = run()
     const email = `${name}@kubeast.local`
     let id = ''
@@ -33,17 +33,18 @@ test.describe('an admin press says what it made or took away', () => {
       expect(res.status()).toBe(201)
       id = madeUser((await res.json()).id, XRW)
       await expect(dialog).toHaveCount(0)
-      const line = page.getByTestId('yaml-created')
+      const line = page.getByTestId('created-objects')
       await expect(line).toContainText(created(`User/${name} (${email})`))
       await expect(line).toBeInViewport()
-      await page.waitForTimeout(3_000)
+      // well inside the snackbar's 4 s
+      await page.waitForTimeout(1_000)
       await expect(line, 'it stays').toBeInViewport()
     } finally {
       if (id) expect((await page.request.delete(`/api/v1/auth/admin/users/${id}`, { headers: XRW })).ok()).toBeTruthy()
     }
   })
 
-  test('a new role is named under the header', async ({ page }) => {
+  test('a new role is named in the snackbar', async ({ page }) => {
     const name = run()
     let id = ''
     try {
@@ -57,7 +58,7 @@ test.describe('an admin press says what it made or took away', () => {
       expect(res.status()).toBe(201)
       id = withUndo(String((await res.json()).id), (i) => page.request.delete(`/api/v1/auth/admin/roles/${i}`, { headers: XRW }))
       await expect(dialog).toHaveCount(0)
-      const line = page.getByTestId('yaml-created')
+      const line = page.getByTestId('created-objects')
       await expect(line).toContainText(created(`Role/${name}`))
       await expect(line).toBeInViewport()
     } finally {

@@ -297,7 +297,7 @@ spec: {storageClassName: ${NS}-claim, accessModes: [ReadWriteOnce], resources: {
       await page.goto('/?cluster=default')
       await page.locator('button').filter({ hasText: /Optimization suggestions|최적화 제안/ }).first().click()
       await page.locator('button[title="Select namespace"], button[title="Namespace 선택"]').first().click()
-      await page.getByRole('button', { name: NS, exact: true }).click()
+      await page.getByRole('menuitemcheckbox', { name: NS, exact: true }).click()
       const totals = page.getByTestId('optimization-totals')
       await expect(totals).toContainText(`${fmtM(want.cpu_request_m)}`, { timeout: 20_000 })
       await expect(totals, 'the recommended totals count the unmeasured row at its requests').toContainText(`${fmtM(want.cpu_recommend_m)} · ${fmtB(want.mem_recommend_bytes)}`)

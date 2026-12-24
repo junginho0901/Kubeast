@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { formatTime } from '@/utils/time'
 import {
-  Activity,
   Server,
   Clock,
 } from '@/components/ui/icons'
@@ -297,7 +296,6 @@ export default function MonitoringNodes({
       ) : view === 'failed' && error ? (
         <ResultSection size="small"
           className="py-12"
-          icon={<Activity />}
           title={<span className="text-fg-critical" data-testid="node-metrics-error">{t('monitoring.nodes.errorTitle')}</span>}
           description={
             <>

@@ -729,7 +729,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     const sse = (content: string) => `data: ${JSON.stringify({ content })}\n\ndata: [DONE]\n\n`
     const chat = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/chat$/.test(u.pathname))
     const floating = holdAnswers(page, (u) => /^\/api\/v1\/ai\/sessions\/[^/]+\/floating-chat$/.test(u.pathname))
-    const AI_STOP = '[data-testid="chat-input"] ~ button.bg-bg-critical-solid-pressed'
+    const AI_STOP = '[data-testid="chat-stop"]'
     const FLOATING_STOP = '[data-testid="floating-chat-stop"]'
     const openFloating = async () => {
       await page.getByRole('button', { name: /Open AI Chat|AI Chat 열기/i }).click({ timeout: 20_000 })

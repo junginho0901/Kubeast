@@ -203,7 +203,7 @@ export function IssuesModal({
           {isLoading ? (
             <LoadingSection label={tr('dashboard.issues.loading', 'Collecting issues…')} className="h-full min-h-[240px] justify-center" />
           ) : error ? (
-            <ResultSection size="small"
+            <ResultSection
               tone="critical"
               data-testid="issues-error"
               className="h-full min-h-[240px] justify-center"
@@ -224,7 +224,7 @@ export function IssuesModal({
               }
             />
           ) : sortedIssues.length === 0 ? (
-            <ResultSection size="small"
+            <ResultSection
               className="h-full min-h-[240px] justify-center"
               icon={<CheckCircle />}
               title={tr('dashboard.issues.none', 'No issues detected.')}

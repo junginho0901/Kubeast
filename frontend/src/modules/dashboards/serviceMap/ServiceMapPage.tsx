@@ -17,6 +17,7 @@ import { GraphDrawing } from '../panels/NodeGraphPanel'
 import { readCalls, type CallsAnswer } from '../panels/consoleReads'
 import { GRAPH_EVERY_MS } from '../panels/listKinds'
 import { graphShown, layoutOf } from '../panels/nodeGraph'
+import { NoCalls } from '../panels/graphNotes'
 import { SelfNote } from '../panels/selfRead'
 import type { PanelViewer } from '../panelState'
 import { errorText } from '../variableState'
@@ -62,14 +63,18 @@ export default function ServiceMapPage() {
   // the floating chat is told the namespace, the window and what is drawn: counts only, never a call's name
   // the call read's failure says why (refused, past the limit, failed) as the note beside the map does; the namespace list's failure, shown above the body, is told with it
   const readFailed = read.error && shown.reason ? { state: shown.state, reason: shown.reason } : null
-  const state = !askable ? 'no_namespace' : readFailed ? readFailed.state : read.error ? 'failed' : !calls ? 'loading' : !calls.available ? `off: ${calls.reason || 'off'}` : `${layout?.nodes.length ?? 0} services, ${layout?.edges.length ?? 0} calls`
+  // a source that was not read is told with its reason: 0 calls without one is not "no calls"
+  const unread = shown.graph_unread ?? []
+  const nothingRead = unread.length > 0 && !calls?.sources.some((s) => s.read)
+  const unreadNote = unread.length > 0 ? `; not read: ${unread.join('; ')}` : ''
+  const state = !askable ? 'no_namespace' : readFailed ? readFailed.state : read.error ? 'failed' : !calls ? 'loading' : !calls.available ? `off: ${calls.reason || 'off'}` : nothingRead ? 'calls not read' : `${layout?.nodes.length ?? 0} services, ${layout?.edges.length ?? 0} calls`
   const namespacesFailed = namespaces.isError ? failureFields('namespaces', namespaces.error) : null
   const failedNote = [readFailed ? `${readFailed.state}: ${readFailed.reason}` : '', namespacesFailed ? `namespaces: ${errorText(namespaces.error)}` : ''].filter(Boolean).join('; ')
   useAIContext({
     source: 'base',
-    summary: `Service map of cluster ${cluster}: ${state}${failedNote ? ` (${failedNote})` : ''}`,
-    data: { screen: 'service-map', cluster, namespace, range, state, ...(readFailed ? { reason: readFailed.reason } : {}), ...namespacesFailed, ...(viewer ? { viewer } : {}) },
-  }, [cluster, namespace, range, state, failedNote, viewer])
+    summary: `Service map of cluster ${cluster}: ${state}${unreadNote}${failedNote ? ` (${failedNote})` : ''}`,
+    data: { screen: 'service-map', cluster, namespace, range, state, ...(unread.length > 0 ? { unread } : {}), ...(readFailed ? { reason: readFailed.reason } : {}), ...namespacesFailed, ...(viewer ? { viewer } : {}) },
+  }, [cluster, namespace, range, state, unreadNote, failedNote, viewer])
   return (
     <div className="flex flex-col gap-4" data-testid="service-map-page">
       <PageHead
@@ -125,7 +130,7 @@ export default function ServiceMapPage() {
         ) : !calls.available ? (
           <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="service-map-unavailable" />
         ) : !layout || layout.nodes.length === 0 ? (
-          <SelfNote tone="quiet" text={t('dashboards.lists.graph.none')} testId="service-map-none" />
+          <NoCalls calls={calls} testId="service-map-none" />
         ) : (
           <div className="h-[32rem]"><GraphDrawing layout={layout} calls={calls} onViewer={setViewer} /></div>
         )}

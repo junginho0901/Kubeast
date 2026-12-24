@@ -63,7 +63,6 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
       />
       <Card padding="none">
         <ResultSection
-          size="small"
           className="py-12"
           tone="critical"
           icon={<XCircle />}
@@ -91,7 +90,7 @@ export function GPUDashboardEmpty({ tr, onRefetch, failure = null }: ErrorEmptyP
       />
       <RefreshFailure failure={failure} />
       <Card padding="none">
-        <ResultSection size="small" className="py-12" icon={<Monitor />} title={tr('gpuDashboardPage.empty', 'No GPU resources detected in this cluster.')} />
+        <ResultSection className="py-12" icon={<Monitor />} title={tr('gpuDashboardPage.empty', 'No GPU resources detected in this cluster.')} />
       </Card>
     </div>
   )

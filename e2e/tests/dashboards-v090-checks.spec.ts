@@ -24,7 +24,10 @@ const active = (page: Page): Promise<Active | null> => page.evaluate(() => {
   if (!e || e === document.body) return null
   return { tag: e.tagName, role: e.getAttribute('role'), inMenu: !!e.closest('[role="menu"]'), external: e.getAttribute('data-external'), index: Array.from(document.querySelectorAll('*')).indexOf(e), label: `${e.getAttribute('href') ?? ''}|${(e.textContent ?? '').trim()}`, testid: e.getAttribute('data-testid') }
 })
-const menus = (page: Page) => page.locator('[role="menu"]')
+// the open menus: the page head keeps its closed "more" list in the page, hidden
+const menus = (page: Page) => page.locator('[role="menu"]:not([hidden])')
+// the menu a legend or table row's button opens
+const rowMenu = (page: Page) => page.getByTestId('value-menu')
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 test.describe('dashboards 0.9.0 checks', () => {
@@ -99,6 +102,11 @@ test.describe('dashboards 0.9.0 checks', () => {
       panels: { t: { kind: 'table', title: 'Table T', queries: [q('A', 'up', undefined, true)] } },
       layout: { items: [{ panel: 't', x: 0, y: 0, w: 24, h: 9 }] },
     })
+    // three panels in an auto grid whose columns share the whole width
+    await make(request, 'auto3', {
+      panels: Object.fromEntries(['a', 'b', 'c'].map((k) => [k, { kind: 'timeseries', title: k, queries: [q('A', 'vector(1)', 'one')] }])),
+      layout: { auto: { maxColumns: 3, columnWidthMode: 'narrow' }, items: ['a', 'b', 'c'].map((panel, i) => ({ panel, x: i * 8, y: 0, w: 8, h: 8 })) },
+    })
   })
 
   test.afterAll(async ({ request }) => {
@@ -130,10 +138,11 @@ test.describe('dashboards 0.9.0 checks', () => {
         await page.keyboard.press('Enter')
         await expect(trigger).toHaveAttribute('aria-expanded', 'true')
         await expect(menus(page)).toHaveCount(1)
+        await expect(rowMenu(page)).toBeVisible()
         const first = await active(page)
         expect(first?.role).toBe('menuitem')
         expect(first?.inMenu).toBe(true)
-        const items = menus(page).getByRole('menuitem')
+        const items = rowMenu(page).getByRole('menuitem')
         expect(await items.count()).toBeGreaterThanOrEqual(2)
         const sizes = await items.evaluateAll((els) => els.map((e) => getComputedStyle(e).fontSize))
         expect(new Set(sizes)).toEqual(new Set(['12px']))
@@ -151,6 +160,7 @@ test.describe('dashboards 0.9.0 checks', () => {
         const trigger = legendTrigger(page)
         await trigger.click()
         await expect(menus(page)).toHaveCount(1)
+        await expect(rowMenu(page)).toBeVisible()
         await expect(trigger).toHaveAttribute('aria-expanded', 'true')
         await trigger.click()
         await expect(menus(page)).toHaveCount(0)
@@ -175,6 +185,7 @@ test.describe('dashboards 0.9.0 checks', () => {
         await trigger.focus()
         await page.keyboard.press('Enter')
         await expect(menus(page)).toHaveCount(1)
+        await expect(rowMenu(page)).toBeVisible()
         const first = await active(page)
         expect(first?.inMenu).toBe(true)
         expect(first?.tag).toBe('A')
@@ -196,7 +207,7 @@ test.describe('dashboards 0.9.0 checks', () => {
         await context.route('https://example.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }))
         await legendTrigger(page).click()
         const popup = page.waitForEvent('popup', { timeout: 10_000 })
-        await menus(page).getByRole('menuitem').first().click()
+        await rowMenu(page).getByRole('menuitem').first().click()
         await popup
         await expect(menus(page)).toHaveCount(0)
       })
@@ -212,6 +223,7 @@ test.describe('dashboards 0.9.0 checks', () => {
         await expect(trigger).toBeFocused()
         await page.keyboard.press('Enter')
         await expect(menus(page)).toHaveCount(1)
+        await expect(rowMenu(page)).toBeVisible()
         await page.keyboard.press('Tab')
         await expect(menus(page)).toHaveCount(0)
         expect((await active(page))?.index).toBe(expected?.index)
@@ -334,8 +346,19 @@ test.describe('dashboards 0.9.0 checks', () => {
     await view(page, 'links')
     await legendTrigger(page).click()
     await expect(menus(page)).toHaveCount(1)
-    const result = await new AxeBuilder({ page }).withRules(['color-contrast', 'aria-required-children']).include('[role="menu"]').analyze()
+    await expect(rowMenu(page)).toBeVisible()
+    const result = await new AxeBuilder({ page }).withRules(['color-contrast', 'aria-required-children']).include('[data-testid="value-menu"]').analyze()
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  })
+
+  // the three shares and the two gaps are exactly the grid's width: rounding must not push the third one down
+  test('an auto grid of three keeps three columns at odd window widths', async ({ page }) => {
+    await view(page, 'auto3')
+    const grid = page.locator('[data-testid="dashboard-grid"][data-auto-grid]')
+    for (const width of [1281, 1283, 1367, 1439]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => grid.evaluate((g) => new Set(Array.from(g.children, (c) => (c as HTMLElement).offsetTop)).size + ':' + g.children.length), { message: `one row at ${width}` }).toBe('1:3')
+    }
   })
 
   test('X6 · a 3px drag on a line opens the menu and does not zoom; a 6px drag zooms and opens no menu', async ({ page }) => {
@@ -357,6 +380,7 @@ test.describe('dashboards 0.9.0 checks', () => {
     await page.mouse.move(x + 3, lineY!, { steps: 3 })
     await page.mouse.up()
     await expect(menus(page)).toHaveCount(1)
+    await expect(page.getByTestId('timeseries-point-menu')).toBeVisible()
     expect(await range()).toBe(was.range)
     expect(page.url()).toBe(was.url)
     await page.keyboard.press('Escape')

@@ -2,7 +2,7 @@ import type { ResourceGraphEdge, ResourceGraphNode } from '@/services/api/types'
 import type { TFunction } from 'i18next'
 import type { AIContextInput } from '@/hooks/useAIContext'
 import type { CallEdge, CallEnd, CallsAnswer } from '../panels/consoleReads'
-import { edgeFailure, edgeLook, endId, serviceMapAddress, type GraphEdge } from '../panels/nodeGraph'
+import { edgeFailure, edgeLook, endId, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
 import { isAppKind } from './appMapShown'
 import { rangeOf, rangeWindow, SERVICE_MAP_RANGES, type ServiceMapRange } from '../serviceMap/serviceMap'
 
@@ -155,7 +155,7 @@ export function appGraphOf(nodes: readonly ResourceGraphNode[], edges: readonly 
 }
 
 /** Why a side has no box, said by what was read: nothing when every source was read, else that some were not (never "no callers"). */
-export const unreadSources = (calls: CallsAnswer): CallsAnswer['sources'] => calls.sources.filter((s) => !s.read && s.reason)
+export { unreadSources }
 
 export interface AppMapTold {
   state: string
@@ -218,7 +218,7 @@ export function appMapView(a: AppMapAnswer, id: string): AppMapView {
 
 /** The state a screen tells the chat for an app's view: counts, and what was not read. */
 export function toldOf(v: AppMapView): AppMapTold {
-  const unread = v.unread.map((s) => `${s.source}: ${s.reason}`)
+  const unread = unreadWords(v.calls)
   if (!v.graph.app) return { state: 'not_in_graph', ...(unread.length ? { unread } : {}) }
   // what was not read is not counted as none: no pod count when the list was refused, no call counts when the graph is off
   const pods = v.graph.podsForbidden && v.graph.pods.length === 0 ? { pods: 'refused' as const } : { pods: v.graph.pods.length }

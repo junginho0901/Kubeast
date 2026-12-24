@@ -113,7 +113,8 @@ test.describe('a refused write says why where it was pressed', () => {
     await stays(page, 'cronjob-suspend-error', failed('change'))
     await page.getByRole('button', { name: EN.cronjob.runNow, exact: true }).first().click()
     await page.locator('[role="alertdialog"]').getByRole('button', { name: EN.cronjob.runNow, exact: true }).click()
-    await stays(page, 'workload-action-toast', `${EN.cronjob.runNowFailed.replace('{{reason}}', REASON)}`)
+    // the message floats away from the button, so it names what it is about
+    await stays(page, 'workload-action-toast', `CronJob default/e2e-fixture: ${EN.cronjob.runNowFailed.replace('{{reason}}', REASON)}`)
     await page.getByTestId('workload-action-toast').getByRole('button', { name: EN.common.close }).click()
     await expect(page.getByTestId('workload-action-toast'), 'closed when the person closes it').toHaveCount(0)
   })

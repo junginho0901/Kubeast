@@ -85,7 +85,7 @@ async function shownRange(page: Page, pager: string): Promise<[number, number, n
 // every row of the usage table on the current page (not the filler rows under them): key, investigation badge,
 // requests, prompt, cached, completion, total, "*", tool calls, failures
 const usageRowsOnScreen = (page: Page, badge: string) =>
-  page.getByTestId('ai-usage-table').locator('tbody:not([aria-hidden="true"]) tr').evaluateAll((trs, b) => trs.filter((tr) => (tr as HTMLTableRowElement).cells.length >= 10).map((tr) => {
+  page.getByTestId('ai-usage-table').locator('tbody:not([aria-hidden="true"]) tr:not(.skeleton-row)').evaluateAll((trs, b) => trs.filter((tr) => (tr as HTMLTableRowElement).cells.length >= 10).map((tr) => {
     const c = (tr as HTMLTableRowElement).cells
     const first = (i: number) => (c[i].firstChild?.textContent ?? '').trim()
     return [c[0].querySelector('span')?.textContent?.trim() ?? '', c[0].innerText.includes(b), first(1), first(2), first(3), first(4), first(5), c[5].innerText.includes('*'), first(6), first(8)]
@@ -214,7 +214,7 @@ test.describe('number check: AI usage and investigations', () => {
         const text = (body as HTMLElement).innerText
         if (rows.length === 0 || text.includes(args.loading) || text.includes(args.none)) w.__usageFlash.push(rows.length === 0 ? '(no rows)' : text.includes(args.loading) ? args.loading : text.slice(0, 40))
         for (const tr of rows) {
-          const key = (tr as HTMLTableRowElement).cells.length >= 10 ? (tr as HTMLTableRowElement).cells[0].querySelector('span')?.textContent?.trim() : undefined
+          const key = !tr.classList.contains('skeleton-row') && (tr as HTMLTableRowElement).cells.length >= 10 ? (tr as HTMLTableRowElement).cells[0].querySelector('span')?.textContent?.trim() : undefined
           if (key !== undefined && !w.__usageKeys.includes(key)) w.__usageKeys.push(key)
         }
       }

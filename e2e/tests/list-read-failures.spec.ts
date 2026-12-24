@@ -60,7 +60,7 @@ test.describe('a list whose read failed says so', () => {
     await page.goto('/timeline?cluster=self')
     await expect(page.getByTestId('timeline-read-error')).toContainText(readFailed, { timeout: 20_000 })
     await lift()
-    await page.getByTestId('timeline-read-error').getByRole('button', { name: EN.common.retry }).click()
+    await page.getByRole('alert').filter({ has: page.getByTestId('timeline-read-error') }).getByRole('button', { name: EN.common.retry }).click()
     await expect(page.getByTestId('timeline-read-error')).toHaveCount(0, { timeout: 20_000 })
   })
 

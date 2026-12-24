@@ -194,7 +194,7 @@ function seen(e: Obj): { last: string; count: number } {
   return { last, count: e.series ? e.series.count : (e.count || 1) }
 }
 // the sections every one of these drawers ends with: labels and annotations where the object has them, and the events
-// newest first — the Events section always, its "None" (a span, which a section here reads as nothing) without events
+// newest first — the Events section always, its "None" (a paragraph, SectionEmpty: a note here) without events
 function closing(o: Obj, events: Obj[]): Record<string, Section> {
   const out: Record<string, Section> = {}
   if (Object.keys(o.metadata.labels ?? {}).length) out.Labels = section({ tags: tagsOf(o.metadata.labels) })
@@ -202,7 +202,7 @@ function closing(o: Obj, events: Obj[]): Record<string, Section> {
   const rows = events.map((e) => ({ e, ...seen(e) })).sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
     .map(({ e, last, count }) => [dash(e.type), dash(e.reason), dash(e.message), at(last), String(count)])
   const { page, pagers } = paged(rows)
-  out.Events = rows.length ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: page }], pagers }) : section()
+  out.Events = rows.length ? section({ tables: [{ head: ['Type', 'Reason', 'Message', 'Last seen', 'Count'], rows: page }], pagers }) : section({ notes: ['None'] })
   return out
 }
 // pods as kubectl get pods prints them (the API server's Table): STATUS, READY, RESTARTS without "(… ago)"

@@ -143,10 +143,12 @@ test.describe('resource graph', () => {
 
   test('clicking a resource opens its detail drawer', async ({ page }) => {
     await openGraph(page)
-    const node = page.locator(`${NODES} [title]`).first()
+    // a node's id is Kind/namespace/name; its own text may be cut short
+    const node = page.locator(`${NODES}[data-id^="Deployment/"]`).first()
     await expect(node).toBeVisible({ timeout: 30000 })
-    const name = await node.getAttribute('title')
+    const name = (await node.getAttribute('data-id'))!.split('/')[2]
     expect(name).toBeTruthy()
+    await expect(node).toContainText(name)
 
     await node.click()
     const drawer = page.locator(DRAWER).last()
@@ -237,7 +239,7 @@ test.describe('resource graph for a Read user', () => {
       await page.goto(`/cluster/resource-graph?cluster=self&namespace=${NS}`)
 
       // a reader lists RoleBindings through kubeast:cluster-reader; Secrets stay refused
-      await expect(page.getByTestId('resource-graph-forbidden')).toHaveText(/^Secret[:\s]|view Secrets in this cluster/, { timeout: 30000 })
+      await expect(page.getByTestId('resource-graph-forbidden')).toHaveText(/^Secret[:\s]|view Secrets? in this cluster/, { timeout: 30000 })
       // the header's whole is the graph's boxes (it shows "drawn of whole" while filters hide some)
       await expect(page.getByTestId('graph-node-count')).toHaveAttribute('data-total', String(expected))
       await expect(page.locator(NODES).first()).toBeVisible({ timeout: 30000 })

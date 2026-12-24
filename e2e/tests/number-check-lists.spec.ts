@@ -1423,7 +1423,7 @@ test.describe('number check — list screens', () => {
         const at = (h: string) => heads.indexOf(h)
         return rows.filter((r) => r.length > 1 && r[at('Name')]).map((r) => ['Kind', 'Name', 'Namespace', 'Target', 'Accepted'].map((h) => r[at(h)]).join(' | ')).sort()
       }
-      const chips = () => page.locator('[data-testid="policy-kinds"] > span.rounded-full').evaluateAll((els) =>
+      const chips = () => page.locator('[data-testid="policy-kinds"] > .badge').evaluateAll((els) =>
         els.map((el) => (el as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).sort())
       const expectCards = async (items: { accepted: boolean }[], kindCount: number, what: string) => {
         const { cards } = await readScreen(page)

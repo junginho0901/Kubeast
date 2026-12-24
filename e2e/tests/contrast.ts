@@ -14,8 +14,13 @@ const isCarrotPrimaryWhite = async (page: Page, accent: string, n: { target: unk
   if (!(Number(/\(([\d.]+)px\)/.exec(d.fontSize ?? '')?.[1]) > 12)) return false
   return page.evaluate((sel) => !!document.querySelector(sel)?.closest('.btn-primary'), String((n.target as string[]).at(-1)))
 }
+// Colours and sizes are read once they have arrived: a button in transition is in neither of its two looks. What
+// never ends (a spinner, a shimmer) is not waited for; anything else still running after 10 s fails the test.
+export const settled = (page: Page) => page.waitForFunction(() => document.getAnimations()
+  .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), undefined, { timeout: 10_000 })
 // texts below the contrast WCAG asks for, as "where: text (fg on bg, ratio)"
 export async function lowContrast(page: Page, where: string, include?: string, ran?: { enhanced: number }, mode?: string) {
+  await settled(page)
   // High contrast is held to SC 1.4.6 (7:1, large text 4.5:1): axe's enhanced rule
   const enhanced = (await page.evaluate(() => document.documentElement.dataset.colorMode)) === 'hc'
   const builder = new AxeBuilder({ page }).withRules(enhanced ? ['color-contrast', 'color-contrast-enhanced'] : ['color-contrast'])

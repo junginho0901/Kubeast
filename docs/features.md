@@ -681,7 +681,7 @@ The Network Path page (sidebar, under Resource Graph) follows a request through 
 - A route list is read a page at a time (at most 2 000 routes of a kind); a trace stops reading once it has more than 50 legs, and each Gateway or Service port is read once per trace. If the Gateway's route list is cut, or a route reports unresolved references, a note says so; only the backends with the bad reference stop.
 - The listener that takes a route is read from the Gateway's `status.listeners`: Accepted, Programmed or ResolvedRefs False, or Conflicted True, makes Kubeast skip that listener and try the next one that takes the route; the leg ends there, with the controller's reason, only when no listener is left (a note names the skipped listeners when another serves the route); a listener the controller has not reported on is unknown.
 - A listener that selects namespaces by label needs the labels of the route's namespace; if you cannot read them the hop is unknown, not broken.
-- Needs `resource.networkpolicy.read` and `resource.objects.read`; the API is `GET /api/v1/networkpath`.
+- Needs `resource.networkpolicy.read` and `resource.objects.read`; the API is `GET /api/v1/cluster/networkpath`.
 
 ### Network drops (Hubble metrics)
 

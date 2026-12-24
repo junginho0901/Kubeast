@@ -42,7 +42,7 @@ import ExportDialog from './ExportDialog'
 import ViewMenu from './ViewMenu'
 import FitHeight from './FitHeight'
 import { fitCells, fitKey, fitsContent, measuredRows } from './autoHeight'
-import { isDrawn, KIOSK_MIN_REFRESH_SECONDS, type Dashboard, type DashboardEnvelope, type Panel, type ShowRule } from './model'
+import { GRID_GAP_PIXELS, isDrawn, KIOSK_MIN_REFRESH_SECONDS, type Dashboard, type DashboardEnvelope, type Panel, type ShowRule } from './model'
 import { panelForPaste, readPanelClip, readStyle, styleOf, withStyle, writePanelClip, writeStyle } from './edit/panelClip'
 import { variableNames } from './edit/structureEdit'
 import StaleDraftNotice from './edit/StaleDraftNotice'
@@ -1018,7 +1018,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       const style = autoStyle(auto)
       return (
         <>
-          <div className="grid gap-2" style={{ gridTemplateColumns: style.columns, gridAutoRows: `minmax(${style.rowPx}px, ${style.fillScreen ? '1fr' : 'auto'})` }} data-testid="dashboard-grid" data-auto-grid="">
+          <div className="grid" style={{ gap: GRID_GAP_PIXELS, gridTemplateColumns: style.columns, gridAutoRows: `minmax(${style.rowPx}px, ${style.fillScreen ? '1fr' : 'auto'})` }} data-testid="dashboard-grid" data-auto-grid="">
             {cells.map((c) => <div key={c.key} className="min-w-0" style={{ minHeight: style.rowPx }}>{frame(c.panel, spec.panels[c.panel], false, c.overs, own)}</div>)}
           </div>
           {notes}
@@ -1029,7 +1029,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     const fitted = fitCells(cells, measuredRows(cells, fitRows, s.index, over?.value))
     return (
       <>
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-24 [grid-auto-rows:30px]" data-testid="dashboard-grid">
+        <div className="grid grid-cols-1 md:grid-cols-24 [grid-auto-rows:30px]" style={{ gap: GRID_GAP_PIXELS }} data-testid="dashboard-grid">
           {fitted.map((c) => {
             const place = gridPlace(c, s.top)
             const fit = fitsContent(spec.panels[c.panel])

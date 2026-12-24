@@ -69,7 +69,7 @@ export function MessageInput({
           className="min-h-[50px] min-w-0 flex-1 resize-none"
         />
         {isStreaming ? (
-          <ActionButton variant="criticalSolid" size="large" onClick={onStop} className="h-[50px]" prefixIcon={<StopCircle className="h-4 w-4" />}>
+          <ActionButton data-testid="chat-stop" variant="criticalSolid" size="large" onClick={onStop} className="h-[50px]" prefixIcon={<StopCircle className="h-4 w-4" />}>
             {stopLabel}
           </ActionButton>
         ) : (

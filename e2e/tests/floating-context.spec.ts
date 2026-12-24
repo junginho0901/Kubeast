@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { aiLayerScreens, clusterFor, prepareScreen, switchedOff, visitUrl } from './ai-layer-screens'
 import { turnToRow } from './list-pages'
 import { sessionToken } from './session-token'
+import { settled } from './contrast'
 
 // The floating chat sends what is on screen (page_context) with each question. These tests stop the request in the
 // browser and read that body: no session is created and no model is called.
@@ -150,6 +151,7 @@ test.describe('floating chat screen data', () => {
     await firstPod(page).click()
     const drawer = page.locator('[data-testid="resource-drawer"]')
     await expect(drawer).toBeVisible()
+    await settled(page)
     const drawerLeft = (await drawer.boundingBox())!.x
 
     const toggle = page.getByTestId('floating-chat-toggle')

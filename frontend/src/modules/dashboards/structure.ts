@@ -5,7 +5,7 @@
 // Grafana v13.4.0 (public/app/features/dashboard-scene): layout-auto-grid (max columns 3, column width and row height
 // modes standard, fill screen off), conditional-rendering/conditions (Data, TimeRangeSize, Variable), layout-tabs.
 
-import type { AutoGrid, LayoutItem, LayoutRow, Panel, ShowCondition, ShowRule } from './model'
+import { GRID_GAP_PIXELS, type AutoGrid, type LayoutItem, type LayoutRow, type Panel, type ShowCondition, type ShowRule } from './model'
 import type { Section } from './layout'
 import { ALL } from './variables'
 
@@ -166,7 +166,7 @@ export function asksData(rule: ShowRule | undefined): boolean {
 export const AUTO_COLUMN_PX: Record<string, number> = { narrow: 192, standard: 448, wide: 768 }
 export const AUTO_ROW_PX: Record<string, number> = { short: 168, standard: 320, tall: 512 }
 export const AUTO_DEFAULT_COLUMNS = 3
-export const AUTO_GAP_PX = 8
+export const AUTO_GAP_PX = GRID_GAP_PIXELS
 
 export interface AutoStyle {
   // the CSS grid-template-columns value
